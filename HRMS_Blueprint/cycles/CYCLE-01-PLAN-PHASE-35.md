@@ -15,7 +15,7 @@ The operational Prisma model has `employee_id` but no `company_id` and no `emplo
 ## Required changes
 
 1. Submission: validate employee by `id + company_id + deleted_at`; query duplicate request by `employee_id + date + status`; create only fields declared by the Prisma model.
-2. Pending list: load employee IDs/details scoped to `company_id`; query requests by those employee IDs and status; attach employee details in application code. Do not use an undeclared Prisma relation.
+2. Pending list: use a parameterized PostgreSQL join between `regularization_requests.employee_id` and `employees.id`, constrained by `employees.company_id` and `employees.deleted_at`; select employee display fields explicitly. Do not load other companies' request rows or use an undeclared Prisma relation.
 3. Approval/rejection: load request by ID/status, then verify its `employee_id` belongs to the authenticated company before any attendance or request mutation. Foreign-company request must fail closed as NOT_FOUND.
 4. Notification: load request by ID, independently resolve its employee under `company_id`, and do not use unsupported `company_id` or `include.employee` Prisma arguments.
 5. Update existing attendance ownership tests that incorrectly assume `regularization_requests.company_id` exists. Add positive and negative contract tests.
