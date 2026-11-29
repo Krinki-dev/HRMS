@@ -437,3 +437,24 @@ This supersedes the Phase 31 next-task line.
 - Owner requests India-law-aligned privacy/retention policy. A7 baseline and DPDP/labour/GST timing caveats are documented in the owner-decision register; final retention schedule and terms require qualified Indian legal review.
 - Outstanding owner choices: group companies in one workspace; one login with multiple company memberships; LAN/intranet launch scope; backup destinations; paid pricing metric; membership approval and transfer lifecycle.
 - No membership schema/DDL, database migration, production change or deployment is authorized by this response. Continue design and documentation only until remaining membership decisions and D-005 migration baseline are resolved.
+
+
+---
+
+## Owner decision checkpoint — 2026-11-30 final answers
+
+The owner has now explicitly approved all seven remaining product questions. The authoritative detail is in `34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md`.
+
+1. Different PANs under the same parent/group: one Central Tenant / Syntern workspace, with separate Legal Entities / Operational Companies.
+2. One human user: one login, explicit company switcher, separate company-specific permissions.
+3. First commercial release: Syntern Cloud and secure internet/VPN self-hosting; LAN/intranet-only installation is not a launch requirement.
+4. Backups: Syntern-managed encrypted backup, Google Drive and Microsoft OneDrive.
+5. Pricing: fixed plans, **no employee-count ceiling in any plan and no employee-count-based overage**. Plan differentiation is by feature/module and service capability. Transparent infrastructure fair-use controls and separately quoted enterprise capacity are allowed only when defined independently of employee count.
+6. New company membership: explicit approval by an authorized company administrator.
+7. Company move: revoke old membership and separately approve the new membership; preserve history and audit trail.
+
+Pricing amounts, feature entitlements, fair-use thresholds and enterprise capacity metrics remain to be modelled. Do not reintroduce employee-count bands or caps in checkout, billing, UI, database constraints or plan copy. Audit existing active-employee price calculation and legacy "included employee" limits as a follow-up implementation task.
+
+Phase 32 should now be revised to reflect approved membership semantics, but remains design-first: define membership states, admin authority, invitation/approval, company switcher context, session/token invalidation, revoke/re-approve transfer, audit history and safe legacy backfill. GAP-0068 remains open until code and tests verify the complete flow. No DDL or production migration is authorized merely by this owner response.
+
+Continue to protect `main`; all work remains on `architecture/postgres-tenant-isolation`. Do not perform production SQL, database mutation, migration, deployment, payment or destructive customer-data action without the separately required approval and safety gates.
