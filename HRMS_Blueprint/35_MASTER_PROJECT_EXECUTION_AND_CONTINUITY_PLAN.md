@@ -458,3 +458,17 @@ Pricing amounts, feature entitlements, fair-use thresholds and enterprise capaci
 Phase 32 should now be revised to reflect approved membership semantics, but remains design-first: define membership states, admin authority, invitation/approval, company switcher context, session/token invalidation, revoke/re-approve transfer, audit history and safe legacy backfill. GAP-0068 remains open until code and tests verify the complete flow. No DDL or production migration is authorized merely by this owner response.
 
 Continue to protect `main`; all work remains on `architecture/postgres-tenant-isolation`. Do not perform production SQL, database mutation, migration, deployment, payment or destructive customer-data action without the separately required approval and safety gates.
+
+
+---
+
+## CURRENT EXECUTION OVERRIDE — Cycles 34–36 (2026-11-30)
+
+- Phase 34 audited Attendance schema/service/route/UI contracts and identified GAP-0070, GAP-0071 and GAP-0072.
+- Phase 35 fixed Prisma schema-contract drift; Phase 36 fixed shift-assignment company ownership and aligned the shift assignment UI with the canonical Settings API.
+- Verified source head: 32573389b9e1a5cfee00d24a54ff4dade179aa08. Backend Tests 296/296 passed, 0 failed, 0 skipped; Tenant Migration PostgreSQL Integration 1/1 passed; Frontend Build passed.
+- GAP-0070 and GAP-0072 are Fixed — exact-head CI verified. GAP-0071 remains partially addressed/open: duplicate Attendance endpoints still reference missing Attendance service methods, though canonical Settings equivalents exist. Inventory all callers before removing or delegating the duplicate routes.
+- HRMS-D-004 remains In Progress. Resume the query-by-query ownership matrix across remaining operational modules, workers, reports/exports and WebSockets; then composite same-company FK feasibility and Central deployed-role/catalog proof.
+- GAP-0068 remains Open/Blocked on Central membership mapping and trusted legacy backfill. Phase 32 owner-approved membership semantics are documented; technical implementation remains gated by D-005 baseline.
+- HRMS-D-005 remains Blocked on the canonical PostgreSQL migration baseline. No DDL or production database work is authorized by these code changes.
+- Continue only on architecture/postgres-tenant-isolation; main untouched.
