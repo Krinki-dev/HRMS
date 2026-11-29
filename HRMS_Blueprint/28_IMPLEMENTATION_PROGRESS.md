@@ -866,3 +866,16 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Post-commit source re-fetch confirmed the corrected call and regression assertion. Test runner/full suite/exact-head CI/authenticated E2E were not run/verified. GAP-0069 is Fixed — Awaiting Verification; HRMS-D-003 remains In Progress.
 - GAP-0068 remains blocked on the Central tenant-user-company mapping and trusted legacy backfill. HRMS-D-004 query-by-query audit remains pending; HRMS-D-005 remains blocked on canonical migration baseline and owner decisions.
 - No DB, SQL, DDL, migration, deployment, payment, destructive action, credential change or customer-data operation. `main` untouched.
+
+
+---
+
+## 2026-11-30 — Cycles 34–36 Attendance audit and remediation
+
+- Phase 34 completed the Attendance source/schema/API ownership slice and identified GAP-0070 (Prisma schema contract drift), GAP-0071 (duplicate Attendance endpoint/frontend contract drift) and GAP-0072 (shift assignment missing employee company validation).
+- Phase 35 fixed the schema-contract mismatches without DDL: regularization, notification, effective shift lookup, shift grace fields, holiday fields and comp-off balance payload.
+- Phase 36 fixed Settings shift assignment ownership: validates all requested employees under the authenticated company in one transaction, rejects mixed/foreign IDs before writes, and aligns ShiftAssignmentPage with /settings/shifts and /settings/shifts/:id/assign.
+- Exact-head verification at 32573389b9e1a5cfee00d24a54ff4dade179aa08: Backend Tests 296/296 passed, 0 failed, 0 skipped (run 46314175038); PostgreSQL tenant migration integration 1/1 passed (run 46314175021); Frontend Build passed (run 46314175073).
+- GAP-0070 and GAP-0072 Fixed — CI verified. GAP-0071 partially addressed; duplicate Attendance controller endpoints still need caller inventory and cleanup.
+- HRMS-D-004 remains In Progress; this is one module slice, not completion of the 82-model ownership audit. GAP-0068 remains blocked on Central membership mapping; D-005 remains blocked on canonical migration baseline.
+- No production DB, DDL, migration, deployment, payment or customer-data action occurred. main untouched.
