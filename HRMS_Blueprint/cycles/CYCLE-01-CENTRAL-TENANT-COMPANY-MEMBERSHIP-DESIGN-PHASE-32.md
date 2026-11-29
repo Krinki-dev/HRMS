@@ -143,3 +143,69 @@ This is a design proposal only:
 - No user, employee or membership record was changed.
 - No deployment or credential change occurred.
 - `main` remains untouched.
+
+
+---
+
+## 9. Owner-approved membership decisions — 2026-11-30
+
+This addendum supersedes conflicting open questions in Sections 2, 4, 6 and 7 where stated. The owner has approved the product semantics below. This remains a design document; no DDL or migration is authorized.
+
+### 9.1 Workspace and company relationship
+
+- Different PANs belonging to the same parent/group owner are separate Operational Companies / Legal Entities inside one Central Tenant / Syntern Workspace.
+- One human may use one login to access multiple companies within that workspace.
+- The user must explicitly select an authorized active company. Each company has independent roles and permissions; company switching is not permission inheritance.
+- A company belongs to one Central Tenant. Do not link the same operational company to multiple Central tenants absent a separately approved and designed ownership boundary.
+
+### 9.2 Identity representation
+
+The existing operational model is unique by `(company_id, email)`. Preserve that model unless a separate identity redesign is approved:
+- The same normalized email may resolve to different operational user IDs in different companies.
+- A single Central login identity can therefore have multiple Central membership rows, each binding one Central tenant + operational company + operational user.
+- Do not assume one operational user ID is reused across multiple companies. The proposed uniqueness of `(tenant_id, operational_user_id)` remains appropriate only if the source audit confirms that one operational user row is company-bound and cannot represent multiple companies.
+- Login discovers the Central identity, then loads the user's approved memberships for the selected tenant. If more than one active company is available, require explicit company selection or an explicit previously selected company that is revalidated server-side.
+
+### 9.3 Membership approval lifecycle
+
+- A new company membership must be approved by an **authorized administrator of that company**. Email verification proves control of an email address; it does not grant company access.
+- New/invited membership begins as `pending`; it becomes `active` only after the authorized company admin's approval is recorded.
+- Approval must verify the admin's authority for that exact company and tenant, record who approved it and when, and be auditable.
+- Suspended or revoked membership must not authenticate or authorize requests.
+- Membership changes must be checked server-side on login, token refresh and protected requests. The active company in a token is not sufficient without a current active membership check or a correctly versioned/revocable session mechanism.
+
+### 9.4 Company transfer
+
+- A move from Company A to Company B is **not** an in-place company_id rewrite or automatic transfer.
+- Revoke the old Company A membership, preserve its row and history, then create/request a separate pending membership for Company B.
+- An authorized Company B admin must approve the new membership before access is granted.
+- Preserve historical activity, approvals, revocation actor/time/reason and audit references. Do not rewrite historical payroll, attendance, leave or other company-owned records.
+- Define session/token invalidation so the old company context cannot continue after revocation. Company B access starts only after its new membership is active.
+
+### 9.5 Required schema/design follow-up
+
+Before DDL, revise the proposed table to include sufficient lifecycle/audit fields, at minimum:
+- status lifecycle: pending / active / suspended / revoked;
+- requested/invited timestamp and actor where applicable;
+- approved timestamp and approving admin identity;
+- revoked timestamp, revoking actor and reason;
+- created/updated timestamps and an append-only audit trail or equivalent immutable membership event history;
+- any invitation/verification token reference stored safely (never store a raw bearer token).
+
+Define whether reactivation creates a new membership row or a new event against the same row; preserve prior revocation history either way. Define uniqueness to prevent duplicate active memberships without erasing historical revoked memberships. Admin approval must be scoped to the exact tenant and company.
+
+### 9.6 Updated acceptance tests
+
+In addition to the existing test matrix:
+- One Central login identity can list two active company memberships in the same workspace, with separate operational user IDs if the operational model requires it.
+- Pending membership cannot authenticate; only the authorized admin for that company can approve it.
+- An admin from Company A cannot approve membership in Company B unless separately authorized there.
+- A revoked Company A membership immediately loses authorization; stale access/refresh tokens cannot continue using Company A.
+- Company B membership remains pending until Company B admin approval; no automatic transfer.
+- Historical Company A membership and audit trail remain intact after Company B approval.
+- Company switching cannot change tenantId and cannot select a company without an active membership.
+- Duplicate invitation/approval requests are idempotent and do not create duplicate active memberships.
+
+### 9.7 Status and safety
+
+The owner has settled the product decisions for one workspace with multiple legal companies, one login across authorized companies, company-admin approval and revoke/re-approve transfers with history preservation. The technical schema, audit/event representation, backfill and token invalidation still require detailed review and tests. GAP-0068 remains open. HRMS-D-005 migration baseline remains a blocker. This addendum authorizes design refinement only—not DDL, migration execution or production changes.
