@@ -200,26 +200,49 @@
   },
 
   assignShift: async (db, companyId, shiftId, { employeeIds, effectiveFrom }) => {
-    const shift = await db.shifts.findFirst({ where: { id: shiftId, company_id: companyId } });
-    if (!shift) throw new Error('NOT_FOUND');
+    const uniqueEmployeeIds = [...new Set((Array.isArray(employeeIds) ? employeeIds : []).filter(Boolean))];
+    if (!uniqueEmployeeIds.length) throw new Error('EMPLOYEES_REQUIRED');
 
     const from = effectiveFrom ? new Date(effectiveFrom) : new Date();
-    let assigned = 0;
+    if (Number.isNaN(from.getTime())) throw new Error('INVALID_EFFECTIVE_DATE');
 
-    for (const empId of employeeIds) {
-      
-      await db.employee_shifts.updateMany({
-        where: { employee_id: empId, effective_to: null },
-        data:  { effective_to: from },
+    return db.$transaction(async (tx) => {
+      const shift = await tx.shifts.findFirst({
+        where: { id: shiftId, company_id: companyId, deleted_at: null, is_active: true },
       });
-      
-      await db.employee_shifts.create({
-        data: { employee_id: empId, shift_id: shiftId, effective_from: from },
-      });
-      assigned++;
-    }
+      if (!shift) throw new Error('NOT_FOUND');
 
-    return { assigned };
+      const employees = await tx.employees.findMany({
+        where: {
+          id: { in: uniqueEmployeeIds },
+          company_id: companyId,
+          status: 'active',
+          deleted_at: null,
+        },
+        select: { id: true },
+      });
+      if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
+
+      const activeAssignments = await tx.employee_shifts.findMany({
+        where: { employee_id: { in: uniqueEmployeeIds }, effective_to: null },
+        include: { shift: { select: { company_id: true } } },
+      });
+      if (activeAssignments.some((assignment) => assignment.shift?.company_id !== companyId)) {
+        throw new Error('SHIFT_ASSIGNMENT_CONFLICT');
+      }
+
+      for (const employee of employees) {
+        await tx.employee_shifts.updateMany({
+          where: { employee_id: employee.id, effective_to: null },
+          data:  { effective_to: from },
+        });
+        await tx.employee_shifts.create({
+          data: { employee_id: employee.id, shift_id: shiftId, effective_from: from },
+        });
+      }
+
+      return { assigned: employees.length };
+    });
   },
 
   listDepartments: async (db, companyId) => {
