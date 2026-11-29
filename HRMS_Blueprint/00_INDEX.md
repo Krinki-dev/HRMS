@@ -268,3 +268,12 @@ Product domain:     PRODUCT_DOMAIN env var
 - Updated owner direction, technical recommendations and remaining questions: 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md
 - Covers Trial/Free/Paid lifecycle, legal entity and branch model, hosting profiles, Enterprise pricing, backups and India privacy/retention baseline.
 - No membership DDL or migration authorized; several identity and deployment choices remain open.
+
+
+---
+
+## Final owner decision checkpoint — 2026-11-30
+
+All seven outstanding owner choices are now approved. See [34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md](34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md) for authoritative detail.
+
+Key pricing constraint: fixed plans with **no employee-count ceiling or employee-count overage in any plan**. Audit legacy employee-count billing logic and replace employee bands with feature/service-capability tiers plus transparent infrastructure fair-use controls. Phase 32 membership design must be revised for one login across authorized companies, company-admin approval, explicit company switching and audited revoke/re-approve transfers. GAP-0068 and D-005 remain engineering blockers; no DDL is authorized by the owner decisions alone.
