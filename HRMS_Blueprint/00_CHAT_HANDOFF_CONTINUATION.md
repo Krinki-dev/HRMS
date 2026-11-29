@@ -1420,3 +1420,21 @@ This block supersedes the Phase 32 next-task line above.
 
 ### Resume instruction
 Read the master continuity plan, this handoff, index, frozen decisions, owner decisions, current audit/progress/tracker/gap register and Phase 33 report. Verify the actual branch head and CI again before further claims. Continue from Phase 33 verification; do not restart completed work.
+
+
+---
+
+## CURRENT AUTHORITATIVE PRODUCT-OWNER CHECKPOINT — 2026-11-30
+
+This product-decision checkpoint supplements the Phase 33 engineering checkpoint above.
+
+- Owner direction: 90-day Trial, all standard features enabled, shared public schema; on paid conversion migrate to dedicated schema; on non-purchase downgrade to Free and retain data in shared storage.
+- Recommended guardrails: server-side trial clock; feature parity without unlimited infrastructure consumption; verified payment + dedicated schema readiness + migration/integrity verification before paid activation; no automatic data deletion on expiry.
+- Owner's multi-location preference: branches/locations under a common legal entity should be managed together. Recommended modelling separates Central Tenant/Workspace, Legal Entity/Operational Company, Branch/Location and statutory registrations. PAN difference generally represents a separate legal-entity record; different GSTIN/TAN/EPF/ESIC codes alone do not automatically mean a new SaaS tenant.
+- Hosting recommendation: Syntern Cloud and customer-managed cloud/on-prem server with application and PostgreSQL together. Intranet-only and single-PC profiles require explicit scope; no offline/cloud synchronization is implemented or promised.
+- Enterprise custom pricing by size, throughput and service requirements is accepted as recommended direction; define measurable capacity/SLA rather than vague “speed”.
+- A7: owner requests India-law-aligned compliance. The recommended privacy/retention baseline and legal commencement caveats are recorded in 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md. Final retention schedule/terms require Indian legal counsel.
+- Remaining decisions requested from owner: (1) group legal entities with different PANs in one workspace or separate tenants; (2) one login across multiple authorized companies; (3) intranet/LAN requirement at launch; (4) backup destinations; (5) fixed employee bands vs per-active-employee pricing; (6) company-admin approval for new membership; (7) audited revoke/regrant for transfers.
+- Phase 32 membership defaults are not frozen. No membership DDL/migration is authorized. Do not implement schema changes until owner confirms identity/membership rules and D-005 migration baseline is verified.
+- Engineering status remains: Phase 33 GAP-0069 source fix awaiting runtime test verification; GAP-0068 membership mapping remains blocked; full backend tests/CI/auth E2E still need verification.
+- No code change, database operation, migration, deployment or customer-data operation was performed for this owner-decision response. Main remains untouched.
