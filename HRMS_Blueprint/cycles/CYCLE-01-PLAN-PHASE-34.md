@@ -1,4 +1,4 @@
-# Cycle 01 Phase 34 — Attendance regularization schema-contract audit
+# Cycle 01 Phase 34 — Attendance module schema and route/service contract audit
 
 **Date:** 2026-11-30 (Asia/Kolkata)  
 **Task:** HRMS-D-004 — operational ownership/query audit  
@@ -6,7 +6,7 @@
 
 ## Objective
 
-Trace Attendance regularization from Prisma model through service, controller, notification and tests. Verify that every Prisma query field/relation exists in the generated operational schema and that company ownership is enforced through a trusted employee-to-company check.
+Trace the Attendance module from Prisma models through service, controller, routes, notifications and frontend API usage. Verify that every Prisma field/relation exists, every controller method has a service implementation, every frontend API path is mounted, and company ownership is enforced through a trusted employee-to-company check.
 
 ## Source scope
 
@@ -15,14 +15,16 @@ Trace Attendance regularization from Prisma model through service, controller, n
 - `backend/modules/attendance/attendance.controller.js` and routes.
 - `backend/modules/notifications/event-notifier.service.js` — regularization decision notification.
 - `backend/test/attendance-tenant-ownership.test.js` and related attendance ownership tests.
+- `frontend/src/pages/attendance/ShiftAssignmentPage.jsx` and `frontend/src/services/attendanceLeaveApi.js`.
 
 ## Required analysis
 
 1. Enumerate fields and relations declared on `regularization_requests`.
-2. Compare every service/notifier Prisma argument with that model.
-3. Check whether each write/read verifies `employee_id` belongs to authenticated `companyId`.
-4. Determine whether current tests exercise the actual Prisma schema contract or only mock the query arguments.
-5. Record exact failure paths, severity, safe remediation and required tests.
+2. Compare regularization, shift, holiday and comp-off service arguments with the declared Prisma fields and relations.
+3. Compare every attendance controller method with service exports and every frontend attendance API path with mounted routes.
+4. Check whether each read/write verifies employee ownership against authenticated `companyId`.
+5. Determine whether current tests exercise the actual Prisma schema contract or only mock query arguments.
+6. Record exact failure paths, severity, safe remediation and required tests.
 
 ## Acceptance criteria
 
@@ -35,10 +37,12 @@ Trace Attendance regularization from Prisma model through service, controller, n
 
 ## Initial source evidence
 
-- Prisma `regularization_requests` model declares `id`, `employee_id`, date/time, reason, status and audit timestamps; it declares neither `company_id` nor an `employee` relation.
-- Attendance service uses `company_id` in regularization create/find filters and includes `employee` in the pending query.
-- Notification service also filters by `company_id` and includes `employee`.
-- Existing test mocks assert a `company_id` filter without validating the generated Prisma model, so they do not detect the mismatch.
+- Prisma `regularization_requests` has no `company_id` or employee relation and declares `requested_checkin` / `requested_checkout`; service/notifier use unsupported fields, relation includes and underscore variants.
+- `employee_shifts` has no `deleted_at`; check-in/out query it with that unsupported filter. `shifts` declares `late_grace_mins` / `early_leave_mins`, while service writes/reads `late_grace_minutes` / `early_grace_minutes`.
+- `holidays` requires `year` and declares `recurring_yearly` / `applicable_branches`; service writes unsupported `is_recurring` / `branch_id` and omits required `year`.
+- `leave_balances` has no `company_id`; Attendance overtime comp-off upsert includes it in create data.
+- Controller calls `svc.updateShift`, `svc.deleteShift` and `svc.loadNationalHolidays`, but those methods are absent from `attendance.service.js`. Frontend ShiftAssignmentPage calls `POST /attendance/shifts/assign`, but no matching route is mounted.
+- Existing mocks assert unsupported arguments and do not validate the generated Prisma model, so they do not detect these contract failures.
 
 ## Safety
 
