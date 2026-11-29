@@ -130,14 +130,20 @@ const attendanceService = {
     if (existing?.check_in) throw new Error('ALREADY_CHECKED_IN');
 
     let isLate = false;
+    const shiftDate = new Date(today);
     const empShift = await db.employee_shifts.findFirst({
-      where:   { employee_id: employeeId, deleted_at: null },
+      where: {
+        employee_id: employeeId,
+        effective_from: { lte: shiftDate },
+        OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
+      },
       include: { shift: true },
+      orderBy: { effective_from: 'desc' },
     }).catch(() => null);
 
     if (empShift?.shift?.start_time) {
       const [sh, sm]   = empShift.shift.start_time.split(':').map(Number);
-      const grace      = empShift.shift.late_grace_minutes || 15;
+      const grace      = empShift.shift.late_grace_mins || 15;
       const istNow     = new Date(now.getTime() + 330 * 60000);
       const nowMin     = istNow.getHours() * 60 + istNow.getMinutes();
       isLate = nowMin > (sh * 60 + sm + grace);
@@ -184,17 +190,24 @@ const attendanceService = {
 
     let overtimeHours    = 0;
     let isEarlyDeparture = false;
+    const shiftDate = new Date(today);
     const empShift = await db.employee_shifts.findFirst({
-      where:   { employee_id: employeeId, deleted_at: null },
+      where: {
+        employee_id: employeeId,
+        effective_from: { lte: shiftDate },
+        OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
+      },
       include: { shift: true },
+      orderBy: { effective_from: 'desc' },
     }).catch(() => null);
 
     if (empShift?.shift) {
       overtimeHours = Math.max(0, workingHours - (empShift.shift.total_hours || 8));
       if (empShift.shift.end_time) {
         const [eh, em]  = empShift.shift.end_time.split(':').map(Number);
+        const grace      = empShift.shift.early_leave_mins || 15;
         const istNow    = new Date(now.getTime() + 330 * 60000);
-        isEarlyDeparture = (istNow.getHours() * 60 + istNow.getMinutes()) < (eh * 60 + em - 5);
+        isEarlyDeparture = (istNow.getHours() * 60 + istNow.getMinutes()) < (eh * 60 + em - grace);
       }
     }
 
@@ -477,7 +490,6 @@ const attendanceService = {
           },
           update: { accrued: { increment: record.overtime_hours >= 8 ? 1 : 0.5 } },
           create: {
-            company_id:    companyId,
             employee_id:   record.employee_id,
             leave_type_id: compOffType.id,
             year,
@@ -509,8 +521,8 @@ const attendanceService = {
         start_time:          data.startTime,
         end_time:            data.endTime,
         total_hours:         totalHours,
-        late_grace_minutes:  data.lateGraceMinutes  || 15,
-        early_grace_minutes: data.earlyGraceMinutes || 15,
+        late_grace_mins:     data.lateGraceMinutes  || 15,
+        early_leave_mins:    data.earlyGraceMinutes || 15,
         week_offs:           JSON.stringify(data.weekOffs || ['sunday']),
         is_active:           true,
       },
@@ -530,14 +542,20 @@ const attendanceService = {
   },
 
   addHoliday: async (db, companyId, data) => {
+    const holidayDate = new Date(data.date);
+    const branchIds = Array.isArray(data.branchIds)
+      ? data.branchIds
+      : (data.branchId ? [data.branchId] : []);
+
     return db.holidays.create({
       data: {
-        company_id:   companyId,
-        date:         new Date(data.date),
-        name:         data.name,
-        type:         data.type         || 'national',
-        is_recurring: data.isRecurring  || false,
-        branch_id:    data.branchId     || null,
+        company_id:          companyId,
+        date:                holidayDate,
+        year:                holidayDate.getFullYear(),
+        name:                data.name,
+        type:                data.type || 'national',
+        recurring_yearly:    data.isRecurring || false,
+        applicable_branches: JSON.stringify(branchIds),
       },
     });
   },
