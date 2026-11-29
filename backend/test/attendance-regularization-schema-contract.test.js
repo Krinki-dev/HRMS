@@ -188,3 +188,128 @@ test('regularization notification does not send for a request whose employee is 
   assert.deepEqual(employeeQuery, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
   assert.equal(userQuery, false);
 });
+
+
+test('check-in selects the effective employee shift using declared fields', async () => {
+  let shiftQuery;
+  const db = {
+    employees: { findFirst: async () => ({ id: EMPLOYEE_A }) },
+    attendance: {
+      findFirst: async () => null,
+      upsert: async () => {},
+    },
+    employee_shifts: {
+      findFirst: async (args) => {
+        shiftQuery = args;
+        return { shift: { start_time: '09:00', late_grace_mins: 15 } };
+      },
+    },
+  };
+
+  await service.checkIn(db, COMPANY_A, EMPLOYEE_A);
+
+  assert.equal(shiftQuery.where.employee_id, EMPLOYEE_A);
+  assert.ok(shiftQuery.where.effective_from.lte instanceof Date);
+  assert.deepEqual(shiftQuery.where.OR, [
+    { effective_to: null },
+    { effective_to: { gte: shiftQuery.where.effective_from.lte } },
+  ]);
+  assert.equal(Object.hasOwn(shiftQuery.where, 'deleted_at'), false);
+  assert.deepEqual(shiftQuery.orderBy, { effective_from: 'desc' });
+});
+
+test('check-out selects the effective employee shift using declared fields', async () => {
+  let shiftQuery;
+  const db = {
+    employees: { findFirst: async () => ({ id: EMPLOYEE_A }) },
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-a',
+        check_in: new Date(Date.now() - 8 * 60 * 60 * 1000),
+        check_out: null,
+      }),
+      update: async () => {},
+    },
+    employee_shifts: {
+      findFirst: async (args) => {
+        shiftQuery = args;
+        return { shift: { end_time: '18:00', total_hours: 8, early_leave_mins: 15 } };
+      },
+    },
+  };
+
+  await service.checkOut(db, COMPANY_A, EMPLOYEE_A);
+
+  assert.equal(shiftQuery.where.employee_id, EMPLOYEE_A);
+  assert.ok(shiftQuery.where.effective_from.lte instanceof Date);
+  assert.equal(Object.hasOwn(shiftQuery.where, 'deleted_at'), false);
+});
+
+test('shift creation writes the declared grace-period fields', async () => {
+  let createData;
+  const db = { shifts: { create: async ({ data }) => { createData = data; return data; } } };
+
+  await service.createShift(db, COMPANY_A, {
+    name: 'General',
+    startTime: '09:00',
+    endTime: '18:00',
+    lateGraceMinutes: 20,
+    earlyGraceMinutes: 10,
+    weekOffs: ['sunday'],
+  });
+
+  assert.equal(createData.late_grace_mins, 20);
+  assert.equal(createData.early_leave_mins, 10);
+  assert.equal(Object.hasOwn(createData, 'late_grace_minutes'), false);
+  assert.equal(Object.hasOwn(createData, 'early_grace_minutes'), false);
+});
+
+test('holiday creation supplies required year and declared recurrence/branch fields', async () => {
+  let createData;
+  const db = { holidays: { create: async ({ data }) => { createData = data; return data; } } };
+
+  await service.addHoliday(db, COMPANY_A, {
+    date: '2026-08-15',
+    name: 'Independence Day',
+    type: 'national',
+    isRecurring: true,
+    branchIds: ['branch-a', 'branch-b'],
+  });
+
+  assert.equal(createData.year, 2026);
+  assert.equal(createData.recurring_yearly, true);
+  assert.equal(createData.applicable_branches, JSON.stringify(['branch-a', 'branch-b']));
+  assert.equal(Object.hasOwn(createData, 'is_recurring'), false);
+  assert.equal(Object.hasOwn(createData, 'branch_id'), false);
+});
+
+test('overtime comp-off creates leave balance using only declared fields', async () => {
+  let balanceArgs;
+  const db = {
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-a',
+        employee_id: EMPLOYEE_A,
+        date: new Date('2026-11-28T00:00:00.000Z'),
+        overtime_hours: 8,
+      }),
+      update: async () => {},
+    },
+    leave_types: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { company_id: COMPANY_A, code: 'CO', deleted_at: null });
+        return { id: 'comp-off-type-a' };
+      },
+    },
+    leave_balances: {
+      upsert: async (args) => { balanceArgs = args; },
+    },
+  };
+
+  await service.approveOvertime(db, 'attendance-a', COMPANY_A, { type: 'comp_off' });
+
+  assert.equal(balanceArgs.create.employee_id, EMPLOYEE_A);
+  assert.equal(balanceArgs.create.leave_type_id, 'comp-off-type-a');
+  assert.equal(balanceArgs.create.accrued, 1);
+  assert.equal(Object.hasOwn(balanceArgs.create, 'company_id'), false);
+});
