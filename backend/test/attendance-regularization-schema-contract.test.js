@@ -313,3 +313,21 @@ test('overtime comp-off creates leave balance using only declared fields', async
   assert.equal(balanceArgs.create.accrued, 1);
   assert.equal(Object.hasOwn(balanceArgs.create, 'company_id'), false);
 });
+
+
+test('pending regularization PostgreSQL join executes against the generated tenant schema', {
+  skip: !process.env.DEV_TENANT_DATABASE_URL && 'DEV_TENANT_DATABASE_URL is not configured',
+}, async () => {
+  const { PrismaClient } = require('@prisma/client');
+  const { randomUUID } = require('node:crypto');
+  const db = new PrismaClient({
+    datasources: { db: { url: process.env.DEV_TENANT_DATABASE_URL } },
+  });
+
+  try {
+    const rows = await service.getPendingRegularizations(db, randomUUID());
+    assert.deepEqual(rows, []);
+  } finally {
+    await db.$disconnect();
+  }
+});
