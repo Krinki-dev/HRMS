@@ -277,3 +277,15 @@ Product domain:     PRODUCT_DOMAIN env var
 All seven outstanding owner choices are now approved. See [34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md](34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md) for authoritative detail.
 
 Key pricing constraint: fixed plans with **no employee-count ceiling or employee-count overage in any plan**. Audit legacy employee-count billing logic and replace employee bands with feature/service-capability tiers plus transparent infrastructure fair-use controls. Phase 32 membership design must be revised for one login across authorized companies, company-admin approval, explicit company switching and audited revoke/re-approve transfers. GAP-0068 and D-005 remain engineering blockers; no DDL is authorized by the owner decisions alone.
+
+
+---
+
+## Cycle 01 Phases 34–36 — Attendance schema, API and ownership
+
+- Phase 34 audit: CYCLE-01-IMPLEMENTATION-PHASE-34.md.
+- Phase 35 Prisma schema-contract correction: CYCLE-01-IMPLEMENTATION-PHASE-35.md.
+- Phase 36 company-safe shift assignment and frontend contract repair: CYCLE-01-IMPLEMENTATION-PHASE-36.md.
+- Plans and independent verification: CYCLE-01-PLAN-PHASE-34.md / CYCLE-01-PLAN-VERIFICATION-PHASE-34.md; same Phase 35 and Phase 36 plan pairs.
+- GAP-0070 and GAP-0072 Fixed — exact-head CI verified. GAP-0071 remains partially addressed/open.
+- Exact-head CI: Backend 296/296, PostgreSQL integration 1/1, Frontend Build passed on 32573389b9e1a5cfee00d24a54ff4dade179aa08.
