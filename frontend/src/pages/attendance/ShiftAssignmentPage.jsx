@@ -5,9 +5,9 @@ import api             from '../../services/api';
 import { PageHeader, Button, Select, Spinner, SearchInput, Badge } from '../../components/ui/Common';
 
 const shiftApi = {
-  getShifts:   ()             => api.get('/attendance/shifts').then(r => r.data),
+  getShifts:   ()             => api.get('/settings/shifts').then(r => r.data),
   getEmployees:(p)            => api.get('/employees', { params: p }).then(r => r.data),
-  assignShift: (d)            => api.post('/attendance/shifts/assign', d).then(r => r.data),
+  assignShift: (d)            => api.post('/settings/shifts/' + d.shiftId + '/assign', { employeeIds: d.employeeIds, effectiveFrom: d.effectiveFrom }).then(r => r.data),
 };
 
 export default function ShiftAssignmentPage() {
@@ -67,7 +67,7 @@ export default function ShiftAssignmentPage() {
 
   const shiftOptions = shifts.map(s => ({
     value: s.id,
-    label: `${s.shift_name} (${s.start_time}–${s.end_time})`,
+    label: `${s.name} (${s.start_time}–${s.end_time})`,
   }));
 
   return (
@@ -117,12 +117,10 @@ export default function ShiftAssignmentPage() {
                   : 'border-gray-200 hover:border-blue-300'
               }`}
             >
-              <p className="text-sm font-bold text-gray-900 tracking-tight">{s.shift_name}</p>
+              <p className="text-sm font-bold text-gray-900 tracking-tight">{s.name}</p>
               <p className="text-xs text-gray-500 mt-0.5">{s.start_time} — {s.end_time}</p>
-              {s.break_duration_mins > 0 && (
-                <p className="text-xs text-gray-400">Break: {s.break_duration_mins} min ({s.is_break_paid ? 'paid' : 'unpaid'})</p>
-              )}
-              {s.is_overnight && <span className="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded mt-1 inline-block">Night Shift</span>}
+              <p className="text-xs text-gray-500 mt-1">{s.total_hours} hrs · Late grace: {s.late_grace_mins} min · Early grace: {s.early_leave_mins} min</p>
+              <p className="text-xs text-gray-400">{s.employeeCount} assigned employees</p>
             </div>
           ))}
         </div>
