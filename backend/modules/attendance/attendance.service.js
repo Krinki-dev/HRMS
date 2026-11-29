@@ -326,18 +326,18 @@ const attendanceService = {
     });
     if (!employee) throw new Error('NOT_FOUND');
 
+    const targetDate = new Date(date);
     const existing = await db.regularization_requests.findFirst({
-      where: { employee_id: employee.id, company_id: companyId, date: new Date(date), status: 'pending' },
+      where: { employee_id: employee.id, date: targetDate, status: 'pending' },
     });
     if (existing) throw new Error('DUPLICATE_REQUEST');
 
     return db.regularization_requests.create({
       data: {
-        company_id:          companyId,
-        employee_id:         employee.id,
-        date:                new Date(date),
-        requested_check_in:  requestedCheckIn  ? new Date(requestedCheckIn)  : null,
-        requested_check_out: requestedCheckOut ? new Date(requestedCheckOut) : null,
+        employee_id: employee.id,
+        date: targetDate,
+        requested_checkin: requestedCheckIn ? new Date(requestedCheckIn) : null,
+        requested_checkout: requestedCheckOut ? new Date(requestedCheckOut) : null,
         reason,
         status: 'pending',
       },
@@ -345,32 +345,59 @@ const attendanceService = {
   },
 
   getPendingRegularizations: async (db, companyId) => {
-    return db.regularization_requests.findMany({
-      where:   { company_id: companyId, status: 'pending' },
-      include: {
-        employee: {
-          select: { id: true, first_name: true, last_name: true, employee_code: true },
-        },
-      },
-      orderBy: { created_at: 'asc' },
-    });
+    // The Prisma model intentionally has no employee relation or company_id column.
+    // Join through employees in SQL so the company predicate is enforced in the DB.
+    return db.$queryRaw`
+      SELECT
+        rr.id,
+        rr.employee_id,
+        rr.date,
+        rr.requested_checkin,
+        rr.requested_checkout,
+        rr.reason,
+        rr.document_url,
+        rr.status,
+        rr.approved_by,
+        rr.approved_at,
+        rr.rejection_reason,
+        rr.created_at,
+        rr.updated_at,
+        jsonb_build_object(
+          'id', e.id,
+          'first_name', e.first_name,
+          'last_name', e.last_name,
+          'employee_code', e.employee_code
+        ) AS employee
+      FROM regularization_requests AS rr
+      INNER JOIN employees AS e ON e.id = rr.employee_id
+      WHERE e.company_id = ${companyId}
+        AND e.deleted_at IS NULL
+        AND rr.status = 'pending'
+      ORDER BY rr.created_at ASC
+    `;
   },
 
   approveRegularization: async (db, requestId, companyId, approverId) => {
     const req = await db.regularization_requests.findFirst({
-      where: { id: requestId, company_id: companyId, status: 'pending' },
+      where: { id: requestId, status: 'pending' },
     });
     if (!req) throw new Error('NOT_FOUND');
 
-    const workingHours = req.requested_check_in && req.requested_check_out
-      ? calcWorkingHours(req.requested_check_in, req.requested_check_out) : 0;
+    const employee = await db.employees.findFirst({
+      where: { id: req.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+
+    const workingHours = req.requested_checkin && req.requested_checkout
+      ? calcWorkingHours(req.requested_checkin, req.requested_checkout) : 0;
 
     await Promise.all([
       db.attendance.upsert({
         where:  { employee_id_date: { employee_id: req.employee_id, date: req.date } },
         update: {
-          check_in:      req.requested_check_in,
-          check_out:     req.requested_check_out,
+          check_in:      req.requested_checkin,
+          check_out:     req.requested_checkout,
           status:        'present',
           working_hours: workingHours,
           regularized:   true,
@@ -378,8 +405,8 @@ const attendanceService = {
         create: {
           employee_id:   req.employee_id,
           date:          req.date,
-          check_in:      req.requested_check_in,
-          check_out:     req.requested_check_out,
+          check_in:      req.requested_checkin,
+          check_out:     req.requested_checkout,
           status:        'present',
           working_hours: workingHours,
           regularized:   true,
@@ -395,9 +422,16 @@ const attendanceService = {
   rejectRegularization: async (db, requestId, companyId, approverId, reason) => {
     if (!reason) throw new Error('REASON_REQUIRED');
     const request = await db.regularization_requests.findFirst({
-      where: { id: requestId, company_id: companyId, status: 'pending' },
+      where: { id: requestId, status: 'pending' },
     });
     if (!request) throw new Error('NOT_FOUND');
+
+    const employee = await db.employees.findFirst({
+      where: { id: request.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+
     return db.regularization_requests.update({
       where: { id: request.id },
       data:  { status: 'rejected', approved_by: approverId, rejection_reason: reason },
