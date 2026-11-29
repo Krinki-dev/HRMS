@@ -79,21 +79,29 @@ test('regularization submission rejects an employee outside the company', async 
   assert.equal(createCalled, false);
 });
 
-test('regularization rejection refuses a request owned by another company', async () => {
+test('regularization rejection verifies request employee ownership before update', async () => {
+  let employeeQuery;
   let updateCalled = false;
   const db = {
     regularization_requests: {
       findFirst: async ({ where }) => {
-        assert.equal(where.company_id, companyA);
-        return null;
+        assert.deepEqual(where, { id: 'request-b', status: 'pending' });
+        return { id: 'request-b', employee_id: employeeB };
       },
       update: async () => { updateCalled = true; },
+    },
+    employees: {
+      findFirst: async ({ where }) => {
+        employeeQuery = where;
+        return null;
+      },
     },
   };
   await assert.rejects(
     service.rejectRegularization(db, 'request-b', companyA, 'manager-a', 'Invalid'),
     /NOT_FOUND/
   );
+  assert.deepEqual(employeeQuery, { id: employeeB, company_id: companyA, deleted_at: null });
   assert.equal(updateCalled, false);
 });
 
