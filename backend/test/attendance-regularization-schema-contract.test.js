@@ -1,0 +1,190 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const service = require('../modules/attendance/attendance.service');
+const eventNotifier = require('../modules/notifications/event-notifier.service');
+
+const COMPANY_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const EMPLOYEE_A = '11111111-1111-4111-8111-111111111111';
+const EMPLOYEE_B = '22222222-2222-4222-8222-222222222222';
+
+test('regularization submission uses only Prisma fields declared by the model', async () => {
+  let duplicateWhere;
+  let createData;
+  const date = new Date('2026-11-28T00:00:00.000Z');
+  const requestedCheckIn = new Date('2026-11-28T03:30:00.000Z');
+  const requestedCheckOut = new Date('2026-11-28T12:30:00.000Z');
+
+  const db = {
+    employees: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: EMPLOYEE_A, company_id: COMPANY_A, deleted_at: null });
+        return { id: EMPLOYEE_A };
+      },
+    },
+    regularization_requests: {
+      findFirst: async ({ where }) => { duplicateWhere = where; return null; },
+      create: async ({ data }) => { createData = data; return data; },
+    },
+  };
+
+  await service.submitRegularization(db, EMPLOYEE_A, COMPANY_A, {
+    date: '2026-11-28',
+    requestedCheckIn: requestedCheckIn.toISOString(),
+    requestedCheckOut: requestedCheckOut.toISOString(),
+    reason: 'Please correct my attendance',
+  });
+
+  assert.deepEqual(duplicateWhere, {
+    employee_id: EMPLOYEE_A,
+    date,
+    status: 'pending',
+  });
+  assert.deepEqual(createData, {
+    employee_id: EMPLOYEE_A,
+    date,
+    requested_checkin: requestedCheckIn,
+    requested_checkout: requestedCheckOut,
+    reason: 'Please correct my attendance',
+    status: 'pending',
+  });
+  assert.equal(Object.hasOwn(createData, 'company_id'), false);
+  assert.equal(Object.hasOwn(createData, 'requested_check_in'), false);
+  assert.equal(Object.hasOwn(createData, 'requested_check_out'), false);
+});
+
+test('pending regularizations are joined to employees under the authenticated company', async () => {
+  let sql = '';
+  let values = [];
+  const expected = [{
+    id: 'request-a',
+    employee_id: EMPLOYEE_A,
+    date: new Date('2026-11-28T00:00:00.000Z'),
+    requested_checkin: null,
+    requested_checkout: null,
+    reason: 'Attendance correction',
+    status: 'pending',
+    employee: { id: EMPLOYEE_A, first_name: 'A', last_name: 'Employee', employee_code: 'A-001' },
+  }];
+  const db = {
+    $queryRaw: async (strings, ...params) => {
+      sql = strings.join('');
+      values = params;
+      return expected;
+    },
+  };
+
+  const result = await service.getPendingRegularizations(db, COMPANY_A);
+
+  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /e\.company_id =/);
+  assert.match(sql, /e\.deleted_at IS NULL/);
+  assert.deepEqual(values, [COMPANY_A]);
+  assert.deepEqual(result, expected);
+});
+
+test('approval rejects a foreign-company request before attendance or status writes', async () => {
+  let attendanceWrite = false;
+  let requestWrite = false;
+  let employeeQuery;
+  const db = {
+    regularization_requests: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'request-b', status: 'pending' });
+        return {
+          id: 'request-b',
+          employee_id: EMPLOYEE_B,
+          date: new Date('2026-11-28T00:00:00.000Z'),
+          requested_checkin: null,
+          requested_checkout: null,
+        };
+      },
+      update: async () => { requestWrite = true; },
+    },
+    employees: {
+      findFirst: async ({ where }) => { employeeQuery = where; return null; },
+    },
+    attendance: {
+      upsert: async () => { attendanceWrite = true; },
+    },
+  };
+
+  await assert.rejects(
+    service.approveRegularization(db, 'request-b', COMPANY_A, 'manager-a'),
+    /NOT_FOUND/
+  );
+  assert.deepEqual(employeeQuery, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
+  assert.equal(attendanceWrite, false);
+  assert.equal(requestWrite, false);
+});
+
+test('approval uses the schema-declared requested_checkin and requested_checkout fields', async () => {
+  let attendanceArgs;
+  let updateArgs;
+  const requestedCheckIn = new Date('2026-11-28T03:30:00.000Z');
+  const requestedCheckOut = new Date('2026-11-28T12:30:00.000Z');
+  const db = {
+    regularization_requests: {
+      findFirst: async () => ({
+        id: 'request-a',
+        employee_id: EMPLOYEE_A,
+        date: new Date('2026-11-28T00:00:00.000Z'),
+        requested_checkin: requestedCheckIn,
+        requested_checkout: requestedCheckOut,
+      }),
+      update: async (args) => { updateArgs = args; },
+    },
+    employees: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: EMPLOYEE_A, company_id: COMPANY_A, deleted_at: null });
+        return { id: EMPLOYEE_A };
+      },
+    },
+    attendance: {
+      upsert: async (args) => { attendanceArgs = args; },
+    },
+  };
+
+  await service.approveRegularization(db, 'request-a', COMPANY_A, 'manager-a');
+
+  assert.equal(attendanceArgs.update.check_in, requestedCheckIn);
+  assert.equal(attendanceArgs.update.check_out, requestedCheckOut);
+  assert.equal(attendanceArgs.create.check_in, requestedCheckIn);
+  assert.equal(attendanceArgs.create.check_out, requestedCheckOut);
+  assert.deepEqual(updateArgs, {
+    where: { id: 'request-a' },
+    data: { status: 'approved', approved_by: 'manager-a', approved_at: updateArgs.data.approved_at },
+  });
+  assert.ok(updateArgs.data.approved_at instanceof Date);
+});
+
+test('regularization notification does not send for a request whose employee is outside the company', async () => {
+  let employeeQuery;
+  let userQuery = false;
+  const db = {
+    regularization_requests: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'request-b' });
+        return { id: 'request-b', employee_id: EMPLOYEE_B };
+      },
+    },
+    employees: {
+      findFirst: async ({ where }) => { employeeQuery = where; return null; },
+    },
+    users: {
+      findFirst: async () => { userQuery = true; return null; },
+    },
+  };
+
+  await eventNotifier.notifyRegularizationDecision({
+    db,
+    tenantId: 'tenant-a',
+    companyId: COMPANY_A,
+    requestId: 'request-b',
+    decision: 'approved',
+  });
+
+  assert.deepEqual(employeeQuery, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
+  assert.equal(userQuery, false);
+});
