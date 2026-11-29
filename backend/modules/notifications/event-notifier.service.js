@@ -459,10 +459,18 @@ const eventNotifier = {
   async notifyRegularizationDecision({ db, tenantId, companyId, requestId, decision, reason }) {
     if (!requestId) return;
     const request = await db.regularization_requests.findFirst({
-      where: { id: requestId, company_id: companyId },
-      include: { employee: true },
+      where: { id: requestId },
     });
-    if (!request?.employee) return;
+    if (!request) return;
+
+    const employee = await db.employees.findFirst({
+      where: {
+        id: request.employee_id,
+        company_id: companyId,
+        deleted_at: null,
+      },
+    });
+    if (!employee) return;
 
     const user = await db.users.findFirst({
       where: {
@@ -473,7 +481,7 @@ const eventNotifier = {
       },
     });
 
-    const employeeName = `${request.employee.first_name || ''} ${request.employee.last_name || ''}`.trim() || 'Employee';
+    const employeeName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
     const title = `Attendance regularization ${decision}`;
     const body = decision === 'approved'
       ? 'Your attendance regularization request has been approved.'
@@ -490,12 +498,12 @@ const eventNotifier = {
       emailHtml: `<p>Hello ${employeeName},</p><p>${body}</p>`,
       smsText: `HRMS: Regularization request ${decision}.${reason ? ` Reason: ${reason}` : ''}`,
       recipients: [{
-        email: user?.email || request.employee.work_email || request.employee.personal_email,
-        phone: request.employee.phone,
+        email: user?.email || employee.work_email || employee.personal_email,
+        phone: employee.phone,
       }],
       inAppUserIds: user?.id ? [user.id] : [],
     });
-  },
+  }
 };
 
 module.exports = eventNotifier;
