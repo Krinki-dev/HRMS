@@ -1459,3 +1459,30 @@ Important pricing correction: an earlier assistant recommendation mentioned empl
 Next safe product/architecture task: revise the Phase 32 membership design against the approved decisions, including pending/approved/revoked lifecycle, admin authorization, company switching, token/session revocation, audit history and safe legacy backfill. GAP-0068 remains open. Owner approval of semantics is not authorization for DDL; D-005 canonical migration baseline and implementation safety gates still apply.
 
 No code or database changes are implied by this documentation checkpoint. Keep `main` untouched and continue on `architecture/postgres-tenant-isolation`.
+
+
+---
+
+## CURRENT AUTHORITATIVE HANDOFF — Cycles 34–36 (2026-11-30)
+
+### Verified current work
+- Phase 34 Attendance source audit: GAP-0070 Prisma schema contract drift; GAP-0071 duplicate Attendance route/frontend contract drift; GAP-0072 missing employee-company validation in shift assignment.
+- Phase 35 fixed GAP-0070 without DDL.
+- Phase 36 fixed GAP-0072 with transactional company-scoped employee validation and aligned ShiftAssignmentPage to the canonical Settings API.
+- Source head at verification: 32573389b9e1a5cfee00d24a54ff4dade179aa08.
+- Exact-head CI: Backend Tests 296 passed, 0 failed, 0 skipped (run 46314175038); Tenant Migration PostgreSQL Integration 1/1 passed (run 46314175021); Frontend Build passed (run 46314175073).
+- GAP-0070 and GAP-0072 Fixed — CI verified. GAP-0071 partially addressed/open; duplicate Attendance controller endpoints still need caller inventory and safe delegation/deprecation.
+
+### Overall project state
+- HRMS-D-003 In Progress; GAP-0068 remains Open/Blocked on Central multi-company membership mapping and trusted legacy backfill. GAP-0069 code regression is covered by backend CI; authenticated password-reset E2E remains outstanding.
+- HRMS-D-004 In Progress; 82-model schema ownership inventory exists, but query-by-query audit across all remaining modules/workers/reports/exports/WebSockets, composite same-company FK feasibility and Central deployed-role/catalog proof remain open.
+- HRMS-D-005 Blocked on canonical PostgreSQL migration baseline and adoption/backfill design.
+- Owner decisions from 2026-11-30 are recorded and approved; fixed plans must have no employee-count ceiling or employee-count overage. Phase 32 membership design is updated to company-admin approval and revoke/re-approve transfer with history.
+
+### Next exact task
+1. Finish GAP-0071 caller inventory and reconcile the duplicate Attendance shift/holiday endpoints; do not remove routes until consumers are known.
+2. Continue HRMS-D-004 query-by-query ownership audit across remaining operational modules and background workers, with negative cross-company tests.
+3. Review composite same-company FK feasibility and prepare Central deployed app-role/catalog evidence path.
+4. Only then return to D-005 canonical migration baseline design; no DDL until that baseline is independently verified.
+
+No production DB, SQL, DDL, migration, deployment, payment, credential change or customer-data mutation occurred. Keep main untouched.
