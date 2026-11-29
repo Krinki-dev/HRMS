@@ -258,3 +258,60 @@ This is a product recommendation, not yet an approved schema. It may require rev
 7. **Membership transfer:** If a person leaves one company and joins another, should the old membership be explicitly revoked and the new one approved, with history preserved? (Recommended: yes.)
 
 Until these questions are answered, record them as open. No membership DDL or production migration is authorized.
+
+
+---
+
+## Owner-approved decisions — 2026-11-30 (final responses)
+
+The owner explicitly approved the following decisions. These supersede the pending questions listed in earlier sections. Treat them as product-owner-approved requirements; implementation still requires the relevant technical plans, tests and safety gates.
+
+### A3. Group workspaces and multi-company identity
+
+- Different PANs belonging to the same parent/group owner are managed in **one Syntern workspace** as separate Legal Entities / Operational Companies.
+- A person may use **one login** to switch between multiple companies for which they have been authorized.
+- Each company retains separate roles, permissions, employee/payroll records and company-scoped access. A company switch must establish an explicit active company context; it must not merge data or grant implicit access to sibling companies.
+- A Central Tenant / Workspace remains the SaaS customer and storage boundary. A Legal Entity / Operational Company is a separate employer/business inside that workspace. Branches and statutory registrations remain distinct subordinate records.
+
+### A4. Hosting and launch scope
+
+- Launch scope is **Syntern Cloud plus secure internet/VPN self-hosting**.
+- Customer-managed cloud/on-prem deployments should run the HRMS application and PostgreSQL together on the same trusted host/network.
+- **LAN/intranet-only installation is not required for the first commercial release.** It may be evaluated as a later, separately tested deployment profile.
+- Do not promise offline/cloud synchronization. A single-PC setup is not a supported production deployment profile.
+
+### A6. Backup destinations
+
+- Launch backup destination support should include all three: **Syntern-managed encrypted backup, Google Drive and Microsoft OneDrive**.
+- Customer-managed destinations remain optional where applicable; Syntern-managed backup must provide a default path.
+- Backup encryption, tenant-scoped recovery, restore verification and destructive-action safeguards remain mandatory. Listing a destination as supported is not evidence that restore/recovery is production-ready.
+
+### A1/A2/A5. Pricing correction — fixed plans, no employee-count ceiling
+
+The owner confirms fixed plans, and clarifies that **there must be no employee-count limit in any plan**. This supersedes the earlier recommendation for employee-count bands and any legacy plan wording that imposes a maximum employee count or per-employee overage.
+
+Approved pricing direction:
+- Use fixed subscription plans with predictable plan prices.
+- Do not cap the number of employees in Free, Trial or paid plans solely by employee count; do not trigger automatic plan upgrades or employee overage charges based on employee count.
+- Differentiate standard plans by included features/modules, workflow and administration capabilities, integrations, and support level—not employee-count ceilings.
+- Keep transparent infrastructure fair-use controls separate from employee limits. These may address storage volume, upload size, API/request throughput, background processing, backup retention, or abuse/security protection. They must be disclosed, measurable, and must not be disguised employee caps.
+- Offer a separately quoted Enterprise/service-capacity package where a customer's actual infrastructure, dedicated-instance, performance, SLA, DR, onboarding or support requirements materially exceed standard service assumptions. Quote against measurable resource and service requirements, not a vague "speed" promise.
+- Validate plan economics and publish actual prices only after realistic infrastructure, storage, support and gross-margin modelling. Exact price amounts, feature matrix and fair-use thresholds remain to be designed; they are not approved by this decision.
+
+### Membership and identity decisions (GAP-0068 / Phase 32)
+
+The owner approved these membership defaults:
+- A user may have one login and multiple authorized company memberships within the same Central Tenant / Workspace.
+- A new company membership must be approved by an **authorized company administrator**; email verification alone is not sufficient to grant access.
+- When a person moves from one company to another, **revoke the old membership and separately approve the new membership**, preserving historical membership and audit history. Do not silently transfer or rewrite historical ownership.
+- Company switching must enforce membership status and company-specific permissions on every request/token context; revoke/refresh behavior must prevent stale sessions from retaining old-company access.
+
+These approvals settle the corresponding product semantics for Phase 32 design. They do not authorize DDL or a production migration by themselves. The design must still specify pending/approved/revoked states, inviter/admin authorization, audit fields, token/session invalidation, same-email multi-company mapping, safe legacy backfill and fail-closed behavior. GAP-0068 remains open until implementation and verification.
+
+### Decision status
+
+- A3 group workspace, single login/company switcher and separate permissions: **Owner-approved**.
+- A4 cloud + secure internet/VPN self-hosting first; no LAN-only launch requirement: **Owner-approved**.
+- A6 Syntern + Google Drive + OneDrive backup destinations: **Owner-approved direction; restore readiness remains an engineering gate**.
+- Pricing: fixed plans, no employee-count ceilings or employee overage: **Owner-approved**. Feature matrix, price amounts and infrastructure fair-use thresholds remain open design work.
+- Membership approval and revoke/re-approve transfer semantics: **Owner-approved**. Phase 32 technical design and GAP-0068 implementation remain outstanding.
