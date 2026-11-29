@@ -9,7 +9,7 @@
 - The plan is grounded in the current Prisma model, which has an `employee_id` scalar and no `company_id` or employee relation.
 - The proposed approach does not invent a database column or Prisma relation.
 - Each company-scoped path resolves the employee through `employees.company_id` before returning or mutating a regularization request.
-- The pending list uses a company-scoped employee ID set rather than an unsupported relation include.
+- The pending list uses a parameterized PostgreSQL join constrained by the authenticated company rather than an unsupported Prisma relation include or a cross-company request scan.
 - The notification path receives the same ownership check as the write path.
 - The plan updates misleading mock tests and adds valid positive/negative coverage.
 - No DDL or production operation is needed for the proposed correction; D-005 remains a separate migration-baseline blocker.
