@@ -322,3 +322,16 @@ These are inherited from prior source-audit notes and must be rechecked against 
 - Commits: route `3ea6243b82d7233cace326d55e4525263af720aa`; regression test `5fcb3f7d36bcc392cb5f14837ac6aee2dbb82d45`; report `07d5973b6fcd4d989c6a890671d6e07684ef77df`.
 - Status: **Fixed — Awaiting Verification**. Post-commit source re-fetch confirms the new call, absence of the old call, and regression assertion. Node test runner, full suite, exact-head CI and authenticated E2E have not been run/verified.
 - This does not resolve GAP-0068's multi-company mapping blocker. No DDL, migration, DB connection, deployment or customer-data operation; `main` untouched.
+
+
+---
+
+## Cycle 01 Phase 34–36 — Attendance schema, endpoint and ownership findings (2026-11-30)
+
+- **GAP-0070 (P1, Attendance/Schema contract): Fixed — exact-head CI verified.** Attendance service/notifier used undeclared Prisma fields/relations for regularization, shift assignments, holidays and comp-off. Source was aligned to the current Prisma models without DDL. Regression tests and a PostgreSQL-backed pending-regularization join test passed on head 32573389b9e1a5cfee00d24a54ff4dade179aa08.
+- **GAP-0071 (P1, Attendance/API contract): Partially addressed — Open.** ShiftAssignmentPage now uses canonical Settings shift routes and schema-backed response fields. The duplicate Attendance controller endpoints still call missing Attendance service methods for updateShift, deleteShift and loadNationalHolidays. Canonical equivalents exist in settings.service/settings.routes. Inventory all callers before removing or forwarding duplicate routes.
+- **GAP-0072 (P1, Attendance/Authorization): Fixed — exact-head CI verified.** Settings shift assignment previously validated the shift company but not each employee's company. The service now validates the entire employee ID set against employees.company_id, active status and deleted_at within a Prisma transaction, rejects mixed/foreign lists before writes, and checks existing cross-company assignments. Regression tests passed.
+- Exact-head evidence at source head 32573389b9e1a5cfee00d24a54ff4dade179aa08: Backend Tests 296/296 passed, 0 skipped (run 46314175038); Tenant Migration PostgreSQL Integration 1/1 passed (run 46314175021); Frontend Build passed (run 46314175073).
+- HRMS-D-004 remains **In Progress**. Attendance fixes close only these scoped findings; the 82-model query-by-query audit, background workers, reports/exports, WebSockets, composite same-company FK feasibility and Central deployed-role/catalog proof remain open.
+- GAP-0068 remains Open / Blocked on Central multi-company membership mapping and trusted legacy backfill. HRMS-D-005 remains Blocked on the canonical PostgreSQL migration baseline.
+- No DDL, migration, production database, deployment or customer-data operation occurred; main untouched.
