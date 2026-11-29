@@ -261,3 +261,10 @@ Product domain:     PRODUCT_DOMAIN env var
 - Plan verification: [CYCLE-01-PLAN-VERIFICATION-PHASE-33.md](cycles/CYCLE-01-PLAN-VERIFICATION-PHASE-33.md)
 - Implementation report: [CYCLE-01-IMPLEMENTATION-PHASE-33.md](cycles/CYCLE-01-IMPLEMENTATION-PHASE-33.md)
 - Scope: corrected forgot-password tenant/email/company resolver argument order and added a regression assertion. Source-level check only; test execution and CI remain unverified.
+
+
+## Product owner decision checkpoint — 2026-11-30
+
+- Updated owner direction, technical recommendations and remaining questions: 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md
+- Covers Trial/Free/Paid lifecycle, legal entity and branch model, hosting profiles, Enterprise pricing, backups and India privacy/retention baseline.
+- No membership DDL or migration authorized; several identity and deployment choices remain open.
