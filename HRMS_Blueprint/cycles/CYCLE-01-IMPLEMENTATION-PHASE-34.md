@@ -29,13 +29,19 @@ Confirmed mismatches:
 
 Existing unit tests used permissive mocks and in one case asserted the unsupported company_id query. They did not validate the generated Prisma schema and therefore gave false confidence for these paths.
 
-### GAP-0071 (P1) — Attendance controller/service/frontend endpoint contract gaps
+### GAP-0071 (P1) — Duplicate Attendance endpoint and frontend contract drift
 
-- Controller invokes svc.updateShift, svc.deleteShift and svc.loadNationalHolidays, but these service methods are absent from attendance.service.js.
-- ShiftAssignmentPage.jsx calls POST /attendance/shifts/assign, but attendance.routes.js does not mount that endpoint and the service has no assignment handler.
-- ShiftAssignmentPage.jsx reads shift_name, break_duration_mins, is_break_paid and is_overnight; the current Prisma shifts model exposes name, start_time, end_time, grace fields, total_hours, week_offs and status/timestamps. The current raw shift response does not satisfy the page's expected shape.
+- Attendance controller invokes svc.updateShift, svc.deleteShift and svc.loadNationalHolidays, but those methods are absent from attendance.service.js. The canonical equivalents do exist in settings.service.js and are mounted under /settings; this is a broken duplicate/legacy path, not a missing product capability across the whole backend.
+- ShiftAssignmentPage.jsx calls POST /attendance/shifts/assign, which is not mounted. The canonical route is POST /settings/shifts/:id/assign.
+- ShiftAssignmentPage.jsx reads shift_name, break_duration_mins, is_break_paid and is_overnight; the canonical Settings service returns the Prisma-backed name, start_time, end_time, late_grace_mins, early_leave_mins, total_hours, parsed week_offs and employeeCount fields.
+- Phase 36 aligns the page with the canonical Settings API; duplicate Attendance endpoint cleanup remains separate until all callers are inventoried.
 
-These are functional/API-contract gaps; no evidence of production exploitation was established.
+### GAP-0072 (P1) — Shift assignment lacks employee company-ownership validation
+
+- settings.service.assignShift verifies that the selected shift belongs to companyId, but before the fix it did not verify that each employeeId belongs to the same company.
+- employee_shifts has no company_id and no employee relation; employee_id is a scalar and the only Prisma relation is to shifts. Consequently the service could create or close assignments for an employee from another company if a caller supplied that employee UUID.
+- Phase 36 adds an employee lookup constrained by company_id, active status and deleted_at, validates the entire requested ID set before writes, checks for inconsistent existing cross-company assignments, and performs assignment writes inside a transaction.
+- This is a source-confirmed authorization gap. No production exploitation or customer-data impact has been established.
 
 ## 3. Phase 35 remediation initiated
 
