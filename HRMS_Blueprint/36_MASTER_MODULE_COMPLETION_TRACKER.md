@@ -207,3 +207,15 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - OTP identity is scoped to tenant + company + normalized email.
 - GAP-0068 remains Open / Blocked: current Central user index cannot represent multiple operational company accounts with the same email inside one tenant; a Central membership mapping and backfill are needed.
 - Authentication module remains Not Assessed at full module/dimension level; exact-head CI and authenticated E2E are pending.
+
+
+---
+
+## Attendance module — Phase 34–36 source and CI checkpoint (2026-11-30)
+
+- Prisma schema/service alignment: GAP-0070 Fixed — exact-head CI verified.
+- Shift assignment employee-company ownership: GAP-0072 Fixed — exact-head CI verified.
+- ShiftAssignmentPage canonical Settings API/field mapping: updated and frontend build passed.
+- Duplicate Attendance shift/holiday controller endpoints: GAP-0071 remains partially addressed/open pending full caller inventory and safe delegation/deprecation.
+- Evidence: cycles/CYCLE-01-IMPLEMENTATION-PHASE-34.md, CYCLE-01-IMPLEMENTATION-PHASE-35.md, CYCLE-01-IMPLEMENTATION-PHASE-36.md. Exact-head CI: Backend 296/296, PostgreSQL integration 1/1, Frontend Build passed on 32573389b9e1a5cfee00d24a54ff4dade179aa08.
+- Attendance module is not signed off as complete; broader module/API/E2E, permission, export and integration verification remain required.
