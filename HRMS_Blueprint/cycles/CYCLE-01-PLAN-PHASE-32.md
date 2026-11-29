@@ -41,3 +41,29 @@ Design a safe Central mapping that binds a SaaS tenant to one or more operationa
 ## Safety
 
 Documentation/design only on the working branch. No production/customer DB, SQL, DDL, migration, deployment, payment, deletion, credential change or customer-data operation. `main` untouched.
+
+
+---
+
+## Owner-approved decision update — 2026-11-30
+
+The owner has approved the following product semantics; see the design document's Section 9 for detailed technical implications:
+
+- One Central Tenant / Syntern workspace may contain multiple legal companies, including different PANs under the same parent/group.
+- One human login may access multiple companies through an explicit company switcher and separate company-specific permissions.
+- Each new company membership requires approval by an authorized admin of that exact company.
+- A company move requires revoking the old membership and separately approving the new membership; preserve historical membership and audit history.
+- Same email may map to separate operational user IDs in separate companies, consistent with the existing company-scoped operational user model.
+
+### Revised deliverables
+
+1. Specify pending/active/suspended/revoked membership lifecycle and authorized company-admin approval.
+2. Define a Central identity-to-many-company-memberships lookup while keeping tenantId and operational companyId separate.
+3. Define explicit company selection and server-side membership revalidation on login, refresh and protected requests.
+4. Define revoke/re-approve transfer semantics, immutable history and stale session/token invalidation.
+5. Extend schema proposal and test matrix for company-scoped admin authority, pending/revoked denial, idempotent approval, and preserved transfer history.
+6. Define safe deterministic legacy backfill and fail-closed treatment of ambiguous/null user mappings.
+
+### Acceptance and blockers
+
+Owner decisions are approved, but Phase 32 remains design-only until the schema, lifecycle events, admin authority, session invalidation and backfill are independently reviewed. GAP-0068 remains open. D-005 canonical PostgreSQL migration baseline remains a prerequisite. No DDL, migration or production action is authorized by this update.
