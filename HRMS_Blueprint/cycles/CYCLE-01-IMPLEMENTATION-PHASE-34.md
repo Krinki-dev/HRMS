@@ -76,3 +76,15 @@ The pending regularization list now uses a parameterized PostgreSQL join to the 
 ## 6. Safety
 
 No production database was connected. No SQL/DDL/migration was applied. No deployment, payment, credential change, destructive action or customer-data mutation occurred. main remains untouched.
+
+
+---
+
+## 7. Verification addendum — Phase 35/36 exact-head CI (2026-11-30)
+
+The follow-on source corrections and regression tests were verified on head 32573389b9e1a5cfee00d24a54ff4dade179aa08:
+- Backend Tests: 296 passed, 0 failed, 0 skipped (run 46314175038).
+- Tenant Migration PostgreSQL Integration: 1 passed (run 46314175021).
+- Frontend Build: passed (run 46314175073).
+
+GAP-0070 is now Fixed — exact-head CI verified. GAP-0072 is now Fixed — exact-head CI verified. GAP-0071 is partially addressed by switching ShiftAssignmentPage to the canonical Settings API; duplicate Attendance endpoints still require caller inventory and cleanup. The current source-level Attendance audit is therefore not a complete Attendance module sign-off, and HRMS-D-004 remains In Progress.
