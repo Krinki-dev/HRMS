@@ -1438,3 +1438,24 @@ This product-decision checkpoint supplements the Phase 33 engineering checkpoint
 - Phase 32 membership defaults are not frozen. No membership DDL/migration is authorized. Do not implement schema changes until owner confirms identity/membership rules and D-005 migration baseline is verified.
 - Engineering status remains: Phase 33 GAP-0069 source fix awaiting runtime test verification; GAP-0068 membership mapping remains blocked; full backend tests/CI/auth E2E still need verification.
 - No code change, database operation, migration, deployment or customer-data operation was performed for this owner-decision response. Main remains untouched.
+
+
+---
+
+## FINAL OWNER DECISIONS — 2026-11-30
+
+All seven pending owner questions have now been answered and approved:
+
+- Same parent/group owner with different PANs: one Syntern workspace, separate legal companies.
+- One person across companies: one login, explicit company switcher, separate permissions.
+- Commercial launch: Syntern Cloud + secure internet/VPN self-hosting; no LAN/intranet-only requirement at launch.
+- Backup destinations: Syntern-managed encrypted backup + Google Drive + OneDrive.
+- Pricing: fixed plans with **no employee-count limit in any plan** and no employee-count overage. Feature/module tiers and measurable infrastructure/service capacity—not headcount—differentiate plans. Enterprise custom quotes remain available for exceptional infrastructure/SLA/support requirements.
+- New company membership: authorized company administrator approval required.
+- Company transfer: revoke old membership, approve new membership separately, preserve history.
+
+Important pricing correction: an earlier assistant recommendation mentioned employee-count bands. The owner has explicitly rejected employee limits. Do not implement or recommend employee-count bands, caps, or per-employee overage as the subscription model. Existing active-employee billing logic and old plan copy must be audited and reconciled. Actual fixed prices, feature matrix and transparent infrastructure fair-use thresholds remain open.
+
+Next safe product/architecture task: revise the Phase 32 membership design against the approved decisions, including pending/approved/revoked lifecycle, admin authorization, company switching, token/session revocation, audit history and safe legacy backfill. GAP-0068 remains open. Owner approval of semantics is not authorization for DDL; D-005 canonical migration baseline and implementation safety gates still apply.
+
+No code or database changes are implied by this documentation checkpoint. Keep `main` untouched and continue on `architecture/postgres-tenant-isolation`.
