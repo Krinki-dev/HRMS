@@ -807,3 +807,17 @@ Phase 28 source review and implementation are recorded in [CYCLE-01-IMPLEMENTATI
 - Corrected the call and added an exact-argument-order regression assertion. Evidence is recorded in `cycles/CYCLE-01-IMPLEMENTATION-PHASE-33.md`.
 - GAP-0069 (P1) is **Fixed — Awaiting Verification**. Post-commit source re-fetch is confirmed; Node tests, full backend suite, exact-head CI and authenticated password-reset E2E remain unverified.
 - This small correction does not resolve GAP-0068's one-user-per-email/tenant Central index limitation. No multi-company mapping or DDL was created.
+
+
+---
+
+## 2026-11-30 audit addendum — Attendance schema/API/ownership review (Phases 34–36)
+
+- Phase 34 source review found GAP-0070: Attendance service/notifier Prisma fields and relations drifted from the actual schema (regularization, employee shifts, shift grace fields, holidays and comp-off balance payload).
+- Phase 34 also found GAP-0071: duplicate Attendance controller endpoints call missing service methods, while the canonical Settings service/routes exist; ShiftAssignmentPage used the wrong API path and unsupported shift response fields.
+- A further trace found GAP-0072: Settings shift assignment checked the shift's company but did not validate each employee's company before writing employee_shifts.
+- Phase 35 corrected the Prisma schema-contract mismatches without DDL. Phase 36 added transactional employee-company validation and aligned ShiftAssignmentPage with the canonical Settings API.
+- Exact-head CI on 32573389b9e1a5cfee00d24a54ff4dade179aa08: Backend Tests 296 passed / 0 failed / 0 skipped; Tenant Migration PostgreSQL Integration 1 passed; Frontend Build passed.
+- GAP-0070 and GAP-0072 are Fixed — exact-head CI verified. GAP-0071 remains Partially Addressed / Open because duplicate Attendance endpoints still need a complete caller inventory and safe deprecation/delegation.
+- HRMS-D-004 remains In Progress. This does not close the remaining 82-model ownership matrix, background workers, exports/reports, WebSocket scope, composite same-company FK review or Central deployed role/catalog proof.
+- GAP-0068 remains blocked on approved Central membership mapping/backfill design under D-005. No DDL or production DB operation was performed.
