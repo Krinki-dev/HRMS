@@ -425,3 +425,15 @@ This supersedes the Phase 31 next-task line.
 - HRMS-D-003 remains In Progress. HRMS-D-004 remains In Progress; continue query-by-query ownership review after this focused auth correction. HRMS-D-005 remains blocked on canonical PostgreSQL migration baseline and owner decisions.
 - The protected main branch remains untouched. No database, SQL, migration, deployment, payment, credential, destructive or customer-data operation occurred.
 - Next safe action: verify the exact-head branch/CI and, where an executable checkout is available, run the focused auth test plus backend test suite. Do not mark GAP-0069 verified closed from source inspection alone.
+
+
+## 2026-11-30 — Owner product direction received
+
+- Owner has proposed a 90-day full-feature Trial on shared public storage; successful purchase should trigger controlled migration to a UUID-derived dedicated schema; non-purchase should downgrade to Free while retaining data in shared storage.
+- Recommended guardrails and unresolved paid pricing details are documented in 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md. Trial feature parity does not mean unlimited infrastructure consumption; fair-use capacity/security controls remain necessary.
+- Owner prefers multi-branch/multi-location management under common legal identity documents. Recommendation distinguishes Central Tenant/Workspace, Legal Entity/Operational Company, Branch/Location and multiple statutory registrations. PAN difference generally means a separate legal-entity record, but group companies may remain in one customer workspace with paid multi-company support.
+- Hosting recommendation: Syntern Cloud plus customer-managed cloud/on-prem servers with app and PostgreSQL together. Intranet-only/single-PC support remains a scope decision; no offline synchronization is promised.
+- Custom Enterprise pricing by measurable size, throughput, storage, dedicated infrastructure, SLA and backup/DR requirements is accepted as the recommended commercial direction.
+- Owner requests India-law-aligned privacy/retention policy. A7 baseline and DPDP/labour/GST timing caveats are documented in the owner-decision register; final retention schedule and terms require qualified Indian legal review.
+- Outstanding owner choices: group companies in one workspace; one login with multiple company memberships; LAN/intranet launch scope; backup destinations; paid pricing metric; membership approval and transfer lifecycle.
+- No membership schema/DDL, database migration, production change or deployment is authorized by this response. Continue design and documentation only until remaining membership decisions and D-005 migration baseline are resolved.
