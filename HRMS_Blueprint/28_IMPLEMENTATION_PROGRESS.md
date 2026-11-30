@@ -1122,3 +1122,11 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Classified comp-off, surveys, sync-conflict logs, training certificates and announcement-read helpers against Prisma schema and inspected standard route/service tree. No new gap assigned; schema presence alone is not an active route defect.
 - Reconfirmed duplicate operational/Central backup_config models and backup_time vs schedule_time mismatch; remains tracked under GAP-0050/GAP-0052/GAP-0006.
 - No tests executed; no app code, DB, SQL/DDL, migration, backup/restore, deployment, payment, credential or customer-data operation. `main` untouched.
+
+
+## Cycle 01 Phase 61 — platform-admin route guard inventory (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md`; report commit `46e600b9be1eb1b7b99ea0f6adc67db87dd419c9`.
+- Revalidated GAP-0095 across three separately mounted guards: platform admin router, Plans router and company-document reviewer guard. All allow JWT-derived `role === 'super_admin'` as an alternative to Central `is_platform_admin`.
+- Revalidated GAP-0100: subscription pricing/invoice routes allow JWT roles `super_admin` or `Admin` and accept path target tenant IDs as RLS context without binding target to caller identity.
+- Required fix is shared Central-identity guard and explicit target tenant authorization tests. No code or tests changed/executed.
