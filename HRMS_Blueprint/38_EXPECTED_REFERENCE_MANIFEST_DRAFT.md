@@ -376,3 +376,15 @@ Phase 82 is static source/schema inspection. No PostgreSQL physical FK action/va
 | KYC worker datasource | Start routes inspect Prisma private _datasources and fall back to env URL; worker uses task-ID-only operations | GAP-0113 P1. Resolver-bound datasource descriptor and company-bound task context. |
 | `compliance_files` | Prisma schema + historical flow docs; no active backend service/controller writer/reader found | Dormant/schema-only. Before activation, validate filing_id + company_id and secure object storage. |
 | PT slabs / LWF rules | No company_id; global statutory reference tables | Shared reference data, not tenant-owned rows. |
+
+
+## Phase 84 — Employee self-service identity binding and shift readers
+
+| Route / reference | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Payroll `GET /my-payslips`, `GET /my-payslips/:month/:year` | Derives employee ID from req.user.employeeId and filters payslips by employee_id only; no explicit employee.company_id lookup | GAP-0046 dependency. Verify employee exists, is active/non-deleted and company_id equals authenticated operational company before reading payslips. |
+| Compliance TDS declaration GET/POST | Derives employee ID from req.user.employeeId; service queries declarations by employee_id + financial year | GAP-0046 dependency. Validate employee/company binding before read/write. |
+| Attendance check-in shift lookup | Reads employee_shifts by employee/effective date and includes shift without shift.company_id | GAP-0094. Validate shift belongs to same company; corrupted-row fixture. |
+| Leave working-day shift lookup | `calculateDays` reads employee_shifts by employee ID and includes shift without shift.company_id | GAP-0094. Validate shift belongs to same company; corrupted-row fixture. |
+| Attendance today/check-in/check-out | Validates employee ID + authenticated company before attendance read/write | Positive control. |
+| Leave apply/cancel/balance/self applications | Uses `requireCompanyEmployee` and/or employee relation company predicate; leave type is company-scoped during apply | Positive control; retain two-company negative tests and DB integrity gate. |
