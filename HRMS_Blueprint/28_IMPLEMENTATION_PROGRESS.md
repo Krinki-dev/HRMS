@@ -1308,3 +1308,8 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Phase 77 checkpoint entries and its dedicated cycle report are present in the risk register, manifest, module tracker, progress tracker and handoff. The report was retrieved from its recorded creation commit after an earlier lookup returned 404; this was a transient retrieval failure, not a continuity gap.
 - No tests, Prisma validation, SQL parsing, DB connections/catalog queries, migration, backup/restore, deployment, payment/provider calls, credentials or destructive operations. No app source/test/schema/SQL changes; `main` untouched.
 - Next: complete row-by-row expected-reference reconciliation against 82 operational and 17 Central models, SQL DDL and ordered additive migrations; then produce and independently verify the final implementation roadmap/acceptance suite. Keep `copyAllowed=false` and implementation blocked.
+
+
+### Phase 78 continuity correction
+
+The Phase 77 cycle report is now present and re-fetched on the current branch (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md`, file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`). The earlier Phase 78 missing-report note is historical, not a current gap. GAP-0119 remains open; inventory stays read-only and `copyAllowed=false`.
