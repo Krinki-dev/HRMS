@@ -2481,7 +2481,7 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Phase 78 module tracker and progress tracker:** updated in this documentation increment; re-fetch exact final SHAs after handoff commit.
 - Phase 77 duplicate dispositions are canonical in the risk register/manifest: GAP-0117 → GAP-0082; GAP-0041 → GAP-0003. Do not create duplicate remediation tasks.
 - **GAP-0119 P2 added:** migration inventory counts nullable FK rows as both orphan and nullable. The existing integration fixture explicitly expects both counts for the same NULL attendance.employee_id row. Correct classification is still pending; no source/test change was made.
-- **Continuity correction:** Phase 77 checkpoint entries are present in the risk register, manifest, module tracker, progress tracker and earlier handoff sections. The dedicated Phase 77 report was not found at its expected path, so detailed evidence traceability is limited; do not claim undocumented Phase 77 source work was independently reconstructed.
+- **Continuity correction:** Phase 77 checkpoint entries and its dedicated report are present in the risk register, manifest, module tracker, progress tracker and earlier handoff sections. The report was retrieved from its recorded creation commit after an earlier lookup returned 404; this was a transient retrieval failure, not a missing artifact.
 - **Safety:** `copyAllowed=false`; no tests or runtime, SQL parser, DB/catalog access, migrations, backup/restore, deployment, payment/provider calls, credentials or destructive operations. No application source/test/schema/SQL changes. `main` untouched.
 
 ### Next safe work — Phase 79
