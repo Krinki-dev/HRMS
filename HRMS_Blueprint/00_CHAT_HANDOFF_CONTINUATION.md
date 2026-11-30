@@ -1788,3 +1788,6 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Findings include missing company guard in Employee extended child APIs (GAP-0082), foreign expense item approval ID risk (GAP-0083), unvalidated asset branch reference (GAP-0084), dormant notification markRead helper (GAP-0085), conditional payslip/run/employee relational integrity (GAP-0086), missing Settings view guards (GAP-0087), automation task result authorization and cancel scoping (GAP-0088/0089), KYC contact oracle and company-unvalidated KYC link (GAP-0090/0091).
 - No application source or tests were changed; no test commands executed; no DB/DDL/migration/deployment/payment/credential/customer-data operation.
 - Next: finish remaining module and 82-model query trace, especially Communications/Surveys, dashboards, integrations, remaining employee-owned child tables, background jobs/raw SQL/exports/WebSockets and platform admin paths. Then consolidate and verify WP-0 completion before any implementation.
+
+
+- Phase 42 batch 5: added dashboard and communication review. GAP-0092 (P1) records unscoped dashboard counts, birthdays and audit activity; GAP-0093 (P2) records announcement/survey feature wiring not found in standard server route tree. Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-5.md. No application changes or test execution.
