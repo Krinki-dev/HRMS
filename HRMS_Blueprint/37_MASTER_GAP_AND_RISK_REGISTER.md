@@ -52,11 +52,11 @@ These are inherited from prior source-audit notes and must be rechecked against 
 | GAP-0019 | F | CI has frontend build but lacks browser E2E and does not execute optional DB integration tests | P1 | Open | frontend-build.yml exists; add browser E2E and DB jobs that prove tests ran rather than skipped |
 | GAP-0020 | B/F | Company WebSocket broadcast ignores companyId and sends to every connected socket | P0 | Open | notifications.service.js pushToCompany and server.js socket registration; cross-company disclosure risk |
 | GAP-0021 | C/F | Subscription route registers paymentController.handleWebhook, which is not exported | P0 | Open — Boot Verify | subscription.routes.js + payment.controller.js exports; backend startup smoke test required |
-| GAP-0022 | A | Leave application list returns company-wide records without leave.view permission | P1 | Open | leave.routes.js GET /, controller list and service query; employee privacy negative test |
-| GAP-0023 | A | Leave balances controller omits req.db and accepts arbitrary employeeId query | P1 | Open | Controller/service signature mismatch plus self-service IDOR risk; repair contract and test |
-| GAP-0024 | B | Recruitment feedback/offer mutations do not validate company ownership or interviewer assignment | P1 | Open | Interview feedback and accept/decline service methods; cross-company object-authorization tests |
+| GAP-0022 | A | Leave application list returns company-wide records without leave.view permission | P1 | Fixed — Awaiting CI/E2E verification | Current leave.routes.js GET / applies leave.view; leave-company-scope.test.js asserts the route gate. Phase 42 source audit; full authenticated E2E pending |
+| GAP-0023 | A | Leave balances controller omits req.db and accepts arbitrary employeeId query | P1 | Fixed — Awaiting CI/E2E verification | Current controller passes req.db; self-service identity is authenticated, HR override is role-gated and service validates company ownership; Phase 42 tests inspected |
+| GAP-0024 | B | Recruitment interview detail/update/cancel/feedback and offer accept/decline omit company ownership; feedback lacks assigned-interviewer and module-permission checks | P1 | Open — Strengthened Phase 42 | recruitment.controller.js/routes.js + recruitment.service.js: ID-only child operations; feedback route uses auth only; no recruitment ownership regression test found in inspected paths |
 | GAP-0025 | B | Performance cycle/goal/appraisal mutations omit company ownership checks | P1 | Open | closeCycle, approveGoal and finalizeAppraisal service methods; cross-company mutation tests |
-| GAP-0026 | B | Training operations ignore companyId for nominations, attendance, feedback and deletion | P1 | Open | Training service methods accept but omit company scoping; cross-company tests |
+| GAP-0026 | B | Training nominations, attendance, feedback and deletion lack company ownership checks | P1 | Fixed — Awaiting CI/E2E verification | Current training service validates company-owned training and employee before child writes; training-tenant-ownership.test.js covers negative cases; Phase 42 source review; CI/E2E pending |
 | GAP-0027 | B | Asset allocation/return/by-employee operations omit employee or asset company checks | P1 | Open | Asset service methods and controller call contract; cross-company lifecycle tests |
 | GAP-0028 | F | Expense receipt upload has no Multer limits/content filter and bypasses ClamAV | P1 | Open | expenses.routes.js, expenses.service.js and minio upload path; fail-closed upload tests |
 | GAP-0029 | A | Payroll payslip GET/update and bonus delete controller contract and ownership checks | P1 | Fixed — Awaiting E2E | Phase 28: req.db contract corrected; run/employee/bonus ownership scoped; regression tests pass CI; authenticated API E2E remains |
@@ -410,3 +410,12 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** define server-owned all-feature Trial entitlements for all launch-supported modules; separate fair-use controls from feature entitlements; preserve Trial expiry and Free conversion; add entitlement and expiry regression tests.
 - **Safety:** do not infer module access from client-selected add-ons; do not silently grant deprecated/unsupported modules without classifying them.
 
+
+
+## Cycle 01 Phase 42 — Operational ownership batch 1
+
+- **GAP-0081 (P1, Payroll): Open.** `setEmployeeSalary(db, companyId, data)` verifies the employee belongs to the company but does not verify `salary_structure_id` belongs to that company before creating `employee_salaries`. Validate the salary structure and active state before any salary-history mutation; perform validation and writes transactionally; add foreign-company negative tests. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42.md`.
+- **GAP-0024 strengthened:** recruitment interview get/update/cancel, feedback and offer accept/decline are ID-only at service/controller boundary; feedback route has auth without recruitment permission and no assigned-interviewer validation. Keep Open.
+- **GAP-0022 / GAP-0023:** current Leave source and tests indicate the older findings are addressed; status is Fixed — Awaiting CI/E2E verification, not Production Ready.
+- **GAP-0026:** current Training service and ownership tests indicate company checks are present; status is Fixed — Awaiting CI/E2E verification.
+- Attendance employee-shift lookup still needs defensive same-company shift integrity review. HRMS-D-004 remains In Progress; no app code or DB changes in Phase 42.
