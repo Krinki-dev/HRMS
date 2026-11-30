@@ -367,3 +367,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - GAP-0095 strengthened: duplicate tenant-role `super_admin` bypass exists in plan administration and company-document review gates as well as platform admin.
 - GAP-0100 added (P1): subscription admin routes accept tenant role `Admin` and caller-selected tenantId, then establish RLS context without binding target to caller identity; cross-tenant pricing/invoice access and pricing mutation risk.
 - Static review only; no requests, tests, DB, payment or deployment. Full audit remains In Progress.
+
+
+## Cycle 01 Phase 47 — Billing/payment source audit
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-47.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-47.md).
+- Added GAP-0101 P2: paid-subscription expiry uses JavaScript `Date.setMonth`, which can overflow month-end dates into the following month; renewal helper already uses clamped calendar arithmetic. Unify and test calendar policy.
+- Revalidated GAP-0100 P1 subscription administration tenant binding.
+- Razorpay settlement safeguards reviewed statically; no live payment/webhook or tests performed. Full audit remains In Progress.
