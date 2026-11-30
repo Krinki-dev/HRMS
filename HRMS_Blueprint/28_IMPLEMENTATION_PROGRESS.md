@@ -899,3 +899,12 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Added GAP-0074 (P1): OneDrive app-only client-credentials flow calls delegated-only Microsoft Graph /me/drive endpoints.
 - Added GAP-0075 (P1 evidence gap): inspected application provider flow supports Google Drive/OneDrive only; Syntern-managed backup coverage is not evidenced in the repo path.
 - Account deletion remains fail-closed pending restore verification. No production DB, cloud drive, DDL, migration or deployment activity.
+
+
+## 2026-11-30 — Phase 40 backup scheduler audit
+
+- Confirmed GAP-0076: the standard `npm start` process enters through `backend/server.js`, which starts automation and billing schedulers but does not start `backupService.scheduleAll()`. No separate backup worker entry point appears in the inspected repository tree; external scheduling remains unverified.
+- Confirmed GAP-0077: the backup scheduler ticks only at minute 00 each hour but compares against configured `HH:mm`, so non-zero-minute schedules cannot match.
+- Added source audit report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`. This was documentation-only; no code or runtime scheduler changes were made.
+- Exact source-head CI at `e9953447c885e29adf2d2a507720faca23957bba`: Backend Tests and Tenant Migration PostgreSQL Integration succeeded. No scheduler-specific runtime test or restore drill was performed.
+- GAP-0006, GAP-0035, GAP-0074 and GAP-0075 remain open. Permanent deletion remains blocked pending independent restore verification.
