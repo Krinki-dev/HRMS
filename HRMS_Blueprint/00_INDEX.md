@@ -329,3 +329,8 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Phase 42 — Organization, Settings and Roles
 
 - Source audit: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md. GAP-0087 added for missing settings.view guards on organization reference GET routes. HRMS-D-004 remains In Progress.
+
+
+## Phase 42 — Compliance and Automation/KYC
+
+- Source audit: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-4.md. GAP-0086 strengthened; GAP-0088 through GAP-0091 added. HRMS-D-004 remains In Progress.
