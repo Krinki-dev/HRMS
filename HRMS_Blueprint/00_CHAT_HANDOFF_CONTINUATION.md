@@ -2607,3 +2607,9 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Revalidated GAP-0111: OTT create/exchange still lacks principal/target membership binding and uses unverified token fallback with process-local storage.
 - Revalidated GAP-0108: audit list/count omit company_id while export is scoped.
 - Exact paths and acceptance criteria are in Phase 81 report and manifest. These remain open; no additional gap ID assigned. GAP-0120 remains new and open.
+
+
+### Phase 81 employee export, branch-link and billing addendum
+
+- Revalidated GAP-0096 (employee CSV export permission), GAP-0097 (CSV formula injection), GAP-0098 (process-local WebSocket tickets), GAP-0099 (unauthorized public branch-link request), GAP-0101 (month-end paid activation expiry arithmetic) and GAP-0110 (billing event tenant attribution). All remain Open; exact paths and acceptance criteria are in the Phase 81 report/manifest.
+- No additional gap ID assigned. GAP-0120 remains the only new Phase 81 finding. No tests/runtime/DB/SQL/migration/payment/provider/destructive operation; `copyAllowed=false`.
