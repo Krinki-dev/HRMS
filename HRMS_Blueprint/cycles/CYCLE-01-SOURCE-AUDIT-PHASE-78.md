@@ -11,7 +11,7 @@
 
 - Verified the working branch is 1,531 commits ahead of `main` and 0 behind; starting HEAD resolved as `fbf347f69d8702cef44401492c85fc961f13d8f7`. No change to `main`.
 - Phase 77 duplicate/superseded dispositions are present in the master risk register and the manifest draft. Canonical dispositions include GAP-0117 → GAP-0082, GAP-0041 → GAP-0003, and the other consolidations recorded in the register.
-- Documentation continuity is partially incomplete: the handoff, module tracker and implementation progress tracker already contain Phase 77 checkpoint entries, and the risk register/manifest contain its duplicate dispositions. However, the dedicated Phase 77 cycle report was not found at `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md`. Phase 78 records this missing detailed artifact as a traceability limitation, not as proof Phase 77 work did not occur.
+- Phase 77 checkpoint entries are present in the handoff, module tracker, progress tracker, risk register and manifest. The dedicated Phase 77 report is also present at the current branch tip; it was retrieved by its recorded creation commit after an earlier path lookup returned 404. The earlier retrieval failure was transient/tool-path resolution, not a missing repository artifact.
 - Found **GAP-0119 P2**: the migration inventory query counts nullable foreign-key references as both orphan rows and nullable-reference rows. This inflates the orphan diagnostic and makes the two reported categories overlap.
 - No existing canonical gap is closed. GAP-0102 and all unresolved P0/P1/P2 blockers remain open. `copyAllowed` remains false.
 
