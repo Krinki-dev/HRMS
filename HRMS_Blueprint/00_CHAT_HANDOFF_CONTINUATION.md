@@ -2554,3 +2554,33 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Central KYC `employee_id` remains a cross-database operational UUID; never infer ownership for legacy NULL tenant rows.
 - Central migration order and RLS gate are recorded in Phase 79. GAP-0115 and GAP-0003 remain open; no new gap assigned and no canonical gap closed.
 - Phase 79 remains in progress. The 82-operational / 17-Central full matrix and current source revalidation of the 119-row gap matrix remain incomplete. `copyAllowed=false`.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 80 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 80 starting HEAD:** `915bf6721a6b3bbce37214266675c17baa36a1b0` (verified identical to branch before this phase).
+- **Phase 80 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-80.md` — commit `f1da7065ebe24500ad3aa1c62eb80b695b9c9ca3`.
+- **Phase 80 matrix update:** `HRMS_Blueprint/39_GAP_STATUS_MATRIX_DRAFT.md` — commit `cbc5e02e5832bd13456fac97d4d79f5508aff29a`.
+- **Phase 80 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `40e8a9f4611448a049cd0a90dab090bf8ed33d6c`.
+- This handoff update follows the above commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 80 results
+- GAP-0001 P0 remains Fixed — Awaiting real login/OTP/refresh E2E; current tests inspect source patterns and helper functions.
+- GAP-0002 P0 remains Open; operational isolation uses company_id predicates plus tenant DB/schema routing, but no exhaustive two-company PostgreSQL/HTTP suite was established.
+- GAP-0003 P0 remains Open; checked-in migration folder has a whitespace suffix, migration lock says MSSQL and initial SQL is SQL Server syntax.
+- GAP-0004 P0 remains Partially Implemented / Open; resolver, registration preflight/lease and paid checkout guard exist, but automated paid promotion/data copy is absent.
+- GAP-0005 P1 remains Open; no provisioning recovery worker or failure-injection retry E2E.
+- GAP-0006 P0 and GAP-0076 P1 remain Open; dedicated backup helper only, shared backup/restore absent, standard server does not start scheduleAll.
+- No new gap ID assigned and no canonical open P0 closed. No tests/runtime/DB/SQL/migration/backup/restore/deployment/payment operations. No application source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 81
+1. Revalidate P1 tenant identity/membership and Central RLS boundaries (GAP-0095 through GAP-0101, GAP-0108 through GAP-0111).
+2. Revalidate KYC queue, worker datasource, task authorization and tenant/company scoping (GAP-0061, GAP-0088, GAP-0089, GAP-0109, GAP-0113).
+3. Revalidate backup scheduler/config/restore dependencies and Central SQL artifacts (GAP-0050, GAP-0052, GAP-0076, GAP-0115).
+4. Update matrix with exact source/test evidence; do not close based on static inspection alone.
+5. Keep `copyAllowed=false`; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
