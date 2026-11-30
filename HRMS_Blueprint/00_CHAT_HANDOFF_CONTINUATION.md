@@ -2404,3 +2404,36 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Cross-check all gap IDs and source claims against the risk register; ensure no duplicate, stale or incorrectly closed findings.
 4. Review migration inventory SQL and expected-reference coverage against the complete operational/Central schemas. Keep `copyAllowed: false` until every active relation is validated or explicitly owner-exempted.
 5. Independently verify the final implementation roadmap and acceptance suite. Do not start application implementation until the full source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 76 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 76 starting HEAD:** `98bfa54ab832be7ec607b388504f6bbfbfdfa3bd` (verified identical to branch before this phase).
+- **Phase 76 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-76.md` — commit `10a18a6cec87ff936d3f5bc7b0775b683327268f`.
+- **Expected-reference manifest draft:** `HRMS_Blueprint/38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md` — commit `1a9ec5a2eab66280c931598f9050c7f9bcf0d870`.
+- **Phase 68 erratum:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-68.md` — commit `d2d67b6c1f3c0224f2bc312c53c69e6b77ff5e7f`.
+- **Phase 76 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `7fb392df56d518054197c109e55245d980cc206f`.
+- **Phase 76 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `e943ec6d81195d335344791bac744693946de6ee`.
+- **Phase 76 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `6fd187c3363d41962b3e0472228ecf15eb618835`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 76 results
+- Consolidated the Phase 68 expected-reference ledger with Phases 72–75 active writer/reader evidence into `38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md`. It is a draft, not a copy allowlist.
+- Corrected Phase 68 model count: operational Prisma has 82 model declarations, not 83. The earlier count included the scalar field `assets.model`. Central Prisma has 17 declarations. Phase 68 report has an appended erratum.
+- Inventory remains read-only and returns `inventoryOnly=true`, `copyAllowed=false`. It classifies direct company_id roots and dependent validated FK paths, but does not consume the manifest and cannot prove scalar/no-FK, JSON, polymorphic, cross-database or every same-company equality reference.
+- The PostgreSQL integration test is conditional on `TENANT_MIGRATION_TEST_DATABASE_URL`; no tests or CI were run.
+- No new gap ID assigned. GAP-0102 remains open; GAP-0115–GAP-0118 remain open. No existing risk closed.
+- No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 77
+1. Independently reconcile every open GAP ID in the master risk register against its originating phase report, current source path/line, severity, status and acceptance criteria. Identify stale, duplicate, missing or contradictory evidence.
+2. Reconcile the draft manifest row-by-row with all 82 operational and 17 Central model declarations, the SQL baseline and every additive migration. Separate direct company roots, FK-dependent rows, same-company logical refs, cross-database refs, global/system data, actor IDs, opaque collections and dormant models.
+3. Verify each manifest row against active writers/readers and background workers; mark any unresolved path as a migration blocker.
+4. Verify migration inventory code/test coverage against the manifest. Keep `copyAllowed=false`; do not implement copy.
+5. Build the final roadmap with dependency order, code areas, acceptance tests, rollback/recovery, release gates and owner decisions. Independently review it before application implementation.
+6. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
