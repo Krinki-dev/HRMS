@@ -413,3 +413,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Added GAP-0108 P1 for missing company predicate in the mounted audit-log list/count route. GAP-0046 employee organization-reference validation and GAP-0102 migration scalar-reference coverage were revalidated.
 - Expense detail visibility awaits role-policy confirmation; compliance file rows, announcement-read helpers and surveys were not found in active mounted CRUD paths in this pass. Backup scheduler remains a dormant, identity-mapping/schedule concern.
 - No application source or tests changed; no tests/runtime/database operations performed. Full audit remains In Progress.
+
+
+## Phase 53 — Payroll reimbursement and audit writer trace
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-53.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-53.md).
+- Expense-to-payslip reimbursement is not implemented in the inspected payroll service; schema/blueprint reference remains dormant pending product-scope decision.
+- Active inspected employee, attendance, automation/KYC and update-request audit writers include company context. Generic audit helper appears legacy/unreferenced and schema-incompatible. KYC router is mounted; notification mark-read controller remains unmounted.
+- GAP-0108, GAP-0046, GAP-0102 and GAP-0107 remain open. Tests inspected but not executed; no app/database changes.
