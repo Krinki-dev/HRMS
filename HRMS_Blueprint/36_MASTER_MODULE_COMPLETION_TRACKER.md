@@ -602,3 +602,9 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Current source confirms GAP-0088, GAP-0089, GAP-0090, GAP-0091 and GAP-0113 remain Open.
 - New **GAP-0120 P1**: Central KYC RLS fresh-install/upgrade policy mismatch; tenant-facing helpers use withTenantRLS while fresh bootstrap is platform-admin-only; upgrade KYC tenant policy is not dropped by final RLS migration. Requires owner decision and disposable PostgreSQL catalog/CRUD parity tests.
 - No canonical gap closed. No tests/runtime/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `main` untouched. `copyAllowed=false`.
+
+
+### Phase 81 addendum — platform identity and tenant binding
+
+- Revalidated GAP-0095 (tenant role-name privilege escalation path), GAP-0100 (caller-selected subscription admin tenant ID), GAP-0111 (OTT target/principal/token binding) and GAP-0108 (audit list/count company scope). All remain Open; see Phase 81 report for exact current source paths and acceptance criteria.
+- No additional gap ID assigned. GAP-0120 remains the new Central KYC RLS policy parity finding. No tests/runtime/DB/SQL/migration/deployment operations; `copyAllowed=false`.
