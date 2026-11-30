@@ -165,3 +165,5 @@ Before this matrix is considered authoritative:
 7. Reconcile this matrix with the detailed risk register; no silent status changes or duplicate tasks.
 8. Keep `copyAllowed=false`; no migration copy, production DB write, deployment or application implementation is authorized by this draft.
 
+
+| GAP-0120 | P1 | Open — Central KYC RLS fresh-install/upgrade policy mismatch | — | `central_schema.sql`; `20261125_central_kyc_tenant_isolation.sql`; `20261128_central_rls_policy_completion.sql`; `centralDb.js`; Phase 81 | Owner must decide tenant-HR vs platform-only KYC access; align bootstrap/upgrade policy semantics and add disposable-PostgreSQL pg_policies + tenant A/B + legacy NULL + helper CRUD tests. |
