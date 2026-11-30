@@ -639,3 +639,10 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - `announcement_reads` helper/controller remains unmounted in inspected standard server routes and is already covered by dormant hazard GAP-0085 P3.
 - Operational and Central `backup_config` models coexist; inspected backup helper reads Central model and compares `backup_time` while Central schema declares `schedule_time`. This remains under GAP-0050/GAP-0052/GAP-0006; no duplicate.
 - GAP-0102 remains open: migration/reference manifest must explicitly classify dormant, opaque and global IDs instead of assuming every Prisma scalar is an active company relation.
+
+
+## Phase 61 revalidation — 2026-11-30
+
+- **GAP-0095 P1 broadened/revalidated:** the same JWT role-name fallback (`req.user.role === 'super_admin'`) exists in `admin.routes.js::superAdmin`, `plans.routes.js::superAdmin`, and `brand.routes.js::requireDocumentReviewer`. These are one root cause; all three guards must rely only on trusted Central platform-admin identity.
+- **GAP-0100 P1 revalidated:** subscription administration uses JWT role-name `restrictTo('super_admin', 'Admin')` and caller-supplied `:tenantId` to set tenant RLS context. Tenant RLS is not authorization; target tenant must be bound to a verified platform-admin or authenticated self-service context.
+- Fixing only the main admin router is insufficient; Plans and document-review routers have separate duplicated guards. No new gap ID assigned.
