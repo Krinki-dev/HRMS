@@ -822,3 +822,15 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** Pass authenticated companyId to each nested service; resolve parent employee with `id + company_id` before all reads/writes; perform parent and child checks in one transaction where practical; bind child updates/deletes to both parent and child IDs; never trust request-supplied company ID; return 404/403 for foreign or missing objects.
 - **Acceptance tests:** two-company same-schema fixture; negative tests for every affected GET/POST/PUT/DELETE/bulk/nominee-check route using a foreign employee UUID; assert no returned data and no mutation/insert; verify same-company success; test child-ID substitution across employees; run against shared public schema and Paid multi-company dedicated schema.
 - **Related risks remain separate:** GAP-0009 P1 full RBAC/object ownership and GAP-0046 P1 same-company relational integrity remain Open.
+
+
+## Cycle 01 Phase 73 — Payroll and Expenses scalar-reference review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-73.md`.
+- **GAP-0046 P1 revalidated:** Expenses claim creation inserts the token employeeId without companyId validation; Payroll employee salary assignment validates employee company but does not validate that the supplied salary_structure_id belongs to the same company.
+- **GAP-0083 P1 revalidated:** Expense approval validates the parent claim but updates caller-supplied item IDs by item ID alone without verifying item.claim_id matches claimId; item and claim writes remain non-transactional.
+- **GAP-0028 P1 revalidated:** Expenses receipt upload uses unbounded Multer memory storage, no file filter and no ClamAV scan. The mounted upload route also lacks an explicit Expenses permission guard; expected permission policy needs owner confirmation.
+- **GAP-0102 P2 revalidated:** Payroll bonus/run/employee, payslip/run/employee and salary/employee/structure same-company relationships are not all enforced by schema constraints or every reader.
+- **GAP-0106 P1 and GAP-0107 P2 remain open:** payroll multi-write processing lacks an encompassing transaction; consumed leave encashments are not linked to generated payslip IDs.
+- Positive controls: Payroll run lookups use id + company_id; bonus writer validates run and employee; bonus removal validates run/bonus/employee; salary structure CRUD is company-scoped; Expenses parent approval/rejection lookups scope through employee.company_id.
+- No new gap ID assigned; no existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
