@@ -2491,3 +2491,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Reconcile every canonical open P0/P1/P2 finding to current source and acceptance criteria; preserve superseded IDs only as historical cross-references.
 4. Produce the final dependency-ordered implementation roadmap with code areas, acceptance suite, rollback/recovery, release gates and owner decisions; independently verify it.
 5. Do not start application implementation, migration copy, production DB work, deployment, live payments or destructive operations before all audit/roadmap gates and explicit owner approvals are satisfied.
+
+
+### Phase 77 final verification metadata correction
+
+- Final risk register commit after status-precedence clarification: `5dde341848e6c0c3079ff3ea2614c31f5c4f5a22` (supersedes the earlier Phase 77 risk-register commit listed above).
+- Phase 72 erratum: `605e7f582549d799dce8ce5c3ff381f52af6316f`.
+- Phase 73 erratum: `f97ba3ef18723b404e0d6ba8cdfc1eade0a29497`.
+- Phase 74 erratum: `acb705f2274a885cb3f071194287ed9ec6e60294`.
+- Phase 75 erratum: `f4ff04b5ea3f481701295b024abdb1e7ee227e62`.
+- Expected-reference manifest cross-reference correction: `fbf347f69d8702cef44401492c85fc961f13d8f7`.
+- Phase 76 report erratum: `3a18fbb6cddc9f7c46caa21b56436adda8f8ed0f`.
+- The initial status table is historical; later dispositions supersede it. A normalized current status matrix remains a required next deliverable.
