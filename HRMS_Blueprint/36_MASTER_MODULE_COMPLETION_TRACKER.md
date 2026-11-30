@@ -235,3 +235,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - GAP-0074 P1 Open: OneDrive app-only client-credentials token is used with delegated-only /me/drive endpoints.
 - GAP-0075 P1 Open / evidence gap: no Syntern-managed provider appears in the inspected application backup path; verify any separate infrastructure backup service.
 - Tenant deletion remains blocked pending independently verified restore and approval workflow. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md`.
+
+
+## Phase 40 update — Backup scheduling (2026-11-30)
+
+- GAP-0076 P1 Open: application-level backup scheduler is exported but not started by the standard `server.js` bootstrap; external scheduler/infrastructure backup remains unverified.
+- GAP-0077 P1 Open: hourly cron callback only matches configured `HH:00` values; non-zero-minute backup times cannot run.
+- No implementation or runtime verification. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`.
+- Backup/recovery is not signed off: shared Free/Trial backup coverage, artifact encryption, OneDrive app-only Graph path, Syntern-managed backup evidence and restore drills remain open.
