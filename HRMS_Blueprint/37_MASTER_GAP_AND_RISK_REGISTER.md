@@ -587,3 +587,12 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** Accept/forward `tenantId` in `logInvalidSignature`; pass the resolved Central tenant UUID from both call sites. Preserve null only for deliberately global events. Keep sensitive signature/secret/payment credentials out of metadata.
 - **Acceptance tests:** Invoice verification invalid-signature event persists correct tenant UUID; subscription verification invalid-signature event persists correct tenant UUID; explicit global event remains nullable; metadata sanitizer removes sensitive keys.
 - **Verification:** Static source audit only. No tests or database operations executed.
+
+
+## Phase 56 revalidation — 2026-11-30
+
+- **GAP-0108 P1 remains Open:** mounted audit-log list/count query still lacks unconditional authenticated `company_id` scope; export/detail remain company-scoped positive controls. Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-56.md`.
+- **GAP-0095 P1 remains Open:** platform admin guard accepts JWT-derived `role === 'super_admin'` as an alternative to Central `is_platform_admin` identity.
+- **GAP-0100 P1 remains Open:** subscription admin routes use JWT role-name `restrictTo` checks and accept a target `tenantId`; full actor/target-tenant contract still requires review.
+- **GAP-0102 P2 remains Open:** scalar logical-reference coverage remains incomplete; Phase 50's 29-model candidate list is not a certified manifest.
+- Phase 56 did not assign a duplicate/new gap. Operational audit writers inspected in employee, employee-update-request, attendance, leave and automation paths include company and actor context; legacy generic `shared/utils/auditLog.js` remains unverified/dormant.
