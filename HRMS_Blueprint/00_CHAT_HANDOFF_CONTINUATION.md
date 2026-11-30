@@ -2119,3 +2119,35 @@ This section supersedes older next-action, branch-head, audit-phase or implement
 3. Reconcile the remaining migration/schema/runtime datasource boundaries and unresolved owner decisions.
 4. Consolidate the final implementation roadmap and independently verify dependencies, acceptance tests, source claims and sequencing.
 5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 67 (2026-11-30)
+
+This section supersedes older next-action, branch-head, audit-phase or implementation-status statements above when they conflict.
+
+- **Working branch:** architecture/postgres-tenant-isolation. **Protected branch:** main; do not modify it.
+- **Phase 67 starting HEAD:** d1566ac72eaee870392b79ee97df1cf8066b211f (verified identical to branch before this phase).
+- **Phase 67 report:** HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-67.md — commit 7e1eed71492f881ef879c6211a03ca7c98c22717.
+- **Phase 67 risk register update:** commit f084e79a4f17b4295f114b3af79349272713ddd5.
+- **Phase 67 module tracker update:** commit 7c4929a4b47ce8c74d8e884fd39b7de908919e6e.
+- **Phase 67 progress update:** commit 434eac3d5f3581ae7a2163d7d5b874f340627fd5.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 67 results
+- Enumerated the working-branch tree: 614 blobs, recursive tree not truncated. Reviewed server.js and all 27 discovered module route files.
+- Standard server applies tenantMiddleware and tenantSessionMiddleware to /api/v1 before mounting routes. Tenant resolution is not user authentication or authorization.
+- Recorded module-level auth, module/action permission, self-service and public route patterns. Sampled Leave, Performance and Settings service ownership controls.
+- Revalidated GAP-0095, GAP-0099, GAP-0100, GAP-0108, GAP-0109, GAP-0111 and GAP-0113. No finding closed.
+- GST routes have no route-level auth. Public access may be intentional; owner must confirm. GST save paths accept req.body.tenantId for optional gst_lookup_log attribution when ENABLE_GST_AUDIT_LOG=true. This is caller-controlled on unauthenticated routes; authenticated attribution must come from verified identity, and anonymous events should remain unattributed.
+- No new numbered gap assigned pending GST public API contract decision.
+- Route inventory is static; service ownership is sampled, not certified for all endpoints. No runtime two-company tests or tests/CI executed.
+- No application source/test code changed. No DB/SQL/DDL/migrations, backups, deployments, provider calls, payments, credentials or destructive operations. main untouched.
+
+### Next safe work
+1. Finish actor/target ownership review for auth-only self-service and public routes (including Recruitment feedback, Training feedback, Expenses upload, Compliance declaration, Auth recovery/OTT, GST and platform public endpoints).
+2. Complete the expected-reference ledger for scalar IDs, cross-company relationships, operational-company references and Central tenant references.
+3. Reconcile remaining migration/schema/runtime datasource boundaries and unresolved owner decisions.
+4. Consolidate the final implementation roadmap and independently verify every source claim, dependency, acceptance test and sequence.
+5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
