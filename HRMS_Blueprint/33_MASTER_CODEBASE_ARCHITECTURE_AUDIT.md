@@ -821,3 +821,10 @@ Phase 28 source review and implementation are recorded in [CYCLE-01-IMPLEMENTATI
 - GAP-0070 and GAP-0072 are Fixed — exact-head CI verified. GAP-0071 remains Partially Addressed / Open because duplicate Attendance endpoints still need a complete caller inventory and safe deprecation/delegation.
 - HRMS-D-004 remains In Progress. This does not close the remaining 82-model ownership matrix, background workers, exports/reports, WebSocket scope, composite same-company FK review or Central deployed role/catalog proof.
 - GAP-0068 remains blocked on approved Central membership mapping/backfill design under D-005. No DDL or production DB operation was performed.
+
+
+## Phase 37 audit checkpoint — 2026-11-30
+- GAP-0071 branch-source review is recorded in `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
+- Current first-party shift and holiday management screens use canonical Settings APIs. Legacy Attendance shift/holiday helpers and routes remain, and three controller calls still target absent Attendance service methods (updateShift, deleteShift, loadNationalHolidays).
+- GAP-0071 remains Open pending complete branch-wide consumer and external API compatibility inventory. No legacy route/helper removal is authorized by this bounded review.
+- HRMS-D-004 remains In Progress; no claim of complete query-by-query ownership certification.
