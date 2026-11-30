@@ -270,3 +270,6 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Partial source trace completed for Employees (extended personal-data endpoints), Assets, Expenses, Performance, Notifications and Reports. Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-2.md.
 - New gaps: GAP-0082 employee extended child endpoints missing parent company guard (P1); GAP-0083 expense approval trusts arbitrary item IDs outside the authorized claim (P1); GAP-0084 asset branch reference not company-validated (P2); GAP-0085 notification markRead lacks company/audience validation, route exposure unverified (P2); GAP-0086 payroll report child payslip employee-company integrity filter missing (P2 conditional).
 - Performance primary paths reviewed are generally company-bound, but complete module review and all route/E2E/test evidence remain open. No module is marked complete from this partial batch. HRMS-D-004 remains In Progress.
+
+
+- Phase 42 refinement: GAP-0085 is a P3 dormant-code hazard; current server.js does not mount the announcement markRead controller. Employee exit/FnF service also appears unmounted; no live route exposure confirmed. Do not treat either as an active module endpoint without route registration evidence.
