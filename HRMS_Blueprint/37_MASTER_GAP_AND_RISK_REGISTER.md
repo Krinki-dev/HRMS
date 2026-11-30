@@ -937,3 +937,8 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ### Status precedence correction — Phase 77
 
 The initial register table and the early sentence stating inherited GAP-0001 through GAP-0014 remain open are historical baseline snapshots only. They are superseded by later phase dispositions and exact-head evidence. For example, GAP-0001 is Fixed — Awaiting real login/OTP/refresh E2E verification; GAP-0021 is Verified Closed for the missing handler export; GAP-0030 is Superseded / Not a defect. Do not infer current status from the initial table alone. The normalized canonical status matrix remains a required deliverable.
+
+
+### Phase 78 continuity correction — Phase 77 report now present (2026-11-30)
+
+The Phase 78 report originally recorded that the dedicated Phase 77 report was not retrievable at that checkpoint. The current branch now contains and has re-fetched `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md` (file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`). Treat the earlier missing-report statement as historical; Phase 77 traceability is now present. GAP-0119 remains Open pending diagnostic predicate correction and disjoint tests.
