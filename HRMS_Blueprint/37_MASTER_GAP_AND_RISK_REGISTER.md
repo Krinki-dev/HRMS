@@ -796,3 +796,15 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Impact:** As the number of distinct paid/customer-managed tenant targets grows, cached Prisma clients and their potential connection pools can grow without bound. This can consume application memory and exhaust PostgreSQL connection capacity; the exact rate depends on traffic, Prisma pool behavior and deployment sizing. No runtime exhaustion or production incident is claimed.
 - **Required fix direction:** Define a connection budget per process and per database; centralize Central client creation; implement bounded tenant-client lifecycle (for example safe idle eviction with active-use protection and explicit disconnect); cap per-client pool size where supported; expose health/metrics; add graceful shutdown that disconnects all clients. Do not evict a client while an in-flight request/job is using it.
 - **Acceptance tests:** simulate many distinct schema/database URLs and prove the active client count remains bounded; verify idle eviction disconnects clients and active requests are not interrupted; verify shutdown disconnects all tenant and Central clients; assert request and KYC worker use the same resolved datasource descriptor; exercise concurrent requests across shared, dedicated-schema, dedicated-database, external-cloud and local modes; assert no fallback to global/default URLs.
+
+
+## Cycle 01 Phase 72 — Employee nested-resource ownership review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-72.md`.
+- **GAP-0117 P1 added:** mounted Employee nested address, education, family and previous-employment routes pass request-path employee IDs to services without binding the parent employee to authenticated `companyId`. Child reads/writes use `employee_id` only. In shared public storage, known foreign employee UUIDs may expose or mutate another company's nested HR records. No runtime exploit executed.
+- Affected operations include address list/upsert/copy, education list/create/update/delete/bulk, family list/create/update/delete/bulk/nominee check, and previous-employment list/create/update/delete/bulk.
+- GAP-0009 P1 (full RBAC/object ownership) and GAP-0046 P1 (same-company relational integrity) remain open; GAP-0117 is a concrete active route/service finding and does not close either broader risk.
+- Positive control: Compliance `updateUAN` uses both employee ID and authenticated company ID in its update predicate. Payroll-dependent payslip reads remain an expected-reference equality test under GAP-0046/GAP-0102.
+- Notifications feed controller is not mounted in standard server routes; service notifications are emitted by internal event-notifier callers with company-scoped recipient lookup. Do not classify unmounted controller body fields as an active public route.
+- Employee exit/FnF service file has no active mounted caller established; retain as dormant/schema-only until route wiring is proven.
+- No existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
