@@ -144,3 +144,46 @@
 - **Disposition:** Open, source-confirmed. Add unconditional company scope to list/count and cursor pagination; two-company tests must prove list, count and cursor cannot reveal other-company activity.
 
 No additional gap ID was assigned in this addendum. These findings are source-only; no HTTP request, test execution, database operation or runtime exploit was performed.
+
+
+---
+
+## Addendum — Phase 81 employee export, branch-link and billing controls
+
+### GAP-0096 P1 — employee CSV export uses view permission, not export permission
+
+- `backend/modules/employees/employees.routes.js` mounts `GET /export.csv` with `checkPermission('employees', 'view')`; the distinct `employees.export` action is not required.
+- `employees.controller.js::downloadExportCsv` exports employee names, phone, personal/work email, joining date, DOB, gender, marital status and organization/manager fields. The service call is company-scoped, which is a positive isolation control but does not enforce export authorization.
+- **Disposition:** Open, source-confirmed. Require export permission plus explicit sensitive-column policy; test view-only role denial and authorized export by company.
+
+### GAP-0097 P2 — CSV quoting does not neutralize spreadsheet formulas
+
+- The employee CSV serializer wraps values in quotes and doubles embedded quotes only. It does not neutralize formula-leading values (`=`, `+`, `-`, `@`) or leading control/whitespace variants.
+- Exported text fields include user-controlled employee names, emails, codes and organization labels.
+- **Disposition:** Open, source-confirmed. Add spreadsheet-safe cell encoding and tests for formula prefixes, tabs/CR/LF, whitespace prefixes and embedded quotes while preserving valid data.
+
+### GAP-0098 P2 — WebSocket ticket store is process-local
+
+- `backend/shared/utils/wsTicket.js` stores one-time tickets in a module-local `Map` with 15-second TTL. `server.js` consumes the ticket in the WebSocket upgrade handler.
+- The issuing endpoint validates the current workspace membership, a positive control. However, ticket consumption on another replica or after restart cannot see the issuing process's Map entry.
+- **Disposition:** Open, source-confirmed multi-replica availability defect; do not describe as a demonstrated authorization bypass. Use a shared atomic one-time store or enforce documented single-replica affinity; test cross-replica consumption, expiry and replay.
+
+### GAP-0099 P2 — public branch-link request lacks requester authorization
+
+- `backend/server.js` mounts public `platform.routes.js`; `POST /link-branch` has no authentication/authorization middleware and accepts `targetTenantId` from the request body.
+- `requestBranchLink` checks target tenant existence and that the submitted GSTIN PAN matches the target tenant PAN, then creates a pending link row. It does not prove the requester controls the target tenant or is authorized to request on its behalf.
+- **Disposition:** Open, source-confirmed authorization gap. Require verified target-tenant membership or an independently authenticated business-control challenge; test unauthenticated and same-PAN unrelated requester attempts. PAN match is a consistency check, not proof of requester authority.
+
+### GAP-0101 P2 — initial paid activation uses month overflow arithmetic
+
+- `payment.controller.js` initial paid subscription verification computes expiry using `expiry.setMonth(expiry.getMonth() + billingMonths)`.
+- The existing `billingRenewal.js::addCalendarMonthsClamped` helper already implements month-end clamping for renewal periods, but the initial activation path does not use it.
+- **Disposition:** Open, source-confirmed date arithmetic inconsistency. Adopt one owner-approved billing calendar/timezone policy for initial and renewal activation; test Jan 29/30/31, leap years, multi-month durations and timezone boundaries. No payment was performed.
+
+### GAP-0110 P2 — invalid-signature billing events are unattributed to tenant
+
+- `billingLogger.logInvalidSignature` calls in invoice and subscription verification paths pass gateway/request but omit `tenantId`; `billingLogger.log` defaults tenantId to NULL and persists that value.
+- Central billing_events RLS intentionally makes NULL/global rows platform-admin-only. These invalid-signature events therefore lose tenant attribution even when the handler has resolved an invoice/order tenant.
+- **Disposition:** Open, source-confirmed audit-attribution gap. Pass only the server-resolved tenant ID where it is trustworthy; do not accept a caller-supplied tenant ID. Test invoice and subscription invalid-signature event attribution and global-event handling.
+
+No additional gap ID was assigned. These are source-level findings only; no test, runtime request, database, SQL, payment or provider operation was executed.
