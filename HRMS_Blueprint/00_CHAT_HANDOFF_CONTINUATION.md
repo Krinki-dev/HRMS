@@ -1830,3 +1830,12 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Employee workbook schema files are not wired to an XLSX endpoint in the inspected standard server route tree. Selected Central SQL builders use parameter binding/fixed identifiers; full repository SQL audit remains open.
 - No application source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data action. No tests executed; `main` untouched.
 - Continue from Phase 45. HRMS-D-004 and full audit remain In Progress; no implementation until audit and task-level plan verification complete.
+
+
+## Latest continuation — Cycle 01 Phase 46 (2026-11-30)
+
+- Branch: `architecture/postgres-tenant-isolation`; latest documentation report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-46.md`.
+- Phase 46 strengthened GAP-0095: plan admin and Central company-document review routes repeat the tenant-controlled JWT role `super_admin` alternative to Central `is_platform_admin`.
+- Added GAP-0100 P1: subscription admin endpoints accept tenant role `Admin` and arbitrary URL tenantId, then set Central RLS context from that unverified ID. Cross-tenant pricing/invoice read and pricing update risk; static source finding, no runtime exploit executed.
+- No app code or tests changed; no tests executed; no DB/SQL/DDL/migration/deployment/payment/credential/customer-data operation. `main` untouched.
+- Next: repository-wide inventory of platform-level role checks, `restrictTo`, and `withTenantRLS` uses with request-controlled target IDs; continue Central raw SQL and remaining operational query-path audit. Do not implement until audit completion and independent task-level plan verification.
