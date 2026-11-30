@@ -2151,3 +2151,36 @@ This section supersedes older next-action, branch-head, audit-phase or implement
 3. Reconcile remaining migration/schema/runtime datasource boundaries and unresolved owner decisions.
 4. Consolidate the final implementation roadmap and independently verify every source claim, dependency, acceptance test and sequence.
 5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 68 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** architecture/postgres-tenant-isolation. **Protected branch:** main; do not modify it.
+- **Phase 68 starting HEAD:** a48983668002bbaab1aa58801bb485eab87a9870 (verified identical to branch before this phase).
+- **Phase 68 report:** HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-68.md — commit 001db589b88cfff65fef6d23d923de7a3213dc50.
+- **Phase 68 risk register update:** commit 53bb59b6ed35f301cdf615fc30d4af4c0a4d1116.
+- **Phase 68 module tracker update:** commit e809c84f98cf0531cf95bdc7db11f365e5e9c700.
+- **Phase 68 progress update:** commit b57e1a28bc4102a32d60068a3adb7064f33bae0b.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 68 results
+- Recursive working-branch tree at start: 528 blobs, not truncated. Parsed operational Prisma schema (83 models) and Central Prisma schema (17 models); compared Central SQL baseline and selected additive migrations.
+- Added an initial expected-reference ledger, separating operational companies.id from Central tenants.id, employee IDs, actor IDs, cross-database references, polymorphic IDs and opaque JSON/string ID lists.
+- Central central_user_index.company_id and Central backup_config.company_id / tenant_db_config.company_id point to tenants.id, not operational companies.id, despite their column names.
+- Numerous operational scalar references lack Prisma relation declarations. This does not automatically make every field a defect: active writer/reader, actual DDL, dormant/schema-only status and approved product scope must be reconciled.
+- Single-column FK/Prisma relations do not enforce same-company equality. GAP-0046, GAP-0084, GAP-0105 and other related findings remain open.
+- Central KYC baseline global Aadhaar uniqueness is migration-dependent: 20261125_central_kyc_tenant_isolation.sql replaces it with (tenant_id, aadhaar_hash), matching central.prisma. Baseline alone is not final schema.
+- Central payment_orders has SQL FKs for tenant_id and invoice_id although Prisma declares scalar fields without relation properties; service must still ensure invoice and order tenant equality.
+- GAP-0102 remains Open; no new gap assigned and no existing risk closed. This is an initial classification, not a certified migration-ready manifest.
+- No tests, CI, Prisma validation, database catalog query or tenant inventory run. No application/schema/SQL/migration changes. main untouched.
+
+### Next safe work
+1. Reconcile each scalar reference against active source writers/readers and actual DDL; classify as enforced FK, app-validated logical relation, cross-database reference, global/system identifier, opaque ID collection, dormant/schema-only, or owner-decision required.
+2. Compare all checked-in SQL schema/migration scripts with both Prisma schemas and identify the authoritative ordered provisioning baseline/upgrade sequence.
+3. Reconcile Central and tenant datasource lifecycle, storage modes, provisioning/migration state, generated clients and worker/background connections.
+4. Complete the migration-ready expected-reference manifest with explicit exemptions and acceptance tests; keep inventory copy disabled until all ownership paths are verified.
+5. Consolidate and independently verify the final implementation roadmap. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
