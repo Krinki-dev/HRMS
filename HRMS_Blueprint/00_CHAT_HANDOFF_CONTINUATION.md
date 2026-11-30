@@ -1703,3 +1703,34 @@ For new-chat continuation, the Phase 40 priority sequence is:
 5. Continue GAP-0073/GAP-0071, HRMS-D-004 and the blocked GAP-0068/D-005 work.
 
 Latest exact source commit before this documentation addendum: `e9953447c885e29adf2d2a507720faca23957bba`. Documentation updates after it must be rechecked for their own exact-head CI; do not carry forward old run IDs as current-head evidence.
+
+
+## 2026-11-30 — Phase 41 current-source reconciliation and next work
+
+**Current verified source baseline:** `architecture/postgres-tenant-isolation`, commit `30e5451ac1344337e2698b455aa9bed2761fd93c`; branch is 1,275 ahead / 0 behind `main` (common base `cd400a602eb255029c1daeeae1d35f0c7b7ee948`). `main` remains untouched.
+
+**Exact-head CI:** Backend Tests run `46328159791` (#1248) success; Tenant Migration PostgreSQL Integration run `46328159792` (#596) success. No frontend source changed in the docs-only commits; no frontend build result is claimed for this head.
+
+### Phase 41 current-source corrections
+
+- `backend/shared/middleware/tenant.js` now imports and uses `resolveTenantStorageTarget`; signup uses storage descriptor, a provisioning lease, atomic operational seed and lease-guarded activation. Local PostgreSQL URL construction exists. Customer-managed connection enablement remains gated; outbound network security is unverified. Legacy classification, provisioning recovery/reclaim, paid promotion/cutover and canonical tenant migration baseline remain open.
+- Auth token signing now carries Central `tenantId` separately from operational `companyId`. GAP-0068 remains open because the Central index does not yet support the approved multiple operational-company memberships for one login/workspace.
+- GAP-0077: Central Prisma defines `schedule_time`, but backup scheduler reads `backup_time`; the hourly minute-zero cron cannot honor non-zero-minute times and ignores the daily/weekly/monthly cadence. Standard server startup does not activate it.
+- GAP-0079: plan catalog/save/calculation still permits employee caps and overage, contrary to the owner-approved fixed-plan policy. Checkout uses operational employee count; monthly renewal uses Central `max_employees`. Audit and remove the inconsistent legacy behavior without rewriting historical invoices/customer pricing blindly.
+- Central RLS policy source covers 17 Central models; deployed app-role owner/BYPASSRLS/grant evidence is still not verified. Operational company ownership audit remains open.
+
+### Phase 41 documents
+
+- Source reconciliation: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md`
+- Consolidated roadmap: `cycles/CYCLE-01-PLAN-PHASE-41.md`
+- Plan verification: `cycles/CYCLE-01-PLAN-VERIFICATION-PHASE-41.md`
+
+**Plan disposition:** Verified as a controlled audit-completion and implementation-planning baseline. The full project audit is **not complete**: module tracker dimensions remain Not Assessed until route/service/data/security/import-export/test/integration/E2E/operations evidence is gathered. Resume with WP-0 / HRMS-41-001, then HRMS-41-002 (82 operational model ownership/query trace) and the remaining module audits. Do not claim production readiness.
+
+### Railway access boundary
+
+The connected Railway workspace `syntern-code's Projects` currently exposes zero projects. Do not infer that no deployment exists. Deployment-level cron/backup/start-command/log evidence remains Unknown / Not Verified until the correct Railway project/workspace is accessible.
+
+### Safety boundary
+
+No application code changed in Phase 41 documentation work. Do not execute production/customer DB migrations, SQL/DDL, data movement, deployment, real payment, credential changes, customer DB connectivity, destructive cleanup or permanent deletion without the explicit approval and required evidence. Do not ask the user to repeat recorded decisions or run local DB commands while they are at work.
