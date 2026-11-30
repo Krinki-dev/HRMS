@@ -383,3 +383,9 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 
 - Authentication tenant-switch flow traced frontend-to-backend. OTT create/exchange lacks server-side user/tenant/company membership binding; GAP-0111 P1 added. No OTT-specific regression test found in inspected backend test tree.
 - Authentication and company-selection design must retain the approved one-login/multiple-company model but revalidate membership at token exchange. Runtime behavior remains untested.
+
+
+## Phase 60 audit coverage update (2026-11-30)
+
+- Remaining schema candidates reviewed: comp-off, surveys, sync-conflict logs, training certificates, announcement reads and backup config. Several are schema-only/unwired in the inspected standard route tree; do not mark as active functionality or safe migration references.
+- Backup config duplicate schema/scheduler mismatch remains open under existing backup gaps. Expected-reference ledger remains incomplete. No tests executed.
