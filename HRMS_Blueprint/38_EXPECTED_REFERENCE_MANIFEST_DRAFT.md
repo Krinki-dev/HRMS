@@ -329,3 +329,16 @@ This tranche is static evidence only; it does not convert this draft into a copy
 | `employee_onboarding_draft.employee_id` | Optional Employee relation; draft company_id scalar | saveDraftStep writes caller employeeId without company validation; GAP-0118 P2. |
 
 Phase 82 is static source/schema inspection. No PostgreSQL physical FK action/validation claim is made until a canonical PostgreSQL migration baseline exists (GAP-0003 P0). `copyAllowed=false`.
+
+
+## Phase 82 — Payroll and Recruitment reference delta
+
+| Reference | Current Prisma / source evidence | Classification / acceptance |
+|---|---|---|
+| `employee_salaries.salary_structure_id` | Independent relation to salary_structures; setEmployeeSalary validates employee but not structure company | GAP-0081 P1. Validate structure company/active state before salary history mutation. |
+| `payslips.payroll_run_id` + `employee_id` | Separate FKs to run and employee; report queries often scope by run ID only | GAP-0086 P2. Add employee.company_id predicate and cross-company mismatch tests. |
+| Payroll processing writes | Separate deleteMany/createMany/run update/encashment paid update | GAP-0106 P1. Atomic transaction, run lock/concurrency and fault-injection rollback. |
+| Leave encashment paid state | Paid rows may retain payslip_id NULL | GAP-0107 P2. Persist exact generated payslip link and reconcile legacy rows. |
+| Requisition organization refs | Body department/designation/branch IDs accepted without company lookup; conversion copies dept/designation | GAP-0104 P1. Validate all same-company parents at create/update/convert. |
+| Candidate `job_id` | FK to job_postings.id only; candidate and job_posting company_id are independent; createCandidate does not validate job company | GAP-0121 P1. Validate job ID + company on write/read/convert; add two-company tests. |
+| Interview detail | Service getInterview and related mutations use ID-only lookup at service boundary | GAP-0024 P1. Scope interview through candidate.company_id for all detail/mutation/feedback actions. |
