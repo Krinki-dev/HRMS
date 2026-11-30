@@ -1777,3 +1777,14 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 
 
 - Phase 42 batch 4: reviewed Compliance, Automation and Central KYC. Compliance run lookups are company-scoped, but payslip children in summaries need same-company employee filters (GAP-0086 strengthened). Added GAP-0088 task output authorization, GAP-0089 unscoped task cancel, GAP-0090 unguarded KYC contact verification, GAP-0091 KYC link without operational-company employee validation. Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-4.md. No app code/tests/DB/deployment changes.
+
+
+## 2026-11-30 — Phase 42 resumed multi-batch checkpoint
+
+- Latest documentation commit: 4f4f50deea1793370f77ee4d8c2061874e9b5b30 (Phase 42 progress tracker update).
+- Branch comparison: 1,322 commits ahead / 0 behind main; common base cd400a602eb255029c1daeeae1d35f0c7b7ee948. main untouched.
+- Latest commit combined status returned no status entries; commit-associated PR workflow run query returned no runs. CI is therefore **Not Verified** for this documentation head; do not state tests passed.
+- Phase 42 added four bounded source-audit reports: batch 1 (Attendance/Leave/Payroll/Recruitment/Training), batch 2 (Employees extended/Assets/Expenses/Performance/Notifications/Reports), batch 3 (Settings/Organization/Roles), batch 4 (Compliance/Automation/Central KYC). New/strengthened risk entries: GAP-0081 through GAP-0091; GAP-0085 refined to P3 dormant handler not mounted in the inspected server route tree.
+- Findings include missing company guard in Employee extended child APIs (GAP-0082), foreign expense item approval ID risk (GAP-0083), unvalidated asset branch reference (GAP-0084), dormant notification markRead helper (GAP-0085), conditional payslip/run/employee relational integrity (GAP-0086), missing Settings view guards (GAP-0087), automation task result authorization and cancel scoping (GAP-0088/0089), KYC contact oracle and company-unvalidated KYC link (GAP-0090/0091).
+- No application source or tests were changed; no test commands executed; no DB/DDL/migration/deployment/payment/credential/customer-data operation.
+- Next: finish remaining module and 82-model query trace, especially Communications/Surveys, dashboards, integrations, remaining employee-owned child tables, background jobs/raw SQL/exports/WebSockets and platform admin paths. Then consolidate and verify WP-0 completion before any implementation.
