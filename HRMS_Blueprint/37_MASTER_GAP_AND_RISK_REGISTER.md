@@ -596,3 +596,12 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0100 P1 remains Open:** subscription admin routes use JWT role-name `restrictTo` checks and accept a target `tenantId`; full actor/target-tenant contract still requires review.
 - **GAP-0102 P2 remains Open:** scalar logical-reference coverage remains incomplete; Phase 50's 29-model candidate list is not a certified manifest.
 - Phase 56 did not assign a duplicate/new gap. Operational audit writers inspected in employee, employee-update-request, attendance, leave and automation paths include company and actor context; legacy generic `shared/utils/auditLog.js` remains unverified/dormant.
+
+
+## Phase 57 revalidation — 2026-11-30
+
+- **GAP-0024 P1 remains Open:** mounted recruitment feedback route has authentication only; feedback service does not prove interview company ownership or assigned-interviewer authorization.
+- **GAP-0094 P1 remains Open:** attendance shift lookup reads employee-shift assignment by employee ID/effective dates without explicit shift-company predicate; settings writer has positive same-company validation.
+- **GAP-0106 P1 / GAP-0107 P2 remain Open:** payroll multi-write process lacks an encompassing transaction; consumed leave encashments are marked paid without generated payslip linkage.
+- FnF service remains dormant/unwired in the inspected standard employee routes; compliance-file CRUD writer/reader was not established. Do not classify dormant candidates as active API defects.
+- Phase 57 assigned no duplicate/new gap ID. Full expected-reference ledger remains incomplete under GAP-0102.
