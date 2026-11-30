@@ -353,3 +353,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-44.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-44.md).
 - GAP-0061 strengthened for process-local queue durability, startup recovery and per-process concurrency. GAP-0076/GAP-0077 revalidated for backup scheduler activation and schedule/schema mismatch.
 - Billing cron source registration was inspected; deployment timezone and runtime execution remain Not Verified. No application code or runtime operation changed.
+
+## Phase 45 — Platform authorization, WebSockets and employee data exchange
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-45.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-45.md).
+- GAP-0095 through GAP-0099 added: platform-admin role-name escalation, employee export permission bypass, CSV formula injection, process-local WS ticket availability and public branch-link request abuse. GAP-0046 strengthened for direct employee create/update organizational reference validation.
+- Workbook schema files are not wired to an XLSX endpoint in the inspected server tree. Selected raw SQL builders reviewed; repository-wide audit remains incomplete.
