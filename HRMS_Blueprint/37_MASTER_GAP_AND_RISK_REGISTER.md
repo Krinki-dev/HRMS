@@ -760,3 +760,16 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Central KYC uniqueness remains baseline-plus-migration dependent: `central_schema.sql` global Aadhaar uniqueness is replaced by tenant-scoped uniqueness in `20261125_central_kyc_tenant_isolation.sql`, matching current `central.prisma`.
 - Central upgrade, KYC isolation, employee link, migration-job table, provisioning lease and RLS completion remain separate migration artifacts with dependencies; a single authoritative versioned migration manifest/drift gate is still required.
 - No existing finding closed. No tests, Prisma validation, SQL execution, DB catalog inspection or runtime verification. No application/schema/SQL/migration changes; `main` untouched.
+
+
+## GAP-0115 — malformed PL/pgSQL delimiter in Central migration-job trigger DDL
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed SQL syntax defect; not executed against PostgreSQL
+- **Module:** Central database schema / tenant storage migration audit
+- **Evidence:** `backend/db-migrations/20261125_tenant_migration_jobs.sql:37-43`; `backend/prisma/central_schema.sql:615-621`; phase report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-70.md`.
+- **Finding:** Both files define `public.prevent_tenant_migration_job_mutation()` with a lone-dollar body delimiter (`AS $` ... `$;`). PostgreSQL dollar-quoted function bodies require a valid matching delimiter such as `$$`; the checked-in delimiter is malformed.
+- **Impact:** The standalone migration is transactional, so failure at function creation prevents its migration-job table, indexes, RLS policy and trigger from being committed. The fresh-install bootstrap fails at the same function definition and can leave earlier DDL partially applied because the bootstrap is not wrapped as one transaction.
+- **Required fix:** Correct the delimiter in both files and keep the function definition identical. Review transaction wrapping and ensure bootstrap failure cannot leave an undocumented partial schema.
+- **Acceptance tests:** clean PostgreSQL parse/apply of the standalone migration; clean fresh Central bootstrap; verify table/index/RLS/trigger presence; verify INSERT succeeds and UPDATE/DELETE are rejected; verify intended platform-admin RLS access and denied non-admin access; compare final catalog to all 17 Central Prisma models; verify safe rerun.
+- **No production impact is asserted:** neither artifact was executed in this audit.
