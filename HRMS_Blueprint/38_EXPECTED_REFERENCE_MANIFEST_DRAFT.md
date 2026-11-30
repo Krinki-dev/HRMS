@@ -228,3 +228,13 @@ This draft is **not migration-ready**. Before any implementation/copy:
 - GAP-0081 (Payroll salary-structure company validation) is distinct from GAP-0046's broader integrity umbrella; both remain open.
 - GAP-0086 (Reports/Compliance payslip read scope) is distinct from GAP-0102's manifest completeness; both remain open.
 - GAP-0093 (communication/survey feature wiring) is distinct from GAP-0085 (dormant announcement-read helper); both remain open/dormant as classified.
+
+
+## 9. Phase 78 inventory diagnostic delta
+
+| Diagnostic | Active source/test evidence | Classification / blocker |
+|---|---|---|
+| dependent inventory orphan_rows vs nullable_reference_rows | `buildDependentInventoryQuery()` counts joined root key NULL as orphan while separately counting child FK NULL; integration fixture expects both for the same nullable attendance row | Diagnostic categories overlap; correct orphan predicate and disjoint tests — GAP-0119 |
+
+- A NULL child FK is counted as both orphan and nullable in the current implementation/test fixture. Orphan should represent a non-NULL reference whose parent/root cannot be resolved; nullable references remain a separate category with an explicit blocker policy.
+- GAP-0119 is an inventory diagnostic precision issue. Inventory remains fail-closed and `copyAllowed: false`; no copy capability is enabled.
