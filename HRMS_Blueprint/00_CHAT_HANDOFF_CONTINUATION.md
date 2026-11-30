@@ -1858,3 +1858,13 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Positive controls: migration inventory hard-codes inventory-only/copy-disallowed; permanent deletion fails closed before tenant DB URL resolution, backup or destructive SQL.
 - No tenant DB connection or inventory execution; no tests, app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
 - Next: continue 82-model query-path ledger, scalar-reference manifest, remaining platform lifecycle/import-export/raw SQL/worker paths. Do not implement before full audit and independent plan verification.
+
+
+## Latest continuation — Cycle 01 Phase 49 (2026-11-30)
+
+- Report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-49.md`.
+- Added GAP-0103 P2: platform tenant notification GET/PUT/test handlers use unqualified `notification_config.findFirst()`; create path may fall back to Central tenantId as operational companyId. Require explicit validated company selection or a separate tenant-wide config model and two-company tests.
+- Revalidated GAP-0095 P1 platform role-name bypass and GAP-0100 P1 subscription admin target-tenant binding; both remain open.
+- Selected admin Central raw SQL builders use fixed fragments/allowlisted columns and bound values; no injection found in inspected subset. Repository-wide SQL review remains incomplete.
+- No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
+- Next: continue the 82-model query-path and expected-reference ledger, then inspect remaining raw SQL consumers and import/export/worker/platform route wiring. Do not implement until the full audit and task-level plan verification are complete.
