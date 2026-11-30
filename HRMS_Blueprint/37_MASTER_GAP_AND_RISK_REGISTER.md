@@ -646,3 +646,26 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0095 P1 broadened/revalidated:** the same JWT role-name fallback (`req.user.role === 'super_admin'`) exists in `admin.routes.js::superAdmin`, `plans.routes.js::superAdmin`, and `brand.routes.js::requireDocumentReviewer`. These are one root cause; all three guards must rely only on trusted Central platform-admin identity.
 - **GAP-0100 P1 revalidated:** subscription administration uses JWT role-name `restrictTo('super_admin', 'Admin')` and caller-supplied `:tenantId` to set tenant RLS context. Tenant RLS is not authorization; target tenant must be bound to a verified platform-admin or authenticated self-service context.
 - Fixing only the main admin router is insufficient; Plans and document-review routers have separate duplicated guards. No new gap ID assigned.
+
+
+## GAP-0112 — Attendance and Leave audit writers use a non-existent Prisma field
+
+- **Priority:** P2
+- **Status:** Open — source/schema contract defect; runtime failure not executed
+- **Module / stream:** Attendance / Leave / operational audit trail
+- **Evidence:** `backend/modules/attendance/attendance.service.js` bulk-mark audit write (around lines 295–305); `backend/modules/leave/leave.service.js` manual-accrual audit write (around lines 507–519); current `backend/prisma/schema.prisma::audit_logs` (around lines 1382–1397).
+- **Finding:** Both Prisma `audit_logs.create` payloads include a `meta` property. The current Prisma model has `old_values` and `new_values`, but no `meta` property. Prisma Client validates create input against the model, so these writes cannot persist as authored. Attendance catches and silently discards the error; Leave catches and logs it.
+- **Impact:** Bulk attendance marking and manual leave accrual can complete without their intended audit entry. Attendance provides no observable signal that the audit write failed; Leave emits an error log but still does not persist the audit record.
+- **Required fix:** Serialize the metadata into an approved existing field (for example, a documented JSON envelope in `new_values`); preserve company_id and authenticated user_id; make failure behavior explicit and observable. Do not add a schema field merely to accommodate the typo.
+- **Acceptance tests:** Assert exact Prisma payload for both writers; reject unknown keys; verify company_id/user_id attribution; verify audit failure is surfaced or durably queued according to an approved reliability policy; verify the business operation's intended behavior under audit-store failure.
+- **Verification:** Static branch-source/schema comparison only. No tests or runtime requests executed.
+
+## Phase 62 revalidation — 2026-11-30
+
+- **GAP-0110 P2 remains Open:** Razorpay invalid-signature wrapper and both call sites omit already-resolved Central tenantId; Central billing_events also has no actor-principal field. Stable actor attribution remains a design-contract decision.
+- **GAP-0095 P1 remains Open:** three duplicated platform guards accept JWT role `super_admin`; this also affects administrative tenant migration history/preview routes protected by the main admin router.
+- **GAP-0100 P1 remains Open:** subscription admin routes accept tenant Admin/super_admin and caller-selected tenant IDs.
+- **GAP-0099 P2 remains Open:** public branch-link request accepts targetTenantId without authenticating/authorizing target control; GSTIN/PAN match alone is not authorization.
+- **GAP-0108 P1, GAP-0109 P1, GAP-0111 P1 and GAP-0046 P1 remain Open** as recorded in prior phase reports.
+- Central tenant migration job actor attribution remains email-only (`requested_by_email`); no stable actor UUID contract has been owner-approved, so no additional gap was assigned.
+- Phase evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-62.md`. Documentation-only; no tests executed.
