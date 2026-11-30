@@ -501,3 +501,11 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Positive static findings: Razorpay order snapshot, gateway-side captured-payment checks, tenant-bound stored order lookup, raw-body webhook signature verification and durable event inbox are present. No live payment or webhook tested.
 - Bank-detail/bank-transfer helper exports were not mounted in the inspected standard subscription route tree; treat as dormant pending future route-wiring verification.
 - No tests executed; no app code/DB/SQL/DDL/migration/deployment/payment/credentials/customer data changed. `main` untouched; full audit In Progress.
+
+
+## Cycle 01 Phase 48 — Migration inventory and deletion safety (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-48.md`.
+- **GAP-0102 (P2, Migration inventory completeness): Open.** Migration inventory cross-tenant checks inspect declared PostgreSQL FKs only. Direct company-scoped rows are counted by `company_id`, but scalar logical references without declared FKs (e.g. `assets.branch_id`, `employee_shifts.employee_id/shift_id`) are not checked for same-company ownership by this inventory. Add reviewed expected-reference manifest and checks; keep migration copy disabled until every relation is verified or explicitly exempted.
+- Positive controls: inventory remains `inventoryOnly: true`, `copyAllowed: false`; identifier/value handling is constrained; unclassified/ambiguous/unowned/invalid/cross-tenant FK findings block. Permanent deletion throws restore-verification-required before DB resolution, backup or destructive SQL.
+- No tenant DB connection/inventory run, tests, app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched; full audit In Progress.
