@@ -2648,3 +2648,9 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 
 - Revalidated GAP-0105 (training trainer/target department references), GAP-0084 (asset branch reference), GAP-0083 (expense approval item-to-claim binding/atomicity) and GAP-0086 (report payslip employee-company scope). All remain Open; details in Phase 82 report and manifest.
 - No new gap ID assigned. No tests/runtime/DB/SQL/migration/provider/destructive operation. `copyAllowed=false`.
+
+
+### Phase 82 nested Employee and Performance addendum
+
+- Revalidated GAP-0082 P1: mounted address/education/family/previous-employment routes do not verify URL parent employee belongs to authenticated company before child service access. Keep Open and apply parent guard to every read/write/bulk route.
+- Performance sampled paths use company employee/cycle checks; no new gap assigned. Full Performance sign-off remains pending.
