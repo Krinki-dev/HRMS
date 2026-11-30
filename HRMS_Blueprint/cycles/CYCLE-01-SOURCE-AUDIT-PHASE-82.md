@@ -87,3 +87,33 @@
 - No new gap ID assigned and no canonical gap closed. `copyAllowed=false`.
 
 **Next:** Continue operational reference reconciliation in Payroll, Recruitment, Performance, Training, Assets, Expenses, Compliance, Automation and nested Employee resources; then normalize all P0/P1/P2 findings against the 120-row matrix and complete the final dependency-ordered roadmap.
+
+
+---
+
+## Addendum — Phase 82 Payroll and Recruitment reference tranche
+
+### Payroll references and current source status
+
+| Reference | Current source evidence | Disposition |
+|---|---|---|
+| Employee salary → salary structure | `payroll.service.js::setEmployeeSalary` validates employee by company, then writes caller-supplied `salary_structure_id` without validating structure company/active state | GAP-0081 P1 remains Open. Validate structure under company before closing any existing salary row; transact validation + history write. |
+| Payroll run → payslips → employee | `processRun` scopes payroll run by company and employees by company; `monthlyReport` / `bankTransferReport` / statutory reports resolve run by company then fetch payslips by run ID alone | GAP-0086 P2 remains Open. Child payslip queries need defensive employee.company_id predicate and mismatch fixtures. |
+| Payroll process lifecycle | `processRun` deletes prior payslips, creates replacements, updates run totals/status and marks encashments paid in separate operations without a single transaction | GAP-0106 P1 remains Open. Atomic transaction, run concurrency/state protection, fault-injection rollback and idempotent retry tests required. |
+| Leave encashment → payslip | Process consumes approved encashments with `payslip_id: null`, adds amount to payslip earnings, then marks encashments paid without persisting generated payslip ID | GAP-0107 P2 remains Open; impact conditional on legacy/pre-existing rows because current encashment creation fails closed. Persist generated payslip linkage and reconcile paid-but-unlinked history. |
+| Payroll bonus → run + employee | `addBonus` and `removeBonus` validate run company and employee company before write/delete | Positive control; no new gap assigned. |
+
+### Recruitment references and current source status
+
+- **GAP-0104 P1 revalidated:** `createRequisition` writes body-supplied `departmentId`, `designationId` and `branchId`; `updateRequisition` writes department/designation IDs without resolving those parents under the same company. Candidate conversion copies requisition department/designation IDs into a company-owned Employee without revalidation. Existing gap remains Open.
+- **GAP-0024 P1 revalidated:** `getInterview(db,id)` and interview detail/update/cancel service paths use interview ID without company predicate at service boundary; candidate relation must be scoped to authenticated company. Existing finding remains Open.
+- **New GAP-0121 P1 — candidate job posting company mismatch:** Prisma declares `candidates.job_id -> job_postings.id` as a single-column FK, while both models carry independent `company_id` fields and no composite company/job constraint. Mounted `POST /candidates` accepts `data.jobId`; `addCandidate` writes it with the authenticated `company_id` without first validating that the job posting belongs to the same company. Candidate list/detail includes the linked job and requisition. A company A candidate can therefore be linked to company B's posting, causing cross-company relation leakage and potentially copying foreign requisition organization IDs during candidate conversion.
+  - **Acceptance:** require active job posting with `id = jobId AND company_id = authenticated companyId` before candidate create; enforce same-company relation on reads/conversion; add two-company negative tests for create, list/detail and convert. Consider a composite unique/index + FK design only after PostgreSQL baseline and data review.
+- **Disposition:** GAP-0121 is new and Open; no runtime exploit executed. No other new gap ID assigned in this addendum.
+
+## Phase 82 tranche acceptance delta
+
+1. Payroll two-company fixture proves salary structure, payslip employee and payroll run references cannot cross company boundaries; processRun rollback/fault injection proves all-or-nothing behavior.
+2. Encashment tests prove every paid encashment links to the exact generated payslip and duplicate processing cannot double-pay.
+3. Recruitment two-company fixture proves requisition parent IDs, candidate job posting, interview detail and candidate conversion remain within company; foreign IDs fail closed.
+4. All tests must execute against a disposable PostgreSQL schema only after the canonical PostgreSQL migration baseline is approved. GAP-0003 P0 remains a hard gate; no current data copy/implementation authorization.
