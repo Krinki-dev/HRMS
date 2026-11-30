@@ -289,3 +289,8 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Plans and independent verification: CYCLE-01-PLAN-PHASE-34.md / CYCLE-01-PLAN-VERIFICATION-PHASE-34.md; same Phase 35 and Phase 36 plan pairs.
 - GAP-0070 and GAP-0072 Fixed — exact-head CI verified. GAP-0071 remains partially addressed/open.
 - Exact-head CI: Backend 296/296, PostgreSQL integration 1/1, Frontend Build passed on 32573389b9e1a5cfee00d24a54ff4dade179aa08.
+
+
+## Cycle 01 — Phase 37
+- Attendance legacy shift/holiday endpoint caller inventory: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
+- GAP-0071 remains Open; current first-party screens use canonical Settings routes, but legacy helpers/routes require a complete consumer and compatibility review before removal.
