@@ -1633,3 +1633,50 @@ Owner decisions: one workspace can contain multiple legal companies; one login w
 
 No production DB, cloud drive, SQL, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation. Keep main untouched. Do not claim analysis complete or production-ready. Continue auditing, document findings, and give plain-language progress updates.
 ```
+
+
+---
+
+## CURRENT AUTHORITATIVE HANDOFF — Phase 40 (2026-11-30)
+
+This section supersedes the Phase 39 next-task list where it adds verified findings.
+
+- Latest report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`.
+- Source head audited: `e9953447c885e29adf2d2a507720faca23957bba`.
+- **GAP-0076 (P1, Open):** the standard backend `npm start` path enters `backend/server.js`; it starts automation and billing schedulers but does not start the exported `backupService.scheduleAll()`. No separate backup worker entry point appears in the inspected repository tree. External deployment scheduling or infrastructure backups remain unverified.
+- **GAP-0077 (P1, Open):** backup scheduler cron runs at minute 00 each hour but matches exact `HH:mm`; any configured backup time with a non-zero minute cannot run.
+- These are source-level findings. Do not state that external backups do not exist, and do not wire the scheduler into production before lifecycle, locking, time-zone, missed-run and idempotency design plus tests.
+- GAP-0006, GAP-0035, GAP-0074 and GAP-0075 remain Open. Keep the shared-schema backup guard and `RESTORE_VERIFICATION_REQUIRED` permanent-deletion gate.
+- GAP-0073 and GAP-0071 remain Open. GAP-0070 and GAP-0072 remain Fixed — exact-head CI verified.
+- HRMS-D-003 remains In Progress; GAP-0068 is blocked on Central tenant-user-company mapping/backfill; authenticated password-reset E2E remains outstanding.
+- HRMS-D-004 remains In Progress; full query-by-query ownership audit remains incomplete. HRMS-D-005 remains Blocked pending independent verification of the canonical PostgreSQL migration baseline.
+- Owner pricing constraint remains absolute: fixed plans have no employee-count ceiling and no employee-count overage.
+- At source head `e9953447c885e29adf2d2a507720faca23957bba`, Backend Tests run `46327509480` and Tenant Migration PostgreSQL Integration run `46327509588` succeeded. These do not establish scheduler runtime, restore verification or production readiness.
+- No production DB, cloud drive, SQL, DDL, migration, deployment, payment, credential change or customer-data mutation. Keep `main` untouched.
+
+### Next work after Phase 40
+
+1. Verify deployment-level scheduling and any infrastructure-managed backup service without assuming the application scheduler runs.
+2. Prepare a verified design/plan for backup scheduler lifecycle, distributed locking, missed-run behavior, time-zone correctness and schedule tests before implementation.
+3. Continue Phase 39 backup design: shared Free/Trial tenant-aware backup/restore, authenticated artifact encryption/key custody, OneDrive app-only Graph resource path, Syntern-managed backup evidence and restore drills.
+4. Continue GAP-0073 role-policy alignment and GAP-0071 legacy Attendance API compatibility inventory.
+5. Continue HRMS-D-004 remaining service, worker, report, export, WebSocket and database ownership audit.
+6. Keep D-005 blocked until the canonical PostgreSQL migration baseline is independently verified.
+
+### Latest resume prompt
+
+```text
+Continue Syntern HRMS from GitHub repository Krinki-dev/HRMS. Work only on architecture/postgres-tenant-isolation; never modify main.
+
+Read HRMS_Blueprint/00_CHAT_HANDOFF_CONTINUATION.md, 35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md, 33_MASTER_CODEBASE_ARCHITECTURE_AUDIT.md, 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md, 37_MASTER_GAP_AND_RISK_REGISTER.md, 36_MASTER_MODULE_COMPLETION_TRACKER.md, 28_IMPLEMENTATION_PROGRESS.md, and source audit reports PHASE-37.md through PHASE-40.md. Verify the actual branch head and exact-head CI before claims.
+
+Resume from Phase 40. GAP-0076 confirms that the standard backend server bootstrap does not start backupService.scheduleAll(); external deployment scheduling/infrastructure backups remain unverified. GAP-0077 confirms the hourly minute-00 cron only matches backup_time values ending :00. First verify deployment-level backup scheduling evidence if available; do not claim no backups exist. Design scheduler lifecycle, distributed locking, missed-run behavior, time-zone correctness and tests before implementation or production activation.
+
+Continue the backup/recovery work: GAP-0006 shared Free/Trial tenant-aware backup/restore, GAP-0035 authenticated backup artifact encryption and key custody, GAP-0074 supported OneDrive app-only Graph path, GAP-0075 Syntern-managed backup evidence and restore drills. Never weaken the shared-storage guard or RESTORE_VERIFICATION_REQUIRED deletion gate.
+
+Then continue GAP-0073 Attendance/Settings role-policy alignment, GAP-0071 legacy shift/holiday API consumer and compatibility inventory, HRMS-D-004 full ownership audit, GAP-0068 multi-company membership mapping/backfill, and D-005 canonical PostgreSQL migration baseline.
+
+Owner decisions remain binding: one workspace may contain multiple legal companies; one login with company switcher and company-specific permissions; company-admin approval for new memberships; transfers revoke old and separately approve new membership with history; Syntern + Google Drive + OneDrive backups; cloud plus secure internet/VPN self-hosting at launch; fixed plans with no employee-count ceiling or overage.
+
+No production DB, cloud drive, SQL, DDL, migration, deployment, payment, credential change, destructive action or customer-data mutation. Keep main untouched. Do not claim analysis complete or production-ready. Report exact branch, commit, files, CI and remaining blockers.
+```
