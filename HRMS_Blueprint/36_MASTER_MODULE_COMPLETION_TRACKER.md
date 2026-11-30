@@ -246,3 +246,10 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 
 
 - GAP-0078 P1 Open: Railway deployment command runs the Central compatibility migration script before server startup; per-statement Prisma calls do not guarantee one transaction, and errors are swallowed so startup can continue. Runtime execution not inspected. See Phase 40 report.
+
+
+## Phase 41 current-source reconciliation note (2026-11-30)
+
+- Current-source corrections: tenant middleware now uses the PostgreSQL storage resolver; auth tokens carry separate Central tenantId and operational companyId; local PostgreSQL URL construction exists behind the customer-connection operational gate. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md`.
+- GAP-0077 is strengthened: backup scheduler reads a field absent from the Central Prisma model, runs only at minute 00 and ignores cadence. GAP-0079: plan code still permits employee caps/overage contrary to the approved fixed-plan policy.
+- This does **not** promote module dimensions to verified status. Full route/service/data/permission/import-export/test/integration/E2E/operations assessment remains incomplete. WP-0 in `cycles/CYCLE-01-PLAN-PHASE-41.md` is the next audit task.
