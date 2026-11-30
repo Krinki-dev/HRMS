@@ -2674,3 +2674,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0046 acceptance now explicitly covers Payroll my-payslips and Compliance TDS declarations, which rely on req.user.employeeId without a local employee.company_id check. Require active employee + company equality before read/write.
 - GAP-0094 acceptance covers both Attendance check-in and Leave calculateDays shift readers; each must verify shift.company_id despite the Settings writer's existing company validation.
 - No new gap ID assigned; no existing finding closed. No tests/runtime/DB/SQL/migration. `copyAllowed=false`.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 85 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 85 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-85.md`.
+- **Scope completed:** deterministic full text inventory of 82 operational + 17 Central Prisma model declarations, relation targets, FK field/reference pairs, declared onDelete/onUpdate actions and ID-like scalar candidates without relation declarations. Full table is appended to the expected-reference manifest.
+- **Important:** schema declaration inventory only; it is not proof of physical PostgreSQL DDL, deployed catalog state, same-company ownership or active route use. Operational baseline GAP-0003 P0 remains a hard blocker. Central `central_user_index.company_id` maps to tenants.id; Central KYC employee_id is cross-database.
+- No app source/test/schema/SQL/migration changed; no Prisma validate/generate, DB/catalog query, SQL execution, backup/restore, deployment/provider/payment/credential/destructive operation. `copyAllowed=false`.
+- **Next:** reconcile each scalar candidate against mounted routes/services/workers and migration DDL, then finish the remaining 121-gap source/test reconciliation and dependency-ordered roadmap.
