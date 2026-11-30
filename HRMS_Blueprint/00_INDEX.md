@@ -389,3 +389,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-49.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-49.md).
 - Added GAP-0103 P2: platform notification administration does not select a company-specific config and can fall back to Central tenantId as operational companyId. GAP-0095 and GAP-0100 revalidated and remain open.
 - Selected Central raw SQL builders reviewed; no injection found in the inspected subset. Full source audit remains In Progress; no tests or runtime operations performed.
+
+
+## Phase 50 — Operational scalar-reference audit: Recruitment and Training
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-50.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-50.md).
+- Schema scan identified 29 scalar ID-like candidate models without local Prisma relation declarations; only two mounted write paths were traced in this batch.
+- Added GAP-0104 P1 for unvalidated Recruitment requisition department/designation/branch IDs and candidate-conversion propagation; GAP-0105 P2 for unvalidated Training trainer/target-department IDs.
+- The 82-model query-path and expected-reference review remains incomplete; no tests or runtime operations performed.
