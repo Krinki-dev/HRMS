@@ -1009,3 +1009,12 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - GAP-0088/0089, GAP-0095/0096/0097/0098/0099/0100/0101, GAP-0108, GAP-0110/0111/0113 and GAP-0061 were re-fetched. No canonical open finding was closed.
 - KYC record detail and duplicate-check endpoints return tenant-level KYC data to HR-role users; company-level authorization intent for multiple operational companies within one Central tenant remains an owner decision under GAP-0088/GAP-0091, not a new numbered finding.
 - No tests/runtime/DB/SQL/migration/deployment/payment operations. No app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 82 — operational core reference revalidation (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-82.md` and Phase 82 section in `38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md`.
+- Revalidated **GAP-0046 P1**: Employee create/update accepts branch, department, designation and reporting_to IDs without same-company parent lookup; Prisma uses independent single-column relations, not composite company-parent constraints.
+- Revalidated **GAP-0094 P2**: Settings shift assignment writer checks employee/shift company, but Attendance check-in's employee_shifts reader does not independently constrain the included shift to the authenticated company.
+- Revalidated **GAP-0118 P2**: onboarding draft saveStep writes body employeeId after checking only the draft company, not the employee's company/active state.
+- All remain Open. No new gap ID assigned and no canonical gap closed. Operational PostgreSQL physical DDL remains unverified because of GAP-0003 P0. No tests/runtime/DB/SQL/migration/deployment operations; `copyAllowed=false`.
