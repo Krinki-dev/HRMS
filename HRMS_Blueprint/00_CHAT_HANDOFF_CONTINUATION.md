@@ -2699,3 +2699,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Employee exit/FnF service exists but is **dormant/unwired** (no mounted route/controller/import found). Its methods accept employee ID without company argument; do not mount before company-bound service redesign and authorization.
 - No new gap ID assigned; no existing finding closed. No tests/runtime/DB/SQL/migration/deployment/payment/provider/destructive operation. `copyAllowed=false`.
 - **Next:** reconcile remaining operational scalar references (communication, exports, audit/system actors, integrations and tenant config), then complete the 121-finding evidence matrix and implementation roadmap.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 87 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 87 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-87.md`.
+- **Revalidated:** GAP-0085 P3 (announcement markRead helper remains unmounted and lacks company/audience check); GAP-0093 P2 (Communication/announcements/surveys remain not wired; no communication server mount, announcements UI placeholder).
+- Reports currently mount only monthly attendance and payroll summary. temp_exports, accounting_integrations, sync_conflict_logs and operational tenant_branding are schema/docs-only in reviewed backend. Do not advertise these as implemented.
+- No new gap ID and no closure. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation. `copyAllowed=false`.
+- **Next:** complete remaining system/reference candidate reconciliation, then independently verify all 121 findings and prepare the dependency-ordered roadmap.
