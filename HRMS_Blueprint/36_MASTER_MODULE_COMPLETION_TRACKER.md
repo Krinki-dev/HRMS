@@ -338,3 +338,10 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Confirmed automation index and server mount KYC routes. Notification event notifier calls service create with company context; notification controller markRead remains unmounted in the standard server route tree.
 - Payroll integration and notification WebSocket scope tests inspected, not executed. No module sign-off granted.
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-53.md`. No application code changed; no DB/runtime operations.
+
+## Cycle 01 Phase 54 — KYC identity boundary (partial audit; not module completion)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-54.md`.
+- Automation/KYC security dimension: **In Progress**. Central tenant ID is resolved separately from operational company ID and Central KYC lookups are tenant/RLS scoped. However, KYC-to-employee linking does not validate that the target employee belongs to the authenticated operational company; GAP-0109 P1 is Open.
+- Duplicate root/nested KYC link handlers are both mounted under the automation route tree and need identical ownership enforcement or safe consolidation.
+- Tests inspected only; no tests executed. No runtime or database verification. No module dimension promoted to a verified completion state.
