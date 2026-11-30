@@ -443,3 +443,10 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0090 (P1, Central KYC): Open.** Both KYC verify-contact handlers lack HR role check and expose a mobile/email match oracle to any authenticated user in the Central tenant. Add KYC permission/HR gate, audit and negative tests.
 - **GAP-0091 (P1, Central KYC/company identity): Open.** KYC link handlers validate the Central tenant's KYC record but do not validate supplied employeeId belongs to authenticated operational companyId before Central employee_id update. Validate employee id + company_id + active state and test cross-company IDs within one Central tenant.
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-4.md. Compliance run lookup fix is present; do not downgrade prior integration evidence, but note its test does not cover intentionally mismatched child rows.
+
+
+## Cycle 01 Phase 42 — Dashboard and Communication batch 5 (2026-11-30)
+
+- **GAP-0092 (P1, Dashboard/Authorization): Open.** dashboard.routes.js reads authenticated companyId but omits it from employee, attendance, leave, job_requisition and audit_log queries. In shared public storage this aggregates/exposes other companies' counts, employee names/codes/birthdays and activity records. Add company_id or company-owned relation predicates and two-company integration tests.
+- **GAP-0093 (P2, Communication/Feature wiring): Open — Not Wired / Not Verified.** server.js mounts notification configuration routes only; notifications.controller.js announcement handlers are not mounted, and no communication/survey route/service/controller was found in inspected backend tree despite communication tables and documented API flows. Confirm launch scope; wire a canonical company-scoped router with audience authorization/tests or explicitly defer/hide the feature.
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-5.md. GAP-0085 remains a dormant markRead helper hazard; standard server does not mount it.
