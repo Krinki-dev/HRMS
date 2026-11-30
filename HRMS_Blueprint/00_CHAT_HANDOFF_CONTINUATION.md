@@ -1534,3 +1534,19 @@ This block supersedes earlier next-task instructions where they conflict.
 7. Revisit plan pricing logic: no employee-count caps or per-employee overage.
 
 No production database, SQL, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation was performed. Keep `main` untouched.
+
+
+### Copy/paste prompt for the next ChatGPT conversation
+```text
+Continue the Syntern HRMS engineering and architecture audit from the latest committed handoff in GitHub repository Krinki-dev/HRMS. Work only on branch architecture/postgres-tenant-isolation; never modify protected main.
+
+First read HRMS_Blueprint/00_CHAT_HANDOFF_CONTINUATION.md, 35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md, 33_MASTER_CODEBASE_ARCHITECTURE_AUDIT.md, 37_MASTER_GAP_AND_RISK_REGISTER.md, 36_MASTER_MODULE_COMPLETION_TRACKER.md, 28_IMPLEMENTATION_PROGRESS.md, 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md, and cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md. Verify the actual branch head and CI before making claims.
+
+Resume with GAP-0071: finish the branch-wide caller inventory for legacy /attendance/shifts and /attendance/holidays routes and attendanceLeaveApi helper exports; inspect tests, API documentation and external compatibility; then recommend a safe compatibility adapter or deprecation plan. Do not remove routes or helpers until this inventory is complete. After that continue HRMS-D-004 query-by-query ownership audit across remaining operational modules, workers, reports, exports and WebSockets; review composite same-company FK feasibility and Central deployed app-role/catalog evidence.
+
+Current state: GAP-0070 and GAP-0072 are fixed with exact-head CI evidence. GAP-0071 remains open. HRMS-D-003 is in progress; GAP-0068 remains blocked on Central tenant-user-company membership mapping and trusted backfill; authenticated password-reset E2E is outstanding. HRMS-D-004 is in progress; 82-model inventory exists but full query audit is incomplete. HRMS-D-005 is blocked on independent verification of the canonical PostgreSQL migration baseline. No DDL or migration until that gate is satisfied.
+
+Owner decisions are binding: one workspace may contain multiple legal companies; one login with explicit company switcher and company-specific permissions; new company membership requires authorized company-admin approval; company transfer revokes old membership and separately approves new membership with history; Syntern + Google Drive + OneDrive backups; launch hosting is Syntern Cloud plus secure internet/VPN self-hosting, not LAN-only. Fixed plans must have NO employee-count ceiling and NO employee-count overage. Differentiate plans by modules/features and measurable infrastructure/service capacity.
+
+No production DB, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation. Keep main untouched. Maintain plain-language progress updates and update the handoff, gap register, tracker and audit documents as work advances. Do not claim overall analysis complete or production-ready.
+```
