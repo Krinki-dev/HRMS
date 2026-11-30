@@ -992,3 +992,12 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Strengthened GAP-0095: the same tenant-role `super_admin` bypass appears in plan administration and company-document review authorization.
 - Added GAP-0100 P1: subscription admin route permits tenant role `Admin` to target caller-supplied tenantId; Central RLS helper scopes the selected tenant but does not authorize the caller's selection. Pricing/invoice cross-tenant access and pricing mutation risk.
 - No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
+
+
+## 2026-11-30 — Cycle 01 Phase 47 billing/payment source audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-47.md` (documentation-only).
+- Added GAP-0101 P2: paid-subscription expiry uses native `Date.setMonth` and can roll month-end dates into the following month; renewal helper uses clamped calendar arithmetic. Unify and test.
+- Revalidated GAP-0100 P1 subscription admin target-tenant authorization gap.
+- Static positive Razorpay controls reviewed; no live gateway requests, payments or webhook tests.
+- No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
