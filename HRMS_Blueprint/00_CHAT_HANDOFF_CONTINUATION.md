@@ -2375,3 +2375,32 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Reconcile every active reference against DDL and migration order; classify dormant references separately and do not invent product semantics.
 4. Independently verify the final migration-ready roadmap, acceptance suite, connection lifecycle and SQL fixes. Keep `copyAllowed: false` and implementation blocked until audit and roadmap are independently verified.
 5. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 75 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 75 starting HEAD:** `106bf3924bd3e72f60e359982c21af1a3e3c1d4c` (verified identical to branch before this phase).
+- **Phase 75 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-75.md` — commit `f4abab2435fbf0e6d06cfd9c2d04c22746829f9d`.
+- **Phase 75 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — final update commit `d307069aaab7c443b50e340af0e3410bd4e5fd03`.
+- **Phase 75 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `b397113870023607ffec6c662f6c0788e868f5c7`.
+- **Phase 75 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `cb878eec3856a0d792ba872f936b4bc1e7df6e82`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 75 results
+- **GAP-0118 P2 added:** mounted onboarding draft save-step accepts optional request-body employeeId. Service scopes the draft by company but writes employee_onboarding_draft.employee_id without validating the employee's company. Prisma has only a single-column employee FK. This creates a cross-company draft-to-employee link and migration-copy integrity risk; no direct employee disclosure is asserted.
+- GAP-0046 P1 / GAP-0102 P2 revalidated: onboarding draft employee_id is an active same-company reference; TDS self-service relies on JWT employeeId and users.employee_id/company_id integrity, while TDS service itself does not re-check employee company.
+- Employee update-request submit/approval paths positively validate employee id + company_id and scope audit logs by company.
+- Active event-notifier recipients are company-filtered; WebSocket delivery checks Central tenant + operational company. Legacy in-app feed, compliance-file and survey references remain unmounted/dormant pending caller evidence.
+- No existing finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 76
+1. Assemble the draft expected-reference manifest from Phase 68 ledger plus Phases 69–75 deltas. Preserve Central tenant UUID vs operational company UUID as distinct domains.
+2. Include for each field: model.field, type/domain, physical FK, Prisma relation, active writers/readers, same-company predicate, background worker, dormant status, owner decision and migration-copy blocker.
+3. Cross-check all gap IDs and source claims against the risk register; ensure no duplicate, stale or incorrectly closed findings.
+4. Review migration inventory SQL and expected-reference coverage against the complete operational/Central schemas. Keep `copyAllowed: false` until every active relation is validated or explicitly owner-exempted.
+5. Independently verify the final implementation roadmap and acceptance suite. Do not start application implementation until the full source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
