@@ -784,3 +784,15 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - `tenantSessionMiddleware` remains an intentional no-op: operational tables use tenant-specific DB/schema routing; Central RLS tables use transaction-scoped helpers. No gap assigned for this design.
 - GAP-0061 process-local KYC queue, GAP-0005 provisioning recovery, GAP-0088 sensitive KYC result authorization and GAP-0089 task cancellation scoping remain open.
 - No existing finding closed. No tests, Prisma validation, runtime requests, DB probes, SQL/DDL/migrations, backup/restore, deployment, provider calls, payments, credentials or destructive operations. No app source/test/schema/SQL changes; `main` untouched.
+
+
+## GAP-0116 — unbounded tenant Prisma client cache and connection-pool lifecycle
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed unbounded client lifecycle; runtime scale impact not measured
+- **Module / stream:** Tenant routing / Prisma connection pooling / process lifecycle
+- **Evidence:** `backend/shared/middleware/tenant.js:19-32`; `backend/shared/utils/tenantStorageResolver.js:53-127`; `backend/shared/utils/tenantStorageConfig.js:80-112`; Central client factories in `backend/shared/utils/centralPrisma.js`, `backend/shared/middleware/auth.js:7-19`, and `backend/shared/middleware/tenant.js:33-44`.
+- **Finding:** `dbPool` retains one PrismaClient per unique full database URL indefinitely. Tenant-specific schema URLs differ by the `schema` query parameter; dedicated customer databases differ by host/database credentials. The map has no upper bound, idle eviction, reference count, disconnect-all export or server shutdown cleanup. Each Prisma client has its own connection-pool lifecycle. The process also constructs three separate Central Prisma singletons for the same Central database URL.
+- **Impact:** As the number of distinct paid/customer-managed tenant targets grows, cached Prisma clients and their potential connection pools can grow without bound. This can consume application memory and exhaust PostgreSQL connection capacity; the exact rate depends on traffic, Prisma pool behavior and deployment sizing. No runtime exhaustion or production incident is claimed.
+- **Required fix direction:** Define a connection budget per process and per database; centralize Central client creation; implement bounded tenant-client lifecycle (for example safe idle eviction with active-use protection and explicit disconnect); cap per-client pool size where supported; expose health/metrics; add graceful shutdown that disconnects all clients. Do not evict a client while an in-flight request/job is using it.
+- **Acceptance tests:** simulate many distinct schema/database URLs and prove the active client count remains bounded; verify idle eviction disconnects clients and active requests are not interrupted; verify shutdown disconnects all tenant and Central clients; assert request and KYC worker use the same resolved datasource descriptor; exercise concurrent requests across shared, dedicated-schema, dedicated-database, external-cloud and local modes; assert no fallback to global/default URLs.
