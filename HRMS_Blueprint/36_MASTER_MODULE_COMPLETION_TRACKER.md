@@ -427,3 +427,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Billing cron uses Central RLS, manual renewal and duplicate-invoice protection; billing lifecycle event taxonomy remains unresolved as recorded in Phase 63.
 - KYC root/nested datasource fallback differs; resolver/configuration trace remains pending. No new gap ID assigned.
 - No module dimension promoted to verified completion. No tests executed; source audit and authorization matrix remain In Progress.
+
+## Cycle 01 Phase 65 — tenant datasource propagation into KYC worker (2026-11-30)
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-65.md.
+- Added GAP-0113 P1: KYC start routes attempt to inspect undocumented Prisma _datasources and fall back to global/default URLs; worker creates a second Prisma client for task state and input polling.
+- Tenant middleware's storage resolver and client construction are positive controls, but resolved URL is not explicitly propagated to the worker. Runtime effect and deployed environment remain unverified.
+- GAP-0061, GAP-0088 and GAP-0089 remain separate open risks. No module dimension promoted to complete or runtime/test verified.
+- No tests executed; no application code/test changes.
