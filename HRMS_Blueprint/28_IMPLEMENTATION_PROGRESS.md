@@ -1313,3 +1313,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 ### Phase 78 continuity correction
 
 The Phase 77 cycle report is now present and re-fetched on the current branch (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md`, file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`). The earlier Phase 78 missing-report note is historical, not a current gap. GAP-0119 remains open; inventory stays read-only and `copyAllowed=false`.
+
+
+## 2026-11-30 — Cycle 01 Phase 79 gap matrix checkpoint
+
+- Created `HRMS_Blueprint/39_GAP_STATUS_MATRIX_DRAFT.md` with 119 provisional rows (GAP-0001 through GAP-0119).
+- Revalidated GAP-0119: a NULL dependent attendance employee_id is counted in both orphan_rows and nullableReferenceRows; integration fixture expects both. Diagnostic categories overlap; no code/test execution or change.
+- Refined provisional status for GAP-0031, GAP-0042, GAP-0047, GAP-0048 and confirmed GAP-0117 is superseded by canonical GAP-0082.
+- Confirmed Phase 77 report is present; Phase 78 continuity note corrected.
+- No new gap ID assigned and no canonical open finding closed. No tests, Prisma validation, DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes; `main` untouched.
+- Next: revalidate current source and test evidence for inherited P0 blockers and remaining canonical P1 findings. Keep `copyAllowed=false` and implementation blocked.
