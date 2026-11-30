@@ -654,3 +654,10 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Expanded GAP-0046 acceptance for Payroll payslip and Compliance TDS self-service employee/company binding.
 - Expanded GAP-0094 acceptance to cover Attendance check-in and Leave working-day shift readers. Both remain Open.
 - No new gap ID assigned; no tests/runtime/DB/SQL/migration operations. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 85 — complete Prisma reference-field inventory
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-85.md`; full operational (82 models) and Central (17 models) relation/scalar candidate inventory appended to expected-reference manifest.
+- Inventory records relation targets and declared referential actions, and distinguishes ID-like scalar candidates from declared relations. It does not prove physical DDL or active path behavior.
+- No new gap ID and no closure. No tests/Prisma validation/DB/SQL/migration operation. `copyAllowed=false`.
