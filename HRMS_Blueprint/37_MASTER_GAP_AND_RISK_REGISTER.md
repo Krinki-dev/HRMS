@@ -509,3 +509,12 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0102 (P2, Migration inventory completeness): Open.** Migration inventory cross-tenant checks inspect declared PostgreSQL FKs only. Direct company-scoped rows are counted by `company_id`, but scalar logical references without declared FKs (e.g. `assets.branch_id`, `employee_shifts.employee_id/shift_id`) are not checked for same-company ownership by this inventory. Add reviewed expected-reference manifest and checks; keep migration copy disabled until every relation is verified or explicitly exempted.
 - Positive controls: inventory remains `inventoryOnly: true`, `copyAllowed: false`; identifier/value handling is constrained; unclassified/ambiguous/unowned/invalid/cross-tenant FK findings block. Permanent deletion throws restore-verification-required before DB resolution, backup or destructive SQL.
 - No tenant DB connection/inventory run, tests, app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched; full audit In Progress.
+
+
+## Cycle 01 Phase 49 — Platform tenant administration and company configuration (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-49.md`.
+- **GAP-0103 (P2, Company configuration ownership): Open.** Platform tenant notification GET/PUT/test handlers use unqualified `notification_config.findFirst()`; create uses `companies.findFirst()` and falls back to the Central tenant ID as operational `company_id` when no company is found. This conflicts with the approved multi-company workspace model and distinct Central tenant/operational company IDs. Require explicit validated companyId or a separately modeled tenant-wide configuration; test two-company isolation.
+- Revalidated GAP-0095 P1 platform role-name bypass and GAP-0100 P1 subscription target-tenant authorization. Both remain open.
+- Selected admin raw SQL builders use fixed SQL fragments/column allowlists and bound values; no injection identified in the inspected subset. Repository-wide SQL review remains incomplete.
+- No tests executed; no app code, DB, SQL/DDL, migration, deployment, payment, credential or customer-data changes. `main` untouched; full audit In Progress.
