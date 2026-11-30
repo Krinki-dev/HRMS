@@ -417,3 +417,13 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Actor attribution: billing_events has no actor principal; tenant migration jobs store requester email only; Central document review stores reviewer UUID.
 - Revalidated GAP-0095, GAP-0100, GAP-0099, GAP-0108, GAP-0110 and GAP-0112. No new gap ID assigned.
 - No module dimension marked complete; repository-wide writer certification and 82-model expected-reference ledger remain In Progress. No tests executed.
+
+
+## Cycle 01 Phase 64 — background worker, billing scheduler and KYC task review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-64.md`.
+- Branch tree enumeration and direct source fetches identified the standard-server Automation queue and Billing cron. GAP-0061 (in-memory queue/no recovery) and GAP-0076 (backup scheduler not started by standard server) were revalidated.
+- GAP-0088 was strengthened: task list/detail returns persisted KYC result payloads containing sensitive identity/contact/address/photo data without HR/creator-level authorization. GAP-0089 task cancellation remains an ID-only mutation lacking company/actor predicate.
+- Billing cron uses Central RLS, manual renewal and duplicate-invoice protection; billing lifecycle event taxonomy remains unresolved as recorded in Phase 63.
+- KYC root/nested datasource fallback differs; resolver/configuration trace remains pending. No new gap ID assigned.
+- No module dimension promoted to verified completion. No tests executed; source audit and authorization matrix remain In Progress.
