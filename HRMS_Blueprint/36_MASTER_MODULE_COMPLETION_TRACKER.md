@@ -243,3 +243,6 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - GAP-0077 P1 Open: hourly cron callback only matches configured `HH:00` values; non-zero-minute backup times cannot run.
 - No implementation or runtime verification. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`.
 - Backup/recovery is not signed off: shared Free/Trial backup coverage, artifact encryption, OneDrive app-only Graph path, Syntern-managed backup evidence and restore drills remain open.
+
+
+- GAP-0078 P1 Open: Railway deployment command runs the Central compatibility migration script before server startup; per-statement Prisma calls do not guarantee one transaction, and errors are swallowed so startup can continue. Runtime execution not inspected. See Phase 40 report.
