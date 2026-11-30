@@ -1820,3 +1820,13 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Billing cron source registers daily jobs but no explicit timezone; deployment timezone, replica count and runtime execution remain Not Verified.
 - No application code/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data change. No tests executed. `main` untouched.
 - Continue from Phase 44. Finish 82-model query paths, raw SQL, imports/exports, WebSockets and platform-admin operations. HRMS-D-004/full audit remain In Progress; no implementation until audit and task-level plan verification.
+
+## 2026-11-30 — Phase 45 resume checkpoint
+
+- Added `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-45.md` for platform-admin authorization, WebSocket ticketing/notification scope, employee import/export and selected Central raw SQL paths.
+- GAP-0095 P1: tenant-created role named `super_admin` can satisfy platform-admin middleware because it accepts JWT role name as an alternative to the Central platform-admin flag. Treat as a release blocker; no runtime exploit executed.
+- GAP-0096 P1: employee CSV export checks view instead of export permission and exposes employee personal data. GAP-0097 P2: formula injection neutralization missing. GAP-0098 P2: WebSocket ticket Map is process-local and multi-replica routing can fail closed. GAP-0099 P2: unauthenticated branch-link request can create pending duplicate GSTIN reservation without proof of target-tenant authority.
+- GAP-0046 strengthened for direct employee create/update branch/department/designation references without same-company parent validation.
+- Employee workbook schema files are not wired to an XLSX endpoint in the inspected standard server route tree. Selected Central SQL builders use parameter binding/fixed identifiers; full repository SQL audit remains open.
+- No application source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data action. No tests executed; `main` untouched.
+- Continue from Phase 45. HRMS-D-004 and full audit remain In Progress; no implementation until audit and task-level plan verification complete.
