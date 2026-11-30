@@ -2512,3 +2512,35 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - The dedicated Phase 77 report is now present on the current branch and was re-fetched: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md`, file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`.
 - The Phase 78 report's earlier statement that Phase 77's report was not retrievable is historical and no longer describes the current branch.
 - GAP-0119 remains Open: nullable FK rows are counted in both orphan and nullable-reference diagnostics. The inventory remains read-only and `copyAllowed=false`.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 79 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 79 starting HEAD:** `8b371d130556ec3f05fe0a8afd71dd00f597f4d5` (verified identical to branch before this phase).
+- **Phase 79 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-79.md` — commit `916d86de33e057439e04da1f19d3da8f6f4fed78`.
+- **Gap status matrix draft:** `HRMS_Blueprint/39_GAP_STATUS_MATRIX_DRAFT.md` — commit `292a84598d4641c8c4df31a3879fca18bb84f05b`, later priority/status refinement included in branch.
+- **Phase 79 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `5a2d50755d1e9e2c0a0ee89a15c75f36ae13bcd9`.
+- **Phase 79 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `d556cee6d2449c321c544c32ec6a070e069356e2`.
+- **Phase 79 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `f3d27b821a73b08015e91992ddb9b0e89bdfd788`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 79 results
+- Created a provisional 119-row gap status/disposition matrix for GAP-0001 through GAP-0119. It is a triage draft; current source/test re-fetch is still required for every active P0/P1 and migration blocker.
+- GAP-0119 independently revalidated: a NULL dependent attendance.employee_id is counted as both orphan_rows and nullableReferenceRows; integration fixture expects both. Diagnostic categories overlap. GAP-0119 remains Open; no code/test was executed or changed.
+- GAP-0117 remains Superseded duplicate of canonical GAP-0082. GAP-0041 remains Superseded duplicate of canonical GAP-0003. Other historical consolidations are recorded in the risk register.
+- Refined provisional status for GAP-0031, GAP-0042, GAP-0047 and GAP-0048; no closure was inferred.
+- Phase 77 report is present; Phase 78 missing-report note is corrected.
+- No new gap ID assigned and no canonical open finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes. `main` untouched.
+- Working branch comparison at Phase 79 review: 1,564 commits ahead of `main`, 0 behind; no `main` changes.
+
+### Next safe work — Phase 80
+1. Revalidate current source and acceptance evidence for inherited P0 blockers: GAP-0001, GAP-0002, GAP-0003, GAP-0004 and GAP-0006, including their dependencies.
+2. Revalidate remaining canonical P1 findings, prioritizing authentication/tenant membership, storage lifecycle, backup/recovery, RLS, KYC, payroll, Employee ownership, Recruitment and Attendance.
+3. Update the 119-row matrix with exact source paths, current status, evidence commit, test proof, owner decision and acceptance criteria. Do not treat provisional defaults as verified status.
+4. Reconcile matrix and manifest against 82 operational / 17 Central models, SQL DDL and migration order.
+5. Independently verify the final dependency-ordered implementation roadmap and acceptance suite. Keep `copyAllowed=false`; do not begin app implementation, migrations, production DB work, deployment, live payments or destructive operations.
