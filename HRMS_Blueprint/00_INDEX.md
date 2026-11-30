@@ -359,3 +359,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-45.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-45.md).
 - GAP-0095 through GAP-0099 added: platform-admin role-name escalation, employee export permission bypass, CSV formula injection, process-local WS ticket availability and public branch-link request abuse. GAP-0046 strengthened for direct employee create/update organizational reference validation.
 - Workbook schema files are not wired to an XLSX endpoint in the inspected server tree. Selected raw SQL builders reviewed; repository-wide audit remains incomplete.
+
+
+## Cycle 01 Phase 46 — Platform admin route coverage and subscription tenant binding
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-46.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-46.md).
+- GAP-0095 strengthened: duplicate tenant-role `super_admin` bypass exists in plan administration and company-document review gates as well as platform admin.
+- GAP-0100 added (P1): subscription admin routes accept tenant role `Admin` and caller-selected tenantId, then establish RLS context without binding target to caller identity; cross-tenant pricing/invoice access and pricing mutation risk.
+- Static review only; no requests, tests, DB, payment or deployment. Full audit remains In Progress.
