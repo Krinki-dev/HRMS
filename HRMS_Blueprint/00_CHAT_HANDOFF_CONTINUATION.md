@@ -2437,3 +2437,32 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 4. Verify migration inventory code/test coverage against the manifest. Keep `copyAllowed=false`; do not implement copy.
 5. Build the final roadmap with dependency order, code areas, acceptance tests, rollback/recovery, release gates and owner decisions. Independently review it before application implementation.
 6. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 77 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 77 starting HEAD:** `f8ad7589623040f4e6a53f1aaa0cf2d0be6ffe28` (verified identical to branch before this phase).
+- **Phase 77 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md` — commit `741ded5be14cca5edb263430f3e3e1de7666877a`.
+- **Risk register duplicate/status correction:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `11b4d08c0d50ddd1aa47c9be22917687f2a8697e`.
+- **Phase 72–75 errata:** supplemental source reports now cross-reference canonical gap IDs; the expected-reference manifest was updated to canonical references.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 77 results
+- Risk register contains 118 unique historical IDs (GAP-0001 through GAP-0118), but its initial structured table has only 40 rows; later findings are largely in narrative appendices. A complete normalized status/evidence matrix remains necessary.
+- **GAP-0117 is Superseded as a duplicate of canonical GAP-0082** (Employee nested-resource ownership). Phase 72 report is supplemental evidence, not a separate remediation item.
+- **GAP-0041 is Superseded as a duplicate of canonical GAP-0003** (PostgreSQL operational migration baseline).
+- Consolidations reaffirmed: GAP-0053→GAP-0035, GAP-0054→GAP-0034, GAP-0059→GAP-0032; GAP-0052 expands GAP-0006; GAP-0030 superseded/not a defect; GAP-0033 superseded at source level.
+- Cross-references corrected: GAP-0081 salary-structure writer; GAP-0086 payroll report/Compliance payslip reader; GAP-0104 Recruitment requisition writer; GAP-0093 communication/survey feature wiring; GAP-0085 dormant announcement-read helper.
+- No canonical open finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 78
+1. Normalize all active canonical findings into a 118-ID status/disposition matrix, preserving duplicate/superseded links and separating Fixed — Awaiting Verification from Verified Closed.
+2. For each active P0/P1 and migration blocker, fetch current source and test evidence, verify the recorded source path still exists, and identify any stale findings or changed root causes.
+3. Complete remaining status reconciliation for inherited GAP-0001–GAP-0014 and findings GAP-0041–GAP-0118; owner decisions remain explicit, not inferred.
+4. Reconcile the normalized gap matrix against the expected-reference manifest and the final implementation roadmap. No duplicate tasks, no silent closures.
+5. Keep `copyAllowed: false`; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations. Application implementation remains blocked pending independent roadmap verification.
