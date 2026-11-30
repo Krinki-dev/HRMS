@@ -911,3 +911,15 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 
 
 - Phase 40 deployment-safety addendum: GAP-0078 (P1) confirms Railway's checked-in start command runs a Central compatibility SQL runner before the server. The runner executes SQL statements individually and catches errors so startup continues; transaction atomicity is not guaranteed. It may select `CENTRAL_DIRECT_URL`. No deployment or SQL was executed. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`.
+
+
+## 2026-11-30 — Phase 41 current-source reconciliation and roadmap
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md` to correct stale architecture statements against current source.
+- Confirmed tenant middleware and signup now use the storage resolver/lifecycle lease; confirmed auth carries separate Central tenantId and operational companyId. Remaining membership mapping, legacy classification, provisioning recovery, paid promotion and migration baseline blockers remain open.
+- Strengthened GAP-0077: backup schema defines `schedule_time`, but scheduler reads `backup_time`; scheduler cadence is ignored and its cron runs only at minute 00.
+- Added GAP-0079: plan catalog and calculator still accept employee caps/overage despite the owner-approved fixed-plan/no-employee-limit policy. Checkout and monthly renewal also use different employee-count sources.
+- Created Phase 41 full audit completion/implementation roadmap and independent plan verification. Plan is verified as a controlled roadmap; the full module audit is **not complete** and implementation is not production-authorized.
+- Railway connector access exposed one workspace with zero accessible projects; deployment-level backup/scheduler evidence remains Unknown / Not Verified.
+- Exact source head `30e5451ac1344337e2698b455aa9bed2761fd93c`: Backend Tests run `46328159791` success; Tenant Migration PostgreSQL Integration run `46328159792` success. These do not verify live DB, scheduler runtime, backups/restores, browser E2E or production readiness.
+- No application code, tests manually executed, DB, SQL, DDL, migration, payment, deployment, credential, customer data or destructive action was changed/performed. `main` untouched.
