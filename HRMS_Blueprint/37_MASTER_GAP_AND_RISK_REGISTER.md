@@ -539,3 +539,16 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - `compoff_records` is schema-only/dormant in searched executable paths; active overtime-to-comp-off credits leave_balances instead. Employee exit/FnF helper remains unmounted/unreferenced and company-blind; do not wire before adding company context/ownership checks.
 - Employee-shift query ownership remains open under GAP-0094. Salary structure ownership remains open under GAP-0081.
 - No tests executed; no app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched; full audit In Progress.
+
+
+## Cycle 01 Phase 52 — Remaining scalar references and mounted route paths (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-52.md`.
+- **GAP-0108 (P1, Audit-log list company isolation): Open — source-confirmed.** Mounted `GET /api/v1/audit-logs/` list/count query builds optional filters without `company_id = req.user.companyId`; the same router's export and individual-record endpoints do include the company predicate. Require unconditional authenticated company scope for list/count and two-company tests.
+- **GAP-0046 P1 revalidated:** normal employee create/update still accepts caller-supplied department, designation, branch and reporting-manager IDs without same-company parent validation. Bulk import's company-filtered lookup maps are a positive control only for that separate path.
+- **GAP-0102 P2 revalidated:** migration inventory follows company-owned columns and declared validated FKs; it cannot certify scalar logical references without a declared FK. Examples include employee organization IDs, `expense_claims.payslip_id`, `compliance_files.filing_id`, audit user/record IDs, announcement-read user ID and survey employee ID. Inventory remains `inventoryOnly: true`, `copyAllowed: false`; no inventory/database run.
+- Expense claim detail uses same-company scope, but makes same-company claims readable to every user with `expenses.view`; whether this is intended HR visibility remains pending authoritative role-matrix review. No new gap assigned.
+- Compliance filing reads/writes are company-filtered. `compliance_files` is schema-only in the inspected mounted compliance path; no writer/reader or file CRUD route was found.
+- Announcement `markRead` controller/service helper lacks company/audience validation, but the standard server mounts a different config/test router and does not wire that controller. Treat as dormant/unwired until an active caller is found. Survey routes/module were not found in the inspected standard module tree/server route list; retain GAP-0093 and do not classify dormant schema as active API.
+- Backup helper still conflates its `companyId` argument with Central `tenants.id`; the scheduler was previously found unmounted and schema-field mismatched under GAP-0076/GAP-0077. Revalidated as dormant-risk; do not activate before resolving Central tenant vs operational company identity.
+- Exact starting commit `281751c2bb73fb513e478ab58b5ac3c199af31a1` returned no combined CI status entries and no commit-associated PR workflow runs. No tests were executed. Source audit and implementation planning remain In Progress. `main` untouched; no application or database changes.
