@@ -275,3 +275,12 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 |---|---:|---|---|
 | GAP-0122 | P1 | New — Open | Leave application creation/approval/rejection/cancellation and entitlement/attendance changes are multi-write non-transactional; require transaction, conditional status transition, concurrency-safe balance reservation and fault-injection tests. |
 | GAP-0123 | P2 | New — Open | Attendance regularization approval and overtime-to-comp-off split related writes; require transaction, conditional state transition, idempotent accrual and fault-injection tests. |
+
+
+## Phase 89 — new Authentication security findings
+
+| Canonical gap | Priority | Status | Acceptance gate |
+|---|---:|---|---|
+| GAP-0124 | P1 | New — Open | Platform-admin lookup uses tenant-local user_id alone despite Central index not globally unique; bind to signed Central tenant/global principal. |
+| GAP-0125 | P1 | New — Open | Refresh does not check token_blacklist or revoke old token on rotation; enforce atomic rotation/replay detection/logout revocation. |
+| GAP-0126 | P2 | New — Open | Password-reset token read/password update/used flag are non-atomic; conditional one-time consume + transaction. |
