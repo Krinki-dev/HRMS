@@ -910,3 +910,25 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Phase 74 Recruitment requisition department/designation/branch writer validation is tracked under GAP-0104 and GAP-0102 (distinct scopes).
 - Phase 75 confirms GAP-0093 communication/survey routes remain unmounted; announcement-read helper remains dormant under GAP-0085.
 - These corrections do not close any canonical open finding. Acceptance criteria remain required.
+
+
+## GAP-0119 — migration inventory double-counts nullable references as orphan rows
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed diagnostic classification defect; runtime not executed
+- **Module:** Platform / tenant migration inventory
+- **Evidence:** `backend/modules/platform/tenantMigrationInventory.js`, `buildDependentInventoryQuery()` lines 108–121; `backend/test/tenant-migration-inventory.integration.test.js` lines 44–47, 84–88 and 113–117; Phase 78 report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`.
+- **Finding:** The dependent inventory SQL counts a missing joined root as an orphan, including when the child FK itself is NULL. It separately counts NULL child FK values as nullable references. The integration fixture inserts one nullable attendance.employee_id row and expects both orphanRows=1 and nullableReferenceRows=1, so the same row is counted in both buckets.
+- **Impact:** Diagnostic counts overlap and overstate orphan rows. Inventory remains fail-closed and copyAllowed=false; no unsafe copy path is enabled by this finding.
+- **Required fix:** Count an orphan only when the child reference is non-NULL and the joined parent/ownership root is missing or unowned. Keep nullable references in their separate category and define their blocker policy explicitly.
+- **Acceptance tests:** Assert nullable rows are counted only as nullable; add a distinct non-null dangling-reference fixture where PostgreSQL permits a controlled NOT VALID constraint; preserve NOT VALID blocker behavior; verify table and summary counts; assert inventoryOnly=true and copyAllowed=false in every result.
+
+
+## Cycle 01 Phase 78 — independent manifest and inventory contract review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`.
+- Reconciled Phase 77 duplicate dispositions: GAP-0117 is superseded by canonical GAP-0082; GAP-0041 by GAP-0003; other consolidated/overlapping IDs remain as recorded in this register and manifest.
+- Identified documentation continuity drift: the risk register/manifest already contain Phase 77 dispositions, but module tracker, progress tracker and handoff still identify Phase 76 as latest; Phase 77 report was not retrievable at its expected path.
+- Added **GAP-0119 P2**: migration inventory counts nullable child references in both orphan_rows and nullable_reference_rows. The integration fixture explicitly expects both counts for the same NULL attendance.employee_id row.
+- No existing canonical finding closed. GAP-0102 and all unresolved P0/P1/P2 items remain open. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
+- Next: finish independent row-by-row manifest/DDL reconciliation across 82 operational and 17 Central models, then finalize and independently verify the dependency-ordered implementation roadmap and acceptance suite. Keep `copyAllowed=false`.
