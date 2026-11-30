@@ -100,3 +100,40 @@ All other canonical open P0/P1/P2 findings remain in the master risk register an
 3. Update the matrix row-by-row with exact source paths, current status, evidence commit, test proof, owner decision and acceptance criteria; do not treat a provisional default as verified status.
 4. Reconcile matrix and manifest to physical DDL/migration order and 82 operational / 17 Central models.
 5. Independently verify the final dependency-ordered implementation roadmap and acceptance suite. Keep `copyAllowed=false`; do not begin app implementation, migrations, production DB work, deployment, live payments or destructive operations.
+
+
+---
+
+## Addendum — Central expected-reference reconciliation tranche (2026-11-30)
+
+This is an additional Phase 79 source tranche. It does not replace the gap-matrix work above and does not complete Phase 79.
+
+### Central identity and FK evidence
+
+| Reference | Physical SQL relationship | Prisma relation | Required treatment |
+|---|---|---|---|
+| `central_user_index.company_id` | FK to Central `tenants.id`, ON DELETE CASCADE | Relation to tenants | Misleading column name; value is a Central tenant UUID, not operational `companies.id`. Login must map to operational company identity separately. |
+| `backup_config.company_id`, `tenant_db_config.company_id` | FKs to Central `tenants.id`, ON DELETE CASCADE | Scalar only | Preserve the Central tenant identity interpretation; verify every helper and RLS path. |
+| `tenant_modules.tenant_id`, `tenant_branch_links.tenant_id`, `tenant_pricing_configs.tenant_id`, `invoices.tenant_id` | FKs to Central `tenants.id`, ON DELETE CASCADE | Relations to tenants | Tenant-owned Central records; require positive and cross-tenant negative CRUD tests. |
+| `payment_orders.tenant_id`, `invoice_id` | FKs to tenants and invoices, both ON DELETE RESTRICT | Scalar only | SQL proves existence, not invoice/order tenant equality. Verify server-derived tenant context and add a negative cross-tenant invoice/order test. |
+| `payment_webhook_events` | No tenant FK; unique `(gateway, gateway_event_id)` | No tenant relation | Global provider inbox; bind tenant only through a matched server-created order and verified settlement. |
+| `billing_events.tenant_id` | Nullable FK to tenants, ON DELETE SET NULL | Optional relation | NULL/global rows must remain platform-only under RLS; test tenant and platform-admin visibility separately. |
+| `company_documents.tenant_id` | FK to tenants, ON DELETE CASCADE | Relation | Central metadata only; object-storage authorization is a separate boundary. |
+| `company_document_reviews.document_id`, `tenant_id` | Separate FKs to documents and tenants, both ON DELETE CASCADE | Two separate relations | No composite FK enforces tenant/document equality. Current writer's locked-document tenant propagation is an application invariant; add a negative mismatch test. |
+| `tenant_migration_jobs.tenant_id` | FK to tenants, ON DELETE CASCADE | Relation | Platform-admin-only RLS and immutable audit behavior require PostgreSQL verification after GAP-0115 correction. |
+| `central_kyc_records.tenant_id` | Nullable column added by KYC isolation migration; no FK | Scalar only | Preserve legacy NULL rows; never infer ownership from Aadhaar hash/task ID. |
+| `central_kyc_records.employee_id` | No FK by design | Scalar only | Cross-database operational employee UUID; link/unlink must validate tenant + operational company + employee binding. |
+
+### Migration chain and implications
+
+- Fresh Central bootstrap is `backend/prisma/central_schema.sql`.
+- Existing-install platform upgrade `20261125_central_platform_schema_upgrade.sql` requires `public.tenants` and `public.invoices`; it adds storage/onboarding metadata, payment orders, webhook inbox, company-document metadata/reviews and billing events.
+- `20261125_central_kyc_tenant_isolation.sql` must follow the KYC baseline; it preserves legacy NULL tenant rows and replaces global Aadhaar uniqueness with tenant-scoped uniqueness.
+- `20261125_tenant_migration_jobs.sql` creates the audit table, but its immutable-trigger function still has the malformed lone-dollar delimiter recorded as GAP-0115. Do not execute before correction and disposable PostgreSQL validation.
+- `20261126_tenant_provisioning_leases.sql` adds lease token/expiry and attempt count/check.
+- `20261128_central_rls_policy_completion.sql` is the final Central RLS gate across 17 tables; require verified backup, correct table ownership, a runtime role without superuser/BYPASSRLS, and review of legacy direct-DB-config routes.
+- Fresh bootstrap and existing-install additive chain are not interchangeable. One checksummed migration manifest with prerequisites, target role, expected schema version and post-migration assertions remains required.
+
+### Operational blocker and disposition
+
+The operational Prisma schema has 82 models, but the checked-in operational migration lock/history is MSSQL/SQL Server syntax and is not a PostgreSQL DDL baseline. GAP-0003 P0 therefore blocks complete operational physical-DDL reconciliation and all tenant migration/copy work. This tranche assigned no new gap and closed no canonical gap. No tests, Prisma validation, SQL parsing, DB/catalog query, migration, deployment or payment/provider operation was performed. No application source/test/schema/SQL was changed. `copyAllowed=false`.
