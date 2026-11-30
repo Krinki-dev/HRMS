@@ -310,3 +310,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Plan verification: [CYCLE-01-PLAN-VERIFICATION-PHASE-41.md](cycles/CYCLE-01-PLAN-VERIFICATION-PHASE-41.md)
 - GAP-0077 strengthened (backup schedule field/cadence mismatch); GAP-0079 added (employee-count cap/overage conflicts with owner-approved fixed plans).
 - Current source corrects earlier stale notes: storage resolver is integrated into tenant middleware and auth carries separate tenantId/companyId. The complete module audit remains in progress; do not mark modules complete based on source presence or CI alone.
+
+
+- Phase 41 additional finding GAP-0080: Trial activation must grant all launch-supported features automatically; current plan/add-on selection is narrower. See Phase 41 report and roadmap task HRMS-41-033.
