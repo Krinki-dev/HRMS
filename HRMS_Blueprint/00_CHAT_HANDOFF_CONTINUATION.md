@@ -1774,3 +1774,6 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 
 
 - Phase 42 batch 3: added cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md. Settings/Organization CRUD is generally company-scoped; GAP-0087 records missing settings.view guards on GET departments/designations/branches. Roles service validates company ownership of role and target user; role permission payload policy remains open under GAP-0073. Employee exit/FnF helper appears unmounted and company-blind; future wiring must add company context.
+
+
+- Phase 42 batch 4: reviewed Compliance, Automation and Central KYC. Compliance run lookups are company-scoped, but payslip children in summaries need same-company employee filters (GAP-0086 strengthened). Added GAP-0088 task output authorization, GAP-0089 unscoped task cancel, GAP-0090 unguarded KYC contact verification, GAP-0091 KYC link without operational-company employee validation. Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-4.md. No app code/tests/DB/deployment changes.
