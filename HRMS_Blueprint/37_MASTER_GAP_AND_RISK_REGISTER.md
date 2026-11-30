@@ -669,3 +669,12 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0108 P1, GAP-0109 P1, GAP-0111 P1 and GAP-0046 P1 remain Open** as recorded in prior phase reports.
 - Central tenant migration job actor attribution remains email-only (`requested_by_email`); no stable actor UUID contract has been owner-approved, so no additional gap was assigned.
 - Phase evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-62.md`. Documentation-only; no tests executed.
+
+
+## Phase 63 revalidation — 2026-11-30
+
+- **GAP-0095 P1, GAP-0100 P1, GAP-0099 P2** revalidated against mounted route files and `backend/server.js` route mounts. No duplicate root-cause IDs added.
+- **GAP-0108 P1, GAP-0110 P2, GAP-0112 P2** revalidated. Phase 63 confirms active KYC root/nested routers and Central billing event writer/call-site inventory.
+- Central `billing_events` currently has one application writer (`billingLogger.log`); the only observed application calls are two invalid-signature Razorpay handlers. No successful billing lifecycle producer was found in inspected branch source. Treat expected event taxonomy as an owner-approved design decision, not a numbered gap until scope is approved.
+- Central `billing_events` has no actor principal field; migration jobs persist requester email only. Actor namespace/retention remains an owner decision. Central document review has positive reviewer UUID attribution.
+- Phase evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-63.md`. Documentation-only; no tests executed.
