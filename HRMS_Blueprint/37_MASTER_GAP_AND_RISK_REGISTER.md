@@ -631,3 +631,11 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** Bind creation to authenticated principal; resolve target using trusted server-side selection; persist Central tenant ID + operational company ID + user ID + audience/expiry; revalidate active approved membership and exact tenant/company at exchange; never return a client-supplied token fallback; use atomic cross-replica one-time consumption.
 - **Acceptance tests:** creator/user mismatch; cross-tenant and wrong-subdomain exchange; unauthorized/revoked company membership; missing/inactive user; replay/expiry; legitimate same-user company switch; multi-instance atomic consumption.
 - **Verification:** Static source audit only. No tests or runtime requests executed.
+
+
+## Phase 60 revalidation — 2026-11-30
+
+- No new gap ID assigned. `compoff_records`, surveys, `sync_conflict_logs` and `training_certificates` exist in operational Prisma schema, but no active writer/reader was established in the inspected standard module tree; classify as schema-only/unwired until a full caller search confirms otherwise.
+- `announcement_reads` helper/controller remains unmounted in inspected standard server routes and is already covered by dormant hazard GAP-0085 P3.
+- Operational and Central `backup_config` models coexist; inspected backup helper reads Central model and compares `backup_time` while Central schema declares `schedule_time`. This remains under GAP-0050/GAP-0052/GAP-0006; no duplicate.
+- GAP-0102 remains open: migration/reference manifest must explicitly classify dormant, opaque and global IDs instead of assuming every Prisma scalar is an active company relation.
