@@ -68,3 +68,34 @@ At the audit source head `e9953447c885e29adf2d2a507720faca23957bba`, GitHub Acti
 These are exact-head CI results, not scheduler runtime tests or restore verification. No Frontend Build was required for this source-only audit. No test was run manually in this audit.
 
 No production DB, cloud drive, customer data, SQL, DDL, migration, deployment, payment or credential was accessed or changed. No application code was changed. `main` remains untouched.
+
+
+## 7. GAP-0078 (P1) — Railway deployment executes a Central SQL script on every start with non-atomic, non-fatal handling
+
+**Status: Open — source-confirmed deployment configuration and runner behavior; no deployment was triggered or inspected at runtime.**
+
+Evidence:
+
+1. `railway.json` sets `deploy.startCommand` to `cd backend && node scripts/apply_canonical_schema_migration.js && node server.js`. The SQL runner therefore executes before the normal server process on each Railway start/deploy using this configuration.
+2. `backend/scripts/apply_canonical_schema_migration.js` reads `backend/db-migrations/20260813_gst_canonical_columns_and_backup_config.sql`.
+3. Outside CI, the script replaces `CENTRAL_DATABASE_URL` with `CENTRAL_DIRECT_URL` when the latter is set. This selects the direct Central database URL for the script.
+4. The runner splits the SQL file and calls `centralPrisma.$executeRawUnsafe(statement)` separately for each statement. It does not wrap the full statement sequence in an explicit Prisma interactive/batch transaction. The SQL file itself contains `BEGIN` and `COMMIT`, but separate Prisma calls do not guarantee that both transaction commands and all statements use the same pooled connection. Atomicity is therefore not established by this runner.
+5. The runner catches migration errors, logs that the migration failed, and resolves without rethrowing; the chained server start can therefore continue after a partial or failed migration.
+6. The SQL file is a legacy Central GST/backup-config compatibility script. It is not the canonical PostgreSQL tenant operational migration baseline required by D-005.
+
+Impact and boundary:
+
+- A Railway start can attempt Central DB DDL/data backfill automatically, without an explicit deployment-time approval gate in the checked-in command.
+- Partial application and startup-after-failure are possible concerns; no live database state or actual Railway execution was inspected.
+- This finding does not prove that a migration failed or that production data was damaged.
+- Do not execute the runner or trigger a deployment during this audit.
+
+Required remediation plan:
+
+1. Remove schema mutation from the ordinary application start command; deployment should start the server only after a separately approved migration stage has completed.
+2. Use an explicit migration ledger/checkpoint and one-connection transaction for migrations that support transactional execution; make non-transactional operations explicit and resumable.
+3. Fail the deployment when a required migration fails; do not silently start against an unknown schema state.
+4. Separate Central compatibility migrations from tenant operational migration baseline work. Keep D-005 blocked until the tenant PostgreSQL baseline is independently verified.
+5. Add tests for statement splitting, transaction/connection semantics, migration ordering, partial-failure behavior and deployment gating.
+
+No Railway deployment or SQL was executed. The finding is source/configuration evidence only.
