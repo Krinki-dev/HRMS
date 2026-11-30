@@ -773,3 +773,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** Correct the delimiter in both files and keep the function definition identical. Review transaction wrapping and ensure bootstrap failure cannot leave an undocumented partial schema.
 - **Acceptance tests:** clean PostgreSQL parse/apply of the standalone migration; clean fresh Central bootstrap; verify table/index/RLS/trigger presence; verify INSERT succeeds and UPDATE/DELETE are rejected; verify intended platform-admin RLS access and denied non-admin access; compare final catalog to all 17 Central Prisma models; verify safe rerun.
 - **No production impact is asserted:** neither artifact was executed in this audit.
+
+
+## Cycle 01 Phase 71 — datasource lifecycle and Prisma client pooling (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-71.md`.
+- Revalidated **GAP-0113 P1**: tenant middleware resolves the correct storage URL but does not propagate a supported explicit datasource descriptor; both KYC start routes inspect private `req.db._datasources` and fall back to environment URLs. Queue creates a second client; worker defaults to `new PrismaClient()` if no db is supplied. No runtime cross-tenant access demonstrated.
+- **GAP-0116 P2 added:** `tenant.js:getTenantDB` stores one PrismaClient per unique full datasource URL in an unbounded process-local map with no eviction, active-use tracking, disconnect-all or shutdown cleanup. Dedicated schema URLs and customer-managed DB URLs are tenant-specific, so cache/pool count can grow with distinct tenant targets. Three separate Central Prisma singleton factories also target the same Central URL. No runtime exhaustion or incident is claimed.
+- Auth and platform admin temporary tenant clients generally include explicit disconnects in inspected paths; normalize cleanup with `finally` and include exceptional branches in tests.
+- `tenantSessionMiddleware` remains an intentional no-op: operational tables use tenant-specific DB/schema routing; Central RLS tables use transaction-scoped helpers. No gap assigned for this design.
+- GAP-0061 process-local KYC queue, GAP-0005 provisioning recovery, GAP-0088 sensitive KYC result authorization and GAP-0089 task cancellation scoping remain open.
+- No existing finding closed. No tests, Prisma validation, runtime requests, DB probes, SQL/DDL/migrations, backup/restore, deployment, provider calls, payments, credentials or destructive operations. No app source/test/schema/SQL changes; `main` untouched.
