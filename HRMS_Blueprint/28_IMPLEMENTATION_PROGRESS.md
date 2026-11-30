@@ -1097,3 +1097,12 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Selected positive controls: settings shift-assignment writer checks employees and shifts under the same company; payroll bonus paths resolve payroll run and employee under company scope; compliance filing reads/writes include company predicates.
 - FnF service is dormant/unwired in inspected standard employee routes; no mounted compliance-file CRUD writer/reader was established. No gap assigned from dormant/schema-only code alone.
 - No tests executed; no app code, DB, SQL/DDL, migration, deployment, payment, credential or customer-data operation. `main` untouched.
+
+
+## Cycle 01 Phase 58 — Training, Assets, Expenses and scalar-reference review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-58.md`; report commit `1749cbd125825f34cd24c80a1cbd5d7cb887c4ae`.
+- Revalidated GAP-0028 (receipt upload validation/scanning), GAP-0046 (expense claim employee reference), GAP-0083 (expense item-to-claim authorization), GAP-0084 (asset branch ownership) and GAP-0105 (training trainer/department references).
+- Training child write paths now contain company-owned training and employee checks; existing focused test file covers selected cases, but no tests were run. GAP-0026 remains Fixed — Awaiting CI/E2E. Asset allocation/by-employee paths have ownership controls; return integrity/corruption coverage remains incomplete under GAP-0027.
+- Compliance filing/TDS selected paths showed company/identity anchoring. Announcement read controller/helper is not mounted in inspected standard server routes; OTT tenant-binding trace remains follow-up.
+- No application code changed and no tests, database, SQL/DDL, migration, backup/restore, deployment, payment, credentials or customer-data operation was performed. `main` untouched.
