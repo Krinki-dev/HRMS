@@ -1225,3 +1225,15 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Central KYC uniqueness remains dependent on the tenant-isolation migration; Central upgrade, KYC isolation, employee link, migration-job table, provisioning lease and RLS completion are separate artifacts with dependencies. A single versioned migration manifest and drift gate are still needed.
 - No tests, Prisma validation, SQL execution, database catalog inspection, migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. No application/schema/SQL/migration changed. `main` untouched.
 - Next: reconcile Central and operational datasource lifecycle and worker connections, finish active scalar-reference writer/reader coverage, then independently verify the migration-ready manifest and final implementation roadmap. Implementation remains blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 71 datasource lifecycle checkpoint
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-71.md`; updated risk register and module tracker.
+- Verified branch was unchanged from Phase 70 final HEAD before starting.
+- Revalidated **GAP-0113 P1**: KYC routes use undocumented Prisma private datasource state and global/default environment fallbacks instead of an explicit trusted target from tenant middleware; queue creates another Prisma client and worker can default to `new PrismaClient()`.
+- Added **GAP-0116 P2**: process-local tenant Prisma client map is unbounded and has no eviction/disconnect-all/shutdown lifecycle. Unique paid-schema and customer-managed database URLs can create distinct cached clients/pools. Three separate Central client singletons target the same Central URL.
+- Confirmed `tenantSessionMiddleware` is intentionally a no-op; Central RLS queries use transaction-scoped helpers and operational isolation uses the selected tenant DB/schema. This is not recorded as a defect.
+- Auth and platform-admin temporary clients generally disconnect in inspected paths; consistent finally-based cleanup and exception-path tests remain required.
+- No tests, Prisma validation, runtime requests, DB probes, SQL/DDL/migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. No app source/test/schema/SQL changes; `main` untouched.
+- Next: finish active scalar-reference writer/reader reconciliation and the expected-reference ledger, then independently verify the migration-ready manifest and final implementation roadmap. Implementation remains blocked.
