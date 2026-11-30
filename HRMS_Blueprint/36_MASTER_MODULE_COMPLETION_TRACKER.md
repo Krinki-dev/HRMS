@@ -627,3 +627,9 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 
 - Revalidated GAP-0081, GAP-0086, GAP-0104, GAP-0106, GAP-0107 and GAP-0024; all remain Open. Added **GAP-0121 P1** for candidate.job_id cross-company reference validation. See Phase 82 report and manifest.
 - No tests/runtime/DB/SQL/migration/deployment operations. No application code changed. `copyAllowed=false`.
+
+
+### Phase 82 addendum — Training, Assets, Expenses and Compliance
+
+- Revalidated GAP-0105, GAP-0084, GAP-0083 and GAP-0086 against current mounted services and Prisma declarations; all remain Open. Exact acceptance criteria are in Phase 82 report/manifest.
+- No new gap ID assigned; no tests/runtime/DB/SQL/migration/deployment operation. `copyAllowed=false`.
