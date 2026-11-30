@@ -709,3 +709,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - No runtime cross-tenant access was demonstrated; the risk is wrong-database routing and potential task ID access without company scope. Runtime behavior/deployment environment remains unverified.
 - Existing GAP-0061, GAP-0088 and GAP-0089 remain separate and open. No existing gap closed.
 - Phase evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-65.md. Source-only; no tests executed.
+
+## Phase 66 revalidation — 2026-11-30
+
+- Operational audit writer inventory revalidated against the working-branch tree: active writers remain Employees, Employee Update Requests, Attendance, Leave, root Automation/KYC and nested KYC. Audit Logs and Dashboard paths are readers; the generic legacy audit helper remains dormant in inspected caller context.
+- GAP-0112 P2 remains Open for Attendance/Leave writers using the non-existent Prisma meta field. GAP-0108 P1 remains Open for Audit Logs list/count company scoping.
+- Central billing_events remains one writer (billingLogger.log) with two observed invalid-signature Razorpay call sites; GAP-0110 P2 remains Open because tenantId is not forwarded. Successful billing lifecycle event taxonomy remains an owner decision.
+- payment_webhook_events has one active writer path in payment.controller.handleWebhook. Inbox operations use withPlatformAdminRLS; settlement uses tenant-scoped transactions and conditional state transitions. No new functional defect was assigned. End-to-end duplicate/concurrency/RLS tests are missing and should be acceptance criteria.
+- Selected Central raw SQL writes in platform.service, plans.service and admin.routes use withPlatformAdminRLS; tenant provisioning seed writes use a separate tenant DB transaction. Migration preview remains email-attributed only, as previously recorded.
+- GAP-0113 P1 remains Open; Phase 66 does not alter the KYC worker datasource propagation finding.
+- Phase evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-66.md. Tree enumerated at 526 blobs (not truncated); source-only review; no tests executed.
