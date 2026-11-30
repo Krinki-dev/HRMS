@@ -491,3 +491,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0100 (P1, Subscription/Central tenant authorization): Open.** Subscription administration routes accept `restrictTo('super_admin', 'Admin')`, then use caller-supplied `:tenantId` to establish `withTenantRLS` context. The helper scopes data to that ID but does not authorize the caller to choose it. A tenant Admin can therefore target another tenant's pricing configuration, invoices and invoice PDF; PATCH can modify another tenant's pricing. Require Central platform-admin identity for platform administration or bind tenant self-service strictly to the authenticated tenant. Runtime exploit/request test not run.
 - Positive pattern: tenant self-service subscription endpoints resolve the Central tenant ID from authenticated context rather than accepting an arbitrary target.
 - No application source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data operation. No tests executed; `main` untouched. HRMS-D-004 and full source audit remain In Progress.
+
+
+## Cycle 01 Phase 47 — Billing/payment review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-47.md`.
+- **GAP-0101 (P2, Billing date arithmetic): Open.** Paid subscription activation uses `Date.setMonth` for `plan_expires_at`; month-end dates can overflow into the following month (e.g. Jan 31 + one month can become Mar 3 in a non-leap year). Existing renewal helper `addCalendarMonthsClamped` clamps calendar months, but initial paid activation does not use it. Unify initial and renewal date policy and test month ends/leap years/timezones. No historical billing record changed.
+- GAP-0100 P1 revalidated in mounted subscription routes/controller: tenant role `Admin` passes route guard and URL tenantId is used as RLS context without caller/target binding.
+- Positive static findings: Razorpay order snapshot, gateway-side captured-payment checks, tenant-bound stored order lookup, raw-body webhook signature verification and durable event inbox are present. No live payment or webhook tested.
+- Bank-detail/bank-transfer helper exports were not mounted in the inspected standard subscription route tree; treat as dormant pending future route-wiring verification.
+- No tests executed; no app code/DB/SQL/DDL/migration/deployment/payment/credentials/customer data changed. `main` untouched; full audit In Progress.
