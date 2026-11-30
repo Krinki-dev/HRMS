@@ -534,3 +534,13 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Positive controls: employee update-request validates employee id + company_id on submit and approval; event-notifier recipients are company-filtered and WebSocket delivery checks tenant/company identity.
 - Legacy in-app feed, compliance-file and survey references remain unmounted/dormant until active caller evidence exists.
 - No existing gap closed. No tests/runtime/DB/SQL/migration operations; no app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 76 — expected-reference manifest consolidation (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-76.md`; draft `38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md`.
+- Consolidated Phase 68 operational/Central reference ledgers with active route/service deltas from Phases 72–75. Manifest remains draft and is not a copy allowlist.
+- Corrected operational Prisma model count to 82 declarations (Phase 68's 83 counted the `assets.model` scalar field); Central remains 17.
+- Inventory implementation remains read-only with `copyAllowed=false`; FK graph does not validate all scalar, JSON, polymorphic, cross-database or same-company references and does not consume the draft manifest.
+- GAP-0102 remains open; GAP-0115 through GAP-0118 remain open. No new gap assigned and no existing gap closed.
+- No tests/runtime/DB/SQL/migration operations. No app source/test/schema/SQL changes; `main` untouched.
