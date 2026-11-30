@@ -1740,3 +1740,12 @@ No application code changed in Phase 41 documentation work. Do not execute produ
 
 The approved Trial policy is full-feature access for 90 days. Current `buildTrialPlanEntitlements()` only grants selected plan modules plus explicitly selected add-ons; the onboarding UI initializes add-ons as empty. This does not automatically grant all launch-supported features. GAP-0080 is P1 / Open; see Phase 41 report and task HRMS-41-033. Trial expiry must convert to Free without data loss and without changing shared-public storage.
 
+
+## Final Phase 41 checkpoint — documentation head and CI state (2026-11-30)
+
+- Latest documentation commit before this checkpoint: `8cabeb274b6e47d2660c5fbad327a697330a2e7f`; the preceding audited application-source baseline remains `30e5451ac1344337e2698b455aa9bed2761fd93c`.
+- Branch compare at this checkpoint: 1,289 commits ahead / 0 behind `main`; common base `cd400a602eb255029c1daeeae1d35f0c7b7ee948`.
+- Exact-head Backend Tests run `46338094277` (#1265) and Tenant Migration PostgreSQL Integration run `46338094196` (#613) were **in progress** at last observation. Do not claim they passed until their completed conclusions are checked.
+- Earlier documentation checkpoint `68bbaa63bcae8693fa3817a40cd0ac1c39624371` did pass Backend Tests run `46337997871` (#1257) and Tenant Migration PostgreSQL Integration run `46337997910` (#605). These are not the latest head.
+- Phase 41 added GAP-0080: Trial entitlements are selected plan modules plus opt-in add-ons, not all launch-supported features as owner-approved. HRMS-41-033 was added to the verified roadmap.
+- Full project audit remains incomplete; WP-0 is still the next task. No application source code changed in Phase 41.
