@@ -1839,3 +1839,13 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Added GAP-0100 P1: subscription admin endpoints accept tenant role `Admin` and arbitrary URL tenantId, then set Central RLS context from that unverified ID. Cross-tenant pricing/invoice read and pricing update risk; static source finding, no runtime exploit executed.
 - No app code or tests changed; no tests executed; no DB/SQL/DDL/migration/deployment/payment/credential/customer-data operation. `main` untouched.
 - Next: repository-wide inventory of platform-level role checks, `restrictTo`, and `withTenantRLS` uses with request-controlled target IDs; continue Central raw SQL and remaining operational query-path audit. Do not implement until audit completion and independent task-level plan verification.
+
+
+## Latest continuation — Cycle 01 Phase 47 (2026-11-30)
+
+- Report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-47.md`.
+- Added GAP-0101 P2: initial paid subscription activation uses `Date.setMonth`; month-end overflow can create an incorrect paid-through date (Jan 31 + one month may become Mar 3 in a non-leap year). Renewal helper already clamps months; unify policy and test.
+- Revalidated GAP-0100 P1: tenant Admin can reach platform subscription administration with caller-supplied target tenantId; bind to Central identity or require platform-admin authority.
+- Positive static Razorpay controls: server-created persisted order snapshot, gateway-side captured payment checks, raw-body webhook signature verification and durable event inbox. No live payment/webhook tested.
+- No tests executed; no code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
+- Next: continue platform route/request-target authorization, admin raw SQL/service review, tenant lifecycle/configuration paths, and remaining operational query-path ledger. No implementation before full audit and task-level plan verification.
