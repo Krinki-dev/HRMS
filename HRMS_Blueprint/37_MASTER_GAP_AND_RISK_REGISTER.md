@@ -1049,3 +1049,11 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0113 P1**: KYC queue still reads undocumented Prisma datasource internals and falls back to global/default environment URLs; worker task operations are task-ID-only.
 - Revalidated **GAP-0090 P1**: root and nested KYC verify-contact handlers remain authenticated-only without HR/permission gate.
 - No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation. No application source/test/schema/SQL changes; `main` untouched. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 84 — Employee self-service and shift-reader acceptance expansion
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-84.md` and Phase 84 expected-reference manifest section.
+- **GAP-0046 P1 expanded:** Payroll `/my-payslips` and Compliance `/tds/declaration` derive employee ID from authenticated `req.user.employeeId` but do not independently verify that the linked employee is active and belongs to authenticated operational company. Client cannot choose arbitrary employee ID; the paths depend on the canonical user↔employee/company invariant. Require explicit ID + company + active-state validation and mismatch tests.
+- **GAP-0094 P2 expanded:** Attendance check-in and Leave `calculateDays` both load employee shift by employee ID/effective date and include shift without explicit `shift.company_id` predicate. Settings assignment writer validates employee and shift company; preserve this positive control and test deliberately mismatched assignment rows in both readers.
+- No new gap ID assigned and no canonical finding closed. No tests/runtime/DB/SQL/migration/deployment/payment/provider/credential/destructive operation. No app source/test/schema/SQL changes; `main` untouched. `copyAllowed=false`.
