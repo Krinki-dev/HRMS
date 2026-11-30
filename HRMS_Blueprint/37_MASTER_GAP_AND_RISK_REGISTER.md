@@ -528,3 +528,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Schema-led scan found 29 candidate models with scalar ID-like fields lacking local Prisma relation declarations. This is a discovery list only; 27 candidates were not certified in this batch and no inferred relationship was added to the migration inventory.
 - Existing training nomination company checks and requisition parent-row company checks are positive controls; they do not validate the scalar references above.
 - No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched; full audit In Progress.
+
+
+## Cycle 01 Phase 51 — Attendance/Leave references and Payroll/FnF lifecycle (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-51.md`.
+- **GAP-0106 (P1, Payroll processing atomicity): Open.** `processRun` separately deletes existing payslips, creates replacements, updates payroll run totals/status, and marks encashments paid without a transaction. A failure between writes can leave payroll data incomplete/inconsistent. Require atomic transaction, run-state/concurrency protection, rollback/fault-injection and reprocessing tests.
+- **GAP-0107 (P2, Leave encashment payslip traceability): Open.** Payroll consumes approved, add-to-payroll encashments with `payslip_id: null`, includes amounts in earnings, and marks rows paid without persisting the generated payslip ID. Encashment creation currently fails closed with `ENCASHMENT_POLICY_REQUIRED`; impact is conditional on legacy/pre-existing rows.
+- Positive controls: regularization submit/approve/reject validates employee company; pending regularization uses parameterized SQL join to employees by company. Overtime approval scopes attendance through employee company and selects the CO leave type by company. Bonus create/remove validates both payroll run and employee company.
+- `compoff_records` is schema-only/dormant in searched executable paths; active overtime-to-comp-off credits leave_balances instead. Employee exit/FnF helper remains unmounted/unreferenced and company-blind; do not wire before adding company context/ownership checks.
+- Employee-shift query ownership remains open under GAP-0094. Salary structure ownership remains open under GAP-0081.
+- No tests executed; no app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched; full audit In Progress.
