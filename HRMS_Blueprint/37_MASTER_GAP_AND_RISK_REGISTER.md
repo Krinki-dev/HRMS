@@ -618,3 +618,16 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0105 P2 revalidated:** training create writes `trainer_employee_id` and `target_dept_id` without same-company active ownership validation.
 - Notification announcement-read controller/helper remains unmounted in inspected server tree; FnF remains dormant. Do not classify dormant code as active endpoint defect.
 - OTT tenant binding remains a follow-up candidate, not a confirmed gap. No new gap ID assigned in Phase 58.
+
+
+## GAP-0111 — OTT tenant-switch token is not bound to authenticated user or target membership
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed identity/tenant binding defect; live exploitability not runtime-tested
+- **Module / stream:** Authentication / cross-domain tenant switch
+- **Evidence:** `backend/modules/auth/auth.routes.js::POST /ott/create` and `POST /ott/exchange`; `backend/shared/middleware/auth.js`; `backend/shared/utils/tenantResolver.js`; `backend/server.js`; `frontend/src/pages/auth/SmartLoginPage.jsx::redirectWithOTT`. Detailed trace: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-59.md`.
+- **Finding:** Authenticated OTT creation accepts body-supplied `userId`, `subdomain` and `accessToken`, checks only presence, and stores them without comparing `userId` to `req.user.id`, binding a verified Central tenant + operational company, validating approved target membership, or verifying token claims. Unauthenticated exchange ignores the stored subdomain, queries the current request DB by `userId` alone, and can sign fresh tokens for a matching active row without proving the creator has that membership. If no user is found or no DB is attached, it returns the client-supplied access token without verifying it in this handler. The OTT record itself contains no immutable tenant/company identity.
+- **Impact:** A caller who can seed an OTT with another active user's ID may be able to cause the exchange request to mint a session for that user in the destination database context. This bypasses the approved requirement that company switching must verify explicit active/approved membership. Live exploitability is not asserted until controlled tests.
+- **Required fix:** Bind creation to authenticated principal; resolve target using trusted server-side selection; persist Central tenant ID + operational company ID + user ID + audience/expiry; revalidate active approved membership and exact tenant/company at exchange; never return a client-supplied token fallback; use atomic cross-replica one-time consumption.
+- **Acceptance tests:** creator/user mismatch; cross-tenant and wrong-subdomain exchange; unauthorized/revoked company membership; missing/inactive user; replay/expiry; legitimate same-user company switch; multi-instance atomic consumption.
+- **Verification:** Static source audit only. No tests or runtime requests executed.
