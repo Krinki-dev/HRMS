@@ -2686,3 +2686,16 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Important:** schema declaration inventory only; it is not proof of physical PostgreSQL DDL, deployed catalog state, same-company ownership or active route use. Operational baseline GAP-0003 P0 remains a hard blocker. Central `central_user_index.company_id` maps to tenants.id; Central KYC employee_id is cross-database.
 - No app source/test/schema/SQL/migration changed; no Prisma validate/generate, DB/catalog query, SQL execution, backup/restore, deployment/provider/payment/credential/destructive operation. `copyAllowed=false`.
 - **Next:** reconcile each scalar candidate against mounted routes/services/workers and migration DDL, then finish the remaining 121-gap source/test reconciliation and dependency-ordered roadmap.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 86 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 86 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-86.md`.
+- **Scope:** Employee documents/bank accounts, employee update requests, Settings writers and exit/FnF route wiring.
+- Employee document/bank-account services validate parent employee ID + company; bank read route requires sensitive permission and employee detail masks account number. Update-request handlers scope audit row and employee mutation by company. Reviewed Settings writers use company scope; shift assignment is transactional and validates both sides.
+- Employee exit/FnF service exists but is **dormant/unwired** (no mounted route/controller/import found). Its methods accept employee ID without company argument; do not mount before company-bound service redesign and authorization.
+- No new gap ID assigned; no existing finding closed. No tests/runtime/DB/SQL/migration/deployment/payment/provider/destructive operation. `copyAllowed=false`.
+- **Next:** reconcile remaining operational scalar references (communication, exports, audit/system actors, integrations and tenant config), then complete the 121-finding evidence matrix and implementation roadmap.
