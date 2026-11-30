@@ -208,3 +208,16 @@ This is a current-source checkpoint, not a complete P1 inventory or an authorita
 | GAP-0118 | P2 | Open — revalidated | Onboarding draft saveStep writes body employeeId after draft-only company check; validate employee company and active state. |
 
 No new gap ID assigned. Operational physical PostgreSQL DDL remains blocked by GAP-0003 P0. `copyAllowed=false`.
+
+
+### Phase 82 — Payroll and Recruitment source revalidation
+
+| Canonical gap | Priority | Phase 82 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0081 | P1 | Open — revalidated | setEmployeeSalary validates employee but not salary_structure_id company/active state; validate before closing current salary history. |
+| GAP-0086 | P2 | Open — revalidated | Payroll reports resolve company run then fetch payslips by run ID alone; add employee company predicate. |
+| GAP-0104 | P1 | Open — revalidated | Requisition create/update accept body department/designation/branch IDs without same-company validation; conversion copies requisition IDs. |
+| GAP-0106 | P1 | Open — revalidated | processRun mutates payslips/run/encashments without one transaction; add atomicity and fault-injection tests. |
+| GAP-0107 | P2 | Open — revalidated | Paid encashment rows may not persist generated payslip ID; add traceability and idempotency tests. |
+| GAP-0024 | P1 | Open — revalidated | Interview service boundary uses ID-only lookups; scope via candidate.company_id for detail/mutation/feedback. |
+| GAP-0121 | P1 | New — candidate job_id lacks same-company validation | Candidate create accepts foreign job posting ID; validate job company on create/list/detail/convert and add two-company tests. |
