@@ -661,3 +661,11 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-85.md`; full operational (82 models) and Central (17 models) relation/scalar candidate inventory appended to expected-reference manifest.
 - Inventory records relation targets and declared referential actions, and distinguishes ID-like scalar candidates from declared relations. It does not prove physical DDL or active path behavior.
 - No new gap ID and no closure. No tests/Prisma validation/DB/SQL/migration operation. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 86 — Employee records, lifecycle and Settings
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-86.md`; Phase 86 manifest section.
+- Employee documents/bank accounts and reviewed Settings writers have active company-scoped parent checks; update-request paths scope audit records and employee mutation by company.
+- Employee exit/FnF service remains dormant/unwired and is not safe to mount as-is because methods lack company argument and company-scoped child lookups.
+- No new gap ID and no closure. No tests/runtime/DB/SQL/migration operation. `copyAllowed=false`.
