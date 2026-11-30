@@ -1050,3 +1050,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Compliance filings are company-scoped; `compliance_files` is schema-only in the inspected mounted compliance flow. Announcement mark-read helper is not wired by the standard server's mounted notification router; surveys module/routes were not found in the standard route tree. Keep these dormant/unwired or Unknown / Not Verified.
 - Backup helper's companyId-to-Central-tenant-ID mapping remains a dormant risk under the previously documented unmounted/schedule-mismatched backup scheduler; do not activate before identity mapping is corrected.
 - Exact starting-head CI lookup returned no status entries and no commit-associated PR workflow runs. No tests executed. No app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer-data operations. `main` untouched. Full audit and task-level plan verification remain In Progress.
+
+
+## 2026-11-30 — Cycle 01 Phase 53 payroll reimbursement and audit writer trace
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-53.md` (documentation-only).
+- Payroll `processRun` does not read `expense_claims` or write expense reimbursement state/`payslip_id`; it processes leave encashments and bonuses. The expense payslip scalar is schema/blueprint-only in the inspected backend. Whether reimbursement remains a launch requirement is Unknown / Not Verified; no new gap ID assigned.
+- Traced employee, employee update-request, attendance and automation/KYC audit writers. Active inspected writers include company and actor IDs. Generic `shared/utils/auditLog.js` is a legacy mismatch (no company ID and obsolete payload fields); no branch-local caller established.
+- Automation index and server mount root automation plus KYC routers. KYC audit helper calls are mounted and company-scoped. Event notifier calls notification service `create` with company context; standard notification controller/markRead remains unmounted.
+- Revalidated GAP-0108 (audit list read scope), GAP-0046, GAP-0102 and GAP-0107; no new active vulnerability added.
+- Inspected payroll integration and WebSocket scope tests; did not execute. No app code, DB, SQL/DDL, migration, deployment, payment, credential, provider or destructive operation. `main` untouched. Full audit and task-level plans remain In Progress.
