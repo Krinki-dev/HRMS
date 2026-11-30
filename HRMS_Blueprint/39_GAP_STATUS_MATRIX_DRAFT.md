@@ -1,0 +1,167 @@
+# Master Gap Status and Disposition Matrix — Draft
+
+**Date:** 2026-11-30  
+**Repository:** Krinki-dev/HRMS  
+**Branch:** architecture/postgres-tenant-isolation  
+**Starting HEAD:** 8b371d130556ec3f05fe0a8afd71dd00f597f4d5  
+**Status:** DRAFT — requires source-by-source verification; not a release sign-off
+
+## 1. Purpose and precedence
+
+This matrix normalizes the historical gap IDs found in the master risk register. It is a working index, not a replacement for the detailed evidence in the risk register and cycle reports.
+
+- IDs are never reused.
+- A superseded/merged ID remains visible for history but must not create a second implementation task.
+- `Fixed — Awaiting Verification` is not `Verified Closed`.
+- `Fixed — exact-head CI verified` is limited to the exact documented fix scope and does not close broader architecture or module risks.
+- Any status not backed by a current source/test re-fetch remains provisional.
+- The initial risk-register table is a historical snapshot; later phase notes and explicit dispositions take precedence.
+
+## 2. Canonical identity and known dispositions
+
+- Total historical IDs: **119** (GAP-0001 through GAP-0119).
+- Initial structured table: 40 rows; later IDs are mainly narrative additions.
+- Superseded duplicates: GAP-0041 → GAP-0003; GAP-0117 → GAP-0082.
+- Consolidated findings: GAP-0053 → GAP-0035; GAP-0054 → GAP-0034; GAP-0059 residual under GAP-0032.
+- Scope expansion: GAP-0052 under GAP-0006.
+- Superseded/not a defect: GAP-0030.
+- Superseded at source level: GAP-0033, with runtime acceptance tracked separately.
+- Related-but-distinct: GAP-0081 vs GAP-0046; GAP-0086 vs GAP-0102; GAP-0104 vs GAP-0102; GAP-0093 vs GAP-0085.
+
+## 3. Historical ID matrix
+
+| Historical ID | Priority | Current disposition (provisional) | Canonical ID | Evidence location | Required next action |
+|---|---|---|---|---|---|
+| GAP-0001 | P0 | Fixed — Awaiting login/OTP/refresh E2E verification | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0002 | P0 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0003 | P0 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0004 | P0 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0005 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0006 | P0 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0007 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0008 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0009 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0010 | P2 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0011 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0012 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0013 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0014 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0015 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0016 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0017 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0018 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0019 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0020 | P0 | Fixed — Awaiting real WebSocket integration verification | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0021 | P0 | Verified Closed — missing handler export only | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0022 | P1 | Fixed — Awaiting CI/E2E verification | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0023 | P1 | Fixed — Awaiting CI/E2E verification | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0024 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0025 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0026 | P1 | Fixed — Awaiting CI/E2E verification | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0027 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0028 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0029 | P1 | Fixed — Awaiting E2E verification | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0030 | P0 | Superseded / Not a defect under approved architecture | — | Initial structured risk row + later phase notes | Track only under GAP-0030; no separate implementation task. |
+| GAP-0031 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0032 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0033 | P1 | Superseded at source level; residual runtime acceptance tracked separately | — | Initial structured risk row + later phase notes | Track only under GAP-0033; no separate implementation task. |
+| GAP-0034 | P2 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0035 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0036 | P1 | Fixed — Awaiting E2E verification | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0037 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0038 | P2 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0039 | P1 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0040 | P2 | Open — current source/status verification required | — | Initial structured risk row + later phase notes | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0041 | P1 | Superseded duplicate of GAP-0003 | GAP-0003 | Narrative risk entry / phase evidence; normalize exact source reference | Track only under GAP-0003; no separate implementation task. |
+| GAP-0042 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0043 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0044 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0045 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0046 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0047 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0048 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0049 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0050 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0051 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0052 | P1 | Scope expansion under GAP-0006 backup/restore umbrella | GAP-0006 | Narrative risk entry / phase evidence; normalize exact source reference | Track only under GAP-0006; no separate implementation task. |
+| GAP-0053 | P1 | Consolidated under GAP-0035 | GAP-0035 | Narrative risk entry / phase evidence; normalize exact source reference | Track only under GAP-0035; no separate implementation task. |
+| GAP-0054 | P2 | Consolidated under GAP-0034 | GAP-0034 | Narrative risk entry / phase evidence; normalize exact source reference | Track only under GAP-0034; no separate implementation task. |
+| GAP-0055 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0056 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0057 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0058 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0059 | P1 | Residual under GAP-0032 | GAP-0032 | Narrative risk entry / phase evidence; normalize exact source reference | Track only under GAP-0032; no separate implementation task. |
+| GAP-0060 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0061 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0062 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0063 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0064 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0065 | P1 | Fixed — Awaiting verification | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0066 | P0 | Verified Closed — payment controller syntax defect only | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0067 | P1 | Fixed — Awaiting verification | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0068 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0069 | P1 | Fixed — Awaiting verification | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0070 | P1 | Fixed — exact-head CI verified (scoped Attendance schema contract) | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0071 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0072 | P1 | Fixed — exact-head CI verified (scoped shift assignment ownership) | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0073 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0074 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0075 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0076 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0077 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0078 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0079 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0080 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0081 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0082 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0083 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0084 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0085 | P3 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0086 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0087 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0088 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0089 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0090 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0091 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0092 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0093 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0094 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0095 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0096 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0097 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0098 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0099 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0100 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0101 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0102 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0103 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0104 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0105 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0106 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0107 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0108 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0109 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0110 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0111 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0112 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0113 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0114 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0115 | P1 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0116 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0117 | Needs normalization | Superseded duplicate of GAP-0082 | GAP-0082 | Narrative risk entry / phase evidence; normalize exact source reference | Track only under GAP-0082; no separate implementation task. |
+| GAP-0118 | P2 | Open — current source/status verification required | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+| GAP-0119 | P2 | Open — migration inventory nullable/orphan diagnostic overlap | — | Narrative risk entry / phase evidence; normalize exact source reference | Re-fetch current source, confirm affected writer/reader, verify tests and acceptance criteria before roadmap approval. |
+
+## 4. Verification gates
+
+Before this matrix is considered authoritative:
+
+1. Re-fetch the source path/line for every active P0/P1 and every migration blocker.
+2. Confirm the current route/controller/service/worker caller and whether it is mounted.
+3. Re-run or inspect exact-head test evidence; never inherit an old CI pass as proof for current HEAD.
+4. Verify the fix's full acceptance scope and negative tests; distinguish static source fixes from runtime/E2E proof.
+5. Obtain explicit owner decisions for ambiguous product/security policy.
+6. Link every canonical gap to a row in `38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md` where a data reference is involved.
+7. Reconcile this matrix with the detailed risk register; no silent status changes or duplicate tasks.
+8. Keep `copyAllowed=false`; no migration copy, production DB write, deployment or application implementation is authorized by this draft.
+
