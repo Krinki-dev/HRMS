@@ -342,3 +342,14 @@ Phase 82 is static source/schema inspection. No PostgreSQL physical FK action/va
 | Requisition organization refs | Body department/designation/branch IDs accepted without company lookup; conversion copies dept/designation | GAP-0104 P1. Validate all same-company parents at create/update/convert. |
 | Candidate `job_id` | FK to job_postings.id only; candidate and job_posting company_id are independent; createCandidate does not validate job company | GAP-0121 P1. Validate job ID + company on write/read/convert; add two-company tests. |
 | Interview detail | Service getInterview and related mutations use ID-only lookup at service boundary | GAP-0024 P1. Scope interview through candidate.company_id for all detail/mutation/feedback actions. |
+
+
+## Phase 82 — Training, Assets, Expenses and Compliance reference delta
+
+| Reference | Current source evidence | Classification / acceptance |
+|---|---|---|
+| `trainings.trainer_employee_id`, `target_dept_id` | create writes body IDs with authenticated company_id but no same-company lookup; Prisma scalars | GAP-0105 P2. Validate trainer employee and target department under company + active state. |
+| `assets.branch_id` | create writes body branchId; Prisma has no Branch relation for assets.branch_id | GAP-0084 P2. Validate branch ID + company + active state. |
+| `expense_items.itemId` during approval | Claim is company-scoped but item update filters only by item ID; no claim_id predicate | GAP-0083 P1. Prove item belongs to selected claim, transact item + claim updates, rollback tests. |
+| Expense claim employee display reload | Claims are company-scoped; employee re-fetch by IDs omits company_id | GAP-0083 defense-in-depth. Add company predicate for corrupted rows. |
+| Compliance/Payroll report payslips | Run scoped by company; child payslips fetched by run ID without employee company predicate | GAP-0086 P2. Add employee.company_id predicate and cross-company fixture. |
