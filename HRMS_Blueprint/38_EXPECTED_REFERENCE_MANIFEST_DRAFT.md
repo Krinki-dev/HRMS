@@ -530,3 +530,14 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | Leave reject/cancel | Promise.all application status + balance delta | GAP-0122 P1. Transaction + conditional prior-state transition; rollback/idempotency tests. |
 | Attendance regularization approve | Promise.all attendance upsert + request status update | GAP-0123 P2. Transaction + conditional pending-state transition. |
 | Attendance overtime→comp-off | Update attendance OT status then separately upsert company-owned CO leave balance | GAP-0123 P2. Transaction + idempotent accrual guard. |
+
+
+## Phase 89 — Authentication identity and session references
+
+| Reference / path | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Central platform-admin lookup | `isPlatformAdmin(userId)` and auth middleware query central_user_index by user_id only; central schema unique key is email + company_id, not global user_id | GAP-0124 P1. Bind lookup to signed centralTenantId + tenant-local user ID or global principal; duplicate UUID A/B negative tests. |
+| Logout refresh blacklist | Logout inserts token hash into token_blacklist | Write exists; refresh enforcement missing. |
+| Refresh token validation/rotation | Refresh verifies JWT and issues replacement; does not check blacklist or revoke/consume presented token | GAP-0125 P1. Atomic one-time rotation, replay detection, logout enforcement and fail-closed storage behavior. |
+| Password reset token | Reads used=false/unexpired, updates password, then marks used in separate write | GAP-0126 P2. Conditional one-time consume + password update in one transaction; concurrent replay tests. |
+| OTP identity | OTP identifier includes Central tenant + operational company + normalized email + purpose | Positive tenant-scoping control; retain tests. |
