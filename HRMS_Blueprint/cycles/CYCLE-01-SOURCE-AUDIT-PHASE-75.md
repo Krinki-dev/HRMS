@@ -81,3 +81,10 @@ This is a Phase 75 delta, not a complete migration-ready manifest. The full expe
 - No application source/test/schema/SQL changes. Documentation only. `main` untouched.
 - GAP-0118 added; GAP-0046, GAP-0102 and GAP-0009 remain open. No existing finding closed.
 - Next: assemble the draft expected-reference manifest across all phases and perform a gap-by-gap source/evidence consistency review. Keep `copyAllowed: false` and application implementation blocked until the manifest and final roadmap are independently verified.
+
+
+---
+
+## Erratum — Phase 77 gap cross-reference correction (2026-11-30)
+
+The absence of mounted communication/announcement/survey feature routes is tracked under **GAP-0093 P2**. The dormant announcement-read helper remains a separate hazard under **GAP-0085 P3**. The Phase 75 source review revalidates that these are not active public endpoints; no new gap was created.
