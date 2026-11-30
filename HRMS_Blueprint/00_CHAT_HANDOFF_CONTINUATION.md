@@ -1590,3 +1590,10 @@ Owner decisions: one Syntern workspace can contain multiple legal companies; one
 
 No production DB, SQL, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation. Keep main untouched. Do not claim analysis complete or production-ready. Maintain plain-language updates and update the handoff and audit docs as work advances.
 ```
+
+
+### Phase 38 verification addendum — role UI path confirmed
+- RolesPage consumes `GET /roles` templates, the controller returns `roles.service.getTemplates()`, and create persists the selected permissions. The Manager template grants attendance.create/edit but settings permissions are false. This confirms the template mismatch is reachable through the first-party UI, not merely dead helper code.
+- A Manager role created from that template can pass legacy Attendance shift/holiday create permission checks, while canonical Settings routes reject it under their role/Settings permission policy. Seeded labels `Super Admin`, `HR Admin`, `HR Manager` also do not match the Settings allowlist `company_admin`, `hr_manager`, `super_admin`; auth payload uses role.name directly.
+- GAP-0073 remains Open / In Analysis. This is source-level authorization-policy drift; runtime HTTP tests and deployed role-data verification remain required before asserting a live production exploit.
+- Next: build route-level tests for seeded and UI-created role cases; define stable role keys and one shared policy before remediation. Do not patch the route guard ad hoc.
