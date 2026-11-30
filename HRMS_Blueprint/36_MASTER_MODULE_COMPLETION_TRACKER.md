@@ -288,3 +288,10 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Compliance service/controller/routes and real PostgreSQL integration test inspected. Company-scoped payroll-run lookups are present; GAP-0086 strengthened because compliance payroll summaries still rely on run ID for payslip children without employee-company predicate. Existing integration test covers run selection, not deliberately mismatched run/employee child rows.
 - Automation index mounts root automation routes and KYC subrouter. Added GAP-0088 (task list/detail/input endpoints expose result_data/logs without HR/creator authorization), GAP-0089 (task cancellation update is ID-only), GAP-0090 (KYC contact verification lacks HR guard), GAP-0091 (KYC link does not validate employee belongs to active operational company).
 - Source-only review; no tests run or code changed. HRMS-D-004 remains In Progress.
+
+
+## Phase 42 — Dashboard and Communication audit batch 5 (partial)
+
+- Dashboard stats/activity queries reviewed; GAP-0092 P1 added because companyId is resolved but omitted from all relevant queries, including audit logs and employee birthdays.
+- Communication route tree reviewed; only notification configuration routes are mounted. Announcement controller/service fragments and survey tables exist, but the communication/survey API wiring was not found. GAP-0093 P2 added as Not Wired / Not Verified pending owner launch-scope confirmation.
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-5.md. No module sign-off; HRMS-D-004 remains In Progress.
