@@ -519,3 +519,14 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | `accounting_integrations` | Prisma + docs only; no active backend service/controller use found | Schema-only/dormant; accounting integration not verified. |
 | `sync_conflict_logs` | Prisma + docs only; no active sync engine/route found | Schema-only/dormant; sync conflict workflow not verified. |
 | Operational `tenant_branding` | Prisma + docs only; no active operational CRUD found; Central tenant branding fields/routes are a distinct identity domain | Schema-only/dormant; do not conflate with Central tenants. |
+
+
+## Phase 88 — Leave and Attendance transaction references
+
+| Workflow | Current write sequence | Classification / acceptance |
+|---|---|---|
+| Leave apply | Create leave_applications then separately update pending leave_balances | GAP-0122 P1. Single transaction; concurrent balance reservation test. |
+| Leave approve | Promise.all application status + pending/used balance delta + attendance on-leave | GAP-0122 P1. Transaction + conditional pending→approved transition; fault injection/concurrency/replay tests. |
+| Leave reject/cancel | Promise.all application status + balance delta | GAP-0122 P1. Transaction + conditional prior-state transition; rollback/idempotency tests. |
+| Attendance regularization approve | Promise.all attendance upsert + request status update | GAP-0123 P2. Transaction + conditional pending-state transition. |
+| Attendance overtime→comp-off | Update attendance OT status then separately upsert company-owned CO leave balance | GAP-0123 P2. Transaction + idempotent accrual guard. |
