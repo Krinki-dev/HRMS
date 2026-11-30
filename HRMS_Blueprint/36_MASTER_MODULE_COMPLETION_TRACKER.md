@@ -273,3 +273,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 
 
 - Phase 42 refinement: GAP-0085 is a P3 dormant-code hazard; current server.js does not mount the announcement markRead controller. Employee exit/FnF service also appears unmounted; no live route exposure confirmed. Do not treat either as an active module endpoint without route registration evidence.
+
+
+## Phase 42 — Organization/Settings/Roles partial review
+
+- Settings company, holiday, shift, department, designation and branch service methods were partially traced; CRUD ownership predicates are generally company-scoped. Shift assignment retains the Phase 36 transactional employee/shift validation.
+- **GAP-0087 (P2):** GET /departments, GET /designations and GET /branches omit settings.view permission middleware. Add guards and tests. Roles CRUD/assignment is company-scoped in inspected service methods; permission payload policy still needs review under GAP-0073.
+- Employee exit/FnF service appears unmounted and unreferenced in inspected server route tree; it contains company-blind employeeId methods and must not be enabled without company context.
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md. This is partial review, not module sign-off.
