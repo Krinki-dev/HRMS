@@ -1341,3 +1341,13 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Updated the 119-row matrix with current P0 evidence. No new gap ID assigned; no canonical open P0 closed.
 - No tests, Prisma validation, DB/SQL/migration/backup/restore/deployment/payment operations. No app source/test/schema/SQL changes; `main` untouched.
 - Next: revalidate P1 tenant membership, storage policy, RLS, KYC, backup and module ownership findings. Keep `copyAllowed=false` and implementation blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 81 KYC authorization and Central RLS parity review
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-81.md`.
+- Revalidated GAP-0088 (automation task data/role/creator authorization), GAP-0089 (unscoped task cancellation), GAP-0090 (both mounted KYC contact-verification handlers lack HR/permission gate), GAP-0091 (KYC employee link lacks operational company/active-state validation) and GAP-0113 (KYC worker datasource relies on undocumented Prisma internals/environment fallback). All remain Open.
+- Added **GAP-0120 P1**: Central KYC RLS policy differs between fresh bootstrap and upgrade chain. Tenant helpers use withTenantRLS; KYC additive migration creates tenant policy; bootstrap creates platform-only policy; final RLS migration fails to drop the differently named tenant policy. PostgreSQL permissive-policy OR semantics allow upgrade/fresh behavior to diverge. Current tests assert source patterns, not actual pg_policies or CRUD behavior.
+- Owner decision required: tenant HR access to tenant-owned KYC rows vs platform-admin-only KYC. Align fresh bootstrap, upgrade chain and route/helper access only after approval. Legacy NULL rows remain platform-admin-only if tenant access is approved.
+- Updated risk register, provisional gap matrix and expected-reference manifest. No new implementation authorization and no canonical finding closed.
+- No tests executed, no HTTP requests, Prisma validation, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payment/provider, credential or destructive operation. No app source/test/schema/SQL changed; `main` untouched. `copyAllowed=false`.
