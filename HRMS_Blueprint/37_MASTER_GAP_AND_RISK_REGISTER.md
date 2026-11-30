@@ -964,3 +964,16 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **GAP-0005 P1 remains Open:** provisioning lease, inactive user index and atomic seed exist; no recovery worker or failure-injection/retry E2E.
 - **GAP-0006 P0 and GAP-0076 P1 remain Open:** backup helper supports dedicated targets only, shared Free/Trial backup and restore workflow are absent; scheduleAll exists but standard server does not start it. External scheduler contract not established in repository.
 - No new gap ID assigned and no canonical open finding closed. No tests/runtime/DB/SQL/migration/backup/restore/deployment/payment operations. No application source/test/schema/SQL changes; `main` untouched.
+
+
+## GAP-0120 — Central KYC RLS policy differs between fresh install and upgrade
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed migration/bootstrap policy parity and application-contract defect; PostgreSQL runtime not executed
+- **Module:** Central database / KYC authorization / RLS migration parity
+- **Evidence:** `backend/shared/utils/centralDb.js` KYC helpers; `backend/shared/utils/rlsContext.js::withTenantRLS`; `backend/prisma/central_schema.sql`; `backend/db-migrations/20261125_central_kyc_tenant_isolation.sql`; `backend/db-migrations/20261128_central_rls_policy_completion.sql`; `backend/test/central-rls-policy-parity.test.js`; Phase 81 report.
+- **Finding:** Tenant-facing KYC helpers set `app.current_tenant`. The KYC tenant-isolation additive migration creates `central_kyc_records_tenant_policy` (platform admin OR matching non-null tenant). Fresh Central bootstrap creates only `central_kyc_records_platform_admin`. The final RLS-completion migration creates the platform-admin-only policy but does not drop the differently named tenant policy created by the KYC migration. PostgreSQL permissive policies combine with OR; therefore the upgrade path retains tenant access while a fresh bootstrap is platform-admin-only. The static parity test checks policy presence, not semantic parity or actual tenant CRUD.
+- **Impact:** Tenant-facing KYC reads/writes can fail on a fresh installation while upgrade installations behave differently. This is a production install-path mismatch in a sensitive data boundary. No runtime failure was executed or asserted.
+- **Owner decision:** Confirm whether tenant HR access to tenant-owned KYC rows is intended (as the KYC migration and app helpers imply) or KYC is platform-admin-only (as bootstrap/final policy imply). Do not silently broaden access.
+- **Required fix:** Make bootstrap and all supported upgrade paths produce identical explicit policy semantics. If tenant access is intended, permit platform admin OR non-NULL tenant_id matching app.current_tenant; keep legacy NULL rows platform-admin-only. If platform-only is intended, redesign/disable tenant-facing handlers and helper calls. Explicitly drop/recreate all prior policy names so migrations cannot accumulate permissive policies.
+- **Acceptance tests:** In disposable PostgreSQL, apply fresh bootstrap and upgrade chain separately; compare pg_policies; exercise actual withTenantRLS helper; verify tenant A/B isolation, legacy NULL visibility, permitted platform-admin access, insert/update behavior and duplicate/stale policy handling. Preserve backups and never test on production.
