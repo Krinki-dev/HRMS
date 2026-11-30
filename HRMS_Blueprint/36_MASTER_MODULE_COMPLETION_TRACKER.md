@@ -281,3 +281,10 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - **GAP-0087 (P2):** GET /departments, GET /designations and GET /branches omit settings.view permission middleware. Add guards and tests. Roles CRUD/assignment is company-scoped in inspected service methods; permission payload policy still needs review under GAP-0073.
 - Employee exit/FnF service appears unmounted and unreferenced in inspected server route tree; it contains company-blind employeeId methods and must not be enabled without company context.
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md. This is partial review, not module sign-off.
+
+
+## Phase 42 — Compliance and Automation/KYC audit batch 4 (partial)
+
+- Compliance service/controller/routes and real PostgreSQL integration test inspected. Company-scoped payroll-run lookups are present; GAP-0086 strengthened because compliance payroll summaries still rely on run ID for payslip children without employee-company predicate. Existing integration test covers run selection, not deliberately mismatched run/employee child rows.
+- Automation index mounts root automation routes and KYC subrouter. Added GAP-0088 (task list/detail/input endpoints expose result_data/logs without HR/creator authorization), GAP-0089 (task cancellation update is ID-only), GAP-0090 (KYC contact verification lacks HR guard), GAP-0091 (KYC link does not validate employee belongs to active operational company).
+- Source-only review; no tests run or code changed. HRMS-D-004 remains In Progress.
