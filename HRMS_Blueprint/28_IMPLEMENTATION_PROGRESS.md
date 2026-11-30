@@ -908,3 +908,6 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Added source audit report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`. This was documentation-only; no code or runtime scheduler changes were made.
 - Exact source-head CI at `e9953447c885e29adf2d2a507720faca23957bba`: Backend Tests and Tenant Migration PostgreSQL Integration succeeded. No scheduler-specific runtime test or restore drill was performed.
 - GAP-0006, GAP-0035, GAP-0074 and GAP-0075 remain open. Permanent deletion remains blocked pending independent restore verification.
+
+
+- Phase 40 deployment-safety addendum: GAP-0078 (P1) confirms Railway's checked-in start command runs a Central compatibility SQL runner before the server. The runner executes SQL statements individually and catches errors so startup continues; transaction atomicity is not guaranteed. It may select `CENTRAL_DIRECT_URL`. No deployment or SQL was executed. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`.
