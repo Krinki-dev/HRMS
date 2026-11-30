@@ -2544,3 +2544,13 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Update the 119-row matrix with exact source paths, current status, evidence commit, test proof, owner decision and acceptance criteria. Do not treat provisional defaults as verified status.
 4. Reconcile matrix and manifest against 82 operational / 17 Central models, SQL DDL and migration order.
 5. Independently verify the final dependency-ordered implementation roadmap and acceptance suite. Keep `copyAllowed=false`; do not begin app implementation, migrations, production DB work, deployment, live payments or destructive operations.
+
+
+### Phase 79 Central reference reconciliation addendum
+
+- Added a Central-domain reference tranche to `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-79.md` and `38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md`.
+- Key verified identity rule: Central `backup_config.company_id` and `tenant_db_config.company_id` reference Central `tenants.id`, not operational `companies.id`.
+- Payment order/invoice tenant equality and company document review/document tenant equality are not guaranteed by their separate physical FKs; preserve service invariants and require negative tests.
+- Central KYC `employee_id` remains a cross-database operational UUID; never infer ownership for legacy NULL tenant rows.
+- Central migration order and RLS gate are recorded in Phase 79. GAP-0115 and GAP-0003 remain open; no new gap assigned and no canonical gap closed.
+- Phase 79 remains in progress. The 82-operational / 17-Central full matrix and current source revalidation of the 119-row gap matrix remain incomplete. `copyAllowed=false`.
