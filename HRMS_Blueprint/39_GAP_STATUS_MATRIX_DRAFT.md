@@ -197,3 +197,14 @@ This is a current-source checkpoint, not a complete P1 inventory or an authorita
 | GAP-0099 | P2 | Open — source-confirmed | Public branch-link endpoint accepts targetTenantId; PAN equality does not prove requester authority. |
 | GAP-0101 | P2 | Open — source-confirmed | Initial paid expiry uses Date.setMonth; align with clamped calendar-month policy and boundary tests. |
 | GAP-0110 | P2 | Open — source-confirmed | Invalid-signature billing events omit tenantId and are stored as global NULL rows; add trusted tenant attribution. |
+
+
+## Phase 82 — operational core source revalidation
+
+| Canonical gap | Priority | Phase 82 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0046 | P1 | Open — revalidated | Employee create/update accept branch/department/designation/manager IDs without same-company parent validation; validate all parent IDs and user↔employee company equality. |
+| GAP-0094 | P2 | Open — revalidated | Settings shift writer validates company but Attendance assignment reader omits shift.company_id predicate; add defensive reader check and corrupt-row test. |
+| GAP-0118 | P2 | Open — revalidated | Onboarding draft saveStep writes body employeeId after draft-only company check; validate employee company and active state. |
+
+No new gap ID assigned. Operational physical PostgreSQL DDL remains blocked by GAP-0003 P0. `copyAllowed=false`.
