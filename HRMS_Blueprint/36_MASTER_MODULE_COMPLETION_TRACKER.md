@@ -669,3 +669,11 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Employee documents/bank accounts and reviewed Settings writers have active company-scoped parent checks; update-request paths scope audit records and employee mutation by company.
 - Employee exit/FnF service remains dormant/unwired and is not safe to mount as-is because methods lack company argument and company-scoped child lookups.
 - No new gap ID and no closure. No tests/runtime/DB/SQL/migration operation. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 87 — Communication and dormant system references
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-87.md`; Phase 87 expected-reference manifest section.
+- Revalidated GAP-0085 P3 and GAP-0093 P2. Notification config routers are mounted; announcements controller and markRead helper are not. No Communication route mount.
+- Reports mount only monthly attendance/payroll summaries. temp_exports, accounting_integrations, sync_conflict_logs and operational tenant_branding are schema/docs-only in reviewed backend.
+- No new gap ID and no closure. No tests/runtime/DB/SQL/migration operation. `copyAllowed=false`.
