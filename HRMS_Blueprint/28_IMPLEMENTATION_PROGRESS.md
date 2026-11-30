@@ -886,3 +886,8 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Current ShiftAssignmentPage and SettingsPage use canonical Settings routes. AttendanceDashboardPage uses only attendance-record helpers. Legacy shift/holiday helpers remain exported and old Attendance routes remain mounted.
 - Attendance controller updateShift, deleteShift and loadNationalHolidays still target missing service methods; equivalent Settings operations exist. GAP-0071 remains Open pending complete caller/external compatibility inventory.
 - No application source changed in this phase. HRMS-D-004 remains In Progress; D-005 remains Blocked. `main` untouched.
+
+
+## 2026-11-30 — Phase 38 audit progress
+- Identified GAP-0073 (P1, Open / In Analysis): legacy Attendance shift/holiday write routes and canonical Settings routes apply different role, permission and setup-completion checks. Seed role labels and permission templates also differ from middleware allowlists. Source evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md`.
+- This is a source-confirmed policy inconsistency, not proof of a live exploit. No code changes; runtime role matrix and route-level tests remain required.
