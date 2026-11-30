@@ -2308,3 +2308,35 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. For each dependent row, verify parent and child company equality in read, create, update, delete, bulk and background paths. Keep `copyAllowed: false` until all paths are verified or explicitly owner-exempted.
 4. Consolidate the implementation roadmap with GAP-0115 SQL correction, GAP-0116 bounded Prisma client lifecycle, GAP-0113 explicit worker datasource propagation and GAP-0117 nested employee ownership tests. Do not implement before independent audit/roadmap verification.
 5. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 73 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 73 starting HEAD:** `697adcd3144b7a55276857ba7f15f05cdef973ef` (verified identical to branch before this phase).
+- **Phase 73 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-73.md` — commit `1e4b8a00926cbd6d91490afdfd5b318ca7d73f73`.
+- **Phase 73 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `314bb8bad0b71a0175bb60ae53bd06ab86fe3e1d`.
+- **Phase 73 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `0b7475b4f6143cdc84c4dea00ee89234d72be8a2`.
+- **Phase 73 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `cafa30a06fd92837700c9c4ea7349457201a8bf9`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 73 results
+- No new gap ID assigned.
+- GAP-0046 P1 revalidated: expense claim creation writes the authenticated token employeeId without companyId validation; payroll employee salary assignment validates employee company but not supplied salary_structure_id company ownership.
+- GAP-0083 P1 revalidated: expense approval verifies parent claim company but updates caller-supplied item IDs by ID alone without proving item.claim_id matches the approved claim; multi-write approval remains non-transactional.
+- GAP-0028 P1 revalidated: Expenses upload uses unbounded Multer memory storage, no file filter and no ClamAV scan. Mounted upload route has auth/module middleware but no explicit Expenses permission guard; expected permission policy requires owner confirmation.
+- GAP-0102 P2 revalidated for payroll bonus/run/employee, payslip/run/employee and salary/employee/structure same-company relationships.
+- GAP-0106 P1 and GAP-0107 P2 remain open: payroll multi-write transaction and consumed encashment-to-payslip linkage.
+- Positive controls: payroll run/bonus/employee checks, salary structure CRUD company checks and expense parent claim company checks.
+- No existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 74
+1. Reconcile Recruitment requisition department/designation/branch references and all job/candidate/interview/offer dependent reads/writes; revalidate GAP-0024, GAP-0102 and GAP-0114.
+2. Reconcile Training trainer/target-department and nomination/attendance/feedback/certificate references; revalidate GAP-0026 and GAP-0105.
+3. Reconcile Assets branch/allocation/return and Attendance shift/employee references; revalidate GAP-0027, GAP-0084 and GAP-0094.
+4. Update the expected-reference manifest with active writers/readers, DB constraints, same-company app predicates, dormant status and explicit copy blockers. Keep `copyAllowed: false`.
+5. Independently verify the final implementation roadmap, migration manifest and acceptance tests. Do not start application implementation until the full audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
