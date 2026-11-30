@@ -117,3 +117,34 @@
 2. Encashment tests prove every paid encashment links to the exact generated payslip and duplicate processing cannot double-pay.
 3. Recruitment two-company fixture proves requisition parent IDs, candidate job posting, interview detail and candidate conversion remain within company; foreign IDs fail closed.
 4. All tests must execute against a disposable PostgreSQL schema only after the canonical PostgreSQL migration baseline is approved. GAP-0003 P0 remains a hard gate; no current data copy/implementation authorization.
+
+
+---
+
+## Addendum — Phase 82 Training, Assets, Expenses and Compliance reference tranche
+
+### GAP-0105 P2 — training trainer/target-department references lack same-company validation
+
+- Mounted Training create path writes authenticated `company_id` but copies body-supplied `trainerEmpId` to `trainer_employee_id` and `targetDeptId` to `target_dept_id` without resolving either under the same company.
+- Prisma declares these as scalar references, not local relations to Employee/Department. Later nomination and attendance writers do validate training and employee under company; `get` also filters employee display data by company.
+- **Disposition:** Open, source-confirmed. Validate trainer employee + department ID + company + active/non-deleted state at create/update; add two-company negative tests. Keep existing nomination/attendance checks.
+
+### GAP-0084 P2 — asset branch reference lacks same-company validation
+
+- Mounted asset create writes `company_id` from authenticated context and body-supplied `branchId` directly to `assets.branch_id`.
+- Prisma assets model declares no branch relation for this scalar field; create does not query branch by ID + company. Asset read/allocation paths scope the asset by company and employee allocation validates employee company.
+- **Disposition:** Open, source-confirmed. Validate optional branch ID under company and active state; add foreign/missing/deleted branch tests.
+
+### GAP-0083 P1 — expense approval item IDs are not bound to selected claim
+
+- `approveClaim` first resolves the claim through `employee.company_id = companyId`, then for each caller-supplied `approveItems[].itemId` executes `expense_items.update({ where: { id: itemId } })` without `claim_id = claimId` or checking membership in `claim.items`.
+- This also performs multiple item writes and the claim status/amount update outside a single transaction. A mixed list can partially mutate rows before failure.
+- `listClaims` re-fetches employee display records by ID only after selecting company-scoped claims; add company predicate as defense in depth for corrupted legacy rows.
+- **Disposition:** Open, source-confirmed. Validate all item IDs belong to selected claim; update by item ID + claim_id; calculate totals from persisted items; transactionally update items and claim; add mixed valid/foreign-claim item tests and rollback/fault-injection tests.
+
+### GAP-0086 P2 — Compliance/Payroll reports fetch payslips by run ID without employee company predicate
+
+- Existing report source revalidation remains consistent: reports resolve payroll run by company, then child payslip reads use `payroll_run_id` without constraining `employee.company_id`.
+- **Disposition:** Open. Require company predicate in every report child query and corrupted cross-company payslip fixture.
+
+No additional gap ID was assigned in this addendum. Training nomination/attendance and asset allocation employee checks are positive controls, but they do not replace validation of the optional trainer/department/branch references. No tests/runtime/DB/SQL/payment/provider operations were performed.
