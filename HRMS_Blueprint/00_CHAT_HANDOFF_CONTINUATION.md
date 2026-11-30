@@ -2635,3 +2635,10 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Schema limitation:** 82 operational Prisma models declare PostgreSQL, but checked-in operational migration history remains MSSQL. No physical PostgreSQL FK action/validation claim can be made; GAP-0003 P0 remains a hard gate.
 - No tests, Prisma validation, SQL parsing/execution, DB/catalog query, migrations, backup/restore, deployment, payments/provider, credential or destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
 - **Next:** continue Payroll, Recruitment, Performance, Training, Assets, Expenses, Compliance, Automation and Employee nested-resource reference reconciliation; then normalize the 120-row gap matrix and finish the roadmap gates.
+
+
+### Phase 82 Payroll and Recruitment addendum
+
+- Revalidated GAP-0081 (salary structure company check), GAP-0086 (payslip report employee scope), GAP-0104 (requisition parent IDs), GAP-0106 (non-atomic payroll processing), GAP-0107 (encashment/payslip traceability) and GAP-0024 (interview ID-only service lookups).
+- Added **GAP-0121 P1**: candidate creation accepts job posting ID without same-company validation; list/detail and conversion follow that relation. See Phase 82 report, risk register and manifest.
+- Full Payroll/Recruitment reference matrix and PostgreSQL runtime tests remain pending under GAP-0003 P0. `copyAllowed=false`.
