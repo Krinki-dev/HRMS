@@ -298,3 +298,18 @@ This tranche is static evidence only; it does not convert this draft into a copy
 | Public branch-link request | `platform.routes.js` accepts body targetTenantId without auth; service checks PAN equality only | GAP-0099 P2. Prove requester authority over target tenant, not only PAN match. |
 | Initial paid activation expiry | `payment.controller.js` uses Date.setMonth; renewal helper clamps calendar month ends | GAP-0101 P2. Unify calendar policy and test month-end/leap-year/timezone boundaries. |
 | Billing event tenant attribution | Invalid-signature logger call sites omit tenantId; helper defaults to NULL | GAP-0110 P2. Pass server-resolved tenant ID where available; keep true global events distinct. |
+
+
+## 10. Phase 81 Central KYC / RLS reference delta
+
+| Reference | Active source evidence | Classification / blocker |
+|---|---|---|
+| central_kyc_records.tenant_id | Central KYC lookup/create/upsert/link helpers scope by Central tenant UUID | Central tenant root; not an operational company root |
+| central_kyc_records.employee_id | `linkKycToEmployee(tenantId, kycId, employeeId)` writes supplied UUID into Central record without querying operational employee | Cross-database operational employee reference; no physical FK/company proof — canonical GAP-0091 |
+| central_kyc_records RLS context | SQL policy is platform-admin-only; centralDb KYC helpers use withTenantRLS (app.current_tenant only) | Policy/helper context mismatch; runtime behavior depends on restricted app role vs owner/BYPASSRLS — GAP-0047 |
+| KYC record detail / duplicate check | Authenticated HR-role routes return decrypted tenant-level KYC fields; no operational company filter on central record | Company-level access policy within a multi-company Central tenant requires owner decision; track under GAP-0088/GAP-0091 |
+| KYC verify-contact | Both effective route handlers lack HR role check; centralDb SELECT omits the hash fields expected by handler | Authorization/route contract defect remains; contact-match oracle is not currently substantiated — GAP-0090 |
+
+- The Central RLS parity test checks source text in the migration and bootstrap, not live database roles or policy behavior.
+- `central_kyc_records` is documented as platform-admin-only in the RLS policy. Tenant KYC helpers currently use `withTenantRLS`; this must be resolved before claiming Central RLS is effective.
+- GAP-0109 is Superseded duplicate of canonical GAP-0091.
