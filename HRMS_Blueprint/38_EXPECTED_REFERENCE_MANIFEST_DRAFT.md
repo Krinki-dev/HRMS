@@ -353,3 +353,11 @@ Phase 82 is static source/schema inspection. No PostgreSQL physical FK action/va
 | `expense_items.itemId` during approval | Claim is company-scoped but item update filters only by item ID; no claim_id predicate | GAP-0083 P1. Prove item belongs to selected claim, transact item + claim updates, rollback tests. |
 | Expense claim employee display reload | Claims are company-scoped; employee re-fetch by IDs omits company_id | GAP-0083 defense-in-depth. Add company predicate for corrupted rows. |
 | Compliance/Payroll report payslips | Run scoped by company; child payslips fetched by run ID without employee company predicate | GAP-0086 P2. Add employee.company_id predicate and cross-company fixture. |
+
+
+## Phase 82 — nested Employee and Performance reference delta
+
+| Boundary | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Employee addresses / education / family / previous employment | Mounted nested routes pass URL employee ID to controllers; controllers call child services without resolving parent employee under req.user.companyId; child queries use employee_id only | GAP-0082 P1. Central parent guard before every read/write/bulk/replace; two-company foreign-ID tests. |
+| Performance goals/appraisals | Service uses requireCompanyEmployee + requireCompanyCycle; team queries scope by cycle company and filter employee display rows by company | Positive control; retain corruption fixture for independent employee/cycle references; no new gap assigned. |
