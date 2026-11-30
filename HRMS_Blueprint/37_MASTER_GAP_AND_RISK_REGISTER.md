@@ -175,7 +175,7 @@ These are inherited from prior source-audit notes and must be rechecked against 
 ## Cycle 01 Phase 20 — background jobs and runtime configuration (2026-11-28)
 
 - Evidence: [CYCLE-01-SOURCE-AUDIT-PHASE-20.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-20.md).
-- **GAP-0061 (P1):** KYC automation uses a module-local in-memory task queue; persisted task rows are not recovered on worker startup. Installed BullMQ/Redis packages are not used by the inspected queue.
+- **GAP-0061 (P1):** KYC automation uses a module-local in-memory task queue; persisted task rows are not recovered on worker startup. Phase 44 revalidated that `enqueue()` pushes to a process-local array and invokes processing immediately, while `startWorker()` only logs and returns. A restart can discard queued payloads while DB task rows remain non-terminal; active worker count is per process, not global across replicas. Design durable claims/leases, stale-task reconciliation, idempotent retries, global concurrency and graceful shutdown before implementation. No restart or multi-replica runtime test was performed.
 - **GAP-0062 (P1):** `.env.example` omits active runtime variables including ClamAV, customer DB gating, cloud tenant DB URL and Central direct URL; Razorpay keys remain commented under an outdated note. Actual deployment values unknown.
 - **GAP-0063 (P1):** MinIO silently falls back to `minioadmin/minioadmin`; production startup does not reject missing/default MinIO credentials. Deployment reachability/exploitability not tested.
 - `/health` is process liveness only; it does not establish DB/object-store/scanner/worker readiness. ClamAV intentionally fails uploads closed when unavailable.
@@ -460,3 +460,12 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0083 strengthened:** employee summary reloads after company-scoped claim selection should also retain company_id as defense in depth.
 - Static schema scan found 82 operational models and 31 with an employee_id field. The 31-model list and focused query observations are recorded in `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-43.md`. This is not 82-model query certification.
 - No application source, tests, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. No tests executed; `main` untouched. HRMS-D-004 and full source audit remain In Progress.
+
+
+## Cycle 01 Phase 44 — Background workers and scheduler lifecycle (2026-11-30)
+
+- **GAP-0061 strengthened (P1, Automation/Operations):** `automation.queue.js` keeps queue and active-worker state in process memory; `enqueue()` immediately invokes processing; `startWorker()` is log-only and does not poll or recover persisted rows. A process restart can lose queued payloads while DB tasks remain running/input-waiting. Concurrency is per process, not distributed across replicas. Durable queue/lease, restart reconciliation, idempotency, global concurrency and graceful shutdown design/tests are required. Runtime behavior was not executed.
+- **GAP-0076 revalidated (P1):** standard `server.js` calls the automation startup hook and billing cron but does not import/call `backupService.scheduleAll()`. External scheduler/infrastructure backups remain Unknown / Not Verified.
+- **GAP-0077 revalidated (P1):** backup scheduler still ticks hourly at minute 00 and reads `backup_time`, while current Central Prisma exposes `schedule_time` and `schedule`; no runtime scheduling test was run.
+- Billing cron source registers daily renewal at 00:05 and overdue checks at 01:00 without an explicit timezone option. Deployment timezone, replica count and actual execution remain Unknown / Not Verified; no invoice/payment was touched.
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-44.md`. No application source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data change. `main` untouched.
