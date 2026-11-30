@@ -1453,3 +1453,11 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added **GAP-0122 P1**: Leave apply/approve/reject/cancel update application state, entitlement balances and attendance in separate operations; no transaction/conditional prior-status transition protects the multi-write workflow.
 - Added **GAP-0123 P2**: Attendance regularization approval uses Promise.all for attendance + request status; overtime-to-comp-off updates attendance then balance separately; no transaction/idempotent accrual guard.
 - Updated risk register, expected-reference manifest and provisional matrix. Existing company-scoping controls remain present; no cross-company incident asserted. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+## 2026-11-30 — Cycle 01 Phase 89 Authentication identity and session review
+
+- Added **GAP-0124 P1**: platform-admin lookup in auth service and middleware queries Central user index by tenant-local operational user_id alone, without signed Central tenant binding; central schema has no global unique user_id constraint. Potential privilege misbinding across dedicated tenant DB UUID namespaces; no collision/exploit reproduced.
+- Added **GAP-0125 P1**: logout writes refresh token hash to token_blacklist, but refresh never reads blacklist or consumes/revokes presented token during rotation; logged-out/rotated tokens remain usable until expiry.
+- Added **GAP-0126 P2**: password-reset token is read unused, password updated, then token marked used in separate writes; concurrent replay can race.
+- Updated risk register, expected-reference manifest and matrix. No login/token/reset/refresh calls or tests, no DB/SQL/migration/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
