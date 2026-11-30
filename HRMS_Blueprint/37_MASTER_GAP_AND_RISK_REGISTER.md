@@ -398,3 +398,15 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Current auth token signing carries Central `tenantId` separately from operational `companyId`. The remaining multi-company same-login membership limitation under GAP-0068 remains open.
 - Central RLS source covers 17 Central Prisma models; deployed role ownership/BYPASSRLS and live catalog evidence remain unverified. Do not conflate Central RLS with operational company_id ownership controls.
 - See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md`, `cycles/CYCLE-01-PLAN-PHASE-41.md` and `cycles/CYCLE-01-PLAN-VERIFICATION-PHASE-41.md`.
+
+
+### GAP-0080 (P1) — Trial entitlement set is narrower than owner-approved full-feature Trial
+
+- **Area:** Onboarding / subscription entitlements / module access.
+- **Status:** Open — source-confirmed mismatch; runtime behavior not exercised.
+- **Owner policy:** 90-day Trial with all product features enabled and no feature restrictions; Trial remains in shared `public`. Infrastructure fair-use is separate from product feature availability.
+- **Evidence:** `subscriptionEntitlements.js::buildTrialPlanEntitlements()` uses selected plan `included_modules` plus only user-selected `selectedAddons`. `subscription.controller.js::activateTrial()` applies that subset and deactivates modules outside it. `PlanSelectionStep.jsx` starts with an empty add-on list and lets the user opt into add-ons.
+- **Impact:** Trial users may not receive all modules/features automatically, contrary to owner direction.
+- **Required fix:** define server-owned all-feature Trial entitlements for all launch-supported modules; separate fair-use controls from feature entitlements; preserve Trial expiry and Free conversion; add entitlement and expiry regression tests.
+- **Safety:** do not infer module access from client-selected add-ons; do not silently grant deprecated/unsupported modules without classifying them.
+
