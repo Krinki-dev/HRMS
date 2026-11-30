@@ -34,8 +34,8 @@ At this branch head:
 
 - `37_MASTER_GAP_AND_RISK_REGISTER.md` contains a Phase 77 duplicate and cross-reference review.
 - `38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md` contains a Phase 77 disposition section and recent field-to-gap mapping corrections.
-- `36_MASTER_MODULE_COMPLETION_TRACKER.md`, `28_IMPLEMENTATION_PROGRESS.md` and `00_CHAT_HANDOFF_CONTINUATION.md` do not yet record Phase 77 as the latest completed checkpoint.
-- The Phase 77 cycle report was not retrievable at the expected path.
+- `36_MASTER_MODULE_COMPLETION_TRACKER.md`, `28_IMPLEMENTATION_PROGRESS.md` and `00_CHAT_HANDOFF_CONTINUATION.md` do contain Phase 77 checkpoint entries.
+- The dedicated Phase 77 cycle report was not retrievable at the expected path; this limits detailed traceability but does not erase the checkpoint evidence in the other documents.
 
 The Phase 78 documentation update should synchronize the trackers/handoff and preserve the distinction between recorded Phase 77 work and the missing detailed report. Do not reconstruct undocumented Phase 77 source work as if independently evidenced.
 
