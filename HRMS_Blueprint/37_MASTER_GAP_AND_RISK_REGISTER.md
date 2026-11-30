@@ -942,3 +942,13 @@ The initial register table and the early sentence stating inherited GAP-0001 thr
 ### Phase 78 continuity correction — Phase 77 report now present (2026-11-30)
 
 The Phase 78 report originally recorded that the dedicated Phase 77 report was not retrievable at that checkpoint. The current branch now contains and has re-fetched `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md` (file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`). Treat the earlier missing-report statement as historical; Phase 77 traceability is now present. GAP-0119 remains Open pending diagnostic predicate correction and disjoint tests.
+
+
+## Cycle 01 Phase 79 — canonical status matrix and GAP-0119 revalidation (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-79.md`; matrix `39_GAP_STATUS_MATRIX_DRAFT.md`.
+- Created a provisional 119-row gap status/disposition matrix for GAP-0001 through GAP-0119. It is not authoritative until each active P0/P1 and migration blocker is re-fetched against current source/test evidence.
+- Revalidated GAP-0119: current dependent inventory SQL counts a NULL attendance.employee_id row as both orphan_rows and nullableReferenceRows; integration fixture explicitly expects both. The diagnostic categories overlap. No code/test was executed or changed; GAP-0119 remains Open.
+- Refined GAP-0031 (backend DB CI exists but skip/coverage and current exact-head proof remain), GAP-0042 (registration gate exists; caller-wide/network policy review pending), GAP-0047 (deployed role/catalog verification pending), GAP-0048 (clean-install/upgrade catalog comparison pending), and GAP-0117 (Superseded duplicate of GAP-0082).
+- Phase 77 report is now present and re-fetched; Phase 78 missing-report note is corrected.
+- No new gap ID assigned; no canonical open finding closed. No tests/runtime/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `main` untouched.
