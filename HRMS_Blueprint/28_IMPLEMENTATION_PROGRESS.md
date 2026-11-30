@@ -1412,3 +1412,10 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Revalidated GAP-0090 P1 and GAP-0113 P1 in mounted KYC routes/worker path.
 - Classified compliance_files as schema-only/dormant; PT slabs and LWF rules are global statutory reference data. TDS declaration identity relies on GAP-0046 user↔employee/company integrity.
 - No new gap ID and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation; no application source/test/schema/SQL changed; `main` untouched; `copyAllowed=false`.
+
+
+### Phase 84 — Employee self-service identity and shift reader review
+
+- Expanded GAP-0094: both Attendance check-in and Leave working-day calculation read employee shift and include the shift without an explicit shift.company_id predicate; Settings assignment writer is company-validating. Both readers need deliberately mismatched-row tests.
+- Expanded GAP-0046 acceptance: Payroll my-payslips and Compliance TDS declaration routes rely on req.user.employeeId and do not independently verify employee.company_id at their service boundary. Attendance/Leave sampled self-service paths do verify employee-company equality.
+- No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
