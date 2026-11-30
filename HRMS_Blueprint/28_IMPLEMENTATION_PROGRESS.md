@@ -1070,3 +1070,11 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Inspected Central KYC isolation/link migrations, Central Prisma schema, migration inventory and focused tests. Existing migration inventory remains FK-based and does not certify scalar logical references (GAP-0102).
 - `central-kyc-tenant-isolation.test.js` and `tenant-migration-inventory.test.js` inspected, not run. Exact starting-head CI had no status entries and no associated workflow runs.
 - No application code, tests, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
+
+## 2026-11-30 — Cycle 01 Phase 55 Central/platform audit attribution
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-55.md` (documentation-only).
+- Added **GAP-0110 P2**: both invalid Razorpay signature call sites in payment verification have a resolved Central tenant ID but do not pass it to `billingLogger.logInvalidSignature`; the wrapper also fails to forward tenantId, so Central `billing_events.tenant_id` is written null.
+- Revalidated **GAP-0095 P1**: platform admin router still accepts tenant role label `super_admin` as an alternative to Central-sourced `is_platform_admin`.
+- Positive controls: platform plan catalog uses global platform context; billing renewal invoices explicitly carry tenant_id; tenant migration jobs carry tenant_id and requester email. Stable actor UUID for platform migration history remains an audit-contract decision, not a confirmed gap.
+- No tests executed; no runtime/DB, SQL/DDL, migration, deployment, payment, credential, provider or customer-data operation. No application code changed; `main` untouched. Full audit remains In Progress.
