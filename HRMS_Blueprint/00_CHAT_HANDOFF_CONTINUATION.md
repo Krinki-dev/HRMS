@@ -2215,3 +2215,36 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Reconcile Central and operational datasource lifecycle, storage modes, provisioning/migration state, generated clients, queues and background workers.
 4. Complete the migration-ready expected-reference manifest with explicit owner-approved exemptions and acceptance tests; keep inventory copy disabled until every ownership path is verified.
 5. Consolidate and independently verify the final implementation roadmap. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 70 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 70 starting HEAD:** `8704209140a2253e4047b2a6138388b0557dbbfd` (verified identical to branch before this phase).
+- **Phase 70 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-70.md` — commit `fe3545bc31d31c862849c6c28be976042f31ccd1`.
+- **Phase 70 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — final update commit `7738b490933c32b1d53dfa056383e717272b14ff`.
+- **Phase 70 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `d7c805864693783eb36fd5b1ab5c5b7899ff135d`.
+- **Phase 70 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `6e543eee44a75b2bbc52999ca93b10d4043a64d2`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 70 results
+- Enumerated the exact working-branch tree: 617 entries, recursive tree not truncated.
+- Compared 17 Central Prisma models against 17 Central bootstrap SQL table declarations. Static field-name comparison found no missing model columns. The Central RLS completion artifact enables RLS on all 17 Central tables. This does not prove live catalog state, SQL type/constraint equivalence or deployed DB role safety.
+- **GAP-0115 P1 added:** malformed PL/pgSQL dollar-quote delimiter in `backend/db-migrations/20261125_tenant_migration_jobs.sql` line 40 and `backend/prisma/central_schema.sql` line 618. Both immutable audit trigger functions use `AS $` / `$;` rather than a valid matching delimiter. The dedicated migration transaction cannot complete; the fresh-install bootstrap fails at this function definition. Neither script was executed.
+- **GAP-0003 P0 revalidated:** operational Prisma targets PostgreSQL, but the only checked-in tenant migration history remains locked to `mssql` and contains SQL Server syntax. No canonical PostgreSQL operational baseline/upgrade chain exists. The package `migrate` script still invokes `prisma migrate dev`; do not run it until the history and guarded workflow are replaced.
+- Central KYC global Aadhaar uniqueness in the bootstrap is replaced by tenant-scoped uniqueness in `20261125_central_kyc_tenant_isolation.sql`, matching current `central.prisma`. Fresh installs require the post-baseline migration; legacy null-tenant rows must not be assigned by guessing.
+- Central platform upgrade, KYC isolation, employee link, migration-job table, provisioning lease and RLS completion are separate artifacts with dependencies. A single authoritative versioned migration manifest and schema-drift gate remain required.
+- No new operational Prisma/DDL field-name mismatch established in this phase. No existing risk closed.
+- No tests, Prisma validate/generate, SQL execution, database catalog query, migrations, backup/restore, deployment, provider calls, payments, credential changes or destructive operations. No application/schema/SQL/migration changes. `main` untouched.
+
+### Next safe work — Phase 71
+1. Reconcile Central and operational datasource lifecycle end-to-end: Prisma client factories, request middleware, authentication lookups, platform-admin tenant access, background workers, queues, cron/scheduler and any direct PrismaClient construction.
+2. Verify every worker receives the already-resolved tenant datasource explicitly; no undocumented Prisma internals or global/default fallback. Revalidate GAP-0113.
+3. Continue active scalar-reference writer/reader review, especially Recruitment requisition organization references and payroll/expense/asset actor/target relationships; complete expected-reference ledger and owner-approved exemptions.
+4. Consolidate a canonical Central migration manifest (dependencies, targets, status, checksums, postconditions) and the operational PostgreSQL baseline plan. Keep inventory copy disabled until all ownership paths and backup/restore acceptance are verified.
+5. Independently verify the final implementation roadmap, source claims, dependencies and acceptance tests. Do not start application implementation until the complete source audit and roadmap are independently verified.
+6. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production databases, deploy, run live payments or perform destructive operations.
