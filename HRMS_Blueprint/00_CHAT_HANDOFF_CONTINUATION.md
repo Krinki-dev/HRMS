@@ -2711,3 +2711,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Reports currently mount only monthly attendance and payroll summary. temp_exports, accounting_integrations, sync_conflict_logs and operational tenant_branding are schema/docs-only in reviewed backend. Do not advertise these as implemented.
 - No new gap ID and no closure. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation. `copyAllowed=false`.
 - **Next:** complete remaining system/reference candidate reconciliation, then independently verify all 121 findings and prepare the dependency-ordered roadmap.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 88 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 88 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-88.md`.
+- **New findings:** GAP-0122 P1 — Leave application/balance/attendance mutations are multi-write and non-transactional; GAP-0123 P2 — Attendance regularization and overtime-to-comp-off approvals are non-atomic. Both require transaction, conditional status transition, idempotency and fault-injection/concurrency tests.
+- Updated risk register, expected-reference manifest and provisional gap matrix. Canonical gap count is now **123** (GAP-0001 through GAP-0123); historical IDs and duplicate/superseded dispositions remain cross-referenced.
+- No tests/runtime/DB/SQL/migration/deployment/payment/provider/credential/destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
+- **Next:** continue remaining operational scalar-reference reconciliation, then independently verify all 123 findings and complete dependency-ordered roadmap.
