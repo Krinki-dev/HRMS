@@ -471,3 +471,14 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Revalidated GAP-0027, GAP-0028, GAP-0046, GAP-0083, GAP-0084, GAP-0094, GAP-0102, GAP-0105, GAP-0106 and GAP-0107; all remain open.
 - Positive samples: assets allocate validates employee company; training nomination/attendance/feedback validates training and employee company; leave validates employee and leave type company; payroll filters employees and attendance by company.
 - No existing finding closed; no tests/runtime DB checks executed.
+
+
+## Cycle 01 Phase 70 — Central schema and migration readiness (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-70.md`.
+- Central database: 17 Prisma models map to 17 bootstrap SQL tables; static field-name comparison found no missing model columns. Central RLS completion names all 17 tables. Runtime catalog and deployed DB role remain unverified.
+- **GAP-0115 P1:** malformed PL/pgSQL dollar delimiter in the immutable tenant-migration-job trigger definition in both the standalone migration and Central fresh-install bootstrap. The affected scripts must be corrected and clean-PostgreSQL tested before use.
+- **GAP-0003 P0:** operational PostgreSQL schema still has only an MSSQL-locked SQL Server migration history; no canonical PostgreSQL tenant baseline or ordered upgrade chain. The package `migrate` command remains unsafe until that work is completed.
+- Central KYC unique constraint remains dependent on the tenant-isolation migration; fresh install must not treat the baseline SQL alone as final.
+- Central RLS policy completion covers all 17 Central models but must remain gated on legacy direct-DB-config route remediation and deployed-role ownership/BYPASSRLS verification.
+- No existing gap closed. No tests, Prisma validation, SQL execution, database catalog inspection or runtime checks; no application/schema/SQL/migration changes. `main` untouched.
