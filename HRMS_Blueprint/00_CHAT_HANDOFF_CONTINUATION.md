@@ -1597,3 +1597,39 @@ No production DB, SQL, DDL, migration, deployment, payment, credential change, d
 - A Manager role created from that template can pass legacy Attendance shift/holiday create permission checks, while canonical Settings routes reject it under their role/Settings permission policy. Seeded labels `Super Admin`, `HR Admin`, `HR Manager` also do not match the Settings allowlist `company_admin`, `hr_manager`, `super_admin`; auth payload uses role.name directly.
 - GAP-0073 remains Open / In Analysis. This is source-level authorization-policy drift; runtime HTTP tests and deployed role-data verification remain required before asserting a live production exploit.
 - Next: build route-level tests for seeded and UI-created role cases; define stable role keys and one shared policy before remediation. Do not patch the route guard ad hoc.
+
+
+---
+
+## CURRENT AUTHORITATIVE HANDOFF — Phase 39 (2026-11-30)
+
+- Latest report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md`.
+- GAP-0006: the per-tenant backup guard refuses shared storage. Free/Trial tenants use shared public schema, so this backup service cannot create their tenant-specific backups. Keep the guard; design a tenant-aware shared backup/restore path.
+- GAP-0035: inspected backup worker gzip-compresses SQL dumps and uploads them without application-layer encryption. Encryption of OAuth credentials does not encrypt dump files.
+- GAP-0074 (P1 Open): OneDrive code gets a client-credentials app-only token but uses Microsoft Graph `/me/drive` upload/list endpoints, which require delegated user context. Official Microsoft Learn evidence is linked in Phase 39 report.
+- GAP-0075 (P1 Open / evidence gap): UI/service path only supports Google Drive and OneDrive; Syntern-managed backup destination is not evidenced in this application path. Verify any separate infrastructure-managed backups.
+- Permanent deletion is intentionally fail-closed: `permanentlyDeleteTenant` throws `RESTORE_VERIFICATION_REQUIRED` before database URL resolution or backup execution. Do not remove this gate.
+- GAP-0073 (P1 Open / In Analysis): role UI consumes Manager template granting attendance.create/edit while canonical Settings routes use different role/permission/setup gates; source-level policy mismatch confirmed, runtime HTTP tests outstanding.
+- GAP-0071 remains Open; full branch-wide legacy shift/holiday consumer and compatibility inventory is incomplete.
+- GAP-0070 and GAP-0072 remain Fixed — exact-head CI verified.
+- HRMS-D-003 In Progress; GAP-0068 blocked on Central multi-company membership mapping/backfill; authenticated password-reset E2E outstanding.
+- HRMS-D-004 In Progress; 82-model inventory exists but query-by-query audit remains incomplete. HRMS-D-005 Blocked pending independent verification of canonical PostgreSQL migration baseline.
+- Owner pricing constraint remains absolute: no employee-count ceiling or employee-count overage in any fixed plan.
+- Continue only on `architecture/postgres-tenant-isolation`; keep `main` untouched. No production DB, DDL, migration, deployment, payment, credential change or customer-data operation.
+
+### Latest resume prompt for a new chat
+```text
+Continue the Syntern HRMS audit from GitHub repository Krinki-dev/HRMS. Work only on branch architecture/postgres-tenant-isolation; never modify main.
+
+Read HRMS_Blueprint/00_CHAT_HANDOFF_CONTINUATION.md, 35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md, 33_MASTER_CODEBASE_ARCHITECTURE_AUDIT.md, 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md, 37_MASTER_GAP_AND_RISK_REGISTER.md, 36_MASTER_MODULE_COMPLETION_TRACKER.md, 28_IMPLEMENTATION_PROGRESS.md, and source audit reports PHASE-37.md, PHASE-38.md and PHASE-39.md. Verify the actual branch head and latest CI before claims.
+
+Resume with GAP-0074/GAP-0075 and GAP-0006/GAP-0035: verify the OneDrive app-only path against Microsoft Graph and design a supported app-only /users/{id}/drive integration or delegated alternative; define backup coverage for shared Free/Trial, dedicated schema, dedicated DB and customer-managed PostgreSQL; establish Syntern-managed backup evidence; design application-layer authenticated encryption and restore-key management. Do not weaken the shared-storage backup guard or permanent-deletion restore-verification gate.
+
+Then continue GAP-0073/GAP-0071: inspect role templates and seeded roles, establish stable role identifiers and one authorization policy for Attendance/Settings shift/holiday operations, add route-level role matrix tests, and complete the branch-wide legacy API consumer/external compatibility inventory before removing routes.
+
+Overall state: GAP-0070 and GAP-0072 fixed with exact-head CI evidence. GAP-0071 open. GAP-0073 P1 open/in analysis. GAP-0074 P1 open (OneDrive app-only endpoint mismatch). GAP-0075 P1 open (Syntern-managed backup path not evidenced). GAP-0006 shared-tier backup coverage open; GAP-0035 dump encryption open. HRMS-D-003 in progress; GAP-0068 blocked on Central tenant-user-company membership mapping/backfill; authenticated password-reset E2E outstanding. HRMS-D-004 in progress; 82-model inventory exists but full query audit is unfinished. HRMS-D-005 blocked pending independent verification of canonical PostgreSQL migration baseline. No DDL or migration before that gate.
+
+Owner decisions: one workspace can contain multiple legal companies; one login with company switcher and company-specific permissions; new company membership requires authorized company-admin approval; transfer revokes old and separately approves new membership with history; backups should include Syntern-managed encrypted storage plus Google Drive and OneDrive; launch hosting is Syntern Cloud plus secure internet/VPN self-hosting, not LAN-only. Fixed plans must have no employee-count ceiling and no employee-count overage.
+
+No production DB, cloud drive, SQL, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation. Keep main untouched. Do not claim analysis complete or production-ready. Continue auditing, document findings, and give plain-language progress updates.
+```
