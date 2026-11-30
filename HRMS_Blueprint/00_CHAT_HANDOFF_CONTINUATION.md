@@ -1917,3 +1917,14 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Inspected payroll integration and notification WebSocket scope tests, not executed. Payroll test does not test expense reimbursement linkage.
 - GAP-0108 P1, GAP-0046 P1, GAP-0102 P2 and GAP-0107 P2 remain open. Full audit and task-level implementation plans remain incomplete. No application code, DB, SQL/DDL, migration, deployment, payment, credential, provider or destructive operation. No tests run.
 - **Next:** Phase 54 should continue exhaustive audit-writer inventory across all backend modules, including platform/Central contexts and nullable company IDs; trace KYC Central tenant identity vs operational company identity; continue remaining scalar-reference candidates across the 82 operational models; review test coverage and exact-head CI. Keep expense reimbursement scope as an owner decision, not an assumed feature. Do not implement application changes until the full audit and task-level implementation plans are verified.
+
+## Latest continuation — Cycle 01 Phase 54 (2026-11-30)
+
+- Starting head verified: `cac0a06bcab885d4cfd32e3e190a7349dd30fda0`; Phase 54 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-54.md`.
+- Added **GAP-0109 P1**: mounted KYC employee-link handlers accept caller-supplied employee UUIDs without verifying same-company ownership in the operational DB. Central KYC stores the employee UUID without operational company context. This is a cross-company ownership risk in a multi-company workspace; implementation and regression tests are pending.
+- Positive controls: auth middleware and `tenantResolver.js` keep `centralTenantId` separate from `companyId`; Central KYC lookups use tenant predicates and transaction-scoped RLS.
+- Both nested KYC and legacy root automation route trees contain the same link handler; the automation index/server mount makes these paths reachable. Both require the same fix or reviewed consolidation.
+- GAP-0108 P1, GAP-0046 P1, GAP-0102 P2 and GAP-0107 P2 remain Open. Full audit-writer inventory and the 82-model scalar-reference ledger remain incomplete.
+- Central KYC and migration inventory tests inspected but not run. Exact starting-head combined CI status had no entries and no workflow runs. No runtime/DB/migration/test operation performed.
+- No application code changed; documentation only. `main` untouched.
+- **Next Phase 55:** continue exhaustive audit-writer inventory across backend modules and platform/Central contexts; continue scalar-reference ledger and trace active platform/automation ownership checks. Keep implementation blocked until the full audit and task-level implementation plans are verified.
