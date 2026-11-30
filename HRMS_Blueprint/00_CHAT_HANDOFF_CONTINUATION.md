@@ -1771,3 +1771,6 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 
 
 - Phase 42 route-tree refinement: backend/server.js mounts /api/v1/notifications to notifications.routes.js (configuration endpoints); notifications.controller.js markRead handler is not mounted in the inspected standard server route tree. GAP-0085 downgraded to P3 dormant-code hazard, not a reachable HTTP vulnerability. employees.exit.service.js also appears unreferenced/unmounted and contains company-blind employeeId methods; future wiring must add company context.
+
+
+- Phase 42 batch 3: added cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md. Settings/Organization CRUD is generally company-scoped; GAP-0087 records missing settings.view guards on GET departments/designations/branches. Roles service validates company ownership of role and target user; role permission payload policy remains open under GAP-0073. Employee exit/FnF helper appears unmounted and company-blind; future wiring must add company context.
