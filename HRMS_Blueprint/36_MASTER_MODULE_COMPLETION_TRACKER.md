@@ -462,3 +462,12 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - KYC baseline/global unique is migration-dependent; tenant-isolation migration replaces global Aadhaar uniqueness with tenant-scoped composite uniqueness, matching central.prisma.
 - Central payment_orders SQL FKs exist although Prisma model uses scalar fields; retain as schema alignment item, not a missing SQL FK finding.
 - No new gap assigned; no tests/runtime DB inventory run. Initial ledger only, not certified migration manifest.
+
+## Cycle 01 Phase 69 — active scalar-reference trace and Recruitment contract (2026-11-30)
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-69.md.
+- Added **GAP-0114 P2**: six mounted Recruitment interview/offer controller actions omit request-scoped Prisma db when calling service methods whose first argument is db. Static mismatch affects get/update/cancel interview, submit feedback, accept offer and decline offer. Runtime not executed.
+- Required remediation includes correct db wiring plus operational company/object ownership predicates; otherwise a future parameter-only fix could expose cross-company object-by-ID paths. GAP-0024 P1 assigned-interviewer/company authorization remains separate and open.
+- Revalidated GAP-0027, GAP-0028, GAP-0046, GAP-0083, GAP-0084, GAP-0094, GAP-0102, GAP-0105, GAP-0106 and GAP-0107; all remain open.
+- Positive samples: assets allocate validates employee company; training nomination/attendance/feedback validates training and employee company; leave validates employee and leave type company; payroll filters employees and attendance by company.
+- No existing finding closed; no tests/runtime DB checks executed.
