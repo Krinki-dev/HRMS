@@ -961,3 +961,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Leave balance, payroll salary, performance and expense child paths contain additional defensive-integrity follow-ups documented in Phase 43; no separate exploit is asserted where normal writers validate the parent.
 - No application source or tests changed; no tests executed. No DB/SQL/DDL/migration/deployment/payment/credential/customer-data action. `main` untouched.
 - HRMS-D-004 and full source audit remain In Progress. Next: complete remaining 82-model query paths, then raw SQL, workers, imports/exports, WebSockets and platform-admin routes. No implementation before audit and task-level plan verification.
+
+
+## 2026-11-30 — Cycle 01 Phase 44 background-worker and scheduler audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-44.md`.
+- Strengthened GAP-0061: the automation queue is process-local; enqueue immediately starts in-memory work; startWorker is log-only and performs no persisted-task recovery. Restart can lose queued payloads while DB task rows remain non-terminal; concurrency is per process.
+- Revalidated GAP-0076/GAP-0077: standard server startup does not call the backup scheduler, and the scheduler still reads `backup_time` while Central Prisma defines `schedule_time` and `schedule`.
+- Billing cron registration exists at source (00:05 renewal, 01:00 overdue) without an explicit timezone. Deployment timezone, replica count and actual execution remain Not Verified.
+- No application source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data action. No tests executed; `main` untouched.
+- HRMS-D-004/full audit remain In Progress. Next: finish model/query paths, then raw SQL, imports/exports, WebSockets and platform-admin operations.
