@@ -971,3 +971,16 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Billing cron registration exists at source (00:05 renewal, 01:00 overdue) without an explicit timezone. Deployment timezone, replica count and actual execution remain Not Verified.
 - No application source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data action. No tests executed; `main` untouched.
 - HRMS-D-004/full audit remain In Progress. Next: finish model/query paths, then raw SQL, imports/exports, WebSockets and platform-admin operations.
+
+## 2026-11-30 — Cycle 01 Phase 45 platform privilege, WebSocket and data-exchange audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-45.md`.
+- Added GAP-0095 (P1): tenant-controlled role name `super_admin` can satisfy the platform-admin gate because the gate accepts JWT role name as an alternative to the Central `is_platform_admin` flag. Full source chain reviewed; no runtime exploit executed. This is a release blocker.
+- Added GAP-0096 (P1): employee CSV export requires `employees.view` rather than the distinct `employees.export` permission and exports employee personal data.
+- Added GAP-0097 (P2): CSV export does not neutralize spreadsheet formula prefixes.
+- Added GAP-0098 (P2): WebSocket one-time tickets are held in process-local memory; multi-replica routing can cause fail-closed connection failures.
+- Added GAP-0099 (P2): public branch-link request lacks authenticated target-tenant admin/proof-of-control; pending duplicate GSTIN rows may block legitimate requests.
+- Strengthened GAP-0046: direct employee create/update writes branch/department/designation IDs without explicit same-company parent validation. Bulk import uses company-filtered name maps.
+- Workbook schema/validator files are not wired to an XLSX route in the inspected standard server tree. Selected raw SQL builders use bound values/fixed identifiers; repository-wide SQL review remains incomplete.
+- No app source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data operation. No tests executed; `main` untouched.
+- HRMS-D-004/full source audit remain In Progress. Next: continue platform-admin handler/raw SQL and route/service coverage, then consolidate plan only after audit completion.
