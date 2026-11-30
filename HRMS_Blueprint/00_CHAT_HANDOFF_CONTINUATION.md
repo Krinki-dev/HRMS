@@ -2584,3 +2584,17 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Revalidate backup scheduler/config/restore dependencies and Central SQL artifacts (GAP-0050, GAP-0052, GAP-0076, GAP-0115).
 4. Update matrix with exact source/test evidence; do not close based on static inspection alone.
 5. Keep `copyAllowed=false`; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 81 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` remains untouched.
+- **Phase 81 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-81.md` (created in commit `e7a5e3292e5ab39c1e910c3614ea074893d43597`).
+- **New canonical finding:** GAP-0120 P1 — Central KYC RLS policy differs between fresh bootstrap and upgrade chain. See report and risk register for exact policy names, paths and acceptance criteria.
+- **Revalidated open P1s:** GAP-0088 task confidentiality/authorization; GAP-0089 unscoped cancel; GAP-0090 unguarded KYC contact-verification oracle; GAP-0091 cross-company KYC employee link; GAP-0113 worker datasource propagation. No status closures.
+- **Owner decision needed before remediation:** whether tenant HR users should access tenant-owned KYC rows or KYC must be platform-admin-only. Current KYC helper uses withTenantRLS; fresh bootstrap has platform-admin-only policy; upgrade migration leaves prior tenant policy in place. Do not silently broaden access. Preserve NULL legacy KYC rows as platform-admin-only unless a verified backfill is approved.
+- Updated risk register, provisional 120-row gap matrix and expected-reference manifest. Statuses remain provisional until full current-source and exact-head test proof is complete.
+- No tests, runtime HTTP, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payments/provider, credential or destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
+- **Next:** continue revalidating tenant membership/platform privilege and Central RLS findings GAP-0095–GAP-0101 and GAP-0108–GAP-0111; then finish KYC task lifecycle/worker and backup migration gates. Keep `main` untouched and implementation blocked pending independent roadmap verification.
