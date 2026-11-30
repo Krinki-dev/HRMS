@@ -570,3 +570,13 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 ### Phase 78 continuity correction
 
 The dedicated Phase 77 report is now present on the current branch at `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md` (file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`). The Phase 78 statement that it was missing is historical and no longer a current traceability gap. GAP-0119 remains Open.
+
+
+## Cycle 01 Phase 79 — gap status matrix and inventory diagnostic
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-79.md`; `39_GAP_STATUS_MATRIX_DRAFT.md`.
+- Created a provisional 119-row matrix for GAP-0001 through GAP-0119. Statuses are not authoritative until current source/test evidence is re-fetched for each active P0/P1 and migration blocker.
+- Revalidated GAP-0119: a NULL dependent attendance employee_id is counted as both orphan and nullable-reference in the current query and integration fixture. Diagnostic categories overlap; fix and disjoint tests required.
+- Phase 77 report is present; Phase 78 missing-report note is corrected.
+- GAP-0117 remains Superseded duplicate of GAP-0082. GAP-0041 remains Superseded duplicate of GAP-0003.
+- No new gap ID assigned and no canonical open finding closed. No tests/runtime/DB/SQL/migration operations; no app source/test/schema/SQL changes; `main` untouched.
