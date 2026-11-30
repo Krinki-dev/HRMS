@@ -1768,3 +1768,6 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Performance primary ownership paths reviewed are generally company-bound; this is partial only.
 - No application code, tests, database, migration, deployment, payment, credentials or customer data changed. No tests executed in this batch.
 - Next: trace remaining modules and complete the 82-model ledger; then workers, raw SQL, exports, WebSockets, platform-admin paths, integration/E2E evidence and roadmap verification. No implementation until audit and task-level plan verification are complete.
+
+
+- Phase 42 route-tree refinement: backend/server.js mounts /api/v1/notifications to notifications.routes.js (configuration endpoints); notifications.controller.js markRead handler is not mounted in the inspected standard server route tree. GAP-0085 downgraded to P3 dormant-code hazard, not a reachable HTTP vulnerability. employees.exit.service.js also appears unreferenced/unmounted and contains company-blind employeeId methods; future wiring must add company context.
