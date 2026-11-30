@@ -329,3 +329,12 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Notification announcement-read helper exists but its controller is not mounted by the standard server route. Survey module/routes not found in the inspected standard route list. Treat as dormant/unwired; no module sign-off.
 - Reviewed backup helper and migration inventory. Backup scheduler remains dormant/unmounted and mismatched; migration inventory is declared-FK based and does not certify scalar logical references; GAP-0102 revalidated, `copyAllowed: false` remains.
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-52.md`. No tests executed; no application source changed; no runtime or DB operations. These are partial source traces, not full module certification.
+
+
+## Phase 53 — Payroll reimbursement and audit writer trace (partial)
+
+- Traced expense routes/controllers/services and payroll run route/controller/service. No expense-claim reimbursement consumer or writer is present in the inspected payroll service; `expense_claims.payslip_id` remains a dormant/schema/blueprint candidate. Product requirement is Unknown / Not Verified.
+- Traced audit writers in employee service/update requests, attendance bulk-mark, automation and KYC. Active inspected writers include company and actor IDs. Generic audit utility is a legacy schema mismatch and no branch-local caller was established.
+- Confirmed automation index and server mount KYC routes. Notification event notifier calls service create with company context; notification controller markRead remains unmounted in the standard server route tree.
+- Payroll integration and notification WebSocket scope tests inspected, not executed. No module sign-off granted.
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-53.md`. No application code changed; no DB/runtime operations.
