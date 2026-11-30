@@ -185,3 +185,15 @@ Before this matrix is considered authoritative:
 | GAP-0120 | P1 | New — Open | Central KYC fresh bootstrap and upgrade policy semantics differ; owner decision + disposable PostgreSQL pg_policies and tenant CRUD parity required. |
 
 This is a current-source checkpoint, not a complete P1 inventory or an authoritative closure matrix. No live exploit or runtime test was executed. `copyAllowed=false`.
+
+
+### Phase 81 — additional P1/P2 source revalidation
+
+| Canonical gap | Priority | Phase 81 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0096 | P1 | Open — source-confirmed | Employee CSV export requires view instead of export permission; require export permission and sensitive-column policy. |
+| GAP-0097 | P2 | Open — source-confirmed | CSV quoting does not neutralize formula prefixes/control whitespace; spreadsheet-safe encoding tests. |
+| GAP-0098 | P2 | Open — source-confirmed | WebSocket tickets live in process-local Map; shared atomic store or single-replica affinity with cross-replica tests. |
+| GAP-0099 | P2 | Open — source-confirmed | Public branch-link endpoint accepts targetTenantId; PAN equality does not prove requester authority. |
+| GAP-0101 | P2 | Open — source-confirmed | Initial paid expiry uses Date.setMonth; align with clamped calendar-month policy and boundary tests. |
+| GAP-0110 | P2 | Open — source-confirmed | Invalid-signature billing events omit tenantId and are stored as global NULL rows; add trusted tenant attribution. |
