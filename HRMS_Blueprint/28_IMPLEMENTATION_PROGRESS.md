@@ -1018,3 +1018,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Revalidated GAP-0095 P1 platform role-name bypass and GAP-0100 P1 subscription target-tenant authorization; both remain open.
 - Selected Central admin raw SQL builders use bound values/fixed identifiers; no injection found in the inspected subset. This is not repository-wide certification.
 - No tests, application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full source audit remains In Progress.
+
+
+## 2026-11-30 — Cycle 01 Phase 50 operational scalar-reference audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-50.md` (documentation-only).
+- Schema-led discovery scan identified 29 candidate models with scalar ID-like fields lacking local Prisma relations; this is a candidate list, not a reviewed expected-reference manifest.
+- Added GAP-0104 P1: Recruitment requisition create/update accepts department/designation/branch IDs without same-company validation; candidate conversion propagates requisition department/designation IDs into employee rows.
+- Added GAP-0105 P2: Training create accepts trainer employee and target department IDs without same-company validation.
+- Training nomination employee validation and requisition parent-row scoping are positive controls, but do not cover these scalar reference fields.
+- No tests, application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full 82-model audit remains In Progress.
