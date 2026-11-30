@@ -1849,3 +1849,12 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Positive static Razorpay controls: server-created persisted order snapshot, gateway-side captured payment checks, raw-body webhook signature verification and durable event inbox. No live payment/webhook tested.
 - No tests executed; no code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
 - Next: continue platform route/request-target authorization, admin raw SQL/service review, tenant lifecycle/configuration paths, and remaining operational query-path ledger. No implementation before full audit and task-level plan verification.
+
+
+## Latest continuation — Cycle 01 Phase 48 (2026-11-30)
+
+- Report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-48.md`.
+- Added GAP-0102 P2: migration inventory scans declared PostgreSQL FKs for cross-tenant relations but does not reconcile scalar logical references lacking FK constraints. Existing examples include `assets.branch_id` and `employee_shifts.employee_id/shift_id`. Add reviewed expected-reference manifest and same-company checks; keep copy disabled.
+- Positive controls: migration inventory hard-codes inventory-only/copy-disallowed; permanent deletion fails closed before tenant DB URL resolution, backup or destructive SQL.
+- No tenant DB connection or inventory execution; no tests, app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
+- Next: continue 82-model query-path ledger, scalar-reference manifest, remaining platform lifecycle/import-export/raw SQL/worker paths. Do not implement before full audit and independent plan verification.
