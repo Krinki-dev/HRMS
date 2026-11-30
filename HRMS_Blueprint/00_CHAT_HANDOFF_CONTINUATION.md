@@ -1879,3 +1879,14 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Positive controls: Recruitment parent requisition lookup is company-scoped; Training nominations validate employee company. These do not cover the new scalar references.
 - No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
 - Next: continue the remaining scalar-reference candidate ledger and query-path trace, prioritizing employee_shifts, regularization/compoff, leave encashment, payroll bonus/FnF, compliance files, expenses, audit logs and employee organization references. Keep unknown/dormant references explicitly unverified; no implementation before full audit and task-level plan verification.
+
+
+## Latest continuation — Cycle 01 Phase 51 (2026-11-30)
+
+- Report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-51.md`.
+- Added GAP-0106 P1: Payroll `processRun` performs payslip delete/create, payroll-run update and leave-encashment status writes separately without a transaction. Require atomicity, concurrency/state controls and fault-injection/reprocessing tests.
+- Added GAP-0107 P2: consumed eligible encashments are marked paid but are not linked to the generated payslip via their `payslip_id`. Encashment creation currently fails closed, so affected rows, if any, are legacy/pre-existing and Unknown / Not Verified.
+- Positive controls: regularization submit/approve/reject and overtime approval validate employee ownership; pending regularization SQL uses a company-filtered employee join; bonus create/remove validates run and employee company.
+- `compoff_records` is dormant in searched executable code; active comp-off accrues leave_balances. Employee exit/FnF helper is unmounted/unreferenced and company-blind; do not wire without company context and ownership checks. GAP-0094 and GAP-0081 remain open.
+- No tests executed; no app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
+- Next: continue the scalar-reference audit through employee direct-create/update parent IDs, expense/payslip references, compliance_files/filing_id, audit_logs user/record references, announcement_reads/survey_responses, notification/backup external IDs; review actual mounted writers and consumers before adding gaps. Verify the remaining source references and refresh current CI evidence; do not implement until audit and task-level plans are verified.
