@@ -1683,3 +1683,23 @@ No production DB, cloud drive, SQL, DDL, migration, deployment, payment, credent
 
 
 - **GAP-0078 (P1, Open):** `railway.json` runs `backend/scripts/apply_canonical_schema_migration.js` before `node server.js`. The script reads the legacy Central GST/backup-config compatibility SQL, can select `CENTRAL_DIRECT_URL`, executes statements as separate Prisma calls without guaranteed single-connection transaction semantics, and catches failures without failing startup. This is not the D-005 tenant PostgreSQL baseline. No deployment or SQL was executed; runtime impact is unknown. Remove schema mutation from ordinary startup and create an explicit, approved, transactionally safe migration stage with failure gating before deployment.
+
+
+### Phase 40 deployment-safety addendum — GAP-0078
+
+The Phase 40 report was extended after inspecting the Railway deployment command and migration runner.
+
+- `railway.json` runs `backend/scripts/apply_canonical_schema_migration.js` before the application server.
+- The runner reads `20260813_gst_canonical_columns_and_backup_config.sql`, can select `CENTRAL_DIRECT_URL`, executes each parsed statement via a separate Prisma call, and catches errors without failing the startup command.
+- The SQL file is a Central GST/backup-config compatibility migration, not the tenant PostgreSQL migration baseline required by D-005.
+- Transaction atomicity is not guaranteed by the runner; no live Railway execution or production DB was inspected.
+- GAP-0078 is P1 / Open. Do not trigger deployment or run the script. Plan to remove schema mutation from ordinary server startup and use a separately approved, observable migration stage with explicit transaction/ledger/failure semantics.
+
+For new-chat continuation, the Phase 40 priority sequence is:
+1. Verify deployment-level backup/scheduler evidence through Railway if the owner connects the Railway workspace. Until then, external scheduling and infrastructure backups are Unknown / Not Verified.
+2. Plan scheduler lifecycle, locking, time-zone handling, missed-run recovery and tests; do not activate the current scheduler.
+3. Plan remediation for GAP-0078 before any future Railway deployment; keep D-005 tenant migration baseline separate.
+4. Continue backup design for GAP-0006/GAP-0035/GAP-0074/GAP-0075 and retain the deletion restore-verification gate.
+5. Continue GAP-0073/GAP-0071, HRMS-D-004 and the blocked GAP-0068/D-005 work.
+
+Latest exact source commit before this documentation addendum: `e9953447c885e29adf2d2a507720faca23957bba`. Documentation updates after it must be rechecked for their own exact-head CI; do not carry forward old run IDs as current-head evidence.
