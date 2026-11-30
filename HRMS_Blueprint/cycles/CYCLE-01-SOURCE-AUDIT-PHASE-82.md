@@ -10,7 +10,7 @@
 - Re-fetched the operational Prisma schema and confirmed it declares 82 models.
 - Reviewed relation fields/actions and current writers/readers for company, branch, department, designation, employee, user, employee-shift, attendance, leave-type, leave-balance, leave-application and onboarding-draft references.
 - Revalidated **GAP-0046 P1**, **GAP-0094 P2**, and **GAP-0118 P2** against current source.
-- No new gap ID assigned; no canonical gap closed.
+- Added **GAP-0121 P1** for candidate.job_id cross-company reference validation; no other new gap ID assigned and no canonical gap closed.
 - The checked-in operational migration history remains MSSQL rather than a PostgreSQL baseline (GAP-0003 P0); therefore the table below records Prisma relation intent and current application invariants, not verified PostgreSQL physical constraints.
 
 ## 2. Core operational reference matrix
