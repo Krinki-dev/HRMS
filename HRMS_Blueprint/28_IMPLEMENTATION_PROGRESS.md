@@ -1389,3 +1389,9 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Revalidated GAP-0081 P1 (salary structure company validation), GAP-0086 P2 (payslip report employee-company scope), GAP-0104 P1 (requisition parent references), GAP-0106 P1 (non-atomic payroll process), GAP-0107 P2 (encashment/payslip traceability) and GAP-0024 P1 (interview ID-only service lookups).
 - Added **GAP-0121 P1**: candidate creation accepts job posting ID without checking job_postings.company_id; candidate list/detail includes the linked job/requisition and conversion copies requisition organization IDs. Requires same-company validation and two-company tests.
 - Updated Phase 82 report, expected-reference manifest and provisional matrix. No canonical gap closed. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+### Phase 82 addendum — Training, Assets, Expenses and Compliance
+
+- Revalidated GAP-0105 P2 (training create accepts trainer employee/target department IDs without same-company validation), GAP-0084 P2 (asset create accepts branchId without branch ownership validation), GAP-0083 P1 (expense approval updates client item IDs without claim membership predicate and without transaction), and GAP-0086 P2 (report payslip child reads omit employee company predicate).
+- Findings appended to Phase 82 report, expected-reference manifest and provisional matrix. No new gap ID assigned; no canonical gap closed. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
