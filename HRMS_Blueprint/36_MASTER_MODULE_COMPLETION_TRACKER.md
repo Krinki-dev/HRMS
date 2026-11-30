@@ -587,3 +587,10 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Reconciled Central tenant identity and high-risk SQL FK actions against Prisma relation declarations and additive migration order; see Phase 79 report and expected-reference manifest.
 - Unresolved acceptance invariants: payment order/invoice tenant equality, document-review tenant/document equality, webhook-to-server-order binding, and KYC cross-database employee/company binding.
 - GAP-0115 and GAP-0003 remain hard gates; no new gap assigned and no canonical gap closed. Central RLS runtime proof and operational row-by-row reconciliation remain pending. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 80 — inherited P0 and backup blockers
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-80.md`.
+- Revalidated GAP-0001 through GAP-0006 and GAP-0076. GAP-0001 remains fixed awaiting real E2E; GAP-0002 remains open for exhaustive two-company PostgreSQL/HTTP proof; GAP-0003 has no canonical PostgreSQL migration history; GAP-0004 has no automated paid storage promotion; GAP-0005 has no recovery worker; GAP-0006 lacks shared backup and restore; GAP-0076 scheduler is not started by server.
+- No new gap ID assigned and no canonical open P0 closed. No tests/runtime/DB/SQL/migration/backup/restore/deployment/payment operations; no app source/test/schema/SQL changes; `main` untouched.
