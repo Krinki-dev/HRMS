@@ -263,3 +263,16 @@ This tranche is static evidence only; it does not convert this draft into a copy
 **Install/upgrade order recorded for roadmap:** Central bootstrap; existing-install platform upgrade (requires tenants + invoices); KYC tenant isolation; migration-job table; provisioning lease metadata; Central RLS completion last, after verified backup, role ownership/BYPASSRLS review and legacy direct-DB-config path review. The fresh bootstrap and existing-install additive chain are not interchangeable and need one checksummed migration manifest.
 
 **Operational blocker:** 82 operational Prisma models still cannot be fully reconciled to a canonical PostgreSQL DDL baseline because the checked-in legacy operational migration history is MSSQL. GAP-0003 P0 remains a hard gate. Phase 79 is still in progress; unresolved references remain copy blockers. `copyAllowed=false`.
+
+
+## Phase 81 — Central KYC RLS and active Automation reference delta
+
+| Reference / boundary | Current source evidence | Classification / acceptance |
+|---|---|---|
+| KYC record CRUD via `centralDb.js` | `withTenantRLS` sets `app.current_tenant`; helper queries/writes tenant_id | Requires tenant policy to match intended tenant HR access. Fresh bootstrap currently only platform-admin policy; test actual helper in PostgreSQL. |
+| KYC RLS fresh vs upgrade | KYC additive migration creates `central_kyc_records_tenant_policy`; final RLS migration does not drop it; bootstrap omits it | Policy semantics diverge by install path due permissive OR composition. GAP-0120 P1; owner decision and catalog parity gate required. |
+| Automation task list/detail | Mounted root Automation router; task rows scoped by company but no HR/creator check; formatter includes resultData | GAP-0088 P1; minimize result payload and authorize role/creator. |
+| Automation task cancellation | Mounted cancel update filters by task ID only | GAP-0089 P1; conditional company + actor + active-status update. |
+| KYC verify-contact | Both root and nested mounted routes have auth but no HR/permission check | GAP-0090 P1; KYC permission, audit, rate limit and negative tests. |
+| KYC employee link | Both handlers verify Central KYC tenant only; employee UUID is written cross-database without operational company check | GAP-0091 P1; validate employee ID + req.user.companyId + active state. |
+| KYC worker datasource | Start routes use undocumented Prisma _datasources getter and global URL fallbacks; worker may instantiate default client | GAP-0113 P1; explicit resolver-bound datasource descriptor, company-bound task access, multi-tenant worker tests. |
