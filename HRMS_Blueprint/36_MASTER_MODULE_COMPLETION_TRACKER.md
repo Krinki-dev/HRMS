@@ -302,3 +302,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Reviewed platform tenant admin handlers, plan/document-review privilege gates, subscription admin route/controller binding, selected Central raw SQL builders and operational notification configuration schema. Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-49.md`.
 - GAP-0103 P2 added: tenant notification admin GET/PUT/test paths select an arbitrary company config; create may use Central tenantId as operational companyId. GAP-0095 and GAP-0100 remain open.
 - This is a bounded platform source review, not module sign-off. All module dimensions remain subject to complete route/service/data/security/test/integration/E2E/operations verification. No tests executed.
+
+
+## Phase 50 — Operational scalar-reference audit (partial)
+
+- Schema-led discovery identified 29 candidate models with scalar ID-like fields lacking local Prisma relation declarations; this is not a certified relationship manifest.
+- Recruitment requisition create/update and candidate conversion traced; GAP-0104 P1 added for unvalidated company ownership of department/designation/branch IDs.
+- Training create route/controller/service traced; GAP-0105 P2 added for unvalidated trainer employee and target department IDs.
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-50.md`. No tests executed. This partial review does not promote Recruitment or Training module dimensions to verified status.
