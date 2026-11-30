@@ -227,3 +227,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Duplicate Attendance shift/holiday API GAP-0071: Open. Current first-party screens use canonical Settings endpoints; legacy route/helper consumers and compatibility still require full inventory. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
 
 - Phase 38 also identified GAP-0073 (P1, Open / In Analysis): the first-party role UI consumes the Manager template with attendance write permissions, while the Settings routes use a separate role allowlist and Settings permission checks. Legacy Attendance writes can therefore have a different effective policy. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md`.
+
+
+## Phase 39 update — Backup and recovery (2026-11-30)
+- GAP-0006 remains Open: shared public-schema Free/Trial tenants are rejected by the inspected tenant-specific backup guard.
+- GAP-0035 remains Open: SQL dump artifacts are gzip-compressed but not application-layer encrypted before external upload.
+- GAP-0074 P1 Open: OneDrive app-only client-credentials token is used with delegated-only /me/drive endpoints.
+- GAP-0075 P1 Open / evidence gap: no Syntern-managed provider appears in the inspected application backup path; verify any separate infrastructure backup service.
+- Tenant deletion remains blocked pending independently verified restore and approval workflow. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md`.
