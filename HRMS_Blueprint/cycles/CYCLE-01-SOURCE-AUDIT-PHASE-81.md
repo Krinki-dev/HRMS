@@ -111,3 +111,36 @@
 - No existing canonical gap closed. No P0/P1 implementation authorized.
 - `copyAllowed=false`; no app source/test/schema/SQL changes. Documentation-only checkpoint; `main` untouched.
 - Next: continue Phase 81 with remaining tenant membership / platform privilege / Central RLS findings (GAP-0095 through GAP-0101, GAP-0108 through GAP-0111), then KYC worker/task lifecycle and backup/RLS migration gates. Update the gap matrix and expected-reference manifest with exact source/test evidence before roadmap approval.
+
+
+---
+
+## Addendum — Phase 81 platform privilege, subscription target and audit-log scope review
+
+### GAP-0095 P1 — tenant-controlled role name can satisfy platform-admin route gate
+
+- `backend/modules/platform/admin.routes.js` defines `superAdmin()` as allowing either `req.user.is_platform_admin` **or** JWT-derived `req.user.role === 'super_admin'`; the router applies this gate to all admin routes.
+- `backend/modules/auth/auth.routes.js::signAccessToken` copies `user.role.name` directly into the signed access-token `role` claim. Auth middleware sources `is_platform_admin` from the Central user index, but the second branch still trusts the role claim.
+- `backend/modules/roles/roles.routes.js` allows role creation and assignment under ordinary settings permissions. `roles.service.create` accepts any non-empty role name, including `super_admin`; `assignRole` permits assigning a company-owned role to a user in that same company. The permission middleware grants built-in Admin roles access to ordinary settings actions.
+- **Disposition:** Open, source-confirmed escalation path; no runtime exploit executed. Require Central `is_platform_admin === true` as the sole platform-admin authority; reserve the role name and prevent tenant role create/update/assignment from manufacturing it. Add regression tests for create, rename, self-assign, re-login and platform endpoint denial.
+
+### GAP-0100 P1 — subscription admin route accepts caller-selected Central tenant ID
+
+- `backend/modules/platform/subscription.routes.js` exposes pricing read/update and invoice/PDF endpoints guarded by `restrictTo('super_admin', 'Admin')`; tenant Admin is therefore accepted.
+- `subscription.controller.js::getTenantPricing`, `updateTenantPricing`, `getTenantInvoices` and `downloadInvoicePDF` use the path `req.params.tenantId` as `withTenantRLS` context and do not compare it with `req.user.centralTenantId` or require verified Central platform-admin identity.
+- **Disposition:** Open, source-confirmed cross-tenant target-binding defect. Tenant self-service should derive tenant only from authenticated context; cross-tenant admin operations must require Central platform-admin authority and use a separately audited platform-admin RLS path. Add tenant A requesting tenant B read/update/invoice/PDF negative tests.
+
+### GAP-0111 P1 — OTT tenant switch is not bound to authenticated principal or target membership
+
+- `POST /ott/create` is authenticated but accepts body-supplied `userId`, `subdomain` and `accessToken` without binding them to `req.user` or verifying target membership/token claims.
+- `POST /ott/exchange` is unauthenticated; it consumes a process-local Map entry, ignores stored subdomain for membership selection, and looks up the stored user ID in the request's current tenant DB by ID + active status only. If no DB or user is found, it returns the client-supplied access token from the OTT record without verifying it in this handler.
+- The Map is process-local, so one-time semantics do not extend across replicas/restarts.
+- **Disposition:** Open, source-confirmed identity/tenant binding defect; no exploit executed. Bind OTT creation to authenticated principal and a server-resolved target; persist tenant/company/user/audience/expiry; revalidate active approved membership at exchange; never return caller-supplied token fallback; use atomic cross-replica one-time consumption.
+
+### GAP-0108 P1 — audit-log list/count omits company predicate
+
+- Mounted `GET /api/v1/audit-logs/` constructs filters from query parameters and sensitive-action policy but does not add `company_id = req.user.companyId` to the Prisma `where` used by both `count` and `findMany`.
+- The same router's `/export` query does include `company_id`, confirming a list/export scope inconsistency.
+- **Disposition:** Open, source-confirmed. Add unconditional company scope to list/count and cursor pagination; two-company tests must prove list, count and cursor cannot reveal other-company activity.
+
+No additional gap ID was assigned in this addendum. These findings are source-only; no HTTP request, test execution, database operation or runtime exploit was performed.
