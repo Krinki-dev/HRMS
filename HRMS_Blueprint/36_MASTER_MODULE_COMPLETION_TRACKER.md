@@ -389,3 +389,9 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 
 - Remaining schema candidates reviewed: comp-off, surveys, sync-conflict logs, training certificates, announcement reads and backup config. Several are schema-only/unwired in the inspected standard route tree; do not mark as active functionality or safe migration references.
 - Backup config duplicate schema/scheduler mismatch remains open under existing backup gaps. Expected-reference ledger remains incomplete. No tests executed.
+
+
+## Phase 61 audit coverage update (2026-11-30)
+
+- Platform Admin, Plans and Document Review route guards audited. GAP-0095 spans three duplicated role-name bypasses; GAP-0100 remains for subscription target-tenant authorization.
+- Central admin flag is populated by server-side Central lookup, but duplicated guards still accept JWT role strings. Remediation and route-level tests remain pending.
