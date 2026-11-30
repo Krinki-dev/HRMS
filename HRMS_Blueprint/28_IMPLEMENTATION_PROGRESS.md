@@ -1437,3 +1437,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Reviewed Settings company/branch/department/designation/holiday/shift writers; shift assignment is transactional and validates shift + active employees under company and rejects existing foreign-shift assignments.
 - Classified `employees.exit.service.js` as dormant/unwired: no mounted route/controller/import found; current service methods accept employee ID without company argument. Do not expose until service contract is company-bound and authorized.
 - No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+## 2026-11-30 — Cycle 01 Phase 87 Communication and dormant-reference review
+
+- Revalidated GAP-0085 P3: notification config routers are mounted, but announcements controller is not; markRead helper remains unmounted and lacks company/audience validation.
+- Revalidated GAP-0093 P2: no /api/v1/communication mount; announcements/surveys remain schema/docs and placeholder UI, not an active API.
+- Reports currently mount only monthly attendance and payroll summary; no temp_exports persistence/signed-download flow found.
+- Classified temp_exports, accounting_integrations, sync_conflict_logs and operational tenant_branding as schema/blueprint-only dormant references in reviewed backend. Central tenant branding fields are separate.
+- No new gap ID and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
