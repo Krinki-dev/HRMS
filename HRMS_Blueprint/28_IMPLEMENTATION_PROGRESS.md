@@ -1323,3 +1323,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Confirmed Phase 77 report is present; Phase 78 continuity note corrected.
 - No new gap ID assigned and no canonical open finding closed. No tests, Prisma validation, DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes; `main` untouched.
 - Next: revalidate current source and test evidence for inherited P0 blockers and remaining canonical P1 findings. Keep `copyAllowed=false` and implementation blocked.
+
+
+## 2026-11-30 — Phase 79 Central reference reconciliation addendum
+
+- Reconciled Central identity and high-risk FK paths in the expected-reference manifest: tenant registry, Central user index, DB/backup config, billing, payment orders, global webhook inbox, company documents/reviews, migration jobs and cross-database KYC links.
+- Confirmed physical FK existence does not prove payment order/invoice tenant equality or document-review tenant/document equality. These remain explicit negative-test invariants.
+- Confirmed Central KYC employee_id is a cross-database operational UUID; legacy NULL tenant_id rows must not be guessed/backfilled.
+- Recorded Central bootstrap/upgrade dependency order and reaffirmed GAP-0115's malformed PL/pgSQL delimiter and GAP-0003's missing operational PostgreSQL baseline.
+- No new gap assigned and no canonical gap closed. No tests, Prisma validation, SQL parsing, DB/migration/deployment/provider/payment/credential/destructive operation. No app source/test/schema/SQL changes; `main` untouched. `copyAllowed=false`.
