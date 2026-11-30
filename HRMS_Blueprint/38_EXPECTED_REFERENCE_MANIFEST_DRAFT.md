@@ -1,0 +1,217 @@
+# Expected Reference Manifest — Draft / Not Migration Ready
+
+**Date:** 2026-11-30  
+**Repository:** Krinki-dev/HRMS  
+**Branch:** architecture/postgres-tenant-isolation  
+**Status:** DRAFT — static source ledger only; not an authorization to migrate or copy data  
+**Baseline report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-68.md`  
+**Coverage deltas:** Phases 69–75  
+**Current safety state:** `inventoryOnly = true`; `copyAllowed = false`
+
+## 1. Purpose and hard safety rules
+
+This document consolidates the initial Phase 68 expected-reference ledger with active writer/reader evidence found in Phases 69–75. It is deliberately a draft because several fields remain unclassified, dormant callers have not been established, some DDL is migration-dependent, and no live PostgreSQL catalog was inspected.
+
+Mandatory identity rules:
+
+- Central `tenants.id` is a Central database tenant UUID.
+- Operational `companies.id` is a tenant-database company UUID.
+- They are different identity domains and must never be substituted for one another.
+- Every same-company logical reference must be validated against the authenticated operational `company_id`; a single-column FK proves only parent existence.
+- Cross-database references (for example Central KYC to operational employees) have no physical FK and require explicit two-sided identity checks.
+- JSON/string ID collections, polymorphic IDs and actor references are not automatically safe because a field is called `id`, `user_id` or `company_id`.
+- Dormant/schema-only references remain distinct from active route/service paths. Do not invent product behavior.
+- **Do not enable tenant copy or migration.** The inventory implementation always returns `copyAllowed: false`; this manifest is not complete or approved.
+
+## 2. Schema inventory count correction
+
+The operational Prisma schema contains **82 model declarations** and the Central Prisma schema contains **17 model declarations**. Phase 68's statement that the operational schema had 83 models was an overcount: the line-based count included the scalar field named `model` inside `assets`. The Phase 70 count of 82 model declarations is correct. This correction is also appended as an erratum to the Phase 68 report.
+
+## 2. Identity domains — mandatory ledger convention
+
+| Identifier | Domain | Meaning / rule |
+|---|---|---|
+| tenants.id | Central DB | Platform tenant UUID. Used for Central tenant RLS, plans, billing, storage metadata and tenant lifecycle. |
+| companies.id | Operational DB/schema | Legal/operational company UUID. Used for HR employees, branches, departments, payroll and company-owned rows. |
+| users.id | Operational DB/schema | Tenant operational login user UUID. Must be joined to its operational company and, where applicable, employee. |
+| employees.id | Operational DB/schema | Employee UUID. Must be validated against the authenticated operational company_id for employee-scoped operations. |
+| central_kyc_records.id | Central DB | Central KYC record UUID. employee_id is an operational employee UUID and intentionally has no cross-database FK. |
+| central_user_index.company_id | Central DB | Despite its name, its Prisma relation and SQL FK point to tenants.id. It is not companies.id. |
+| Central backup_config.company_id, tenant_db_config.company_id | Central DB | SQL baseline FKs point to tenants.id; treat as Central tenant UUIDs until schema/API names are safely clarified. |
+
+A Central tenant may contain more than one operational company in the approved multi-company model. A tenant UUID must never be used as a fallback operational company UUID.
+
+## 3. Operational reference ledger — candidate classifications
+
+The following table records scalar/reference candidates found in the operational Prisma schema. “Prisma relation” means the schema declares an ORM relation; it does not, by itself, prove same-company ownership. Where no relation is declared, the item must be reconciled against actual DDL, active code paths, migration inventory and owner-approved product scope.
+
+| Model / field(s) | Current schema signal | Required ownership / treatment |
+|---|---|---|
+| branches.company_id, departments.company_id, designations.company_id, shifts.company_id, holidays.company_id | Prisma relation to operational companies.id | Direct company-owned roots; migration inventory can scope by company_id. |
+| employees.company_id | Prisma relation to operational company | Direct root. |
+| employees.branch_id, department_id, designation_id | Single-column Prisma relations; no composite (id, company_id) relation | Parent must belong to same operational company; GAP-0046 covers create/update validation. |
+| employees.reporting_to | Self relation to employees by ID | Manager must be in same company; include deleted/inactive policy and cycles in acceptance tests. |
+| departments.parent_id | Self relation by ID | Parent department must be same company; schema FK alone does not enforce matching company_id. |
+| departments.head_id | Scalar only in Prisma | Confirm whether it is an employee UUID; if so validate same-company employee. Do not infer from field name alone. |
+| employees.central_kyc_id | Scalar operational field, Central KYC relationship is cross-database | Explicitly classify as Central KYC record UUID; validate tenant and operational employee/company binding in link/unlink flows. GAP-0109 remains open. |
+| users.company_id, users.employee_id, users.role_id | Relations to company, employee and role; employee_id unique | Validate linked employee company equals user company; role may be tenant-scoped or global (roles.company_id nullable). |
+| password_resets.user_id, token_blacklist.user_id | Prisma relation to operational users | Same tenant database; user lifecycle and token revocation tests. |
+| temp_auth_tokens.user_id | Scalar only in Prisma | Expected operational user reference; confirm DDL and token lifecycle constraints. |
+| employee_documents.employee_id, employee_bank_accounts.employee_id, employee_addresses.employee_id, employee_education.employee_id, employee_family.employee_id, employee_prev_employment.employee_id | Prisma employee relations | Dependent rows inherit company through employee; service reads/writes must bind parent employee to authenticated company. |
+| employee_shifts.employee_id | Scalar only; shift_id has Prisma relation | Employee and shift must both belong to same company; GAP-0094 concerns attendance shift resolution. |
+| regularization_requests.employee_id, compoff_records.employee_id | Scalar only | Employee ownership and any approver/grantor IDs require explicit validation; active writer/reader status must be confirmed. |
+| leave_balances.employee_id, leave_applications.employee_id | Prisma employee relation; leave_type_id relation | Leave type is company-owned; ensure employee and leave type company match. |
+| leave_encashments.employee_id, leave_type_id, payslip_id | Scalar only | Validate employee, leave type and optional payslip are same-company; GAP-0107 covers missing payslip linkage for consumed encashments. |
+| employee_salaries.employee_id, salary_structure_id | Prisma relations | Both employee and salary structure must be same-company; structure model is company-owned. |
+| payroll_runs.company_id | Direct company root | Payroll run is scoped to operational company. |
+| payslips.payroll_run_id, employee_id | Prisma relations | Must ensure referenced payroll run company equals employee company; a pair of single-column FKs does not enforce that invariant. |
+| payroll_bonuses.payroll_run_id, employee_id | Scalar only | Must bind run and employee to same company; active writer/reader and DDL constraints require confirmation. |
+| employee_transfers.employee_id, employee_exits.employee_id, exit_checklist_items.exit_id | Prisma relations | Dependent records inherit company through employee/exit; verify nested reads and writes. |
+| fnf_settlements.employee_id, exit_id, payslip_id | Scalar only | All references must resolve to the same employee/company; module appears dormant/unwired in prior route inventory, so classify as schema candidate until active caller is established. |
+| tds_declarations.employee_id | Scalar only | Employee ownership must be same-company; mounted TDS declaration route needs service-level review. |
+| compliance_filings.company_id | Direct company root | Company-scoped filing. |
+| compliance_files.company_id, filing_id | Scalar only; no Prisma relation | Filing must belong to same company; prior source review did not establish active compliance-file CRUD. |
+| job_requisitions.company_id, department_id, designation_id, branch_id | Company root plus scalar references | Each selected department/designation/branch must belong to same company; include inactive/deleted policy. |
+| job_postings.requisition_id, company_id | Prisma relation to requisition plus duplicated company scalar | Enforce posting company equals requisition company. |
+| candidates.job_id, company_id | Prisma relation to job posting plus duplicated company scalar | Enforce candidate company equals job posting/requisition company. |
+| candidate_stage_history.candidate_id, interviews.candidate_id, offers.candidate_id, interview_feedback.interview_id | Prisma relations | Dependent ownership inherits candidate/interview; actor/interviewer IDs still require separate validation. |
+| interviews.interviewer_ids | JSON/string list, not relational | Treat as opaque ID collection until format and active usage are verified; validate every referenced user/employee/company if operational. |
+| interview_feedback.interviewer_id | Scalar only | Must resolve to an authorized interviewer assigned to the same-company interview; GAP-0024 remains open. |
+| performance_goals.employee_id, appraisals.employee_id | Scalar only; cycle_id has Prisma relation | Validate employee and cycle belong to same company. |
+| trainings.company_id, trainer_employee_id, target_dept_id | Company root plus scalar references | Trainer employee and target department must belong to same company; GAP-0105 remains open. |
+| training_nominations, training_attendance, training_feedback, training_certificates: training_id, employee_id | Training relation exists; employee field is scalar | Both training and employee must belong to same company. Prior Phase 58 found positive service checks for selected nomination/attendance/feedback paths; verify every lifecycle path separately. |
+| assets.company_id, branch_id | Company root plus scalar branch reference | Branch must belong to same company; GAP-0084 remains open. |
+| asset_allocations.asset_id, employee_id, allocated_by | Asset relation only; employee and actor scalar | Asset and employee same company; allocator actor must be authorized. Return/allocation ownership GAP-0027 remains open. |
+| expense_claims.employee_id, payslip_id | Scalar only | Employee must belong to company; optional payslip must belong to same employee/company. GAP-0046 and GAP-0107 remain open. |
+| expense_items.claim_id | Prisma relation | Item must remain within company-owned claim; approval item-to-claim membership GAP-0083 remains open. |
+| automation_tasks.company_id | Direct company root | Direct scope. |
+| automation_logs.task_id, automation_screenshots.task_id | Prisma relation to task | Dependent scope inherits task company; task actor and payload authorization still need review. |
+| automation_credentials.company_id, automation_schedules.company_id | Scalar company references | Must be bound to operational company; confirm DB constraints and active paths. |
+| notification_config, accounting_integrations, backup_config, tenant_db_config, tenant_branding: company_id | Scalar unique company ID in operational schema | Confirm actual database target and helper usage. Backup config/helper mismatches remain GAP-0050/GAP-0052/GAP-0006; scheduler lifecycle GAP-0076. |
+| audit_logs.company_id, user_id, record_id | Scalar fields | company_id is ownership; user_id actor and record_id polymorphic target need explicit scope/type contract. GAP-0108 and GAP-0112 remain open. |
+| sync_conflict_logs.record_id | Scalar polymorphic record ID | Requires entity type + tenant/company ownership contract before it can be migrated safely. |
+| announcements.company_id, announcement_reads.announcement_id, user_id | Company scalar + announcement relation; user scalar | Reader must belong to announcement company and satisfy audience rules; read helper previously found dormant/unmounted (GAP-0085). |
+| announcements.audience_ids, surveys.audience_ids | Opaque JSON/string lists | Explicitly classify encoding and every referenced user/employee/dept/role ID; never infer ownership from names or contents. |
+| surveys.company_id, survey_questions.survey_id, survey_responses.survey_id, employee_id | Company root, survey relation; employee scalar | Survey and employee must share company; active route/writer status remains unconfirmed. |
+| employee_onboarding_draft.company_id, employee_id | Company scalar and optional Prisma employee relation | Employee, when present, must belong to draft company. |
+
+This table is a review ledger, not an assertion that every listed field has a live writer, a physical FK, or a confirmed product requirement. Dormant/schema-only and opaque references remain explicitly unclassified until source caller evidence and owner scope are complete.
+
+## 4. Central reference ledger and schema alignment
+
+| Central model / field | Observed relationship | Required treatment |
+|---|---|---|
+| tenant_modules.tenant_id, tenant_branch_links.tenant_id, tenant_pricing_configs.tenant_id, invoices.tenant_id, billing_events.tenant_id, company_documents.tenant_id, company_document_reviews.tenant_id, tenant_migration_jobs.tenant_id | Prisma relations to tenants.id; matching SQL FKs in inspected baseline/additive DDL | Central tenant UUID; use Central RLS and authorization independently. |
+| central_user_index.company_id | Prisma relation named tenant and SQL FK to tenants.id | Misleading column name; semantically Central tenant ID. Preserve until a reviewed rename migration and all callers are prepared. |
+| Central backup_config.company_id, tenant_db_config.company_id | SQL baseline FKs to tenants.id; Prisma schema has scalar field and no relation declaration | Semantically Central tenant ID; reconcile model relations and existing backup/config helper naming under GAP-0103/GAP-0050/GAP-0052/GAP-0006. |
+| central_kyc_records.tenant_id | Nullable Central tenant UUID; RLS policy scopes it; no FK in inspected additive migration | Legacy null rows are intentionally retained; never backfill ownership from Aadhaar hash/task ID. |
+| central_kyc_records.employee_id | Operational employee UUID; explicitly documented as cross-database with no FK | Must be validated against operational employee + company before link; GAP-0109 remains open. |
+| payment_orders.tenant_id, invoice_id | SQL FKs to Central tenants and invoices; Prisma tenant/invoice scalar fields, no Prisma relation declarations | DB-level existence constraints are present in inspected DDL; service must additionally verify invoice tenant equals order tenant. |
+| payment_webhook_events gateway/event IDs | Unique (gateway, gateway_event_id); no tenant relation by design | Global provider inbox; tenant identity is established through matched server-created order and verified settlement, not request-supplied tenant. |
+| company_documents.tenant_id | Prisma relation and SQL FK to Central tenant | Central tenant-owned metadata. |
+| company_document_reviews.document_id, tenant_id | Separate Prisma relations and separate SQL FKs; no composite FK enforces review tenant equals document tenant | Current route copies tenant_id from locked document row in one platform-admin transaction. Keep as explicit invariant; add DB-level composite protection only after reviewed migration/unique-key design. |
+| Central document reviewer_id, uploaded_by | UUID scalar actor references; no declared user relation in Central Prisma | Define stable Central actor identity contract; do not assume operational user UUID is interchangeable with Central user identity. |
+| tenant_migration_jobs.tenant_id | Prisma relation and SQL FK; immutable audit rows; actor currently requested_by_email | Stable actor UUID/principal remains owner decision; do not invent identity schema. |
+
+## 5. Important schema/migration observations
+
+1. **KYC uniqueness is intentionally migration-dependent.** backend/prisma/central_schema.sql baseline still declares central_kyc_records.aadhaar_hash globally UNIQUE. 20261125_central_kyc_tenant_isolation.sql drops the old global unique constraint and creates (tenant_id, aadhaar_hash) uniqueness. backend/prisma/central.prisma models the composite unique. The final Central schema is therefore the baseline plus the ordered tenant-isolation migration; running only the old baseline does not match the Prisma model.
+2. **Central payment order relations differ between Prisma and SQL.** The inspected SQL DDL declares FKs from payment_orders.tenant_id to tenants.id and invoice_id to invoices.id; Prisma represents both as scalar fields without relation properties. This is not by itself a missing database FK, but Prisma navigation/relational validation does not model the same graph. Retain in schema alignment checklist.
+3. **Single-column FK is not same-company integrity.** Operational employee branch/department/designation, payslip employee/payroll run, requisition/job/candidate, and Central document review tenant/document pairs need equality checks across their ownership roots. A row existing is not proof it belongs to the same company/tenant.
+4. **The operational Prisma schema is not accompanied by a conventional checked-in backend/prisma/migrations history in the enumerated tree.** The repo instead contains selected standalone SQL scripts. The exact authoritative provisioning sequence and drift-control policy must be established before migration execution or claiming schema reproducibility.
+5. The read-only tenant migration inventory classifies direct rows by company_id and indirect rows through declared FK edges. Scalar references, JSON/string ID collections, polymorphic record IDs and cross-database links require the explicit expected-reference manifest and dedicated validation; otherwise copyAllowed must remain false.
+
+
+
+## 3. Active writer/reader evidence added in Phases 69–75
+
+| Model / field(s) | Active path evidence | Classification / current blocker |
+|---|---|---|
+| employee_addresses.employee_id | Mounted Employee nested address list/upsert/copy-local routes; controller accepts employee UUID from path; service reads/writes by employee_id only | Dependent employee child; parent must be validated against authenticated company — GAP-0117 |
+| employee_education.employee_id | Mounted nested list/create/update/delete/bulk routes; service filters by employee_id only | Dependent employee child; cross-company read/write risk — GAP-0117 |
+| employee_family.employee_id | Mounted nested list/create/update/delete/bulk/nominee-check routes; service filters by employee_id only | Sensitive dependent employee child; cross-company read/write risk — GAP-0117 |
+| employee_prev_employment.employee_id | Mounted nested list/create/update/delete/bulk routes; service filters by employee_id only | Dependent employee child; cross-company read/write risk — GAP-0117 |
+| employee_onboarding_draft.employee_id | Mounted save-step accepts request-body employeeId; service scopes draft by company but writes employee_id without employee company check | Direct company-owned draft with optional same-company employee reference; GAP-0118 |
+| expense_claims.employee_id | Mounted createClaim writes authenticated token employeeId; service does not receive companyId or validate employee ownership | Active employee reference; GAP-0046 |
+| expense_items.claim_id | Nested claim create/approval/delete; approval accepts caller itemId list | Child must belong to the claim being approved; GAP-0083 |
+| employee_salaries.employee_id + salary_structure_id | Active Payroll salary read/write; employee checked by company, supplied structure ID not checked by company | Both parents must belong to same company; GAP-0046/GAP-0102 |
+| payroll_bonuses.payroll_run_id + employee_id | Active bonus add/remove/process; add/remove validate both domains, process reader selects by run ID only | Run and employee must belong to same company; GAP-0102 |
+| payslips.payroll_run_id + employee_id | Active Payroll and Compliance readers/writers; several queries start from scoped run but rely on child linkage | Run and employee must belong to same company; GAP-0046/GAP-0102 |
+| leave_encashments.employee_id + leave_type_id + payslip_id | Active payroll consumption path | Validate employee/leave type company; consumed record still lacks generated payslip link — GAP-0107 |
+| job_requisitions.department_id + designation_id + branch_id | Mounted Recruitment create/update copies request references; conversion propagates department/designation to employee | Same-company parent validation missing — GAP-0102 |
+| interviews.interviewer_ids / interview_feedback.interviewer_id | Mounted scheduling accepts opaque interviewer ID list; feedback service does not prove assignment or company | Actor collection and interviewer ownership require validation — GAP-0024 |
+| interviews / offers service handlers | Mounted controller omits req.db for six service calls requiring db first | Static argument mismatch; also requires candidate/company scope after wiring — GAP-0114 |
+| trainings.trainer_employee_id + target_dept_id | Mounted Training create copies request fields | Same-company trainer/department validation missing — GAP-0105 |
+| assets.branch_id | Mounted Asset create copies request branch ID | Same-company active branch validation missing — GAP-0084 |
+| asset_allocations.asset_id + employee_id | Allocate validates both; return scopes asset but not active allocation employee company | Return path must independently validate allocation employee — GAP-0027 |
+| employee_shifts.employee_id + shift_id | Attendance check-in/check-out resolve assignment by employee and effective dates, then consume included shift | Explicit shift.company_id predicate required — GAP-0094 |
+| audit_logs.meta | Attendance bulkMark attempts to write nonexistent Prisma field and swallows error | Invalid audit writer; use actual old_values/new_values contract — GAP-0112 |
+| tenant_migration_jobs trigger DDL | Dedicated Central migration and fresh-install Central SQL contain malformed lone-dollar PL/pgSQL body delimiter | SQL artifact blocker; fix and clean-PostgreSQL test — GAP-0115 |
+| tenant Prisma client cache | Request middleware caches client per full URL with no bound/eviction/shutdown cleanup | Connection lifecycle/capacity risk — GAP-0116 |
+| KYC queue datasource | KYC routes read private Prisma _datasources URL and fallback to global env URL; worker creates another/default client | Must pass explicit resolved tenant datasource descriptor — GAP-0113 |
+
+## 4. Active route, dormant and owner-decision classifications
+
+| Reference family | Current status | Treatment |
+|---|---|---|
+| Employee nested address/education/family/previous employment | Active mounted routes | GAP-0117; block implementation until parent company checks and negative tests exist |
+| Employee onboarding draft employee_id | Active mounted save-step writer | GAP-0118; block migration copy until employee company check exists |
+| Employee update requests | Active mounted routes; target employee and audit log company-scoped | Positive sample; retain transaction/concurrency tests |
+| TDS declarations | Active self-service; employeeId comes from JWT; service does not re-check employee company | Depends on users.employee_id/company_id integrity — GAP-0046 |
+| Notification event recipients | Active internal event-notifier; user/employee lookups company-scoped and WebSocket validates tenant/company | Positive sample; preserve identity checks |
+| Legacy notification feed / announcement read controller | Not mounted in standard server route tree | Dormant/opaque; do not treat as active public endpoint until wired |
+| Employee exit / FnF | Service file exists; no mounted caller established in inspected Employee route/controller | Dormant/schema-only pending caller evidence |
+| Compliance file CRUD | No active mounted route established | Dormant/schema-only pending caller evidence |
+| Surveys and audience lists | No active mounted route established | Dormant/opaque JSON IDs pending product and caller confirmation |
+| Central reviewer/uploader and migration-job actors | UUID/email actor fields lack one stable cross-domain actor contract | Owner decision required; do not invent actor UUID schema |
+| GST public access and anonymous tenant attribution | Public GST route contract requires owner decision | Keep public/authenticated behavior explicit; do not infer from current route state |
+
+## 5. Migration inventory capability and limitations
+
+Source review of `backend/modules/platform/tenantMigrationInventory.js` and its tests confirms:
+
+- Inventory is read-only and returns `inventoryOnly: true` and `copyAllowed: false` unconditionally.
+- Direct ownership is inferred from a table's `company_id` column; dependent ownership is inferred only through validated PostgreSQL FK paths.
+- Ambiguous and unclassified tables block readiness.
+- Dependent counts report orphan and nullable-reference rows.
+- Cross-tenant FK checks compare direct company-owned child and parent tables when both expose company_id (or parent is companies).
+- Unvalidated FKs and cross-schema FKs block readiness.
+- The inventory does not consume this manifest as an executable allowlist.
+- Scalar references without physical FKs, JSON/string ID collections, polymorphic record IDs and cross-database links cannot be proven by the FK graph alone.
+- A single-column FK does not prove same-company equality for two valid parent rows.
+- Schema version, extension, index, unique-key and checksum comparison is not yet a complete source-to-destination gate.
+- The PostgreSQL integration test is conditional on `TENANT_MIGRATION_TEST_DATABASE_URL`; no test or CI execution was performed in this audit.
+
+Therefore this manifest must be used as a manual review/acceptance checklist until a reviewed implementation enforces it. No copy or provisioning operation is authorized.
+
+## 6. Required manifest fields before approval
+
+Every reference must ultimately record:
+
+1. Model and field(s).
+2. Identity domain: Central tenant, operational company, employee, user/actor, global/system, cross-database or opaque collection.
+3. Physical SQL FK: constraint name, child/parent columns, validation state, deferrability and delete/update action.
+4. Prisma relation: present/absent and whether single-column or composite.
+5. Active writers and readers: route, controller, service, worker, cron, queue and direct script.
+6. Company/tenant ownership predicate on every read/write path.
+7. Actor authorization and target ownership rule.
+8. Data lifecycle: active, deprecated, dormant, schema-only, opaque or owner decision required.
+9. Inventory treatment: direct, dependent, ambiguous, unclassified, cross-schema or cross-database.
+10. Migration blocker and required negative/positive acceptance tests.
+11. Owner-approved exemption, if any, with rationale and expiry/review point.
+12. Copy decision. Default remains `false`.
+
+## 7. Approval gate
+
+This draft is **not migration-ready**. Before any implementation/copy:
+- complete source writer/reader coverage for every operational and Central model;
+- compare all physical SQL DDL against both Prisma schemas and every ordered migration;
+- resolve all active cross-company references and all new gaps;
+- obtain owner decisions for ambiguous/dormant/cross-database actor and reference semantics;
+- correct GAP-0115 SQL syntax and validate in disposable PostgreSQL;
+- implement GAP-0113 explicit worker datasource propagation and GAP-0116 bounded Prisma client lifecycle;
+- implement GAP-0117 and GAP-0118 same-company employee checks;
+- prove source/destination schema version, constraints, checksums, row counts, FK validity and backup/restore;
+- independently review the final roadmap and acceptance suite.
+
+**Until every gate is met: `copyAllowed: false`; no application implementation, migration, production DB write or deployment.**
