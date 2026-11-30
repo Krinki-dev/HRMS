@@ -1382,3 +1382,10 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Revalidated GAP-0118 P2: onboarding draft saveStep accepts body employeeId and writes it after validating only the draft company.
 - Recorded the core operational reference tranche in Phase 82 report and expected-reference manifest; added current-source rows to provisional gap matrix. No new gap ID and no canonical gap closed.
 - No tests, Prisma validation, SQL parsing, DB/catalog query, migration, backup/restore, deployment/payment/provider/credential/destructive operation. No app source/test/schema/SQL changed; `main` untouched; `copyAllowed=false`.
+
+
+### Phase 82 addendum — Payroll and Recruitment
+
+- Revalidated GAP-0081 P1 (salary structure company validation), GAP-0086 P2 (payslip report employee-company scope), GAP-0104 P1 (requisition parent references), GAP-0106 P1 (non-atomic payroll process), GAP-0107 P2 (encashment/payslip traceability) and GAP-0024 P1 (interview ID-only service lookups).
+- Added **GAP-0121 P1**: candidate creation accepts job posting ID without checking job_postings.company_id; candidate list/detail includes the linked job/requisition and conversion copies requisition organization IDs. Requires same-company validation and two-company tests.
+- Updated Phase 82 report, expected-reference manifest and provisional matrix. No canonical gap closed. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
