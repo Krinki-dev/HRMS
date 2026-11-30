@@ -1419,3 +1419,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Expanded GAP-0094: both Attendance check-in and Leave working-day calculation read employee shift and include the shift without an explicit shift.company_id predicate; Settings assignment writer is company-validating. Both readers need deliberately mismatched-row tests.
 - Expanded GAP-0046 acceptance: Payroll my-payslips and Compliance TDS declaration routes rely on req.user.employeeId and do not independently verify employee.company_id at their service boundary. Attendance/Leave sampled self-service paths do verify employee-company equality.
 - No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+## 2026-11-30 — Cycle 01 Phase 85 complete Prisma reference-field inventory
+
+- Parsed current `backend/prisma/schema.prisma` and `backend/prisma/central.prisma`: 82 operational and 17 Central models.
+- Enumerated declared Prisma relation targets, FK field/reference pairs and onDelete/onUpdate actions, plus ID-like scalar candidates lacking relation fields. Full inventory is in Phase 85 report and appended to expected-reference manifest.
+- Confirmed identity-domain cautions: Central central_user_index.company_id maps to tenants.id; central_kyc_records.employee_id is cross-database; ID-like actor/provider/object keys are not automatically FKs.
+- This is schema declaration inventory only; no physical PostgreSQL DDL, deployed catalog, same-company equality or active-use claim. No Prisma validate/generate or DB/SQL execution.
+- No app source/test/schema/SQL/migration changed; no new gap ID and no existing gap closed; `main` untouched; `copyAllowed=false`.
