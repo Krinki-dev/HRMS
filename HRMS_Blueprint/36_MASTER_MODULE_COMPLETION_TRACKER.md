@@ -369,3 +369,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Payroll leave-encashment linkage and processing atomicity revalidated under GAP-0107 and GAP-0106. Selected payroll bonus and compliance filing paths have company-scoped positive controls.
 - Employee exit/FnF service remains unmounted in the inspected standard route tree; compliance-file CRUD was not established. These are not marked as active route-level implementations.
 - Expected-reference ledger and repository-wide route/read/write certification remain In Progress. No tests executed.
+
+
+## Phase 58 audit coverage update (2026-11-30)
+
+- Training: company checks observed for training and employee references on nomination, attendance and feedback paths; create-time trainer/department references remain open under GAP-0105. GAP-0026 awaits exact-head CI/E2E.
+- Assets: allocation and employee-history paths validate company ownership; return allocation corruption and branch reference validation remain open under GAP-0027/GAP-0084.
+- Expenses: claim creation employee reference, approval item ownership, upload validation/scanning remain open under GAP-0046/GAP-0083/GAP-0028.
+- Compliance selected filing/TDS paths inspected. Notification announcement-read controller/helper appears unmounted in standard server routes. No tests executed.
