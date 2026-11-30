@@ -397,3 +397,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Schema scan identified 29 scalar ID-like candidate models without local Prisma relation declarations; only two mounted write paths were traced in this batch.
 - Added GAP-0104 P1 for unvalidated Recruitment requisition department/designation/branch IDs and candidate-conversion propagation; GAP-0105 P2 for unvalidated Training trainer/target-department IDs.
 - The 82-model query-path and expected-reference review remains incomplete; no tests or runtime operations performed.
+
+
+## Phase 51 — Attendance/Leave references and Payroll/FnF lifecycle
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-51.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-51.md).
+- Added GAP-0106 P1 for non-atomic payroll processing writes and GAP-0107 P2 for missing payslip linkage on consumed leave encashments (conditional on legacy/pre-existing rows).
+- Regularization, overtime-to-comp-off and bonus writer company checks were positively reviewed. Comp-off records and FnF helper remain dormant/unwired in searched executable paths; GAP-0094 and GAP-0081 remain open.
+- No tests or runtime operations performed; full audit remains In Progress.
