@@ -2466,3 +2466,28 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Complete remaining status reconciliation for inherited GAP-0001–GAP-0014 and findings GAP-0041–GAP-0118; owner decisions remain explicit, not inferred.
 4. Reconcile the normalized gap matrix against the expected-reference manifest and the final implementation roadmap. No duplicate tasks, no silent closures.
 5. Keep `copyAllowed: false`; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations. Application implementation remains blocked pending independent roadmap verification.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 78 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 78 starting HEAD:** `fbf347f69d8702cef44401492c85fc961f13d8f7`. At start, branch comparison showed 1,531 commits ahead of main and 0 behind.
+- **Phase 78 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md` — commit `00e589c43da13f670eec812abeb01d47dbbbe27d`.
+- **Phase 78 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `4d1eed744786872c920c0cee5acee21349354b49`.
+- **Phase 78 module tracker and progress tracker:** updated in this documentation increment; re-fetch exact final SHAs after handoff commit.
+- Phase 77 duplicate dispositions are canonical in the risk register/manifest: GAP-0117 → GAP-0082; GAP-0041 → GAP-0003. Do not create duplicate remediation tasks.
+- **GAP-0119 P2 added:** migration inventory counts nullable FK rows as both orphan and nullable. The existing integration fixture explicitly expects both counts for the same NULL attendance.employee_id row. Correct classification is still pending; no source/test change was made.
+- **Continuity correction:** Phase 77 results existed in risk register/manifest, but earlier handoff/tracker lagged at Phase 76 and the Phase 77 report was not found at its expected path. Phase 78 synchronizes current status; do not claim undocumented Phase 77 evidence was independently reconstructed.
+- **Safety:** `copyAllowed=false`; no tests or runtime, SQL parser, DB/catalog access, migrations, backup/restore, deployment, payment/provider calls, credentials or destructive operations. No application source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 79
+
+1. Complete independent row-by-row expected-reference reconciliation against all 82 operational and 17 Central Prisma model declarations, physical SQL DDL and ordered additive migrations.
+2. For every reference record exact physical FK columns/actions/validation, Prisma relation, identity domain, active route/controller/service/worker writer and reader, same-company/tenant predicate, lifecycle status, owner decision, migration blocker and positive/negative acceptance test.
+3. Reconcile every canonical open P0/P1/P2 finding to current source and acceptance criteria; preserve superseded IDs only as historical cross-references.
+4. Produce the final dependency-ordered implementation roadmap with code areas, acceptance suite, rollback/recovery, release gates and owner decisions; independently verify it.
+5. Do not start application implementation, migration copy, production DB work, deployment, live payments or destructive operations before all audit/roadmap gates and explicit owner approvals are satisfied.
