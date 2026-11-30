@@ -2086,3 +2086,36 @@ This section supersedes older next-action, branch-head, audit-phase or implement
 3. Review remaining migration/reference and central/operational datasource boundaries.
 4. Consolidate the final implementation roadmap and independently verify dependencies, acceptance tests, source claims and sequencing.
 5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 66 (2026-11-30)
+
+This section supersedes older next-action, branch-head, audit-phase or implementation-status statements above when they conflict.
+
+- **Working branch:** architecture/postgres-tenant-isolation. **Protected branch:** main; do not modify it.
+- **Phase 66 starting HEAD:** dbfc32f73f6f5af3857ccdcf603a350c541b086c (verified identical to branch before this phase).
+- **Phase 66 report:** HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-66.md — commit 87839df72cbf4b515d48c1b86619c80874527c77.
+- **Phase 66 risk register update:** commit a7ea1e1d5717fb54c03021225768c5d1b71106b1.
+- **Phase 66 module tracker update:** commit 12eed92f7dcb1edfaadfc9fb74fd5edc039ceef4.
+- **Phase 66 progress update:** commit 2651c10ca82464e2bf288ad7960c41e4832626ea.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 66 results
+- Enumerated the exact working-branch repository tree: 526 blobs, recursive tree not truncated.
+- Revalidated operational audit writer inventory: Employees, Employee Update Requests, Attendance, Leave, root Automation/KYC and nested KYC. Audit Logs and Dashboard paths are readers; legacy generic audit helper remains dormant in inspected caller context.
+- GAP-0108 P1 and GAP-0112 P2 remain open.
+- Central billing_events remains one writer (billingLogger) and two observed invalid-signature Razorpay call sites; GAP-0110 P2 remains open. Successful billing lifecycle taxonomy remains an owner decision.
+- payment_webhook_events has one active writer path in payment.controller.handleWebhook. Inbox operations use withPlatformAdminRLS; settlement uses tenant-scoped transactions and conditional state transitions. No new functional defect assigned.
+- Selected Central raw SQL writes in platform.service, plans.service and admin.routes use withPlatformAdminRLS; tenant registration seed writes use a separate tenant DB transaction.
+- End-to-end webhook inbox/idempotency/concurrency/RLS tests were not found; include them in implementation acceptance tests. No tests executed.
+- GAP-0113 P1 from Phase 65 remains open. No new numbered gap in Phase 66.
+- No application source/test code changed; no tests/CI/runtime requests, DB/SQL/DDL/migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. main untouched.
+
+### Next safe work
+1. Finish the tenant/company authorization route matrix against every mounted route and relevant data mutation.
+2. Complete the expected-reference ledger and reconcile scalar IDs, operational-company references and Central tenant references.
+3. Reconcile the remaining migration/schema/runtime datasource boundaries and unresolved owner decisions.
+4. Consolidate the final implementation roadmap and independently verify dependencies, acceptance tests, source claims and sequencing.
+5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
