@@ -430,3 +430,6 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0086 (P2, Reports/Payroll): Open — conditional relational-integrity exposure.** Payroll report resolves a company-owned run but fetches payslips by payroll_run_id alone and includes employee data without an employee-company predicate. The schema lacks a composite same-company FK between run and employee on payslips. Add defensive relation filter and verify payroll-generation integrity.
 - Performance primary ownership paths reviewed in this partial pass are company-bound at the cycle/employee level; this is not module sign-off. HRMS-D-004 remains In Progress.
 - Evidence: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-2.md.
+
+
+- **GAP-0087 (P2, Settings/Authorization): Open.** settings.routes.js applies auth globally but GET /departments, GET /designations and GET /branches omit checkPermission('settings','view'), unlike other Settings GET routes. Their services remain company-scoped; this is a permission-policy inconsistency, not a confirmed cross-company data leak. Add view guards and route tests. Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md.
