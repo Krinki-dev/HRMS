@@ -90,3 +90,13 @@ Other open gaps remain in the master risk register and must be included in the i
 - Created the expected-reference manifest as a draft. No live catalog, migration or copy was executed.
 - No tests, Prisma validation, SQL parsing, DB connections, backup/restore, deployment, payment/provider calls, credentials or destructive operations. `main` untouched.
 - Next: independently reconcile all open gap IDs with their original evidence and the draft manifest; identify stale/duplicate/incorrectly classified entries; then finalize the implementation roadmap and acceptance suite. Keep `copyAllowed: false` and application implementation blocked.
+
+
+---
+
+## Erratum — Phase 77 duplicate and cross-reference review (2026-11-30)
+
+- The Phase 72 Employee nested-resource finding recorded as GAP-0117 duplicates canonical GAP-0082 and is now Superseded. The Phase 72 report remains supplemental evidence only.
+- GAP-0041 is a duplicate of canonical GAP-0003 and is now Superseded.
+- Manifest cross-references now identify GAP-0081 for Payroll salary_structure_id, GAP-0086 for Reports/Compliance payslip reads, GAP-0104 for Recruitment requisition writer validation, GAP-0093 for communication/survey wiring and GAP-0085 for the dormant announcement-read helper.
+- No canonical open finding was closed.
