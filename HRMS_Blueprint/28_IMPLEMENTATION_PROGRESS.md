@@ -1395,3 +1395,10 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 
 - Revalidated GAP-0105 P2 (training create accepts trainer employee/target department IDs without same-company validation), GAP-0084 P2 (asset create accepts branchId without branch ownership validation), GAP-0083 P1 (expense approval updates client item IDs without claim membership predicate and without transaction), and GAP-0086 P2 (report payslip child reads omit employee company predicate).
 - Findings appended to Phase 82 report, expected-reference manifest and provisional matrix. No new gap ID assigned; no canonical gap closed. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+### Phase 82 addendum — nested Employee and Performance
+
+- Revalidated GAP-0082 P1: mounted address, education, family/nominee and previous-employment routes pass URL employee IDs into child services without a parent employee company guard; child services query by employee_id only.
+- Reviewed Performance goal/appraisal paths: company employee/cycle guards are present in reviewed writers and team readers; no new gap assigned in this limited pass.
+- Updated Phase 82 report, manifest and matrix. No tests/runtime/DB/SQL/migration/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
