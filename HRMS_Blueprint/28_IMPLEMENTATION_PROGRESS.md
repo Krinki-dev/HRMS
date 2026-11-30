@@ -1182,3 +1182,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Revalidated GAP-0108, GAP-0112 and GAP-0113; no new numbered gap assigned. Full end-to-end webhook inbox/idempotency/concurrency/RLS tests are absent from the inspected test tree and must be included in the implementation acceptance suite.
 - No application source/test code changed. No tests/CI, runtime requests, DB/SQL/DDL/migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. main untouched.
 - Route/company authorization matrix, expected-reference ledger, complete source audit and independently verified implementation roadmap remain In Progress. Application implementation remains blocked.
+
+## 2026-11-30 — Cycle 01 Phase 67 source-audit checkpoint
+
+- Added cycles/CYCLE-01-SOURCE-AUDIT-PHASE-67.md; updated master risk register and module tracker.
+- Verified Phase 66 HEAD was unchanged at Phase 67 start. Enumerated 614-blob working-branch tree (not truncated), server mount order and all 27 module route files.
+- Recorded module-by-module auth/permission patterns and sampled service ownership checks. Leave/Performance self-service derives employee IDs from authenticated identity and applies company-owned employee/cycle checks; Settings mutations use setup/admin/action guards and company-scoped services.
+- Revalidated GAP-0095, GAP-0099, GAP-0100, GAP-0108, GAP-0109, GAP-0111 and GAP-0113. No existing issue closed and no new numbered gap assigned.
+- GST routes are mounted without route auth; public API intent needs owner confirmation. Request-body tenantId can be written to optional GST audit attribution; never trust that field as verified tenant identity.
+- No app source/tests changed; no tests/CI/runtime requests, DB/SQL/DDL/migrations, backups, deployments, provider calls, payments, credentials or destructive operations. main untouched.
+- Service-level actor/target review, expected-reference ledger, migration/datasource reconciliation and independent implementation-roadmap verification remain In Progress. Application implementation remains blocked.
