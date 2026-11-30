@@ -985,3 +985,14 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated as Open/source-confirmed: GAP-0088 (Automation task result confidentiality/authorization), GAP-0089 (unscoped cancel), GAP-0090 (KYC contact-verification oracle), GAP-0091 (KYC employee link company validation), GAP-0095 (tenant role-name platform privilege path), GAP-0100 (subscription admin caller-selected tenant context), GAP-0108 (audit list/count company scope), GAP-0111 (OTT principal/target/token binding), GAP-0113 (KYC worker datasource propagation).
 - Added **GAP-0120 P1**: Central KYC RLS policy differs between fresh bootstrap and upgrade chain. Tenant KYC helper uses withTenantRLS; tenant-isolation migration creates a tenant policy; fresh bootstrap is platform-admin-only; final RLS migration fails to drop the differently named tenant policy. Owner decision and disposable PostgreSQL catalog/CRUD parity tests are required.
 - No canonical gap closed. No tests, runtime HTTP, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payment/provider, credential or destructive operation. No app source/test/schema/SQL changes; `main` untouched. `copyAllowed=false`.
+
+
+### Phase 81 additional current-source revalidation
+
+- Revalidated **GAP-0096 P1** employee CSV export uses `employees.view` instead of `employees.export`; personal data export is company-scoped but permission scope is too broad.
+- Revalidated **GAP-0097 P2** CSV escaping only quotes/doubles quotes and does not neutralize spreadsheet formula prefixes.
+- Revalidated **GAP-0098 P2** WebSocket ticket store is a process-local Map; multi-replica ticket availability is not guaranteed.
+- Revalidated **GAP-0099 P2** public branch-link request accepts caller-supplied targetTenantId and relies on GSTIN PAN match without proving requester authority.
+- Revalidated **GAP-0101 P2** initial paid activation uses Date.setMonth despite existing clamped calendar-month helper for renewals.
+- Revalidated **GAP-0110 P2** invalid-signature billing logger call sites omit tenantId, causing NULL/global attribution.
+- All remain Open; no additional gap ID assigned. See Phase 81 report and expected-reference manifest. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; `main` untouched; `copyAllowed=false`.
