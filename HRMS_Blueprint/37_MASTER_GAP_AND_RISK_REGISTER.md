@@ -727,3 +727,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Route-level middleware is not treated as proof of row ownership. Leave and Performance self-service samples derive employee identity from the token and validate company-owned employee/cycle; settings master-data mutations use setup/admin/action guards and company-scoped service methods.
 - GST module routes have no route-level auth. This may be an intentional public lookup API, so no new gap ID assigned pending owner confirmation. However, GST persistence accepts request-body tenantId for optional gst_lookup_log attribution when ENABLE_GST_AUDIT_LOG=true. This attribution is caller-controlled on unauthenticated routes; derive from verified identity or keep null for anonymous requests. Public API contract and resource limits require explicit review.
 - Phase 67 is a static route inventory and sampled service trace only; no runtime two-company tests or CI/tests executed.
+
+## Phase 68 — expected-reference ledger initial classification (2026-11-30)
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-68.md. Parsed 83 operational Prisma models and 17 Central Prisma models; compared relevant Central SQL baseline and additive migrations.
+- GAP-0102 P2 remains Open. The operational schema has numerous scalar logical references without Prisma relation declarations (including employee_shifts.employee_id, leave_encashments references, payroll_bonuses references, fnf_settlements references, training employee/trainer/department references, asset branch/employee references, expense_claims references, audit/polymorphic IDs and opaque audience/interviewer ID lists). These require source-writer/reader and DDL reconciliation; schema-only/dormant references are not automatically defects.
+- Single-column FKs do not enforce same-company equality. Existing GAP-0046, GAP-0084, GAP-0105 and other owner-scoped risks remain open.
+- Confirmed identity naming trap: Central central_user_index.company_id and Central backup_config.company_id / tenant_db_config.company_id reference tenants.id, not operational companies.id. GAP-0103 and backup risks remain open.
+- Central KYC global unique in baseline central_schema.sql is removed by 20261125_central_kyc_tenant_isolation.sql and replaced with (tenant_id, aadhaar_hash), matching central.prisma. The baseline alone is not the final schema.
+- Central payment_orders tenant_id and invoice_id have SQL FKs but no Prisma relation declarations; do not mistake this for absent database FKs. Service must still enforce invoice/order tenant equality.
+- No new gap ID assigned; no risk closed. No tests or runtime DB checks executed.
