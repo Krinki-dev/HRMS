@@ -1680,3 +1680,6 @@ Owner decisions remain binding: one workspace may contain multiple legal compani
 
 No production DB, cloud drive, SQL, DDL, migration, deployment, payment, credential change, destructive action or customer-data mutation. Keep main untouched. Do not claim analysis complete or production-ready. Report exact branch, commit, files, CI and remaining blockers.
 ```
+
+
+- **GAP-0078 (P1, Open):** `railway.json` runs `backend/scripts/apply_canonical_schema_migration.js` before `node server.js`. The script reads the legacy Central GST/backup-config compatibility SQL, can select `CENTRAL_DIRECT_URL`, executes statements as separate Prisma calls without guaranteed single-connection transaction semantics, and catches failures without failing startup. This is not the D-005 tenant PostgreSQL baseline. No deployment or SQL was executed; runtime impact is unknown. Remove schema mutation from ordinary startup and create an explicit, approved, transactionally safe migration stage with failure gating before deployment.
