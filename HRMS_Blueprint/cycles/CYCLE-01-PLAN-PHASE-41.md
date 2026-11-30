@@ -131,3 +131,11 @@ Do not ask for these before the relevant work is ready. Continue all safe work i
 - Running legacy MSSQL migrations against PostgreSQL.
 - Treating a source audit or CI pass as production readiness.
 - Disabling fail-closed backup/deletion/storage guards before replacement controls pass.
+
+
+### WP-3A — Trial entitlement conformance (add to HRMS-41-016 sequencing)
+
+| Task | Priority | Dependencies | Acceptance criteria |
+|---|---|---|---|
+| HRMS-41-033 | P1 | HRMS-41-004, HRMS-41-005 | Implement a server-owned all-feature Trial entitlement set for all launch-supported HRMS modules; Trial must not depend on selected plan add-ons. Add tests for all module gates, 90-day expiry, Free conversion and shared-public storage retention. Keep fair-use infrastructure controls separate. |
+
