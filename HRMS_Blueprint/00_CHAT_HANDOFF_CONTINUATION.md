@@ -1966,3 +1966,12 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Selected compliance filing/TDS paths were company/identity anchored. Announcement-read helper/controller appears unmounted. Auth OTT tenant-binding trace remains next follow-up.
 - Next: complete OTT tenant binding; search remaining survey/sync-conflict/comp-off/training certificate/backup provider candidates; finish platform-admin authorization and audit-writer inventories; reconcile frontend/API route mapping.
 - Report commit `1749cbd125825f34cd24c80a1cbd5d7cb887c4ae`; re-fetch latest branch head before continuing. No tests executed; no app code/DB changes; `main` untouched.
+
+
+## Latest continuation update — Phase 59 (2026-11-30)
+
+- Latest report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-59.md`.
+- Added **GAP-0111 P1**: OTT create accepts a caller-supplied user ID without comparing it to the authenticated principal; exchange ignores stored subdomain, queries the target DB by user ID alone, and can mint a fresh session without validating explicit approved company membership. The handler also has a client-supplied token fallback. Live exploitability not runtime-tested.
+- Remediation must bind OTT to authenticated user + immutable Central tenant + selected operational company, revalidate approved membership at exchange, never return client-supplied token, and guarantee atomic one-time consumption across replicas.
+- No OTT-specific backend test file found in inspected test tree. No tests executed; no app code/DB changes; `main` untouched.
+- Next: search remaining schema candidates (survey, sync-conflict, comp-off, training certificates, backup provider), continue platform-admin auth review and audit-writer inventory. Re-fetch branch head before continuing.
