@@ -318,3 +318,14 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - GAP-0106 P1 added for non-atomic payroll processing (payslip deletion/recreation, run update and encashment status writes); GAP-0107 P2 added for consumed encashments not linked to generated payslips (legacy-row conditional).
 - Regularization and overtime ownership checks are positive controls. `compoff_records` and employee exit/FnF helper are dormant/unwired in searched paths. GAP-0094 employee-shift and GAP-0081 salary-structure ownership remain open.
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-51.md`. No tests executed; no module sign-off granted.
+
+
+## Phase 52 — Employee references, expenses, compliance, audit and communications (partial)
+
+- Traced employee create/update routes through controller/service; direct organizational parent IDs remain unvalidated by company and revalidate GAP-0046. Bulk import uses separate company-filtered parent maps.
+- Traced mounted expense claim routes and service. Claim create/delete/approval have employee/company protections; detail exposes same-company claims to all `expenses.view` holders, pending intended HR-role policy confirmation. Payslip linkage remains Unknown / Not Verified.
+- Traced mounted compliance filing paths; filing operations scope by company. `compliance_files.filing_id` is a schema scalar with no mounted file CRUD path found in this pass.
+- Traced audit list/export/detail: root list/count omit company scope while export and detail filter it; GAP-0108 P1 added.
+- Notification announcement-read helper exists but its controller is not mounted by the standard server route. Survey module/routes not found in the inspected standard route list. Treat as dormant/unwired; no module sign-off.
+- Reviewed backup helper and migration inventory. Backup scheduler remains dormant/unmounted and mismatched; migration inventory is declared-FK based and does not certify scalar logical references; GAP-0102 revalidated, `copyAllowed: false` remains.
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-52.md`. No tests executed; no application source changed; no runtime or DB operations. These are partial source traces, not full module certification.
