@@ -294,3 +294,5 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Cycle 01 — Phase 37
 - Attendance legacy shift/holiday endpoint caller inventory: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
 - GAP-0071 remains Open; current first-party screens use canonical Settings routes, but legacy helpers/routes require a complete consumer and compatibility review before removal.
+
+- Attendance/Settings authorization contract audit: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md` (GAP-0073, P1, Open / In Analysis).
