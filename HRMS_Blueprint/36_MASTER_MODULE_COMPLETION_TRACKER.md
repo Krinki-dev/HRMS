@@ -524,3 +524,13 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Revalidated GAP-0102 requisition organization references; GAP-0114 Recruitment interview/offer controller argument mismatch; GAP-0024 interviewer assignment/feedback ownership; GAP-0105 Training trainer/department references; GAP-0084 Asset branch reference; GAP-0027 Asset return allocation employee ownership; GAP-0094 Attendance shift company scope; GAP-0112 Attendance audit writer mismatch.
 - Positive controls: Recruitment postJob/candidate creation; Training nomination/attendance/feedback; Asset allocate; Attendance regularization SQL company join.
 - No new gap ID assigned and no existing risk closed. No tests/runtime/DB/SQL/migration operations; no app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 75 — onboarding drafts and actor references (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-75.md`.
+- Added **GAP-0118 P2**: onboarding draft save-step accepts employeeId from request body and writes it to a company-owned draft without checking that the employee belongs to the same company. Prisma FK is single-column only.
+- Revalidated GAP-0046/GAP-0102: TDS self-service employeeId comes from JWT and depends on users.employee_id/company_id integrity; service itself does not re-check employee company.
+- Positive controls: employee update-request validates employee id + company_id on submit and approval; event-notifier recipients are company-filtered and WebSocket delivery checks tenant/company identity.
+- Legacy in-app feed, compliance-file and survey references remain unmounted/dormant until active caller evidence exists.
+- No existing gap closed. No tests/runtime/DB/SQL/migration operations; no app source/test/schema/SQL changes; `main` untouched.
