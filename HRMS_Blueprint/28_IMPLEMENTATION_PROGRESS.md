@@ -1402,3 +1402,13 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Revalidated GAP-0082 P1: mounted address, education, family/nominee and previous-employment routes pass URL employee IDs into child services without a parent employee company guard; child services query by employee_id only.
 - Reviewed Performance goal/appraisal paths: company employee/cycle guards are present in reviewed writers and team readers; no new gap assigned in this limited pass.
 - Updated Phase 82 report, manifest and matrix. No tests/runtime/DB/SQL/migration/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+## 2026-11-30 — Cycle 01 Phase 83 Compliance and Automation review
+
+- Revalidated GAP-0086 P2 across Compliance dashboard, PF, ESI, PT, TDS and LWF summaries: company-scoped payroll run is followed by payslip aggregate/child queries using payroll_run_id only. Form 16 is a positive control using employee.company_id.
+- Expanded GAP-0088 P1 to both mounted root Automation and nested Management routers: task list/detail and captcha/OTP/confirm inputs are authenticated but not HR/creator-authorized; sensitive result/log/captcha fields are exposed.
+- Expanded GAP-0089 P1: root and nested Management cancellation handlers both update by task ID only.
+- Revalidated GAP-0090 P1 and GAP-0113 P1 in mounted KYC routes/worker path.
+- Classified compliance_files as schema-only/dormant; PT slabs and LWF rules are global statutory reference data. TDS declaration identity relies on GAP-0046 user↔employee/company integrity.
+- No new gap ID and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation; no application source/test/schema/SQL changed; `main` untouched; `copyAllowed=false`.
