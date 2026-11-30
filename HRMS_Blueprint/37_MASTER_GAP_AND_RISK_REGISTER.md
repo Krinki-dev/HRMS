@@ -564,10 +564,10 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Automation index mounts root automation and KYC routers; their KYC audit helper writes company and user IDs. Standard notification event notifier calls service `create` with company context and stakeholder IDs from company-filtered user queries. The controller's mark-read methods remain unmounted by standard HTTP routes.
 - Payroll integration test and WebSocket scope test inspected but not executed. Payroll integration test does not cover expense reimbursement linkage. No database or runtime operation performed; `main` untouched.
 
-## GAP-0109 — KYC employee link lacks operational company ownership validation
+## GAP-0109 — Superseded duplicate of GAP-0091 (KYC employee link ownership)
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed
+- **Status:** Superseded — duplicate of canonical GAP-0091; no separate remediation item
 - **Module / stream:** Automation / KYC; Central-to-operational identity boundary
 - **Evidence:** `backend/modules/automation/kyc/kyc.routes.js`, `backend/modules/automation/automation.routes.js`, `backend/shared/utils/centralDb.js::linkKycToEmployee`, `backend/modules/automation/index.js`, `backend/server.js`, and `backend/prisma/central.prisma::central_kyc_records`. Detailed trace: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-54.md`.
 - **Finding:** Both registered KYC link handlers accept a request-supplied `employeeId`, verify the KYC record under the authenticated Central tenant, and persist the employee UUID. Neither verifies that the employee exists in the operational database under `company_id = req.user.companyId`. The Central record stores `employee_id` without an operational `company_id`; there is no cross-database FK. Tenant scoping alone does not establish same-company ownership in a workspace with multiple legal companies.
@@ -996,3 +996,16 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0101 P2** initial paid activation uses Date.setMonth despite existing clamped calendar-month helper for renewals.
 - Revalidated **GAP-0110 P2** invalid-signature billing logger call sites omit tenantId, causing NULL/global attribution.
 - All remain Open; no additional gap ID assigned. See Phase 81 report and expected-reference manifest. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; `main` untouched; `copyAllowed=false`.
+
+
+## Cycle 01 Phase 81 — Central RLS, KYC and identity-route consistency review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-81.md`.
+- **GAP-0109 superseded as duplicate of canonical GAP-0091.** Phase 42 already documented both effective KYC link handlers accepting employeeId without validating employee.company_id. Phase 54 re-discovered the same issue.
+- **GAP-0090 impact correction:** both effective verify-contact handlers lack an HR role gate, but the current `findKycById` SELECT does not return the hash fields used by the handler (`rec.m`, `rec.e`, `mobile_hash`, `email_hash`). The current code therefore does not substantiate the recorded mobile/email match oracle; it returns false for supplied checks (while still distinguishing an existing KYC UUID from a missing one). Keep the authorization/route-contract defect open and review severity; do not claim a confirmed contact-match oracle.
+- **GAP-0047 expanded:** `central_kyc_records` has a platform-admin-only RLS policy, but active KYC helpers `findKycByHash`, `findKycById`, create/upsert and link use `withTenantRLS`, which sets only `app.current_tenant`. With a non-owner/non-BYPASS application role, tenant KYC queries are denied; with an owner/BYPASS role, RLS is bypassed. Align policy and helper context and verify using the actual restricted app role.
+- **GAP-0048 source correction:** `central_schema.sql` and `20261128_central_rls_policy_completion.sql` now both contain RLS enablement/policies for all 17 Central models; `central-rls-policy-parity.test.js` checks source-text parity. The test is static and does not prove a clean install, upgrade catalog or deployed role. Reclassify as Fixed at source — Awaiting clean-install/upgrade and live catalog verification; do not mark fully closed.
+- GAP-0101 remains Open: initial paid activation still uses `expiry.setMonth(expiry.getMonth() + billingMonths)`; the new `addCalendarMonthsClamped` helper and tests cover renewal periods only, not initial paid activation.
+- GAP-0088/0089, GAP-0095/0096/0097/0098/0099/0100/0101, GAP-0108, GAP-0110/0111/0113 and GAP-0061 were re-fetched. No canonical open finding was closed.
+- KYC record detail and duplicate-check endpoints return tenant-level KYC data to HR-role users; company-level authorization intent for multiple operational companies within one Central tenant remains an owner decision under GAP-0088/GAP-0091, not a new numbered finding.
+- No tests/runtime/DB/SQL/migration/deployment/payment operations. No app source/test/schema/SQL changes; `main` untouched.
