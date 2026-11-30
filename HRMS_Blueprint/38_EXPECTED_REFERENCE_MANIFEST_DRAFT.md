@@ -238,3 +238,28 @@ This draft is **not migration-ready**. Before any implementation/copy:
 
 - A NULL child FK is counted as both orphan and nullable in the current implementation/test fixture. Orphan should represent a non-NULL reference whose parent/root cannot be resolved; nullable references remain a separate category with an explicit blocker policy.
 - GAP-0119 is an inventory diagnostic precision issue. Inventory remains fail-closed and `copyAllowed: false`; no copy capability is enabled.
+
+
+---
+
+## Phase 79 — Central reference reconciliation tranche (2026-11-30)
+
+This tranche is static evidence only; it does not convert this draft into a copy allowlist.
+
+| Reference | Physical DDL | Prisma | Required treatment / acceptance |
+|---|---|---|---|
+| `central_user_index.company_id` | FK to Central `tenants.id`, CASCADE | Relation to tenants | Despite the column name, this is a Central tenant UUID; login lookup must map it separately to operational company identity. |
+| `backup_config.company_id`, `tenant_db_config.company_id` | FKs to Central `tenants.id`, CASCADE | Scalar only | Central tenant UUID; keep distinct from operational `companies.id`; verify RLS and helper callers. |
+| `tenant_modules.tenant_id`, `tenant_branch_links.tenant_id`, `tenant_pricing_configs.tenant_id`, `invoices.tenant_id` | FKs to Central `tenants.id`, CASCADE | Relations to tenants | Tenant-owned Central rows; require positive and cross-tenant negative tests. |
+| `payment_orders.tenant_id`, `invoice_id` | FKs to tenants and invoices, both RESTRICT | Scalar only | SQL proves existence, not invoice/order tenant equality; verify writer derives tenant from trusted order context and add cross-tenant invoice/order negative test. |
+| `payment_webhook_events` | No tenant FK; unique gateway/event ID | No tenant relation | Global provider inbox; tenant binding must come from a matched server-created order and verified settlement. |
+| `billing_events.tenant_id` | Nullable FK to tenants, SET NULL | Optional relation | NULL/global rows remain platform-only under RLS; test tenant vs platform-admin visibility. |
+| `company_documents.tenant_id` | FK to tenants, CASCADE | Relation | Central metadata only; object storage authorization is a separate boundary. |
+| `company_document_reviews.document_id`, `tenant_id` | Separate FKs to documents and tenants, both CASCADE | Two separate relations | No composite FK enforces tenant/document equality. Current writer's locked-document tenant propagation is an application invariant; add negative mismatch test. |
+| `tenant_migration_jobs.tenant_id` | FK to tenants, CASCADE | Relation | Platform-admin-only RLS and immutable audit behavior require PostgreSQL verification after GAP-0115 correction. |
+| `central_kyc_records.tenant_id` | Nullable column added by KYC isolation migration; no FK | Scalar only | Preserve legacy NULL; never infer ownership from Aadhaar hash/task ID. |
+| `central_kyc_records.employee_id` | No FK by design | Scalar only | Cross-database operational employee UUID; link/unlink must validate tenant + operational company + employee binding. |
+
+**Install/upgrade order recorded for roadmap:** Central bootstrap; existing-install platform upgrade (requires tenants + invoices); KYC tenant isolation; migration-job table; provisioning lease metadata; Central RLS completion last, after verified backup, role ownership/BYPASSRLS review and legacy direct-DB-config path review. The fresh bootstrap and existing-install additive chain are not interchangeable and need one checksummed migration manifest.
+
+**Operational blocker:** 82 operational Prisma models still cannot be fully reconciled to a canonical PostgreSQL DDL baseline because the checked-in legacy operational migration history is MSSQL. GAP-0003 P0 remains a hard gate. Phase 79 is still in progress; unresolved references remain copy blockers. `copyAllowed=false`.
