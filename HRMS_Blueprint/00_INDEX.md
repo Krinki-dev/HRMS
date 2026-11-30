@@ -405,3 +405,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Added GAP-0106 P1 for non-atomic payroll processing writes and GAP-0107 P2 for missing payslip linkage on consumed leave encashments (conditional on legacy/pre-existing rows).
 - Regularization, overtime-to-comp-off and bonus writer company checks were positively reviewed. Comp-off records and FnF helper remain dormant/unwired in searched executable paths; GAP-0094 and GAP-0081 remain open.
 - No tests or runtime operations performed; full audit remains In Progress.
+
+
+## Phase 52 — Remaining scalar references and mounted authorization paths
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-52.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-52.md).
+- Added GAP-0108 P1 for missing company predicate in the mounted audit-log list/count route. GAP-0046 employee organization-reference validation and GAP-0102 migration scalar-reference coverage were revalidated.
+- Expense detail visibility awaits role-policy confirmation; compliance file rows, announcement-read helpers and surveys were not found in active mounted CRUD paths in this pass. Backup scheduler remains a dormant, identity-mapping/schedule concern.
+- No application source or tests changed; no tests/runtime/database operations performed. Full audit remains In Progress.
