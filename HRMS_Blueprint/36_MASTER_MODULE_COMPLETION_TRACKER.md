@@ -633,3 +633,9 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 
 - Revalidated GAP-0105, GAP-0084, GAP-0083 and GAP-0086 against current mounted services and Prisma declarations; all remain Open. Exact acceptance criteria are in Phase 82 report/manifest.
 - No new gap ID assigned; no tests/runtime/DB/SQL/migration/deployment operation. `copyAllowed=false`.
+
+
+### Phase 82 addendum — nested Employee and Performance
+
+- Revalidated GAP-0082 P1 against mounted nested Employee routes, controllers and child services; remains Open. Reviewed Performance writers/readers show company employee/cycle guards in sampled paths; no new gap assigned.
+- No tests/runtime/DB/SQL/migration operation. `copyAllowed=false`.
