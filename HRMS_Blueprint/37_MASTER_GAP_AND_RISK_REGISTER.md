@@ -518,3 +518,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Revalidated GAP-0095 P1 platform role-name bypass and GAP-0100 P1 subscription target-tenant authorization. Both remain open.
 - Selected admin raw SQL builders use fixed SQL fragments/column allowlists and bound values; no injection identified in the inspected subset. Repository-wide SQL review remains incomplete.
 - No tests executed; no app code, DB, SQL/DDL, migration, deployment, payment, credential or customer-data changes. `main` untouched; full audit In Progress.
+
+
+## Cycle 01 Phase 50 — Operational scalar-reference audit: Recruitment and Training (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-50.md`.
+- **GAP-0104 (P1, Recruitment organization references): Open.** Mounted requisition create/update paths write caller-supplied department/designation/branch IDs without same-company validation. Candidate conversion copies requisition department/designation IDs into a new employee under the current company. Validate all parent IDs at write and conversion; add two-company tests.
+- **GAP-0105 (P2, Training references): Open.** Mounted training creation writes `trainer_employee_id` and `target_dept_id` without validating same-company employee/department ownership. Add active/non-deleted company-scoped validation and negative tests.
+- Schema-led scan found 29 candidate models with scalar ID-like fields lacking local Prisma relation declarations. This is a discovery list only; 27 candidates were not certified in this batch and no inferred relationship was added to the migration inventory.
+- Existing training nomination company checks and requisition parent-row company checks are positive controls; they do not validate the scalar references above.
+- No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched; full audit In Progress.
