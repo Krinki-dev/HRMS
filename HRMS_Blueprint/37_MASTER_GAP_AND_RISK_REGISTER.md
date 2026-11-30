@@ -873,3 +873,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** When employeeId is present, resolve the employee with `id + company_id + deleted_at IS NULL` before updating the draft. Reject foreign/missing employees. Perform the check and draft update in one transaction where practical; never trust a body-supplied company ID.
 - **Acceptance tests:** two-company same-schema fixture; same-company employee link succeeds; foreign employee UUID is rejected and existing draft.employee_id remains unchanged; invalid UUID handled safely; migration inventory for company A never includes a draft referencing company B; exercise every onboarding step and completion.
 - **Related risks remain separate:** GAP-0046 P1 same-company relational integrity and GAP-0102 P2 expected-reference/migration inventory remain Open.
+
+
+## Cycle 01 Phase 76 — expected-reference manifest and inventory boundary (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-76.md`; draft manifest `38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md`.
+- Created a consolidated expected-reference manifest draft from the Phase 68 ledger and Phases 72–75 active writer/reader deltas. It is not a migration-ready allowlist.
+- Corrected Phase 68 operational model count: current operational Prisma schema has 82 model declarations, not 83; the earlier count included the scalar field named `model` inside `assets`. Central schema has 17 model declarations. Erratum appended to Phase 68 report.
+- Revalidated inventory boundary: read-only, `inventoryOnly=true`, `copyAllowed=false`; direct company roots and validated FK-dependent paths are classified, but scalar/no-FK, JSON, polymorphic and cross-database references remain outside the FK graph.
+- Inventory does not consume the manifest and does not prove same-company equality for single-column FKs. PostgreSQL integration test is conditional on `TENANT_MIGRATION_TEST_DATABASE_URL`; no tests or CI run performed.
+- GAP-0102 remains open; GAP-0115–GAP-0118 remain open. No new gap ID assigned and no existing risk closed.
+- No tests/runtime/DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes. `main` untouched.
