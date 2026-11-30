@@ -395,3 +395,14 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 
 - Platform Admin, Plans and Document Review route guards audited. GAP-0095 spans three duplicated role-name bypasses; GAP-0100 remains for subscription target-tenant authorization.
 - Central admin flag is populated by server-side Central lookup, but duplicated guards still accept JWT role strings. Remediation and route-level tests remain pending.
+
+
+## Cycle 01 Phase 62 — audit-writer and Central attribution follow-up (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-62.md`.
+- Operational audit-writer inventory expanded across Employees, Employee Update Requests, Attendance, Leave, Automation/KYC, legacy generic audit helper and audit-log readers.
+- **GAP-0112 P2 added:** Attendance bulk-mark and Leave manual-accrual writers pass nonexistent `audit_logs.meta`; current Prisma model uses `old_values`/`new_values`. Both audit writes are caught and lost (Attendance silently).
+- Central billing attribution revalidated: GAP-0110 remains because invalid Razorpay signature events omit known tenant ID. Actor ID is not stored in billing_events; actor type/identity policy remains undecided.
+- Central migration job persists requester email only; stable actor UUID policy remains undecided. No implementation decision or schema change made.
+- Platform authorization revalidated: GAP-0095 (three duplicated platform guards), GAP-0100 (subscription target tenant), GAP-0099 (unauthenticated branch-link target), plus GAP-0108, GAP-0109, GAP-0111 and GAP-0046 remain open.
+- No module dimension promoted to complete or runtime/test verified. No tests executed. Full source audit and writer certification remain In Progress.
