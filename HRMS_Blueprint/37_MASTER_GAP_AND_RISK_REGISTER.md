@@ -605,3 +605,16 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0106 P1 / GAP-0107 P2 remain Open:** payroll multi-write process lacks an encompassing transaction; consumed leave encashments are marked paid without generated payslip linkage.
 - FnF service remains dormant/unwired in the inspected standard employee routes; compliance-file CRUD writer/reader was not established. Do not classify dormant candidates as active API defects.
 - Phase 57 assigned no duplicate/new gap ID. Full expected-reference ledger remains incomplete under GAP-0102.
+
+
+## Phase 58 revalidation — 2026-11-30
+
+- **GAP-0026:** Training service now has company-owned training/employee checks on nomination, attendance, feedback and self-service reads; existing tests cover selected negative cases. Retain Fixed — Awaiting CI/E2E until exact-head tests and complete lifecycle verification.
+- **GAP-0027 P1 remains Open pending full verification:** asset allocate/by-employee paths contain company checks and return first resolves company-owned asset; return does not independently verify the active allocation's employee company and schema integrity still needs corruption tests.
+- **GAP-0028 P1 revalidated:** expenses upload route uses unbounded Multer memory storage with no content filter; service does not invoke ClamAV.
+- **GAP-0046 P1 strengthened:** expense claim creation writes caller's `req.user.employeeId` without passing/validating `req.user.companyId` in the service. Company-owned employee reference remains schema-level concern.
+- **GAP-0083 P1 revalidated:** claim approval scopes claim to company but updates caller-supplied expense item IDs without verifying `item.claim_id`; selected writes are not one transaction. Defensive employee-summary reload lacks repeated company predicate.
+- **GAP-0084 P2 revalidated:** asset create writes caller-supplied `branchId` without same-company active-branch lookup.
+- **GAP-0105 P2 revalidated:** training create writes `trainer_employee_id` and `target_dept_id` without same-company active ownership validation.
+- Notification announcement-read controller/helper remains unmounted in inspected server tree; FnF remains dormant. Do not classify dormant code as active endpoint defect.
+- OTT tenant binding remains a follow-up candidate, not a confirmed gap. No new gap ID assigned in Phase 58.
