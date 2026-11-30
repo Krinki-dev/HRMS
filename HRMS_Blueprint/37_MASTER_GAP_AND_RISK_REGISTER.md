@@ -849,3 +849,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0112 P2 revalidated:** Attendance bulkMark still attempts nonexistent audit_logs.meta and swallows the failure.
 - Positive controls: Recruitment postJob/candidate creation validate company-owned parents; Training nomination/attendance/feedback validate employee company; Asset allocate validates asset + employee; Attendance regularization list joins employees with company predicate.
 - No new gap ID assigned; no existing finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 75 — onboarding draft and actor-reference review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-75.md`.
+- **GAP-0118 P2 added:** mounted onboarding draft save-step accepts optional request-body employeeId and writes it to employee_onboarding_draft.employee_id after scoping only the draft company. It does not validate that the employee belongs to the same company. Prisma has only a single-column employee FK; no company equality constraint. Cross-company draft-to-employee association and migration-copy integrity risk; no direct employee disclosure is asserted.
+- **GAP-0046 P1 / GAP-0102 P2 revalidated:** onboarding draft employee_id is an active same-company reference. TDS self-service relies on JWT employeeId and the users.employee_id ↔ users.company_id invariant; TDS service itself does not re-check employee company.
+- Employee update-request submit/approval paths positively validate employee id + company_id and scope audit logs by company; actor user ID comes from authenticated req.user.id.
+- Event-notifier active recipients are company-filtered; WebSocket delivery checks Central tenant + operational company. Legacy in-app feed controller and compliance-file/survey references remain unmounted/dormant pending caller evidence.
+- No existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `main` untouched.
