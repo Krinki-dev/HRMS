@@ -749,3 +749,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** Pass request-scoped db and authenticated operational companyId; scope interviews through candidate.company_id and offers through candidate.company_id; feedback must verify interviewer assignment/approved reviewer authority; use scoped target resolution and safe state transitions.
 - **Acceptance tests:** all six routes execute with correct db; unknown IDs return 404; foreign-company interview/offer cannot be read or changed; only assigned/authorized interviewer can submit feedback; state transitions and multi-row updates are atomic as required; two-company negative tests cover each route.
 - **GAP-0024 P1 remains open:** feedback authorization/assigned-interviewer/company ownership is a separate authorization concern and is not closed by correcting the parameter contract.
+
+
+## Cycle 01 Phase 70 — SQL DDL / Prisma / migration control reconciliation (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-70.md`.
+- Compared 17 Central Prisma models with 17 Central bootstrap table declarations; static field-name reconciliation found no missing fields. The Central RLS completion artifact enables RLS on all 17 models. This does not prove live catalog state, PostgreSQL type/constraint equivalence or deployed-role safety.
+- **GAP-0115 P1 added:** malformed PL/pgSQL dollar delimiter in `backend/db-migrations/20261125_tenant_migration_jobs.sql` line 40 and `backend/prisma/central_schema.sql` line 618. Both define the immutable migration-job trigger function with `AS $` / `$;` instead of a valid matching dollar-quote delimiter. The standalone migration transaction cannot complete; the fresh-install bootstrap fails at the function definition. No SQL was executed.
+- **GAP-0003 P0 revalidated:** operational Prisma targets PostgreSQL, but the checked-in migration lock remains `provider = "mssql"` and its initial SQL uses SQL Server syntax. No canonical PostgreSQL tenant baseline/upgrade chain exists. The package `migrate` script still invokes `prisma migrate dev`; do not use it until the migration history and guarded workflow are replaced.
+- Central KYC uniqueness remains baseline-plus-migration dependent: `central_schema.sql` global Aadhaar uniqueness is replaced by tenant-scoped uniqueness in `20261125_central_kyc_tenant_isolation.sql`, matching current `central.prisma`.
+- Central upgrade, KYC isolation, employee link, migration-job table, provisioning lease and RLS completion remain separate migration artifacts with dependencies; a single authoritative versioned migration manifest/drift gate is still required.
+- No existing finding closed. No tests, Prisma validation, SQL execution, DB catalog inspection or runtime verification. No application/schema/SQL/migration changes; `main` untouched.
