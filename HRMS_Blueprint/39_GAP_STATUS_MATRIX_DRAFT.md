@@ -167,3 +167,21 @@ Before this matrix is considered authoritative:
 
 
 | GAP-0120 | P1 | Open — Central KYC RLS fresh-install/upgrade policy mismatch | — | `central_schema.sql`; `20261125_central_kyc_tenant_isolation.sql`; `20261128_central_rls_policy_completion.sql`; `centralDb.js`; Phase 81 | Owner must decide tenant-HR vs platform-only KYC access; align bootstrap/upgrade policy semantics and add disposable-PostgreSQL pg_policies + tenant A/B + legacy NULL + helper CRUD tests. |
+
+
+## Phase 81 — current-source P1 revalidation delta (2026-11-30)
+
+| Canonical gap | Priority | Phase 81 source disposition | Exact current evidence / acceptance gate |
+|---|---:|---|---|
+| GAP-0088 | P1 | Open — source-confirmed | Mounted automation task list/detail return resultData and logs without HR/creator authorization; minimize payload and authorize role/creator. |
+| GAP-0089 | P1 | Open — source-confirmed | Mounted cancel update filters only by task ID; require company + actor + allowed active status in one conditional update. |
+| GAP-0090 | P1 | Open — source-confirmed | Both root and nested KYC verify-contact handlers lack HR/permission gate; test ordinary employee denial and authorized HR access. |
+| GAP-0091 | P1 | Open — source-confirmed | Both KYC link handlers write employee UUID without operational company/active-state validation; test foreign/missing/deleted IDs. |
+| GAP-0095 | P1 | Open — source-confirmed | Platform admin guard accepts role claim; tenant role create/assignment can manufacture that role name. Central is_platform_admin must be sole authority. |
+| GAP-0100 | P1 | Open — source-confirmed | Subscription admin route accepts tenant Admin and path tenantId controls RLS context; bind to authenticated tenant or require Central platform admin. |
+| GAP-0108 | P1 | Open — source-confirmed | Audit list/count omit company_id; export includes it. Add unconditional company predicate and two-company tests. |
+| GAP-0111 | P1 | Open — source-confirmed | OTT create trusts caller-supplied identity/target/token; exchange is unauthenticated with process-local store and unverified token fallback. |
+| GAP-0113 | P1 | Open — source-confirmed | KYC worker uses undocumented Prisma datasource getter/environment fallbacks; propagate resolver-bound datasource and company-bound task context. |
+| GAP-0120 | P1 | New — Open | Central KYC fresh bootstrap and upgrade policy semantics differ; owner decision + disposable PostgreSQL pg_policies and tenant CRUD parity required. |
+
+This is a current-source checkpoint, not a complete P1 inventory or an authoritative closure matrix. No live exploit or runtime test was executed. `copyAllowed=false`.
