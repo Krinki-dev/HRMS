@@ -482,3 +482,14 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Central KYC unique constraint remains dependent on the tenant-isolation migration; fresh install must not treat the baseline SQL alone as final.
 - Central RLS policy completion covers all 17 Central models but must remain gated on legacy direct-DB-config route remediation and deployed-role ownership/BYPASSRLS verification.
 - No existing gap closed. No tests, Prisma validation, SQL execution, database catalog inspection or runtime checks; no application/schema/SQL/migration changes. `main` untouched.
+
+
+## Cycle 01 Phase 71 — datasource lifecycle and client pooling (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-71.md`.
+- Revalidated **GAP-0113 P1**: request middleware does not expose an explicit trusted datasource descriptor; root and nested KYC start routes inspect private Prisma `_datasources` and fall back to environment URLs; queue creates a second Prisma client and worker defaults to a new client if no handle is supplied.
+- Added **GAP-0116 P2**: unbounded tenant PrismaClient cache keyed by full URL, with no eviction/disconnect-all/shutdown lifecycle. Dedicated-schema and customer-managed URLs are tenant-specific. Three independent Central Prisma singleton factories also target the same Central database.
+- Auth and platform-admin temporary tenant clients generally disconnect in inspected paths; standardize cleanup through finally-based lifecycle helpers and verify all exception branches.
+- `tenantSessionMiddleware` is intentionally a no-op because operational isolation is by tenant DB/schema and Central RLS uses transaction-scoped helpers; no gap assigned.
+- GAP-0061, GAP-0005, GAP-0088 and GAP-0089 remain open. No finding closed.
+- No tests/runtime checks or DB operations. No application source/test/schema/SQL changes. `main` untouched.
