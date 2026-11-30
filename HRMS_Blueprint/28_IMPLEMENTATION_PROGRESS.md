@@ -1192,3 +1192,14 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - GST routes are mounted without route auth; public API intent needs owner confirmation. Request-body tenantId can be written to optional GST audit attribution; never trust that field as verified tenant identity.
 - No app source/tests changed; no tests/CI/runtime requests, DB/SQL/DDL/migrations, backups, deployments, provider calls, payments, credentials or destructive operations. main untouched.
 - Service-level actor/target review, expected-reference ledger, migration/datasource reconciliation and independent implementation-roadmap verification remain In Progress. Application implementation remains blocked.
+
+## 2026-11-30 — Cycle 01 Phase 68 source-audit checkpoint
+
+- Added cycles/CYCLE-01-SOURCE-AUDIT-PHASE-68.md; updated risk register, module tracker and continuation handoff.
+- Verified branch was identical to Phase 67 final HEAD at start. Recursive tree: 528 blobs, not truncated.
+- Compared operational Prisma schema (83 models), Central Prisma schema (17 models), Central SQL baseline and selected Central additive migrations.
+- Established identity-domain rule: Central tenants.id is not operational companies.id. Central central_user_index.company_id and Central backup_config/tenant_db_config.company_id reference tenants.id.
+- Initial scalar-reference ledger identifies model fields with no Prisma relations, single-column relations that do not enforce same-company equality, cross-database KYC references, polymorphic IDs and opaque JSON/string ID lists.
+- GAP-0102 remains open; no new numbered gap and no risk closed. KYC uniqueness is migration-dependent; payment_orders SQL FKs exist despite missing Prisma relation declarations.
+- No tests, CI, Prisma validation, DB catalog query or tenant inventory run. No app/schema/SQL/migration changes; main untouched.
+- Remaining work: source writer/reader reconciliation for scalar refs; full SQL DDL vs Prisma alignment; datasource lifecycle; final expected-reference manifest and independently verified implementation roadmap. Implementation remains blocked.
