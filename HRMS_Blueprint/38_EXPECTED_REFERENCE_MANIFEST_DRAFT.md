@@ -276,3 +276,13 @@ This tranche is static evidence only; it does not convert this draft into a copy
 | KYC verify-contact | Both root and nested mounted routes have auth but no HR/permission check | GAP-0090 P1; KYC permission, audit, rate limit and negative tests. |
 | KYC employee link | Both handlers verify Central KYC tenant only; employee UUID is written cross-database without operational company check | GAP-0091 P1; validate employee ID + req.user.companyId + active state. |
 | KYC worker datasource | Start routes use undocumented Prisma _datasources getter and global URL fallbacks; worker may instantiate default client | GAP-0113 P1; explicit resolver-bound datasource descriptor, company-bound task access, multi-tenant worker tests. |
+
+
+## Phase 81 — platform identity and audit-log reference delta
+
+| Boundary | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Platform admin authority | `admin.routes.js::superAdmin` accepts role claim; auth signs role name; tenant role service accepts arbitrary names and permits same-company assignment | GAP-0095 P1. Central `is_platform_admin` must be sole platform authority; reserve role name and test tenant role create/rename/self-assign/re-login denial. |
+| Subscription admin tenant selection | `subscription.routes.js` allows Admin and super_admin; controller uses URL tenantId as withTenantRLS context without comparing authenticated tenant | GAP-0100 P1. Tenant self-service must derive own tenant; cross-tenant admin must require Central platform-admin authority. |
+| OTT tenant switch | Authenticated create trusts body userId/subdomain/accessToken; unauthenticated exchange resolves user by ID in request DB and falls back to supplied token; Map is process-local | GAP-0111 P1. Bind principal + target membership + tenant/company and use atomic distributed one-time consumption. |
+| Audit log list/count | Mounted list/count query omits company_id while export includes it | GAP-0108 P1. Enforce unconditional company predicate in list/count/cursor and two-company tests. |
