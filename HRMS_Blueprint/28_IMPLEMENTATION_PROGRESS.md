@@ -1446,3 +1446,10 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Reports currently mount only monthly attendance and payroll summary; no temp_exports persistence/signed-download flow found.
 - Classified temp_exports, accounting_integrations, sync_conflict_logs and operational tenant_branding as schema/blueprint-only dormant references in reviewed backend. Central tenant branding fields are separate.
 - No new gap ID and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+## 2026-11-30 — Cycle 01 Phase 88 Leave and Attendance atomicity review
+
+- Added **GAP-0122 P1**: Leave apply/approve/reject/cancel update application state, entitlement balances and attendance in separate operations; no transaction/conditional prior-status transition protects the multi-write workflow.
+- Added **GAP-0123 P2**: Attendance regularization approval uses Promise.all for attendance + request status; overtime-to-comp-off updates attendance then balance separately; no transaction/idempotent accrual guard.
+- Updated risk register, expected-reference manifest and provisional matrix. Existing company-scoping controls remain present; no cross-company incident asserted. No tests/runtime/DB/SQL/migration/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
