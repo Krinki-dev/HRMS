@@ -313,3 +313,19 @@ This tranche is static evidence only; it does not convert this draft into a copy
 - The Central RLS parity test checks source text in the migration and bootstrap, not live database roles or policy behavior.
 - `central_kyc_records` is documented as platform-admin-only in the RLS policy. Tenant KYC helpers currently use `withTenantRLS`; this must be resolved before claiming Central RLS is effective.
 - GAP-0109 is Superseded duplicate of canonical GAP-0091.
+
+
+## Phase 82 — operational core references: company, employee, attendance and leave
+
+| Reference | Prisma relation / physical proof status | Active source invariant / gap |
+|---|---|---|
+| `employees.company_id` | FK to companies in Prisma; PostgreSQL physical DDL remains unverified under GAP-0003 | Primary operational ownership anchor. |
+| `employees.branch_id`, `department_id`, `designation_id`, `reporting_to` | Independent single-column relations; no composite company-parent constraints | Employee create/update accept IDs without same-company parent lookup; GAP-0046 P1. |
+| `users.company_id`, `employee_id` | Independent company and employee relations | Require employee.company_id equals user.company_id; acceptance dependency under GAP-0046. |
+| `employee_shifts.employee_id`, `shift_id` | employee_id scalar; shift_id relation only | Settings writer validates; Attendance reader does not filter shift.company_id; GAP-0094 P2. |
+| `attendance.employee_id` | Employee relation; unique employee/date | Readers/writers generally scope through employee.company_id; physical PostgreSQL DDL pending GAP-0003. |
+| `leave_types.company_id` | Scalar only; no Prisma Company relation | Service scopes by company; represent as logical reference and add DB baseline FK or explicit invariant. |
+| `leave_balances`, `leave_applications` employee/type IDs | Independent Employee and LeaveType relations | Apply service validates both under company; no composite same-company FK; add two-company negative tests. |
+| `employee_onboarding_draft.employee_id` | Optional Employee relation; draft company_id scalar | saveDraftStep writes caller employeeId without company validation; GAP-0118 P2. |
+
+Phase 82 is static source/schema inspection. No PostgreSQL physical FK action/validation claim is made until a canonical PostgreSQL migration baseline exists (GAP-0003 P0). `copyAllowed=false`.
