@@ -301,3 +301,12 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 
 - Backup scheduler activation and configured-time audit: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md` (GAP-0076/GAP-0077, both P1 Open).
+
+
+## Cycle 01 Phase 41 — current-source reconciliation and roadmap
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-41.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md)
+- Consolidated audit-completion and implementation roadmap: [CYCLE-01-PLAN-PHASE-41.md](cycles/CYCLE-01-PLAN-PHASE-41.md)
+- Plan verification: [CYCLE-01-PLAN-VERIFICATION-PHASE-41.md](cycles/CYCLE-01-PLAN-VERIFICATION-PHASE-41.md)
+- GAP-0077 strengthened (backup schedule field/cadence mismatch); GAP-0079 added (employee-count cap/overage conflicts with owner-approved fixed plans).
+- Current source corrects earlier stale notes: storage resolver is integrated into tenant middleware and auth carries separate tenantId/companyId. The complete module audit remains in progress; do not mark modules complete based on source presence or CI alone.
