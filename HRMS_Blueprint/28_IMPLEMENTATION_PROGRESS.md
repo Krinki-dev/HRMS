@@ -1278,3 +1278,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Revalidated GAP-0046/GAP-0102: TDS self-service relies on JWT employeeId and users.employee_id/company_id integrity; service does not re-check company. Employee update-request and event-notifier paths have positive company-scoped checks.
 - No existing gap closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
 - Next: assemble the draft expected-reference manifest and perform gap-by-gap evidence consistency review. Keep migration copy and application implementation blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 76 manifest checkpoint
+
+- Created `HRMS_Blueprint/38_EXPECTED_REFERENCE_MANIFEST_DRAFT.md`, consolidating the Phase 68 ledger with Phases 72–75 source deltas.
+- Appended an erratum to Phase 68: operational Prisma schema has 82 model declarations; the earlier 83 count included the scalar field `assets.model`. Central remains 17.
+- Revalidated inventory implementation: read-only and `copyAllowed=false`; validated FK paths do not cover scalar/no-FK, JSON, polymorphic, cross-database or all same-company equality constraints. Manifest is not yet consumed by inventory code.
+- No new gap ID assigned; GAP-0102 and GAP-0115–GAP-0118 remain open. No existing risk closed.
+- No tests, Prisma validation, SQL parsing, DB connections, migration, backup/restore, deployment, payments/provider calls, credentials or destructive operations. No application source/test/schema/SQL changes; `main` untouched.
+- Next: independent gap-by-gap evidence consistency review and final roadmap/acceptance-suite verification. Keep `copyAllowed=false` and implementation blocked.
