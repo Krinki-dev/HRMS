@@ -240,3 +240,14 @@ No new gap ID assigned. Operational physical PostgreSQL DDL remains blocked by G
 | GAP-0082 | P1 | Open — revalidated | Mounted nested Employee routes use URL employee ID; controllers/services do not verify parent employee belongs to authenticated company before child reads/writes/bulk operations. |
 
 Performance goal/appraisal service has company employee/cycle checks in reviewed paths; no new gap assigned in this limited pass.
+
+
+### Phase 83 — Compliance and Automation source revalidation
+
+| Canonical gap | Priority | Phase 83 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0086 | P2 | Open — revalidated/expanded | Compliance dashboard, PF, ESI, PT, TDS and LWF child payslip queries use payroll_run_id only; Form 16 is company-scoped. |
+| GAP-0088 | P1 | Open — evidence expanded | Root and mounted /management automation routers both expose task list/detail/input without HR/creator checks and expose sensitive result/captcha data. |
+| GAP-0089 | P1 | Open — evidence expanded | Root and /management cancel endpoints both update by task ID only. |
+| GAP-0090 | P1 | Open — revalidated | Root and nested KYC verify-contact handlers remain authenticated-only without HR/permission gate. |
+| GAP-0113 | P1 | Open — revalidated | Worker datasource still depends on undocumented Prisma internal and global/default URL fallbacks; worker task operations task-ID-only. |
