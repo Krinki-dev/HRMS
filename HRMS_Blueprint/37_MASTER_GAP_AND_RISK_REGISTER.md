@@ -678,3 +678,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Central `billing_events` currently has one application writer (`billingLogger.log`); the only observed application calls are two invalid-signature Razorpay handlers. No successful billing lifecycle producer was found in inspected branch source. Treat expected event taxonomy as an owner-approved design decision, not a numbered gap until scope is approved.
 - Central `billing_events` has no actor principal field; migration jobs persist requester email only. Actor namespace/retention remains an owner decision. Central document review has positive reviewer UUID attribution.
 - Phase evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-63.md`. Documentation-only; no tests executed.
+
+
+## Phase 64 revalidation — 2026-11-30
+
+- **GAP-0061 P1 remains Open:** branch-source inspection confirms the KYC queue is a module-local in-memory array; `startWorker()` only logs and does not reclaim persisted tasks. Per-process concurrency is not global across replicas. Durable claims/leases, stale-task recovery, idempotent retry and graceful shutdown remain required.
+- **GAP-0088 P1 strengthened, remains Open:** the mounted root Automation task list/detail endpoints require authentication and company scope but do not enforce HR/module permission/task creator. `fmtTask()` returns `result_data` even for list responses; the worker persists a review payload containing UID/reference identifiers, name, DOB, contact fragments, address components, photo data and share code. Restrict access and minimize/expire sensitive payloads; add safe-response and negative authorization tests.
+- **GAP-0089 P1 remains Open:** root Automation cancellation updates by task ID only, without company or actor predicate. Add same-company and authorized-caller checks.
+- **GAP-0076 P1 remains Open:** standard `server.js` starts Automation queue and Billing cron but does not start `backupService.scheduleAll()`. External scheduler/infrastructure backup remains Unknown.
+- Billing cron writes Central invoices and tenant suspension state under Central platform-admin RLS; it does not call `billingLogger`. Manual renewal and duplicate invoice protection are present in source. Timezone/replica execution remains runtime/deployment Unknown.
+- KYC queue DB URL fallback differs between root and nested KYC start routes; if no URL is supplied, queue passes a null DB helper and worker creates default PrismaClient. Effective datasource binding is configuration-dependent and requires resolver/environment trace; no cross-tenant incident is asserted and no new ID is assigned yet.
+- Phase evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-64.md`. Source-only; no tests or runtime requests executed.
