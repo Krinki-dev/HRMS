@@ -1114,3 +1114,11 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Added **GAP-0111 P1**: OTT creation trusts request-body user ID/subdomain/token without binding to authenticated principal and approved target membership; exchange ignores stored subdomain and queries active user by ID alone before signing a fresh token. Client-supplied token fallback is also not verified by exchange handler.
 - Remediation must preserve the approved one-login/multiple-company experience while enforcing explicit active membership and immutable Central tenant + operational company binding.
 - No OTT-specific test file was found in the inspected backend test tree. No tests executed; no app code, database, SQL/DDL, migration, deployment, payment, credential or customer-data operation performed. `main` untouched.
+
+
+## Cycle 01 Phase 60 — schema-only candidate disposition (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-60.md`; report commit `7b32a13a951a16f6ba5c7d5e3b16f6857c667786`.
+- Classified comp-off, surveys, sync-conflict logs, training certificates and announcement-read helpers against Prisma schema and inspected standard route/service tree. No new gap assigned; schema presence alone is not an active route defect.
+- Reconfirmed duplicate operational/Central backup_config models and backup_time vs schedule_time mismatch; remains tracked under GAP-0050/GAP-0052/GAP-0006.
+- No tests executed; no app code, DB, SQL/DDL, migration, backup/restore, deployment, payment, credential or customer-data operation. `main` untouched.
