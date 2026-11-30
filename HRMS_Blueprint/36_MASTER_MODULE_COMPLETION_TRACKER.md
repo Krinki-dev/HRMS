@@ -647,3 +647,10 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Revalidated/expanded GAP-0086, GAP-0088, GAP-0089, GAP-0090 and GAP-0113. No new gap ID assigned; no existing gap closed.
 - Compliance files remain schema-only/dormant in reviewed current backend; TDS declaration identity depends on GAP-0046; PT/LWF tables are shared statutory reference data.
 - No tests/runtime/DB/SQL/migration/deployment operations. `copyAllowed=false`.
+
+
+### Phase 84 — Employee self-service identity and shift reader review
+
+- Expanded GAP-0046 acceptance for Payroll payslip and Compliance TDS self-service employee/company binding.
+- Expanded GAP-0094 acceptance to cover Attendance check-in and Leave working-day shift readers. Both remain Open.
+- No new gap ID assigned; no tests/runtime/DB/SQL/migration operations. `copyAllowed=false`.
