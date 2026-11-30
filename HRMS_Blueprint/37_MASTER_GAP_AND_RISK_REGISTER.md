@@ -859,3 +859,17 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Employee update-request submit/approval paths positively validate employee id + company_id and scope audit logs by company; actor user ID comes from authenticated req.user.id.
 - Event-notifier active recipients are company-filtered; WebSocket delivery checks Central tenant + operational company. Legacy in-app feed controller and compliance-file/survey references remain unmounted/dormant pending caller evidence.
 - No existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `main` untouched.
+
+
+## GAP-0118 — onboarding draft employee reference lacks same-company validation
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed writer gap; runtime not executed
+- **Module:** Employees / onboarding drafts / tenant migration inventory
+- **Evidence:** `backend/modules/employees/employees.routes.js:83-94`; `backend/modules/employees/employees.extended.controller.js:56-83`; `backend/modules/employees/employees.extended.service.js:117-141`; `backend/prisma/schema.prisma`, `model employee_onboarding_draft`; phase report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-75.md`.
+- **Finding:** Mounted `POST /drafts/:draftId/step/:step` accepts optional `employeeId` from request body. Controller passes it to `draftService.saveStep`. Service scopes the draft by `id + company_id`, then assigns employeeId directly to `employee_onboarding_draft.employee_id` without validating that the employee belongs to the same company.
+- **Schema:** `employee_onboarding_draft.company_id` is scalar; `employee_id` is optional and has a single-column FK to `employees.id`. The FK proves existence, not company equality.
+- **Impact:** An authenticated caller with Employees create permission can associate a company-owned onboarding draft with another company's employee in the same operational schema. This creates an invalid ownership graph and may misdirect onboarding/KYC reconciliation or break tenant migration/copy assumptions. No direct foreign employee record read or mutation is established by this writer alone.
+- **Required fix:** When employeeId is present, resolve the employee with `id + company_id + deleted_at IS NULL` before updating the draft. Reject foreign/missing employees. Perform the check and draft update in one transaction where practical; never trust a body-supplied company ID.
+- **Acceptance tests:** two-company same-schema fixture; same-company employee link succeeds; foreign employee UUID is rejected and existing draft.employee_id remains unchanged; invalid UUID handled safely; migration inventory for company A never includes a draft referencing company B; exercise every onboarding step and completion.
+- **Related risks remain separate:** GAP-0046 P1 same-company relational integrity and GAP-0102 P2 expected-reference/migration inventory remain Open.
