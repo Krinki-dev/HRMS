@@ -544,3 +544,14 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Inventory implementation remains read-only with `copyAllowed=false`; FK graph does not validate all scalar, JSON, polymorphic, cross-database or same-company references and does not consume the draft manifest.
 - GAP-0102 remains open; GAP-0115 through GAP-0118 remain open. No new gap assigned and no existing gap closed.
 - No tests/runtime/DB/SQL/migration operations. No app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 77 — gap consistency and deduplication (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md`.
+- **GAP-0117 superseded as duplicate of canonical GAP-0082** (Employee nested-resource ownership). Phase 72 report is supplemental evidence; do not count a separate remediation task.
+- **GAP-0041 superseded as duplicate of canonical GAP-0003** (PostgreSQL operational migration baseline).
+- Existing consolidations reaffirmed: GAP-0053→GAP-0035, GAP-0054→GAP-0034, GAP-0059→GAP-0032; GAP-0052 expands GAP-0006; GAP-0030 superseded/not a defect; GAP-0033 superseded at source level.
+- Cross-references corrected: GAP-0081 Payroll salary structure; GAP-0086 payroll report/Compliance payslip reads; GAP-0104 Recruitment requisition writer; GAP-0093 communication/survey wiring vs GAP-0085 dormant announcement helper.
+- 118 unique historical IDs exist; initial structured table has only 40 rows. Full canonical status matrix remains required. No canonical open finding closed.
+- No tests/runtime/DB/SQL/migration operations. No app source/test/schema/SQL changes; `main` untouched.
