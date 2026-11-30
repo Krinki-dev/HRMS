@@ -1366,3 +1366,9 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 
 - Revalidated GAP-0096 (employee CSV export is guarded by view rather than export permission), GAP-0097 (CSV quoting does not neutralize formula prefixes), GAP-0098 (WebSocket ticket Map is process-local), GAP-0099 (public branch-link request accepts targetTenantId and PAN equality without requester authorization), GAP-0101 (initial paid activation uses Date.setMonth rather than clamped calendar helper) and GAP-0110 (invalid-signature billing events omit tenant attribution).
 - All remain Open; no new gap ID assigned. See Phase 81 report and expected-reference manifest for exact paths and acceptance tests. No tests/runtime/DB/SQL/migration/payment/provider/credential/destructive operation; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+### Phase 81 estimate refresh
+
+- After Phase 80 and Phase 81 source-review tranches were recorded, revised remaining source-audit estimate from 3–5 to **2–4 focused sessions**. Full 82/17 model reference reconciliation, remaining finding verification, owner decisions and PostgreSQL runtime proof remain incomplete.
+- Revised overall estimate: **34–52 focused sessions** (roadmap 1–2; independent verification 1; P0/P1 implementation 27–40; integration/recovery/release 3–5). This is an estimate, not a commitment; no implementation or production operations have begun.
