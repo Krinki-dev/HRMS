@@ -107,7 +107,7 @@ Required remediation: before Central link, resolve the operational employee with
 | backend/modules/automation/automation.routes.js | 8a1d3599a6149e26edbaa358cab4d5363d87689d |
 | backend/modules/automation/automation.queue.js | 9700bdc0027b995014f42166bcba923e47f2b5a1 |
 | backend/modules/automation/kyc/kyc.routes.js | 9597a8b15c50ad807fbb6534b036690f4d7f3202 |
-| backend/shared/utils/centralDb.js |  |
+| backend/shared/utils/centralDb.js | 2726b37a02a9b7948434c768d451ed50d6eb4397 |
 
 ## 7. Status
 
