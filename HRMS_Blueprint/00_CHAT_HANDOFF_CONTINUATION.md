@@ -1992,3 +1992,19 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - GAP-0100 remains confirmed: subscription admin routes accept JWT role `Admin`/`super_admin` and URL target tenant IDs without caller/target binding.
 - A future fix must consolidate all guards, use Central platform-admin identity, and add route tests including Central lookup failure and cross-tenant target attempts. No implementation yet.
 - Report commit `46e600b9be1eb1b7b99ea0f6adc67db87dd419c9`; re-fetch latest branch head before continuing. No tests executed; no app code/DB changes; `main` untouched.
+
+
+## Latest continuation update — Phase 62 (2026-11-30)
+
+- **Verified starting branch HEAD:** `2459598f26fd253856f19d25a1e7f19b1641cba7`. GitHub compare of that SHA with `architecture/postgres-tenant-isolation` returned identical (0 ahead / 0 behind). The supplied last-verified commit was therefore the exact branch head at session start.
+- **Phase 62 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-62.md`; report commit `55018477c6652ac8dbdc79351b144a6f7372fd22`.
+- **Master risk register:** added GAP-0112 P2 for Attendance and Leave audit writers passing nonexistent Prisma `audit_logs.meta`; register commit `80f8da8466ae3c2acfc7cf7f462896f2d34db62b`.
+- **Module tracker:** recorded partial audit coverage only; no module dimension marked complete or runtime/test verified. Commit `651740eab9f921df9f253a59dd12f81754c472ca`.
+- **Implementation progress tracker:** Phase 62 checkpoint added. Commit `a93c906807a4177c63f524cc9b977195854817af`.
+- **Revalidated:** GAP-0110 (Razorpay invalid-signature events lose known Central tenant ID); GAP-0095 (three platform-admin role-name bypasses); GAP-0100 (subscription target-tenant authorization); GAP-0099 (unauthenticated branch-link target); GAP-0108 (audit list/count company scope); GAP-0109 (KYC employee company ownership); GAP-0111 (OTT user/tenant/company binding); GAP-0046 (employee parent references).
+- **New GAP-0112 P2:** `attendance.service.js` bulk-mark and `leave.service.js` manual-accrual audit writers send `meta`, absent from current Prisma `audit_logs`; both writes are caught and lost. Attendance suppresses the error silently; Leave logs it.
+- **Migration actor attribution:** `tenant_migration_jobs` stores `requested_by_email` only; no stable actor UUID. Central billing_events also lacks actor-principal fields. Stable actor namespace/retention requirements remain an owner-approved audit-contract decision; no schema change or new gap assigned for that design limitation.
+- **Audit-writer inventory:** expanded across employee service, employee update requests, attendance, leave, automation/KYC duplicate route trees, generic legacy helper and audit-log readers. It is not yet certified repository-wide. The available GitHub code-search function searches the default branch, so branch-specific completeness still requires a full tree/source sweep.
+- **Exact starting-head CI:** combined status returned no entries; associated PR workflow-runs lookup returned no runs. No tests executed in Phase 62. Do not claim CI/tests passed.
+- No application code/tests changed or executed. No database, SQL/DDL, migration, backup/restore, deployment, payment/provider, credential or destructive customer-data operation. `main` untouched.
+- **Next:** finish branch-specific exhaustive backend audit-writer inventory and reader/writer cross-reference; define actor attribution contract with owner before any schema design; continue remaining tenant/company target checks and expected-reference ledger; then reconcile full audit into task-level implementation roadmap and independently verify it. Implementation remains blocked until the source audit and roadmap are complete and independently verified.
