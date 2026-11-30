@@ -1030,3 +1030,11 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **Impact:** A candidate row for company A can be linked to a posting/requisition in company B. This can expose foreign job/requisition details in candidate views and propagate foreign organization IDs during employee conversion.
 - **Required fix:** Before candidate creation, resolve an active job posting with both ID and authenticated company ID; re-check same-company relation in list/detail/conversion; reject missing/foreign/deleted postings. Review a composite relational constraint only after canonical PostgreSQL baseline and data profiling.
 - **Acceptance tests:** Two-company A/B fixtures; A cannot create candidate with B job ID; corrupted cross-company candidate is not returned with B job details and cannot convert; valid same-company create/list/detail/convert succeeds. Keep `copyAllowed=false`.
+
+
+## Cycle 01 Phase 82 — operational ownership and relational integrity review
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-82.md` and Phase 82 expected-reference manifest sections.
+- Revalidated **GAP-0046 P1** (Employee parent IDs), **GAP-0094 P2** (shift assignment read ownership), **GAP-0118 P2** (onboarding draft employee reference), **GAP-0081 P1** (salary structure ownership), **GAP-0086 P2** (payslip/report employee company scope), **GAP-0104 P1** (requisition organization references), **GAP-0106 P1** (payroll process atomicity), **GAP-0107 P2** (encashment/payslip traceability), **GAP-0024 P1** (interview ID-only operations), **GAP-0105 P2** (training trainer/department refs), **GAP-0084 P2** (asset branch ref), **GAP-0083 P1** (expense item/claim binding and atomicity).
+- Added **GAP-0121 P1**: candidate creation accepts job posting ID without checking job_postings.company_id; candidate list/detail and conversion follow that relation. Two-company validation required.
+- No existing canonical gap closed. No tests, Prisma validation, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payment/provider, credential or destructive operation. No app source/test/schema/SQL changed; `main` untouched. `copyAllowed=false`.
