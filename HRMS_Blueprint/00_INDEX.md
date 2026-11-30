@@ -346,3 +346,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-43.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-43.md).
 - Static inventory: 82 operational Prisma models, including 31 models with an `employee_id` field; focused Attendance, Leave, Payroll, Performance, Training, Assets and Expenses query review.
 - GAP-0094 added for company-unvalidated employee-shift relation reads; GAP-0046, GAP-0081 and GAP-0083 strengthened. No application code changed; HRMS-D-004 remains In Progress.
+
+
+## Phase 44 — Background workers and scheduler lifecycle
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-44.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-44.md).
+- GAP-0061 strengthened for process-local queue durability, startup recovery and per-process concurrency. GAP-0076/GAP-0077 revalidated for backup scheduler activation and schedule/schema mismatch.
+- Billing cron source registration was inspected; deployment timezone and runtime execution remain Not Verified. No application code or runtime operation changed.
