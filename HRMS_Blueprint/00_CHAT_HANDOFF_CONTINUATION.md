@@ -2340,3 +2340,38 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Reconcile Assets branch/allocation/return and Attendance shift/employee references; revalidate GAP-0027, GAP-0084 and GAP-0094.
 4. Update the expected-reference manifest with active writers/readers, DB constraints, same-company app predicates, dormant status and explicit copy blockers. Keep `copyAllowed: false`.
 5. Independently verify the final implementation roadmap, migration manifest and acceptance tests. Do not start application implementation until the full audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 74 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 74 starting HEAD:** `f2a4c1f45a2cc7943737103a4c4e8ba34ddcdd6e` (verified identical to branch before this phase).
+- **Phase 74 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-74.md` — commit `69fa9282fee16a6d86035f5eee1aa5e7cf8acc92`.
+- **Phase 74 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `e47f949c3b1dea8cc846e8c4ba6ffc0c567886ce`.
+- **Phase 74 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `8107564af7dc9f1f206ec0fed16ea45df983f43a`.
+- **Phase 74 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `29edb85c9474568a5cdfd81225cd07ab841385e0`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 74 results
+- No new gap ID assigned.
+- GAP-0102 P2: Recruitment requisition create/update copies department_id, designation_id and branch_id without same-company validation; candidate conversion copies requisition department/designation into employee.
+- GAP-0114 P1: six Recruitment interview/offer controller methods still omit req.db for service methods requiring db first. After argument wiring, interview detail/update/cancel/feedback and offer accept/decline still need company/object ownership scope.
+- GAP-0024 P1: feedback must prove interview company and assigned-interviewer authorization.
+- GAP-0105 P2: Training create does not validate trainer_employee_id and target_dept_id; selected nomination/attendance/feedback paths validate employee company.
+- GAP-0084 P2: Asset create does not validate branch_id against active same-company branch.
+- GAP-0027 P1: Asset return scopes asset but does not independently verify active allocation employee company.
+- GAP-0094 P1: Attendance check-in/check-out shift assignment lookup does not assert shift.company_id.
+- GAP-0112 P2: Attendance bulkMark still writes nonexistent audit_logs.meta and swallows the error.
+- Positive controls: Recruitment postJob/candidate creation, Training selected employee paths, Asset allocate, Attendance regularization company join.
+- No existing finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 75
+1. Review remaining active scalar-reference paths and schema-only candidates: TDS declarations, employee update requests, notifications event recipients, onboarding drafts, survey/compliance candidates, actor IDs and polymorphic audit references.
+2. Consolidate a draft expected-reference manifest across operational and Central domains, with columns for model.field, identity domain, physical FK, Prisma relation, active writer/reader, company/tenant predicate, owner decision, status and migration-copy blocker.
+3. Reconcile every active reference against DDL and migration order; classify dormant references separately and do not invent product semantics.
+4. Independently verify the final migration-ready roadmap, acceptance suite, connection lifecycle and SQL fixes. Keep `copyAllowed: false` and implementation blocked until audit and roadmap are independently verified.
+5. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
