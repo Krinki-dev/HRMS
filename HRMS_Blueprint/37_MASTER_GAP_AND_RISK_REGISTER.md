@@ -362,3 +362,12 @@ These are inherited from prior source-audit notes and must be rechecked against 
 - **GAP-0075 (P1, Backup/Architecture evidence): Open / In Analysis.** The inspected UI, tenantDeletion service and backupService support only Google Drive and OneDrive; no Syntern-managed provider appears in this application path. A separate infrastructure-level service may exist but needs evidence for coverage, retention, encryption and restore tests.
 - Permanent tenant deletion remains deliberately blocked by `RESTORE_VERIFICATION_REQUIRED` before database URL resolution or backup execution. Keep this fail-closed gate until independently verified restore and approval workflows exist.
 - No live drive, production DB, infrastructure or customer data was accessed. No DDL, migration or deployment; `main` untouched.
+
+
+## Cycle 01 Phase 40 — Backup scheduler activation and schedule precision (2026-11-30)
+
+- **GAP-0076 (P1, Backup/Operations): Open.** The standard backend `npm start` entry point runs `backend/server.js`. That startup starts the automation worker and billing cron but does not import or call `backupService.scheduleAll()`. No separate backup scheduler entry point appears in the inspected repository tree. This confirms the application-level scheduler is not activated by the standard backend process; an external deployment scheduler or infrastructure-managed backup service remains unverified.
+- **GAP-0077 (P1, Backup/Scheduling): Open.** `scheduleAll()` ticks at minute 00 of each hour and matches `backup_time` against the current `HH:mm`. Configured times with a non-zero minute (e.g. 02:30) can never match. Runtime scheduling was not exercised.
+- Do not wire the scheduler into production until lifecycle, duplicate execution, missed runs, time-zone behavior and schedule-selection tests are designed and verified.
+- Phase 40 is source-only. Exact source-head CI at `e9953447c885e29adf2d2a507720faca23957bba`: Backend Tests run `46327509480` success; Tenant Migration PostgreSQL Integration run `46327509588` success. These do not test scheduler runtime or backup restoration.
+- Existing shared-schema guard and permanent-deletion restore-verification gate remain unchanged.
