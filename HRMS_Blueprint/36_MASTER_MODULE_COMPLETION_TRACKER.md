@@ -677,3 +677,10 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Revalidated GAP-0085 P3 and GAP-0093 P2. Notification config routers are mounted; announcements controller and markRead helper are not. No Communication route mount.
 - Reports mount only monthly attendance/payroll summaries. temp_exports, accounting_integrations, sync_conflict_logs and operational tenant_branding are schema/docs-only in reviewed backend.
 - No new gap ID and no closure. No tests/runtime/DB/SQL/migration operation. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 88 — Leave and Attendance atomicity
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-88.md`; GAP-0122 P1 and GAP-0123 P2 added to risk register, manifest and matrix.
+- GAP-0122 covers Leave application/balance/attendance multi-write non-atomicity. GAP-0123 covers Attendance regularization and overtime-to-comp-off non-atomicity.
+- No tests/runtime/DB/SQL/migration operations. No application code changed. `copyAllowed=false`.
