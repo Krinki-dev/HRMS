@@ -1360,3 +1360,9 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Revalidated GAP-0111: OTT create trusts body-supplied user/target/token; exchange is unauthenticated, process-local and has unverified client-token fallback. Open.
 - Revalidated GAP-0108: audit list/count omit company_id; export includes it. Open.
 - Findings added to Phase 81 report and expected-reference manifest. No additional gap ID assigned; GAP-0120 remains the only new Phase 81 finding. No runtime/tests/DB/SQL/migration/deployment/payment/credential/destructive operations; no app source/test/schema/SQL changes. `main` untouched; `copyAllowed=false`.
+
+
+### Phase 81 addendum — employee export, branch-link and billing
+
+- Revalidated GAP-0096 (employee CSV export is guarded by view rather than export permission), GAP-0097 (CSV quoting does not neutralize formula prefixes), GAP-0098 (WebSocket ticket Map is process-local), GAP-0099 (public branch-link request accepts targetTenantId and PAN equality without requester authorization), GAP-0101 (initial paid activation uses Date.setMonth rather than clamped calendar helper) and GAP-0110 (invalid-signature billing events omit tenant attribution).
+- All remain Open; no new gap ID assigned. See Phase 81 report and expected-reference manifest for exact paths and acceptance tests. No tests/runtime/DB/SQL/migration/payment/provider/credential/destructive operation; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
