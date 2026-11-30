@@ -737,3 +737,15 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Central KYC global unique in baseline central_schema.sql is removed by 20261125_central_kyc_tenant_isolation.sql and replaced with (tenant_id, aadhaar_hash), matching central.prisma. The baseline alone is not the final schema.
 - Central payment_orders tenant_id and invoice_id have SQL FKs but no Prisma relation declarations; do not mistake this for absent database FKs. Service must still enforce invoice/order tenant equality.
 - No new gap ID assigned; no risk closed. No tests or runtime DB checks executed.
+
+## GAP-0114 — Recruitment interview/offer controller-service argument mismatch
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed static contract mismatch; runtime not executed
+- **Module:** Recruitment / interviews and offers
+- **Evidence:** backend/modules/recruitment/recruitment.routes.js, backend/modules/recruitment/recruitment.controller.js and backend/modules/recruitment/recruitment.service.js; detailed trace in cycles/CYCLE-01-SOURCE-AUDIT-PHASE-69.md.
+- **Finding:** Six mounted controller actions call service functions without the request-scoped Prisma client, although service signatures require db as the first argument: getInterview(db,id), updateInterview(db,id,data), cancelInterview(db,id), submitFeedback(db,interviewId,interviewerId,data), acceptOffer(db,id), declineOffer(db,id). Controller calls shift the route ID/body/user into the db position. These handlers cannot perform their intended Prisma operations as authored.
+- **Impact:** Interview retrieval/update/cancel/feedback and offer accept/decline workflows are functionally broken at the service boundary. If corrected without also adding operational company and target-object scope, the by-ID methods could expose cross-company objects; no exploit is claimed because runtime was not executed and current argument wiring is already defective.
+- **Required fix:** Pass request-scoped db and authenticated operational companyId; scope interviews through candidate.company_id and offers through candidate.company_id; feedback must verify interviewer assignment/approved reviewer authority; use scoped target resolution and safe state transitions.
+- **Acceptance tests:** all six routes execute with correct db; unknown IDs return 404; foreign-company interview/offer cannot be read or changed; only assigned/authorized interviewer can submit feedback; state transitions and multi-row updates are atomic as required; two-company negative tests cover each route.
+- **GAP-0024 P1 remains open:** feedback authorization/assigned-interviewer/company ownership is a separate authorization concern and is not closed by correcting the parameter contract.
