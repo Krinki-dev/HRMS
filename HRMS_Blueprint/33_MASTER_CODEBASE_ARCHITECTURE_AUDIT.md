@@ -841,3 +841,16 @@ Phase 28 source review and implementation are recorded in [CYCLE-01-IMPLEMENTATI
 - GAP-0074 (P1): OneDrive app-only client-credentials token is used with Microsoft Graph /me/drive endpoints; official API contract requires delegated user context for /me.
 - GAP-0075 (P1 evidence gap): inspected app provider flow offers Google Drive/OneDrive but no Syntern-managed destination. Verify any separate infrastructure backup service.
 - See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md`. Permanent deletion remains fail-closed pending independently verified restore.
+
+
+## Current-source correction addendum — Phase 41 (2026-11-30)
+
+This addendum supersedes stale statements in earlier sections where current source has advanced:
+
+1. **Storage resolver integration:** `backend/shared/middleware/tenant.js` now calls `resolveTenantStorageTarget`; signup uses `buildStorageDescriptor`, a provisioning lease, atomic operational seed and lease-guarded activation. Local PostgreSQL URL construction exists. The customer-managed DB connection feature flag remains disabled unless explicitly enabled, and network egress/SSRF controls are not verified. Legacy classification, provisioning recovery, paid shared-to-dedicated promotion and rollback remain incomplete.
+2. **Authentication identity:** current auth routes/services sign separate Central `tenantId` and operational `companyId`; auth middleware preserves both. The older claim that `tenantId` is simply assigned from `user.company_id` is stale. GAP-0068 remains open because the current Central index cannot represent the approved multiple-company memberships for one login within a workspace.
+3. **Central RLS:** source policies cover the 17 Central Prisma models and use transaction-scoped helpers. Live Central application-role ownership, superuser/BYPASSRLS, grants and catalog state still require independent verification. Operational data isolation remains an explicit company-ownership query/test requirement; Central RLS does not prove it.
+4. **Backup scheduling:** GAP-0077 is stronger than the earlier report: Central Prisma defines `schedule_time`, while `backupService.scheduleAll()` reads `backup_time`; the scheduler also ticks only at minute 00 and ignores cadence. Standard backend startup does not call it.
+5. **Pricing:** GAP-0079 records that source plan defaults, save validation and checkout calculation still permit employee caps/overage, contrary to the owner-approved fixed-plan policy. Checkout and renewal use different employee-count sources.
+
+Evidence and exact-head CI are recorded in `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md`. This addendum does not claim the full module audit is complete; the module tracker still contains Not Assessed dimensions.
