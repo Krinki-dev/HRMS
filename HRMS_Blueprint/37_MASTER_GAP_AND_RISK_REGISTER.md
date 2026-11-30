@@ -932,3 +932,8 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Added **GAP-0119 P2**: migration inventory counts nullable child references in both orphan_rows and nullable_reference_rows. The integration fixture explicitly expects both counts for the same NULL attendance.employee_id row.
 - No existing canonical finding closed. GAP-0102 and all unresolved P0/P1/P2 items remain open. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
 - Next: finish independent row-by-row manifest/DDL reconciliation across 82 operational and 17 Central models, then finalize and independently verify the dependency-ordered implementation roadmap and acceptance suite. Keep `copyAllowed=false`.
+
+
+### Status precedence correction — Phase 77
+
+The initial register table and the early sentence stating inherited GAP-0001 through GAP-0014 remain open are historical baseline snapshots only. They are superseded by later phase dispositions and exact-head evidence. For example, GAP-0001 is Fixed — Awaiting real login/OTP/refresh E2E verification; GAP-0021 is Verified Closed for the missing handler export; GAP-0030 is Superseded / Not a defect. Do not infer current status from the initial table alone. The normalized canonical status matrix remains a required deliverable.
