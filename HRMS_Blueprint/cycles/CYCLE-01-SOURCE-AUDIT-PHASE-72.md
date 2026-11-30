@@ -85,3 +85,10 @@ This is a Phase 72 delta, not a complete migration-ready manifest. All scalar, J
 - No application source/test/schema/SQL changes. Documentation only. `main` untouched.
 - GAP-0117 added; GAP-0009, GAP-0046 and GAP-0102 remain open. No existing finding closed.
 - Next: review the remaining active scalar-reference writers/readers, especially Payroll and Expenses dependent rows, Recruitment requisition organization references and Training/Assets/Attendance actor and parent IDs. Update the expected-reference manifest with active/inactive evidence and explicit migration blockers. Keep `copyAllowed: false` and application implementation blocked until the full audit and final roadmap are independently verified.
+
+
+---
+
+## Erratum — Phase 77 duplicate finding correction (2026-11-30)
+
+The Employee nested-resource ownership issue documented in this report is the same defect already recorded as **GAP-0082** in Phase 42. GAP-0082 is the canonical P1 finding. The Phase 72 assignment of GAP-0117 was a duplicate; the master risk register now marks GAP-0117 Superseded. Keep this report as additional source evidence and acceptance detail, but do not count GAP-0117 as a separate active remediation item.
