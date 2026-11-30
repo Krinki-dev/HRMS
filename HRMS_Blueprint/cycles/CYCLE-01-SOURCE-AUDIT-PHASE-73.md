@@ -87,3 +87,12 @@ This is a Phase 73 delta, not a complete migration-ready manifest. Do not enable
 - No application source/test/schema/SQL changes. Documentation only. `main` untouched.
 - GAP-0028, GAP-0046, GAP-0083, GAP-0102, GAP-0106 and GAP-0107 remain open. No existing finding closed and no new gap ID assigned.
 - Next: reconcile Recruitment requisition references, Training, Assets and Attendance; complete the expected-reference manifest and independent migration-ready roadmap verification. Keep `copyAllowed: false` and application implementation blocked.
+
+
+---
+
+## Erratum — Phase 77 gap cross-reference correction (2026-11-30)
+
+- The salary_structure_id validation issue described in Phase 73 is the specific existing **GAP-0081 P1** finding; GAP-0046 is the broader same-company integrity umbrella and GAP-0102 is the expected-reference inventory gap.
+- Payroll Reports/Compliance queries that select payslips by payroll_run_id without independently filtering employee.company_id are tracked under **GAP-0086 P2**. This is distinct from GAP-0102's manifest completeness.
+- No new gap was created in Phase 73; the findings map to existing canonical IDs.
