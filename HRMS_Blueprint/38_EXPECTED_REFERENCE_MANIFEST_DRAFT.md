@@ -493,3 +493,15 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | `company_documents` | `tenant→tenants (tenant_id→id; delete=Cascade; update=default)` | `tenant_id`, `object_key`, `reviewer_id?` |
 | `company_document_reviews` | `document→company_documents (document_id→id; delete=Cascade; update=default)`; `tenant→tenants (tenant_id→id; delete=Cascade; update=default)` | `document_id`, `tenant_id`, `reviewer_id?` |
 | `tenant_migration_jobs` | `tenant→tenants (tenant_id→id; delete=Cascade; update=default)` | `tenant_id` |
+
+
+## Phase 86 — Employee document, bank-account and Settings writer references
+
+| Reference | Current source evidence | Classification / acceptance |
+|---|---|---|
+| `employee_documents.employee_id` | Mounted document list/create/delete; service validates parent employee by ID + authenticated company; delete scopes document by document ID + employee ID | Active and company-validated. Keep two-company tests; no company_id on child table. |
+| `employee_bank_accounts.employee_id` | Mounted sensitive read + edit CRUD; service validates parent employee by ID + company and child by bank ID + employee ID; employee detail masks account number | Active and company-validated. Preserve sensitive permission, encryption/masking and two-company tests. |
+| Employee update request | Audit log writes company_id; list/approve/reject resolve request by company; employee update uses id + company | Active and company-scoped in reviewed paths. Verify HR approval permission and payload minimization. |
+| Settings branch/department/designation/holiday | Service reads/updates by id + company; create stamps company_id | Active positive writer/reader controls. |
+| Settings shift assignment | Transaction validates active shift + company, active employee IDs + company, and existing assignment shift company before replacement | Positive writer control; does not replace GAP-0094 reader predicates. |
+| Employee exit/FnF service | Service file exists; no mounted route/controller/import found; methods accept employee ID without company argument | Dormant/unwired. Do not expose until service contract and all child references are company-bound and authorized. |
