@@ -253,3 +253,6 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Current-source corrections: tenant middleware now uses the PostgreSQL storage resolver; auth tokens carry separate Central tenantId and operational companyId; local PostgreSQL URL construction exists behind the customer-connection operational gate. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md`.
 - GAP-0077 is strengthened: backup scheduler reads a field absent from the Central Prisma model, runs only at minute 00 and ignores cadence. GAP-0079: plan code still permits employee caps/overage contrary to the approved fixed-plan policy.
 - This does **not** promote module dimensions to verified status. Full route/service/data/permission/import-export/test/integration/E2E/operations assessment remains incomplete. WP-0 in `cycles/CYCLE-01-PLAN-PHASE-41.md` is the next audit task.
+
+
+- GAP-0080 (Trial entitlement): current Trial activation only applies selected plan modules plus selected add-ons; owner-approved Trial requires all launch-supported features. See Phase 41 report and HRMS-41-033. Module dimensions remain Not Assessed until WP-0 is complete.
