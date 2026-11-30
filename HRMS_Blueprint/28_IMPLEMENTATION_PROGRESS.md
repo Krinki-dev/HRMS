@@ -891,3 +891,11 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 ## 2026-11-30 — Phase 38 audit progress
 - Identified GAP-0073 (P1, Open / In Analysis): legacy Attendance shift/holiday write routes and canonical Settings routes apply different role, permission and setup-completion checks. Seed role labels and permission templates also differ from middleware allowlists. Source evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md`.
 - This is a source-confirmed policy inconsistency, not proof of a live exploit. No code changes; runtime role matrix and route-level tests remain required.
+
+
+## 2026-11-30 — Phase 39 backup/recovery audit
+- GAP-0006 evidence strengthened: tenant backup guard refuses shared storage, so Free/Trial public-schema tenants are not backed up by the inspected per-tenant service.
+- GAP-0035 evidence strengthened: SQL dump is gzip-compressed and uploaded without application-layer encryption.
+- Added GAP-0074 (P1): OneDrive app-only client-credentials flow calls delegated-only Microsoft Graph /me/drive endpoints.
+- Added GAP-0075 (P1 evidence gap): inspected application provider flow supports Google Drive/OneDrive only; Syntern-managed backup coverage is not evidenced in the repo path.
+- Account deletion remains fail-closed pending restore verification. No production DB, cloud drive, DDL, migration or deployment activity.
