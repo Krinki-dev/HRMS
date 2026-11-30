@@ -1550,3 +1550,43 @@ Owner decisions are binding: one workspace may contain multiple legal companies;
 
 No production DB, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation. Keep main untouched. Maintain plain-language progress updates and update the handoff, gap register, tracker and audit documents as work advances. Do not claim overall analysis complete or production-ready.
 ```
+
+
+---
+
+## CURRENT AUTHORITATIVE HANDOFF — Phase 38 (2026-11-30)
+
+This is the latest audit checkpoint and supersedes prior next-task lists where they conflict.
+
+- Latest audit report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md`.
+- Phase 38 adds **GAP-0073 (P1, Open / In Analysis)**: legacy Attendance shift/holiday write routes and canonical Settings routes enforce different role, permission and setup-completion policies. Role names in the auth payload, seed role labels, permission middleware bypass names and Settings route allowlist do not align. Role-service Manager template permissions also differ from seed Manager permissions.
+- This is a confirmed source-level policy inconsistency, not proof of a live exploit. No production role assignment or live database was inspected. Verify the intended role matrix and add route-level tests before changing code.
+- GAP-0071 remains Open. Phase 37 shows current first-party shift/holiday screens use canonical Settings APIs, but legacy helpers/routes remain. Complete branch-wide caller and external compatibility inventory before removing or redirecting them.
+- GAP-0070 and GAP-0072 remain Fixed — exact-head CI verified.
+- HRMS-D-003 remains In Progress; GAP-0068 is blocked on Central tenant-user-company mapping and trusted backfill; authenticated password-reset E2E remains outstanding.
+- HRMS-D-004 remains In Progress; the 82-model inventory exists but full query-by-query ownership review is incomplete. Include route policy consistency and cross-company negative tests.
+- HRMS-D-005 remains Blocked pending independent verification of the canonical PostgreSQL migration baseline. No DDL or migration before that gate.
+- Owner pricing constraint remains absolute: fixed plans must have **no employee-count ceiling and no employee-count overage**.
+- Continue only on `architecture/postgres-tenant-isolation`; keep `main` untouched. No production DB, DDL, migration, deployment, payment, credential change or customer-data operation has occurred.
+
+### Next exact work after Phase 38
+1. Inspect role-management UI and persistence to establish whether the role-service templates or seed permission sets are used in actual onboarding/admin flows.
+2. Define a stable role-key/permission policy and test the actual JWT role values against Settings and Attendance routes.
+3. Complete legacy shift/holiday caller and external API compatibility inventory; then select one shared authorization/service path or controlled deprecation.
+4. Continue the remaining HRMS-D-004 service, worker, report, export, WebSocket and database ownership audit.
+5. Recheck CI and branch head before making any status claims.
+
+### Latest copy/paste resume prompt
+```text
+Continue the Syntern HRMS audit from GitHub repository Krinki-dev/HRMS. Work only on architecture/postgres-tenant-isolation; never modify main.
+
+Read HRMS_Blueprint/00_CHAT_HANDOFF_CONTINUATION.md and the master continuity plan, architecture audit, owner decisions, gap register, module tracker, implementation progress, plus cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md and PHASE-38.md. Verify the actual branch head and CI.
+
+Resume with GAP-0073 and GAP-0071. First inspect the role-management UI and persistence to determine whether roles.service templates or prisma/seed.js permission sets govern real user roles. Verify exact JWT role values and compare the route guards on /attendance/shifts and /attendance/holidays with /settings/shifts and /settings/holidays. Build a role matrix and route-level test plan. Then finish the branch-wide legacy API caller/external compatibility inventory. Do not remove routes or helpers or implement a role-policy change until the intended policy and tests are clear.
+
+Current status: GAP-0070 and GAP-0072 fixed with exact-head CI evidence; GAP-0071 open; GAP-0073 P1 open/in analysis. HRMS-D-003 in progress, GAP-0068 blocked on Central tenant-user-company membership mapping/backfill, authenticated password-reset E2E outstanding. HRMS-D-004 in progress; 82-model inventory exists but complete query-by-query audit remains unfinished. HRMS-D-005 blocked pending independent verification of the canonical PostgreSQL migration baseline. No DDL or migration until that gate is satisfied.
+
+Owner decisions: one Syntern workspace can contain multiple legal companies; one login with company switcher and company-specific permissions; company-admin approval for new membership; transfers revoke old and separately approve new membership with history; encrypted Syntern + Google Drive + OneDrive backups; Syntern Cloud plus secure internet/VPN self-hosting at launch, no LAN-only requirement. Fixed plans must have no employee-count ceiling and no employee-count overage. Differentiate by features/modules and measurable infrastructure/service capacity.
+
+No production DB, SQL, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation. Keep main untouched. Do not claim analysis complete or production-ready. Maintain plain-language updates and update the handoff and audit docs as work advances.
+```
