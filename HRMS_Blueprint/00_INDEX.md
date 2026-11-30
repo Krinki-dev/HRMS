@@ -313,3 +313,8 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 
 - Phase 41 additional finding GAP-0080: Trial activation must grant all launch-supported features automatically; current plan/add-on selection is narrower. See Phase 41 report and roadmap task HRMS-41-033.
+
+
+## Phase 42 — Operational ownership audit batch 1
+
+- [Source audit](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42.md): Attendance, Leave, Payroll, Recruitment and Training partial trace; GAP-0024 strengthened; GAP-0081 added. HRMS-D-004 remains In Progress.
