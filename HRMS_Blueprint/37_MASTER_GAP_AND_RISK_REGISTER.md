@@ -335,3 +335,16 @@ These are inherited from prior source-audit notes and must be rechecked against 
 - HRMS-D-004 remains **In Progress**. Attendance fixes close only these scoped findings; the 82-model query-by-query audit, background workers, reports/exports, WebSockets, composite same-company FK feasibility and Central deployed-role/catalog proof remain open.
 - GAP-0068 remains Open / Blocked on Central multi-company membership mapping and trusted legacy backfill. HRMS-D-005 remains Blocked on the canonical PostgreSQL migration baseline.
 - No DDL, migration, production database, deployment or customer-data operation occurred; main untouched.
+
+
+## Cycle 01 Phase 37 — GAP-0071 caller inventory refinement (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
+- The current `/attendance/shifts` frontend route renders ShiftAssignmentPage, which now uses `/settings/shifts` and `/settings/shifts/:id/assign`.
+- The current SettingsPage uses canonical `/settings/holidays` and `/settings/shifts` CRUD/load routes.
+- The inspected AttendanceDashboardPage uses only attendance-record helpers from attendanceLeaveApi; no shift or holiday helper is invoked there.
+- attendanceLeaveApi still exports legacy shift/holiday helpers. A complete branch-wide consumer inventory and external-client compatibility review are not yet proven; do not remove the helpers or routes yet.
+- Attendance controller handlers for updateShift, deleteShift and loadNationalHolidays still invoke methods absent from attendance.service.js. Equivalent canonical Settings operations exist.
+- GAP-0071 remains **Open**, now narrowed to legacy API duplication, missing handler implementations and final caller/compatibility inventory. Do not duplicate business logic in Attendance.
+- The docs checkpoint `8c963c8e5b057307440a6a735796a1aac8aa317f` has successful Backend Tests (run `46314386450`) and Tenant Migration PostgreSQL Integration (run `46314386447`). Phase 36 source head `32573389b9e1a5cfee00d24a54ff4dade179aa08` also passed frontend build. No Phase 37 application source changed.
+- HRMS-D-004 remains In Progress. No DDL, migration, production DB, deployment or customer-data operation. `main` untouched.
