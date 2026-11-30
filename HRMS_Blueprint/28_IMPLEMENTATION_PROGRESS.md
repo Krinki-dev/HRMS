@@ -1009,3 +1009,12 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Added GAP-0102 P2: migration inventory's declared-FK-only cross-tenant scan does not certify scalar logical references without FK constraints; requires expected-reference manifest and same-company validation.
 - Confirmed `copyAllowed: false` and permanent deletion fail-closed before DB resolution/backup/destructive SQL in inspected source.
 - No tests, tenant DB connection/inventory run, application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
+
+
+## 2026-11-30 — Cycle 01 Phase 49 platform tenant administration audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-49.md` (documentation-only).
+- Added GAP-0103 P2: platform tenant notification handlers select an arbitrary company configuration with unqualified `findFirst()`; create may substitute Central tenantId for operational companyId. Requires explicit validated company selection or a true tenant-wide model, plus two-company tests.
+- Revalidated GAP-0095 P1 platform role-name bypass and GAP-0100 P1 subscription target-tenant authorization; both remain open.
+- Selected Central admin raw SQL builders use bound values/fixed identifiers; no injection found in the inspected subset. This is not repository-wide certification.
+- No tests, application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full source audit remains In Progress.
