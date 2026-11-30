@@ -565,3 +565,8 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Added **GAP-0119 P2**: inventory orphan predicate overlaps nullable-reference predicate; the same NULL FK fixture is counted in both buckets.
 - No canonical risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
 - Next: independent row-by-row manifest/DDL reconciliation, then final dependency-ordered implementation roadmap and acceptance-suite verification. `copyAllowed=false`.
+
+
+### Phase 78 continuity correction
+
+The dedicated Phase 77 report is now present on the current branch at `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md` (file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`). The Phase 78 statement that it was missing is historical and no longer a current traceability gap. GAP-0119 remains Open.
