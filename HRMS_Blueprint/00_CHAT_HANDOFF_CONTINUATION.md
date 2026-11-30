@@ -2598,3 +2598,12 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Updated risk register, provisional 120-row gap matrix and expected-reference manifest. Statuses remain provisional until full current-source and exact-head test proof is complete.
 - No tests, runtime HTTP, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payments/provider, credential or destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
 - **Next:** continue revalidating tenant membership/platform privilege and Central RLS findings GAP-0095–GAP-0101 and GAP-0108–GAP-0111; then finish KYC task lifecycle/worker and backup migration gates. Keep `main` untouched and implementation blocked pending independent roadmap verification.
+
+
+### Phase 81 platform privilege and tenant-binding addendum
+
+- Revalidated GAP-0095: platform admin guard accepts role claim and tenant roles can be created/assigned with arbitrary names; Central `is_platform_admin` must be sole authority.
+- Revalidated GAP-0100: subscription admin path accepts tenant Admin and caller-selected tenantId for RLS context; cross-tenant access remains open.
+- Revalidated GAP-0111: OTT create/exchange still lacks principal/target membership binding and uses unverified token fallback with process-local storage.
+- Revalidated GAP-0108: audit list/count omit company_id while export is scoped.
+- Exact paths and acceptance criteria are in Phase 81 report and manifest. These remain open; no additional gap ID assigned. GAP-0120 remains new and open.
