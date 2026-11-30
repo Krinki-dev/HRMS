@@ -505,3 +505,17 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | Settings branch/department/designation/holiday | Service reads/updates by id + company; create stamps company_id | Active positive writer/reader controls. |
 | Settings shift assignment | Transaction validates active shift + company, active employee IDs + company, and existing assignment shift company before replacement | Positive writer control; does not replace GAP-0094 reader predicates. |
 | Employee exit/FnF service | Service file exists; no mounted route/controller/import found; methods accept employee ID without company argument | Dormant/unwired. Do not expose until service contract and all child references are company-bound and authorized. |
+
+
+## Phase 87 — Communication, Reports and dormant system references
+
+| Reference / route | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Notification config | Two mounted routers provide company-scoped config/test endpoints only | Active config feature; not announcement delivery/read API. |
+| Announcement controller/service | Controller has list/unread/markRead/markAllRead/send, but no standard server mount imports it; markRead helper itself lacks company/audience check | GAP-0085 P3 dormant hazard; require company + audience + expiry validation before wiring. |
+| Communication/Survey APIs | No /api/v1/communication server mount; current /announcements frontend route is placeholder; schema/docs only | GAP-0093 P2 not wired/not verified. Owner must defer/hide or approve full company/audience-scoped implementation. |
+| Reports | Mounted routes only monthly attendance and payroll summary; no temp_exports workflow found | Active summaries only; do not assume scheduled/file exports. |
+| `temp_exports` | Prisma + docs only; no active backend writer/reader or signed URL route found | Schema-only/dormant. Before activation, bind company + owner + object key + expiry + cleanup + audit. |
+| `accounting_integrations` | Prisma + docs only; no active backend service/controller use found | Schema-only/dormant; accounting integration not verified. |
+| `sync_conflict_logs` | Prisma + docs only; no active sync engine/route found | Schema-only/dormant; sync conflict workflow not verified. |
+| Operational `tenant_branding` | Prisma + docs only; no active operational CRUD found; Central tenant branding fields/routes are a distinct identity domain | Schema-only/dormant; do not conflate with Central tenants. |
