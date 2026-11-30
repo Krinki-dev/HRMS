@@ -1028,3 +1028,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Added GAP-0105 P2: Training create accepts trainer employee and target department IDs without same-company validation.
 - Training nomination employee validation and requisition parent-row scoping are positive controls, but do not cover these scalar reference fields.
 - No tests, application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full 82-model audit remains In Progress.
+
+
+## 2026-11-30 — Cycle 01 Phase 51 attendance/leave and payroll/FnF audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-51.md` (documentation-only).
+- Added GAP-0106 P1: payroll `processRun` deletes payslips, creates replacements, updates run totals/status and marks encashments paid through separate non-transactional writes. Requires atomicity, concurrency/state guards and failure-injection tests.
+- Added GAP-0107 P2: payroll consumes eligible leave encashments and marks them paid without writing the generated `payslip_id`; encashment creation currently fails closed, so this is conditional on legacy/pre-existing rows.
+- Confirmed regularization and overtime approval paths validate employee/company ownership; payroll bonus create/remove validates run and employee company.
+- `compoff_records` is dormant in searched executable paths; active comp-off accrual updates leave_balances. Employee exit/FnF helper remains unmounted and company-blind. GAP-0094 employee-shift and GAP-0081 salary-structure ownership remain open.
+- No tests, app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
