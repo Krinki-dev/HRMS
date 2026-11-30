@@ -828,3 +828,8 @@ Phase 28 source review and implementation are recorded in [CYCLE-01-IMPLEMENTATI
 - Current first-party shift and holiday management screens use canonical Settings APIs. Legacy Attendance shift/holiday helpers and routes remain, and three controller calls still target absent Attendance service methods (updateShift, deleteShift, loadNationalHolidays).
 - GAP-0071 remains Open pending complete branch-wide consumer and external API compatibility inventory. No legacy route/helper removal is authorized by this bounded review.
 - HRMS-D-004 remains In Progress; no claim of complete query-by-query ownership certification.
+
+
+## Phase 38 — Attendance authorization policy drift
+- GAP-0073 (P1, Open / In Analysis): Attendance legacy shift/holiday writes use attendance module permissions only; canonical Settings writes add setup-complete and exact role allowlist checks. Seeded role labels and permission templates are inconsistent with those allowlists. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md`.
+- Treat as a confirmed source policy mismatch, not a proven live exploit. Establish role matrix and add route-level tests before remediation.
