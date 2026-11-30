@@ -2505,3 +2505,10 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Expected-reference manifest cross-reference correction: `fbf347f69d8702cef44401492c85fc961f13d8f7`.
 - Phase 76 report erratum: `3a18fbb6cddc9f7c46caa21b56436adda8f8ed0f`.
 - The initial status table is historical; later dispositions supersede it. A normalized current status matrix remains a required next deliverable.
+
+
+### Phase 78 continuity correction — Phase 77 report restored
+
+- The dedicated Phase 77 report is now present on the current branch and was re-fetched: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md`, file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`.
+- The Phase 78 report's earlier statement that Phase 77's report was not retrievable is historical and no longer describes the current branch.
+- GAP-0119 remains Open: nullable FK rows are counted in both orphan and nullable-reference diagnostics. The inventory remains read-only and `copyAllowed=false`.
