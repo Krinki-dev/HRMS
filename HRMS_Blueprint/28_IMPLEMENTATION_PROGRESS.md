@@ -1106,3 +1106,11 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Training child write paths now contain company-owned training and employee checks; existing focused test file covers selected cases, but no tests were run. GAP-0026 remains Fixed — Awaiting CI/E2E. Asset allocation/by-employee paths have ownership controls; return integrity/corruption coverage remains incomplete under GAP-0027.
 - Compliance filing/TDS selected paths showed company/identity anchoring. Announcement read controller/helper is not mounted in inspected standard server routes; OTT tenant-binding trace remains follow-up.
 - No application code changed and no tests, database, SQL/DDL, migration, backup/restore, deployment, payment, credentials or customer-data operation was performed. `main` untouched.
+
+
+## Cycle 01 Phase 59 — OTT tenant-switch identity binding review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-59.md`; report commit `ca9139f9ea7fd8bc3f1412124df766f73b7df53d`.
+- Added **GAP-0111 P1**: OTT creation trusts request-body user ID/subdomain/token without binding to authenticated principal and approved target membership; exchange ignores stored subdomain and queries active user by ID alone before signing a fresh token. Client-supplied token fallback is also not verified by exchange handler.
+- Remediation must preserve the approved one-login/multiple-company experience while enforcing explicit active membership and immutable Central tenant + operational company binding.
+- No OTT-specific test file was found in the inspected backend test tree. No tests executed; no app code, database, SQL/DDL, migration, deployment, payment, credential or customer-data operation performed. `main` untouched.
