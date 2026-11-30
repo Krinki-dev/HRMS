@@ -555,3 +555,13 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Cross-references corrected: GAP-0081 Payroll salary structure; GAP-0086 payroll report/Compliance payslip reads; GAP-0104 Recruitment requisition writer; GAP-0093 communication/survey wiring vs GAP-0085 dormant announcement helper.
 - 118 unique historical IDs exist; initial structured table has only 40 rows. Full canonical status matrix remains required. No canonical open finding closed.
 - No tests/runtime/DB/SQL/migration operations. No app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 78 — independent manifest and inventory contract review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`.
+- Phase 77 duplicate dispositions in the master register/manifest were reconciled: GAP-0117 is superseded by GAP-0082; GAP-0041 by GAP-0003. No duplicate remediation stream should be created.
+- Documentation continuity drift recorded: risk register/manifest include Phase 77 corrections, while this tracker, progress tracker and handoff had not yet advanced beyond Phase 76; the Phase 77 cycle report was not found at its expected path.
+- Added **GAP-0119 P2**: inventory orphan predicate overlaps nullable-reference predicate; the same NULL FK fixture is counted in both buckets.
+- No canonical risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
+- Next: independent row-by-row manifest/DDL reconciliation, then final dependency-ordered implementation roadmap and acceptance-suite verification. `copyAllowed=false`.
