@@ -15,7 +15,7 @@ This batch traced six additional module areas. Four actionable ownership/integri
 | GAP-0082 | P1 | Open | Employee extended address/education/family/previous-employment endpoints use URL employee ID without company ownership validation |
 | GAP-0083 | P1 | Open | Expense claim approval updates client-supplied expense item IDs without proving each item belongs to the company-scoped claim |
 | GAP-0084 | P2 | Open | Asset creation accepts branchId without validating that the branch belongs to the authenticated company |
-| GAP-0085 | P2 | Open / route exposure unverified | Notification markRead upserts by notification ID + user ID without checking announcement company/audience; route mount for this controller was not located in inspected route files |
+| GAP-0085 | P3 | Dormant code hazard — not mounted in standard server route tree | Notification markRead lacks company/audience validation, but current server.js mounts notifications.routes.js (settings/config only), not notifications.controller.js; no current HTTP exposure found |
 | GAP-0086 | P2 | Open | Payroll report loads payslips by company-owned run ID only and does not independently constrain the employee relation to the same company; schema has no composite same-company FK for this relationship |
 
 ## 2. Employees — GAP-0082 (P1)
@@ -65,6 +65,8 @@ No runtime exploit was attempted. Treat as a source-confirmed missing ownership 
 
 The current route requires expenses.edit for approval. That permission does not replace child-object ownership validation.
 
+A further review of employees.exit.service.js found company-blind employee_exits/FnF methods (initiateExit, calculateFnF, processSettlement) that use employeeId only. GitHub code search found no import/caller, and backend/server.js has no exit route. Treat this as an unmounted legacy helper, not a confirmed reachable endpoint; any future wiring must pass companyId and validate the employee, exit, settlement and login rows before writes.
+
 ## 4. Assets — GAP-0084 (P2)
 
 **Reviewed**
@@ -90,9 +92,9 @@ Asset list/get/update/remove and allocation operations generally bind the asset 
 
 List, unreadCount and markAllRead filter announcements by companyId and user audience. In contrast, \`markRead(db, notificationId, userId)\` directly upserts \`announcement_reads\` using only announcement ID + user ID. The controller calls it with \`req.params.id\` and \`req.user.id\`, without passing companyId or verifying the announcement belongs to the active company and is visible to that user.
 
-**Impact:** a user who knows another company's announcement ID may create/update a read receipt against that announcement. This is an integrity/isolation defect; the inspected handler does not itself return the announcement content.
+**Impact if later mounted:** a user who knows another company's announcement ID may create/update a read receipt against that announcement. This is an integrity/isolation defect; the handler does not itself return announcement content.
 
-**Route caveat:** the reviewed notification config route files did not show a route mounting the announcement controller's markRead handler. The source-level handler/controller gap is confirmed; external or alternate route registration is **Unknown / Not Verified**. Do not claim a reachable HTTP exploit until the complete route tree is traced.
+**Route disposition:** current backend/server.js mounts /api/v1/notifications to notifications.routes.js, which contains settings/configuration endpoints and does not import notifications.controller.js. The markRead controller/service is therefore not reachable through the inspected standard server route tree. Keep as a dormant-code hazard (P3), not a currently reachable HTTP vulnerability. Recheck all route mounts before enabling it.
 
 **Required remediation:** pass companyId; resolve announcement by ID + companyId + audience visibility before upsert; ensure markRead is mounted only behind auth and appropriate route policy; add foreign-company and unauthorized-audience tests.
 
