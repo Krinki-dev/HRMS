@@ -923,3 +923,6 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Railway connector access exposed one workspace with zero accessible projects; deployment-level backup/scheduler evidence remains Unknown / Not Verified.
 - Exact source head `30e5451ac1344337e2698b455aa9bed2761fd93c`: Backend Tests run `46328159791` success; Tenant Migration PostgreSQL Integration run `46328159792` success. These do not verify live DB, scheduler runtime, backups/restores, browser E2E or production readiness.
 - No application code, tests manually executed, DB, SQL, DDL, migration, payment, deployment, credential, customer data or destructive action was changed/performed. `main` untouched.
+
+
+- Additional Phase 41 finding GAP-0080: Trial entitlement helper grants only selected plan modules and selected add-ons; onboarding defaults add-ons to empty. This conflicts with owner-approved full-feature 90-day Trial. Added HRMS-41-033 to the verified roadmap. No code changed.
