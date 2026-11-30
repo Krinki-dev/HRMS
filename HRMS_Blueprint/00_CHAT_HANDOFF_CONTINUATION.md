@@ -2248,3 +2248,33 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 4. Consolidate a canonical Central migration manifest (dependencies, targets, status, checksums, postconditions) and the operational PostgreSQL baseline plan. Keep inventory copy disabled until all ownership paths and backup/restore acceptance are verified.
 5. Independently verify the final implementation roadmap, source claims, dependencies and acceptance tests. Do not start application implementation until the complete source audit and roadmap are independently verified.
 6. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production databases, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 71 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 71 starting HEAD:** `6f0c3984a2e02afbb4630923a454a44fb176f508` (verified identical to branch before this phase).
+- **Phase 71 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-71.md` — commit `47e6142ac2487d693a9f50fb736daea1045da91e`.
+- **Phase 71 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — final update commit `b509cca262e8492bd0f2512ea5162ae41d0e3916`.
+- **Phase 71 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `539cd84c04ee4f1cb84a811ed99184eb6a85c4ac`.
+- **Phase 71 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `93508283dbadfa8479acbc63de10e711c61d854c`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 71 results
+- Revalidated **GAP-0113 P1**: middleware resolves tenant storage but does not expose a supported explicit datasource descriptor; both KYC start routes inspect private Prisma `_datasources` and fall back to environment URLs. Queue creates a second Prisma client; worker defaults to `new PrismaClient()` when no db handle is provided. No runtime cross-tenant access demonstrated.
+- **GAP-0116 P2 added:** tenant middleware caches one PrismaClient per unique full URL indefinitely, with no upper bound, eviction, active-use tracking, disconnect-all export or shutdown cleanup. Dedicated-schema and customer-managed DB URLs are tenant-specific. Three separate Central Prisma singleton factories target the same Central URL. Runtime exhaustion is not demonstrated.
+- Auth and platform-admin temporary tenant clients generally disconnect in inspected paths; standardize cleanup through finally-based helpers and test exception paths.
+- `tenantSessionMiddleware` is intentionally a no-op because operational isolation uses tenant DB/schema routing and Central RLS uses transaction-scoped helpers. No defect assigned for this design.
+- GAP-0061 process-local queue, GAP-0005 provisioning recovery, GAP-0088 sensitive KYC result authorization and GAP-0089 task cancellation scoping remain open.
+- No tests, Prisma validation, runtime requests, DB probes, SQL/DDL/migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. No app source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 72
+1. Continue active scalar-reference writer/reader reconciliation for the remaining modules and routes; focus on actor/target ownership, recruitment requisition department/designation/branch, payroll bonus/run/employee binding, expense claim/item ownership, asset branch/allocation ownership and attendance shift/employee links.
+2. Complete the expected-reference manifest with each field classified as enforced FK, app-validated same-company relation, cross-database link, global/system identifier, opaque ID collection, dormant/schema-only or owner-decision required.
+3. Add migration-copy blockers and acceptance tests for every unvalidated logical reference. Keep `copyAllowed: false` until all relationships are verified or explicitly owner-exempted.
+4. Consolidate a single Central Prisma factory and a bounded tenant-client lifecycle into the implementation roadmap; do not implement until the source audit and roadmap are independently verified.
+5. Independently verify the final implementation roadmap, dependency order and acceptance tests. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
