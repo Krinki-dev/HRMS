@@ -263,3 +263,10 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Reviewed Attendance, Leave, Payroll, Recruitment and Training service/controller/route slices against the Phase 30 82-model inventory. Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42.md`.
 - GAP-0022 and GAP-0023 appear fixed in current Leave source/tests, awaiting exact-head CI and authenticated E2E. GAP-0026 Training ownership paths appear fixed in current source/tests, awaiting CI/E2E. GAP-0024 Recruitment interview/offer authorization remains open and is strengthened. GAP-0081 added for unvalidated Payroll salary_structure_id company ownership.
 - This is not module sign-off. Module dimensions remain Not Assessed until full route/service/data/security/import-export/test/integration/E2E/operations evidence is complete. HRMS-D-004 remains In Progress.
+
+
+## Phase 42 — Module audit batch 2 (partial; not sign-off)
+
+- Partial source trace completed for Employees (extended personal-data endpoints), Assets, Expenses, Performance, Notifications and Reports. Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-2.md.
+- New gaps: GAP-0082 employee extended child endpoints missing parent company guard (P1); GAP-0083 expense approval trusts arbitrary item IDs outside the authorized claim (P1); GAP-0084 asset branch reference not company-validated (P2); GAP-0085 notification markRead lacks company/audience validation, route exposure unverified (P2); GAP-0086 payroll report child payslip employee-company integrity filter missing (P2 conditional).
+- Performance primary paths reviewed are generally company-bound, but complete module review and all route/E2E/test evidence remain open. No module is marked complete from this partial batch. HRMS-D-004 remains In Progress.
