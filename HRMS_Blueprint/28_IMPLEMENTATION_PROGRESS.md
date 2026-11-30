@@ -1372,3 +1372,13 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 
 - After Phase 80 and Phase 81 source-review tranches were recorded, revised remaining source-audit estimate from 3–5 to **2–4 focused sessions**. Full 82/17 model reference reconciliation, remaining finding verification, owner decisions and PostgreSQL runtime proof remain incomplete.
 - Revised overall estimate: **34–52 focused sessions** (roadmap 1–2; independent verification 1; P0/P1 implementation 27–40; integration/recovery/release 3–5). This is an estimate, not a commitment; no implementation or production operations have begun.
+
+
+## 2026-11-30 — Cycle 01 Phase 82 operational core reference tranche
+
+- Re-fetched the 82-model operational Prisma schema and current Employee, Attendance, Leave and Settings service paths.
+- Revalidated GAP-0046 P1: Employee create/update writes caller-supplied branch/department/designation/manager IDs without same-company parent validation; Prisma relations are independent single-column FKs with no composite company-parent enforcement.
+- Revalidated GAP-0094 P2: Settings shift assignment writer validates employee and shift company, but Attendance check-in reads employee_shifts by employee/effective date and does not filter joined shift.company_id.
+- Revalidated GAP-0118 P2: onboarding draft saveStep accepts body employeeId and writes it after validating only the draft company.
+- Recorded the core operational reference tranche in Phase 82 report and expected-reference manifest; added current-source rows to provisional gap matrix. No new gap ID and no canonical gap closed.
+- No tests, Prisma validation, SQL parsing, DB/catalog query, migration, backup/restore, deployment/payment/provider/credential/destructive operation. No app source/test/schema/SQL changed; `main` untouched; `copyAllowed=false`.
