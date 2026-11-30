@@ -621,3 +621,9 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-82.md` and Phase 82 expected-reference manifest section.
 - Revalidated GAP-0046 P1, GAP-0094 P2 and GAP-0118 P2 against current Prisma declarations and mounted Employee/Attendance/Leave/Settings service paths. All remain Open.
 - No new gap ID assigned and no canonical gap closed. Operational physical PostgreSQL DDL remains unverified due GAP-0003 P0. `copyAllowed=false`.
+
+
+### Phase 82 addendum — Payroll and Recruitment
+
+- Revalidated GAP-0081, GAP-0086, GAP-0104, GAP-0106, GAP-0107 and GAP-0024; all remain Open. Added **GAP-0121 P1** for candidate.job_id cross-company reference validation. See Phase 82 report and manifest.
+- No tests/runtime/DB/SQL/migration/deployment operations. No application code changed. `copyAllowed=false`.
