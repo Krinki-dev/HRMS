@@ -482,3 +482,12 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Standard employee import is JSON bulk import (max 1,000 rows) with create permission and sensitive-payload checks. Workbook schema/validator files are present but no XLSX route/service wiring was found in the inspected standard server route tree; classify workbook import/export as Not Wired / Not Verified, not an active feature.
 - Selected Central raw SQL review found parameter binding and fixed SQL identifier fragments in the inspected platform/admin builders; no injection was identified in those selected paths. This is not repository-wide SQL certification.
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-45.md`. No application code/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data change. No tests executed; `main` untouched. HRMS-D-004 and full audit remain In Progress.
+
+
+## Cycle 01 Phase 46 — Platform admin route coverage and subscription tenant binding (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-46.md`.
+- **GAP-0095 strengthened (P1):** the same tenant-role/JWT `super_admin` alternative remains in `plans.routes.js` and `brand.routes.js` document-review authorization, in addition to `admin.routes.js`. A tenant-created `super_admin` role can therefore satisfy multiple platform-only gates. Central `is_platform_admin` must be the sole authority; centralize and regression-test the guard.
+- **GAP-0100 (P1, Subscription/Central tenant authorization): Open.** Subscription administration routes accept `restrictTo('super_admin', 'Admin')`, then use caller-supplied `:tenantId` to establish `withTenantRLS` context. The helper scopes data to that ID but does not authorize the caller to choose it. A tenant Admin can therefore target another tenant's pricing configuration, invoices and invoice PDF; PATCH can modify another tenant's pricing. Require Central platform-admin identity for platform administration or bind tenant self-service strictly to the authenticated tenant. Runtime exploit/request test not run.
+- Positive pattern: tenant self-service subscription endpoints resolve the Central tenant ID from authenticated context rather than accepting an arbitrary target.
+- No application source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data operation. No tests executed; `main` untouched. HRMS-D-004 and full source audit remain In Progress.
