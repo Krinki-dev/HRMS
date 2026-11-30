@@ -1428,3 +1428,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Confirmed identity-domain cautions: Central central_user_index.company_id maps to tenants.id; central_kyc_records.employee_id is cross-database; ID-like actor/provider/object keys are not automatically FKs.
 - This is schema declaration inventory only; no physical PostgreSQL DDL, deployed catalog, same-company equality or active-use claim. No Prisma validate/generate or DB/SQL execution.
 - No app source/test/schema/SQL/migration changed; no new gap ID and no existing gap closed; `main` untouched; `copyAllowed=false`.
+
+
+## 2026-11-30 — Cycle 01 Phase 86 Employee records, lifecycle and Settings review
+
+- Confirmed employee document and bank-account active routes/services validate parent employee ID + authenticated company; bank reads require sensitive permission and employee detail masks account numbers.
+- Confirmed employee update-request list/approve/reject paths scope audit rows by company and employee mutation by employee ID + company.
+- Reviewed Settings company/branch/department/designation/holiday/shift writers; shift assignment is transactional and validates shift + active employees under company and rejects existing foreign-shift assignments.
+- Classified `employees.exit.service.js` as dormant/unwired: no mounted route/controller/import found; current service methods accept employee ID without company argument. Do not expose until service contract is company-bound and authorized.
+- No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/payment/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
