@@ -124,3 +124,24 @@ Required remediation:
 This is a bounded source reconciliation, not the final full-project audit. The module tracker still contains Not Assessed dimensions; a passing backend and tenant-migration CI run does not close that audit.
 
 Next: execute the Phase 41 plan to complete module-by-module source tracing and turn the verified gaps into a dependency-ordered, independently reviewed implementation plan. Do not begin production migration, deployment, customer DB connectivity, live payment, deletion or data movement. `main` remains untouched.
+
+
+## 4A. GAP-0080 (P1) — Trial activation does not automatically grant all product features
+
+**Status: Open — source-confirmed mismatch with owner-approved Trial policy; runtime entitlement behavior not exercised.**
+
+Owner-approved direction: a 90-day Trial has all product features enabled, without feature restrictions; Trial remains in shared `public`.
+
+Evidence:
+- `backend/modules/platform/subscriptionEntitlements.js::buildTrialPlanEntitlements()` derives Trial modules from the selected plan's `included_modules` plus only the `selectedAddons` supplied by the client. It does not construct an all-product-feature entitlement set.
+- `backend/modules/platform/subscription.controller.js::activateTrial()` calls that helper and upserts only the returned module list; it disables other tenant module rows.
+- `frontend/src/pages/onboarding/PlanSelectionStep.jsx` initializes `selectedAddons` to an empty array and lets the user opt into add-ons. The Trial action sends that selection.
+- The current Pro catalog includes a defined set of modules and lists other modules as add-ons; Trial access is therefore tied to plan/add-on selection rather than automatically granting all product modules.
+
+Impact: a newly registered Trial customer can be restricted to selected plan modules, contrary to the approved full-feature Trial requirement. This is a product entitlement mismatch, not evidence of unauthorized access.
+
+Required remediation:
+1. Define a server-owned Trial entitlement policy that enables all launch-supported HRMS product modules/features without trusting client-selected add-ons.
+2. Keep service fair-use, abuse prevention, security and infrastructure limits separate from feature gating and employee limits.
+3. Ensure Trial expiration transitions to Free entitlements without deleting data; preserve shared-public storage.
+4. Add tests proving every supported module is enabled during Trial, unsupported/hidden/deprecated modules remain explicitly classified, and expiry changes entitlements without data loss.
