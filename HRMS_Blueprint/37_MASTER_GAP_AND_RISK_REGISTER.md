@@ -563,3 +563,15 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Active employee, attendance, automation/KYC and employee-update-request audit writers inspected in this batch set company and actor IDs. Generic `shared/utils/auditLog.js` omits company ID and writes field names inconsistent with current Prisma schema; no branch-local caller was established, so treat as legacy/dormant, not active.
 - Automation index mounts root automation and KYC routers; their KYC audit helper writes company and user IDs. Standard notification event notifier calls service `create` with company context and stakeholder IDs from company-filtered user queries. The controller's mark-read methods remain unmounted by standard HTTP routes.
 - Payroll integration test and WebSocket scope test inspected but not executed. Payroll integration test does not cover expense reimbursement linkage. No database or runtime operation performed; `main` untouched.
+
+## GAP-0109 — KYC employee link lacks operational company ownership validation
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed
+- **Module / stream:** Automation / KYC; Central-to-operational identity boundary
+- **Evidence:** `backend/modules/automation/kyc/kyc.routes.js`, `backend/modules/automation/automation.routes.js`, `backend/shared/utils/centralDb.js::linkKycToEmployee`, `backend/modules/automation/index.js`, `backend/server.js`, and `backend/prisma/central.prisma::central_kyc_records`. Detailed trace: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-54.md`.
+- **Finding:** Both mounted KYC link handlers accept a request-supplied `employeeId`, verify the KYC record under the authenticated Central tenant, and persist the employee UUID. Neither verifies that the employee exists in the operational database under `company_id = req.user.companyId`. The Central record stores `employee_id` without an operational `company_id`; there is no cross-database FK. Tenant scoping alone does not establish same-company ownership in a workspace with multiple legal companies.
+- **Impact:** A KYC record can be linked to an employee UUID from another operational company in the same workspace, or to a nonexistent employee. The stored link does not independently preserve which operational company owns it.
+- **Required fix:** Validate employee ID + authenticated company ID against the operational DB before linking; reject deleted/missing/foreign-company employees; define and persist explicit company context for the Central link; apply the same contract to both route paths or safely consolidate the duplicate legacy handler.
+- **Acceptance tests:** same-company link succeeds; foreign-company, nonexistent and deleted employee IDs fail; KYC record from another Central tenant fails; multi-company workspace link preserves company identity; both effective route paths enforce identical authorization.
+- **Verification:** Static source audit only. No runtime request or tests executed. No database operation performed.
