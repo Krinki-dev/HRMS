@@ -324,3 +324,8 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - Source audit batch 2: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-2.md (Employees extended APIs, Assets, Expenses, Performance, Notifications and Reports).
 - GAP-0082 through GAP-0086 added to the risk register. Module status remains partial; HRMS-D-004 remains In Progress.
+
+
+## Phase 42 — Organization, Settings and Roles
+
+- Source audit: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md. GAP-0087 added for missing settings.view guards on organization reference GET routes. HRMS-D-004 remains In Progress.
