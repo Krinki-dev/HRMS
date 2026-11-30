@@ -318,3 +318,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Phase 42 — Operational ownership audit batch 1
 
 - [Source audit](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42.md): Attendance, Leave, Payroll, Recruitment and Training partial trace; GAP-0024 strengthened; GAP-0081 added. HRMS-D-004 remains In Progress.
+
+
+## Phase 42 — Operational ownership audit batch 2
+
+- Source audit batch 2: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-2.md (Employees extended APIs, Assets, Expenses, Performance, Notifications and Reports).
+- GAP-0082 through GAP-0086 added to the risk register. Module status remains partial; HRMS-D-004 remains In Progress.
