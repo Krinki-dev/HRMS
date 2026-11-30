@@ -801,19 +801,19 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## Cycle 01 Phase 72 — Employee nested-resource ownership review (2026-11-30)
 
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-72.md`.
-- **GAP-0117 P1 added:** mounted Employee nested address, education, family and previous-employment routes pass request-path employee IDs to services without binding the parent employee to authenticated `companyId`. Child reads/writes use `employee_id` only. In shared public storage, known foreign employee UUIDs may expose or mutate another company's nested HR records. No runtime exploit executed.
+- **GAP-0117 disposition correction:** this Phase 72 finding duplicates the earlier canonical GAP-0082 (Phase 42) for the same mounted Employee nested address, education, family and previous-employment routes. GAP-0082 remains Open; GAP-0117 is Superseded and is not a separate active finding.
 - Affected operations include address list/upsert/copy, education list/create/update/delete/bulk, family list/create/update/delete/bulk/nominee check, and previous-employment list/create/update/delete/bulk.
-- GAP-0009 P1 (full RBAC/object ownership) and GAP-0046 P1 (same-company relational integrity) remain open; GAP-0117 is a concrete active route/service finding and does not close either broader risk.
+- GAP-0009 P1 (full RBAC/object ownership), GAP-0046 P1 (same-company relational integrity) and canonical GAP-0082 P1 remain open; the duplicate GAP-0117 does not create another work item.
 - Positive control: Compliance `updateUAN` uses both employee ID and authenticated company ID in its update predicate. Payroll-dependent payslip reads remain an expected-reference equality test under GAP-0046/GAP-0102.
 - Notifications feed controller is not mounted in standard server routes; service notifications are emitted by internal event-notifier callers with company-scoped recipient lookup. Do not classify unmounted controller body fields as an active public route.
 - Employee exit/FnF service file has no active mounted caller established; retain as dormant/schema-only until route wiring is proven.
 - No existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
 
 
-## GAP-0117 — Employee nested-resource routes omit parent employee company ownership
+## GAP-0117 — Superseded duplicate of GAP-0082 (Employee nested-resource ownership)
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed static ownership gap; runtime not executed
+- **Status:** Superseded — duplicate of the earlier canonical GAP-0082; do not count or track as a separate active finding
 - **Module:** Employees / addresses, education, family and previous employment
 - **Evidence:** `backend/modules/employees/employees.routes.js` nested routes at lines 217-298; `backend/modules/employees/employees.extended.controller.js` handlers around lines 132-290; `backend/modules/employees/employees.extended.service.js` address, education, family and previous-employment services around lines 188-545; phase report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-72.md`.
 - **Finding:** The request path supplies `req.params.id` as employeeId. Route middleware authenticates the caller and checks Employees module/view/edit permissions, but does not bind that employee ID to `req.user.companyId`. The controller does not perform a parent employee ownership lookup and does not pass companyId. Services query child rows by `employee_id` only and create child rows with the supplied employee ID. Update/delete methods constrain child ID plus employee ID but still do not prove the parent employee belongs to the caller's company.
@@ -882,5 +882,31 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Corrected Phase 68 operational model count: current operational Prisma schema has 82 model declarations, not 83; the earlier count included the scalar field named `model` inside `assets`. Central schema has 17 model declarations. Erratum appended to Phase 68 report.
 - Revalidated inventory boundary: read-only, `inventoryOnly=true`, `copyAllowed=false`; direct company roots and validated FK-dependent paths are classified, but scalar/no-FK, JSON, polymorphic and cross-database references remain outside the FK graph.
 - Inventory does not consume the manifest and does not prove same-company equality for single-column FKs. PostgreSQL integration test is conditional on `TENANT_MIGRATION_TEST_DATABASE_URL`; no tests or CI run performed.
-- GAP-0102 remains open; GAP-0115–GAP-0118 remain open. No new gap ID assigned and no existing risk closed.
+- GAP-0102 remains open; GAP-0115, GAP-0116 and GAP-0118 remain open. GAP-0117 is superseded as a duplicate of GAP-0082. No new gap ID assigned and no existing risk closed.
 - No tests/runtime/DB/SQL/migration/deployment operations. No application source/test/schema/SQL changes. `main` untouched.
+
+
+## Phase 77 — independent gap consistency and duplicate review (2026-11-30)
+
+### Duplicate / superseded ID dispositions
+
+- **GAP-0041 → GAP-0003:** duplicate tracking ID for the same PostgreSQL operational migration-baseline defect (MSSQL lock/history versus PostgreSQL datasource). GAP-0003 P0 is canonical; GAP-0041 is Superseded. Preserve the historical ID in phase records but do not create a separate roadmap task.
+- **GAP-0117 → GAP-0082:** Phase 72 re-discovered the same mounted Employee nested-resource ownership defect already recorded in Phase 42. GAP-0082 P1 is canonical; GAP-0117 is Superseded. Phase 72 source evidence remains useful, but no second remediation task is required.
+- **GAP-0053 → GAP-0035:** backup dump encryption issue is consolidated under GAP-0035.
+- **GAP-0054 → GAP-0034:** notification settings route mismatch is consolidated under GAP-0034.
+- **GAP-0059 → GAP-0032:** salary-components endpoint is the remaining onboarding API residual.
+- **GAP-0052 expands GAP-0006:** retain its Central/MinIO backup coverage evidence as scope under the backup/restore umbrella; do not create a duplicate top-level implementation stream.
+- **GAP-0030:** Superseded / Not a defect under the frozen architecture; operational business tables use tenant DB/schema routing plus company_id filters, not operational RLS.
+- **GAP-0033:** Superseded at source level because matching document upload/list/download/review routes now exist; runtime storage/review verification remains a separate acceptance item.
+- **GAP-0104 remains distinct from GAP-0102:** GAP-0104 tracks active Recruitment requisition create/update writer validation; GAP-0102 tracks the completeness of the expected-reference/migration inventory. Both are required in the roadmap.
+- **GAP-0081 remains distinct from GAP-0046:** GAP-0081 is the specific Payroll salary_structure_id writer/read-path defect; GAP-0046 is the broader same-company relational-integrity umbrella.
+- **GAP-0086 remains distinct from GAP-0102:** GAP-0086 tracks active Reports/Compliance payslip reader scoping; GAP-0102 tracks manifest coverage.
+- **GAP-0093 remains distinct from GAP-0085:** GAP-0093 is feature wiring/launch-scope absence for communication/surveys; GAP-0085 is a dormant announcement-read helper that must not be wired without ownership checks.
+
+### Phase 69–75 cross-reference corrections
+
+- Phase 72's Employee nested-resource finding is now linked to canonical GAP-0082; GAP-0117 is superseded.
+- Phase 73 salary-structure validation is tracked under GAP-0081 as well as the broader GAP-0046/GAP-0102 integrity work. Payroll report/Compliance payslip reads by payroll_run_id without employee-company filtering are tracked under GAP-0086.
+- Phase 74 Recruitment requisition department/designation/branch writer validation is tracked under GAP-0104 and GAP-0102 (distinct scopes).
+- Phase 75 confirms GAP-0093 communication/survey routes remain unmounted; announcement-read helper remains dormant under GAP-0085.
+- These corrections do not close any canonical open finding. Acceptance criteria remain required.
