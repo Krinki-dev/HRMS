@@ -580,3 +580,10 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Phase 77 report is present; Phase 78 missing-report note is corrected.
 - GAP-0117 remains Superseded duplicate of GAP-0082. GAP-0041 remains Superseded duplicate of GAP-0003.
 - No new gap ID assigned and no canonical open finding closed. No tests/runtime/DB/SQL/migration operations; no app source/test/schema/SQL changes; `main` untouched.
+
+
+### Phase 79 Central reference reconciliation addendum
+
+- Reconciled Central tenant identity and high-risk SQL FK actions against Prisma relation declarations and additive migration order; see Phase 79 report and expected-reference manifest.
+- Unresolved acceptance invariants: payment order/invoice tenant equality, document-review tenant/document equality, webhook-to-server-order binding, and KYC cross-database employee/company binding.
+- GAP-0115 and GAP-0003 remain hard gates; no new gap assigned and no canonical gap closed. Central RLS runtime proof and operational row-by-row reconciliation remain pending. `copyAllowed=false`.
