@@ -1486,3 +1486,51 @@ No code or database changes are implied by this documentation checkpoint. Keep `
 4. Only then return to D-005 canonical migration baseline design; no DDL until that baseline is independently verified.
 
 No production DB, SQL, DDL, migration, deployment, payment, credential change or customer-data mutation occurred. Keep main untouched.
+
+
+---
+
+## CURRENT AUTHORITATIVE HANDOFF — Phase 37 (2026-11-30)
+
+This block supersedes earlier next-task instructions where they conflict.
+
+### Repository safety and branch state
+- Repository: `Krinki-dev/HRMS`.
+- Continue only on `architecture/postgres-tenant-isolation`.
+- Protected `main` remains untouched. Latest comparison observed before Phase 37 docs: branch was 1,236 commits ahead and 0 behind main. Recheck after further commits.
+- Latest Phase 37 audit report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
+- Phase 37 documentation commit: `8de2be1a71b13489948f328bc3083d9b5c0dd1ad`; follow-on gap-register update: `fb2df177e98611a803e8179e2c4ec218d97875b2`.
+
+### Phase 37 outcome — GAP-0071
+- The current ShiftAssignmentPage uses `GET /settings/shifts` and `POST /settings/shifts/:id/assign`.
+- The current SettingsPage uses canonical Settings shift and holiday routes.
+- The inspected AttendanceDashboardPage calls only attendance-record methods from attendanceLeaveApi; it does not call shift/holiday helpers.
+- attendanceLeaveApi still exports legacy shift/holiday helpers. A complete branch-wide call-site inventory and external-client compatibility check are not yet proven.
+- Attendance controller methods for updateShift, deleteShift and loadNationalHolidays call functions absent from attendance.service.js. Equivalent Settings service/routes exist.
+- GAP-0071 remains **Open**. Do not remove legacy routes or helpers yet. Finish branch-wide caller inventory and decide compatibility adapter versus planned deprecation. Do not duplicate business logic.
+- No application source changed in Phase 37; it was source inspection and documentation only.
+
+### CI evidence
+- Docs checkpoint `8c963c8e5b057307440a6a735796a1aac8aa317f`: Backend Tests run `46314386450` completed successfully; Tenant Migration PostgreSQL Integration run `46314386447` completed successfully.
+- Phase 36 source head `32573389b9e1a5cfee00d24a54ff4dade179aa08`: Backend Tests 296 passed, 0 failed, 0 skipped; Tenant Migration PostgreSQL Integration 1 passed; Frontend Build passed.
+- Do not infer a Phase 37 frontend build is needed because Phase 37 made no frontend or backend source changes. Do not claim GAP-0071 is closed.
+
+### Overall project state
+- GAP-0070 and GAP-0072: Fixed — exact-head CI verified.
+- GAP-0071: Open; narrowed as described above.
+- HRMS-D-003: In Progress. GAP-0068 remains Open/Blocked on Central tenant-user-company membership mapping and trusted legacy backfill. GAP-0069 regression code is included in passing backend CI; authenticated password-reset E2E remains outstanding.
+- HRMS-D-004: In Progress. The 82-model inventory exists; query-by-query ownership audit across remaining services/workers/reports/exports/WebSockets, composite same-company FK feasibility and Central deployed-role/catalog evidence remain outstanding.
+- HRMS-D-005: Blocked on canonical PostgreSQL migration baseline. No DDL until independently verified.
+- Owner-approved pricing rule: fixed plans with **no employee-count ceiling and no employee-count overage**. Differentiate plans by features/modules and measurable infrastructure/service capacity. Audit existing active-employee billing and old plan copy before changing pricing implementation.
+- Other approved owner rules remain: one workspace can contain multiple legal companies; one login with explicit company switcher and company-specific permissions; company-admin approval for new membership; transfer revokes old membership and separately approves new membership with history; Syntern + Google Drive + OneDrive backup; cloud and secure internet/VPN self-hosting for launch, no LAN-only requirement.
+
+### Next exact work
+1. Finish a branch-wide consumer inventory for legacy `/attendance/shifts` and `/attendance/holidays` routes and attendanceLeaveApi helper exports.
+2. Check route documentation, tests and any published/external API contract.
+3. Decide and test one compatibility/deprecation strategy; only then change/remove legacy routes.
+4. Continue HRMS-D-004 query-by-query ownership audit across remaining modules, background workers, reports, exports and WebSockets.
+5. Review composite same-company FK feasibility and gather Central deployed app-role/catalog evidence.
+6. Return to D-005 only after the canonical PostgreSQL migration baseline is independently verified.
+7. Revisit plan pricing logic: no employee-count caps or per-employee overage.
+
+No production database, SQL, DDL, migration, deployment, payment, credential change, destructive operation or customer-data mutation was performed. Keep `main` untouched.
