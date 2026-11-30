@@ -452,3 +452,13 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Sampled Leave, Performance and Settings service ownership controls. Route middleware alone is not accepted as proof of company-row ownership.
 - GST endpoints are unprotected at route level; public-access intent needs owner confirmation. Body-supplied tenantId can populate optional GST audit tenant attribution; server-side identity must replace this for authenticated logging and anonymous events should remain unattributed.
 - Static inventory only; no tests/runtime two-company verification. No new numbered gap assigned.
+
+## Cycle 01 Phase 68 — expected-reference ledger (2026-11-30)
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-68.md.
+- Initial classification of 83 operational Prisma models and 17 Central Prisma models; operational scalar references grouped into company roots, employee references, workflow parents, cross-database links, opaque ID collections, actor IDs and schema-only candidates.
+- Central vs operational ID domains explicitly separated. Central central_user_index.company_id and Central backup_config/tenant_db_config.company_id point to tenants.id despite column naming.
+- GAP-0102 remains Open. A Prisma relation or single-column FK does not establish same-company ownership. Scalar fields and JSON/string ID collections require explicit expected-reference classification and source/DDL validation.
+- KYC baseline/global unique is migration-dependent; tenant-isolation migration replaces global Aadhaar uniqueness with tenant-scoped composite uniqueness, matching central.prisma.
+- Central payment_orders SQL FKs exist although Prisma model uses scalar fields; retain as schema alignment item, not a missing SQL FK finding.
+- No new gap assigned; no tests/runtime DB inventory run. Initial ledger only, not certified migration manifest.
