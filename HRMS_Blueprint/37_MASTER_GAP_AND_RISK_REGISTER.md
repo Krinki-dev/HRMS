@@ -928,7 +928,7 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`.
 - Reconciled Phase 77 duplicate dispositions: GAP-0117 is superseded by canonical GAP-0082; GAP-0041 by GAP-0003; other consolidated/overlapping IDs remain as recorded in this register and manifest.
-- Identified documentation continuity drift: the risk register/manifest already contain Phase 77 dispositions, but module tracker, progress tracker and handoff still identify Phase 76 as latest; Phase 77 report was not retrievable at its expected path.
+- Verified Phase 77 checkpoint entries and dedicated report are present in the handoff, module tracker, progress tracker, risk register and manifest. The report was retrieved from its recorded creation commit after an earlier lookup returned 404; this was a transient retrieval failure, not a missing artifact.
 - Added **GAP-0119 P2**: migration inventory counts nullable child references in both orphan_rows and nullable_reference_rows. The integration fixture explicitly expects both counts for the same NULL attendance.employee_id row.
 - No existing canonical finding closed. GAP-0102 and all unresolved P0/P1/P2 items remain open. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
 - Next: finish independent row-by-row manifest/DDL reconciliation across 82 operational and 17 Central models, then finalize and independently verify the dependency-ordered implementation roadmap and acceptance suite. Keep `copyAllowed=false`.
