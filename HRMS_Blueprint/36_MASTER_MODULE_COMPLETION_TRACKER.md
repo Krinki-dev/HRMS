@@ -225,3 +225,5 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Attendance schema contract drift GAP-0070: Fixed — exact-head CI verified.
 - Settings shift assignment ownership GAP-0072: Fixed — exact-head CI verified.
 - Duplicate Attendance shift/holiday API GAP-0071: Open. Current first-party screens use canonical Settings endpoints; legacy route/helper consumers and compatibility still require full inventory. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
+
+- Phase 38 also identified GAP-0073 (P1, Open / In Analysis): the first-party role UI consumes the Manager template with attendance write permissions, while the Settings routes use a separate role allowlist and Settings permission checks. Legacy Attendance writes can therefore have a different effective policy. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md`.
