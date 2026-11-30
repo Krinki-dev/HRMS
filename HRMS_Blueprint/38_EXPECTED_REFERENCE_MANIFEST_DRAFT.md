@@ -361,3 +361,18 @@ Phase 82 is static source/schema inspection. No PostgreSQL physical FK action/va
 |---|---|---|
 | Employee addresses / education / family / previous employment | Mounted nested routes pass URL employee ID to controllers; controllers call child services without resolving parent employee under req.user.companyId; child queries use employee_id only | GAP-0082 P1. Central parent guard before every read/write/bulk/replace; two-company foreign-ID tests. |
 | Performance goals/appraisals | Service uses requireCompanyEmployee + requireCompanyCycle; team queries scope by cycle company and filter employee display rows by company | Positive control; retain corruption fixture for independent employee/cycle references; no new gap assigned. |
+
+
+## Phase 83 — Compliance and Automation reference delta
+
+| Reference / route | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Compliance dashboard and statutory summaries | Company-scoped payroll run, but payslip aggregate/child reads use payroll_run_id only in dashboard, PF, ESI, PT, TDS and LWF | GAP-0086 P2. Add employee.company_id + deleted_at predicate to each child query/aggregate; two-company corrupted-child tests. |
+| Form 16 | Payslip query filters through employee.company_id and deleted_at | Positive control; preserve. |
+| TDS declaration self-service | Controller derives employeeId from authenticated req.user.employeeId; service queries by employee_id + FY only | Dependency under GAP-0046: validate employee is active/non-deleted and company matches authenticated operational company. |
+| Automation root task routes | Mounted via server.js → automation/index.js; auth only for task list/detail/input; task data includes resultData/logs/captcha | GAP-0088 P1. Apply HR/creator authorization and sensitive output minimization. |
+| Automation Management task routes | Mounted at /automation/management; duplicates list/detail/input/cancel handlers with same auth gaps | GAP-0088 P1 and GAP-0089 P1 evidence expansion; apply identical centralized policy. |
+| Automation cancel | Root and Management cancel both update by task ID only | GAP-0089 P1. Atomic ID + company + actor + allowed status predicate. |
+| KYC worker datasource | Start routes inspect Prisma private _datasources and fall back to env URL; worker uses task-ID-only operations | GAP-0113 P1. Resolver-bound datasource descriptor and company-bound task context. |
+| `compliance_files` | Prisma schema + historical flow docs; no active backend service/controller writer/reader found | Dormant/schema-only. Before activation, validate filing_id + company_id and secure object storage. |
+| PT slabs / LWF rules | No company_id; global statutory reference tables | Shared reference data, not tenant-owned rows. |
