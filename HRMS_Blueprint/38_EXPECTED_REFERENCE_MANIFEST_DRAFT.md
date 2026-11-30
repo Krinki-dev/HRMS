@@ -127,14 +127,14 @@ This table is a review ledger, not an assertion that every listed field has a li
 
 | Model / field(s) | Active path evidence | Classification / current blocker |
 |---|---|---|
-| employee_addresses.employee_id | Mounted Employee nested address list/upsert/copy-local routes; controller accepts employee UUID from path; service reads/writes by employee_id only | Dependent employee child; parent must be validated against authenticated company — GAP-0117 |
-| employee_education.employee_id | Mounted nested list/create/update/delete/bulk routes; service filters by employee_id only | Dependent employee child; cross-company read/write risk — GAP-0117 |
-| employee_family.employee_id | Mounted nested list/create/update/delete/bulk/nominee-check routes; service filters by employee_id only | Sensitive dependent employee child; cross-company read/write risk — GAP-0117 |
-| employee_prev_employment.employee_id | Mounted nested list/create/update/delete/bulk routes; service filters by employee_id only | Dependent employee child; cross-company read/write risk — GAP-0117 |
+| employee_addresses.employee_id | Mounted Employee nested address list/upsert/copy-local routes; controller accepts employee UUID from path; service reads/writes by employee_id only | Dependent employee child; parent must be validated against authenticated company — GAP-0082 |
+| employee_education.employee_id | Mounted nested list/create/update/delete/bulk routes; service filters by employee_id only | Dependent employee child; cross-company read/write risk — GAP-0082 |
+| employee_family.employee_id | Mounted nested list/create/update/delete/bulk/nominee-check routes; service filters by employee_id only | Sensitive dependent employee child; cross-company read/write risk — GAP-0082 |
+| employee_prev_employment.employee_id | Mounted nested list/create/update/delete/bulk routes; service filters by employee_id only | Dependent employee child; cross-company read/write risk — GAP-0082 |
 | employee_onboarding_draft.employee_id | Mounted save-step accepts request-body employeeId; service scopes draft by company but writes employee_id without employee company check | Direct company-owned draft with optional same-company employee reference; GAP-0118 |
 | expense_claims.employee_id | Mounted createClaim writes authenticated token employeeId; service does not receive companyId or validate employee ownership | Active employee reference; GAP-0046 |
 | expense_items.claim_id | Nested claim create/approval/delete; approval accepts caller itemId list | Child must belong to the claim being approved; GAP-0083 |
-| employee_salaries.employee_id + salary_structure_id | Active Payroll salary read/write; employee checked by company, supplied structure ID not checked by company | Both parents must belong to same company; GAP-0046/GAP-0102 |
+| employee_salaries.employee_id + salary_structure_id | Active Payroll salary read/write; employee checked by company, supplied structure ID not checked by company | Both parents must belong to same company; GAP-0081/GAP-0086/GAP-0046/GAP-0102 |
 | payroll_bonuses.payroll_run_id + employee_id | Active bonus add/remove/process; add/remove validate both domains, process reader selects by run ID only | Run and employee must belong to same company; GAP-0102 |
 | payslips.payroll_run_id + employee_id | Active Payroll and Compliance readers/writers; several queries start from scoped run but rely on child linkage | Run and employee must belong to same company; GAP-0046/GAP-0102 |
 | leave_encashments.employee_id + leave_type_id + payslip_id | Active payroll consumption path | Validate employee/leave type company; consumed record still lacks generated payslip link — GAP-0107 |
@@ -154,7 +154,7 @@ This table is a review ledger, not an assertion that every listed field has a li
 
 | Reference family | Current status | Treatment |
 |---|---|---|
-| Employee nested address/education/family/previous employment | Active mounted routes | GAP-0117; block implementation until parent company checks and negative tests exist |
+| Employee nested address/education/family/previous employment | Active mounted routes | GAP-0082; block implementation until parent company checks and negative tests exist |
 | Employee onboarding draft employee_id | Active mounted save-step writer | GAP-0118; block migration copy until employee company check exists |
 | Employee update requests | Active mounted routes; target employee and audit log company-scoped | Positive sample; retain transaction/concurrency tests |
 | TDS declarations | Active self-service; employeeId comes from JWT; service does not re-check employee company | Depends on users.employee_id/company_id integrity — GAP-0046 |
@@ -210,8 +210,21 @@ This draft is **not migration-ready**. Before any implementation/copy:
 - obtain owner decisions for ambiguous/dormant/cross-database actor and reference semantics;
 - correct GAP-0115 SQL syntax and validate in disposable PostgreSQL;
 - implement GAP-0113 explicit worker datasource propagation and GAP-0116 bounded Prisma client lifecycle;
-- implement GAP-0117 and GAP-0118 same-company employee checks;
+- implement GAP-0082 and GAP-0118 same-company employee checks;
 - prove source/destination schema version, constraints, checksums, row counts, FK validity and backup/restore;
 - independently review the final roadmap and acceptance suite.
 
 **Until every gate is met: `copyAllowed: false`; no application implementation, migration, production DB write or deployment.**
+
+
+## 8. Duplicate and overlap dispositions — Phase 77
+
+- GAP-0117 is **Superseded** as a duplicate of canonical GAP-0082. The Phase 72 report is retained as supplemental evidence only.
+- GAP-0041 is a duplicate of canonical GAP-0003 and is marked Superseded in the master risk register.
+- GAP-0030 is Superseded / Not a defect under the approved architecture (operational business tables use tenant DB/schema routing and company_id filters; Central RLS is separate).
+- GAP-0033 is Superseded at source level because matching company-document routes now exist; runtime storage/review verification remains separate.
+- GAP-0053 is consolidated under GAP-0035; GAP-0054 under GAP-0034; GAP-0059 is the residual of GAP-0032. GAP-0052 expands the GAP-0006 backup/restore scope.
+- GAP-0104 (Recruitment requisition writer validation) is distinct from GAP-0102 (manifest completeness); both remain open.
+- GAP-0081 (Payroll salary-structure company validation) is distinct from GAP-0046's broader integrity umbrella; both remain open.
+- GAP-0086 (Reports/Compliance payslip read scope) is distinct from GAP-0102's manifest completeness; both remain open.
+- GAP-0093 (communication/survey feature wiring) is distinct from GAP-0085 (dormant announcement-read helper); both remain open/dormant as classified.
