@@ -552,3 +552,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Announcement `markRead` controller/service helper lacks company/audience validation, but the standard server mounts a different config/test router and does not wire that controller. Treat as dormant/unwired until an active caller is found. Survey routes/module were not found in the inspected standard module tree/server route list; retain GAP-0093 and do not classify dormant schema as active API.
 - Backup helper still conflates its `companyId` argument with Central `tenants.id`; the scheduler was previously found unmounted and schema-field mismatched under GAP-0076/GAP-0077. Revalidated as dormant-risk; do not activate before resolving Central tenant vs operational company identity.
 - Exact starting commit `281751c2bb73fb513e478ab58b5ac3c199af31a1` returned no combined CI status entries and no commit-associated PR workflow runs. No tests were executed. Source audit and implementation planning remain In Progress. `main` untouched; no application or database changes.
+
+
+## Cycle 01 Phase 53 — Payroll reimbursement and audit writer trace (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-53.md`.
+- **GAP-0108 P1 remains Open:** audit-log list/count still lacks authenticated company scope; Phase 53 writer review does not change this read-side defect.
+- **GAP-0046 P1, GAP-0102 P2 and GAP-0107 P2 remain Open.**
+- Expense `expense_claims.payslip_id` and `reimburse_in_payroll` are schema/blueprint candidates only in the inspected backend: payroll `processRun` reads leave encashments and bonuses, not expense claims, and does not write expense reimbursement fields. Whether this is deferred or a launch requirement is Unknown / Not Verified; no gap ID added pending owner product-scope decision.
+- Active employee, attendance, automation/KYC and employee-update-request audit writers inspected in this batch set company and actor IDs. Generic `shared/utils/auditLog.js` omits company ID and writes field names inconsistent with current Prisma schema; no branch-local caller was established, so treat as legacy/dormant, not active.
+- Automation index mounts root automation and KYC routers; their KYC audit helper writes company and user IDs. Standard notification event notifier calls service `create` with company context and stakeholder IDs from company-filtered user queries. The controller's mark-read methods remain unmounted by standard HTTP routes.
+- Payroll integration test and WebSocket scope test inspected but not executed. Payroll integration test does not cover expense reimbursement linkage. No database or runtime operation performed; `main` untouched.
