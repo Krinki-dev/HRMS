@@ -984,3 +984,11 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Workbook schema/validator files are not wired to an XLSX route in the inspected standard server tree. Selected raw SQL builders use bound values/fixed identifiers; repository-wide SQL review remains incomplete.
 - No app source/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data operation. No tests executed; `main` untouched.
 - HRMS-D-004/full source audit remain In Progress. Next: continue platform-admin handler/raw SQL and route/service coverage, then consolidate plan only after audit completion.
+
+
+## 2026-11-30 — Cycle 01 Phase 46 source audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-46.md` (documentation-only).
+- Strengthened GAP-0095: the same tenant-role `super_admin` bypass appears in plan administration and company-document review authorization.
+- Added GAP-0100 P1: subscription admin route permits tenant role `Admin` to target caller-supplied tenantId; Central RLS helper scopes the selected tenant but does not authorize the caller's selection. Pricing/invoice cross-tenant access and pricing mutation risk.
+- No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
