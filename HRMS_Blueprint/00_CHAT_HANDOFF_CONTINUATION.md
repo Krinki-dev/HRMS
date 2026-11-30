@@ -2595,7 +2595,7 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **New canonical finding:** GAP-0120 P1 — Central KYC RLS policy differs between fresh bootstrap and upgrade chain. See report and risk register for exact policy names, paths and acceptance criteria.
 - **Revalidated open P1s:** GAP-0088 task confidentiality/authorization; GAP-0089 unscoped cancel; GAP-0090 unguarded KYC contact-verification oracle; GAP-0091 cross-company KYC employee link; GAP-0113 worker datasource propagation. No status closures.
 - **Owner decision needed before remediation:** whether tenant HR users should access tenant-owned KYC rows or KYC must be platform-admin-only. Current KYC helper uses withTenantRLS; fresh bootstrap has platform-admin-only policy; upgrade migration leaves prior tenant policy in place. Do not silently broaden access. Preserve NULL legacy KYC rows as platform-admin-only unless a verified backfill is approved.
-- Updated risk register, provisional 121-row gap matrix and expected-reference manifest. Statuses remain provisional until full current-source and exact-head test proof is complete.
+- Updated risk register, provisional 123-row gap matrix and expected-reference manifest. Statuses remain provisional until full current-source and exact-head test proof is complete.
 - No tests, runtime HTTP, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payments/provider, credential or destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
 - **Next:** continue revalidating tenant membership/platform privilege and Central RLS findings GAP-0095–GAP-0101 and GAP-0108–GAP-0111; then finish KYC task lifecycle/worker and backup migration gates. Keep `main` untouched and implementation blocked pending independent roadmap verification.
 
@@ -2634,7 +2634,7 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Revalidated:** GAP-0046 P1 (employee parent refs lack same-company validation), GAP-0094 P2 (Attendance reader lacks shift.company_id predicate although Settings writer validates), GAP-0118 P2 (onboarding saveStep writes body employeeId without employee-company validation). All remain Open; no new gap ID assigned.
 - **Schema limitation:** 82 operational Prisma models declare PostgreSQL, but checked-in operational migration history remains MSSQL. No physical PostgreSQL FK action/validation claim can be made; GAP-0003 P0 remains a hard gate.
 - No tests, Prisma validation, SQL parsing/execution, DB/catalog query, migrations, backup/restore, deployment, payments/provider, credential or destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
-- **Next:** continue Payroll, Recruitment, Performance, Training, Assets, Expenses, Compliance, Automation and Employee nested-resource reference reconciliation; then normalize the 121-row gap matrix and finish the roadmap gates.
+- **Next:** continue Payroll, Recruitment, Performance, Training, Assets, Expenses, Compliance, Automation and Employee nested-resource reference reconciliation; then normalize the 123-row gap matrix and finish the roadmap gates.
 
 
 ### Phase 82 Payroll and Recruitment addendum
@@ -2666,7 +2666,7 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Revalidated/expanded:** GAP-0086 (Compliance payslip child scope), GAP-0088 (root + nested Management task authorization/data minimization), GAP-0089 (both root + nested Management cancel ID-only writes), GAP-0090 (KYC contact-verification HR gate), GAP-0113 (KYC worker datasource propagation). No new canonical gap ID; no existing gap closed.
 - `compliance_files` is schema-only/dormant in reviewed current backend; do not treat blueprint flow documents as proof of a live storage implementation. TDS declaration identity relies on GAP-0046 employee/company binding; PT/LWF rule tables are global statutory reference data.
 - No tests/runtime HTTP/SQL/DB/migration/backup/restore/deployment/provider/credential/destructive operation. No application source/test/schema/SQL changed. `copyAllowed=false`.
-- **Next:** finish remaining operational reference rows and route inventory; then reconcile all 121 canonical findings and prepare final dependency-ordered roadmap after PostgreSQL baseline and owner decisions are verified.
+- **Next:** finish remaining operational reference rows and route inventory; then reconcile all 123 canonical findings and prepare final dependency-ordered roadmap after PostgreSQL baseline and owner decisions are verified.
 
 
 ### Phase 84 employee self-service identity and shift-reader addendum
@@ -2710,7 +2710,7 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Revalidated:** GAP-0085 P3 (announcement markRead helper remains unmounted and lacks company/audience check); GAP-0093 P2 (Communication/announcements/surveys remain not wired; no communication server mount, announcements UI placeholder).
 - Reports currently mount only monthly attendance and payroll summary. temp_exports, accounting_integrations, sync_conflict_logs and operational tenant_branding are schema/docs-only in reviewed backend. Do not advertise these as implemented.
 - No new gap ID and no closure. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation. `copyAllowed=false`.
-- **Next:** complete remaining system/reference candidate reconciliation, then independently verify all 121 findings and prepare the dependency-ordered roadmap.
+- **Next:** complete remaining system/reference candidate reconciliation, then independently verify all 123 findings and prepare the dependency-ordered roadmap.
 
 
 ---
