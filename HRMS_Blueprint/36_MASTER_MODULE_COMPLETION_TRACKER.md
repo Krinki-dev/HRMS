@@ -504,3 +504,15 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Positive control: Compliance updateUAN includes employee ID + company ID in its predicate. Compliance payroll-dependent payslip equality remains an integrity test under GAP-0046/GAP-0102.
 - Notifications feed controller and Employee exit/FnF service were not established as mounted active routes; keep their references dormant/unmounted until caller evidence changes.
 - No existing gap closed. No tests/runtime/DB/SQL/migration operations. No application source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 73 — Payroll and Expenses references (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-73.md`.
+- Revalidated GAP-0046 P1: expense claim creation does not independently validate token employeeId against companyId; payroll employee salary assignment validates employee but not salary_structure_id company ownership.
+- Revalidated GAP-0083 P1: approval item IDs are not verified against the parent claim and approval writes are not atomic.
+- Revalidated GAP-0028 P1: Expenses upload uses unbounded Multer memory storage, no file filter and no ClamAV scan; upload route lacks explicit Expenses permission guard pending owner policy.
+- Revalidated GAP-0102 P2 for bonus/run/employee, payslip/run/employee and salary/employee/structure same-company equality.
+- GAP-0106 P1 and GAP-0107 P2 remain open: payroll multi-write transaction and leave-encashment payslip linkage.
+- Positive controls: payroll run/bonus/employee and salary structure CRUD checks; expense parent claim company checks.
+- No new gap ID assigned and no existing gap closed. No tests/runtime/DB/SQL/migration operations; no app source/test/schema/SQL changes; `main` untouched.
