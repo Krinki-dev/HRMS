@@ -944,3 +944,9 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 
 - Partial Compliance/Automation/KYC audit completed. Compliance run lookup scope is present; payslip child integrity filter remains open. Added GAP-0088 through GAP-0091 for automation task authorization/cancellation and Central KYC contact verification/link company checks.
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-4.md. Analysis remains incomplete; continue remaining modules and the 82-model query-path ledger.
+
+
+## Phase 42 — 2026-11-30 (batch 5)
+
+- Dashboard source review found company_id omitted from all key dashboard stats and audit activity queries (GAP-0092 P1). Communication API wiring for announcements/surveys was not found in the standard server tree (GAP-0093 P2; launch scope confirmation required).
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-5.md. Continue remaining module and 82-model query tracing.
