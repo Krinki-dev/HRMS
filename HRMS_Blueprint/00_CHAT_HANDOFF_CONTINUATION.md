@@ -1758,3 +1758,13 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Strengthened GAP-0024 for Recruitment interview/feedback/offer object authorization; added GAP-0081 for Payroll salary-structure company validation. GAP-0022/GAP-0023 and GAP-0026 appear addressed in current Leave/Training source and tests, pending CI/E2E verification.
 - No application source code, tests, database, migration, deployment, payment, credential or customer data was changed. No tests were executed in this batch.
 - Next: continue WP-0 with Employees, Organization, Assets, Expenses, Performance, Documents, Notifications and Reports; then finish worker/raw SQL/export/WebSocket/platform-admin tracing and the full 82-model ledger. Do not start implementation until audit and task-level plan verification are complete.
+
+
+## 2026-11-30 — Phase 42 resumed work checkpoint (batch 2)
+
+- Branch: architecture/postgres-tenant-isolation; main untouched. Current branch comparison and exact-head CI must be rechecked after the documentation commits.
+- Added HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-2.md, source-only review of Employees extended APIs, Assets, Expenses, Performance, Notifications and Reports.
+- Added GAP-0082 through GAP-0086: employee extended child records lack parent company guard (P1); expense approval accepts item IDs without binding to authorized claim (P1); asset create accepts unvalidated branchId (P2); notification markRead lacks company/audience validation and route mount is unverified (P2); payroll report does not constrain payslip employee to company (P2 conditional).
+- Performance primary ownership paths reviewed are generally company-bound; this is partial only.
+- No application code, tests, database, migration, deployment, payment, credentials or customer data changed. No tests executed in this batch.
+- Next: trace remaining modules and complete the 82-model ledger; then workers, raw SQL, exports, WebSockets, platform-admin paths, integration/E2E evidence and roadmap verification. No implementation until audit and task-level plan verification are complete.
