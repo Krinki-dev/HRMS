@@ -127,7 +127,7 @@ Source blob SHAs at the audited branch head:
 - `backend/modules/attendance/attendance.routes.js`: `b6249dfca2f6dbeb547a4d040f382478fd2c68df`
 - `backend/modules/leave/leave.service.js`: `7b7355f78d3693b26ca5fe38d4c115a13a2fc3ab`
 - `backend/modules/leave/leave.routes.js`: `89b145462448ce9788c24301e4e7476e1b2a037c`
-- `backend/modules/payroll/payroll.service.js`: `f8c6d63b7a6a` (not recorded by tool output in this batch; refresh exact blob SHA before relying on it)
+- `backend/modules/payroll/payroll.service.js`: `33328b0977fd4959cbacc0435dc1ff9499f49600`
 - `backend/modules/payroll/payroll.controller.js`: `8b38cb52af9782766a363971e387df3060fab65f`
 - `backend/modules/payroll/payroll.routes.js`: `5426fe5692d9df9a767504b140b27d83dd11ac2c`
 - `backend/modules/employees/employees.exit.service.js`: `e57a363ee3021841fbcbae54f49146c5ddd8ef6d`
