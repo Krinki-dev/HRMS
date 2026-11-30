@@ -1213,3 +1213,15 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Revalidated GAP-0027, GAP-0028, GAP-0046, GAP-0083, GAP-0084, GAP-0094, GAP-0102, GAP-0105, GAP-0106 and GAP-0107. No existing issue closed.
 - No tests/CI/runtime requests/DB/SQL/DDL/migrations/backups/deployments/provider calls/payments/credentials/destructive operations. No application source/test/schema/SQL changed. main untouched.
 - Remaining: complete scalar-reference caller reconciliation, compare SQL DDL and Prisma schemas, reconcile datasource lifecycle, and independently verify migration-ready manifest and implementation roadmap. Implementation remains blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 70 SQL / Prisma reconciliation checkpoint
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-70.md`; updated the risk register, module tracker and continuation handoff.
+- Verified the working branch was unchanged from Phase 69 at start (HEAD `8704209140a2253e4047b2a6138388b0557dbbfd`).
+- Static comparison found 17 Central Prisma models and 17 Central bootstrap tables with no missing model field names; Central RLS completion covers all 17 tables. This is not a live database/catalog or RLS-role verification.
+- New **GAP-0115 P1**: malformed PL/pgSQL dollar-quote delimiter in the tenant migration-job trigger definition in both `20261125_tenant_migration_jobs.sql` and `central_schema.sql`. Neither SQL artifact was executed.
+- Revalidated **GAP-0003 P0**: operational Prisma is PostgreSQL but the legacy migration lock/provider and initial migration remain MSSQL/SQL Server; no canonical PostgreSQL tenant baseline exists. The package `migrate` script still invokes Prisma migrate dev and must remain unused until corrected.
+- Central KYC uniqueness remains dependent on the tenant-isolation migration; Central upgrade, KYC isolation, employee link, migration-job table, provisioning lease and RLS completion are separate artifacts with dependencies. A single versioned migration manifest and drift gate are still needed.
+- No tests, Prisma validation, SQL execution, database catalog inspection, migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. No application/schema/SQL/migration changed. `main` untouched.
+- Next: reconcile Central and operational datasource lifecycle and worker connections, finish active scalar-reference writer/reader coverage, then independently verify the migration-ready manifest and final implementation roadmap. Implementation remains blocked.
