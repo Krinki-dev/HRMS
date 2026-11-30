@@ -1749,3 +1749,12 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Earlier documentation checkpoint `68bbaa63bcae8693fa3817a40cd0ac1c39624371` did pass Backend Tests run `46337997871` (#1257) and Tenant Migration PostgreSQL Integration run `46337997910` (#605). These are not the latest head.
 - Phase 41 added GAP-0080: Trial entitlements are selected plan modules plus opt-in add-ons, not all launch-supported features as owner-approved. HRMS-41-033 was added to the verified roadmap.
 - Full project audit remains incomplete; WP-0 is still the next task. No application source code changed in Phase 41.
+
+
+## 2026-11-30 — Phase 42 resumed work checkpoint
+
+- Branch: `architecture/postgres-tenant-isolation`; current compare remains 1,293 commits ahead / 0 behind `main`; `main` untouched.
+- Added `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42.md` (commit `c3218e3de736f04939745dd9f0eb1cbe033a8fcf`). It records a partial source trace of Attendance, Leave, Payroll, Recruitment and Training with blob SHAs.
+- Strengthened GAP-0024 for Recruitment interview/feedback/offer object authorization; added GAP-0081 for Payroll salary-structure company validation. GAP-0022/GAP-0023 and GAP-0026 appear addressed in current Leave/Training source and tests, pending CI/E2E verification.
+- No application source code, tests, database, migration, deployment, payment, credential or customer data was changed. No tests were executed in this batch.
+- Next: continue WP-0 with Employees, Organization, Assets, Expenses, Performance, Documents, Notifications and Reports; then finish worker/raw SQL/export/WebSocket/platform-admin tracing and the full 82-model ledger. Do not start implementation until audit and task-level plan verification are complete.
