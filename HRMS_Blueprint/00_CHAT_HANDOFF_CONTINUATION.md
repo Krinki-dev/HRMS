@@ -2613,3 +2613,12 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 
 - Revalidated GAP-0096 (employee CSV export permission), GAP-0097 (CSV formula injection), GAP-0098 (process-local WebSocket tickets), GAP-0099 (unauthorized public branch-link request), GAP-0101 (month-end paid activation expiry arithmetic) and GAP-0110 (billing event tenant attribution). All remain Open; exact paths and acceptance criteria are in the Phase 81 report/manifest.
 - No additional gap ID assigned. GAP-0120 remains the only new Phase 81 finding. No tests/runtime/DB/SQL/migration/payment/provider/destructive operation; `copyAllowed=false`.
+
+
+## Phase 81 estimate refresh — based on completed source work (2026-11-30)
+
+- The previously quoted remaining source-audit estimate was 3–5 focused sessions. Phase 80's P0/backup review and the Phase 81 current-source P1/KYC/RLS/identity/export/billing tranches are now recorded and verified on this branch.
+- **Revised remaining source-audit estimate: 2–4 focused sessions.** This reduction is for completed source-review work only; the full 82 operational / 17 Central reference matrix, remaining active finding reconciliation, owner decisions and PostgreSQL runtime proof are still outstanding. This is an estimate, not a guarantee.
+- Other estimates remain: final roadmap 1–2 sessions; independent roadmap verification 1 session; P0/P1 implementation 27–40 sessions; integration/recovery/release verification 3–5 sessions.
+- **Revised overall remaining estimate: 34–52 focused sessions**, down from 35–53 solely because one source-audit tranche has been completed. Re-estimate when the row-by-row manifest and owner decisions are complete.
+- No action needed from the user now. When a disposable PostgreSQL environment or explicit KYC access-policy owner decision is required, ask before proceeding. `copyAllowed=false`; no implementation, production DB, migration or deployment work authorized.
