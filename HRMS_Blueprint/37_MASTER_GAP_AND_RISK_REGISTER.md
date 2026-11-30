@@ -808,3 +808,17 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Notifications feed controller is not mounted in standard server routes; service notifications are emitted by internal event-notifier callers with company-scoped recipient lookup. Do not classify unmounted controller body fields as an active public route.
 - Employee exit/FnF service file has no active mounted caller established; retain as dormant/schema-only until route wiring is proven.
 - No existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
+
+
+## GAP-0117 — Employee nested-resource routes omit parent employee company ownership
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed static ownership gap; runtime not executed
+- **Module:** Employees / addresses, education, family and previous employment
+- **Evidence:** `backend/modules/employees/employees.routes.js` nested routes at lines 217-298; `backend/modules/employees/employees.extended.controller.js` handlers around lines 132-290; `backend/modules/employees/employees.extended.service.js` address, education, family and previous-employment services around lines 188-545; phase report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-72.md`.
+- **Finding:** The request path supplies `req.params.id` as employeeId. Route middleware authenticates the caller and checks Employees module/view/edit permissions, but does not bind that employee ID to `req.user.companyId`. The controller does not perform a parent employee ownership lookup and does not pass companyId. Services query child rows by `employee_id` only and create child rows with the supplied employee ID. Update/delete methods constrain child ID plus employee ID but still do not prove the parent employee belongs to the caller's company.
+- **Affected operations:** address list/upsert/copy-local; education list/create/update/delete/bulk replace; family list/create/update/delete/bulk replace/nominee check; previous-employment list/create/update/delete/bulk replace.
+- **Impact:** In shared operational schema storage, a user with the required Employees permission and knowledge of a foreign employee UUID may read or mutate that employee's nested records. This also applies to multiple legal companies sharing one tenant's dedicated schema. Family data includes sensitive personal/family/nominee details. No runtime exploit or production access is claimed.
+- **Required fix:** Pass authenticated companyId to each nested service; resolve parent employee with `id + company_id` before all reads/writes; perform parent and child checks in one transaction where practical; bind child updates/deletes to both parent and child IDs; never trust request-supplied company ID; return 404/403 for foreign or missing objects.
+- **Acceptance tests:** two-company same-schema fixture; negative tests for every affected GET/POST/PUT/DELETE/bulk/nominee-check route using a foreign employee UUID; assert no returned data and no mutation/insert; verify same-company success; test child-ID substitution across employees; run against shared public schema and Paid multi-company dedicated schema.
+- **Related risks remain separate:** GAP-0009 P1 full RBAC/object ownership and GAP-0046 P1 same-company relational integrity remain Open.
