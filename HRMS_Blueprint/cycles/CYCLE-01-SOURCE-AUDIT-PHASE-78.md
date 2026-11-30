@@ -37,7 +37,7 @@ At this branch head:
 - `36_MASTER_MODULE_COMPLETION_TRACKER.md`, `28_IMPLEMENTATION_PROGRESS.md` and `00_CHAT_HANDOFF_CONTINUATION.md` do contain Phase 77 checkpoint entries.
 - The dedicated Phase 77 cycle report was not retrievable at the expected path; this limits detailed traceability but does not erase the checkpoint evidence in the other documents.
 
-The Phase 78 documentation update should synchronize the trackers/handoff and preserve the distinction between recorded Phase 77 work and the missing detailed report. Do not reconstruct undocumented Phase 77 source work as if independently evidenced.
+The Phase 78 documentation update adds a new checkpoint and preserves the distinction between Phase 77 results recorded in the trackers/handoff/register/manifest and the missing dedicated Phase 77 report. Do not reconstruct undocumented Phase 77 source work as if independently evidenced.
 
 ## 3. GAP-0119 P2 — nullable FK references are double-counted as orphan rows
 
