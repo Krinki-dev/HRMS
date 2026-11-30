@@ -834,3 +834,18 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0106 P1 and GAP-0107 P2 remain open:** payroll multi-write processing lacks an encompassing transaction; consumed leave encashments are not linked to generated payslip IDs.
 - Positive controls: Payroll run lookups use id + company_id; bonus writer validates run and employee; bonus removal validates run/bonus/employee; salary structure CRUD is company-scoped; Expenses parent approval/rejection lookups scope through employee.company_id.
 - No new gap ID assigned; no existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 74 — Recruitment, Training, Assets and Attendance references (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-74.md`.
+- **GAP-0102 P2 revalidated:** Recruitment requisition create/update copies department_id, designation_id and branch_id without same-company validation; candidate conversion propagates requisition department/designation into employee records.
+- **GAP-0114 P1 revalidated:** six Recruitment interview/offer controller methods still omit req.db when calling services that require db first. Intended service methods also need candidate/company scope; argument wiring alone is not sufficient.
+- **GAP-0024 P1 revalidated:** interview feedback lacks explicit interview company ownership and assigned-interviewer authorization.
+- **GAP-0105 P2 revalidated:** Training create copies trainer_employee_id and target_dept_id without same-company validation. Selected nomination/attendance/feedback writers validate training and employee company.
+- **GAP-0084 P2 revalidated:** Asset create copies branch_id without same-company active-branch validation.
+- **GAP-0027 P1 revalidated:** Asset return scopes asset but active allocation lookup/update does not independently verify allocation employee company.
+- **GAP-0094 P1 revalidated:** Attendance check-in/check-out resolve employee-shift assignment by employee ID/effective date without explicit shift.company_id predicate.
+- **GAP-0112 P2 revalidated:** Attendance bulkMark still attempts nonexistent audit_logs.meta and swallows the failure.
+- Positive controls: Recruitment postJob/candidate creation validate company-owned parents; Training nomination/attendance/feedback validate employee company; Asset allocate validates asset + employee; Attendance regularization list joins employees with company predicate.
+- No new gap ID assigned; no existing finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
