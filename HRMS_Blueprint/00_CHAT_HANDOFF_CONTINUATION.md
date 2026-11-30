@@ -2723,3 +2723,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Updated risk register, expected-reference manifest and provisional gap matrix. Canonical gap count is now **123** (GAP-0001 through GAP-0123); historical IDs and duplicate/superseded dispositions remain cross-referenced.
 - No tests/runtime/DB/SQL/migration/deployment/payment/provider/credential/destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
 - **Next:** continue remaining operational scalar-reference reconciliation, then independently verify all 123 findings and complete dependency-ordered roadmap.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 89 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 89 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-89.md`.
+- **New findings:** GAP-0124 P1 (platform-admin lookup is not bound to Central tenant); GAP-0125 P1 (refresh ignores token blacklist and does not invalidate old token during rotation); GAP-0126 P2 (password-reset token consumption is not atomic).
+- Updated risk register, expected-reference manifest and matrix. Canonical count now **126** (GAP-0001 through GAP-0126); prior duplicate/superseded relationships remain cross-referenced.
+- No login/OTP/refresh/logout/reset attempts, token replay, tests, DB/SQL/migration/deployment/credential/destructive operations. No application code changed. `copyAllowed=false`.
+- **Next:** continue auth/system-reference reconciliation; then independently verify all 126 canonical findings and the final implementation dependency roadmap.
