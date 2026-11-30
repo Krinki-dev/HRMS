@@ -107,3 +107,23 @@ The `generateForm16` path is a positive control: it filters payslips through `em
 - No new canonical gap ID assigned and no existing finding closed. `copyAllowed=false`.
 
 **Next:** Complete the remaining operational model/reference rows and route inventory, then reconcile all 121 canonical findings against the current source and exact-head acceptance suite. Keep implementation blocked until the PostgreSQL baseline and owner decisions are independently verified.
+
+
+## Addendum — Phase 83/84 cross-module identity dependency and shift-reader coverage
+
+### GAP-0094 P2 — Attendance and Leave both read employee shift without shift-company predicate
+
+- Attendance `checkIn` loads `employee_shifts` by employee ID/effective date and includes `shift` without `shift.company_id = companyId`.
+- Leave `calculateDays` independently loads the employee's shift by employee ID and includes `shift` without validating the shift's company.
+- Settings assignment writer validates the selected employee IDs under the authenticated company and verifies the shift under that company; this is a positive write-path control, not proof of clean historic data or safe direct DB writes.
+- **Disposition:** Existing GAP-0094 remains Open; acceptance must exercise both Attendance check-in and Leave working-day calculation against a deliberately mismatched employee_shift/shift fixture. No additional gap ID.
+
+### GAP-0046 P1 — authenticated employee self-service relies on user↔employee company equality
+
+- Payroll `GET /my-payslips` and `GET /my-payslips/:month/:year` derive employee ID from `req.user.employeeId` and query payslips by employee ID, publication and deletion status. They do not independently resolve the employee under `req.user.companyId`.
+- Compliance TDS declaration GET/POST similarly derive employee ID from the token; service queries declarations by employee ID + financial year.
+- Attendance today/check-in/check-out and Leave self-service validate employee ID + company through `requireCompanyEmployee` or an equivalent company-scoped employee lookup before use.
+- The Payroll and TDS self-service paths therefore depend on the canonical identity invariant that the authenticated user’s employee_id references an active employee whose company_id equals the authenticated operational company. This is the existing GAP-0046 identity/relational integrity contract, not a separate finding.
+- **Acceptance:** Login/token issue must reject or repair no user/employee company mismatch; Payroll and TDS endpoints must explicitly verify the employee binding under company before returning data or writing declarations; test a token/user row whose employee_id points to another company, missing employee, deleted employee and no employee binding.
+
+No new canonical gap ID assigned. These dependencies strengthen GAP-0046 and GAP-0094 acceptance coverage.
