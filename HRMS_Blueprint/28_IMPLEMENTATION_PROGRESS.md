@@ -1298,3 +1298,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Corrected cross-references for GAP-0081, GAP-0086, GAP-0104, GAP-0093 and GAP-0085.
 - The risk register has 118 unique IDs but only 40 structured initial rows; normalize the remaining active canonical findings before final roadmap approval.
 - No canonical open finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
+
+
+## 2026-11-30 — Cycle 01 Phase 78 independent manifest/inventory review
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`; added GAP-0119 to the master risk register; synchronized module tracker and continuation handoff.
+- Reconciled Phase 77 duplicate dispositions: GAP-0117 → GAP-0082 and GAP-0041 → GAP-0003; related duplicate/overlap dispositions remain as documented.
+- New **GAP-0119 P2**: `buildDependentInventoryQuery()` treats a NULL child FK as an orphan because the joined parent key is NULL, while also counting it as nullable_reference_rows. The current integration fixture expects both counts for one nullable row. Inventory remains fail-closed.
+- Documentation continuity drift: Phase 77 results are present in the register/manifest but the detailed Phase 77 report is missing at its expected path and prior trackers/handoff lagged. This phase synchronizes the latest checkpoint without claiming unverified Phase 77 source work.
+- No tests, Prisma validation, SQL parsing, DB connections/catalog queries, migration, backup/restore, deployment, payment/provider calls, credentials or destructive operations. No app source/test/schema/SQL changes; `main` untouched.
+- Next: complete row-by-row expected-reference reconciliation against 82 operational and 17 Central models, SQL DDL and ordered additive migrations; then produce and independently verify the final implementation roadmap/acceptance suite. Keep `copyAllowed=false` and implementation blocked.
