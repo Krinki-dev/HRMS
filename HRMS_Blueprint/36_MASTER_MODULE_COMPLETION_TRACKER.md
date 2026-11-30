@@ -219,3 +219,9 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Duplicate Attendance shift/holiday controller endpoints: GAP-0071 remains partially addressed/open pending full caller inventory and safe delegation/deprecation.
 - Evidence: cycles/CYCLE-01-IMPLEMENTATION-PHASE-34.md, CYCLE-01-IMPLEMENTATION-PHASE-35.md, CYCLE-01-IMPLEMENTATION-PHASE-36.md. Exact-head CI: Backend 296/296, PostgreSQL integration 1/1, Frontend Build passed on 32573389b9e1a5cfee00d24a54ff4dade179aa08.
 - Attendance module is not signed off as complete; broader module/API/E2E, permission, export and integration verification remain required.
+
+
+## Phase 37 update — Attendance (2026-11-30)
+- Attendance schema contract drift GAP-0070: Fixed — exact-head CI verified.
+- Settings shift assignment ownership GAP-0072: Fixed — exact-head CI verified.
+- Duplicate Attendance shift/holiday API GAP-0071: Open. Current first-party screens use canonical Settings endpoints; legacy route/helper consumers and compatibility still require full inventory. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
