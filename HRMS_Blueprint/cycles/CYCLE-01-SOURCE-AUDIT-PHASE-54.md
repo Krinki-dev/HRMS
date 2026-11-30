@@ -45,7 +45,7 @@ Files inspected:
 
 The standard automation index mounts the nested KYC router at `/kyc`, and the server mounts the automation index at `/api/v1/automation`. The nested route is therefore active at `POST /api/v1/automation/kyc/:kycId/link`.
 
-The root automation router also contains a legacy KYC link route at `POST /api/v1/automation/kyc/:kycId/link`; it is mounted before the nested router and defines the same effective path. Both handlers contain the same missing employee-company validation. The route implementations require an HR role and verify that the KYC record belongs to the authenticated Central tenant, but do not query the operational employee table before writing the employee UUID.
+The root automation router is mounted before the nested KYC router and also contains a legacy KYC link route at `POST /api/v1/automation/kyc/:kycId/link`; it is mounted before the nested router and defines the same effective path. Both handlers contain the same missing employee-company validation. The route implementations require an HR role and verify that the KYC record belongs to the authenticated Central tenant, but do not query the operational employee table before writing the employee UUID.
 
 `centralDb.linkKycToEmployee` performs an update constrained by Central `tenant_id` and KYC record ID. It does not verify employee existence or ownership. Central `central_kyc_records` stores `employee_id` as a scalar UUID with no cross-database FK and no `company_id` link field.
 
