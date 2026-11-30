@@ -1800,3 +1800,13 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Phase 42 reports now cover five batches: core operational ownership, employee extended/assets/expenses/performance/notifications/reports, Settings/Organization/Roles, Compliance/Automation/Central KYC, Dashboard/Communication. GAP-0081 through GAP-0093 have been added/strengthened as documented in the master risk register.
 - Next session should resume with remaining module audits and the 82-model query ledger; prioritize query traces for every employee-owned child, raw SQL, scheduled workers, imports/exports, WebSockets and platform-admin paths. Do not implement findings until the source audit and task-level plan verification are complete.
 - Full analysis is still incomplete; no application code or DB changes were made. main untouched.
+
+
+## 2026-11-30 — Phase 43 resume checkpoint
+
+- Added `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-43.md`: static inventory of 82 operational Prisma models, including 31 models with `employee_id`, plus focused service traces for Attendance, Leave, Payroll, Performance, Training, Assets and Expenses.
+- Added GAP-0094 (P2): employee_shifts has no declared employee relation/company key; Attendance and Leave shift lookups do not constrain the related shift by company. The standard Settings writer was previously reviewed as company-validating; no current foreign-company row is proven.
+- Strengthened GAP-0046 relational-integrity coverage, GAP-0081 salary structure read/write checks, and GAP-0083 expense employee-summary scoping.
+- The 31-model field inventory is not complete query-path certification. HRMS-D-004 and the overall source audit remain In Progress.
+- No application source or tests changed; no tests were executed. No database, SQL/DDL, migration, deployment, payment, credential, customer-data or infrastructure operation. `main` untouched.
+- Exact-head CI must be checked again after documentation commits; do not carry forward older CI results. Next: finish the 82-model query trace, then raw SQL, scheduled/background workers, import/export, WebSocket and platform-admin paths.
