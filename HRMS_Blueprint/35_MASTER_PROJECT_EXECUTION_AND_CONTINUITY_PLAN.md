@@ -472,3 +472,10 @@ Continue to protect `main`; all work remains on `architecture/postgres-tenant-is
 - GAP-0068 remains Open/Blocked on Central membership mapping and trusted legacy backfill. Phase 32 owner-approved membership semantics are documented; technical implementation remains gated by D-005 baseline.
 - HRMS-D-005 remains Blocked on the canonical PostgreSQL migration baseline. No DDL or production database work is authorized by these code changes.
 - Continue only on architecture/postgres-tenant-isolation; main untouched.
+
+
+## Phase 37 checkpoint — 2026-11-30
+- GAP-0071 audit refinement is documented in `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`. Current first-party shift/holiday screens use canonical Settings APIs; legacy Attendance route handlers still include calls to missing service methods. Keep routes until full consumer and external compatibility review is complete.
+- GAP-0070 and GAP-0072 remain Fixed — exact-head CI verified; GAP-0071 remains Open.
+- HRMS-D-004 remains In Progress. HRMS-D-005 remains Blocked pending independent verification of the canonical PostgreSQL migration baseline.
+- Owner pricing constraint remains absolute: no employee-count ceiling or employee-count overage in any plan.
