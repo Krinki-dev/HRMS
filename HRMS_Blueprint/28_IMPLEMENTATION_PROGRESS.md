@@ -1248,3 +1248,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Notifications feed controller and Employee exit/FnF service were not established as active mounted routes; classify as dormant until caller evidence changes.
 - No tests, runtime requests, DB/SQL/migration operations, deployment, payments/provider calls, credentials or destructive operations. No application source/test/schema/SQL changes; `main` untouched.
 - Next: continue active scalar-reference writer/reader reconciliation, prioritizing Payroll, Expenses, Recruitment, Training, Assets and Attendance; update migration expected-reference manifest and acceptance blockers. Implementation remains blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 73 Payroll / Expenses checkpoint
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-73.md`; updated risk register and module tracker.
+- Verified branch was unchanged from Phase 72 final HEAD before starting.
+- Revalidated GAP-0046, GAP-0083, GAP-0028 and GAP-0102. Payroll salary assignment does not validate salary_structure_id company; expense claim creation does not independently validate employee company; approval item IDs are not bound to the parent claim; receipt upload remains unbounded/unscanned.
+- Revalidated GAP-0106 and GAP-0107: payroll multi-write processing is not atomic and consumed leave encashments are not linked to generated payslips.
+- No new gap ID assigned and no existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
+- Next: Recruitment, Training, Assets and Attendance scalar-reference caller reconciliation, then independent expected-reference manifest and roadmap verification. Implementation remains blocked.
