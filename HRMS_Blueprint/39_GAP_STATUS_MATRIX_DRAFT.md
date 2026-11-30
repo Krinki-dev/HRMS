@@ -231,3 +231,12 @@ No new gap ID assigned. Operational physical PostgreSQL DDL remains blocked by G
 | GAP-0084 | P2 | Open — revalidated | Asset create writes branchId without branch company/active validation. |
 | GAP-0083 | P1 | Open — revalidated | Expense approveClaim updates client-supplied item IDs without claim_id membership check and without atomic transaction. |
 | GAP-0086 | P2 | Open — revalidated | Compliance/Payroll report reads payslips by payroll_run_id without employee.company_id predicate. |
+
+
+### Phase 82 — nested Employee and Performance source revalidation
+
+| Canonical gap | Priority | Phase 82 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0082 | P1 | Open — revalidated | Mounted nested Employee routes use URL employee ID; controllers/services do not verify parent employee belongs to authenticated company before child reads/writes/bulk operations. |
+
+Performance goal/appraisal service has company employee/cycle checks in reviewed paths; no new gap assigned in this limited pass.
