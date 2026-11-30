@@ -575,3 +575,15 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Required fix:** Validate employee ID + authenticated company ID against the operational DB before linking; reject deleted/missing/foreign-company employees; define and persist explicit company context for the Central link; apply the same contract to both route paths or safely consolidate the duplicate legacy handler.
 - **Acceptance tests:** same-company link succeeds; foreign-company, nonexistent and deleted employee IDs fail; KYC record from another Central tenant fails; multi-company workspace link preserves company identity; both effective route paths enforce identical authorization.
 - **Verification:** Static source audit only. No runtime request or tests executed. No database operation performed.
+
+## GAP-0110 — Tenant payment signature failures lose Central billing-event attribution
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed
+- **Module / stream:** Platform Billing / Central billing security events
+- **Evidence:** `backend/shared/services/billingLogger.js::logInvalidSignature`, both call sites in `backend/modules/platform/payment.controller.js::verifyPayment` and `verifySubscription`, and `backend/prisma/central.prisma::billing_events`. Detailed trace: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-55.md`.
+- **Finding:** The generic billing logger accepts `tenantId` and stores it in nullable `billing_events.tenant_id`, but `logInvalidSignature` does not accept/forward it. Both tenant payment verification handlers have already resolved `tenantId` when they call the wrapper, but pass only gateway and request. The event is therefore persisted with `tenant_id = null`.
+- **Impact:** Rejected signature attempts cannot be reliably attributed to the affected tenant through the Central billing-event tenant index/filter, weakening tenant-specific security investigation and audit history.
+- **Required fix:** Accept/forward `tenantId` in `logInvalidSignature`; pass the resolved Central tenant UUID from both call sites. Preserve null only for deliberately global events. Keep sensitive signature/secret/payment credentials out of metadata.
+- **Acceptance tests:** Invoice verification invalid-signature event persists correct tenant UUID; subscription verification invalid-signature event persists correct tenant UUID; explicit global event remains nullable; metadata sanitizer removes sensitive keys.
+- **Verification:** Static source audit only. No tests or database operations executed.
