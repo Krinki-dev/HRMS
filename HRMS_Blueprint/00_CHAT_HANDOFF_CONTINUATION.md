@@ -2622,3 +2622,16 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Other estimates remain: final roadmap 1–2 sessions; independent roadmap verification 1 session; P0/P1 implementation 27–40 sessions; integration/recovery/release verification 3–5 sessions.
 - **Revised overall remaining estimate: 34–52 focused sessions**, down from 35–53 solely because one source-audit tranche has been completed. Re-estimate when the row-by-row manifest and owner decisions are complete.
 - No action needed from the user now. When a disposable PostgreSQL environment or explicit KYC access-policy owner decision is required, ask before proceeding. `copyAllowed=false`; no implementation, production DB, migration or deployment work authorized.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 82 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 82 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-82.md`.
+- **Scope completed:** first operational reference tranche for company, branch, department, designation, employee, user, employee shifts, attendance, leave types, balances, applications and onboarding drafts.
+- **Revalidated:** GAP-0046 P1 (employee parent refs lack same-company validation), GAP-0094 P2 (Attendance reader lacks shift.company_id predicate although Settings writer validates), GAP-0118 P2 (onboarding saveStep writes body employeeId without employee-company validation). All remain Open; no new gap ID assigned.
+- **Schema limitation:** 82 operational Prisma models declare PostgreSQL, but checked-in operational migration history remains MSSQL. No physical PostgreSQL FK action/validation claim can be made; GAP-0003 P0 remains a hard gate.
+- No tests, Prisma validation, SQL parsing/execution, DB/catalog query, migrations, backup/restore, deployment, payments/provider, credential or destructive operation. No application source/test/schema/SQL changes. `copyAllowed=false`.
+- **Next:** continue Payroll, Recruitment, Performance, Training, Assets, Expenses, Compliance, Automation and Employee nested-resource reference reconciliation; then normalize the 120-row gap matrix and finish the roadmap gates.
