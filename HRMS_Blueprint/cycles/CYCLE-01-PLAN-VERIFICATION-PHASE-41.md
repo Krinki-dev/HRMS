@@ -43,3 +43,9 @@
 **Verified — with the above gates.**
 
 The plan is sufficiently ordered, testable and aligned with recorded owner decisions to guide the next controlled work. The next task is **HRMS-41-001 / WP-0: reconcile the master audit, handoff and tracker against current source**, then complete the 82-model ownership and remaining module audits. Do not start a production migration or deployment.
+
+
+## 5. Additional source finding incorporated during verification
+
+GAP-0080 is added for Trial entitlement mismatch. The current Trial helper applies only selected plan modules plus client-selected add-ons, while the approved policy requires all launch-supported product features during Trial. HRMS-41-033 is added to the roadmap. The plan remains verified with this additional P1 task; the full module audit remains incomplete.
+
