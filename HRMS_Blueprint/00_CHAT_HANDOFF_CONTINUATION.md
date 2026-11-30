@@ -2184,3 +2184,34 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Reconcile Central and tenant datasource lifecycle, storage modes, provisioning/migration state, generated clients and worker/background connections.
 4. Complete the migration-ready expected-reference manifest with explicit exemptions and acceptance tests; keep inventory copy disabled until all ownership paths are verified.
 5. Consolidate and independently verify the final implementation roadmap. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 69 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** architecture/postgres-tenant-isolation. **Protected branch:** main; do not modify it.
+- **Phase 69 starting HEAD:** ccd6d839ca32d0ab9b0d5986dfd928e3b7d80766 (verified identical to branch before this phase).
+- **Phase 69 report:** HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-69.md — commit dbd9362583c20632e58e7875686092fddf6f5436.
+- **Phase 69 risk register update:** commit d61f45d1e726cc876282dd59fe38faf2d2e96eae.
+- **Phase 69 module tracker update:** commit 3b4e397f2df8b023aa7a43bdbaa8ce8134db6593.
+- **Phase 69 progress update:** commit 538aad4934a2814d10fdfc96ac8e5a66bcbf89d0.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 69 results
+- Targeted active scalar-reference traces covered Assets, Expenses, Payroll, Recruitment, Training, Employees, Attendance and Leave.
+- **GAP-0114 P2 added:** six mounted Recruitment interview/offer controller actions omit request-scoped Prisma db when calling service functions whose first argument is db. Affected actions: get interview, update interview, cancel interview, submit feedback, accept offer and decline offer. This is a source/signature mismatch; runtime was not executed.
+- Required remediation includes correct db wiring and operational company/object ownership predicates. A parameter-only fix could expose cross-company by-ID paths. No exploit is claimed.
+- GAP-0024 P1 feedback authorization/assigned-interviewer/company ownership remains a separate open concern.
+- Revalidated GAP-0027, GAP-0028, GAP-0046, GAP-0083, GAP-0084, GAP-0094, GAP-0102, GAP-0105, GAP-0106 and GAP-0107; all remain open. No existing gap closed.
+- Positive controls observed in selected paths: asset allocation validates employee company; training nomination/attendance/feedback validates training and employee company; leave validates employee and leave type company; payroll selects company employees and filters attendance by employee company.
+- No tests, CI or runtime DB checks. No app source/test/schema/SQL changes. main untouched.
+
+### Next safe work
+1. Continue scalar-reference writer/reader reconciliation for active routes and workflows, especially Recruitment requisition organization references and payroll/expense/asset actor/target relationships.
+2. Compare all checked-in SQL DDL and standalone migration scripts against both Prisma schemas; establish the authoritative ordered provisioning sequence and drift-control policy.
+3. Reconcile Central and operational datasource lifecycle, storage modes, provisioning/migration state, generated clients, queues and background workers.
+4. Complete the migration-ready expected-reference manifest with explicit owner-approved exemptions and acceptance tests; keep inventory copy disabled until every ownership path is verified.
+5. Consolidate and independently verify the final implementation roadmap. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
