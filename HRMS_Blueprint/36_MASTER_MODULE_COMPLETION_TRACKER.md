@@ -561,7 +561,7 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`.
 - Phase 77 duplicate dispositions in the master register/manifest were reconciled: GAP-0117 is superseded by GAP-0082; GAP-0041 by GAP-0003. No duplicate remediation stream should be created.
-- Phase 77 checkpoint entries are present in this tracker, progress tracker and handoff; the dedicated Phase 77 cycle report was not found at its expected path, limiting detailed evidence traceability.
+- Phase 77 checkpoint entries and the dedicated Phase 77 cycle report are present; the report was retrieved from its recorded creation commit after an earlier lookup returned 404.
 - Added **GAP-0119 P2**: inventory orphan predicate overlaps nullable-reference predicate; the same NULL FK fixture is counted in both buckets.
 - No canonical risk closed. No tests/runtime/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `main` untouched.
 - Next: independent row-by-row manifest/DDL reconciliation, then final dependency-ordered implementation roadmap and acceptance-suite verification. `copyAllowed=false`.
