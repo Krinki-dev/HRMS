@@ -952,3 +952,15 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Refined GAP-0031 (backend DB CI exists but skip/coverage and current exact-head proof remain), GAP-0042 (registration gate exists; caller-wide/network policy review pending), GAP-0047 (deployed role/catalog verification pending), GAP-0048 (clean-install/upgrade catalog comparison pending), and GAP-0117 (Superseded duplicate of GAP-0082).
 - Phase 77 report is now present and re-fetched; Phase 78 missing-report note is corrected.
 - No new gap ID assigned; no canonical open finding closed. No tests/runtime/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `main` untouched.
+
+
+## Cycle 01 Phase 80 — inherited P0 and backup blocker review (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-80.md`.
+- **GAP-0001 P0 remains Fixed — Awaiting Verification:** tenant/company-scoped login lookup, OTP namespace and refresh-token checks are present; current tests are source-inspecting/static patterns and helper unit tests, not live HTTP/PostgreSQL/browser E2E. Employee relation company equality remains GAP-0046.
+- **GAP-0002 P0 remains Open:** operational isolation uses tenant DB/schema routing plus application company_id predicates; no operational RLS is intended. Ownership regression tests use mocked Prisma objects; exhaustive two-company PostgreSQL/HTTP proof is not established.
+- **GAP-0003 P0 remains Open:** only checked-in Prisma migration folder has a whitespace suffix, lock provider is MSSQL and initial SQL is SQL Server syntax; no canonical PostgreSQL operational migration history.
+- **GAP-0004 P0 remains Partially Implemented / Open:** storage resolver, registration preflight/lease and paid-storage checkout guard exist; automated shared-to-dedicated promotion/data-copy and full E2E are absent. Paid checkout fails closed until dedicated storage is prepared.
+- **GAP-0005 P1 remains Open:** provisioning lease, inactive user index and atomic seed exist; no recovery worker or failure-injection/retry E2E.
+- **GAP-0006 P0 and GAP-0076 P1 remain Open:** backup helper supports dedicated targets only, shared Free/Trial backup and restore workflow are absent; scheduleAll exists but standard server does not start it. External scheduler contract not established in repository.
+- No new gap ID assigned and no canonical open finding closed. No tests/runtime/DB/SQL/migration/backup/restore/deployment/payment operations. No application source/test/schema/SQL changes; `main` untouched.
