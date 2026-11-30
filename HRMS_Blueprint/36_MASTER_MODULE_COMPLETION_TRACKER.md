@@ -361,3 +361,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Platform Admin authorization revalidated; GAP-0095 remains Open. Subscription admin target-tenant checks remain under GAP-0100.
 - Audit Logs list/count remains Open under GAP-0108. Scalar-reference manifest remains In Progress under GAP-0102.
 - No module is marked runtime/test verified by this source-only batch; no tests executed.
+
+
+## Phase 57 audit coverage update (2026-11-30)
+
+- Recruitment interview feedback path revalidated under GAP-0024; Attendance employee-shift read path under GAP-0094.
+- Payroll leave-encashment linkage and processing atomicity revalidated under GAP-0107 and GAP-0106. Selected payroll bonus and compliance filing paths have company-scoped positive controls.
+- Employee exit/FnF service remains unmounted in the inspected standard route tree; compliance-file CRUD was not established. These are not marked as active route-level implementations.
+- Expected-reference ledger and repository-wide route/read/write certification remain In Progress. No tests executed.
