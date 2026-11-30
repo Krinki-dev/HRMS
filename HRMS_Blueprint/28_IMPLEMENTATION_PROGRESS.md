@@ -1088,3 +1088,12 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Inspected auth middleware and tests: Central admin lookup is server-side, but platform admin route still has the JWT role-name alternative. Existing auth integration test does not cover that route guard.
 - Selected payroll, employee extended profile and KYC scalar-reference paths reviewed; full 29-model expected-reference ledger remains incomplete.
 - No tests executed; no application code, database, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
+
+
+## Cycle 01 Phase 57 — scalar-reference lifecycle follow-up (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-57.md`; documentation-only report commit `bade5b07ec3401e977f1032732a41782a61e5bee`.
+- Revalidated GAP-0024 (Recruitment interview feedback ownership/assignment), GAP-0094 (employee-shift read ownership), GAP-0106 (payroll atomicity), GAP-0107 (leave encashment payslip linkage) and GAP-0102 (incomplete scalar-reference manifest).
+- Selected positive controls: settings shift-assignment writer checks employees and shifts under the same company; payroll bonus paths resolve payroll run and employee under company scope; compliance filing reads/writes include company predicates.
+- FnF service is dormant/unwired in inspected standard employee routes; no mounted compliance-file CRUD writer/reader was established. No gap assigned from dormant/schema-only code alone.
+- No tests executed; no app code, DB, SQL/DDL, migration, deployment, payment, credential or customer-data operation. `main` untouched.
