@@ -2642,3 +2642,9 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Revalidated GAP-0081 (salary structure company check), GAP-0086 (payslip report employee scope), GAP-0104 (requisition parent IDs), GAP-0106 (non-atomic payroll processing), GAP-0107 (encashment/payslip traceability) and GAP-0024 (interview ID-only service lookups).
 - Added **GAP-0121 P1**: candidate creation accepts job posting ID without same-company validation; list/detail and conversion follow that relation. See Phase 82 report, risk register and manifest.
 - Full Payroll/Recruitment reference matrix and PostgreSQL runtime tests remain pending under GAP-0003 P0. `copyAllowed=false`.
+
+
+### Phase 82 Training, Assets, Expenses and Compliance addendum
+
+- Revalidated GAP-0105 (training trainer/target department references), GAP-0084 (asset branch reference), GAP-0083 (expense approval item-to-claim binding/atomicity) and GAP-0086 (report payslip employee-company scope). All remain Open; details in Phase 82 report and manifest.
+- No new gap ID assigned. No tests/runtime/DB/SQL/migration/provider/destructive operation. `copyAllowed=false`.
