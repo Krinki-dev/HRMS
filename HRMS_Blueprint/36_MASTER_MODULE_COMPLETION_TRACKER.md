@@ -443,3 +443,12 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Revalidated Central billing_events one-writer/two-invalid-signature-callsite inventory (GAP-0110). Identified payment_webhook_events single writer with platform-admin RLS inbox operations and tenant-scoped atomic settlement.
 - Selected platform/service/admin raw SQL writes use withPlatformAdminRLS; tenant registration seed uses a separate tenant transaction. No new numbered gap assigned.
 - Existing webhook tests do not cover full inbox idempotency, concurrent duplicate delivery or RLS; record these as implementation acceptance tests. No tests executed.
+
+## Cycle 01 Phase 67 — mounted route authorization matrix (2026-11-30)
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-67.md.
+- Inventoried all 27 module route files mounted in standard server.js and summarized route-level authentication, module/action permission gates and public endpoints.
+- Revalidated GAP-0095, GAP-0099, GAP-0100, GAP-0108, GAP-0109, GAP-0111 and GAP-0113; no finding closed.
+- Sampled Leave, Performance and Settings service ownership controls. Route middleware alone is not accepted as proof of company-row ownership.
+- GST endpoints are unprotected at route level; public-access intent needs owner confirmation. Body-supplied tenantId can populate optional GST audit tenant attribution; server-side identity must replace this for authenticated logging and anonymous events should remain unattributed.
+- Static inventory only; no tests/runtime two-company verification. No new numbered gap assigned.
