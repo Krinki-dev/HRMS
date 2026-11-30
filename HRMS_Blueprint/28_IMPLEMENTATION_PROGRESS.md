@@ -1163,3 +1163,12 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Identified differing KYC datasource fallback rules and default PrismaClient fallback when the queue receives no URL; deployment/resolver trace remains required before classifying as a new risk.
 - No application source/test code changed. No tests/CI, runtime requests, DB/SQL/DDL/migrations, backup/restore, deployments, payments, provider calls, credentials or destructive operations. `main` untouched.
 - Audit, complete route/company authorization matrix, direct-writer certification, expected-reference ledger and final implementation roadmap remain In Progress. Application implementation remains blocked pending independent audit/roadmap verification.
+
+## 2026-11-30 — Cycle 01 Phase 65 source-audit checkpoint
+
+- Added cycles/CYCLE-01-SOURCE-AUDIT-PHASE-65.md; updated master risk register and module tracker.
+- Traced tenant middleware through storage resolver, both mounted KYC start routes, queue and worker. Middleware resolves tenant storage correctly but routes try undocumented Prisma req.db._datasources introspection and fall back to global/default environment URLs.
+- Added GAP-0113 P1 for possible KYC worker routing to a fallback database rather than the resolved tenant datasource. Worker task reads/writes are by task ID without company predicate; no runtime cross-tenant access was demonstrated.
+- Prisma package lock resolves 6.19.3; official v6 reference documents constructor datasource override, not a public _datasources getter. Runtime property/deployment configuration not inspected.
+- No application source/test code changed. No tests/CI, runtime requests, database/SQL/DDL/migrations, backup/restore, deployments, payments/provider calls, credentials or destructive operations. main untouched.
+- Complete source audit, writer certification, route/company authorization matrix, expected-reference ledger and independently verified implementation roadmap remain In Progress. Application implementation remains blocked.
