@@ -479,3 +479,10 @@ Continue to protect `main`; all work remains on `architecture/postgres-tenant-is
 - GAP-0070 and GAP-0072 remain Fixed — exact-head CI verified; GAP-0071 remains Open.
 - HRMS-D-004 remains In Progress. HRMS-D-005 remains Blocked pending independent verification of the canonical PostgreSQL migration baseline.
 - Owner pricing constraint remains absolute: no employee-count ceiling or employee-count overage in any plan.
+
+
+## Phase 39 checkpoint — Backup/recovery (2026-11-30)
+- Shared-schema Free/Trial backup coverage is not implemented in the inspected tenant backup path; retain the guard that prevents tenant-scoped dumps of shared public schema.
+- External backup dumps are gzip-compressed but not application-layer encrypted before upload (GAP-0035).
+- OneDrive's current client-credentials app-only flow calls `/me/drive`, which requires delegated user context (GAP-0074). Syntern-managed provider coverage is not evidenced in the inspected app path (GAP-0075).
+- Keep permanent deletion blocked until an independently verified restore and approval workflow exists. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md`.
