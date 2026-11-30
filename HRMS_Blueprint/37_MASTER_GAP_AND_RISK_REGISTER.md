@@ -1018,3 +1018,15 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0094 P2**: Settings shift assignment writer checks employee/shift company, but Attendance check-in's employee_shifts reader does not independently constrain the included shift to the authenticated company.
 - Revalidated **GAP-0118 P2**: onboarding draft saveStep writes body employeeId after checking only the draft company, not the employee's company/active state.
 - All remain Open. No new gap ID assigned and no canonical gap closed. Operational PostgreSQL physical DDL remains unverified because of GAP-0003 P0. No tests/runtime/DB/SQL/migration/deployment operations; `copyAllowed=false`.
+
+
+## GAP-0121 — Recruitment candidate can reference another company's job posting
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed application ownership gap; runtime exploit not executed
+- **Module:** Recruitment / candidate-job ownership
+- **Evidence:** `backend/prisma/schema.prisma` models `job_postings` and `candidates`; `backend/modules/recruitment/recruitment.routes.js` POST /candidates; `recruitment.controller.js::addCandidate`; `recruitment.service.js::addCandidate`, `listCandidates`, `getCandidate`, `convertToEmployee`; Phase 82 report.
+- **Finding:** Candidate and job posting each have their own company_id, but Prisma only relates candidate.job_id to job_postings.id; no composite company/job constraint exists. Mounted candidate creation accepts caller-supplied jobId and writes it without checking job_postings.company_id. List/detail includes the linked job/requisition. Conversion copies requisition department/designation IDs into a new employee under the current company.
+- **Impact:** A candidate row for company A can be linked to a posting/requisition in company B. This can expose foreign job/requisition details in candidate views and propagate foreign organization IDs during employee conversion.
+- **Required fix:** Before candidate creation, resolve an active job posting with both ID and authenticated company ID; re-check same-company relation in list/detail/conversion; reject missing/foreign/deleted postings. Review a composite relational constraint only after canonical PostgreSQL baseline and data profiling.
+- **Acceptance tests:** Two-company A/B fixtures; A cannot create candidate with B job ID; corrupted cross-company candidate is not returned with B job details and cannot convert; valid same-company create/list/detail/convert succeeds. Keep `copyAllowed=false`.
