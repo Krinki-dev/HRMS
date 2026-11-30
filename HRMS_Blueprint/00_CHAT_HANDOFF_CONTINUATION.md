@@ -1734,3 +1734,9 @@ The connected Railway workspace `syntern-code's Projects` currently exposes zero
 ### Safety boundary
 
 No application code changed in Phase 41 documentation work. Do not execute production/customer DB migrations, SQL/DDL, data movement, deployment, real payment, credential changes, customer DB connectivity, destructive cleanup or permanent deletion without the explicit approval and required evidence. Do not ask the user to repeat recorded decisions or run local DB commands while they are at work.
+
+
+### Phase 41 additional finding — GAP-0080
+
+The approved Trial policy is full-feature access for 90 days. Current `buildTrialPlanEntitlements()` only grants selected plan modules plus explicitly selected add-ons; the onboarding UI initializes add-ons as empty. This does not automatically grant all launch-supported features. GAP-0080 is P1 / Open; see Phase 41 report and task HRMS-41-033. Trial expiry must convert to Free without data loss and without changing shared-public storage.
+
