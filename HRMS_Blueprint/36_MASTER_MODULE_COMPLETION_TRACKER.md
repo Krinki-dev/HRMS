@@ -310,3 +310,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Recruitment requisition create/update and candidate conversion traced; GAP-0104 P1 added for unvalidated company ownership of department/designation/branch IDs.
 - Training create route/controller/service traced; GAP-0105 P2 added for unvalidated trainer employee and target department IDs.
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-50.md`. No tests executed. This partial review does not promote Recruitment or Training module dimensions to verified status.
+
+
+## Phase 51 — Attendance/Leave and Payroll/FnF lifecycle (partial)
+
+- Traced attendance regularization, overtime-to-comp-off, leave encashment, payroll run processing, bonus create/remove and employee exit/FnF helper.
+- GAP-0106 P1 added for non-atomic payroll processing (payslip deletion/recreation, run update and encashment status writes); GAP-0107 P2 added for consumed encashments not linked to generated payslips (legacy-row conditional).
+- Regularization and overtime ownership checks are positive controls. `compoff_records` and employee exit/FnF helper are dormant/unwired in searched paths. GAP-0094 employee-shift and GAP-0081 salary-structure ownership remain open.
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-51.md`. No tests executed; no module sign-off granted.
