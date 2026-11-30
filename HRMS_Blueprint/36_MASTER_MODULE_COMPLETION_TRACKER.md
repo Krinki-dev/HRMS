@@ -614,3 +614,10 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 
 - Current-source revalidation confirms GAP-0096, GAP-0097, GAP-0098, GAP-0099, GAP-0101 and GAP-0110 remain Open. Details and acceptance criteria are in the Phase 81 report and expected-reference manifest.
 - No new gap ID assigned. No runtime/test/DB/SQL/migration/payment operation. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 82 — operational core reference tranche
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-82.md` and Phase 82 expected-reference manifest section.
+- Revalidated GAP-0046 P1, GAP-0094 P2 and GAP-0118 P2 against current Prisma declarations and mounted Employee/Attendance/Leave/Settings service paths. All remain Open.
+- No new gap ID assigned and no canonical gap closed. Operational physical PostgreSQL DDL remains unverified due GAP-0003 P0. `copyAllowed=false`.
