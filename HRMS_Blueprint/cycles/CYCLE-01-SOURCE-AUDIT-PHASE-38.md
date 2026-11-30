@@ -57,3 +57,17 @@ The duplicate Attendance write routes and canonical Settings write routes enforc
 2. Inspect all call sites for shift/holiday APIs and establish the intended admin role matrix with route-level tests.
 3. Consolidate the duplicate Attendance routes under one authorization policy and one service implementation after the full caller inventory.
 4. Continue HRMS-D-004 ownership audit beyond Attendance.
+
+
+## Verification addendum — role templates are consumed by the UI
+
+Further exact-head inspection confirms the template path is live in the first-party role-management UI:
+
+- `frontend/src/pages/settings/RolesPage.jsx` reads `res.data.templates`, displays each template, and copies the selected template's `permissions` into the create form.
+- `backend/modules/roles/roles.routes.js` mounts the authenticated `GET /roles` and `POST /roles` endpoints behind `checkPermission('settings', ...)`.
+- `backend/modules/roles/roles.controller.js` returns `svc.getTemplates()` from the list endpoint and passes submitted permissions to `svc.create`.
+- `backend/modules/roles/roles.service.js` persists the submitted permissions JSON without applying a policy allowlist.
+- Therefore, the Manager template's `attendance.create=true` can be selected and persisted through the actual UI. That role does not receive Settings permissions in the template, but it passes the legacy Attendance `POST /shifts` and `POST /holidays` permission checks. Those service methods exist and can write company-wide configuration.
+- The seeded roles are named `Super Admin`, `HR Admin` and `HR Manager`, while Settings `requireAdminRole` checks `company_admin`, `hr_manager`, `super_admin`. Auth token role values use `user.role.name` directly. This makes the mismatch concrete for the seeded role-name path: those display names do not equal the allowlist identifiers. HR Admin/HR Manager seeded permissions also set Settings permissions false.
+
+This addendum upgrades confidence in the source-level finding: the template route is demonstrably consumed and persisted, so a Manager role created from the UI can reach legacy shift/holiday writes despite being denied by the canonical Settings policy. Runtime tests are still needed to prove the full HTTP request path and verify the deployed role data. Do not describe this as a live production exploit without runtime evidence.
