@@ -1810,3 +1810,13 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - The 31-model field inventory is not complete query-path certification. HRMS-D-004 and the overall source audit remain In Progress.
 - No application source or tests changed; no tests were executed. No database, SQL/DDL, migration, deployment, payment, credential, customer-data or infrastructure operation. `main` untouched.
 - Exact-head CI must be checked again after documentation commits; do not carry forward older CI results. Next: finish the 82-model query trace, then raw SQL, scheduled/background workers, import/export, WebSocket and platform-admin paths.
+
+
+## 2026-11-30 — Phase 44 resume checkpoint
+
+- Added `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-44.md` for Automation queue, server startup, billing cron and backup scheduler lifecycle.
+- GAP-0061 strengthened: queue/active-worker state is process-local; enqueue starts work in memory; startWorker only logs; persisted task rows are not recovered. Restart can strand non-terminal task rows and concurrency is per process, not global.
+- GAP-0076/GAP-0077 revalidated: no backup scheduler activation in standard server startup; scheduler reads `backup_time` instead of current `schedule_time` and ignores cadence.
+- Billing cron source registers daily jobs but no explicit timezone; deployment timezone, replica count and runtime execution remain Not Verified.
+- No application code/tests/DB/SQL/DDL/migration/deployment/payment/credential/customer-data change. No tests executed. `main` untouched.
+- Continue from Phase 44. Finish 82-model query paths, raw SQL, imports/exports, WebSockets and platform-admin operations. HRMS-D-004/full audit remain In Progress; no implementation until audit and task-level plan verification.
