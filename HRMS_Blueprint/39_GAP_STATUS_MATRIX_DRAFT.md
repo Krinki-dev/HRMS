@@ -259,3 +259,11 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 |---|---:|---|---|
 | GAP-0046 | P1 | Open — acceptance expanded | Payroll my-payslips and Compliance TDS declaration trust req.user.employeeId without local employee.company_id/active-state validation; require user↔employee company equality before self-service access. |
 | GAP-0094 | P2 | Open — acceptance expanded | Both Attendance check-in and Leave calculateDays load shift without explicit shift.company_id predicate; test deliberately mismatched employee_shift/shift row. |
+
+
+### Phase 87 — Communication and dormant reference revalidation
+
+| Canonical gap | Priority | Phase 87 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0085 | P3 | Open — dormant helper revalidated | notifications.controller remains unmounted; markRead helper lacks company/audience validation; do not wire until fixed. |
+| GAP-0093 | P2 | Open — not wired revalidated | No /api/v1/communication mount; announcements/surveys remain schema/docs and placeholder UI; owner must defer or approve implementation. |
