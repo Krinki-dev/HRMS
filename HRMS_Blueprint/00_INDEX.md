@@ -382,3 +382,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-48.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-48.md).
 - Added GAP-0102 P2: declared-FK-only migration inventory does not certify scalar logical references without declared constraints. Add a reviewed expected-reference manifest and keep `copyAllowed: false` until complete.
 - Confirmed static fail-closed safeguards: inventory-only, no copy; permanent deletion blocked before DB connection/backup/destructive SQL. No tenant DB run or tests performed.
+
+
+## Phase 49 — Platform tenant administration and company configuration
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-49.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-49.md).
+- Added GAP-0103 P2: platform notification administration does not select a company-specific config and can fall back to Central tenantId as operational companyId. GAP-0095 and GAP-0100 revalidated and remain open.
+- Selected Central raw SQL builders reviewed; no injection found in the inspected subset. Full source audit remains In Progress; no tests or runtime operations performed.
