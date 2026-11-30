@@ -1087,3 +1087,34 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **Finding:** approveRegularization uses Promise.all for attendance upsert and request status update without transaction or conditional pending-state transition. approveOvertime updates attendance then separately upserts company-owned CO leave balance, also without transaction/idempotent state guard. A partial failure can desynchronize request/attendance or approve overtime without accrual; retries can double-credit comp-off.
 - **Required fix:** Transactionally combine attendance + request state update and overtime status + comp-off balance update; conditional expected-status transition; idempotent accrual.
 - **Acceptance:** Fault injection at each write boundary, concurrent/replayed approvals, and two-company negative tests in disposable PostgreSQL after baseline approval.
+
+
+## GAP-0124 — platform-admin identity lookup is not bound to Central tenant
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed identity-key scoping defect; no collision/exploit reproduced
+- **Module:** Authentication / Central user index / platform authorization
+- **Evidence:** `backend/prisma/central.prisma::central_user_index`; `backend/modules/auth/auth.service.js::isPlatformAdmin`; `backend/shared/middleware/auth.js`; `backend/modules/auth/auth.routes.js` login/OTP/refresh; `backend/modules/platform/admin.routes.js`; Phase 89 report.
+- **Finding:** Central user index has unique (email, company_id), not global user_id uniqueness. Operational user IDs are tenant-database-local. Login/OTP/refresh and auth middleware query platform-admin status by user_id alone, LIMIT 1, without signed Central tenant ID. Middleware uses returned flag to bypass tenant-context matching and platform admin routes trust it. A duplicate/copy UUID across dedicated tenant DBs can bind a normal tenant identity to another tenant's platform-admin row.
+- **Required fix:** Use globally unique Central principal ID or composite Central tenant ID + operational user ID for every lookup; dedicated global principal for platform admins; fail closed on missing/ambiguous tenant binding; audit duplicate user_id rows.
+- **Acceptance:** Simulated duplicate user UUID across tenant A/B with opposite admin flags; login/OTP/refresh/middleware consistently bind admin status to signed tenant; tenant A cannot inherit B's privilege; disposable Central test only.
+
+## GAP-0125 — refresh token blacklist and rotation are not enforced
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed session revocation defect; no token replay executed
+- **Module:** Authentication / refresh-token lifecycle
+- **Evidence:** `backend/modules/auth/auth.routes.js::POST /logout` writes token_hash to `token_blacklist`; `POST /refresh` verifies and rotates token but never checks blacklist or revokes presented token; `backend/modules/auth/auth.service.js::signRefreshToken`; Phase 89 report.
+- **Finding:** Logout blacklists refresh token, but refresh does not consult token_blacklist. Rotation does not invalidate the old refresh token. Logged-out/rotated tokens remain usable until expiry; concurrent replay can mint multiple token pairs.
+- **Required fix:** Verify token hash is not revoked; atomically consume/revoke presented token and issue replacement; track jti/session family; detect replay; fail closed if revocation storage unavailable; define all-session revocation on password reset/change.
+- **Acceptance:** logout then refresh denied; old token replay after rotation denied; concurrent refresh one winner; blacklist storage failure denies refresh; tenant-bound token tests.
+
+## GAP-0126 — password-reset token consumption is not atomic
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed concurrent replay race; no concurrent request executed
+- **Module:** Authentication / password recovery
+- **Evidence:** `backend/modules/auth/auth.routes.js::POST /reset-password`; Phase 89 report.
+- **Finding:** Handler reads unused/unexpired reset record, updates password, then separately marks token used. Concurrent requests can both read unused token and both write passwords, last writer wins.
+- **Required fix:** Conditional one-time token consume and password update in one transaction; exactly one consume succeeds; apply session revocation per GAP-0125.
+- **Acceptance:** Concurrent same-token requests yield exactly one success; failure injection rolls back; used/expired/cross-tenant tokens denied.
