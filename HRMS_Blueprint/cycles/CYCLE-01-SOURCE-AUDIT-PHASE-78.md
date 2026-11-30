@@ -37,7 +37,7 @@ At this branch head:
 - `36_MASTER_MODULE_COMPLETION_TRACKER.md`, `28_IMPLEMENTATION_PROGRESS.md` and `00_CHAT_HANDOFF_CONTINUATION.md` do contain Phase 77 checkpoint entries.
 - The dedicated Phase 77 cycle report is present at the current branch tip and was independently retrieved from its recorded creation commit after an earlier lookup returned 404.
 
-The Phase 78 documentation update adds a new checkpoint and preserves the distinction between Phase 77 results recorded in the trackers/handoff/register/manifest and the missing dedicated Phase 77 report. Do not reconstruct undocumented Phase 77 source work as if independently evidenced.
+The Phase 78 documentation update adds a new checkpoint and preserves the Phase 77 report as an independently retrievable source artifact. The earlier 404 response was corrected by retrieving the report at its recorded commit; no undocumented Phase 77 source work is inferred.
 
 ## 3. GAP-0119 P2 — nullable FK references are double-counted as orphan rows
 
