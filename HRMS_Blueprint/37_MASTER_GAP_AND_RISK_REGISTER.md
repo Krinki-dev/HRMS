@@ -419,3 +419,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **GAP-0022 / GAP-0023:** current Leave source and tests indicate the older findings are addressed; status is Fixed — Awaiting CI/E2E verification, not Production Ready.
 - **GAP-0026:** current Training service and ownership tests indicate company checks are present; status is Fixed — Awaiting CI/E2E verification.
 - Attendance employee-shift lookup still needs defensive same-company shift integrity review. HRMS-D-004 remains In Progress; no app code or DB changes in Phase 42.
+
+
+## Cycle 01 Phase 42 — Operational ownership batch 2 (2026-11-30)
+
+- **GAP-0082 (P1, Employees): Open.** Extended address, education, family/nominee and previous-employment endpoints pass URL employee IDs into child-table services without first validating that the parent employee belongs to authenticated companyId. Global auth/module/permission middleware does not establish parent ownership. Add company-owned employee guard before every read/write/bulk operation and foreign-ID negative tests.
+- **GAP-0083 (P1, Expenses): Open.** approveClaim scopes the claim to companyId but updates each client-supplied expense item ID by ID alone, without proving the item belongs to that claim. Validate all IDs against claim.items, update by item ID + claim_id, and transact all item/claim writes; add mixed valid/foreign-ID tests.
+- **GAP-0084 (P2, Assets): Open.** Asset create accepts branchId and writes branch_id without validating branches.id + company_id + active state. Add same-company branch validation; Prisma assets.branch_id currently has no declared branch relation/composite FK.
+- **GAP-0085 (P2, Notifications): Open — route exposure unverified.** notifications.service.markRead upserts announcement_reads by notificationId + userId without company/audience validation; controller does not pass companyId. The reviewed route files did not identify a mount for this controller handler; complete route-tree registration remains Unknown / Not Verified.
+- **GAP-0086 (P2, Reports/Payroll): Open — conditional relational-integrity exposure.** Payroll report resolves a company-owned run but fetches payslips by payroll_run_id alone and includes employee data without an employee-company predicate. The schema lacks a composite same-company FK between run and employee on payslips. Add defensive relation filter and verify payroll-generation integrity.
+- Performance primary ownership paths reviewed in this partial pass are company-bound at the cycle/employee level; this is not module sign-off. HRMS-D-004 remains In Progress.
+- Evidence: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-2.md.
