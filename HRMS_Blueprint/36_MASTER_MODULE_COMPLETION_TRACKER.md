@@ -435,3 +435,11 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Tenant middleware's storage resolver and client construction are positive controls, but resolved URL is not explicitly propagated to the worker. Runtime effect and deployed environment remain unverified.
 - GAP-0061, GAP-0088 and GAP-0089 remain separate open risks. No module dimension promoted to complete or runtime/test verified.
 - No tests executed; no application code/test changes.
+
+## Cycle 01 Phase 66 — Central audit/billing writer and raw SQL inventory (2026-11-30)
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-66.md.
+- Revalidated active operational audit writers and reader-only Audit Logs/Dashboard paths. GAP-0108 and GAP-0112 remain open.
+- Revalidated Central billing_events one-writer/two-invalid-signature-callsite inventory (GAP-0110). Identified payment_webhook_events single writer with platform-admin RLS inbox operations and tenant-scoped atomic settlement.
+- Selected platform/service/admin raw SQL writes use withPlatformAdminRLS; tenant registration seed uses a separate tenant transaction. No new numbered gap assigned.
+- Existing webhook tests do not cover full inbox idempotency, concurrent duplicate delivery or RLS; record these as implementation acceptance tests. No tests executed.
