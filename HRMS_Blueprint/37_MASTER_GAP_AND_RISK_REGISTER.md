@@ -1057,3 +1057,12 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **GAP-0046 P1 expanded:** Payroll `/my-payslips` and Compliance `/tds/declaration` derive employee ID from authenticated `req.user.employeeId` but do not independently verify that the linked employee is active and belongs to authenticated operational company. Client cannot choose arbitrary employee ID; the paths depend on the canonical user↔employee/company invariant. Require explicit ID + company + active-state validation and mismatch tests.
 - **GAP-0094 P2 expanded:** Attendance check-in and Leave `calculateDays` both load employee shift by employee ID/effective date and include shift without explicit `shift.company_id` predicate. Settings assignment writer validates employee and shift company; preserve this positive control and test deliberately mismatched assignment rows in both readers.
 - No new gap ID assigned and no canonical finding closed. No tests/runtime/DB/SQL/migration/deployment/payment/provider/credential/destructive operation. No app source/test/schema/SQL changes; `main` untouched. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 87 — Communication and dormant reference revalidation
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-87.md` and Phase 87 expected-reference manifest section.
+- Revalidated **GAP-0085 P3**: `notifications.controller.js` is not mounted in the standard server route tree; mounted notification routers expose config/test only. `notifications.service.markRead` remains an unmounted helper and has no company/audience validation.
+- Revalidated **GAP-0093 P2**: no standard `/api/v1/communication` mount; announcements/surveys APIs are not wired; frontend announcements path remains a placeholder in reviewed route file.
+- `temp_exports`, `accounting_integrations`, `sync_conflict_logs` and operational `tenant_branding` are schema/docs-only in reviewed backend. Reports routes currently expose monthly attendance and payroll summary only.
+- No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation. No app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
