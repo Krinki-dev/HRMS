@@ -1351,3 +1351,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Owner decision required: tenant HR access to tenant-owned KYC rows vs platform-admin-only KYC. Align fresh bootstrap, upgrade chain and route/helper access only after approval. Legacy NULL rows remain platform-admin-only if tenant access is approved.
 - Updated risk register, provisional gap matrix and expected-reference manifest. No new implementation authorization and no canonical finding closed.
 - No tests executed, no HTTP requests, Prisma validation, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payment/provider, credential or destructive operation. No app source/test/schema/SQL changed; `main` untouched. `copyAllowed=false`.
+
+
+### Phase 81 addendum — platform privilege and tenant binding
+
+- Revalidated GAP-0095: platform admin router still accepts JWT role `super_admin`; tenant role creation accepts arbitrary names and assignment allows a same-company role to be assigned to a user. Access-token signer copies role name into claim. Open; runtime exploit not executed.
+- Revalidated GAP-0100: subscription admin routes allow tenant Admin and controller uses caller-selected path tenantId as RLS context without binding it to authenticated Central tenant. Open.
+- Revalidated GAP-0111: OTT create trusts body-supplied user/target/token; exchange is unauthenticated, process-local and has unverified client-token fallback. Open.
+- Revalidated GAP-0108: audit list/count omit company_id; export includes it. Open.
+- Findings added to Phase 81 report and expected-reference manifest. No additional gap ID assigned; GAP-0120 remains the only new Phase 81 finding. No runtime/tests/DB/SQL/migration/deployment/payment/credential/destructive operations; no app source/test/schema/SQL changes. `main` untouched; `copyAllowed=false`.
