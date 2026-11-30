@@ -1983,3 +1983,12 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Classified comp-off, surveys, sync-conflict logs, training certificates, announcement-read helpers and duplicate backup_config schema. No new gap ID assigned. Several records are schema-only/unwired in the inspected standard module tree; do not infer active API functionality or safe migration references.
 - Backup scheduler/config mismatch remains under GAP-0050/GAP-0052/GAP-0006. GAP-0102 remains open for complete expected-reference manifest.
 - Latest report commit `7b32a13a951a16f6ba5c7d5e3b16f6857c667786`; re-fetch branch head before next action. No tests executed; no app code/DB changes; `main` untouched.
+
+
+## Latest continuation update — Phase 61 (2026-11-30)
+
+- Latest report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md`.
+- GAP-0095 is confirmed across three duplicated guards: `admin.routes.js`, `plans.routes.js` and `brand.routes.js` document reviewer. All accept JWT role string `super_admin` as an alternative to Central `is_platform_admin`.
+- GAP-0100 remains confirmed: subscription admin routes accept JWT role `Admin`/`super_admin` and URL target tenant IDs without caller/target binding.
+- A future fix must consolidate all guards, use Central platform-admin identity, and add route tests including Central lookup failure and cross-tenant target attempts. No implementation yet.
+- Report commit `46e600b9be1eb1b7b99ea0f6adc67db87dd419c9`; re-fetch latest branch head before continuing. No tests executed; no app code/DB changes; `main` untouched.
