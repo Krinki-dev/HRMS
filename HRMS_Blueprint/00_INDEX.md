@@ -298,3 +298,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Attendance/Settings authorization contract audit: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md` (GAP-0073, P1, Open / In Analysis).
 
 - Backup coverage/provider/recovery audit: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md` (GAP-0006/GAP-0035 evidence; new GAP-0074 and GAP-0075).
+
+
+- Backup scheduler activation and configured-time audit: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md` (GAP-0076/GAP-0077, both P1 Open).
