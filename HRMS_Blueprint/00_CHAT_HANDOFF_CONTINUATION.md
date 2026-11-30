@@ -2478,7 +2478,9 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Phase 78 starting HEAD:** `fbf347f69d8702cef44401492c85fc961f13d8f7`. At start, branch comparison showed 1,531 commits ahead of main and 0 behind.
 - **Phase 78 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md` — commit `00e589c43da13f670eec812abeb01d47dbbbe27d`.
 - **Phase 78 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — commit `4d1eed744786872c920c0cee5acee21349354b49`.
-- **Phase 78 module tracker and progress tracker:** updated in this documentation increment; re-fetch exact final SHAs after handoff commit.
+- **Phase 78 module tracker:** update commit `b13c1a684dcc13b12e373b228f477eae4374b489`.
+- **Phase 78 progress tracker:** update commit `421ce9ca4eeb83523cd0980f780669933e9dc653`.
+- **Phase 78 handoff:** this file is updated in the current documentation increment; its final commit is recorded by the resulting branch HEAD.
 - Phase 77 duplicate dispositions are canonical in the risk register/manifest: GAP-0117 → GAP-0082; GAP-0041 → GAP-0003. Do not create duplicate remediation tasks.
 - **GAP-0119 P2 added:** migration inventory counts nullable FK rows as both orphan and nullable. The existing integration fixture explicitly expects both counts for the same NULL attendance.employee_id row. Correct classification is still pending; no source/test change was made.
 - **Continuity correction:** Phase 77 checkpoint entries and its dedicated report are present in the risk register, manifest, module tracker, progress tracker and earlier handoff sections. The report was retrieved from its recorded creation commit after an earlier lookup returned 404; this was a transient retrieval failure, not a missing artifact.
