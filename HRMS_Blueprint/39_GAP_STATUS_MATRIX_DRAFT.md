@@ -267,3 +267,11 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 |---|---:|---|---|
 | GAP-0085 | P3 | Open — dormant helper revalidated | notifications.controller remains unmounted; markRead helper lacks company/audience validation; do not wire until fixed. |
 | GAP-0093 | P2 | Open — not wired revalidated | No /api/v1/communication mount; announcements/surveys remain schema/docs and placeholder UI; owner must defer or approve implementation. |
+
+
+## Phase 88 — new state-transition integrity findings
+
+| Canonical gap | Priority | Status | Acceptance gate |
+|---|---:|---|---|
+| GAP-0122 | P1 | New — Open | Leave application creation/approval/rejection/cancellation and entitlement/attendance changes are multi-write non-transactional; require transaction, conditional status transition, concurrency-safe balance reservation and fault-injection tests. |
+| GAP-0123 | P2 | New — Open | Attendance regularization approval and overtime-to-comp-off split related writes; require transaction, conditional state transition, idempotent accrual and fault-injection tests. |
