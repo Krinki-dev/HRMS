@@ -684,3 +684,10 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-88.md`; GAP-0122 P1 and GAP-0123 P2 added to risk register, manifest and matrix.
 - GAP-0122 covers Leave application/balance/attendance multi-write non-atomicity. GAP-0123 covers Attendance regularization and overtime-to-comp-off non-atomicity.
 - No tests/runtime/DB/SQL/migration operations. No application code changed. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 89 — Authentication identity and session lifecycle
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-89.md`; GAP-0124 P1, GAP-0125 P1 and GAP-0126 P2 added to risk register, manifest and matrix.
+- Findings cover tenant-bound platform-admin identity lookup, refresh-token blacklist/rotation enforcement and atomic password-reset token consumption.
+- No auth tests/runtime token operations/DB/SQL/migration. No application code changed. `copyAllowed=false`.
