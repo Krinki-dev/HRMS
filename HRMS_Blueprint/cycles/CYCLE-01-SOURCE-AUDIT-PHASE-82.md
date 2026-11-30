@@ -148,3 +148,23 @@
 - **Disposition:** Open. Require company predicate in every report child query and corrupted cross-company payslip fixture.
 
 No additional gap ID was assigned in this addendum. Training nomination/attendance and asset allocation employee checks are positive controls, but they do not replace validation of the optional trainer/department/branch references. No tests/runtime/DB/SQL/payment/provider operations were performed.
+
+
+---
+
+## Addendum — Phase 82 Performance and nested Employee resources
+
+### GAP-0082 P1 — nested Employee child resources lack parent ownership guard
+
+- Mounted `employees.routes.js` routes `/:id/addresses/*`, `/:id/education/*`, `/:id/family/*` and `/:id/prev-employment/*` through the extended controller after authentication and employees.view/edit permission checks.
+- The permission middleware does not prove the URL employee ID belongs to `req.user.companyId`.
+- `employees.extended.controller.js` passes `req.params.id` to child services without first resolving `employees.findFirst({id, company_id:req.user.companyId})`. Example: `getAddresses` calls `addressService.getAll(req.db, req.params.id)`; `upsertAddress` and `copyLocalAddress` do the same. `employees.extended.service.js` child methods query/update by employee_id only. The same pattern exists for education, family/nominee and previous-employment methods.
+- **Disposition:** Open, source-confirmed. Centralize a parent employee ownership guard and apply it before every child read/write/bulk/replace operation; test foreign employee IDs across all child-resource families and both read/write verbs. Existing parent Employee detail scoping is not inherited by nested routes.
+
+### Performance module — positive source controls, no new gap assigned
+
+- `performance.service.js` uses `requireCompanyEmployee` and `requireCompanyCycle` before goal create/update and self/manager appraisal operations; cycle selection is company-scoped.
+- Team goals/appraisals filter by cycle company and re-fetch employee display rows under company before returning employee identity. Finalize/approve paths verify cycle/company and approver company.
+- Prisma child relations are still separate employee/cycle references without composite same-company constraints; retain two-company corruption fixtures in the full acceptance suite. No new source defect was confirmed in this limited Performance pass.
+
+No additional gap ID was assigned. GAP-0082 remains Open. No tests/runtime/DB/SQL/migration operations were performed.
