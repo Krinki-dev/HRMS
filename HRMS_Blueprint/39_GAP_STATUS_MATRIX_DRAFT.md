@@ -221,3 +221,13 @@ No new gap ID assigned. Operational physical PostgreSQL DDL remains blocked by G
 | GAP-0107 | P2 | Open — revalidated | Paid encashment rows may not persist generated payslip ID; add traceability and idempotency tests. |
 | GAP-0024 | P1 | Open — revalidated | Interview service boundary uses ID-only lookups; scope via candidate.company_id for detail/mutation/feedback. |
 | GAP-0121 | P1 | New — candidate job_id lacks same-company validation | Candidate create accepts foreign job posting ID; validate job company on create/list/detail/convert and add two-company tests. |
+
+
+### Phase 82 — Training, Assets, Expenses and Compliance source revalidation
+
+| Canonical gap | Priority | Phase 82 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0105 | P2 | Open — revalidated | Training create writes trainer employee and target department IDs without same-company validation. |
+| GAP-0084 | P2 | Open — revalidated | Asset create writes branchId without branch company/active validation. |
+| GAP-0083 | P1 | Open — revalidated | Expense approveClaim updates client-supplied item IDs without claim_id membership check and without atomic transaction. |
+| GAP-0086 | P2 | Open — revalidated | Compliance/Payroll report reads payslips by payroll_run_id without employee.company_id predicate. |
