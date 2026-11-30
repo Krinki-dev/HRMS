@@ -608,3 +608,9 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 
 - Revalidated GAP-0095 (tenant role-name privilege escalation path), GAP-0100 (caller-selected subscription admin tenant ID), GAP-0111 (OTT target/principal/token binding) and GAP-0108 (audit list/count company scope). All remain Open; see Phase 81 report for exact current source paths and acceptance criteria.
 - No additional gap ID assigned. GAP-0120 remains the new Central KYC RLS policy parity finding. No tests/runtime/DB/SQL/migration/deployment operations; `copyAllowed=false`.
+
+
+### Phase 81 addendum — employee export, branch-link and billing
+
+- Current-source revalidation confirms GAP-0096, GAP-0097, GAP-0098, GAP-0099, GAP-0101 and GAP-0110 remain Open. Details and acceptance criteria are in the Phase 81 report and expected-reference manifest.
+- No new gap ID assigned. No runtime/test/DB/SQL/migration/payment operation. `copyAllowed=false`.
