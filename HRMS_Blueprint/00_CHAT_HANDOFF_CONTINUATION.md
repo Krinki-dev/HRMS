@@ -2278,3 +2278,33 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 3. Add migration-copy blockers and acceptance tests for every unvalidated logical reference. Keep `copyAllowed: false` until all relationships are verified or explicitly owner-exempted.
 4. Consolidate a single Central Prisma factory and a bounded tenant-client lifecycle into the implementation roadmap; do not implement until the source audit and roadmap are independently verified.
 5. Independently verify the final implementation roadmap, dependency order and acceptance tests. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 72 (2026-11-30)
+
+This section supersedes older branch-head, audit-phase, next-action or implementation-status statements above when they conflict.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 72 starting HEAD:** `5ffe05dcb3d0cddb23b3682d7fc6ec8bd7a4f6ae` (verified identical to branch before this phase).
+- **Phase 72 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-72.md` — commit `09dc4b336e78abdb1ce6fd9f7f9cec5d02d7f505`.
+- **Phase 72 risk register:** `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` — final update commit `d0855bd3037ce607c3232a7d837f7b77f453a6a0`.
+- **Phase 72 module tracker:** `HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md` — commit `1210992a467c5cf5b37fedf1f7ed02ba495d0cbc`.
+- **Phase 72 progress tracker:** `HRMS_Blueprint/28_IMPLEMENTATION_PROGRESS.md` — commit `46c211817e712e0847ee9979f934f6992e07abe2`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 72 results
+- **GAP-0117 P1 added:** mounted Employee extended routes for address, education, family and previous employment accept request-path employee IDs but do not bind the parent employee to authenticated companyId. Controller passes req.params.id directly; service queries and writes child rows by employee_id only. In shared operational public schema, a caller with Employees permission and knowledge of a foreign employee UUID may read or mutate nested HR data. Family rows include sensitive personal/family/nominee details. No runtime exploit was executed.
+- Affected operations: address list/upsert/copy-local; education list/create/update/delete/bulk; family list/create/update/delete/bulk/nominee-check; previous-employment list/create/update/delete/bulk.
+- GAP-0009 P1 full object-ownership audit and GAP-0046 P1 same-company relational integrity remain separate and open.
+- Compliance `updateUAN` uses employee ID + company ID (positive control). Payroll-dependent payslip reads remain an integrity test under GAP-0046/GAP-0102.
+- Notifications feed controller was not found mounted in standard server route tree; active event-notifier service derives recipients from company-scoped lookups. Employee exit/FnF service has no active mounted caller established; retain as dormant/schema-only pending caller evidence.
+- No existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes. `main` untouched.
+
+### Next safe work — Phase 73
+1. Continue active scalar-reference writer/reader reconciliation for Payroll and Expenses, then Recruitment requisition organization references, Training, Assets and Attendance. Verify both route/controller and service; do not infer safety from a Prisma relation alone.
+2. Complete the expected-reference manifest with explicit active writer/reader evidence, company/tenant domain, DB constraint, app ownership predicate, dormant status and migration-copy blocker for each logical reference.
+3. For each dependent row, verify parent and child company equality in read, create, update, delete, bulk and background paths. Keep `copyAllowed: false` until all paths are verified or explicitly owner-exempted.
+4. Consolidate the implementation roadmap with GAP-0115 SQL correction, GAP-0116 bounded Prisma client lifecycle, GAP-0113 explicit worker datasource propagation and GAP-0117 nested employee ownership tests. Do not implement before independent audit/roadmap verification.
+5. Preserve owner-approved architecture; do not modify `main`, run migrations, touch production DBs, deploy, run live payments or perform destructive operations.
