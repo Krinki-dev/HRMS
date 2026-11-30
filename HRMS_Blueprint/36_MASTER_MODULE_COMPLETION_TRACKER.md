@@ -295,3 +295,10 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Dashboard stats/activity queries reviewed; GAP-0092 P1 added because companyId is resolved but omitted from all relevant queries, including audit logs and employee birthdays.
 - Communication route tree reviewed; only notification configuration routes are mounted. Announcement controller/service fragments and survey tables exist, but the communication/survey API wiring was not found. GAP-0093 P2 added as Not Wired / Not Verified pending owner launch-scope confirmation.
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-5.md. No module sign-off; HRMS-D-004 remains In Progress.
+
+
+## Phase 49 — Platform tenant administration and company configuration (partial)
+
+- Reviewed platform tenant admin handlers, plan/document-review privilege gates, subscription admin route/controller binding, selected Central raw SQL builders and operational notification configuration schema. Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-49.md`.
+- GAP-0103 P2 added: tenant notification admin GET/PUT/test paths select an arbitrary company config; create may use Central tenantId as operational companyId. GAP-0095 and GAP-0100 remain open.
+- This is a bounded platform source review, not module sign-off. All module dimensions remain subject to complete route/service/data/security/test/integration/E2E/operations verification. No tests executed.
