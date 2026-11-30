@@ -493,3 +493,14 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - `tenantSessionMiddleware` is intentionally a no-op because operational isolation is by tenant DB/schema and Central RLS uses transaction-scoped helpers; no gap assigned.
 - GAP-0061, GAP-0005, GAP-0088 and GAP-0089 remain open. No finding closed.
 - No tests/runtime checks or DB operations. No application source/test/schema/SQL changes. `main` untouched.
+
+
+## Cycle 01 Phase 72 — Employee nested-resource ownership (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-72.md`.
+- Added **GAP-0117 P1**: mounted Employee extended routes for addresses, education, family and previous employment accept a path employee ID but do not bind the parent employee to authenticated companyId. Service reads/writes use employee_id only. This is a cross-company object ownership risk in shared public schema and multi-company tenant schemas.
+- Required remediation: company-scoped parent employee resolution for every nested read/write; child row operations must bind both employee and child IDs; two-company negative tests for every route.
+- GAP-0009 P1 and GAP-0046 P1 remain separate and open.
+- Positive control: Compliance updateUAN includes employee ID + company ID in its predicate. Compliance payroll-dependent payslip equality remains an integrity test under GAP-0046/GAP-0102.
+- Notifications feed controller and Employee exit/FnF service were not established as mounted active routes; keep their references dormant/unmounted until caller evidence changes.
+- No existing gap closed. No tests/runtime/DB/SQL/migration operations. No application source/test/schema/SQL changes; `main` untouched.
