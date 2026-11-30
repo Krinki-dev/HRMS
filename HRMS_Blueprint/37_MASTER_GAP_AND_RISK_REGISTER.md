@@ -1066,3 +1066,24 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0093 P2**: no standard `/api/v1/communication` mount; announcements/surveys APIs are not wired; frontend announcements path remains a placeholder in reviewed route file.
 - `temp_exports`, `accounting_integrations`, `sync_conflict_logs` and operational `tenant_branding` are schema/docs-only in reviewed backend. Reports routes currently expose monthly attendance and payroll summary only.
 - No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation. No app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+## GAP-0122 — Leave application, balance and attendance transitions are not atomic
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed multi-write integrity defect; no runtime failure reproduced
+- **Module:** Leave / entitlement balance / attendance
+- **Evidence:** `backend/modules/leave/leave.service.js::apply`, `approveLeave`, `rejectLeave`, `cancelLeave`, `_updateBalance`, `_markAttendanceOnLeave`; Phase 88 report.
+- **Finding:** Apply creates a pending leave application then updates pending balance separately. Approve uses Promise.all for application status, balance pending→used delta and attendance on-leave writes. Reject/cancel use Promise.all for application status and balance delta. None are one transaction or guarded by a conditional prior-status transition. Failures or concurrent/replayed requests can leave application, entitlement balance and attendance inconsistent or apply duplicate deltas.
+- **Required fix:** Transactionally combine every application/status/balance/attendance mutation; conditional state transition from expected status; lock/serialize balance reservation under concurrent applications; make retries idempotent; retain company-scoped employee/leave-type checks.
+- **Acceptance:** Fault-injection rollback for each write boundary; concurrent balance reservation; concurrent approve/cancel; repeated state transition; two-company employee/leave type tests. Disposable PostgreSQL only after baseline approval.
+
+## GAP-0123 — Attendance regularization and overtime approvals are not atomic
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed multi-write integrity defect; no runtime failure reproduced
+- **Module:** Attendance / regularization / overtime comp-off
+- **Evidence:** `backend/modules/attendance/attendance.service.js::approveRegularization`, `rejectRegularization`, `approveOvertime`; Phase 88 report.
+- **Finding:** approveRegularization uses Promise.all for attendance upsert and request status update without transaction or conditional pending-state transition. approveOvertime updates attendance then separately upserts company-owned CO leave balance, also without transaction/idempotent state guard. A partial failure can desynchronize request/attendance or approve overtime without accrual; retries can double-credit comp-off.
+- **Required fix:** Transactionally combine attendance + request state update and overtime status + comp-off balance update; conditional expected-status transition; idempotent accrual.
+- **Acceptance:** Fault injection at each write boundary, concurrent/replayed approvals, and two-company negative tests in disposable PostgreSQL after baseline approval.
