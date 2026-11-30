@@ -130,3 +130,10 @@ This table is a review ledger, not an assertion that every listed field has a li
 - Static source/schema comparison only. No Prisma validation, schema diff, database catalog query, tests, CI, tenant inventory run, or runtime verification.
 - No app source, schema, SQL or migration changed. No DB access, migrations, backups, deployment, payment/provider calls, credentials or destructive operations. main untouched.
 - Next: complete source-side writer/reader reconciliation for candidate scalar refs; compare all SQL DDL and migration scripts with both Prisma schemas; then reconcile datasource lifecycle and finalize a migration-ready expected-reference manifest with explicit approved exemptions. Application implementation remains blocked pending completion and independent verification of the audit and roadmap.
+
+
+---
+
+## Erratum — Phase 76 operational Prisma model count correction (2026-11-30)
+
+The Phase 68 executive result stated that `backend/prisma/schema.prisma` contained 83 models. That count was incorrect. A declaration-level recount of the current file finds **82 model declarations**. The previous line-based count also matched the scalar field `model` inside `model assets`, producing 83 matches. Central Prisma remains 17 model declarations. Phase 70's count of 82 operational models is correct. This is a documentation/count correction only; no schema file was changed.
