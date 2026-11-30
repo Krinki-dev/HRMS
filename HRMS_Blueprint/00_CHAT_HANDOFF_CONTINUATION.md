@@ -1868,3 +1868,14 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Selected admin Central raw SQL builders use fixed fragments/allowlisted columns and bound values; no injection found in inspected subset. Repository-wide SQL review remains incomplete.
 - No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
 - Next: continue the 82-model query-path and expected-reference ledger, then inspect remaining raw SQL consumers and import/export/worker/platform route wiring. Do not implement until the full audit and task-level plan verification are complete.
+
+
+## Latest continuation — Cycle 01 Phase 50 (2026-11-30)
+
+- Report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-50.md`.
+- Schema-led scan found 29 candidate models with scalar ID-like fields lacking local Prisma relation declarations. This is discovery only; do not treat it as a reviewed expected-reference manifest.
+- Added GAP-0104 P1: Recruitment requisition create/update accepts foreign-company department/designation/branch IDs; candidate conversion copies department/designation IDs into employee rows under the current company.
+- Added GAP-0105 P2: Training creation accepts trainer employee and target department IDs without same-company validation.
+- Positive controls: Recruitment parent requisition lookup is company-scoped; Training nominations validate employee company. These do not cover the new scalar references.
+- No tests executed; no application code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched.
+- Next: continue the remaining scalar-reference candidate ledger and query-path trace, prioritizing employee_shifts, regularization/compoff, leave encashment, payroll bonus/FnF, compliance files, expenses, audit logs and employee organization references. Keep unknown/dormant references explicitly unverified; no implementation before full audit and task-level plan verification.
