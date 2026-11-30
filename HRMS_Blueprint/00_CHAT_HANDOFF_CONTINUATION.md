@@ -2023,3 +2023,35 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 - Revalidated GAP-0095, GAP-0100, GAP-0099, GAP-0108, GAP-0110 and GAP-0112. No new numbered gap.
 - Phase 63 did not execute tests or CI. No application source/test code changed. No DB/SQL/DDL/migration/deployment/payment/provider/credential/destructive operation. `main` untouched.
 - **Next Phase 64:** branch-tree-based exhaustive inventory of remaining direct audit/billing writes and worker/scheduler call sites; finish tenant/company authorization route matrix and reconcile remaining scalar references. Then consolidate the implementation roadmap and independently verify it. Application implementation remains blocked until audit and roadmap verification are complete.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 64 (2026-11-30)
+
+This section supersedes any older next-action, branch-head, audit-phase or implementation-status statement above when it conflicts.
+
+- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Phase 64 starting HEAD:** `7cc91f07c03c83ad95741c12b6fefa4c02613b82` (verified identical to the branch before this phase).
+- **Phase 64 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-64.md` — commit `b63c6be8ebaeab99f803edc577d2c0d3e2fa6fdb`.
+- **Phase 64 risk register update:** commit `432d01abeb8c395254fa224486a260c952332028`.
+- **Phase 64 module tracker update:** commit `8de864906ec94b1e04210a645aa3820341e69ca9`.
+- **Phase 64 progress update:** commit `a6da76c90b87911dcf6ec9cc028fb3c59ed5429e`.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 64 results
+- Enumerated working-branch backend module/shared/script/middleware/test trees and traced the active Automation queue/KYC worker and Billing cron/service startup paths.
+- **GAP-0061 P1** revalidated: KYC queue is process-local; startup does not reclaim persisted tasks; concurrency is per process.
+- **GAP-0088 P1** strengthened: authenticated/company-scoped task list/detail responses include persisted KYC result payloads (UID/reference identifiers, name, DOB, contact fragments, address, photo and share code) without HR/creator-level authorization or sufficient output minimization.
+- **GAP-0089 P1** revalidated: task cancellation updates by ID only, without company/actor predicate.
+- **GAP-0076 P1** revalidated: standard server does not start the backup scheduler.
+- Billing cron uses Central platform-admin RLS, manual renewal and duplicate invoice protection; it does not call `billingLogger`.
+- Root and nested KYC routes use different DB URL fallback rules. If the queue receives no URL, it passes a null DB helper and the worker constructs a default PrismaClient. Trace the actual tenant resolver/deployment datasource before classifying a new risk; no cross-tenant incident is asserted.
+- No new gap ID assigned. No app code/tests changed. No tests/CI or runtime requests executed. No DB, SQL/DDL, migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations.
+
+### Next safe work
+1. Trace `req.db` and tenant datasource resolution through tenant middleware/resolver for both KYC start routes; determine whether either fallback can bypass the approved tenant storage context.
+2. Continue branch-specific direct Prisma/raw SQL write inventory for `audit_logs`, `billing_events`, `payment_webhook_events` and other event stores.
+3. Complete the remaining tenant/company authorization route matrix and expected-reference ledger.
+4. Consolidate the final implementation roadmap and independently verify every dependency, acceptance test and source claim.
+5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve all owner-approved decisions; do not modify `main`, run migrations, touch production DBs, deploy, or run live payments.
