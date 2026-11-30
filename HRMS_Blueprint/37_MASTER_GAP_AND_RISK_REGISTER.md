@@ -719,3 +719,11 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - Selected Central raw SQL writes in platform.service, plans.service and admin.routes use withPlatformAdminRLS; tenant provisioning seed writes use a separate tenant DB transaction. Migration preview remains email-attributed only, as previously recorded.
 - GAP-0113 P1 remains Open; Phase 66 does not alter the KYC worker datasource propagation finding.
 - Phase evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-66.md. Tree enumerated at 526 blobs (not truncated); source-only review; no tests executed.
+
+## Phase 67 route authorization matrix — 2026-11-30
+
+- Standard server mounts and all 27 discovered module route files were inventoried from the working branch; tree contained 614 blobs and was not truncated. Phase report: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-67.md.
+- Revalidated GAP-0095 (platform admin JWT role-name fallback), GAP-0099 (public branch-link request), GAP-0100 (subscription admin target tenant not bound to actor), GAP-0108 (audit list company scope), GAP-0109 (KYC employee company ownership), GAP-0111 (OTT identity binding), and GAP-0113 (KYC worker datasource propagation). No existing finding closed.
+- Route-level middleware is not treated as proof of row ownership. Leave and Performance self-service samples derive employee identity from the token and validate company-owned employee/cycle; settings master-data mutations use setup/admin/action guards and company-scoped service methods.
+- GST module routes have no route-level auth. This may be an intentional public lookup API, so no new gap ID assigned pending owner confirmation. However, GST persistence accepts request-body tenantId for optional gst_lookup_log attribution when ENABLE_GST_AUDIT_LOG=true. This attribution is caller-controlled on unauthenticated routes; derive from verified identity or keep null for anonymous requests. Public API contract and resource limits require explicit review.
+- Phase 67 is a static route inventory and sampled service trace only; no runtime two-company tests or CI/tests executed.
