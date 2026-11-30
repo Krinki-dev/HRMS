@@ -879,3 +879,10 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - GAP-0070 and GAP-0072 Fixed — CI verified. GAP-0071 partially addressed; duplicate Attendance controller endpoints still need caller inventory and cleanup.
 - HRMS-D-004 remains In Progress; this is one module slice, not completion of the 82-model ownership audit. GAP-0068 remains blocked on Central membership mapping; D-005 remains blocked on canonical migration baseline.
 - No production DB, DDL, migration, deployment, payment or customer-data action occurred. main untouched.
+
+
+## 2026-11-30 — Phase 37 audit progress
+- Completed a bounded branch-source review of GAP-0071 consumers and route contracts; see `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-37.md`.
+- Current ShiftAssignmentPage and SettingsPage use canonical Settings routes. AttendanceDashboardPage uses only attendance-record helpers. Legacy shift/holiday helpers remain exported and old Attendance routes remain mounted.
+- Attendance controller updateShift, deleteShift and loadNationalHolidays still target missing service methods; equivalent Settings operations exist. GAP-0071 remains Open pending complete caller/external compatibility inventory.
+- No application source changed in this phase. HRMS-D-004 remains In Progress; D-005 remains Blocked. `main` untouched.
