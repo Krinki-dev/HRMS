@@ -377,3 +377,9 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 - Assets: allocation and employee-history paths validate company ownership; return allocation corruption and branch reference validation remain open under GAP-0027/GAP-0084.
 - Expenses: claim creation employee reference, approval item ownership, upload validation/scanning remain open under GAP-0046/GAP-0083/GAP-0028.
 - Compliance selected filing/TDS paths inspected. Notification announcement-read controller/helper appears unmounted in standard server routes. No tests executed.
+
+
+## Phase 59 audit coverage update (2026-11-30)
+
+- Authentication tenant-switch flow traced frontend-to-backend. OTT create/exchange lacks server-side user/tenant/company membership binding; GAP-0111 P1 added. No OTT-specific regression test found in inspected backend test tree.
+- Authentication and company-selection design must retain the approved one-login/multiple-company model but revalidate membership at token exchange. Runtime behavior remains untested.
