@@ -1237,3 +1237,14 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Auth and platform-admin temporary clients generally disconnect in inspected paths; consistent finally-based cleanup and exception-path tests remain required.
 - No tests, Prisma validation, runtime requests, DB probes, SQL/DDL/migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. No app source/test/schema/SQL changes; `main` untouched.
 - Next: finish active scalar-reference writer/reader reconciliation and the expected-reference ledger, then independently verify the migration-ready manifest and final implementation roadmap. Implementation remains blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 72 employee ownership checkpoint
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-72.md`; updated risk register and module tracker.
+- Verified branch was unchanged from Phase 71 final HEAD before starting.
+- New **GAP-0117 P1**: mounted Employee nested-resource routes for address, education, family and previous-employment use request-path employee IDs without checking the parent employee's authenticated company. Services filter child records by employee_id only. Cross-company read/write risk in shared public and multi-company tenant schemas; runtime not executed.
+- GAP-0009 and GAP-0046 remain open. Compliance updateUAN is positively company-scoped; payslip/run equality remains a ledger acceptance item.
+- Notifications feed controller and Employee exit/FnF service were not established as active mounted routes; classify as dormant until caller evidence changes.
+- No tests, runtime requests, DB/SQL/migration operations, deployment, payments/provider calls, credentials or destructive operations. No application source/test/schema/SQL changes; `main` untouched.
+- Next: continue active scalar-reference writer/reader reconciliation, prioritizing Payroll, Expenses, Recruitment, Training, Assets and Attendance; update migration expected-reference manifest and acceptance blockers. Implementation remains blocked.
