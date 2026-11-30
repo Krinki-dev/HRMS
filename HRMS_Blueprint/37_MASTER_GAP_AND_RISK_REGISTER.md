@@ -433,3 +433,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 
 
 - **GAP-0087 (P2, Settings/Authorization): Open.** settings.routes.js applies auth globally but GET /departments, GET /designations and GET /branches omit checkPermission('settings','view'), unlike other Settings GET routes. Their services remain company-scoped; this is a permission-policy inconsistency, not a confirmed cross-company data leak. Add view guards and route tests. Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-3.md.
+
+
+## Cycle 01 Phase 42 — Compliance and Automation/KYC batch 4 (2026-11-30)
+
+- **GAP-0086 strengthened (P2, Reports/Payroll/Compliance): Open — conditional relational-integrity exposure.** Compliance dashboard, PF, ESI, PT, TDS and LWF summaries, plus Reports payroll summary, resolve a company-owned payroll run but fetch child payslips by payroll_run_id alone and include employee identity/statutory data without employee.company_id predicate. Existing compliance integration test proves run-selection isolation but does not seed a mismatched run/employee payslip. Add defensive relation filters and same-company payroll-generation integrity checks; composite FK feasibility belongs to D-005.
+- **GAP-0088 (P1, Automation/KYC): Open.** Authenticated automation task list/detail/input routes lack HR/permission/creator restrictions; task formatting returns result_data/logs and detail may return captcha image. Any authenticated user in the company can inspect/interact with company KYC tasks. Restrict to HR/authorized creator and minimize sensitive output.
+- **GAP-0089 (P1, Automation): Open.** POST /task/:taskId/cancel updates automation_tasks by ID only, without company_id or task-owner predicate. Add company and actor authorization before update.
+- **GAP-0090 (P1, Central KYC): Open.** Both KYC verify-contact handlers lack HR role check and expose a mobile/email match oracle to any authenticated user in the Central tenant. Add KYC permission/HR gate, audit and negative tests.
+- **GAP-0091 (P1, Central KYC/company identity): Open.** KYC link handlers validate the Central tenant's KYC record but do not validate supplied employeeId belongs to authenticated operational companyId before Central employee_id update. Validate employee id + company_id + active state and test cross-company IDs within one Central tenant.
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-4.md. Compliance run lookup fix is present; do not downgrade prior integration evidence, but note its test does not cover intentionally mismatched child rows.
