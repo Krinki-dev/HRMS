@@ -256,3 +256,10 @@ HRMS-D-005 remains **Blocked / Not Implemented**: the existing migration history
 
 
 - GAP-0080 (Trial entitlement): current Trial activation only applies selected plan modules plus selected add-ons; owner-approved Trial requires all launch-supported features. See Phase 41 report and HRMS-41-033. Module dimensions remain Not Assessed until WP-0 is complete.
+
+
+## Phase 42 — Operational ownership audit batch 1 (partial)
+
+- Reviewed Attendance, Leave, Payroll, Recruitment and Training service/controller/route slices against the Phase 30 82-model inventory. Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42.md`.
+- GAP-0022 and GAP-0023 appear fixed in current Leave source/tests, awaiting exact-head CI and authenticated E2E. GAP-0026 Training ownership paths appear fixed in current source/tests, awaiting CI/E2E. GAP-0024 Recruitment interview/offer authorization remains open and is strengthened. GAP-0081 added for unvalidated Payroll salary_structure_id company ownership.
+- This is not module sign-off. Module dimensions remain Not Assessed until full route/service/data/security/import-export/test/integration/E2E/operations evidence is complete. HRMS-D-004 remains In Progress.
