@@ -251,3 +251,11 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 | GAP-0089 | P1 | Open — evidence expanded | Root and /management cancel endpoints both update by task ID only. |
 | GAP-0090 | P1 | Open — revalidated | Root and nested KYC verify-contact handlers remain authenticated-only without HR/permission gate. |
 | GAP-0113 | P1 | Open — revalidated | Worker datasource still depends on undocumented Prisma internal and global/default URL fallbacks; worker task operations task-ID-only. |
+
+
+### Phase 84 — Employee self-service identity and shift reader revalidation
+
+| Canonical gap | Priority | Phase 84 source disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0046 | P1 | Open — acceptance expanded | Payroll my-payslips and Compliance TDS declaration trust req.user.employeeId without local employee.company_id/active-state validation; require user↔employee company equality before self-service access. |
+| GAP-0094 | P2 | Open — acceptance expanded | Both Attendance check-in and Leave calculateDays load shift without explicit shift.company_id predicate; test deliberately mismatched employee_shift/shift row. |
