@@ -1060,3 +1060,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Automation index and server mount root automation plus KYC routers. KYC audit helper calls are mounted and company-scoped. Event notifier calls notification service `create` with company context; standard notification controller/markRead remains unmounted.
 - Revalidated GAP-0108 (audit list read scope), GAP-0046, GAP-0102 and GAP-0107; no new active vulnerability added.
 - Inspected payroll integration and WebSocket scope tests; did not execute. No app code, DB, SQL/DDL, migration, deployment, payment, credential, provider or destructive operation. `main` untouched. Full audit and task-level plans remain In Progress.
+
+## 2026-11-30 — Cycle 01 Phase 54 Central KYC identity audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-54.md` (documentation-only).
+- Added **GAP-0109 P1**: both active KYC employee-link handlers accept an employee UUID without checking that the employee belongs to the authenticated operational company. Central KYC stores the employee UUID but no company context; tenant-scoped lookup is not sufficient for a multi-company workspace.
+- Positive controls: auth and tenant resolver keep Central tenant ID separate from operational company ID; Central KYC lookups use tenant predicates and transaction-scoped RLS. These controls do not validate the operational employee link.
+- KYC route is reachable through the mounted automation index; the root automation router also contains a duplicate legacy KYC link path with the same missing validation.
+- Inspected Central KYC isolation/link migrations, Central Prisma schema, migration inventory and focused tests. Existing migration inventory remains FK-based and does not certify scalar logical references (GAP-0102).
+- `central-kyc-tenant-isolation.test.js` and `tenant-migration-inventory.test.js` inspected, not run. Exact starting-head CI had no status entries and no associated workflow runs.
+- No application code, tests, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
