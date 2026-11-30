@@ -103,3 +103,10 @@ No source or test file was modified in this audit.
 3. Resolve any remaining contradictions between historical phase snapshots and canonical current risk status.
 4. Produce the final dependency-ordered implementation roadmap and acceptance suite, including rollback/recovery and explicit owner decisions.
 5. Independently verify the roadmap before application implementation. Continue to keep `copyAllowed: false`; no production DB work, migration, deployment, live payment or destructive action.
+
+
+---
+
+## Erratum — Phase 77 report continuity correction (2026-11-30)
+
+At the time of the Phase 78 source review, the dedicated Phase 77 report was not retrievable at the expected path, and this report correctly recorded that traceability limitation. The current working branch now contains `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-77.md` (re-fetched on the current branch; file SHA `13817464d12be37d5d4793a1cdbe4f533a301b58`). The report records the duplicate-ID review and canonical dispositions. The earlier missing-artifact statement is therefore historical and is no longer a current continuity gap.
