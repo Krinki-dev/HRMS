@@ -1268,3 +1268,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Positive controls include Recruitment job/candidate parent validation, Training employee validation, Asset allocate validation and Attendance regularization company join.
 - No new gap ID assigned and no existing finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
 - Next: finish remaining scalar-reference coverage, consolidate expected-reference manifest, then independently verify migration-ready roadmap and acceptance suite. Implementation remains blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 75 onboarding reference checkpoint
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-75.md`; updated risk register and module tracker.
+- Verified branch was unchanged from Phase 74 final HEAD before starting.
+- New **GAP-0118 P2**: onboarding draft save-step accepts optional employeeId from request body and writes employee_onboarding_draft.employee_id without same-company validation. The Prisma relation is single-column only.
+- Revalidated GAP-0046/GAP-0102: TDS self-service relies on JWT employeeId and users.employee_id/company_id integrity; service does not re-check company. Employee update-request and event-notifier paths have positive company-scoped checks.
+- No existing gap closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
+- Next: assemble the draft expected-reference manifest and perform gap-by-gap evidence consistency review. Keep migration copy and application implementation blocked.
