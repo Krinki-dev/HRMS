@@ -2654,3 +2654,16 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 
 - Revalidated GAP-0082 P1: mounted address/education/family/previous-employment routes do not verify URL parent employee belongs to authenticated company before child service access. Keep Open and apply parent guard to every read/write/bulk route.
 - Performance sampled paths use company employee/cycle checks; no new gap assigned. Full Performance sign-off remains pending.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 83 checkpoint (2026-11-30)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 83 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-83.md`.
+- **Scope:** Compliance statutory/payroll references, TDS self-service identity, Automation route topology and worker task references.
+- **Revalidated/expanded:** GAP-0086 (Compliance payslip child scope), GAP-0088 (root + nested Management task authorization/data minimization), GAP-0089 (both root + nested Management cancel ID-only writes), GAP-0090 (KYC contact-verification HR gate), GAP-0113 (KYC worker datasource propagation). No new canonical gap ID; no existing gap closed.
+- `compliance_files` is schema-only/dormant in reviewed current backend; do not treat blueprint flow documents as proof of a live storage implementation. TDS declaration identity relies on GAP-0046 employee/company binding; PT/LWF rule tables are global statutory reference data.
+- No tests/runtime HTTP/SQL/DB/migration/backup/restore/deployment/provider/credential/destructive operation. No application source/test/schema/SQL changed. `copyAllowed=false`.
+- **Next:** finish remaining operational reference rows and route inventory; then reconcile all 121 canonical findings and prepare final dependency-ordered roadmap after PostgreSQL baseline and owner decisions are verified.
