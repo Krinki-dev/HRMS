@@ -2055,3 +2055,34 @@ This section supersedes any older next-action, branch-head, audit-phase or imple
 3. Complete the remaining tenant/company authorization route matrix and expected-reference ledger.
 4. Consolidate the final implementation roadmap and independently verify every dependency, acceptance test and source claim.
 5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve all owner-approved decisions; do not modify `main`, run migrations, touch production DBs, deploy, or run live payments.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 65 (2026-11-30)
+
+This section supersedes older next-action, branch-head, audit-phase or implementation-status statements above when they conflict.
+
+- **Working branch:** architecture/postgres-tenant-isolation. **Protected branch:** main; do not modify it.
+- **Phase 65 starting HEAD:** 35a86dc2febe1cf3f5c79f54db569e5388b8dd52 (verified identical to the branch before this phase).
+- **Phase 65 report:** HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-65.md — commit a53e367a2cb398b77f267d563373f7b7ec51c253.
+- **Phase 65 risk register update:** commit e235465ae339511ec45787ebf119cd88f9ce80b5.
+- **Phase 65 module tracker update:** commit d1a286c2986855b77297fad820177234cc4b72e1.
+- **Phase 65 progress update:** commit b7bbc578ef5bee46d85d82c0757120992f4b2f08.
+- This handoff update follows those commits; verify its resulting SHA and branch HEAD after the update.
+
+### Phase 65 results
+- Added **GAP-0113 P1**: both mounted KYC start routes attempt to inspect undocumented Prisma req.db._datasources and fall back to global/default environment URLs. Tenant middleware has already resolved the correct storage URL but does not explicitly propagate it to the queue.
+- The operational Prisma schema uses DEV_TENANT_DATABASE_URL as its datasource default. Root KYC falls back to that variable; nested KYC falls back to DATABASE_URL then DEV_TENANT_DATABASE_URL.
+- Queue constructs a second PrismaClient from the selected URL; worker uses it for task input polling and status/result writes. Those task operations use task ID without company predicate.
+- No runtime cross-tenant access was demonstrated. This is a source-confirmed wrong-datasource propagation defect with runtime effect/deployment environment still unverified.
+- Existing GAP-0061, GAP-0088 and GAP-0089 remain separate and open.
+- Prisma lockfile pins @prisma/client 6.19.3. Official Prisma v6 documentation supports datasource URL override through the PrismaClient constructor, not a public _datasources getter.
+- No app source/tests changed. No tests/CI/runtime requests, database/SQL/DDL/migrations, backup/restore, deployment, payments/provider calls, credentials or destructive operations. main untouched.
+
+### Next safe work
+1. Continue branch-specific inventory of direct audit_logs, billing_events, payment_webhook_events and raw SQL writes.
+2. Complete the tenant/company authorization route matrix and expected-reference ledger.
+3. Review remaining migration/reference and central/operational datasource boundaries.
+4. Consolidate the final implementation roadmap and independently verify dependencies, acceptance tests, source claims and sequencing.
+5. Do not start application implementation until the complete source audit and roadmap are independently verified. Preserve owner-approved architecture; do not modify main or perform production operations.
