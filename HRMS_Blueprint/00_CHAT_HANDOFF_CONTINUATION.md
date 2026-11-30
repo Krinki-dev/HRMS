@@ -2667,3 +2667,10 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - `compliance_files` is schema-only/dormant in reviewed current backend; do not treat blueprint flow documents as proof of a live storage implementation. TDS declaration identity relies on GAP-0046 employee/company binding; PT/LWF rule tables are global statutory reference data.
 - No tests/runtime HTTP/SQL/DB/migration/backup/restore/deployment/provider/credential/destructive operation. No application source/test/schema/SQL changed. `copyAllowed=false`.
 - **Next:** finish remaining operational reference rows and route inventory; then reconcile all 121 canonical findings and prepare final dependency-ordered roadmap after PostgreSQL baseline and owner decisions are verified.
+
+
+### Phase 84 employee self-service identity and shift-reader addendum
+
+- GAP-0046 acceptance now explicitly covers Payroll my-payslips and Compliance TDS declarations, which rely on req.user.employeeId without a local employee.company_id check. Require active employee + company equality before read/write.
+- GAP-0094 acceptance covers both Attendance check-in and Leave calculateDays shift readers; each must verify shift.company_id despite the Settings writer's existing company validation.
+- No new gap ID assigned; no existing finding closed. No tests/runtime/DB/SQL/migration. `copyAllowed=false`.
