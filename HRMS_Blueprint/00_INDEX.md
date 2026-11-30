@@ -339,3 +339,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Phase 42 — Dashboard and Communication
 
 - Source audit: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-5.md. GAP-0092 and GAP-0093 added; analysis remains incomplete.
+
+
+## Phase 43 — Employee-owned child records and relational integrity
+
+- Source audit: [CYCLE-01-SOURCE-AUDIT-PHASE-43.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-43.md).
+- Static inventory: 82 operational Prisma models, including 31 models with an `employee_id` field; focused Attendance, Leave, Payroll, Performance, Training, Assets and Expenses query review.
+- GAP-0094 added for company-unvalidated employee-shift relation reads; GAP-0046, GAP-0081 and GAP-0083 strengthened. No application code changed; HRMS-D-004 remains In Progress.
