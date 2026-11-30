@@ -286,3 +286,15 @@ This tranche is static evidence only; it does not convert this draft into a copy
 | Subscription admin tenant selection | `subscription.routes.js` allows Admin and super_admin; controller uses URL tenantId as withTenantRLS context without comparing authenticated tenant | GAP-0100 P1. Tenant self-service must derive own tenant; cross-tenant admin must require Central platform-admin authority. |
 | OTT tenant switch | Authenticated create trusts body userId/subdomain/accessToken; unauthenticated exchange resolves user by ID in request DB and falls back to supplied token; Map is process-local | GAP-0111 P1. Bind principal + target membership + tenant/company and use atomic distributed one-time consumption. |
 | Audit log list/count | Mounted list/count query omits company_id while export includes it | GAP-0108 P1. Enforce unconditional company predicate in list/count/cursor and two-company tests. |
+
+
+## Phase 81 — Employee export, branch-link and billing reference delta
+
+| Boundary | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Employee CSV export | `employees.routes.js` requires employees.view; controller exports personal fields | GAP-0096 P1. Require employees.export and sensitive-column policy. |
+| Employee CSV serialization | CSV escape helper quotes/doubles quotes but does not neutralize formula-leading/control-prefixed values | GAP-0097 P2. Spreadsheet-safe encoding and formula injection regression tests. |
+| WebSocket tickets | `wsTicket.js` module-local Map, 15s TTL; upgrade consumes local ticket | GAP-0098 P2. Shared atomic one-time store or documented single-replica affinity; cross-replica tests. |
+| Public branch-link request | `platform.routes.js` accepts body targetTenantId without auth; service checks PAN equality only | GAP-0099 P2. Prove requester authority over target tenant, not only PAN match. |
+| Initial paid activation expiry | `payment.controller.js` uses Date.setMonth; renewal helper clamps calendar month ends | GAP-0101 P2. Unify calendar policy and test month-end/leap-year/timezone boundaries. |
+| Billing event tenant attribution | Invalid-signature logger call sites omit tenantId; helper defaults to NULL | GAP-0110 P2. Pass server-resolved tenant ID where available; keep true global events distinct. |
