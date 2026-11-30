@@ -374,3 +374,27 @@ These are inherited from prior source-audit notes and must be rechecked against 
 
 
 - **GAP-0078 (P1, Deployment/Database safety): Open.** `railway.json` chains `backend/scripts/apply_canonical_schema_migration.js` before `node server.js`. The script reads the Central GST/backup-config compatibility SQL, may replace `CENTRAL_DATABASE_URL` with `CENTRAL_DIRECT_URL`, executes statements through separate Prisma calls without a guaranteed single-connection transaction, and catches errors without failing startup. This is not the D-005 tenant migration baseline. No deployment or SQL was executed; runtime impact is unverified. Remove schema mutation from ordinary startup, add an explicit migration stage/ledger, guarantee transaction semantics where supported, and fail deployment on required migration failure. Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-40.md`.
+
+
+## Cycle 01 Phase 41 — current-source reconciliation
+
+### GAP-0077 strengthened — Backup scheduler configuration contract (P1 / Open)
+
+The current Central Prisma model defines `backup_config.schedule` and `backup_config.schedule_time`; `backupService.scheduleAll()` reads the nonexistent `config.backup_time`. Therefore no configured backup time can match the current model result. The cron callback also runs only at minute 00 and does not honor the daily/weekly/monthly `schedule` field. Standard `server.js` startup does not activate this scheduler (GAP-0076). Treat these as combined source-confirmed defects; runtime behavior remains untested. Do not activate until schema contract, cadence, time zone, lock, idempotency, missed-run and health behavior are fixed and tested.
+
+### GAP-0079 (P1) — Fixed subscription pricing still accepts employee caps and overage
+
+- **Area:** SaaS pricing / subscription / billing.
+- **Status:** Open — source-confirmed conflict with owner-approved policy.
+- **Owner policy:** fixed plans have no employee-count ceiling, overage charge or employee-count-driven upgrade. Differentiate plans by features/modules, workflow/admin capability, integrations and support; keep measurable infrastructure fair-use separate.
+- **Evidence:** `backend/modules/platform/plans.service.js` default Free plan sets `employee_cap: 200` and `per_employee_excess_paise: 5000`; `savePlan()` validates and persists those fields; `calculatePriceFromCatalog()` adds employee overage above the cap. `payment.controller.js` counts operational employees for checkout pricing. `billing.service.js` uses Central `tenant.max_employees` as the monthly renewal count, while signup initializes that field from legacy plan configuration or a high sentinel value. The checkout and renewal count sources are therefore inconsistent as well as contrary to the approved fixed-plan policy.
+- **Impact:** a Free/paid catalog entry can still impose an employee cap or overage; initial checkout and renewal may calculate from different counts. Current live catalog/customer pricing values were not inspected.
+- **Required fix:** remove cap/overage/employee-triggered upgrade behavior from new catalog validation, checkout and renewal; audit every consumer of `employee_cap`, `per_employee_excess_paise`, `max_employees` and per-employee module pricing; preserve historical invoice/order snapshots; define feature matrix and transparent infrastructure fair-use separately; add tests proving employee count does not change fixed plan price.
+- **Safety:** do not mutate live customer pricing records or recalculate historical invoices without explicit review and approval.
+
+### Phase 41 source correction notes
+
+- Current `tenant.js` imports and calls `resolveTenantStorageTarget`; current registration uses storage descriptors, a provisioning lease, atomic operational seed, and a lease-guarded ready/activation transition. Earlier statements that resolver/local URL support are absent are stale. Paid promotion, legacy classification, recovery/reclaim and network egress verification remain open.
+- Current auth token signing carries Central `tenantId` separately from operational `companyId`. The remaining multi-company same-login membership limitation under GAP-0068 remains open.
+- Central RLS source covers 17 Central Prisma models; deployed role ownership/BYPASSRLS and live catalog evidence remain unverified. Do not conflate Central RLS with operational company_id ownership controls.
+- See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-41.md`, `cycles/CYCLE-01-PLAN-PHASE-41.md` and `cycles/CYCLE-01-PLAN-VERIFICATION-PHASE-41.md`.
