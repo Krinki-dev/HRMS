@@ -99,3 +99,10 @@ This is a Phase 74 delta, not a complete migration-ready manifest. Keep inventor
 - No application source/test/schema/SQL changes. Documentation only. `main` untouched.
 - GAP-0024, GAP-0027, GAP-0084, GAP-0094, GAP-0102, GAP-0105, GAP-0112 and GAP-0114 remain open. No existing finding closed; no new gap ID assigned.
 - Next: finish remaining active scalar-reference coverage, consolidate the expected-reference manifest, and independently verify the migration-ready roadmap. Keep `copyAllowed: false` and application implementation blocked.
+
+
+---
+
+## Erratum — Phase 77 gap cross-reference correction (2026-11-30)
+
+Recruitment requisition create/update validation of department_id, designation_id and branch_id is tracked specifically under **GAP-0104 P1**. GAP-0102 remains the broader expected-reference/migration-manifest gap. These are related but distinct work items; both remain open.
