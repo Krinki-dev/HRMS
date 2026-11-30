@@ -1258,3 +1258,13 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Revalidated GAP-0106 and GAP-0107: payroll multi-write processing is not atomic and consumed leave encashments are not linked to generated payslips.
 - No new gap ID assigned and no existing risk closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
 - Next: Recruitment, Training, Assets and Attendance scalar-reference caller reconciliation, then independent expected-reference manifest and roadmap verification. Implementation remains blocked.
+
+
+## 2026-11-30 — Cycle 01 Phase 74 reference checkpoint
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-74.md`; updated risk register and module tracker.
+- Verified branch was unchanged from Phase 73 final HEAD before starting.
+- Revalidated GAP-0102, GAP-0114, GAP-0024, GAP-0105, GAP-0084, GAP-0027, GAP-0094 and GAP-0112 across Recruitment, Training, Assets and Attendance.
+- Positive controls include Recruitment job/candidate parent validation, Training employee validation, Asset allocate validation and Attendance regularization company join.
+- No new gap ID assigned and no existing finding closed. No tests/runtime/DB/SQL/migration/deployment operations. No app source/test/schema/SQL changes; `main` untouched.
+- Next: finish remaining scalar-reference coverage, consolidate expected-reference manifest, then independently verify migration-ready roadmap and acceptance suite. Implementation remains blocked.
