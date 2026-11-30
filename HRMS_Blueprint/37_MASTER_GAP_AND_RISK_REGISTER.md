@@ -1038,3 +1038,14 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0046 P1** (Employee parent IDs), **GAP-0094 P2** (shift assignment read ownership), **GAP-0118 P2** (onboarding draft employee reference), **GAP-0081 P1** (salary structure ownership), **GAP-0086 P2** (payslip/report employee company scope), **GAP-0104 P1** (requisition organization references), **GAP-0106 P1** (payroll process atomicity), **GAP-0107 P2** (encashment/payslip traceability), **GAP-0024 P1** (interview ID-only operations), **GAP-0105 P2** (training trainer/department refs), **GAP-0084 P2** (asset branch ref), **GAP-0083 P1** (expense item/claim binding and atomicity).
 - Added **GAP-0121 P1**: candidate creation accepts job posting ID without checking job_postings.company_id; candidate list/detail and conversion follow that relation. Two-company validation required.
 - No existing canonical gap closed. No tests, Prisma validation, SQL parsing/execution, DB/catalog query, migration, backup/restore, deployment, payment/provider, credential or destructive operation. No app source/test/schema/SQL changed; `main` untouched. `copyAllowed=false`.
+
+
+## Cycle 01 Phase 83 — Compliance and Automation reference revalidation (2026-11-30)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-83.md` and Phase 83 expected-reference manifest section.
+- Revalidated **GAP-0086 P2**: Compliance dashboard, PF, ESI, PT, TDS and LWF payslip child queries use payroll_run_id only after resolving a company-scoped payroll run; Form 16 is a positive control with employee.company_id filter.
+- Expanded **GAP-0088 P1**: both root `automation.routes.js` and nested `management/management.routes.js` are mounted; both expose task list/detail and captcha/OTP/confirm inputs with authentication but no HR/creator authorization. Task formatter exposes resultData/logs and detail captcha image.
+- Expanded **GAP-0089 P1**: both root and nested management cancellation endpoints update by task ID only, without company/actor/status predicates.
+- Revalidated **GAP-0113 P1**: KYC queue still reads undocumented Prisma datasource internals and falls back to global/default environment URLs; worker task operations are task-ID-only.
+- Revalidated **GAP-0090 P1**: root and nested KYC verify-contact handlers remain authenticated-only without HR/permission gate.
+- No new gap ID assigned and no canonical gap closed. No tests/runtime/DB/SQL/migration/deployment/provider/credential/destructive operation. No application source/test/schema/SQL changes; `main` untouched. `copyAllowed=false`.
