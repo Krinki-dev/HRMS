@@ -1038,3 +1038,15 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 - Confirmed regularization and overtime approval paths validate employee/company ownership; payroll bonus create/remove validates run and employee company.
 - `compoff_records` is dormant in searched executable paths; active comp-off accrual updates leave_balances. Employee exit/FnF helper remains unmounted and company-blind. GAP-0094 employee-shift and GAP-0081 salary-structure ownership remain open.
 - No tests, app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer data changed. `main` untouched. Full audit remains In Progress.
+
+
+## 2026-11-30 — Cycle 01 Phase 52 remaining scalar references and mounted route audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-52.md` (documentation-only).
+- Added **GAP-0108 P1**: mounted audit-log root list/count filters omit authenticated `company_id`; export and detail routes in the same router are company-scoped. Require unconditional company filter and two-company regression tests.
+- Revalidated **GAP-0046 P1**: direct employee create/update still accepts department/designation/branch/reporting-manager IDs without same-company parent checks. Bulk-import lookup maps are company-filtered but do not protect direct writes.
+- Revalidated **GAP-0102 P2**: migration inventory's FK traversal does not certify scalar logical references without declared constraints; copy remains disabled.
+- Expense detail exposes same-company claims to all users with `expenses.view`; intended HR visibility remains unverified pending authoritative role matrix. No separate gap assigned.
+- Compliance filings are company-scoped; `compliance_files` is schema-only in the inspected mounted compliance flow. Announcement mark-read helper is not wired by the standard server's mounted notification router; surveys module/routes were not found in the standard route tree. Keep these dormant/unwired or Unknown / Not Verified.
+- Backup helper's companyId-to-Central-tenant-ID mapping remains a dormant risk under the previously documented unmounted/schedule-mismatched backup scheduler; do not activate before identity mapping is corrected.
+- Exact starting-head CI lookup returned no status entries and no commit-associated PR workflow runs. No tests executed. No app code, DB, SQL/DDL, migration, deployment, payment, credentials or customer-data operations. `main` untouched. Full audit and task-level plan verification remain In Progress.
