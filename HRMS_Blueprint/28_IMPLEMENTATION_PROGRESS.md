@@ -950,3 +950,14 @@ The CI failures were corrected: the KYC validation test now supplies a placehold
 
 - Dashboard source review found company_id omitted from all key dashboard stats and audit activity queries (GAP-0092 P1). Communication API wiring for announcements/surveys was not found in the standard server tree (GAP-0093 P2; launch scope confirmation required).
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-42-BATCH-5.md. Continue remaining module and 82-model query tracing.
+
+
+## 2026-11-30 — Cycle 01 Phase 43 employee-owned child integrity audit
+
+- Added `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-43.md` after re-reading the current operational Prisma schema and focused Attendance, Leave, Payroll, Performance, Training, Assets and Expenses service paths.
+- Static schema scan confirms 82 operational models and identifies 31 models with an `employee_id` field. This is a model inventory, not complete query-path certification.
+- Added GAP-0094 (P2): `employee_shifts` lacks a declared employee relation/company key, and Attendance/Leave shift reads do not constrain the related shift to the authenticated company. The standard Settings assignment writer was previously reviewed as validating both company-owned employees and shift; current malformed data is not established.
+- Strengthened GAP-0046 with additional employee-owned same-company relation pairs; strengthened GAP-0081 salary-structure read/write checks and GAP-0083 expense employee-summary scoping.
+- Leave balance, payroll salary, performance and expense child paths contain additional defensive-integrity follow-ups documented in Phase 43; no separate exploit is asserted where normal writers validate the parent.
+- No application source or tests changed; no tests executed. No DB/SQL/DDL/migration/deployment/payment/credential/customer-data action. `main` untouched.
+- HRMS-D-004 and full source audit remain In Progress. Next: complete remaining 82-model query paths, then raw SQL, workers, imports/exports, WebSockets and platform-admin routes. No implementation before audit and task-level plan verification.
