@@ -833,3 +833,11 @@ Phase 28 source review and implementation are recorded in [CYCLE-01-IMPLEMENTATI
 ## Phase 38 — Attendance authorization policy drift
 - GAP-0073 (P1, Open / In Analysis): Attendance legacy shift/holiday writes use attendance module permissions only; canonical Settings writes add setup-complete and exact role allowlist checks. Seeded role labels and permission templates are inconsistent with those allowlists. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-38.md`.
 - Treat as a confirmed source policy mismatch, not a proven live exploit. Establish role matrix and add route-level tests before remediation.
+
+
+## Phase 39 — Backup/recovery audit
+- GAP-0006: per-tenant backup refuses shared storage; Free/Trial use shared public schema. Do not weaken the guard; separate tenant-aware backup/restore is required.
+- GAP-0035: gzip SQL dumps are uploaded without application-layer encryption in the inspected backup worker.
+- GAP-0074 (P1): OneDrive app-only client-credentials token is used with Microsoft Graph /me/drive endpoints; official API contract requires delegated user context for /me.
+- GAP-0075 (P1 evidence gap): inspected app provider flow offers Google Drive/OneDrive but no Syntern-managed destination. Verify any separate infrastructure backup service.
+- See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md`. Permanent deletion remains fail-closed pending independently verified restore.
