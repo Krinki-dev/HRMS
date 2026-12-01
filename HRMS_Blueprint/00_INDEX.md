@@ -542,3 +542,12 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md` — Leave and Attendance transaction-integrity revalidation.
 - GAP-0122 P1 remains Open: Leave application/status/balance/attendance writes are not atomic and transitions are not compare-and-set guarded. GAP-0123 P2 remains Open: Attendance regularization/overtime writes are not atomic; overtime comp-off approval lacks a pending-state predicate and can increment accrual more than once. No tests were executed.
+
+
+### Latest Cycle 01 source audit — Phase 110
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-110.md` — cross-phase gap deduplication and Notifications SMTP transport security/cache audit.
+- Historical register contains 127 distinct IDs through GAP-0127; this is not a unique root-cause count. Superseded/consolidated IDs must not create duplicate remediation tasks. Exact canonical root-cause count remains unverified.
+- GAP-0128 P1: SMTP TLS certificate verification disabled in shared email and test-email transports.
+- GAP-0129 P2: SMTP transporter cache does not reflect password/TLS-mode changes after notification configuration updates.
+- Existing Reports/Expenses/Settings findings were mapped to GAP-0086/GAP-0083/GAP-0028/GAP-0046/GAP-0087; no duplicate IDs assigned.
