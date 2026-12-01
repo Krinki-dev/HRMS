@@ -784,3 +784,9 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-122.md; GAP-0141 P1 records non-atomic bulk replacement of education, family/nominee and previous-employment rows.
 - GAP-0082 parent employee ownership remains separate and open. No Employee module sign-off; transactional rollback tests are absent from inspected test inventory.
+
+## Cycle 01 Phase 123 — Employee/company reference matrix
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-123.md`.
+- Leave, Attendance and Payroll source paths show selected authenticated company predicates and writer-side parent validation; same-company DB FK integrity remains incomplete under GAP-0046. GAP-0094 shift readers, GAP-0081 salary-structure ownership, GAP-0086 report child readers, GAP-0106 Payroll atomicity, GAP-0122 Leave atomicity and GAP-0123 Attendance transition atomicity remain open.
+- Selected ownership tests exist, but no tests were executed and no module dimension is promoted. Leave, Attendance and Payroll remain Not Assessed for formal sign-off.
