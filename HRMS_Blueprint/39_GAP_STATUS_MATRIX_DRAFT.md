@@ -451,3 +451,12 @@ GAP-0123 P2 remains Open: Attendance regularization approval updates attendance 
 Existing company/employee predicates and route permission gates were observed. Existing tests cover ownership/schema contracts, not atomicity/concurrency/replay. No tests were executed.
 
 **Phase 109 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`. Static source/test-inventory review only; no HTTP, DB/catalog, SQL/migration or deployment operation.
+
+
+## Phase 110 — deduplication and Notifications transport (2026-12-01)
+
+- Historical identity reconciliation: 127 distinct GAP IDs through GAP-0127 is not a unique root-cause count. Explicit superseded duplicates include GAP-0041 → GAP-0003, GAP-0109 → GAP-0091 and GAP-0117 → GAP-0082. GAP-0053 → GAP-0035 and GAP-0054 → GAP-0034 are consolidated; GAP-0059 is residual under GAP-0032. GAP-0030 and GAP-0033 have separate superseded dispositions. Canonical root-cause count remains unverified.
+- GAP-0128 P1 added: SMTP certificate verification disabled in shared email transport and notification test-email transport.
+- GAP-0129 P2 added: SMTP transport cache key omits password/TLS mode and config update does not invalidate the cache.
+- No duplicate ID added for Reports payroll child scoping (GAP-0086), Expense approval child-item binding (GAP-0083), receipt upload controls (GAP-0028), employee linkage (GAP-0046), or Settings GET permissions (GAP-0087).
+- Static source/document review only; no tests or live provider/DB operations. Keep module status Not Assessed pending complete evidence.
