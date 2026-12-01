@@ -488,3 +488,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - Existing GAP-0027 remains open for return employee/company integrity; GAP-0084 remains open for branch reference validation.
 - Routes/controller include auth, module entitlement, permission and companyId propagation; selected ownership tests do not cover races.
 - Static source/schema/test-inventory review only; no tests or runtime operations. Assets remains Not Assessed.
+
+## Phase 115 — Employee document confidentiality and verification authority (2026-12-01)
+
+- **GAP-0136 P1 added:** document list uses ordinary employees.view and returns raw document_number/file_url; unlike bank/unmask routes it has no view_sensitive gate or redaction.
+- **GAP-0137 P2 added:** document creation uses employees.edit and trusts caller isVerified, allowing an editor to self-assert verification.
+- GAP-0037 public employee-photo exposure remains separate. Employee parent/company checks are positive controls but do not solve sensitive field authorization or verifier authority.
+- Static source/schema/frontend-service/test-inventory review only; no tests/runtime operations. Employee document security remains Not Assessed.
