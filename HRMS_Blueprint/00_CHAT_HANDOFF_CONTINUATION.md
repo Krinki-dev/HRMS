@@ -2815,3 +2815,16 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Critical KYC detail:** 20261128 Central RLS completion SQL changes KYC access to platform-admin-only, while centralDb KYC CRUD helpers use tenant RLS context. Correction after direct comparison: central_schema.sql and the final 20261128 completion migration both define platform-admin-only KYC RLS; the 20261125 migration temporarily installs tenant policy, later superseded. The remaining helper mismatch is that centralDb KYC CRUD uses withTenantRLS despite final platform-only policy. A separate schema mismatch remains: bootstrap global Aadhaar UNIQUE versus upgraded composite (tenant_id, aadhaar_hash) uniqueness. No live catalog check was performed.
 - **No new finding and no closure.** Static source/SQL inspection only; no tests, HTTP requests, database/catalog operations or migrations. No application source/test/schema/SQL changes. `copyAllowed=false`.
 - **Next:** continue P1 cross-tenant authorization, Central RLS policy/helper parity and shared-schema object ownership. Preserve all P0/P1 findings until disposable-environment tests prove acceptance.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 96 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 96 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-96.md`.
+- **Payment:** GAP-0008 is Partially addressed. Razorpay webhook HMAC, provider event ID, unique event inbox/payload hash, gateway amount/currency/tenant checks and conditional transactional settlement exist. Dedicated duplicate/concurrency/out-of-order/partial-retry tests are missing; PhonePe only acknowledges and JioPay/payout callbacks are disabled.
+- **Backup:** GAP-0074 OneDrive app-only token flow calls /me/drive; GAP-0076 backup scheduler is not started by standard server bootstrap; GAP-0077 reads backup_time although Central Prisma declares schedule_time and schedule.
+- **KYC correction from Phase 95:** final bootstrap and post-completion policy are both platform-admin-only; KYC helper/policy context and Aadhaar uniqueness semantics remain inconsistent. See corrected Phase 95 report/matrix.
+- **No new finding and no closure.** Static source/schema inspection only; no tests, server boot, HTTP, DB/catalog, SQL/migration, provider, payment, backup/restore or deployment operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue P1 source/test reconciliation for remaining identity, data integrity, upload/download and async queue findings. Preserve release blockers until exact-head CI and disposable-environment evidence is produced.
