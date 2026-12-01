@@ -481,3 +481,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - **GAP-0134 P2 added:** goal weightage check/sum and create are separate operations; concurrent requests can exceed 100%.
 - Existing GAP-0025 retained; current company guards and selected ownership tests do not prove concurrency, state-transition, full authorization or E2E correctness.
 - No tests executed; static source/schema/test-inventory review only. Performance remains Not Assessed.
+
+## Phase 114 — Assets allocation lifecycle concurrency (2026-12-01)
+
+- **GAP-0135 P2 added:** asset allocation checks status, creates allocation and updates asset status separately; concurrent requests can create multiple active allocations. Delete has a check/soft-delete interleaving risk.
+- Existing GAP-0027 remains open for return employee/company integrity; GAP-0084 remains open for branch reference validation.
+- Routes/controller include auth, module entitlement, permission and companyId propagation; selected ownership tests do not cover races.
+- Static source/schema/test-inventory review only; no tests or runtime operations. Assets remains Not Assessed.
