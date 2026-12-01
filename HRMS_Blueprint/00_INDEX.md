@@ -517,3 +517,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - cycles/CYCLE-01-SOURCE-AUDIT-PHASE-105.md — Payroll self-payslip and Compliance TDS declaration employee/company binding review.
 - GAP-0046 remains Open: Payroll self-service and TDS declaration trust JWT employeeId without independently validating Employee.company_id; auth signer/middleware do not enforce the linked Employee company invariant. Existing tests do not cover these self-service paths.
 - Static source/test-inventory inspection only. No tests, HTTP/browser requests, server boot or database operations.
+
+
+### Latest Cycle 01 source audit — Phase 106
+
+- cycles/CYCLE-01-SOURCE-AUDIT-PHASE-106.md — Payroll monthly, bank-transfer, PF and ESI report child-record company scoping review.
+- GAP-0086 remains Open: Payroll report methods scope the parent run by company but child payslip reads filter by run ID only; bank-transfer/PF/ESI outputs include sensitive employee banking/statutory fields. Requires malformed child-reference two-company negative tests.
+- Static source/test-inventory inspection only. No tests, HTTP/browser requests, server boot or database operations.
