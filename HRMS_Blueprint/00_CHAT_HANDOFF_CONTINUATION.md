@@ -3059,3 +3059,11 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Positive controls: tenant and company IDs separated; resolver fails closed for unclassified/non-ready storage; RLS helper wraps context and protected query in one transaction.
 - CI evidence remains limited: db push builds disposable schemas, tenant migration workflow runs inventory-only test, and no production role/catalog or actual migration/upgrade was verified. No tests executed in audit.
 - No app source/test/schema/SQL changed; copyAllowed=false; main untouched. Next: map migration dependency graph and create acceptance matrix; do not run production migrations.
+## LATEST HANDOFF — Cycle 01 Phase 119 (2026-12-01)
+
+- Latest completed audit: Phase 119, migration inventory and dependency-order review; no new GAP ID.
+- Operational Prisma migration directory contains only legacy MSSQL history/lock; no canonical PostgreSQL baseline/upgrade chain. Do not run package migrate (prisma migrate dev) against current history.
+- Central SQL includes component migrations and a consolidated Central upgrade. README says not to rerun component migrations separately after the consolidated upgrade. No machine-enforced Central migration ledger/manifest found.
+- Revalidated GAP-0003, GAP-0047/GAP-0048, GAP-0078, GAP-0115, GAP-0120 and GAP-0004. Railway startup helper applies only one Central compatibility file statement-by-statement and swallows errors (GAP-0078).
+- Read-only inventory/preview SQL is not a migration. No SQL, migration, db push, database/catalog, server or deployment operation executed. No app source/test/schema/SQL changed; copyAllowed=false; main untouched.
+- Next: schema-only comparison and safe PostgreSQL baseline strategy; then P0 identity and paid tenant promotion acceptance gates.
