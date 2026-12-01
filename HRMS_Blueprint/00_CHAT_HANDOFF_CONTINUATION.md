@@ -2863,3 +2863,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **GAP-0100 remains separate:** subscription admin routes use restrictTo role strings and caller-selected path tenant ID as RLS context.
 - **No new finding and no closure.** Static source/test inspection only; no tests, HTTP, database, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue P1 source/test reconciliation, especially RBAC policy/route coverage and remaining object-level ownership gaps. Preserve all release blockers pending exact-head CI and disposable-environment acceptance.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 100 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 100 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-100.md`.
+- **GAP-0073:** Attendance shift/holiday mutations use Attendance module permission checks without the setup-complete/admin-role gate applied by Settings equivalents; role labels and allowlists are inconsistent.
+- **GAP-0087:** Settings GET /departments, /designations and /branches have no settings.view guard. Their service queries are company-scoped; this is a same-company permission gap, not evidence of cross-company disclosure.
+- **No new finding and no closure.** Static source/test inspection only; no tests, HTTP, DB, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue P1/P2 source-to-test reconciliation, then consolidate a dependency-ordered implementation roadmap and a separate exact-head verification checklist. Keep the P0/P1 release blockers open until verified.
