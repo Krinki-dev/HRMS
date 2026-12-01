@@ -2828,3 +2828,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **KYC correction from Phase 95:** final bootstrap and post-completion policy are both platform-admin-only; KYC helper/policy context and Aadhaar uniqueness semantics remain inconsistent. See corrected Phase 95 report/matrix.
 - **No new finding and no closure.** Static source/schema inspection only; no tests, server boot, HTTP, DB/catalog, SQL/migration, provider, payment, backup/restore or deployment operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue P1 source/test reconciliation for remaining identity, data integrity, upload/download and async queue findings. Preserve release blockers until exact-head CI and disposable-environment evidence is produced.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 97 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 97 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-97.md`.
+- **Upload/security review:** GAP-0011 ClamAV helper exists but is not invoked by reviewed upload paths; scanner tests are limited to missing configuration/invalid buffer. GAP-0028 Expenses upload uses unbounded Multer memory storage, lacks explicit permission guard/content scan and returns a presigned URL without established parent-record authorization. GAP-0037 employee photos are MIME-header checked only and served from public /uploads. GAP-0063 MinIO defaults to minioadmin credentials.
+- **No new finding and no closure.** Static source/test inspection only; no tests, uploads, storage/scanner calls or database operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue P1 source-to-test reconciliation for remaining cross-company ownership, async queue recovery and operational authorization; preserve all release blockers pending exact-head CI and disposable-environment proof.
