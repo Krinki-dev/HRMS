@@ -577,3 +577,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-114.md` — Assets allocation lifecycle concurrency review.
 - GAP-0135 P2: concurrent allocate/delete operations can create multiple active allocations or deleted-but-allocated state without atomic transitions/DB uniqueness.
 - GAP-0027 (return employee/company integrity) and GAP-0084 (branch ownership) remain separate open findings.
+
+### Latest Cycle 01 source audit — Phase 115
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-115.md` — Employee document confidentiality and verification authority.
+- GAP-0136 P1: document list returns document_number/file_url under ordinary employees.view without sensitive permission/redaction.
+- GAP-0137 P2: document creation trusts caller isVerified under ordinary employees.edit.
+- GAP-0037 employee photo exposure remains a separate finding.
