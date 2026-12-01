@@ -754,3 +754,9 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Source audit increment: manual payslip LOP correction and publish retry/idempotency reviewed; see `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-116.md` (GAP-0138, GAP-0139).
 - Existing payroll processing atomicity, encashment traceability, salary-structure ownership and report-reader findings remain open (GAP-0106, GAP-0107, GAP-0081, GAP-0086).
 - This is not a module sign-off. Payroll remains Not Assessed until complete route/service/schema/frontend coverage, automated tests, PostgreSQL integration, HTTP authorization and browser E2E evidence are available.
+
+## Phase 117 Backup/restore evidence note — 2026-12-01
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-117.md; GAP-0140 records provider retention pagination gaps.
+- GAP-0006 remains P0 Open: no independently verified restore drill, incomplete shared/Central/MinIO coverage and permanent deletion intentionally blocked.
+- GAP-0035, GAP-0050/GAP-0052, GAP-0074/GAP-0075 and GAP-0076/GAP-0077 remain open. This focused source review is not a backup capability sign-off.
