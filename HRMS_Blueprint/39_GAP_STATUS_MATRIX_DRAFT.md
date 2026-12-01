@@ -403,3 +403,10 @@ GAP-0079 remains Open: checkout still computes employee overage above plan.emplo
 GAP-0015 remains Open: five legacy HR pages call /hr/* endpoints, while backend/server.js mounts module APIs only and no /hr router exists. GAP-0016 remains Open: tenant-domain HR sidebar/dashboard use /leave while tenant route tree declares /leaves; /leave exists only in platform-root route set. GAP-0017 remains Open: ESS children /leave-apply and /payslips are absolute under /ess. Frontend package scripts and CI provide build only, no route tests/browser E2E.
 
 **Phase 102 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-102.md. Static inspection only; no build, browser or HTTP tests.
+
+
+## Phase 103 — Tenant provisioning recovery and lifecycle acceptance review (2026-12-01)
+
+GAP-0004 remains Partially implemented: registration has DB/schema preflight, a 30-minute lease, inactive Central index, atomic operational company/role/user seed and guarded activation, but no full disposable Central+tenant signup/first-login or paid-promotion proof. GAP-0005 remains Open: no expired-lease recovery worker or admin retry path; crash-left provisioning rows are not reclaimed, and failed subdomain/email records block a fresh signup. Existing tests assert source patterns/schema only.
+
+**Phase 103 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-103.md. Static inspection only; no tests, signup, HTTP or DB operations.
