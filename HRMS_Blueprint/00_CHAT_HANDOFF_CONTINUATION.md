@@ -3110,3 +3110,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Dedicated Training/Performance/Assets ownership tests exist; no dedicated Expenses ownership/transaction test file found. No tests executed.
 - Static source/schema/test inventory only; no app source/test/schema/SQL changes; copyAllowed=false; protected main untouched. Modules remain Not Assessed.
 - Next: audit Compliance, onboarding and import/export workforce references, then reconcile expected references against active writers/readers. Preserve P0 release gates.
+
+
+## LATEST HANDOFF — Cycle 01 Phase 125 (2026-12-01)
+
+- Latest completed audit: Phase 125, Compliance, onboarding draft and employee import/export review; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-125.md`.
+- Added **GAP-0142 P2**: mounted Compliance PUT /pf/uan accepts a non-empty updates array then performs sequential `employees.update` calls scoped by employee ID + authenticated company_id, without prevalidating all rows or using a transaction. A later invalid/foreign ID or DB failure can leave earlier UAN updates committed while the endpoint returns 500. Fix with full validation + transaction or an explicit per-row partial-success API contract; add rollback and foreign/missing ID tests.
+- Revalidated **GAP-0086 P2**: Compliance and Reports resolve a company-owned payroll run but fetch payslips by payroll_run_id only, without employee.company_id equality. Existing compliance integration fixture validates company-specific run lookup but does not deliberately mismatch payslip employee company.
+- Revalidated **GAP-0118 P2**: onboarding draft saveStep accepts caller-supplied employeeId after checking draft company only; employee company/active-state validation remains missing.
+- Revalidated **GAP-0096 P1** (employee CSV export uses employees.view rather than employees.export), **GAP-0097 P2** (CSV formula injection), and **GAP-0046 P1** (direct employee parent references).
+- Standard employee JSON bulk import is intentionally row-level partial success with explicit success/failed/errors result; it uses company-filtered organization-name maps. Workbook validator exists but no active standard XLSX route was found; classify as Not Wired / Not Verified.
+- No dedicated updateUAN batch atomicity test found. No tests executed. No app source/test/schema/SQL changes; docs only; copyAllowed=false; protected main untouched. Compliance, Employees and Reports remain Not Assessed.
+- Next: shared import/export engines, bulk Attendance/Leave/Payroll operations and route-to-permission coverage; classify all-or-nothing versus explicit partial-success contracts precisely.
