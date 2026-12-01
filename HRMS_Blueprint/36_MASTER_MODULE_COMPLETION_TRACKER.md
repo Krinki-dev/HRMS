@@ -718,3 +718,11 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Added GAP-0131 P2 for DashboardPage calling missing optional API methods, leaving activity and birthday panels permanently empty.
 - Expanded GAP-0108 for unscoped Dashboard activity audit-log reader; no duplicate ID.
 - No Dashboard-specific backend test file found in the inspected test directory. Static source/test-inventory review only; no tests/browser/HTTP/DB execution. Dashboard module remains Not Assessed; no module sign-off.
+
+## Cycle 01 Phase 112 — Recruitment conversion lifecycle
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112.md`.
+- Added GAP-0132 P1: candidate conversion passes undeclared `candidate_id` to Employee Prisma create; current Employee model has no such field/relation, so conversion is source-level contract-broken.
+- Same lifecycle has separate non-transactional employee/candidate/history/requisition writes and count+1 employee code allocation; included in GAP-0132 acceptance scope.
+- Existing GAP-0121, GAP-0102, GAP-0104, GAP-0024 and GAP-0114 retained; no duplicate IDs created.
+- Static source/schema/test-inventory review only; Recruitment remains Not Assessed pending Prisma/runtime/integration/browser verification.
