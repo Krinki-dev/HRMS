@@ -3155,3 +3155,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no code implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
 - **Next audit: Phase 129** — continue the sensitive-response matrix with Payroll payslip detail versus list response fields, TDS self-service authenticated employee/company/active-state binding, and KYC task/detail response authorization. Reuse GAP-0046, GAP-0088, GAP-0090 and GAP-0136 where applicable; assign a new ID only for a demonstrably distinct root cause.
 - Test evidence remains inventory-only: no tests were executed in Phase 128. No module receives formal sign-off from static source review alone.
+
+
+## LATEST HANDOFF — Cycle 01 Phase 129 (2026-12-01)
+
+- Latest completed audit: **Phase 129**, Payroll, TDS and KYC sensitive-response principal binding; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-129.md`.
+- Canonical register contains **143 unique sequential GAP IDs**, GAP-0001 through GAP-0143, with no missing numbers. This is a count of unique IDs ever recorded, not the count of currently open defects; superseded, duplicate and historical/closed records are included. Current canonical status must be determined from each GAP's latest disposition, not by treating every ID as open.
+- Phase 128 introduced GAP-0143 P1 for missing dedicated sensitive-write permission on Employee bank-account POST/PUT/DELETE routes. Phase 129 assigned no new GAP ID and revalidated GAP-0046, GAP-0088, GAP-0089, GAP-0090, GAP-0091 and related response-minimization context.
+- Latest completed audit phase is **129**. Continue with Phase 130; do not restart or repeat earlier phases.
+- Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no code implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
+- Next: remaining sensitive-response surfaces outside Employees/Payroll/KYC: reports and exports, PDF/CSV downloads, employee document/photo storage access, audit-log payloads and notifications. Reuse canonical findings where the root cause matches; assign new IDs only for demonstrably distinct defects.
+- Phase 129 was static source/schema/test-inventory review only. No tests were executed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
