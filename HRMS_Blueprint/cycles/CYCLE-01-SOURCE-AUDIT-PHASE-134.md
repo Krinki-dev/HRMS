@@ -20,7 +20,7 @@ Review logger serialization/redaction, file-log retention, active audit writers,
 | backend/shared/utils/emailService.js | e62ebc76d0c5a0669ede23f1afe93e22faccc2eb | Recipient logging and SMTP errors |
 | backend/modules/notifications/event-notifier.service.js | 2384abc8eee86c055f8ea07fe1403d9ec4857827 | Email/SMS dispatch error metadata |
 | backend/modules/notifications/notifications.routes.js | ef0555fd5e9f7702777276e04411d5858a6ab9d0 | SMTP test handler TLS configuration |
-| backend/modules/attendance/attendance.service.js | 4a0e4a4e5d4c4e1c7d1b1c6c4f5e6a7b8c9d0e1f | Audit metadata writer revalidation (reference to verify before remediation) |
+| Prior audit evidence | See canonical GAP-0112 and earlier phase reports | Attendance audit metadata mismatch is carried forward; source file was not re-fetched in this phase |
 
 ## Findings and dispositions
 
