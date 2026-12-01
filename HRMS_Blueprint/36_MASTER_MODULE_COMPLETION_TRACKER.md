@@ -765,3 +765,8 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-118.md. No new gap ID; revalidated GAP-0002, GAP-0003, GAP-0004, GAP-0047, GAP-0048, GAP-0120 and GAP-0124.
 - Operational RLS remains intentionally out of scope under frozen architecture; company_id query/relationship isolation and tenant DB/schema routing are the controls to prove.
 - Central RLS source parity is not production verification. Deployed role ownership/BYPASSRLS, live policy catalog, fresh-vs-upgrade KYC policy semantics and actual PostgreSQL migration history remain open gates.
+## Phase 119 Migration evidence note — 2026-12-01
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-119.md; no new gap ID.
+- GAP-0003 remains P0 Open: no canonical PostgreSQL operational migration baseline. Central component/consolidated sequencing and deployment runner concerns remain under GAP-0047/GAP-0048/GAP-0078/GAP-0120 as documented.
+- Migration inventory is source-only; no schema migration, db push or production/database operation was performed.
