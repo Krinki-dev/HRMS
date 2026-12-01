@@ -445,11 +445,15 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 99 (2026-12-01)
+## Latest audit report — Phase 100 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-99.md` — platform-admin authority consistency across Admin, Plans and Company Document Review.
-- GAP-0095 now records three separate guards that accept JWT role super_admin as an alternative to Central-derived is_platform_admin. No dedicated route-level guard test found; finding remains Open.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-100.md` — Settings/Attendance RBAC consistency.
+- GAP-0073: Attendance shift/holiday mutations use Attendance permission checks without the Settings-side admin/setup gate; role names and seeded templates differ. GAP-0087: Settings department/designation/branch GET routes lack settings.view permission guards.
 - No new finding or closure. Matrix remains 126 unique IDs and 0 generic placeholders. Full audit/release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 99 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-99.md` — platform-admin authority consistency across Admin, Plans and Company Document Review. GAP-0095 remains Open.
 
 ### Previous checkpoint — Phase 98 (2026-12-01)
 
