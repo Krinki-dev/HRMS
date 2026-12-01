@@ -3074,3 +3074,11 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - The legacy migration lock is MSSQL and SQL is SQL Server dialect; no canonical PostgreSQL operational baseline/upgrade chain. CI db push is not a migration chain. Never run package migrate against current legacy history or an existing data-bearing DB.
 - Static name-level comparison only; does not prove live database table absence. No DB/catalog, migration, db push, test, deployment or customer-data operation; no app source/test/schema/SQL changed; copyAllowed=false; main untouched.
 - Next: trace six missing models to active writers/readers and build the complete 82-model schema/reference matrix.
+## LATEST HANDOFF — Cycle 01 Phase 121 (2026-12-01)
+
+- Latest completed audit: Phase 121, trace of models missing from the legacy initial migration; no new gap ID.
+- Five missing models are active in Employee routes/services: employee_addresses, employee_education, employee_family, employee_prev_employment and employee_onboarding_draft. They must be included in a safe PostgreSQL baseline/migration reconciliation.
+- operational backup_config exists in tenant Prisma schema, but active backup executor reads Central backup_config through centralPrisma. Treat tenant model as uncertain/dormant until complete usage classification; do not blindly create/copy it.
+- GAP-0003 P0, GAP-0082 P1 and GAP-0118 P2 remain open. No dedicated nested Employee ownership test file found in backend/test; no tests executed.
+- Static source/schema/test inventory only; no DB/SQL/migration/Prisma generation/deployment/backup/restore operation; no app source/test/schema/SQL changes; copyAllowed=false; main untouched.
+- Next: continue company-owned reference and parent-child matrix across the remaining operational models.
