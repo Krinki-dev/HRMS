@@ -1262,3 +1262,23 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **Finding:** allocate reads asset status, validates employee, creates an allocation row, then separately marks the asset allocated. There is no transaction/conditional state transition or DB uniqueness mechanism for one active allocation per asset. Concurrent requests can both observe available state and create multiple active allocations. Removal similarly checks for active allocation and separately soft-deletes, allowing allocation/delete interleaving.
 - **Required fix:** Serialize/atomically condition allocate, return and delete; enforce one active allocation per asset with a database constraint such as a partial unique index where supported; commit allocation and asset status together. Retain GAP-0027 for return employee/company integrity and GAP-0084 for branch reference validation.
 - **Acceptance:** Disposable PostgreSQL tests prove concurrent allocations yield exactly one active allocation; allocation/delete cannot produce deleted-but-allocated state; concurrent return consumes one active allocation once; failure injection rolls back both writes.
+
+## GAP-0136 — Employee document metadata is exposed without sensitive-data permission
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed permission/data-shape mismatch; no authenticated API reproduction performed.
+- **Module:** Employees / document confidentiality.
+- **Evidence:** `backend/modules/employees/employees.routes.js` SHA `e778d21fa4b368fa3dd387b27e19b56c13c166c6`; `backend/modules/employees/employees.controller.js` SHA `9177cfaf8439dca730fb299a575f8863cfefc7de`; `backend/modules/employees/employees.service.js` SHA `1ba30c3b9e438998a74c0865f9dabe31b6412fad`; `backend/prisma/schema.prisma` SHA `39fb35175b4daa6767d1575bc6f8eef8e3449066`; Phase 115 report.
+- **Finding:** `GET /employees/:id/documents` requires only `employees.view` and returns raw employee_documents rows, including `document_number` and `file_url`. Adjacent bank-account and PII-unmask readers require `view_sensitive`, but document listing has no equivalent gate or field redaction. Company scoping is present; role/field confidentiality is not.
+- **Required fix:** Classify document types; gate document numbers/private file locations behind a sensitive/document permission; redact sensitive fields for ordinary profile viewers; ensure downloads use authenticated company/employee/document ownership and short-lived signed URLs.
+- **Acceptance:** Role-matrix and authenticated API tests prove ordinary viewers cannot receive sensitive document identifiers or private file access; authorized sensitive viewers can; cross-company/employee IDs fail.
+
+## GAP-0137 — Employee document creator can self-assert verification
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed trust-boundary defect; no runtime request executed.
+- **Module:** Employees / document verification.
+- **Evidence:** `backend/modules/employees/employees.routes.js` SHA `e778d21fa4b368fa3dd387b27e19b56c13c166c6`; `backend/modules/employees/employees.service.js` SHA `1ba30c3b9e438998a74c0865f9dabe31b6412fad`; `backend/prisma/schema.prisma` SHA `39fb35175b4daa6767d1575bc6f8eef8e3449066`; Phase 115 report.
+- **Finding:** Document creation requires only `employees.edit` and persists caller-supplied `isVerified` into `is_verified`. A profile editor can mark a document verified without a separate verifier permission, reviewer identity or verification workflow.
+- **Required fix:** Force new documents to unverified; add a dedicated verification permission/action with reviewer identity, timestamp and audit history; prevent ordinary edit paths from changing verification status.
+- **Acceptance:** Tests prove ordinary editor cannot set/change verification; authorized verifier can transition pending to verified/rejected with an auditable reviewer and timestamp; cross-company/document references fail.
