@@ -2839,3 +2839,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Upload/security review:** GAP-0011 ClamAV helper exists but is not invoked by reviewed upload paths; scanner tests are limited to missing configuration/invalid buffer. GAP-0028 Expenses upload uses unbounded Multer memory storage, lacks explicit permission guard/content scan and returns a presigned URL without established parent-record authorization. GAP-0037 employee photos are MIME-header checked only and served from public /uploads. GAP-0063 MinIO defaults to minioadmin credentials.
 - **No new finding and no closure.** Static source/test inspection only; no tests, uploads, storage/scanner calls or database operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue P1 source-to-test reconciliation for remaining cross-company ownership, async queue recovery and operational authorization; preserve all release blockers pending exact-head CI and disposable-environment proof.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 98 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 98 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-98.md`.
+- **Employee ownership:** GAP-0082 remains Open. Extended Employee address/education/family/previous-employment controllers pass URL employee IDs directly to child services; parent employee company ownership is not checked in the reviewed path. Existing core bank/document tests do not cover these nested routes.
+- **Automation queue:** GAP-0061 remains Open. KYC queue is process-local; startWorker only logs and does not recover persisted tasks after restart. GAP-0113 remains Open: route paths inspect private Prisma datasource internals and use environment fallbacks; queue constructs a second Prisma client and worker can default to new PrismaClient.
+- **No new finding and no closure.** Static source/test inspection only; no tests, worker, HTTP, DB, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue P1 reference integrity, role authorization and background task lifecycle reviews; retain the P0/P1 blockers until exact-head CI and disposable-environment acceptance evidence exists.
