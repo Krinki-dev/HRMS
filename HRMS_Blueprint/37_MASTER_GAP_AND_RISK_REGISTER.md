@@ -1252,3 +1252,13 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **Finding:** createGoal reads and sums existing employee/cycle goal weightage, checks the 100% cap, then creates in a separate operation. Concurrent requests can both pass based on the same prior sum and jointly exceed 100%. The schema has no database constraint enforcing the aggregate.
 - **Required fix:** Serialize/lock weightage allocation per employee/cycle or use a maintained aggregate with atomic conditional update; validate finite/nonnegative/bounded values and correctly account for goal edits.
 - **Acceptance:** Disposable PostgreSQL test seeds 80%, submits two concurrent 15% goals, and proves exactly one succeeds and total remains ≤100%; add concurrent edit/delete and invalid-boundary cases.
+
+## GAP-0135 — Concurrent asset allocation can create multiple active allocations
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed check/write race; no runtime concurrency reproduction performed.
+- **Module:** Assets / allocation lifecycle.
+- **Evidence:** `backend/modules/assets/assets.routes.js` SHA `9cdc158f353b949524a2afc47a9cda68e7774620`; `backend/modules/assets/assets.controller.js` SHA `0d160d6d98cf5fcafc358f2cd86ee2b84a26093b`; `backend/modules/assets/assets.service.js` SHA `8d1b2dfd29dfa301c052687b3f9e330145ed5a07`; `backend/prisma/schema.prisma` SHA `39fb35175b4daa6767d1575bc6f8eef8e3449066`; `backend/test/assets-tenant-ownership.test.js` SHA `8572ae5f4e239ba33e3c056ee8c3a4763fb7de95`; Phase 114 report.
+- **Finding:** allocate reads asset status, validates employee, creates an allocation row, then separately marks the asset allocated. There is no transaction/conditional state transition or DB uniqueness mechanism for one active allocation per asset. Concurrent requests can both observe available state and create multiple active allocations. Removal similarly checks for active allocation and separately soft-deletes, allowing allocation/delete interleaving.
+- **Required fix:** Serialize/atomically condition allocate, return and delete; enforce one active allocation per asset with a database constraint such as a partial unique index where supported; commit allocation and asset status together. Retain GAP-0027 for return employee/company integrity and GAP-0084 for branch reference validation.
+- **Acceptance:** Disposable PostgreSQL tests prove concurrent allocations yield exactly one active allocation; allocation/delete cannot produce deleted-but-allocated state; concurrent return consumes one active allocation once; failure injection rolls back both writes.
