@@ -431,3 +431,12 @@ GAP-0046 remains Open. Payroll GET /my-payslips and GET /my-payslips/:month/:yea
 GAP-0086 remains Open. Payroll monthlyReport, bankTransferReport, pfStatement and esiStatement first scope payroll_runs by company_id, but their payslip child queries filter only by payroll_run_id (plus PF/ESI amount conditions). Employee company ownership is not independently constrained, despite bank-transfer/PF/ESI reports returning bank account, UAN and ESI identifiers. Existing payroll integration covers run creation/processing isolation but not a deliberately mismatched payslip child record or these report readers. This is a further manifestation of GAP-0086, not a new finding.
 
 **Phase 106 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-106.md. Static source/test-inventory inspection only; no tests or DB operations.
+
+
+## Phase 108 — Authentication, session and one-time-token lifecycle review (2026-12-01)
+
+GAP-0124 P1 remains Open: Central platform-admin lookup in auth service and middleware is keyed by tenant-local user_id only, not the signed Central tenant. GAP-0125 P1 remains Open: logout blacklist insert errors are swallowed and refresh never consults/consumes the old token, so replay/revocation is not enforced. GAP-0126 P2 remains Open: password-reset token lookup, password write and used-flag write are separate operations. New GAP-0127 P1: OTP verification validates a record and deletes it separately; concurrent correct requests can both pass before deletion, while attempt increments are read-then-set.
+
+Existing tests cover selected workspace binding, single-tenant Central middleware behavior, reset workspace selection and OTP identifier namespacing. They do not cover token replay, concurrent rotation, reset-token concurrent consumption or OTP concurrent consumption. No tests were executed.
+
+**Phase 108 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md`. Static source/test-inventory review only; no HTTP/auth calls, concurrency simulation, database/catalog, SQL/migration or deployment operation.
