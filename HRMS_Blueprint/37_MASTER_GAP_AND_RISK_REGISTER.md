@@ -1138,3 +1138,23 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Remaining status: **P0 / Open — awaiting real integration**. `wsTicket.js` stores 15-second single-use tickets in a process-local Map; `server.js` consumes them during upgrade without validating the expected path or Origin. Existing `ws-ticket.test.js` does not test expiry or a real endpoint/upgrade. No cross-replica ticket behavior is proven.
 - Acceptance remains: real authenticated ticket endpoint + WebSocket handshake; expiry/replay/reconnect; Company A/B and cross-tenant socket isolation; explicit path/Origin checks; shared atomic ticket store or verified sticky-routing topology; exact-head CI with no skipped required suite.
 - Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-107.md`. No runtime tests were executed and no finding is closed.
+
+
+## GAP-0127 — OTP verification can consume a one-time code concurrently more than once
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed race window; no runtime replay reproduced
+- **Module:** Authentication / OTP / Sessions
+- **Evidence:** `backend/modules/auth/auth.service.js::verifyOtp`; `backend/modules/auth/auth.routes.js::POST /verify-otp`; `backend/prisma/schema.prisma::otp_store`; Phase 108 report.
+- **Finding:** OTP verification reads the latest unexpired record, validates the hash in application code, and deletes the record in a separate operation. Two concurrent requests can both read the same valid record before either deletion completes, both return valid, and (for login purpose) both issue access/refresh credentials. Invalid-attempt tracking is also a read-then-set update and can lose increments under concurrency. Existing `otp-tenant-isolation.test.js` covers tenant/company/email/purpose namespacing and helper wiring, not concurrent one-time consumption.
+- **Required fix:** atomically consume the exact OTP row using a conditional mutation on record ID, hash and unexpired timestamp; require exactly one affected row before returning valid. Make attempt counting atomic/serialized and preserve tenant/company/purpose scoping.
+- **Acceptance:** two concurrent correct verifications of one OTP yield exactly one valid result and one session; sequential replay/expired OTP fail; invalid-attempt counter increments atomically and enforces threshold; cross-tenant/company/purpose attempts fail. Use a deterministic concurrency barrier against disposable PostgreSQL.
+- **No runtime test executed; no finding closed.**
+
+
+## Cycle 01 Phase 108 — Authentication and one-time-token lifecycle
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md`.
+- Revalidated GAP-0124 P1 (platform-admin lookup remains unbound to signed Central tenant), GAP-0125 P1 (refresh ignores blacklist; logout swallows blacklist write failure), and GAP-0126 P2 (reset token consume and password update are separate writes). Added GAP-0127 P1 for concurrent OTP consumption/attempt-counter race.
+- Existing tests inspected: auth refresh test checks tenant/company binding only; auth middleware integration fixture has one tenant; reset test checks workspace selection; OTP test checks identifier namespacing. None covers the newly identified lifecycle replay/concurrency acceptance.
+- Static source/test-inventory inspection only; no tests, auth requests, token replay/concurrency simulation, server boot, DB/catalog, SQL/migration or deployment operation. No application code/schema/test changes; `main` untouched; `copyAllowed=false`.
