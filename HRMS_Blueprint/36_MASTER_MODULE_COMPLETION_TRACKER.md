@@ -804,3 +804,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-125.md`.
 - Added GAP-0142 P2 for non-transactional Compliance bulk UAN updates. Revalidated GAP-0086, GAP-0118, GAP-0096, GAP-0097 and GAP-0046.
 - Compliance/Reports payslip readers still require same-company child relation defense; onboarding draft employee reference requires company/active-state validation. Workbook validator is not proof of an active XLSX route. No tests executed; Compliance, Employees and Reports remain Not Assessed for formal sign-off.
+
+
+## Cycle 01 Phase 126 — Bulk contracts and Attendance / Leave / Payroll
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-126.md`.
+- No new GAP ID. Revalidated GAP-0046, GAP-0081, GAP-0086, GAP-0094, GAP-0106, GAP-0112, GAP-0122, GAP-0123, GAP-0138, GAP-0139 and GAP-0142. Employee import and Attendance bulk mark expose explicit per-row results; Compliance UAN batch remains non-transactional under GAP-0142.
+- Attendance, Leave and Payroll tests exist but were not executed. Multi-write defects remain open; no module sign-off granted.
