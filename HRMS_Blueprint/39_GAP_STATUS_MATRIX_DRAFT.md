@@ -389,3 +389,10 @@ GAP-0095 remains Open. The role-string fallback is present in three platform-onl
 GAP-0073 remains Open: Attendance shift/holiday writes use Attendance module permissions without the Settings-side setup-complete/admin-role gate; role allowlists and seeded role labels differ. GAP-0087 remains Open: Settings GET /departments, /designations and /branches have no settings.view guard, although service queries are company-scoped.
 
 **Phase 100 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-100.md. Source/test inspection only; no tests, HTTP requests or DB operations.
+
+
+## Phase 101 — Subscription pricing, Trial entitlements and calendar expiry review (2026-12-01)
+
+GAP-0079 remains Open: checkout still computes employee overage above plan.employee_cap, contrary to owner-approved fixed plans with no employee caps or overage. GAP-0080 remains Open: Trial enables selected plan modules/add-ons and carries employee cap/overage instead of all standard features with no employee cap as directed by owner. GAP-0101 remains Open: initial paid activation uses Date.setMonth and can overflow month-end dates; the clamped helper/tests cover renewal only.
+
+**Phase 101 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-101.md. Source/test inspection only; no tests, payments or DB operations.
