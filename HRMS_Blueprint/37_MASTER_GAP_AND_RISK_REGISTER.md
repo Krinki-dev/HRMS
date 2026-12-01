@@ -1505,3 +1505,23 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0128 P1**: shared email transport and SMTP test-email handler continue to set `tls.rejectUnauthorized = false`; certificate-chain/hostname verification remains disabled.
 - Revalidated **GAP-0129 P2**: shared transporter cache key omits password and secure/TLS mode; notification configuration updates do not invalidate the cached transport. No SMTP connection or interception test was performed.
 
+
+
+## GAP-0147 — Application logs contain unmasked personal identifiers
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed logging/minimization issue; deployed log access and retention not inspected.
+- **Module:** Shared logging / Employees / Notifications.
+- **Evidence:** `backend/shared/utils/logger.js` SHA `a248c0c057aba2bce1fe049af2624d88b937184e`; `backend/modules/employees/employees.service.js` SHA `1ba30c3b9e438998a74c0865f9dabe31b6412fad`; `backend/shared/utils/emailService.js` SHA `e62ebc76d0c5a0669ede23f1afe93e22faccc2eb`; `backend/modules/notifications/event-notifier.service.js` SHA `2384abc8eee86c055f8ea07fe1403d9ec4857827`; Phase 134 report.
+- **Finding:** Employee creation logs full employee name at info level; employee search logs raw search text at debug level (which may be an email address or phone); EmailService logs recipient email; EventNotifier logs recipient email/phone in provider failure metadata. Winston serializes metadata to console/file logs and no central PII/secret redaction is configured. Log rotation limits size/count but does not establish access controls or secure retention.
+- **Required fix:** Mask or replace direct identifiers with opaque correlation IDs; centrally redact email, phone, PAN, Aadhaar, bank/account, token and password fields in message strings, nested metadata and error/provider objects. Keep operationally necessary identifiers only where explicitly justified and access-controlled.
+- **Acceptance:** Logger tests prove sensitive values do not appear in console/file output, including nested error metadata and debug paths; correlation remains possible through opaque IDs; deployment separately verifies log-file access permissions, shipping and retention.
+
+## Cycle 01 — Phase 134: Logging, audit payloads and provider error handling (2026-12-01)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-134.md`.
+- **GAP-0147 P2 added:** employee names, email addresses and phone numbers are emitted in routine/error logs without central PII redaction.
+- Revalidated **GAP-0128 P1 / GAP-0129 P2**: SMTP certificate verification remains disabled; transporter cache omits password and TLS mode. Revalidated **GAP-0146 P2** email template escaping.
+- Generic `auditMiddleware` stores whole req.body but repository call-site search found only its own definition/export; treat it as dormant, not an active raw-request audit sink. Active employee audit writer uses selective fields; unmask log records field names, not plaintext values. GAP-0112 Attendance metadata mismatch is carried forward from prior evidence.
+- No tests executed; no log files, email/SMS/provider/SMTP connection, database/audit data, deployment filesystem or customer data accessed. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
+
