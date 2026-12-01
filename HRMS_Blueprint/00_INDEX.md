@@ -445,11 +445,16 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 91 (2026-12-01)
+## Latest audit report — Phase 92 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-92.md` — P0 source-to-test evidence reconciliation across identity, shared-schema isolation, PostgreSQL migration baseline, provisioning, backup/restore and WebSocket.
+- Six active P0 blockers remain In Progress/Open/awaiting verification: GAP-0001, GAP-0002, GAP-0003, GAP-0004, GAP-0006 and GAP-0020. Selected tests exist, including real disposable PostgreSQL integration suites, but no full release acceptance was established.
+- No test or workflow was executed in Phase 92; CI configuration and test source were inspected only. Matrix normalization remains complete at 126 unique IDs and 0 generic placeholders. Full source audit and release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 91 (2026-12-01)
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-91.md` — complete normalization of 126 unique finding IDs, historical duplicate reconciliation and current-source corrections.
-- Phase 91 corrected GAP-0032 (onboarding progress/save/complete routes exist; salary-components remains missing), narrowed GAP-0043/0044 (legacy Settings DB-config handlers return HTTP 410), and recorded GAP-0097 as a probable duplicate candidate of GAP-0039. GAP-0109 is superseded by GAP-0091.
-- Matrix: 169 historical/phase rows, 126 unique IDs, no missing IDs and 0 generic placeholder rows. Documentation normalization is complete; full source audit, exact-head CI, runtime/API/browser tests, PostgreSQL catalog checks and independent roadmap verification remain In Progress. `copyAllowed=false`.
+- GAP-0032 onboarding route correction, GAP-0043/0044 HTTP 410 mitigation, GAP-0097 duplicate candidate and GAP-0109 → GAP-0091 disposition recorded.
 
 ### Previous checkpoint — Phase 90 (2026-12-01)
 
