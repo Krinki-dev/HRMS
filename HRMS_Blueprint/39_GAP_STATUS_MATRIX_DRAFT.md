@@ -19,7 +19,7 @@ This matrix normalizes the historical gap IDs found in the master risk register.
 
 ## 2. Canonical identity and known dispositions
 
-- Total canonical IDs: **126** (GAP-0001 through GAP-0126). The matrix contains **169 historical/phase rows but 126 unique IDs**; repeated rows are phase-specific evidence addenda, not additional findings. Historical IDs and superseded dispositions remain cross-referenced.
+- Total canonical IDs: **126** (GAP-0001 through GAP-0126). At the Phase 92 checkpoint, the matrix contains **175 table rows**: 169 historical/phase rows plus 6 P0 source-to-test crosswalk rows, representing 126 unique IDs. Repeated rows are phase-specific evidence addenda, not additional findings. Historical IDs and superseded dispositions remain cross-referenced.
 - Initial structured table: 40 rows; later IDs are mainly narrative additions.
 - Superseded duplicates: GAP-0041 → GAP-0003; GAP-0117 → GAP-0082.
 - Consolidated findings: GAP-0053 → GAP-0035; GAP-0054 → GAP-0034; GAP-0059 residual under GAP-0032.
