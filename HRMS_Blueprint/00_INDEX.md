@@ -445,11 +445,15 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 102 (2026-12-01)
+## Latest audit report — Phase 103 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-102.md` — legacy HR API integration and frontend route contracts.
-- GAP-0015: five HR pages call unmounted /hr/* APIs. GAP-0016: tenant HR navigation uses /leave while route tree declares /leaves. GAP-0017: ESS absolute child routes under /ess. Frontend CI is build-only; browser E2E absent.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-103.md` — tenant provisioning lease, atomic seed, activation and failure recovery.
+- GAP-0004: signup preflight/lease/atomic seed/guarded activation exist, but full disposable DB signup/first-login and paid promotion proof are absent. GAP-0005: no expired-lease recovery worker/admin retry; crash-left provisioning rows are not reclaimed and failed registration identifiers block retry.
 - No new finding or closure. Matrix remains 126 unique IDs and 0 generic placeholders. Full audit/release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 102 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-102.md` — legacy HR API and frontend route contracts. GAP-0015/0016/0017 remain Open.
 
 ### Previous checkpoint — Phase 101 (2026-12-01)
 
