@@ -2992,3 +2992,12 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - New GAP-0129 P2: shared SMTP transporter cache key omits password and TLS mode; notification config updates do not invalidate cache. Require versioned cache identity or explicit invalidation.
 - Phase 110 is static source/document review only. No tests, provider sends, HTTP, DB/catalog, SQL/migration, deployment or customer-data operations. No application source/test/schema/SQL changed; `copyAllowed=false`.
 - Module tracker remains 29 rows; no module promoted to complete. Continue with a genuinely unassessed stream/module, not another isolated revalidation. Record source-audited vs automated/integration/E2E verified separately.
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 111 checkpoint (2026-12-01)
+
+- Phase 111 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-111.md`; working branch remains `architecture/postgres-tenant-isolation`; `main` untouched.
+- New GAP-0130 P1: Dashboard `/stats` reads active employees, attendance, leave, requisitions and upcoming birthdays without applying authenticated companyId. Shared tenant operational DB can leak other-company totals and employee birthday identities. No two-company HTTP reproduction executed.
+- New GAP-0131 P2: DashboardPage invokes optional `getRecentActivities` and `getUpcomingBirthdays` methods absent from dashboardApi; both sections silently fall back to empty arrays despite backend payloads being available.
+- GAP-0108 expanded: Dashboard `/activity` audit_logs query has no company scope; no duplicate ID created.
+- Dashboard-specific backend test file was not present in the inspected test directory. No tests/browser/HTTP/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `copyAllowed=false`.
+- Dashboard remains Not Assessed pending company-isolation HTTP tests, frontend tests and browser E2E.
