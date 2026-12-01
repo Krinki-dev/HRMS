@@ -2942,3 +2942,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0086: Payroll monthlyReport, bankTransferReport, pfStatement and esiStatement scope payroll_runs by company_id but payslip child queries filter only by payroll_run_id (plus PF/ESI amount). Sensitive bank, UAN and ESI fields can be included if the child employee/run relationship is inconsistent. Existing payroll integration test covers processRun isolation but not deliberately mismatched child rows/report readers. This extends the existing GAP-0086; no new ID.
 - No finding closed. Static source/test-inventory inspection only; no tests, server boot, HTTP/browser request, database/catalog access, SQL/migration or deployment operations. No application source/test/schema/SQL changes; copyAllowed=false.
 - Next: continue Phase 107 with another high-priority source-to-test area. GAP-0086 and other P0/P1 blockers remain open; full audit and release readiness are In Progress.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 107 checkpoint (2026-12-01)
+
+- Working branch: `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- Phase 107 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-107.md`.
+- GAP-0020: current notification service now registers sockets with userId + tenantId + companyId and filters user/company fan-out by the exact tenant/company pair. Existing fake-socket tests cover service-level isolation. Remaining P0 acceptance: real authenticated `/auth/ws-ticket` endpoint + HTTP upgrade tests, expiry/replay/reconnect, unexpected path/untrusted Origin rejection, and multi-replica ticket-store or verified sticky-routing behavior. Ticket storage is a process-local Map with 15-second TTL; real cross-replica consumption is not supported by that store.
+- No new GAP ID and no finding closed. Static source/test-inventory inspection only; no tests, server boot, HTTP/socket request, database/catalog access, SQL/migration, deployment, payment/provider or backup/restore operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- Next: continue Phase 108 with the next highest-risk unverified P0/P1 source-to-test area; preserve GAP-0020 and all other P0/P1 blockers until exact-head CI and disposable-environment acceptance evidence exists.
