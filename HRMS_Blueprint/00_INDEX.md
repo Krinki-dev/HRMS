@@ -588,3 +588,7 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Latest Cycle 01 source audit — Phase 116
 
 - Payroll manual LOP adjustment recalculation and payslip publication retry/idempotency: [CYCLE-01-SOURCE-AUDIT-PHASE-116.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-116.md) — GAP-0138 / GAP-0139; static review only; Payroll remains Not Assessed.
+
+## Latest Cycle 01 source audit — Phase 117
+
+- Backup retention pagination and restore safety: [CYCLE-01-SOURCE-AUDIT-PHASE-117.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-117.md) — GAP-0140; P0 restore gate remains open.
