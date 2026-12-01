@@ -510,3 +510,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-104.md` — Recruitment interview route/controller/service contract and object-authorization review.
 - GAP-0009 remains Open: six controller actions omit the required database argument across interview and offer actions; ID-only operations lack company binding; feedback lacks assigned-interviewer verification and offer acceptance/decline lacks intended-actor binding and has no dedicated route/service tests in backend/test.
 - Static source/test-inventory inspection only. No tests, HTTP/browser requests, server boot or database operations.
+
+
+### Latest Cycle 01 source audit — Phase 105
+
+- cycles/CYCLE-01-SOURCE-AUDIT-PHASE-105.md — Payroll self-payslip and Compliance TDS declaration employee/company binding review.
+- GAP-0046 remains Open: Payroll self-service and TDS declaration trust JWT employeeId without independently validating Employee.company_id; auth signer/middleware do not enforce the linked Employee company invariant. Existing tests do not cover these self-service paths.
+- Static source/test-inventory inspection only. No tests, HTTP/browser requests, server boot or database operations.
