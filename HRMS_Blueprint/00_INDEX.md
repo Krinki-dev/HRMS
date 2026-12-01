@@ -564,3 +564,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112.md` — Recruitment candidate-to-employee conversion source/schema contract audit.
 - GAP-0132 P1: conversion service writes undeclared `candidate_id` into Employee Prisma create; current Employee model has no such field/relation. Conversion lifecycle also needs atomic/idempotent writes and concurrency-safe employee-code allocation.
 - Existing Recruitment findings GAP-0121, GAP-0102, GAP-0104, GAP-0024 and GAP-0114 were cross-referenced; no duplicate IDs.
+
+### Latest Cycle 01 source audit — Phase 113
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-113.md` — Performance appraisal and goal-weightage concurrency review.
+- GAP-0133 P2: concurrent self/manager appraisal submissions can create duplicate rows; schema lacks unique employee/cycle/type key.
+- GAP-0134 P2: concurrent goal creation can exceed 100% weightage due to read/sum then insert.
+- GAP-0025 remains open; selected ownership tests do not establish full Performance module completion.
