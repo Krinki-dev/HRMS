@@ -1130,3 +1130,11 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0095 P1**: platform admin guard still accepts JWT/tenant role name `super_admin` as an alternative to Central `is_platform_admin`. Existing finding only; no duplicate created.
 - OTP tenant/company/email namespace is a positive source control; helper/source tests inspected but not executed.
 - No new canonical finding; no closure/downgrade. No runtime, tests, SQL/DB, migration, deployment, payment, credential or destructive operations. No application source/test/schema/SQL changed; `main` untouched; `copyAllowed=false`.
+
+
+## Phase 107 current-source revalidation — GAP-0020 (2026-12-01)
+
+- Current source correction: `notifications.service.js` now requires verified userId/tenantId/companyId at socket registration and filters both `pushToUser` and `pushToCompany` by exact tenantId + companyId. `notifications-websocket-scope.test.js` covers the service-level exact-pair negative cases using fake sockets. This supersedes the historical source description that company broadcasts ignored companyId.
+- Remaining status: **P0 / Open — awaiting real integration**. `wsTicket.js` stores 15-second single-use tickets in a process-local Map; `server.js` consumes them during upgrade without validating the expected path or Origin. Existing `ws-ticket.test.js` does not test expiry or a real endpoint/upgrade. No cross-replica ticket behavior is proven.
+- Acceptance remains: real authenticated ticket endpoint + WebSocket handshake; expiry/replay/reconnect; Company A/B and cross-tenant socket isolation; explicit path/Origin checks; shared atomic ticket store or verified sticky-routing topology; exact-head CI with no skipped required suite.
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-107.md`. No runtime tests were executed and no finding is closed.
