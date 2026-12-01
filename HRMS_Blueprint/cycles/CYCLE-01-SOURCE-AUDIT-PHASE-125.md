@@ -14,7 +14,7 @@ Review Compliance, Employee onboarding drafts, standard employee JSON bulk impor
 |---|---|
 | backend/modules/compliance/compliance.service.js | 4e914e8fcdcbc2043c8bac2695f7ce7b22a7f52b |
 | backend/modules/compliance/compliance.controller.js | 5866217fe794424514e3570063e5bb8f2658ae5c |
-| backend/modules/compliance/compliance.routes.js |  (route content reviewed; see branch source) |
+| backend/modules/compliance/compliance.routes.js | ff820d673f9e210a63a3739290818328a0968220 |
 | backend/modules/employees/employees.extended.service.js | e2cb9bb6ab93753294fdaf22b6265aa7748b2300 |
 | backend/modules/employees/employees.extended.controller.js | 0169bcbc94a13fa34c543027c286a0e9b13303bb |
 | backend/modules/employees/employees.service.js | 1ba30c3b9e438998a74c0865f9dabe31b6412fad |
@@ -22,8 +22,8 @@ Review Compliance, Employee onboarding drafts, standard employee JSON bulk impor
 | backend/modules/employees/employees.routes.js | e778d21fa4b368fa3dd387b27e19b56c13c166c6 |
 | backend/modules/employees/employee-workbook.schema.js | b0bcc4d62af6a2c668744f6efc89b0639e151b96 |
 | backend/shared/import-export/workbookSchema.js | c76958df61d2eb2d626dfd82985ddce5b36f69bc |
-| backend/modules/reports/reports.controller.js | reports controller reviewed on branch |
-| backend/modules/reports/reports.routes.js | reports routes reviewed on branch |
+| backend/modules/reports/reports.controller.js | 972228fd71f362761cb08b2182a4067a54e41f67 |
+| backend/modules/reports/reports.routes.js | 4cc0ec5173eb7fb35a030cdcddda7f063030ed47 |
 | backend/test/compliance-integration.test.js | compliance integration test reviewed on branch |
 | backend/test/employee-workbook-schema.test.js | 485bb5bab8baa784b80a356936adf850e4dd2507 |
 | HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md | current branch master register |
