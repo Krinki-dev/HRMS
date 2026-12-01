@@ -2735,3 +2735,18 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Updated risk register, expected-reference manifest and matrix. Canonical count now **126** (GAP-0001 through GAP-0126); prior duplicate/superseded relationships remain cross-referenced.
 - No login/OTP/refresh/logout/reset attempts, token replay, tests, DB/SQL/migration/deployment/credential/destructive operations. No application code changed. `copyAllowed=false`.
 - **Next:** continue auth/system-reference reconciliation; then independently verify all 126 canonical findings and the final implementation dependency roadmap.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 90 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 90 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-90.md`.
+- **Scope:** Independent source re-fetch of auth identity/session paths, platform-admin route guard, OTP identity positive controls and audit-document completeness.
+- **Revalidated:** GAP-0095 P1 (tenant/JWT `super_admin` role still bypasses Central-only platform admin authority); GAP-0124 P1 (platform-admin lookup not bound to signed Central tenant); GAP-0125 P1 (refresh ignores blacklist and does not revoke old token during rotation); GAP-0126 P2 (password-reset token consumption non-atomic).
+- OTP tenant + company + normalized-email namespace remains a positive source control; tests inspected but not executed.
+- No new canonical finding; no finding closed or downgraded. Canonical IDs remain **126 (GAP-0001 through GAP-0126)**.
+- **Audit completeness warning:** matrix has 126 IDs, but 111 historical rows still have generic verification wording. It is a draft, not final per-finding sign-off. The expected-reference manifest is a selected reference inventory, not a complete list of every security/product finding.
+- No tests/runtime HTTP/token replay/concurrency, Prisma validation, SQL/DB/catalog query, migration, backup/restore, deployment, payment/provider, credential or destructive operation. No application source/test/schema/SQL changed. `copyAllowed=false`.
+- **Next:** reconcile the 111 generic matrix rows with specific register evidence, prioritize all P0/P1, then produce the final dependency-ordered roadmap and explicit blocked runtime-verification list.
