@@ -445,11 +445,15 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 97 (2026-12-01)
+## Latest audit report — Phase 98 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-97.md` — Expenses upload, employee photo privacy, ClamAV integration and MinIO credentials.
-- ClamAV helper exists but is not called by reviewed upload routes; Expenses upload has unbounded memoryStorage and no explicit permission guard; employee photos are served from public /uploads; MinIO falls back to minioadmin credentials. GAP-0011, GAP-0028, GAP-0037 and GAP-0063 remain open/partially addressed.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-98.md` — Employee nested-resource ownership and KYC queue durability/datasource propagation.
+- GAP-0082: extended Employee nested routes lack parent-company validation. GAP-0061: KYC queue is process-local and startWorker does not recover persisted tasks. GAP-0113: worker datasource uses private Prisma internals/environment fallbacks and may default to a new PrismaClient.
 - No new finding or closure. Matrix remains 126 unique IDs and 0 generic placeholders. Full audit/release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 97 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-97.md` — Expenses upload, employee photo privacy, ClamAV integration and MinIO credentials. GAP-0011/0028/0037/0063 remain open or partially addressed.
 
 ### Previous checkpoint — Phase 96 (2026-12-01)
 
