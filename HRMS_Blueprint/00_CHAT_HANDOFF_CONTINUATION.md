@@ -3098,3 +3098,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Existing focused tests cover selected Leave and Attendance ownership predicates; Payroll integration test is real-PostgreSQL conditional on `PAYROLL_TEST_TENANT_DATABASE_URL`. No tests executed in this phase.
 - Static source/schema/test-inventory review only; no app source/test/schema/SQL changes; copyAllowed=false; protected main untouched. Leave, Attendance and Payroll remain Not Assessed.
 - Next: continue the reference matrix through employee transfers/exits, Training, Performance, Assets and Expenses; map any defects to existing GAP-0046 where they share the same DB-level company-reference root cause.
+
+
+## LATEST HANDOFF — Cycle 01 Phase 124 (2026-12-01)
+
+- Latest completed audit: Phase 124, workforce company-reference matrix across Employee exit/FnF, Training, Performance, Assets and Expenses; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-124.md`.
+- No new GAP ID. Revalidated GAP-0046 (same-company DB relational integrity), GAP-0027 (Asset return employee ownership), GAP-0083 (Expense item-to-claim binding and atomicity), GAP-0084 (Asset branch ownership), GAP-0105 (Training trainer/department ownership), GAP-0133/GAP-0134 (Performance concurrency) and GAP-0135 (Asset allocation lifecycle atomicity). GAP-0026 Training ownership status remains Fixed — Awaiting CI/E2E verification.
+- Positive controls: Training validates company-owned training and employees in selected nomination/attendance/feedback paths; Performance guards selected employee/cycle operations; Asset allocation validates asset and employee; Expense approval scopes claim to authenticated company before item processing.
+- Residuals: Performance dashboard aggregates child rows by cycle ID without independently filtering employee company; Expense approval still updates supplied item IDs without claim binding; Asset return does not independently validate active allocation employee company; Training create does not validate trainer/department parent ownership. All map to existing GAP IDs.
+- Employee exit/FnF service uses employee-ID-only access but standard route/controller exposure was not found in the inspected tree; classify as dormant/unverified, not a confirmed active endpoint defect.
+- Dedicated Training/Performance/Assets ownership tests exist; no dedicated Expenses ownership/transaction test file found. No tests executed.
+- Static source/schema/test inventory only; no app source/test/schema/SQL changes; copyAllowed=false; protected main untouched. Modules remain Not Assessed.
+- Next: audit Compliance, onboarding and import/export workforce references, then reconcile expected references against active writers/readers. Preserve P0 release gates.
