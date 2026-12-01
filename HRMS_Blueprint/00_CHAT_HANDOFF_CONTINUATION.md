@@ -3082,3 +3082,10 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0003 P0, GAP-0082 P1 and GAP-0118 P2 remain open. No dedicated nested Employee ownership test file found in backend/test; no tests executed.
 - Static source/schema/test inventory only; no DB/SQL/migration/Prisma generation/deployment/backup/restore operation; no app source/test/schema/SQL changes; copyAllowed=false; main untouched.
 - Next: continue company-owned reference and parent-child matrix across the remaining operational models.
+## LATEST HANDOFF — Cycle 01 Phase 122 (2026-12-01)
+
+- Latest completed audit: Phase 122, Employee child bulk-replacement atomicity.
+- New GAP-0141 P1: education, family/nominee and previous-employment bulkReplace soft-delete current active rows then insert sequentially without transaction. Insert failure can leave old rows hidden and replacement partial. Fix with full validation + transactional swap and failure-injection rollback tests.
+- GAP-0082 parent employee ownership is separate and remains open; GAP-0046/GAP-0102 and GAP-0118 remain open.
+- Workbook schema test does not cover API bulkReplace transaction rollback; no dedicated extended Employee service bulk test found; no tests executed.
+- Static review only; no app source/test/schema/SQL changes; copyAllowed=false; main untouched.
