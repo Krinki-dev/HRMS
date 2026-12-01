@@ -558,3 +558,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - GAP-0130 P1: Dashboard stats and birthday queries do not apply authenticated company scope; shared tenant DB can expose other-company metrics/employee names.
 - GAP-0131 P2: DashboardPage calls missing API methods, so Recent Activity and Upcoming Birthdays silently show empty states.
 - GAP-0108 expanded for the unscoped Dashboard activity audit-log reader; no duplicate ID.
+
+### Latest Cycle 01 source audit — Phase 112
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112.md` — Recruitment candidate-to-employee conversion source/schema contract audit.
+- GAP-0132 P1: conversion service writes undeclared `candidate_id` into Employee Prisma create; current Employee model has no such field/relation. Conversion lifecycle also needs atomic/idempotent writes and concurrency-safe employee-code allocation.
+- Existing Recruitment findings GAP-0121, GAP-0102, GAP-0104, GAP-0024 and GAP-0114 were cross-referenced; no duplicate IDs.
