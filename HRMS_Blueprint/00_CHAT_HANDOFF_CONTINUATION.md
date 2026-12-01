@@ -3166,3 +3166,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no code implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
 - Next: remaining sensitive-response surfaces outside Employees/Payroll/KYC: reports and exports, PDF/CSV downloads, employee document/photo storage access, audit-log payloads and notifications. Reuse canonical findings where the root cause matches; assign new IDs only for demonstrably distinct defects.
 - Phase 129 was static source/schema/test-inventory review only. No tests were executed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
+
+
+## LATEST HANDOFF — Cycle 01 Phase 130 (2026-12-01)
+
+- Latest completed audit: **Phase 130**, Reports, employee file visibility, audit logs and notifications; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-130.md`.
+- No new GAP ID. Scope-expanded **GAP-0108 P1** to include mounted Audit Log list/count queries missing company_id; existing Dashboard activity scope issue remains same root cause. Revalidated GAP-0086, GAP-0037, GAP-0136, GAP-0137, GAP-0096, GAP-0097, GAP-0009 and GAP-0098.
+- Positive controls: Reports routes require authentication/module entitlement/reports.view; notification configuration is company-scoped and encrypted secrets are not returned; WebSocket delivery matches full tenant/company tuple. Notification feed helper/controller appears unwired in standard server mounts and must not be treated as a live endpoint without finding a mount.
+- Employee photos remain under a public static /uploads path (GAP-0037); employee document metadata response remains overly broad (GAP-0136); document verification is caller-assertable (GAP-0137). Reports payroll summary child payslip predicate remains GAP-0086.
+- Latest completed audit phase is **130**. Continue with Phase 131: Expenses receipt upload/download, Assets attachments, Recruitment/application documents, Training certificates, backup/export artifacts and shared storage middleware. Trace upload/read authorization, tenant/company binding, validation, retention and deletion; reuse canonical GAPs.
+- Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
+- Phase 130 was static source, server-mount, service and test-inventory review only. No tests executed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
+
