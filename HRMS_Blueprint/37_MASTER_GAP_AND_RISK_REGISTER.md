@@ -1377,3 +1377,13 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Payroll processRun deletes existing payslips, creates replacements, updates run totals/status and marks encashments paid as separate writes; GAP-0106 remains open. Salary structure ownership remains GAP-0081; self-payslip user/employee company binding GAP-0046; report child payslip scope GAP-0086.
 - Employee JSON import and Attendance bulkMark expose per-row partial-success outcomes. Compliance UAN batch does not expose such a contract and may partially commit before returning 500; this is GAP-0142. Do not classify intentional partial-success APIs as all-or-nothing transaction defects without a stated contract.
 - Static review only; no tests executed; no app source/test/schema/SQL changed; docs only; protected main untouched.
+
+
+## Cycle 01 Phase 127 — Mounted route and permission matrix (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-127.md`.
+- **No new GAP ID.** Revalidated GAP-0009, GAP-0024, GAP-0025, GAP-0026, GAP-0028, GAP-0087, GAP-0088, GAP-0089, GAP-0095, GAP-0096, GAP-0099, GAP-0108 and GAP-0130.
+- GAP-0009 strengthened with exact policy review targets: Expenses POST /upload is auth + module-entitlement guarded but has no explicit expenses.create action guard; confirm whether employee self-service upload is intended and bind it to the employee/claim workflow. Roles and Audit module-entitlement policy also require owner confirmation. Performance goal mutations and Training feedback/my-training routes are auth-only but their inspected services bind to the authenticated employee/company; do not treat those intended self-service routes as confirmed unscoped access.
+- GAP-0024 revalidated: Recruitment interview feedback remains auth-only without assigned-interviewer authorization. GAP-0087 revalidated: Settings departments/designations/branches GETs omit settings.view. GAP-0095 revalidated: platform admin helper accepts role name super_admin. GAP-0096 revalidated: employee CSV export permission. GAP-0099 revalidated: public branch-link requester proof. GAP-0130 revalidated: Dashboard lacks company predicates and explicit module/action guard. GAP-0088/0089 Automation task authorization/cancellation remain open.
+- module-entitlements.test.js covers middleware behavior, not every mounted route. ownership-regression.test.js covers selected service/controller contracts; no comprehensive route-matrix test was found in the inspected backend/test inventory. No tests executed; no route-level RBAC sign-off.
+- Static review only; no app source/test/schema/SQL changed; docs only; protected main untouched.
