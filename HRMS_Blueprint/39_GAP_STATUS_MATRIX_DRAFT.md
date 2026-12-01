@@ -350,3 +350,12 @@ Current source/test review refined GAP-0025, GAP-0027, GAP-0081, GAP-0083, GAP-0
 Current source/SQL review refined GAP-0100, GAP-0111, GAP-0120 and GAP-0042. Subscription admin routes authorize JWT role strings and use path tenantId as the RLS context without Central platform-admin verification or path/session tenant binding. OTT creation accepts caller-supplied userId/subdomain/accessToken and unauthenticated exchange can return the supplied token if target user resolution fails; storage is process-local. Central KYC bootstrap and 20261125 policy permit tenant context, while 20261128 replaces that with platform-admin-only policy although centralDb KYC helpers use withTenantRLS. Customer DB feature flag is enforced in registration preflight but not by the shared resolver itself; caller-wide gate coverage remains unproven.
 
 **Phase 95 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-95.md. No new finding or closure. Source/SQL inspection only; no tests, HTTP requests, database/catalog operations or migration.
+
+
+## Phase 96 — Payment webhook and backup scheduler/provider revalidation (2026-12-01)
+
+GAP-0008 is now **Partially addressed**: Razorpay verifies HMAC/raw body, requires provider event ID, persists a unique event inbox record with payload hash, checks server-created order and gateway amount/currency/tenant data, and uses conditional transactional invoice/subscription settlement. Dedicated duplicate/concurrency/out-of-order/partial-retry webhook tests remain absent. PhonePe only acknowledges callbacks; JioPay/payout callbacks remain disabled.
+
+GAP-0074 remains Open: OneDrive uses client_credentials but calls Microsoft Graph /me/drive for upload/list/delete. GAP-0076 remains Open: standard server bootstrap does not start backupService.scheduleAll. GAP-0077 remains Open: scheduler reads backup_time while Central Prisma declares schedule_time and schedule, and cadence/timezone semantics are not implemented.
+
+**Phase 96 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-96.md. Source/schema inspection only; no tests, server boot, provider calls, backup/restore or database operations.
