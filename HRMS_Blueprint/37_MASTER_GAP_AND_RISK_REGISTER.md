@@ -1366,3 +1366,14 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **GAP-0046 P1 revalidated:** direct employee create parent organization IDs remain without same-company validation. Standard JSON bulk import resolves organization names from company-filtered lookup maps and returns explicit row-level partial-success results; do not confuse that contract with Compliance's all-or-error batch response.
 - Employee workbook schema/validator has relational Employee Code checks and static tests, but no mounted standard XLSX import/export route was found. Treat as Not Wired / Not Verified, not a confirmed active import endpoint.
 - No tests executed; no app source/test/schema/SQL changed; docs only; protected main untouched.
+
+
+## Cycle 01 Phase 126 — Bulk contracts and Attendance / Leave / Payroll (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-126.md`.
+- **No new GAP ID.** Revalidated GAP-0046, GAP-0081, GAP-0086, GAP-0094, GAP-0106, GAP-0112, GAP-0122, GAP-0123, GAP-0138, GAP-0139 and GAP-0142.
+- Attendance bulkMark validates each employee by id + company_id and returns per-row `saved`/`errors`, an explicit partial-success contract. Its audit write still attempts nonexistent `audit_logs.meta` and suppresses the failure (GAP-0112).
+- Leave apply/approve/reject/cancel still separate application status, balance and attendance writes; GAP-0122 remains open. Attendance regularization/overtime status and attendance/comp-off writes remain non-atomic; GAP-0123 remains open.
+- Payroll processRun deletes existing payslips, creates replacements, updates run totals/status and marks encashments paid as separate writes; GAP-0106 remains open. Salary structure ownership remains GAP-0081; self-payslip user/employee company binding GAP-0046; report child payslip scope GAP-0086.
+- Employee JSON import and Attendance bulkMark expose per-row partial-success outcomes. Compliance UAN batch does not expose such a contract and may partially commit before returning 500; this is GAP-0142. Do not classify intentional partial-success APIs as all-or-nothing transaction defects without a stated contract.
+- Static review only; no tests executed; no app source/test/schema/SQL changed; docs only; protected main untouched.
