@@ -726,3 +726,11 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Same lifecycle has separate non-transactional employee/candidate/history/requisition writes and count+1 employee code allocation; included in GAP-0132 acceptance scope.
 - Existing GAP-0121, GAP-0102, GAP-0104, GAP-0024 and GAP-0114 retained; no duplicate IDs created.
 - Static source/schema/test-inventory review only; Recruitment remains Not Assessed pending Prisma/runtime/integration/browser verification.
+
+## Cycle 01 Phase 113 — Performance concurrency audit
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-113.md`.
+- Added GAP-0133 P2 for duplicate appraisal race due to read-then-create and missing unique employee/cycle/type constraint.
+- Added GAP-0134 P2 for goal-weightage check/insert race that can exceed 100%.
+- GAP-0025 remains open pending full module authorization, lifecycle, integration and E2E verification. Existing ownership tests cover selected negative cases only.
+- No tests or runtime operations executed; Performance remains Not Assessed.
