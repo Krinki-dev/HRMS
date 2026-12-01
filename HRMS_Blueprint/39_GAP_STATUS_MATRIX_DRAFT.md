@@ -467,3 +467,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - **GAP-0131 P2 added:** DashboardPage calls missing optional dashboardApi methods for recent activity and birthdays, so both panels silently render empty states; backend activity/birthday payloads are not consumed.
 - **GAP-0108 expanded:** Dashboard activity audit_logs reader also lacks company scope; retained under the existing audit-log reader finding.
 - No Dashboard-specific backend test file was present in the inspected test inventory. Static source review only; no tests/browser/HTTP/DB operations. Dashboard remains Not Assessed.
+
+## Phase 112 — Recruitment candidate conversion contract (2026-12-01)
+
+- **GAP-0132 P1 added:** Candidate Detail exposes conversion, but service writes `candidate_id` into `employees.create()` while current Prisma `employees` model declares no such field/relation. Prisma Client generated from checked-in schema rejects the payload.
+- Additional lifecycle acceptance: candidate stage, stage history and requisition filled_count are separate writes; conversion is not atomic/idempotent; employee code count+1 allocation is concurrency-risky.
+- Related existing findings retained: GAP-0121 (foreign-company job posting reference), GAP-0102/GAP-0104 (organization references), GAP-0024 (interview/offer authorization), GAP-0114 (interview/offer DB contract).
+- Static source/schema/test-inventory review only. No Prisma validation/generation, tests, HTTP/browser/DB/SQL/migration operations. Recruitment remains Not Assessed.
