@@ -2920,3 +2920,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **GAP-0009:** Recruitment controller omits the required `req.db` argument for getInterview, updateInterview, cancelInterview, submitFeedback, acceptOffer and declineOffer, while service signatures expect the DB first. Interview and offer service operations are ID-only without company binding; feedback does not verify company ownership or assigned-interviewer membership, and offer acceptance/decline does not bind the actor to the candidate/company. Feedback route uses auth only. No dedicated Recruitment test file was found in backend/test.
 - **No new GAP ID and no closure.** Static source/test-inventory inspection only; no tests, server boot, HTTP/browser request, database/catalog access, SQL/migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue Phase 105 with the next unverified high-risk P1 source/test area. GAP-0009 and other P0/P1 blockers remain open; full audit and release readiness are In Progress.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 105 checkpoint (2026-12-01)
+
+- Working branch: architecture/postgres-tenant-isolation; protected main untouched.
+- Phase 105 report: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-105.md.
+- GAP-0046: Payroll GET /my-payslips and GET /my-payslips/:month/:year query using JWT employeeId without checking Employee.company_id. Compliance TDS declaration GET/POST use employeeId from req.user and query by employee_id only. Token signing copies user.employee_id/company_id; auth middleware does not verify linked Employee company/status. Existing payroll integration and ownership tests do not cover the self-payslip routes; no TDS declaration-specific test was identified.
+- No new GAP ID and no closure. Static source/test-inventory inspection only; no tests, server boot, HTTP/browser request, database/catalog access, SQL/migration or deployment operations. No application source/test/schema/SQL changes; copyAllowed=false.
+- Next: continue Phase 106 with another high-priority unverified source-to-test area. GAP-0046 and other P0/P1 blockers remain open; full audit and release readiness are In Progress.
