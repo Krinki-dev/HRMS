@@ -5,7 +5,7 @@
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `architecture/postgres-tenant-isolation`  
 **Protected branch:** `main` — do not modify it.  
-**Current handoff date:** 2026-11-25 (Asia/Kolkata)
+**Current handoff date:** 2026-12-01 (Asia/Kolkata)
 
 
 ## LATEST AUTHORITATIVE OVERRIDE — 2026-11-25
@@ -2747,6 +2747,20 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Revalidated:** GAP-0095 P1 (tenant/JWT `super_admin` role still bypasses Central-only platform admin authority); GAP-0124 P1 (platform-admin lookup not bound to signed Central tenant); GAP-0125 P1 (refresh ignores blacklist and does not revoke old token during rotation); GAP-0126 P2 (password-reset token consumption non-atomic).
 - OTP tenant + company + normalized-email namespace remains a positive source control; tests inspected but not executed.
 - No new canonical finding; no finding closed or downgraded. Canonical IDs remain **126 (GAP-0001 through GAP-0126)**.
-- **Audit completeness warning:** matrix has 126 IDs. Phase 90 first counted 111 generic historical rows; subsequent P0 and selected Phase 47–90 normalization replaced 33 rows with specific status/evidence/acceptance gates, leaving **0 generic rows**; all 126 unique IDs have finding-specific matrix dispositions and next actions. This is documentation normalization, not audit closure or implementation verification. It is a draft, not final per-finding sign-off. The expected-reference manifest is a selected reference inventory, not a complete list of every security/product finding.
+- **Audit completeness warning (as of Phase 90):** matrix had 126 IDs. Phase 90 first counted 111 generic historical rows; subsequent P0 and selected Phase 47–90 normalization replaced 33 rows with specific status/evidence/acceptance gates, leaving **78 generic rows**. Phase 91 later normalized those remaining rows; see the newer checkpoint below. This historical Phase 90 count is not the current matrix count.
 - No tests/runtime HTTP/token replay/concurrency, Prisma validation, SQL/DB/catalog query, migration, backup/restore, deployment, payment/provider, credential or destructive operation. No application source/test/schema/SQL changed. `copyAllowed=false`.
-- **Next:** reconcile the 111 generic matrix rows with specific register evidence, prioritize all P0/P1, then produce the final dependency-ordered roadmap and explicit blocked runtime-verification list.
+- **Next at Phase 90:** normalize the remaining 78 generic rows, prioritize P0/P1 and then produce the final dependency-ordered roadmap and explicit blocked runtime-verification list. Phase 91 supersedes this next-action list.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 91 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 91 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-91.md`.
+- **Matrix normalization:** 169 historical/phase rows, 126 unique canonical IDs (GAP-0001 through GAP-0126), no missing IDs, and **0 generic placeholder rows**. Repeated rows are phase evidence addenda, not extra findings.
+- **Important correction:** GAP-0032's progress/save-step/complete endpoints are present in mounted `brand.routes.js`; only `/payroll/salary-components` remains missing. GAP-0059 is residual under GAP-0032. GAP-0043/0044 are narrowed because legacy Settings DB-config GET/PUT/test handlers now return HTTP 410. GAP-0097 is a probable duplicate candidate of GAP-0039 pending formal reconciliation. GAP-0109 is superseded by GAP-0091.
+- **No new finding and no closure** in Phase 91. All statuses remain scoped; fixed-at-source and awaiting-verification are not verified closed. The matrix remains a draft.
+- **Audit still In Progress:** exact-head CI, authenticated browser/API E2E, disposable PostgreSQL clean-install/upgrade catalog checks, deployed app-role verification, owner decisions and independent dependency-roadmap verification remain outstanding.
+- **Safety boundary:** documentation-only updates. No application source/test/schema/SQL changes; no tests, server boot, HTTP/browser requests, database/SQL/migration, backup/restore, deployment, payment/provider, credential or destructive operations. `copyAllowed=false`.
+- **Next:** stop matrix placeholder normalization (complete). Begin independent source-to-test reconciliation of P0 blockers, then P1 identity, tenant isolation, authorization, data integrity and migration safety. Do not close findings without actual test/runtime evidence.
