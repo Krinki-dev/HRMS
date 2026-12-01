@@ -628,3 +628,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - Added **GAP-0142 P2**: Compliance bulk UAN update can partially apply a batch because sequential company-scoped employee updates are not prevalidated or transactional.
 - Revalidated GAP-0086 (payslip-to-employee same-company reader integrity), GAP-0118 (onboarding draft employee reference), GAP-0096 (CSV export permission), GAP-0097 (CSV formula injection) and GAP-0046 (direct employee parent references).
 - Compliance integration tests do not seed a mismatched payroll-run/employee payslip; workbook validator is present but XLSX route wiring was not found. No tests executed; modules remain Not Assessed.
+
+
+## Latest Cycle 01 source audit — Phase 126
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-126.md` — shared bulk-operation contract review plus Attendance, Leave and Payroll.
+- No new GAP ID. Revalidated GAP-0046, GAP-0081, GAP-0086, GAP-0094, GAP-0106, GAP-0112, GAP-0122, GAP-0123, GAP-0138, GAP-0139 and GAP-0142.
+- Employee import and Attendance bulk mark explicitly report per-row partial success; Compliance UAN batch does not and remains GAP-0142. Payroll/Leave/Attendance multi-write risks remain open. No tests executed.
