@@ -449,4 +449,4 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-90.md` — authentication identity/session revalidation, platform-admin role guard, OTP identity positive control and audit matrix completeness.
 - Revalidated GAP-0095, GAP-0124, GAP-0125 and GAP-0126; no new finding or closure.
-- Matrix completeness remains draft: 111 of 126 historical rows still need finding-specific status/evidence/acceptance normalization. `copyAllowed=false`.
+- Matrix completeness remains draft: after P0 and selected Phase 47–90 normalization, 78 of 126 historical rows still need finding-specific status/evidence/acceptance normalization. `copyAllowed=false`.
