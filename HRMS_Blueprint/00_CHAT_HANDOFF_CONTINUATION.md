@@ -3001,3 +3001,11 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0108 expanded: Dashboard `/activity` audit_logs query has no company scope; no duplicate ID created.
 - Dashboard-specific backend test file was not present in the inspected test directory. No tests/browser/HTTP/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `copyAllowed=false`.
 - Dashboard remains Not Assessed pending company-isolation HTTP tests, frontend tests and browser E2E.
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 112 checkpoint (2026-12-01)
+
+- Phase 112 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112.md`; branch `architecture/postgres-tenant-isolation`; `main` untouched.
+- New GAP-0132 P1: Candidate Detail exposes conversion, but `recruitment.service.js::convertToEmployee` writes `candidate_id` to `employees.create()` while checked-in Prisma `employees` model has no such field/relation. Prisma Client generated from schema rejects this argument; runtime reproduction not executed.
+- Conversion lifecycle also has separate employee create, candidate-stage update, stage-history insert and requisition filled_count increment; no encompassing transaction/idempotency. Employee code is count+1 and race-prone against unique `(company_id, employee_code)`. Keep these as acceptance scope under GAP-0132 for now.
+- Existing related findings: GAP-0121 foreign-company candidate job reference; GAP-0102/GAP-0104 requisition organization references; GAP-0024 interview/offer object authorization; GAP-0114 interview/offer controller DB contract. No duplicate IDs created.
+- No tests, Prisma validation/generation, HTTP/browser/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changed; `copyAllowed=false`. Recruitment remains Not Assessed.
