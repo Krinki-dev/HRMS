@@ -3032,3 +3032,12 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - New GAP-0137 P2: Employee document create requires ordinary employees.edit and trusts caller isVerified, allowing self-asserted verification.
 - GAP-0037 public employee photo exposure remains separate. Company ownership guards are present in document service, but do not solve confidentiality/verification authority.
 - Static source/schema/test-inventory only; no tests, HTTP/browser/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `copyAllowed=false`. Employee document security remains Not Assessed.
+
+## LATEST HANDOFF — Cycle 01 Phase 116 (2026-12-01)
+
+- Latest completed audit: Phase 116, Payroll manual adjustment and publication lifecycle.
+- New findings: GAP-0138 P1 (manual LOP adjustment does not recalculate dependent payslip components/run aggregates); GAP-0139 P2 (repeat publish can resend employee payslip emails).
+- Existing Payroll findings remain open: GAP-0106 processing atomicity; GAP-0107 encashment traceability; GAP-0081 salary-structure company ownership; GAP-0086 report/Compliance child reader scoping. No duplicate IDs.
+- Test inventory: one dedicated Payroll integration file found; it covers initial calculation/proration, PF/ESI, multi-company isolation and basic lifecycle, but not manual adjustment/reconciliation, repeated/concurrent publish, delivery idempotency or failure injection. It skips without PAYROLL_TEST_TENANT_DATABASE_URL. No tests executed in this audit.
+- No application code/test/schema/SQL changed; documentation-only commit; main untouched; copyAllowed=false.
+- Next: prioritize unresolved PostgreSQL tenant lifecycle/RLS and backup/restore P0 gates, then finish remaining statutory calculation and module-wide Payroll/Compliance acceptance evidence. Do not claim module completion or release readiness.
