@@ -2980,3 +2980,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0123 P2 remains Open: regularization approval uses Promise.all for attendance + request status; overtime approval updates status then separately increments comp-off balance and does not require `ot_status = pending`. Repeated comp-off approval can increment accrual more than once. Require atomic claim + transaction + exactly-once accrual tests.
 - Existing company/employee ownership predicates and route permission gates were observed; this phase found no new cross-company disclosure path. Static source/test-inventory review only; no tests, HTTP, database/catalog, SQL/migration, business-data mutation or deployment operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - Next: Phase 110 should continue the next highest-priority unresolved source-to-test tranche (remaining operational reference integrity / core HR sensitive readers), then reconcile all release blockers and exact-head CI evidence. Preserve all P0/P1 gates until disposable-environment acceptance.
+
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 110 checkpoint (2026-12-01)
+
+- Working branch: `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- Phase 110 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-110.md`.
+- Deduplication: 127 distinct GAP IDs through GAP-0127 is not a unique root-cause count. Explicit superseded duplicate IDs include GAP-0041 → GAP-0003, GAP-0109 → GAP-0091 and GAP-0117 → GAP-0082. GAP-0053/0054 are consolidated and GAP-0059 is residual under GAP-0032. GAP-0030/GAP-0033 have separate superseded dispositions. Exact canonical root-cause count remains unverified.
+- Revalidation discipline: Phase 108 revalidated auth findings and added GAP-0127; Phase 109 revalidated GAP-0122/0123 and added no ID. Reports payroll child scoping maps to GAP-0086; Expense item/claim binding maps to GAP-0083; receipt upload to GAP-0028; employee linkage to GAP-0046; Settings GET permissions to GAP-0087. Do not create duplicate IDs for these.
+- New GAP-0128 P1: shared email transport and notification test-email route disable SMTP TLS certificate verification. Require standard certificate/hostname validation or explicit trusted-CA support.
+- New GAP-0129 P2: shared SMTP transporter cache key omits password and TLS mode; notification config updates do not invalidate cache. Require versioned cache identity or explicit invalidation.
+- Phase 110 is static source/document review only. No tests, provider sends, HTTP, DB/catalog, SQL/migration, deployment or customer-data operations. No application source/test/schema/SQL changed; `copyAllowed=false`.
+- Module tracker remains 29 rows; no module promoted to complete. Continue with a genuinely unassessed stream/module, not another isolated revalidation. Record source-audited vs automated/integration/E2E verified separately.
