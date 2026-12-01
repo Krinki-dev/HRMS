@@ -1195,3 +1195,28 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated without duplicate IDs: Reports payroll-child reader remains GAP-0086; Expense approval item/claim binding remains GAP-0083; upload controls remain GAP-0028; employee linkage remains GAP-0046; Settings GET permission omissions remain GAP-0087.
 - Added GAP-0128 P1 for disabled SMTP TLS certificate validation and GAP-0129 P2 for stale cached SMTP transport after credential/TLS-setting changes.
 - Phase 108/109 are revalidation passes, not full module coverage. No module status promoted. No tests/runtime/provider/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changed; main untouched; copyAllowed=false.
+
+## GAP-0130 — Dashboard statistics are not scoped to the authenticated company
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed missing company predicates; no two-company HTTP reproduction performed.
+- **Module:** Dashboard / company data isolation.
+- **Evidence:** `backend/modules/dashboard/dashboard.routes.js` blob SHA `051672ef1f1351cf51f0b45887437258b667612a`; `backend/server.js` blob SHA `681496f2a86b4ca6ed7d17eb5c91ecae6a63b06c`; Phase 111 report.
+- **Finding:** The authenticated `/stats` handler reads `req.user.companyId` but does not apply it to active employee count, present-today attendance, approved leave, open requisitions, pending leave, or upcoming-birthday employee queries. In a tenant DB shared by multiple operational companies, returned totals and birthday names can include another company's data. Authentication is present; company ownership predicates are missing. Explicit Dashboard module/permission policy is also absent from the reviewed router and requires owner/product-policy confirmation.
+- **Required fix:** Scope every company-owned query to authenticated operational companyId; for models without direct company_id, use validated company-owned relations. Fail closed without company identity. Enforce the intended module/role permission policy.
+- **Acceptance:** Disposable PostgreSQL + authenticated HTTP tests with two companies in one tenant DB prove each company sees only its own counts and birthday identities, including inactive/deleted/null-DOB and date-boundary cases.
+
+## GAP-0131 — Dashboard panels call API methods that do not exist
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed frontend/API contract mismatch; no browser test performed.
+- **Module:** Dashboard / frontend integration.
+- **Evidence:** `frontend/src/services/dashboardApi.js` blob SHA `60176ad72d936afe2202a012165e895beea2fc18`; `frontend/src/pages/dashboard/DashboardPage.jsx` blob SHA `acc5354c8b74cbd6b8c1eaa30e6db649dc58d882`; `backend/modules/dashboard/dashboard.routes.js` blob SHA `051672ef1f1351cf51f0b45887437258b667612a`; Phase 111 report.
+- **Finding:** dashboardApi exports `getStats` and `getActivity`, but DashboardPage calls optional `getRecentActivities` and `getUpcomingBirthdays`, which do not exist. Optional chaining silently resolves each query to an empty array. The backend returns activity from `/activity` and birthdays inside `/stats`, but the UI does not consume either payload for those panels.
+- **Required fix:** Align API method names and response envelopes; consume the existing activity endpoint and stats birthday list or provide explicit wrappers.
+- **Acceptance:** Frontend tests and browser E2E prove populated, empty, loading and error states for both panels.
+
+## GAP-0108 — Phase 111 scope expansion
+
+- Dashboard `GET /api/v1/dashboard/activity` fetches latest audit_logs without company_id or company-owned actor scoping. Treat this as an additional reader path under GAP-0108; do not create a duplicate ID.
+- Evidence: `backend/modules/dashboard/dashboard.routes.js` blob SHA `051672ef1f1351cf51f0b45887437258b667612a`; Phase 111 report.
