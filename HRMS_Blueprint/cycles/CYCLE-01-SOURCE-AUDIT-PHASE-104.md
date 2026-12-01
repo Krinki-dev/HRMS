@@ -9,7 +9,7 @@
 
 Phase 104 re-fetched the Recruitment routes, controller and service and compared their call signatures and tenant/object boundaries. GAP-0009 is strengthened with a concrete route/controller/service authorization and API-contract defect.
 
-Four interview controller actions call service methods without the required database argument: getInterview, updateInterview, cancelInterview and submitFeedback. The service signatures all expect the database client as the first argument. The resulting arguments are shifted or missing, so these calls cannot correctly reach the intended Prisma model operations. This is a source-level contract defect; no HTTP request was made to observe runtime behavior.
+Six Recruitment controller actions call service methods without the required database argument: getInterview, updateInterview, cancelInterview, submitFeedback, acceptOffer and declineOffer. The service signatures all expect the database client as the first argument. The resulting arguments are shifted or missing, so these calls cannot correctly reach the intended Prisma model operations. This is a source-level contract defect; no HTTP request was made to observe runtime behavior.
 
 Separately, even after correcting the missing database argument, the corresponding service methods do not consistently bind interview records to the authenticated company. getInterview, updateInterview and cancelInterview query/update by interview ID alone. submitFeedback checks only the interview ID and interviewer user ID for an existing feedback row; it does not verify that the interview belongs to the current company or that the current user is listed in interviewer_ids. The feedback route has authentication but no explicit recruitment permission guard. These are unresolved object-authorization requirements, not proof that a cross-company exploit was executed.
 
@@ -47,10 +47,10 @@ Do not treat the source-level argument mismatch as proof of data disclosure; it 
 
 - Static inventory of backend/test showed no dedicated Recruitment test file.
 - Tests were not run. No HTTP/browser request, server boot, database query or exploit simulation was performed.
-- The route/service call mismatch is established by direct source signature comparison only; runtime outcome remains unobserved.
+- The route/service call mismatches are established by direct source signature comparison only; runtime outcomes remain unobserved.
 
 ## 5. Safety and change boundary
 
 Only this audit report and the existing audit matrix/index/handoff documents were updated. No application source, test, Prisma schema, SQL or migration file was changed. No database/catalog access, SQL execution, migration, deployment, provider call, payment, credential access, upload, backup/restore or destructive operation occurred. main remains untouched; copyAllowed=false.
 
-**Phase 104 conclusion:** Recruitment interview endpoints have a confirmed source-level controller/service contract mismatch and unresolved tenant/object-level authorization. GAP-0009 remains Open; the overall audit and release readiness remain In Progress.
+**Phase 104 conclusion:** Recruitment interview and offer endpoints have confirmed source-level controller/service contract mismatches and unresolved tenant/object-level authorization. GAP-0009 remains Open; the overall audit and release readiness remain In Progress.
