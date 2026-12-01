@@ -1330,3 +1330,10 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - No new gap ID. The six models absent from the legacy initial migration were traced: employee_addresses, employee_education, employee_family, employee_prev_employment and employee_onboarding_draft have active service/controller/route usage; operational backup_config exists in Prisma but inspected backup executor reads Central backup_config via centralPrisma, so operational model active use remains uncertain/dormant pending complete reference classification.
 - GAP-0003 P0 remains open; GAP-0082 P1 nested Employee ownership and GAP-0118 P2 onboarding draft employee/company reference remain open. No duplicate IDs.
 - No dedicated nested Employee route/service ownership test file was found in backend/test directory listing. No tests executed; static source/schema/test-inventory only; no DB/SQL/migration/deployment/backup/restore operations; no app source/test/schema/SQL changes.
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 122 checkpoint (2026-12-01)
+
+- Phase 122 report: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-122.md; branch architecture/postgres-tenant-isolation; protected main untouched.
+- GAP-0141 P1: Employee education, family/nominee and previous-employment bulkReplace methods soft-delete all active rows first, then insert replacements sequentially without an encompassing transaction. A later insert failure leaves old rows hidden and only a partial replacement set visible. Require full payload validation and transactional delete+insert with failure-injection rollback tests.
+- GAP-0082 remains separately open for parent employee company ownership; GAP-0046/GAP-0102 and GAP-0118 remain open. No duplicate ID.
+- employee-workbook-schema.test.js validates workbook schema/references, not API bulk replacement transaction rollback; no dedicated Employee extended-service bulk test found. No tests executed.
+- Static source/controller/route/test inventory only; no app source/test/schema/SQL changes; copyAllowed=false; main untouched.
