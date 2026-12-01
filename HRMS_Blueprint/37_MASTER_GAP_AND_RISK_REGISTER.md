@@ -1344,3 +1344,13 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **No new GAP ID.** Matrix review across Leave, Attendance and Payroll reconfirmed application-level company checks in selected paths while database foreign keys remain ID-only for multiple employee/leave-type/salary-structure relations. This is already captured by GAP-0046; do not create one duplicate finding per model.
 - Revalidated GAP-0081 salary-structure ownership, GAP-0086 Payroll report child readers, GAP-0094 employee-shift reader company predicate, GAP-0106 Payroll processing atomicity, GAP-0122 Leave application/balance/attendance atomicity, GAP-0123 Attendance regularization/overtime atomicity and GAP-0002 exhaustive two-company isolation proof.
 - Positive controls and test-inventory limits are recorded in the Phase 123 report. No tests executed; no app source/test/schema/SQL changed; protected main untouched.
+
+
+## Cycle 01 Phase 124 — Workforce reference matrix (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-124.md`.
+- **No new GAP ID.** Revalidated GAP-0046, GAP-0027, GAP-0083, GAP-0084, GAP-0105, GAP-0133, GAP-0134 and GAP-0135. Existing IDs remain the canonical remediation records; do not split same-company FK weaknesses into per-model duplicates.
+- Performance dashboard aggregates appraisals/goals through a company-owned active cycle but child predicates are cycle-ID-only; malformed persisted cross-company employee references could contaminate aggregates. This is recorded under GAP-0046, not a new finding.
+- Expense approval still updates caller-supplied expense item IDs without claim_id binding and without one encompassing transaction (GAP-0083). Asset return allocation employee ownership remains GAP-0027; branch validation GAP-0084; Training trainer/department validation GAP-0105.
+- Employee exit/FnF helper was found but no active standard route/controller exposure established; no active endpoint finding assigned. GAP-0026 remains Fixed — Awaiting CI/E2E verification.
+- Static review only; no tests executed; no app source/test/schema/SQL changed; protected main untouched.
