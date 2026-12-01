@@ -1525,3 +1525,44 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Generic `auditMiddleware` stores whole req.body but repository call-site search found only its own definition/export; treat it as dormant, not an active raw-request audit sink. Active employee audit writer uses selective fields; unmask log records field names, not plaintext values. GAP-0112 Attendance metadata mismatch is carried forward from prior evidence.
 - No tests executed; no log files, email/SMS/provider/SMTP connection, database/audit data, deployment filesystem or customer data accessed. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
 
+
+
+## GAP-0148 — KYC upload persists files before HR authorization and leaks temp files on early returns
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed middleware-order and cleanup defect; no upload executed.
+- **Module:** Automation / Aadhaar KYC XML upload.
+- **Evidence:** `backend/modules/automation/kyc/kyc.routes.js` SHA `9597a8b15c50ad807fbb6534b036690f4d7f3202`; `backend/server.js` SHA `681496f2a86b4ca6ed7d17eb5c91ecae6a63b06c`; Phase 135 report.
+- **Finding:** `POST /upload-xml` executes Multer diskStorage before checking the HR role. An authenticated non-HR user can cause a file write and then receive 403; this branch does not unlink the file. Unsupported extension, ZIP with no XML and ZIP decrypt-failure early returns also bypass unlink. Success and thrown-error paths attempt cleanup. The temp path is repository-root `uploads/kyc_temp`, not the standard `backend/uploads` static directory; public exposure was not established.
+- **Required fix:** Check HR role before Multer; allow only XML/ZIP; wrap all processing in try/finally and unlink every uploaded temp file; add bounded orphan TTL cleanup and monitoring.
+- **Acceptance:** non-HR requests create no file; HR success/failure/invalid extension/invalid ZIP/no XML/wrong share code all leave no temp artifact; repeated invalid uploads do not grow disk usage.
+
+## GAP-0149 — KYC ZIP processing lacks decompressed-size and archive complexity limits
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed parser resource-boundary gap; no archive constructed or processed.
+- **Module:** Automation / Aadhaar KYC ZIP parser.
+- **Evidence:** `backend/modules/automation/kyc/kyc.routes.js` SHA `9597a8b15c50ad807fbb6534b036690f4d7f3202`; Phase 135 report.
+- **Finding:** Multer caps compressed upload at 20 MB, but AdmZip reads a selected entry fully into memory and no expanded XML size, aggregate expanded size, entry-count, compression-ratio or processing-time cap is enforced in the inspected handler. A compressed archive may expand to a much larger Buffer/string and exhaust process memory/CPU.
+- **Required fix:** Enforce compressed and expanded limits before full read; reject excessive entry counts and compression ratios; select only the expected XML entry; parse in a bounded worker with timeout and memory budget.
+- **Acceptance:** reject oversized expanded entries, high-ratio archives, excessive entry counts and malformed/encrypted archives within bounded memory/time; valid Aadhaar XML/ZIP remains supported.
+
+## GAP-0150 — GST automation endpoints are unauthenticated and retain unbounded scrape tasks
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed route/mount/task-lifecycle issue; no endpoint invoked.
+- **Module:** Automation / GST lookup.
+- **Evidence:** `backend/server.js` SHA `681496f2a86b4ca6ed7d17eb5c91ecae6a63b06c`; `backend/modules/automation/gst/gst.routes.js` SHA `859f6449fe0959ed7c602ad977bef183efacc2ff`; `backend/modules/automation/gst/gst.service.js` SHA `ca8a215580a64cb28c4d81c48858a031c0db4538`; Phase 135 report.
+- **Finding:** Server mounts GST router directly at `/api/v1/gst`; the router imports auth but never applies it or route-level auth/permission checks. Cached lookup, Playwright scrape trigger, assisted CAPTCHA sessions and task status are public and lack rate limits. Each trigger adds a UUID task to a process-local Map; completed/failed tasks have no expiry/eviction. Status returns logs/result to anyone with the task UUID. GST registry data is public business information; no confidential employee-data disclosure is claimed. Trigger/submit pass caller-supplied `req.body.tenantId` into optional GST audit metadata, so if audit logging is enabled tenant attribution can be spoofed.
+- **Required fix:** Decide which cached lookup is intentionally public; authenticate/authorize scrape and assisted flows or apply strict public rate/cost controls. Derive audit tenant/user identity only from verified claims; rate-limit by IP/tenant/GSTIN; cap concurrent browser tasks; add TTL/eviction and owner binding for status/result retrieval.
+- **Acceptance:** unauthenticated scrape/session calls denied or rate-limited under an explicit public contract; caller cannot set audit tenant attribution; task concurrency and Map size stay bounded; expired/foreign task IDs return 404/403; multi-instance behavior tested.
+
+## Cycle 01 — Phase 135: KYC uploads, GST public endpoints and inbound trust boundaries (2026-12-01)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-135.md`.
+- **GAP-0148 P1 added:** KYC upload writes to disk before HR authorization; non-HR and several early-return paths leave temp files behind.
+- **GAP-0149 P1 added:** KYC ZIP entry is read fully into memory without expanded-size/entry-count/compression-ratio bounds.
+- **GAP-0150 P1 added:** GST router is mounted without auth/rate limits; Playwright tasks are stored in an unbounded Map; status lacks owner binding; optional audit tenant attribution is caller-supplied.
+- Positive control: Razorpay webhook verifies HMAC over raw request bytes and uses a durable event inbox with payload digest/event ID conflict handling. Revalidated GAP-0099 as related but distinct public branch-link abuse.
+- No tests executed; no file upload/ZIP parse/GST lookup/browser automation/webhook/provider/DB/audit-data operation. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
+
