@@ -770,3 +770,8 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-119.md; no new gap ID.
 - GAP-0003 remains P0 Open: no canonical PostgreSQL operational migration baseline. Central component/consolidated sequencing and deployment runner concerns remain under GAP-0047/GAP-0048/GAP-0078/GAP-0120 as documented.
 - Migration inventory is source-only; no schema migration, db push or production/database operation was performed.
+## Phase 120 Operational schema/migration evidence note — 2026-12-01
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-120.md; no new gap ID.
+- GAP-0003 P0 strengthened: 82 current operational Prisma models vs 76 tables in the only checked-in initial migration; six models absent from that SQL, in addition to MSSQL provider/dialect mismatch.
+- Name-level source comparison only; no live DB catalog, migration, db push or Prisma execution. No migration baseline or module sign-off is authorized by this audit.
