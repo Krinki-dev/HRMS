@@ -620,3 +620,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-124.md` — workforce company-reference matrix across Employee exit/FnF, Training, Performance, Assets and Expenses.
 - No new GAP ID. Revalidated GAP-0046, GAP-0027, GAP-0083, GAP-0084, GAP-0105, GAP-0133, GAP-0134 and GAP-0135. Training GAP-0026 remains Fixed — Awaiting CI/E2E verification.
 - Employee exit/FnF service route exposure was not established in the inspected standard route tree; no active endpoint defect assigned from dormant code. No tests executed; modules remain Not Assessed.
+
+
+## Latest Cycle 01 source audit — Phase 125
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-125.md` — Compliance, onboarding draft and employee import/export review.
+- Added **GAP-0142 P2**: Compliance bulk UAN update can partially apply a batch because sequential company-scoped employee updates are not prevalidated or transactional.
+- Revalidated GAP-0086 (payslip-to-employee same-company reader integrity), GAP-0118 (onboarding draft employee reference), GAP-0096 (CSV export permission), GAP-0097 (CSV formula injection) and GAP-0046 (direct employee parent references).
+- Compliance integration tests do not seed a mismatched payroll-run/employee payslip; workbook validator is present but XLSX route wiring was not found. No tests executed; modules remain Not Assessed.
