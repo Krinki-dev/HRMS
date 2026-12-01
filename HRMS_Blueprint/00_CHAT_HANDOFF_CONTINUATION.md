@@ -2886,3 +2886,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Owner-policy reconciliation:** GAP-0079 still implements employee-count overage despite owner-approved fixed plans/no employee caps or overage. GAP-0080 Trial entitlements still use selected plan modules/add-ons and employee caps rather than all standard features/no employee cap. GAP-0101 initial paid activation uses Date.setMonth; the clamped helper is currently used for renewals only.
 - **No new finding and no closure.** Static source/test inspection only; no tests, payment, HTTP, database, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue the remaining P1/P2 source-to-test audit and then produce a prioritized implementation roadmap that follows the owner's frozen product decisions. P0 blockers remain release-blocking.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 102 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 102 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-102.md`.
+- **Frontend contract:** GAP-0015 five legacy HR pages call /hr/* endpoints that are not mounted by server.js. GAP-0016 tenant HR navigation points to /leave but tenant route tree declares /leaves. GAP-0017 ESS child paths /leave-apply and /payslips are absolute under /ess. Frontend package scripts and CI have build only, no route tests/browser E2E.
+- **No new finding and no closure.** Static inspection only; no build, browser, HTTP, DB, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue P1 source-to-test reconciliation for core workflow and release readiness. After remaining high-risk findings are reconciled, consolidate the dependency-ordered implementation roadmap and exact verification gates.
