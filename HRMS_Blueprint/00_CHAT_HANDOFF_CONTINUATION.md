@@ -2792,3 +2792,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Matrix:** 175 table rows at Phase 92 (169 historical/phase rows plus 6 P0 crosswalk rows), 126 unique IDs, no missing IDs, zero generic placeholders.
 - **Safety:** documentation-only updates. No application source/test/schema/SQL changes; no tests, server boot, HTTP/browser request, database/catalog/SQL/migration, backup/restore, deployment, payment/provider, credential or destructive operation. `copyAllowed=false`.
 - **Next:** continue independent source-to-test reconciliation for P1 tenant isolation, RBAC, operational data integrity and async worker paths. Prioritize the highest-impact company-scope gaps and avoid repeating already completed Phase 90–93 reviews.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 94 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 94 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-94.md`.
+- **P1 workflow review:** GAP-0025, GAP-0027, GAP-0081, GAP-0083, GAP-0088, GAP-0089, GAP-0104, GAP-0106 and GAP-0121 revalidated; GAP-0122 Leave atomicity also reconciled. GAP-0025's parent checks are present at source and await focused regression tests. Expense item approval is not claim-bound; salary structure, asset allocation employee, Recruitment references and automation task authorization/cancellation need hardening; Payroll and Leave multi-write workflows need transactions and conditional state transitions.
+- **No new finding and no closure.** Tests were inspected, not run. No application source/test/schema/SQL changes; no database/migration/deployment/provider/backup/restore operation. `copyAllowed=false`.
+- **Next:** continue P1 cross-module source-to-test reconciliation, prioritizing authorization and foreign-parent references, then inspect test/CI evidence. Do not modify application code or claim runtime verification.
