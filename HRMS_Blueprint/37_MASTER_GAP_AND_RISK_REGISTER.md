@@ -1354,3 +1354,15 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Expense approval still updates caller-supplied expense item IDs without claim_id binding and without one encompassing transaction (GAP-0083). Asset return allocation employee ownership remains GAP-0027; branch validation GAP-0084; Training trainer/department validation GAP-0105.
 - Employee exit/FnF helper was found but no active standard route/controller exposure established; no active endpoint finding assigned. GAP-0026 remains Fixed — Awaiting CI/E2E verification.
 - Static review only; no tests executed; no app source/test/schema/SQL changed; protected main untouched.
+
+
+## Cycle 01 Phase 125 — Compliance, onboarding and import/export (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-125.md`.
+- **GAP-0142 (P2, Compliance): Open.** Mounted PUT /pf/uan validates only that the updates array is non-empty, then sequentially updates each employee by id + company_id without prevalidating all targets or wrapping the batch in a transaction. A later missing/foreign employee or database failure can leave earlier UAN changes committed while the endpoint returns a generic 500. Validate all IDs and UAN payloads before writing, then transact the batch (or document and return explicit per-row partial-success outcomes); add failure-injection rollback and foreign/missing-ID tests.
+- **GAP-0086 P2 revalidated:** Compliance and Reports resolve a company-owned payroll run, then fetch payslips by payroll_run_id alone and include employee data without an employee.company_id predicate. Existing Compliance integration test covers company-scoped run selection but not a deliberately mismatched payslip employee/run company.
+- **GAP-0118 P2 revalidated:** onboarding draft saveStep checks draft ID + company but accepts optional employeeId without validating employee company and active/deleted state.
+- **GAP-0096 P1 / GAP-0097 P2 revalidated:** employee CSV export still uses view permission rather than export permission; CSV formula prefixes remain unneutralized.
+- **GAP-0046 P1 revalidated:** direct employee create parent organization IDs remain without same-company validation. Standard JSON bulk import resolves organization names from company-filtered lookup maps and returns explicit row-level partial-success results; do not confuse that contract with Compliance's all-or-error batch response.
+- Employee workbook schema/validator has relational Employee Code checks and static tests, but no mounted standard XLSX import/export route was found. Treat as Not Wired / Not Verified, not a confirmed active import endpoint.
+- No tests executed; no app source/test/schema/SQL changed; docs only; protected main untouched.
