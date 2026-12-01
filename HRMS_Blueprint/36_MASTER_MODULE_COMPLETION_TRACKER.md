@@ -741,3 +741,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Added GAP-0135 P2 for concurrent allocation/delete check-write race and missing one-active-allocation invariant.
 - Existing GAP-0027 and GAP-0084 retained; selected ownership tests do not prove concurrency or complete lifecycle integrity.
 - No tests/runtime operations executed; Assets remains Not Assessed.
+
+## Cycle 01 Phase 115 — Employee document confidentiality
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-115.md`.
+- Added GAP-0136 P1 for raw employee document numbers/private file URLs returned under ordinary employees.view without view_sensitive gate or field redaction.
+- Added GAP-0137 P2 because document create trusts caller-supplied isVerified under ordinary employees.edit.
+- GAP-0037 public photo exposure remains separate. No tests/runtime operations; Employee module remains Not Assessed.
