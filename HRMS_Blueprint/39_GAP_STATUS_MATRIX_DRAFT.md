@@ -284,3 +284,17 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 | GAP-0124 | P1 | New — Open | Platform-admin lookup uses tenant-local user_id alone despite Central index not globally unique; bind to signed Central tenant/global principal. |
 | GAP-0125 | P1 | New — Open | Refresh does not check token_blacklist or revoke old token on rotation; enforce atomic rotation/replay detection/logout revocation. |
 | GAP-0126 | P2 | New — Open | Password-reset token read/password update/used flag are non-atomic; conditional one-time consume + transaction. |
+
+
+## Phase 90 — Authentication revalidation and matrix completeness checkpoint
+
+| Canonical gap | Priority | Phase 90 disposition | Acceptance gate |
+|---|---:|---|---|
+| GAP-0095 | P1 | Open — platform route guard still accepts JWT/tenant role `super_admin` as alternative to Central platform-admin flag | Central flag only; test role creation, rename, self-assignment, re-login and all platform-only router guards. |
+| GAP-0124 | P1 | Open — current source re-fetched; tenant-local user_id lookup remains unbound to signed Central tenant | Duplicate UUID A/B negative tests across login, OTP, refresh and middleware; disposable Central catalog proof. |
+| GAP-0125 | P1 | Open — current source re-fetched; refresh ignores blacklist and does not consume old token on rotation | Logout/replay, rotate/replay, concurrent refresh one-winner and revocation-store failure tests. |
+| GAP-0126 | P2 | Open — current source re-fetched; reset token consumption and password update remain separate writes | Concurrent same-token requests exactly one success; transaction rollback and cross-tenant/expiry tests. |
+
+**Matrix quality gate:** The draft contains 126 unique IDs through GAP-0126, but 111 historical rows still use generic verification wording. This is not a finding count or a defect count. Each such row must be replaced with its specific source, status, evidence date, test/verification state, acceptance criteria and dependency before the matrix can be signed off. The expected-reference manifest is a selected reference inventory and is not required to contain every security/product/operational finding.
+
+**Phase 90 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-90.md`. Static inspection only; no tests or runtime/database operations executed. No new gap ID; no closure; `copyAllowed=false`.
