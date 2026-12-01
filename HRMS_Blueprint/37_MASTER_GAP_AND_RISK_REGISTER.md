@@ -1467,3 +1467,34 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Positive control: platform invoice PDF route is platform-admin guarded and fetches invoice by invoiceId + tenantId under tenant RLS. Tenant invoice list derives tenant from authenticated token. Compliance filing file_url is returned as metadata; no upload/download handler was found in inspected Compliance routes/service.
 - No tests executed; no HTTP/PDF/employee-data/DB/SQL/object-store/provider/deployment/customer-data operation. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
 
+
+
+## GAP-0145 — Payroll publication email omits the payslip PDF attachment
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed caller/template contract mismatch; no email sent.
+- **Module:** Payroll / payslip publication email.
+- **Evidence:** `backend/modules/payroll/payroll.service.js` SHA `33328b0977fd4959cbacc0435dc1ff9499f49600`; `backend/shared/utils/emailService.js` SHA `e62ebc76d0c5a0669ede23f1afe93e22faccc2eb`; Phase 133 report.
+- **Finding:** `emailService.sendPayslip` builds an attachment only when `pdfBuffer` is provided and the email body states that the payslip is attached. `payrollService.publishRun` calls it with email, name, month, year and netSalary but never supplies pdfBuffer; no PDF generation/buffer path appears in the inspected publishRun implementation. The active publication email therefore has no payslip attachment.
+- **Required fix:** Either generate/obtain the correct employee-specific PDF and pass its buffer, or change the email copy to accurately direct the employee to the portal without claiming an attachment. Keep PDF generation bound to the same company, employee and payslip.
+- **Acceptance:** Unit/integration test asserts correct employee-specific PDF attachment bytes, filename and content type; or, if no attachment is intended, asserts the email copy does not claim one. Include two-employee/two-company recipient isolation and publication retry behavior under GAP-0086/GAP-0139.
+
+## GAP-0146 — User-controlled values are interpolated into outbound HTML email without escaping
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed HTML template sink; no email sent or delivered exploit established.
+- **Module:** Shared email service / notification event templates.
+- **Evidence:** `backend/shared/utils/emailService.js` SHA `e62ebc76d0c5a0669ede23f1afe93e22faccc2eb`; `backend/modules/notifications/event-notifier.service.js` SHA `2384abc8eee86c055f8ea07fe1403d9ec4857827`; Phase 133 report.
+- **Finding:** Shared HTML email templates interpolate dynamic values such as employee names, email addresses, leave/expense rejection reasons and other profile text directly into HTML strings. No common contextual HTML-escaping helper is applied to these text/attribute values. If markup is stored in one of these fields, it is emitted as markup in outbound email.
+- **Required fix:** Apply a shared HTML text/attribute escaping helper to all untrusted values; validate URL schemes and attributes separately; preserve trusted structural HTML only. Review every email template and event-notifier emailHtml call site.
+- **Acceptance:** Tests with angle brackets, quotes, ampersands and event-handler/URL payloads prove values render as inert text; trusted links retain only allowlisted schemes; verify no raw user input reaches HTML attributes or markup. No test email should be sent to real recipients.
+
+## Cycle 01 — Phase 133: Employee exports, dashboard payloads and payroll/email delivery (2026-12-01)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-133.md`.
+- **GAP-0145 P2 added:** Payroll publishRun calls sendPayslip without pdfBuffer, while the template says the PDF is attached; attachment list is empty. Fix generation/buffer delivery or correct the email copy.
+- **GAP-0146 P2 added:** user-controlled employee names/reasons and other values are interpolated into outbound HTML email templates without contextual escaping. Add a shared escaping helper and template regression tests.
+- **GAP-0086 P2 expanded:** payroll publication fetches payslips by payroll_run_id only and uses included employee email as recipient without an employee.company_id predicate; same child-row company-integrity root as Reports/Compliance readers.
+- Revalidated GAP-0139 (repeat publish emails), GAP-0096 (employee CSV export uses employees.view), GAP-0039/GAP-0097 (CSV formula injection), GAP-0108 (audit activity scope), GAP-0130 (Dashboard company predicates), and GAP-0144 (Form16 sensitive export policy).
+- No Form16 PDF/email delivery path found in inspected Compliance module. No tests executed; no CSV/email/SMS/WebSocket/PDF/Form16/database/SQL/deployment/customer-data operation; no app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
+
