@@ -338,3 +338,9 @@ Re-fetched current source and compared it with the complete `backend/test` inven
 - KYC worker datasource/task context, Recruitment controller/service DB arguments, migration trigger SQL syntax and tenant Prisma cache lifecycle lack dedicated tests.
 
 **Phase 93 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-93.md`. These findings remain Open/In Progress. No new ID, no closure, no tests or runtime/database operations.
+
+## Phase 94 — P1 workflow ownership and atomicity revalidation (2026-12-01)
+
+Current source/test review refined GAP-0025, GAP-0027, GAP-0081, GAP-0083, GAP-0088, GAP-0089, GAP-0104, GAP-0106 and GAP-0121; GAP-0122's Leave lifecycle atomicity is also explicitly reconciled. Key observations: Performance's three previously identified parent checks now exist (GAP-0025 fixed at source, awaiting focused tests); Payroll salary assignment does not validate salary-structure company; Expense approval updates caller-supplied item IDs without binding them to the claim; root and management automation cancellation updates by task ID alone; automation task detail can expose result data/captcha without actor/role authorization; Recruitment reference IDs are not validated on requisition/candidate create; Payroll and Leave multi-write lifecycles lack transaction/conditional state protection; Asset return does not independently validate the active allocation employee.
+
+**Phase 94 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-94.md`. No new finding or closure. No test execution or runtime/database operations; documentation-only.
