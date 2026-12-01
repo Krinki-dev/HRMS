@@ -541,3 +541,15 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | Refresh token validation/rotation | Refresh verifies JWT and issues replacement; does not check blacklist or revoke/consume presented token | GAP-0125 P1. Atomic one-time rotation, replay detection, logout enforcement and fail-closed storage behavior. |
 | Password reset token | Reads used=false/unexpired, updates password, then marks used in separate write | GAP-0126 P2. Conditional one-time consume + password update in one transaction; concurrent replay tests. |
 | OTP identity | OTP identifier includes Central tenant + operational company + normalized email + purpose | Positive tenant-scoping control; retain tests. |
+
+
+## Phase 90 — Authentication and platform identity references
+
+| Reference / path | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Central platform-admin identity | `auth.service.js::isPlatformAdmin` and `auth.js` middleware query Central `central_user_index` by tenant-local `user_id` only; `central.prisma` does not make `user_id` globally unique | GAP-0124 P1. Bind to signed Central tenant + tenant-local user ID or global principal; duplicate UUID A/B tests across login, OTP, refresh and middleware. |
+| Platform admin route guard | `platform/admin.routes.js::superAdmin` accepts `req.user.role === 'super_admin'` as an alternative to Central platform-admin flag | GAP-0095 P1. Central flag sole authority; reserve role name and test tenant role create/rename/self-assign/re-login across platform-only routers. |
+| Refresh token revocation | Logout writes `token_blacklist`; refresh does not consult it or consume old token during rotation | GAP-0125 P1. Atomic rotation/replay detection, logout enforcement and fail-closed revocation storage. |
+| Password reset consumption | Reset handler reads unused token, updates password, then marks used in separate operations | GAP-0126 P2. Conditional one-time consume + password update transaction; concurrent replay and rollback tests. |
+| OTP identity | Shared operational OTP identifier includes Central tenant + operational company + normalized email; send/verify use same helper | Positive control. Keep source/helper tests; execute exact-head tests and PostgreSQL/HTTP concurrency/E2E before sign-off. |
+| Unused platform-admin email helper | `isPlatformAdminByEmail` queries email alone; current repository search found no caller | Unused unsafe helper; remove or require explicit Central tenant if ever activated. Not a separate reachable finding in this phase. |
