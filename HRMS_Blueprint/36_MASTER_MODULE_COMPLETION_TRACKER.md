@@ -760,3 +760,8 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-117.md; GAP-0140 records provider retention pagination gaps.
 - GAP-0006 remains P0 Open: no independently verified restore drill, incomplete shared/Central/MinIO coverage and permanent deletion intentionally blocked.
 - GAP-0035, GAP-0050/GAP-0052, GAP-0074/GAP-0075 and GAP-0076/GAP-0077 remain open. This focused source review is not a backup capability sign-off.
+## Phase 118 PostgreSQL tenancy evidence note — 2026-12-01
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-118.md. No new gap ID; revalidated GAP-0002, GAP-0003, GAP-0004, GAP-0047, GAP-0048, GAP-0120 and GAP-0124.
+- Operational RLS remains intentionally out of scope under frozen architecture; company_id query/relationship isolation and tenant DB/schema routing are the controls to prove.
+- Central RLS source parity is not production verification. Deployed role ownership/BYPASSRLS, live policy catalog, fresh-vs-upgrade KYC policy semantics and actual PostgreSQL migration history remain open gates.
