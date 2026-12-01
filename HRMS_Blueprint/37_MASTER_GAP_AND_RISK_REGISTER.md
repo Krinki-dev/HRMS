@@ -1302,3 +1302,11 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Backup target unit test exists but does not cover provider pagination, dump/upload, restore, Central/MinIO completeness, scheduler runtime or deletion approval. No tests executed.
 - Static source/schema/test-inventory review only; no backup/restore/provider/DB/SQL/migration/deployment/credential/destructive operations. No application source/test/schema/SQL changes; copyAllowed=false.
 - Backup/restore remains P0 release-blocking. Never remove deletion guard without independently verified restore and ownership/approval evidence.
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 118 checkpoint (2026-12-01)
+
+- Phase 118 report: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-118.md; branch architecture/postgres-tenant-isolation; protected main untouched.
+- No new gap ID. Revalidated P0 GAP-0002 (operational companyId isolation proof), GAP-0003 (MSSQL historical lock/SQL; no canonical PostgreSQL operational baseline), GAP-0004 (storage classification/promotion/recovery incomplete), GAP-0047/GAP-0048 (Central RLS/deployed role/bootstrap verification), GAP-0120 (stale Central KYC permissive tenant policy can survive upgrade but not fresh bootstrap), and GAP-0124 (Central platform-admin lookup by user_id alone remains tenant-ambiguous).
+- GAP-0030 remains superseded/not a defect under frozen architecture: operational HR data uses tenant DB/schema routing plus company_id predicates, not operational RLS.
+- Positive controls: Central vs operational IDs are distinct; tenant resolver fails closed on unclassified/non-ready storage; RLS context is set and queried in one transaction. These controls do not replace exhaustive company ownership tests or live role/catalog verification.
+- CI provisions disposable Postgres and runs static Central policy parity plus selected integration tests, but tenant migration workflow runs inventory-only test; db push is not a canonical migration chain. No live production DB/catalog/role inspection or test execution.
+- Static source/schema/migration/CI review only; no app source/test/schema/SQL changes; copyAllowed=false. All P0 release gates remain open.
