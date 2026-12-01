@@ -445,11 +445,15 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 96 (2026-12-01)
+## Latest audit report — Phase 97 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-96.md` — Razorpay payment webhook idempotency, OneDrive app-only Graph API path and backup scheduler activation/schedule contract.
-- GAP-0008 is Partially addressed: durable Razorpay event inbox, unique event ID/payload hash and conditional transactional settlement exist; dedicated duplicate/concurrency/out-of-order tests remain absent. GAP-0074 OneDrive /me path, GAP-0076 scheduler not started and GAP-0077 schedule field/cadence remain Open.
-- No new finding or closure. Matrix normalization remains complete: 126 unique IDs, 0 generic placeholders. Full source audit, exact-head CI, runtime/API/browser tests and release readiness remain In Progress. `copyAllowed=false`.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-97.md` — Expenses upload, employee photo privacy, ClamAV integration and MinIO credentials.
+- ClamAV helper exists but is not called by reviewed upload routes; Expenses upload has unbounded memoryStorage and no explicit permission guard; employee photos are served from public /uploads; MinIO falls back to minioadmin credentials. GAP-0011, GAP-0028, GAP-0037 and GAP-0063 remain open/partially addressed.
+- No new finding or closure. Matrix remains 126 unique IDs and 0 generic placeholders. Full audit/release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 96 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-96.md` — Razorpay event inbox/settlement controls and backup OneDrive/scheduler contract. GAP-0008 is Partially addressed; GAP-0074/0076/0077 remain Open.
 
 ### Previous checkpoint — Phase 95 (2026-12-01)
 
