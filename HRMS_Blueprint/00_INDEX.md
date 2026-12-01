@@ -445,11 +445,15 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 100 (2026-12-01)
+## Latest audit report — Phase 101 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-100.md` — Settings/Attendance RBAC consistency.
-- GAP-0073: Attendance shift/holiday mutations use Attendance permission checks without the Settings-side admin/setup gate; role names and seeded templates differ. GAP-0087: Settings department/designation/branch GET routes lack settings.view permission guards.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-101.md` — fixed-plan pricing, full-feature Trial and calendar-month expiry.
+- GAP-0079: code still adds employee overage despite owner-approved fixed plans/no employee caps. GAP-0080: Trial enables selected plan modules/add-ons rather than all standard features and persists employee caps. GAP-0101: initial paid activation uses Date.setMonth while clamped helper covers renewals only.
 - No new finding or closure. Matrix remains 126 unique IDs and 0 generic placeholders. Full audit/release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 100 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-100.md` — Settings/Attendance RBAC policy consistency. GAP-0073 and GAP-0087 remain Open.
 
 ### Previous checkpoint — Phase 99 (2026-12-01)
 
