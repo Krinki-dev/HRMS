@@ -1318,3 +1318,9 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Read-only tenant inventory and classification-preview SQL are diagnostics, not schema/data migrations. The only operational Prisma migration directory has MSSQL lock/history; package migrate script still invokes prisma migrate dev and is unsafe until the baseline is reconciled.
 - railway.json chains a Central-only compatibility helper before server startup; helper applies only the 20260813 file statement-by-statement and swallows errors, matching existing GAP-0078. No migration or SQL was executed.
 - Static inventory/config review only; no app source/test/schema/SQL changes; copyAllowed=false. Do not execute migrations without verified backup, dependency review and approval.
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 120 checkpoint (2026-12-01)
+
+- Phase 120 report: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-120.md; branch architecture/postgres-tenant-isolation; protected main untouched.
+- No new gap ID. GAP-0003 P0 strengthened: current operational Prisma schema has 82 models, while the only checked-in initial migration declares 76 tables. Six models are absent from that legacy SQL: backup_config, employee_addresses, employee_education, employee_family, employee_prev_employment and employee_onboarding_draft.
+- The same legacy migration lock says MSSQL and SQL uses SQL Server dialect; no canonical PostgreSQL operational migration directory/upgrade chain exists. CI db push is disposable schema setup, not migration-chain evidence.
+- This is a name-level source comparison only; it does not prove these tables are absent from a live DB. No database/catalog query or migration was performed. Keep GAP-0003 P0 Open.
