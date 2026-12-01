@@ -3200,3 +3200,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
 - Phase 132 was static source/schema/route/permission review only. No tests executed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
 
+
+
+## LATEST HANDOFF — Cycle 01 Phase 133 (2026-12-01)
+
+- Latest completed audit: **Phase 133**, Employee exports, dashboard payloads and payroll/email delivery; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-133.md`.
+- **GAP-0145 P2 added:** Payroll publishRun calls sendPayslip without pdfBuffer; email claims a PDF is attached but no attachment is added. Generate and pass the employee-specific PDF or correct the email copy.
+- **GAP-0146 P2 added:** shared email templates interpolate user-controlled employee names/reasons into HTML without contextual escaping. Add common escaping and malicious-input regression tests.
+- Expanded **GAP-0086 P2** to cover payroll publication's runId-only payslip/employee recipient query, in addition to Reports/Compliance child readers. Revalidated GAP-0139, GAP-0096, GAP-0039/GAP-0097, GAP-0108, GAP-0130 and GAP-0144.
+- Latest completed audit phase is **133**. Continue with Phase 134: logger payloads and exception paths, audit before/after values, email/SMS provider error responses, upload/URL logging and user-controlled HTML/URL fields across remaining modules. Reuse canonical GAPs where root cause matches.
+- Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
+- Phase 133 was static source/route/service/template review only. No tests executed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
+
