@@ -3009,3 +3009,11 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Conversion lifecycle also has separate employee create, candidate-stage update, stage-history insert and requisition filled_count increment; no encompassing transaction/idempotency. Employee code is count+1 and race-prone against unique `(company_id, employee_code)`. Keep these as acceptance scope under GAP-0132 for now.
 - Existing related findings: GAP-0121 foreign-company candidate job reference; GAP-0102/GAP-0104 requisition organization references; GAP-0024 interview/offer object authorization; GAP-0114 interview/offer controller DB contract. No duplicate IDs created.
 - No tests, Prisma validation/generation, HTTP/browser/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changed; `copyAllowed=false`. Recruitment remains Not Assessed.
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 113 checkpoint (2026-12-01)
+
+- Phase 113 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-113.md`; branch `architecture/postgres-tenant-isolation`; `main` untouched.
+- New GAP-0133 P2: Performance self/manager appraisal submission is findFirst then create/update; no unique employee/cycle/type constraint, so concurrent first submissions can duplicate and concurrent resubmission can overwrite.
+- New GAP-0134 P2: goal weightage is summed and checked before a separate create; concurrent requests can exceed 100%.
+- GAP-0025 remains open; selected ownership tests do not prove concurrency, complete authorization or E2E.
+- Static source/schema/test inventory only; no tests, HTTP/browser/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `copyAllowed=false`. Performance remains Not Assessed.
