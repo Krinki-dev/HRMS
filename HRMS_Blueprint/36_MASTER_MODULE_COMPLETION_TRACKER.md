@@ -811,3 +811,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-126.md`.
 - No new GAP ID. Revalidated GAP-0046, GAP-0081, GAP-0086, GAP-0094, GAP-0106, GAP-0112, GAP-0122, GAP-0123, GAP-0138, GAP-0139 and GAP-0142. Employee import and Attendance bulk mark expose explicit per-row results; Compliance UAN batch remains non-transactional under GAP-0142.
 - Attendance, Leave and Payroll tests exist but were not executed. Multi-write defects remain open; no module sign-off granted.
+
+
+## Cycle 01 Phase 127 — Mounted route and permission matrix
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-127.md`.
+- No new GAP ID. Revalidated GAP-0009, GAP-0024, GAP-0025, GAP-0026, GAP-0028, GAP-0087, GAP-0088, GAP-0089, GAP-0095, GAP-0096, GAP-0099, GAP-0108 and GAP-0130.
+- No comprehensive mounted-route permission matrix test found; selected middleware/ownership tests do not establish route-level RBAC. Policy exceptions for self-service, Expenses receipt upload, Roles, Audit and Dashboard require explicit owner decisions. No route-level sign-off granted; modules remain Not Assessed.
