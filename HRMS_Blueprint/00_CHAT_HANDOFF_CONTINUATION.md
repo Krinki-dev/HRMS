@@ -3017,3 +3017,10 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - New GAP-0134 P2: goal weightage is summed and checked before a separate create; concurrent requests can exceed 100%.
 - GAP-0025 remains open; selected ownership tests do not prove concurrency, complete authorization or E2E.
 - Static source/schema/test inventory only; no tests, HTTP/browser/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changes; `copyAllowed=false`. Performance remains Not Assessed.
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 114 checkpoint (2026-12-01)
+
+- Phase 114 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-114.md`; branch `architecture/postgres-tenant-isolation`; `main` untouched.
+- New GAP-0135 P2: asset allocation is check → create allocation → update asset status without transaction/CAS or a DB one-active-allocation constraint. Concurrent requests can create multiple active holders. Delete has a related active-check/soft-delete interleaving risk.
+- GAP-0027 remains for return allocation employee/company integrity; GAP-0084 remains for create-time branch ownership. No duplicate IDs.
+- Static source/schema/test-inventory only; no tests, HTTP/browser/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `copyAllowed=false`. Assets remains Not Assessed.
