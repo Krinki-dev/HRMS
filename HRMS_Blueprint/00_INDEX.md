@@ -551,3 +551,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - GAP-0128 P1: SMTP TLS certificate verification disabled in shared email and test-email transports.
 - GAP-0129 P2: SMTP transporter cache does not reflect password/TLS-mode changes after notification configuration updates.
 - Existing Reports/Expenses/Settings findings were mapped to GAP-0086/GAP-0083/GAP-0028/GAP-0046/GAP-0087; no duplicate IDs assigned.
+
+### Latest Cycle 01 source audit — Phase 111
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-111.md` — Dashboard stats company-isolation and frontend API-contract audit.
+- GAP-0130 P1: Dashboard stats and birthday queries do not apply authenticated company scope; shared tenant DB can expose other-company metrics/employee names.
+- GAP-0131 P2: DashboardPage calls missing API methods, so Recent Activity and Upcoming Birthdays silently show empty states.
+- GAP-0108 expanded for the unscoped Dashboard activity audit-log reader; no duplicate ID.
