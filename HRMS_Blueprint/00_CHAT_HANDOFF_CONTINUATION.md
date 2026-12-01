@@ -2931,3 +2931,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0046: Payroll GET /my-payslips and GET /my-payslips/:month/:year query using JWT employeeId without checking Employee.company_id. Compliance TDS declaration GET/POST use employeeId from req.user and query by employee_id only. Token signing copies user.employee_id/company_id; auth middleware does not verify linked Employee company/status. Existing payroll integration and ownership tests do not cover the self-payslip routes; no TDS declaration-specific test was identified.
 - No new GAP ID and no closure. Static source/test-inventory inspection only; no tests, server boot, HTTP/browser request, database/catalog access, SQL/migration or deployment operations. No application source/test/schema/SQL changes; copyAllowed=false.
 - Next: continue Phase 106 with another high-priority unverified source-to-test area. GAP-0046 and other P0/P1 blockers remain open; full audit and release readiness are In Progress.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 106 checkpoint (2026-12-01)
+
+- Working branch: architecture/postgres-tenant-isolation; protected main untouched.
+- Phase 106 report: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-106.md.
+- GAP-0086: Payroll monthlyReport, bankTransferReport, pfStatement and esiStatement scope payroll_runs by company_id but payslip child queries filter only by payroll_run_id (plus PF/ESI amount). Sensitive bank, UAN and ESI fields can be included if the child employee/run relationship is inconsistent. Existing payroll integration test covers processRun isolation but not deliberately mismatched child rows/report readers. This extends the existing GAP-0086; no new ID.
+- No finding closed. Static source/test-inventory inspection only; no tests, server boot, HTTP/browser request, database/catalog access, SQL/migration or deployment operations. No application source/test/schema/SQL changes; copyAllowed=false.
+- Next: continue Phase 107 with another high-priority source-to-test area. GAP-0086 and other P0/P1 blockers remain open; full audit and release readiness are In Progress.
