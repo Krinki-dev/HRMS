@@ -1446,3 +1446,24 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0035 P1**: backup dump is gzip-compressed but not application-layer encrypted before cloud upload. Revalidated **GAP-0074 P1**: OneDrive client-credentials token is used with Graph /me/drive. Revalidated **GAP-0076 P1 / GAP-0077 P1**: standard server does not start backup scheduler; hourly schedule misses non-zero minute configured times.
 - No tests executed; no file upload/scan, MinIO/provider connection, DB/pg_dump, backup/restore, SQL/migration/deployment or customer-data operation. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
 
+
+
+## GAP-0144 — Form 16 bulk response lacks a dedicated sensitive-export permission
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed route permission/data-classification mismatch; no authenticated HTTP reproduction.
+- **Module:** Compliance / TDS / Form 16.
+- **Evidence:** `backend/modules/compliance/compliance.routes.js` SHA `ff820d673f9e210a63a3739290818328a0968220`; `backend/modules/compliance/compliance.controller.js` SHA `5866217fe794424514e3570063e5bb8f2658ae5c`; `backend/modules/compliance/compliance.service.js` SHA `4e914e8fcdcbc2043c8bac2695f7ce7b22a7f52b`; `backend/modules/employees/employees.service.js` SHA `1ba30c3b9e438998a74c0865f9dabe31b6412fad`; Phase 132 report.
+- **Finding:** Mounted `POST /api/v1/compliance/tds/form16` requires only `compliance.create`. The controller returns a JSON array covering every company employee with employee code, name, email and annual gross/basic/HRA/PF/PT/TDS/net salary aggregates. This is sensitive bulk payroll/tax data, but the route does not require a dedicated sensitive-read/export permission. Company filtering is present; role-level confidentiality is not.
+- **PAN qualification:** Employee creation encrypts PAN using the shared encryption helper. Form16 returns `employee.pan_number` unchanged rather than decrypting it. The current path therefore may return stored ciphertext rather than printable PAN; do not claim plaintext PAN disclosure. Fix the output contract as part of the same endpoint remediation.
+- **Required fix:** Require a dedicated `compliance.export_sensitive` (or explicitly approved equivalent) permission at route and service boundaries. Do not treat generic create permission as authority to export payroll/tax data. Return only necessary Form16 fields and decrypt PAN only within the authorized output path.
+- **Acceptance:** Create-only role denied; authorized sensitive exporter allowed; two-company isolation; no unapproved PAN/salary fields in ordinary responses; encrypted and legacy plaintext PAN fixtures produce correct authorized output; audit export actor, scope and period without logging sensitive values.
+
+## Cycle 01 — Phase 132: Platform invoices, payslips, compliance filings and Form 16 output (2026-12-01)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-132.md`.
+- **GAP-0144 P1 added:** Form16 bulk JSON response returns employee identity and annual salary/tax aggregates under `compliance.create`, without a dedicated sensitive-read/export permission. Employee PAN is encrypted at write but Form16 passes the stored value through unchanged; do not assert plaintext PAN exposure.
+- Revalidated GAP-0009, GAP-0046, GAP-0086 and GAP-0136 response-minimization context. Payslip list/detail remain principal-bound to req.user.employeeId; detail returns raw row including pdf_url, but no active payroll PDF generation/download route was found in the inspected Payroll service/router.
+- Positive control: platform invoice PDF route is platform-admin guarded and fetches invoice by invoiceId + tenantId under tenant RLS. Tenant invoice list derives tenant from authenticated token. Compliance filing file_url is returned as metadata; no upload/download handler was found in inspected Compliance routes/service.
+- No tests executed; no HTTP/PDF/employee-data/DB/SQL/object-store/provider/deployment/customer-data operation. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
+
