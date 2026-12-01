@@ -445,11 +445,16 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 95 (2026-12-01)
+## Latest audit report — Phase 96 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-95.md` — Central platform authority, OTT tenant-switch token integrity, KYC RLS helper compatibility and uniqueness parity and customer-managed DB connection gate.
-- Revalidated GAP-0100, GAP-0111, GAP-0120 and GAP-0042. Subscription admin trusts JWT role strings/path tenant ID; OTT accepts caller-supplied identity/token and can return a supplied token fallback; Final bootstrap and post-completion KYC policies are both platform-admin-only, but KYC helpers use tenant context; Aadhaar uniqueness differs between bootstrap and upgraded schema.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-96.md` — Razorpay payment webhook idempotency, OneDrive app-only Graph API path and backup scheduler activation/schedule contract.
+- GAP-0008 is Partially addressed: durable Razorpay event inbox, unique event ID/payload hash and conditional transactional settlement exist; dedicated duplicate/concurrency/out-of-order tests remain absent. GAP-0074 OneDrive /me path, GAP-0076 scheduler not started and GAP-0077 schedule field/cadence remain Open.
 - No new finding or closure. Matrix normalization remains complete: 126 unique IDs, 0 generic placeholders. Full source audit, exact-head CI, runtime/API/browser tests and release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 95 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-95.md` — Central platform authority, OTT tenant-switch token integrity, KYC RLS helper compatibility and uniqueness parity, and customer-managed DB connection gate.
+- GAP-0100, GAP-0111, GAP-0120 and GAP-0042 revalidated; no new finding or closure.
 
 ### Previous checkpoint — Phase 94 (2026-12-01)
 
