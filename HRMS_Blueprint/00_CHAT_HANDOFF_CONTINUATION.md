@@ -3041,3 +3041,12 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Test inventory: one dedicated Payroll integration file found; it covers initial calculation/proration, PF/ESI, multi-company isolation and basic lifecycle, but not manual adjustment/reconciliation, repeated/concurrent publish, delivery idempotency or failure injection. It skips without PAYROLL_TEST_TENANT_DATABASE_URL. No tests executed in this audit.
 - No application code/test/schema/SQL changed; documentation-only commit; main untouched; copyAllowed=false.
 - Next: prioritize unresolved PostgreSQL tenant lifecycle/RLS and backup/restore P0 gates, then finish remaining statutory calculation and module-wide Payroll/Compliance acceptance evidence. Do not claim module completion or release readiness.
+
+## LATEST HANDOFF — Cycle 01 Phase 117 (2026-12-01)
+
+- Latest completed audit: Phase 117, backup retention and restore safety.
+- New GAP-0140 P2: provider retention cleanup ignores pagination for both Google Drive and OneDrive; older backups beyond first page may remain.
+- Existing backup blockers revalidated: GAP-0006 P0 (restore drill/shared storage/Central+MinIO coverage/deletion gate), GAP-0035 dump encryption, GAP-0050/GAP-0052 scheduler/coverage, GAP-0074 OneDrive app-only /me mismatch, GAP-0075 managed backup provider evidence, GAP-0076/GAP-0077 scheduler activation and schema/schedule mismatch.
+- Safe controls: shared/legacy/unready targets refused; dedicated schema bound to tenant UUID; permanent deletion still fails closed pending independently verified restore.
+- No tests/provider/backup/restore/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; main untouched; copyAllowed=false.
+- Next: audit P0 PostgreSQL tenant lifecycle/RLS identity and policy assumptions against current source and disposable-CI evidence. Keep production/DB operations out of source-only audit.
