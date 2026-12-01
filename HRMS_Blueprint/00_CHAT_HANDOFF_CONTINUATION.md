@@ -3024,3 +3024,11 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - New GAP-0135 P2: asset allocation is check → create allocation → update asset status without transaction/CAS or a DB one-active-allocation constraint. Concurrent requests can create multiple active holders. Delete has a related active-check/soft-delete interleaving risk.
 - GAP-0027 remains for return allocation employee/company integrity; GAP-0084 remains for create-time branch ownership. No duplicate IDs.
 - Static source/schema/test-inventory only; no tests, HTTP/browser/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `copyAllowed=false`. Assets remains Not Assessed.
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 115 checkpoint (2026-12-01)
+
+- Phase 115 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-115.md`; branch `architecture/postgres-tenant-isolation`; `main` untouched.
+- New GAP-0136 P1: Employee document GET requires ordinary employees.view and returns raw document_number/file_url; unlike bank/unmask routes, no view_sensitive gate or field redaction.
+- New GAP-0137 P2: Employee document create requires ordinary employees.edit and trusts caller isVerified, allowing self-asserted verification.
+- GAP-0037 public employee photo exposure remains separate. Company ownership guards are present in document service, but do not solve confidentiality/verification authority.
+- Static source/schema/test-inventory only; no tests, HTTP/browser/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; `copyAllowed=false`. Employee document security remains Not Assessed.
