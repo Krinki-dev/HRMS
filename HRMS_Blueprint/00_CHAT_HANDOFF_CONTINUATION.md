@@ -2764,3 +2764,17 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Audit still In Progress:** exact-head CI, authenticated browser/API E2E, disposable PostgreSQL clean-install/upgrade catalog checks, deployed app-role verification, owner decisions and independent dependency-roadmap verification remain outstanding.
 - **Safety boundary:** documentation-only updates. No application source/test/schema/SQL changes; no tests, server boot, HTTP/browser requests, database/SQL/migration, backup/restore, deployment, payment/provider, credential or destructive operations. `copyAllowed=false`.
 - **Next:** stop matrix placeholder normalization (complete). Begin independent source-to-test reconciliation of P0 blockers, then P1 identity, tenant isolation, authorization, data integrity and migration safety. Do not close findings without actual test/runtime evidence.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 92 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 92 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-92.md`.
+- **P0 source-to-test crosswalk:** current test/source evidence was reviewed for GAP-0001, GAP-0002, GAP-0003, GAP-0004, GAP-0006 and GAP-0020. These six active P0 blockers remain In Progress/Open/awaiting verification. GAP-0021 and GAP-0066 remain closed only for their narrow syntax/export defects; GAP-0030 remains superseded/not a defect.
+- **Key evidence:** auth identity tests are mostly source/pure-helper assertions, with a separate real Central PostgreSQL middleware test; selected Payroll/Compliance integration tests use disposable PostgreSQL but do not prove exhaustive operational isolation; the operational Prisma migration lock is `mssql` and the init SQL is T-SQL despite the current PostgreSQL schema; storage/provisioning tests are helper/source assertions; backup is dedicated-only with no restore implementation and the standard server does not start the backup scheduler; WebSocket tests use fake sockets and do not exercise real ticket/upgrade/multi-replica behavior.
+- **CI configuration:** backend workflow provisions disposable PostgreSQL 16 and configures five DB-dependent test URLs. Workflow configuration was inspected only; no run result or test pass count is claimed.
+- **Matrix:** 169 historical/phase rows, 126 unique IDs, no missing IDs, zero generic placeholders. This is documentation normalization only.
+- **No new finding or closure.** No app source/test/schema/SQL changes; no tests, server boot, HTTP/browser request, DB/catalog/SQL/migration, backup/restore, deployment, payment/provider, credential or destructive operation. `copyAllowed=false`.
+- **Next:** independently validate the PostgreSQL baseline and two-company operational isolation harness first; then full authentication E2E, real signup/provisioning lifecycle, backup/restore proof and real WebSocket integration. Do not close any P0 without actual disposable-environment evidence.
