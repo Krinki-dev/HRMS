@@ -396,3 +396,10 @@ GAP-0073 remains Open: Attendance shift/holiday writes use Attendance module per
 GAP-0079 remains Open: checkout still computes employee overage above plan.employee_cap, contrary to owner-approved fixed plans with no employee caps or overage. GAP-0080 remains Open: Trial enables selected plan modules/add-ons and carries employee cap/overage instead of all standard features with no employee cap as directed by owner. GAP-0101 remains Open: initial paid activation uses Date.setMonth and can overflow month-end dates; the clamped helper/tests cover renewal only.
 
 **Phase 101 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-101.md. Source/test inspection only; no tests, payments or DB operations.
+
+
+## Phase 102 — Legacy HR API and frontend route-contract revalidation (2026-12-01)
+
+GAP-0015 remains Open: five legacy HR pages call /hr/* endpoints, while backend/server.js mounts module APIs only and no /hr router exists. GAP-0016 remains Open: tenant-domain HR sidebar/dashboard use /leave while tenant route tree declares /leaves; /leave exists only in platform-root route set. GAP-0017 remains Open: ESS children /leave-apply and /payslips are absolute under /ess. Frontend package scripts and CI provide build only, no route tests/browser E2E.
+
+**Phase 102 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-102.md. Static inspection only; no build, browser or HTTP tests.
