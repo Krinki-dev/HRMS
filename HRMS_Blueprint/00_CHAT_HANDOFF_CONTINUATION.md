@@ -2897,3 +2897,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Frontend contract:** GAP-0015 five legacy HR pages call /hr/* endpoints that are not mounted by server.js. GAP-0016 tenant HR navigation points to /leave but tenant route tree declares /leaves. GAP-0017 ESS child paths /leave-apply and /payslips are absolute under /ess. Frontend package scripts and CI have build only, no route tests/browser E2E.
 - **No new finding and no closure.** Static inspection only; no build, browser, HTTP, DB, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue P1 source-to-test reconciliation for core workflow and release readiness. After remaining high-risk findings are reconciled, consolidate the dependency-ordered implementation roadmap and exact verification gates.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 103 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 103 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-103.md`.
+- **GAP-0004:** registration has PostgreSQL/schema preflight, 30-minute lease, inactive Central index, atomic company/role/admin seed and guarded activation. Full disposable DB signup/first login and paid promotion proof remain absent.
+- **GAP-0005:** no expired-lease recovery worker or admin retry path. Crash-left provisioning rows are not reclaimed; handled seed failures are marked failed and release lease, but duplicate subdomain/email checks block a new registration attempt. Current tests assert source/schema patterns, not actual lifecycle/recovery.
+- **No new finding and no closure.** Static inspection only; no tests, signup, HTTP, DB/catalog, SQL/migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue remaining P1/P2 audit work, then consolidate the dependency-ordered implementation plan and exact verification checklist. P0/P1 blockers remain release-blocking.
