@@ -1118,3 +1118,15 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **Finding:** Handler reads unused/unexpired reset record, updates password, then separately marks token used. Concurrent requests can both read unused token and both write passwords, last writer wins.
 - **Required fix:** Conditional one-time token consume and password update in one transaction; exactly one consume succeeds; apply session revocation per GAP-0125.
 - **Acceptance:** Concurrent same-token requests yield exactly one success; failure injection rolls back; used/expired/cross-tenant tokens denied.
+
+
+## Cycle 01 Phase 90 — Authentication and system-reference reconciliation (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-90.md`.
+- Independently re-fetched current auth service/routes, auth middleware, tenant identity/OTP helpers, operational and Central Prisma schemas, selected auth tests and platform admin routes.
+- Revalidated **GAP-0124 P1**: platform-admin lookup still queries tenant-local `user_id` without signed Central tenant binding; Central schema has no global user_id uniqueness.
+- Revalidated **GAP-0125 P1**: logout writes refresh-token blacklist rows, but refresh does not check blacklist or atomically consume/revoke the presented token during rotation.
+- Revalidated **GAP-0126 P2**: reset token read, password update and used flag remain separate non-transactional operations.
+- Revalidated **GAP-0095 P1**: platform admin guard still accepts JWT/tenant role name `super_admin` as an alternative to Central `is_platform_admin`. Existing finding only; no duplicate created.
+- OTP tenant/company/email namespace is a positive source control; helper/source tests inspected but not executed.
+- No new canonical finding; no closure/downgrade. No runtime, tests, SQL/DB, migration, deployment, payment, credential or destructive operations. No application source/test/schema/SQL changed; `main` untouched; `copyAllowed=false`.
