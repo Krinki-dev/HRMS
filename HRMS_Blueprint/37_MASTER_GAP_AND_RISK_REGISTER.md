@@ -1419,3 +1419,18 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated **GAP-0090**: root/nested KYC verify-contact routes lack HR/permission gate. Current Central lookup does not return the hash aliases consumed by the route, so a successful match oracle is not established; retain authorization/contract defect without overstating impact.
 - Revalidated **GAP-0091**: HR-gated KYC link still accepts employeeId without validating operational company ownership. KYC detail/duplicate-check company-scope ambiguity remains under GAP-0088/GAP-0091.
 - Static source/schema/test-inventory review only; no tests executed; no application source/test/schema/SQL changes; docs only; `copyAllowed=false`; protected `main` untouched.
+
+
+## Cycle 01 — Phase 130: Reports, employee file visibility, audit logs and notifications (2026-12-01)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-130.md`.
+- **No new GAP ID.** Scope expansion of **GAP-0108 P1**: mounted `GET /api/v1/audit-logs` list and count queries omit `company_id`, although the detail and export endpoints include it. Add the authenticated company predicate to both list and count; test two-company list/count/search/cursor isolation. This is the same company-scope root cause as Dashboard activity; do not duplicate.
+- Revalidated **GAP-0086 P2**: Reports payroll summary selects a company-owned payroll run but fetches payslips by `payroll_run_id` only, without an independent employee.company_id predicate.
+- Revalidated **GAP-0037 P1**: employee photos are stored under `backend/uploads/employees`; server.js exposes the entire uploads directory through unauthenticated `express.static`. Product visibility/consent decision remains outstanding; private authenticated delivery is the safer default absent explicit public-avatar consent.
+- Revalidated **GAP-0136 P1 / GAP-0137 P2**: employee document list returns raw document_number/file_url under employees.view; document creation still accepts caller-supplied isVerified. No private document download route was found in the inspected Employees route set.
+- Revalidated **GAP-0096 P1 / GAP-0097 P2**: employee export still uses employees.view rather than employees.export; audit CSV export also quotes/doubles quotes but does not neutralize spreadsheet formula prefixes, same canonical CSV-injection root cause.
+- Revalidated **GAP-0009**: sensitive audit values are exposed based on a hard-coded role-name allowlist rather than a separately explicit sensitive-audit permission policy. Revalidated **GAP-0098** as availability-only: WebSocket pushes match the full tenant/company tuple; process-local ticket storage remains a multi-replica availability concern.
+- Notification configuration secrets are encrypted and GET returns presence flags, not plaintext secrets. Notification feed controller/service methods appear unwired in standard server mounts; do not treat dormant markRead helper as an exposed endpoint. If mounted later, bind announcement ID to company and recipient audience before marking read.
+- Reports module's inspected mounted routes provide JSON summaries; no PDF/CSV report download route was found in the inspected Reports route/controller. This is a static inventory observation only.
+- No tests executed; no HTTP/server/DB/SQL/object-store/deployment/payment/provider/customer-data operations. No app source/test/schema/SQL changed; documentation only; `copyAllowed=false`; protected `main` untouched.
+
