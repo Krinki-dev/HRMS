@@ -1232,3 +1232,23 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - **Required fix:** Decide the canonical candidate/employee relationship; align Prisma schema, generated client and PostgreSQL migration history. Make conversion atomic/idempotent, increment requisition filled_count exactly once, and allocate employee codes concurrency-safely. Validate candidate/job/requisition and copied organization references against company ownership; GAP-0121 and GAP-0102 remain separately open.
 - **Acceptance:** Disposable PostgreSQL + authenticated HTTP/browser tests prove conversion success, repeated/concurrent request idempotency, rollback after injected failure at each write, employee-code collision handling and rejection of cross-company references.
 - **No runtime reproduction or tests executed.**
+
+## GAP-0133 — Concurrent appraisal submissions can create duplicate records
+
+- **Priority:** P2
+- **Status:** Open — source/schema race window confirmed; no runtime concurrency reproduction performed.
+- **Module:** Performance / appraisal lifecycle.
+- **Evidence:** `backend/modules/performance/performance.service.js` SHA `8e3cef15dff7e8335532cc608009314e785c699a`; `backend/prisma/schema.prisma` SHA `39fb35175b4daa6767d1575bc6f8eef8e3449066`; `backend/test/performance-tenant-ownership.test.js` SHA `de3c6fed0d97f30ea1ed288eedac7220e640d3bd`; Phase 113 report.
+- **Finding:** Self and manager appraisal submission use findFirst followed by create when no row exists, or update when one exists. The Prisma appraisals model has no unique constraint on `(employee_id, cycle_id, type)`. Concurrent first submissions can create duplicates; concurrent resubmissions can overwrite ratings/comments last-writer-wins.
+- **Required fix:** Enforce a database unique key after duplicate-data reconciliation; use atomic upsert/unique-conflict handling; define and enforce resubmission/finalization state policy.
+- **Acceptance:** Disposable PostgreSQL concurrency tests prove one row per employee/cycle/type and deterministic resubmission/finalized-state behavior.
+
+## GAP-0134 — Concurrent goal creation can exceed 100% cycle weightage
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed check/insert race; no runtime concurrency reproduction performed.
+- **Module:** Performance / goal-weightage integrity.
+- **Evidence:** `backend/modules/performance/performance.service.js` SHA `8e3cef15dff7e8335532cc608009314e785c699a`; `backend/prisma/schema.prisma` SHA `39fb35175b4daa6767d1575bc6f8eef8e3449066`; `backend/test/performance-tenant-ownership.test.js` SHA `de3c6fed0d97f30ea1ed288eedac7220e640d3bd`; Phase 113 report.
+- **Finding:** createGoal reads and sums existing employee/cycle goal weightage, checks the 100% cap, then creates in a separate operation. Concurrent requests can both pass based on the same prior sum and jointly exceed 100%. The schema has no database constraint enforcing the aggregate.
+- **Required fix:** Serialize/lock weightage allocation per employee/cycle or use a maintained aggregate with atomic conditional update; validate finite/nonnegative/bounded values and correctly account for goal edits.
+- **Acceptance:** Disposable PostgreSQL test seeds 80%, submits two concurrent 15% goals, and proves exactly one succeeds and total remains ≤100%; add concurrent edit/delete and invalid-boundary cases.
