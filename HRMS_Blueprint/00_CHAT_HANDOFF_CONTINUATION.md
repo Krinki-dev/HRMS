@@ -2803,3 +2803,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **P1 workflow review:** GAP-0025, GAP-0027, GAP-0081, GAP-0083, GAP-0088, GAP-0089, GAP-0104, GAP-0106 and GAP-0121 revalidated; GAP-0122 Leave atomicity also reconciled. GAP-0025's parent checks are present at source and await focused regression tests. Expense item approval is not claim-bound; salary structure, asset allocation employee, Recruitment references and automation task authorization/cancellation need hardening; Payroll and Leave multi-write workflows need transactions and conditional state transitions.
 - **No new finding and no closure.** Tests were inspected, not run. No application source/test/schema/SQL changes; no database/migration/deployment/provider/backup/restore operation. `copyAllowed=false`.
 - **Next:** continue P1 cross-module source-to-test reconciliation, prioritizing authorization and foreign-parent references, then inspect test/CI evidence. Do not modify application code or claim runtime verification.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 95 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 95 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-95.md`.
+- **Security review:** GAP-0100 subscription admin role/path-tenant authority, GAP-0111 OTT caller-controlled identity/access-token fallback and local-only token store, GAP-0120 Central KYC bootstrap/upgrade RLS policy mismatch, and GAP-0042 customer DB feature-flag caller coverage were revalidated.
+- **Critical KYC detail:** 20261128 Central RLS completion SQL changes KYC access to platform-admin-only, while centralDb KYC CRUD helpers use tenant RLS context. Bootstrap and upgrade behavior are not semantically aligned. No live catalog check was performed.
+- **No new finding and no closure.** Static source/SQL inspection only; no tests, HTTP requests, database/catalog operations or migrations. No application source/test/schema/SQL changes. `copyAllowed=false`.
+- **Next:** continue P1 cross-tenant authorization, Central RLS policy/helper parity and shared-schema object ownership. Preserve all P0/P1 findings until disposable-environment tests prove acceptance.
