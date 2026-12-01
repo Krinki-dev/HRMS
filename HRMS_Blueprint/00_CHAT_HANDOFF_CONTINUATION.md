@@ -3067,3 +3067,10 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Revalidated GAP-0003, GAP-0047/GAP-0048, GAP-0078, GAP-0115, GAP-0120 and GAP-0004. Railway startup helper applies only one Central compatibility file statement-by-statement and swallows errors (GAP-0078).
 - Read-only inventory/preview SQL is not a migration. No SQL, migration, db push, database/catalog, server or deployment operation executed. No app source/test/schema/SQL changed; copyAllowed=false; main untouched.
 - Next: schema-only comparison and safe PostgreSQL baseline strategy; then P0 identity and paid tenant promotion acceptance gates.
+## LATEST HANDOFF — Cycle 01 Phase 120 (2026-12-01)
+
+- Latest completed audit: Phase 120, operational Prisma schema vs legacy migration inventory; no new gap ID.
+- GAP-0003 P0 strengthened: current Prisma schema declares 82 models; only legacy initial migration has 76 CREATE TABLE declarations. Six models absent from that migration: backup_config, employee_addresses, employee_education, employee_family, employee_prev_employment, employee_onboarding_draft.
+- The legacy migration lock is MSSQL and SQL is SQL Server dialect; no canonical PostgreSQL operational baseline/upgrade chain. CI db push is not a migration chain. Never run package migrate against current legacy history or an existing data-bearing DB.
+- Static name-level comparison only; does not prove live database table absence. No DB/catalog, migration, db push, test, deployment or customer-data operation; no app source/test/schema/SQL changed; copyAllowed=false; main untouched.
+- Next: trace six missing models to active writers/readers and build the complete 82-model schema/reference matrix.
