@@ -701,3 +701,12 @@ Phase 108 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md`) revalidated Authenticati
 ## 2026-12-01 audit evidence note — Phase 109
 
 Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and Attendance state-transition integrity. GAP-0122 P1 remains Open for non-atomic Leave application, approval, rejection and cancellation writes, including balance reservation/concurrency. GAP-0123 P2 remains Open for non-atomic Attendance regularization and overtime-to-comp-off writes; overtime approval has no pending-state guard before comp-off accrual. Existing tests cover ownership/schema contracts, not fault-injection, concurrent transitions or replay. No tests were executed. Keep HRMS-LEAVE and HRMS-ATT dimensions Not Assessed until complete module-wide route → service → schema → integration → browser E2E evidence exists.
+
+
+## Cycle 01 Phase 110 — deduplication and Notifications transport audit
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-110.md`.
+- Reconciled historical gap identity: 127 distinct IDs is not 127 unique root causes. Explicit superseded duplicates and consolidated/residual dispositions are recorded in the risk register and matrix; exact canonical root-cause count remains unverified.
+- Added GAP-0128 P1 (SMTP TLS certificate verification disabled) and GAP-0129 P2 (SMTP transporter cache does not reflect password/TLS-setting changes).
+- Reports, Expenses and Settings spot checks mapped to existing GAP-0086, GAP-0083, GAP-0028, GAP-0046 and GAP-0087; no duplicate IDs created.
+- This is focused source evidence, not module sign-off. All 29 module rows retain their existing dimension statuses; no module promoted to complete. No tests/runtime/provider/DB/SQL/migration/deployment operation; no app source/test/schema/SQL changes.
