@@ -571,3 +571,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - GAP-0133 P2: concurrent self/manager appraisal submissions can create duplicate rows; schema lacks unique employee/cycle/type key.
 - GAP-0134 P2: concurrent goal creation can exceed 100% weightage due to read/sum then insert.
 - GAP-0025 remains open; selected ownership tests do not establish full Performance module completion.
+
+### Latest Cycle 01 source audit — Phase 114
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-114.md` — Assets allocation lifecycle concurrency review.
+- GAP-0135 P2: concurrent allocate/delete operations can create multiple active allocations or deleted-but-allocated state without atomic transitions/DB uniqueness.
+- GAP-0027 (return employee/company integrity) and GAP-0084 (branch ownership) remain separate open findings.
