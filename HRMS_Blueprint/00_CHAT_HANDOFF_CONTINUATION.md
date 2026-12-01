@@ -2875,3 +2875,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **GAP-0087:** Settings GET /departments, /designations and /branches have no settings.view guard. Their service queries are company-scoped; this is a same-company permission gap, not evidence of cross-company disclosure.
 - **No new finding and no closure.** Static source/test inspection only; no tests, HTTP, DB, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue P1/P2 source-to-test reconciliation, then consolidate a dependency-ordered implementation roadmap and a separate exact-head verification checklist. Keep the P0/P1 release blockers open until verified.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 101 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 101 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-101.md`.
+- **Owner-policy reconciliation:** GAP-0079 still implements employee-count overage despite owner-approved fixed plans/no employee caps or overage. GAP-0080 Trial entitlements still use selected plan modules/add-ons and employee caps rather than all standard features/no employee cap. GAP-0101 initial paid activation uses Date.setMonth; the clamped helper is currently used for renewals only.
+- **No new finding and no closure.** Static source/test inspection only; no tests, payment, HTTP, database, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue the remaining P1/P2 source-to-test audit and then produce a prioritized implementation roadmap that follows the owner's frozen product decisions. P0 blockers remain release-blocking.
