@@ -3223,3 +3223,16 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
 - Phase 134 was static logger/audit-helper/provider-error review only. No tests executed; no log files, emails/SMS/provider/SMTP, DB/audit data or deployment filesystem accessed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
 
+
+
+## LATEST HANDOFF — Cycle 01 Phase 135 (2026-12-01)
+
+- Latest completed audit: **Phase 135**, KYC uploads, GST public endpoints and inbound trust boundaries; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-135.md`.
+- **GAP-0148 P1 added:** KYC Multer disk write runs before HR-role check; non-HR authenticated requests and multiple early-return paths leave temp files. Move role check before upload and guarantee finally cleanup.
+- **GAP-0149 P1 added:** KYC ZIP parser reads expanded XML fully into memory with no expanded-size, entry-count or compression-ratio limits.
+- **GAP-0150 P1 added:** GST router is mounted without authentication/rate limits; Playwright trigger tasks remain in an unbounded Map; task status has no owner binding; optional audit tenant attribution accepts caller-supplied tenantId.
+- Positive control: Razorpay webhook verifies raw-body HMAC and uses durable event inbox/payload digest. Revalidated GAP-0099 as related but distinct public endpoint abuse.
+- Latest completed audit phase is **135**. Continue with Phase 136: import parsers, redirects/callback URLs, user-configured webhooks, external URL fetches, KYC worker browser navigation/downloads and remaining task-status endpoints. Reuse canonical GAPs where root cause matches.
+- Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
+- Phase 135 was static source/middleware-order/parser review only. No tests executed; no uploads/ZIP parsing/GST/browser/webhook/provider/DB/audit-data operations; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
+
