@@ -775,3 +775,8 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-120.md; no new gap ID.
 - GAP-0003 P0 strengthened: 82 current operational Prisma models vs 76 tables in the only checked-in initial migration; six models absent from that SQL, in addition to MSSQL provider/dialect mismatch.
 - Name-level source comparison only; no live DB catalog, migration, db push or Prisma execution. No migration baseline or module sign-off is authorized by this audit.
+## Phase 121 Missing-model usage evidence note — 2026-12-01
+
+- Evidence: cycles/CYCLE-01-SOURCE-AUDIT-PHASE-121.md; no new gap ID.
+- Five of six models absent from legacy initial migration are actively used by Employee routes/services; operational backup_config active usage remains uncertain because backup executor reads Central backup_config.
+- GAP-0003, GAP-0082 and GAP-0118 remain open. No dedicated nested Employee ownership test file was found; no module sign-off.
