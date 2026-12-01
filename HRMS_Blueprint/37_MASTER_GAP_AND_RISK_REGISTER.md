@@ -1220,3 +1220,15 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 
 - Dashboard `GET /api/v1/dashboard/activity` fetches latest audit_logs without company_id or company-owned actor scoping. Treat this as an additional reader path under GAP-0108; do not create a duplicate ID.
 - Evidence: `backend/modules/dashboard/dashboard.routes.js` blob SHA `051672ef1f1351cf51f0b45887437258b667612a`; Phase 111 report.
+
+## GAP-0132 — Candidate conversion writes a field absent from the Employee Prisma model
+
+- **Priority:** P1
+- **Status:** Open — source/schema contract mismatch confirmed; runtime reproduction not executed.
+- **Module:** Recruitment → Employee lifecycle.
+- **Evidence:** `frontend/src/pages/recruitment/CandidateDetailPage.jsx` SHA `1c7eed46b65c97f3ea0b34615e4f8240b794cc60`; `frontend/src/services/recruitmentApi.js` SHA `3fc8128b40ee0a2a090aae03df37960f9acf8c07`; `backend/modules/recruitment/recruitment.routes.js` SHA `29bf8fbf994019e6dc97c68e17008d7717a7cdcd`; `backend/modules/recruitment/recruitment.controller.js` SHA `405dd6bdac73f371e05564309d71720de2bac2f3`; `backend/modules/recruitment/recruitment.service.js` SHA `434d38de4b783ec5aee21c845e5117dd1d09d3f2`; `backend/prisma/schema.prisma` SHA `39fb35175b4daa6767d1575bc6f8eef8e3449066`; Phase 112 report.
+- **Finding:** Candidate Detail exposes a conversion action and POSTs to the mounted conversion route. The service's `employees.create()` payload includes `candidate_id`, but the checked-in Prisma `employees` model declares no such field or relation. A Prisma Client generated from the checked-in schema rejects the unknown argument before conversion completes.
+- **Additional lifecycle risk:** after employee creation, candidate stage, stage history and requisition filled_count are updated in separate writes without a transaction or one-time conditional transition. Employee code is generated from company employee count + 1, which is race-prone against the schema's unique `(company_id, employee_code)` constraint. Keep these in the same conversion-lifecycle acceptance scope; do not split into duplicate IDs before the primary contract is corrected.
+- **Required fix:** Decide the canonical candidate/employee relationship; align Prisma schema, generated client and PostgreSQL migration history. Make conversion atomic/idempotent, increment requisition filled_count exactly once, and allocate employee codes concurrency-safely. Validate candidate/job/requisition and copied organization references against company ownership; GAP-0121 and GAP-0102 remain separately open.
+- **Acceptance:** Disposable PostgreSQL + authenticated HTTP/browser tests prove conversion success, repeated/concurrent request idempotency, rollback after injected failure at each write, employee-code collision handling and rejection of cross-company references.
+- **No runtime reproduction or tests executed.**
