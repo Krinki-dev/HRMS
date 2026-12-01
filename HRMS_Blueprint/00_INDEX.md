@@ -445,11 +445,16 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 94 (2026-12-01)
+## Latest audit report — Phase 95 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-95.md` — Central platform authority, OTT tenant-switch token integrity, KYC RLS bootstrap/upgrade parity and customer-managed DB connection gate.
+- Revalidated GAP-0100, GAP-0111, GAP-0120 and GAP-0042. Subscription admin trusts JWT role strings/path tenant ID; OTT accepts caller-supplied identity/token and can return a supplied token fallback; KYC RLS upgrade policy conflicts with tenant-context helper operations.
+- No new finding or closure. Matrix normalization remains complete: 126 unique IDs, 0 generic placeholders. Full source audit, exact-head CI, runtime/API/browser tests and release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 94 (2026-12-01)
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-94.md` — P1 workflow ownership, authorization and atomicity revalidation across Performance, Assets, Payroll, Expenses, Automation, Recruitment and Leave.
-- Current-source corrections: GAP-0025's company-parent checks exist (awaiting focused verification); salary-structure assignment, expense item membership, automation task cancellation/visibility, Recruitment reference IDs, Payroll processing and Leave lifecycle atomicity remain open.
-- No new finding or closure. Matrix normalization remains complete: 126 unique IDs, 0 generic placeholders. Full source audit, exact-head CI, runtime/API/browser tests and release readiness remain In Progress. `copyAllowed=false`.
+- GAP-0025 parent checks exist at source (awaiting focused verification); salary structure, expense item membership, automation task cancellation/visibility, Recruitment reference IDs, Payroll and Leave atomicity remain open.
 
 ### Previous checkpoint — Phase 92 (2026-12-01)
 
