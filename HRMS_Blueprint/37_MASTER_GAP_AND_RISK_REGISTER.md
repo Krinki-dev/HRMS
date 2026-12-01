@@ -1292,3 +1292,13 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Only `backend/test/payroll-integration.test.js` was identified as a dedicated Payroll integration test. It documents initial calculation, PF/ESI, multi-company isolation and basic lifecycle coverage; it does not cover manual LOP edits, aggregate reconciliation, repeat/concurrent publication, delivery idempotency or processing fault injection. It skips without `PAYROLL_TEST_TENANT_DATABASE_URL`. No tests executed.
 - Static source/schema/test-inventory review only; no HTTP/browser/DB/SQL/migration/payment/provider/deployment/backup operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - Payroll remains Not Assessed pending full module evidence and exact-head integration/E2E verification. Continue with PostgreSQL tenant/RLS and backup/restore release gates; preserve all P0/P1 blockers.
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 117 checkpoint (2026-12-01)
+
+- Phase 117 report: HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-117.md; branch architecture/postgres-tenant-isolation; protected main untouched.
+- GAP-0140 P2: backupService.cleanOldBackups reads only the first Google Drive files.list page and first OneDrive /children page; neither nextPageToken nor @odata.nextLink is followed. Older backups beyond the first page can survive configured retention. Require complete paginated cleanup tests for both providers.
+- Revalidated without duplicates: GAP-0006 P0 restore/shared-storage/Central+MinIO coverage and permanent-deletion fail-closed gate; GAP-0035 unencrypted dump artifacts; GAP-0050/GAP-0052 scheduler and coverage limitations; GAP-0074 OneDrive app-only token vs /me endpoint; GAP-0075 absence of evidenced managed backup provider; GAP-0076/GAP-0077 dormant/mismatched scheduler.
+- Positive safety controls remain: shared/legacy/unready tenant targets rejected; dedicated schema must match tenant UUID; permanent deletion remains blocked before DB resolution or destructive work pending independent restore verification.
+- Backup target unit test exists but does not cover provider pagination, dump/upload, restore, Central/MinIO completeness, scheduler runtime or deletion approval. No tests executed.
+- Static source/schema/test-inventory review only; no backup/restore/provider/DB/SQL/migration/deployment/credential/destructive operations. No application source/test/schema/SQL changes; copyAllowed=false.
+- Backup/restore remains P0 release-blocking. Never remove deletion guard without independently verified restore and ownership/approval evidence.
