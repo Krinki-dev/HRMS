@@ -635,3 +635,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-126.md` — shared bulk-operation contract review plus Attendance, Leave and Payroll.
 - No new GAP ID. Revalidated GAP-0046, GAP-0081, GAP-0086, GAP-0094, GAP-0106, GAP-0112, GAP-0122, GAP-0123, GAP-0138, GAP-0139 and GAP-0142.
 - Employee import and Attendance bulk mark explicitly report per-row partial success; Compliance UAN batch does not and remains GAP-0142. Payroll/Leave/Attendance multi-write risks remain open. No tests executed.
+
+
+## Latest Cycle 01 source audit — Phase 127
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-127.md` — mounted route, permission and service-contract matrix.
+- No new GAP ID. Revalidated GAP-0009, GAP-0024, GAP-0025, GAP-0026, GAP-0028, GAP-0087, GAP-0088, GAP-0089, GAP-0095, GAP-0096, GAP-0099, GAP-0108 and GAP-0130.
+- Route inventory shows several intentional self-service auth-only paths and a few policy decisions requiring owner confirmation. No comprehensive route-matrix test was found; no tests executed and no route-level RBAC sign-off granted.
