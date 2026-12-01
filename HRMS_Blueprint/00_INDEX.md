@@ -598,3 +598,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Latest Cycle 01 source audit — Phase 119
 
 - Central/operational SQL migration inventory and dependency-order review: [CYCLE-01-SOURCE-AUDIT-PHASE-119.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-119.md) — no new ID; operational PostgreSQL baseline remains a P0 blocker.
+## Latest Cycle 01 source audit — Phase 120
+
+- Operational Prisma schema vs legacy migration inventory: [CYCLE-01-SOURCE-AUDIT-PHASE-120.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-120.md) — GAP-0003 P0 strengthened; 82 models vs 76 legacy CREATE TABLE declarations.
