@@ -2909,3 +2909,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **GAP-0005:** no expired-lease recovery worker or admin retry path. Crash-left provisioning rows are not reclaimed; handled seed failures are marked failed and release lease, but duplicate subdomain/email checks block a new registration attempt. Current tests assert source/schema patterns, not actual lifecycle/recovery.
 - **No new finding and no closure.** Static inspection only; no tests, signup, HTTP, DB/catalog, SQL/migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue remaining P1/P2 audit work, then consolidate the dependency-ordered implementation plan and exact verification checklist. P0/P1 blockers remain release-blocking.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 104 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 104 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-104.md`.
+- **GAP-0009:** Recruitment controller omits the required `req.db` argument for getInterview, updateInterview, cancelInterview and submitFeedback, while service signatures expect the DB first. Interview get/update/cancel service operations are ID-only without company binding; feedback does not verify company ownership or assigned-interviewer membership. Feedback route uses auth only. No dedicated Recruitment test file was found in backend/test.
+- **No new GAP ID and no closure.** Static source/test-inventory inspection only; no tests, server boot, HTTP/browser request, database/catalog access, SQL/migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue Phase 105 with the next unverified high-risk P1 source/test area. GAP-0009 and other P0/P1 blockers remain open; full audit and release readiness are In Progress.
