@@ -2953,3 +2953,18 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0020: current notification service now registers sockets with userId + tenantId + companyId and filters user/company fan-out by the exact tenant/company pair. Existing fake-socket tests cover service-level isolation. Remaining P0 acceptance: real authenticated `/auth/ws-ticket` endpoint + HTTP upgrade tests, expiry/replay/reconnect, unexpected path/untrusted Origin rejection, and multi-replica ticket-store or verified sticky-routing behavior. Ticket storage is a process-local Map with 15-second TTL; real cross-replica consumption is not supported by that store.
 - No new GAP ID and no finding closed. Static source/test-inventory inspection only; no tests, server boot, HTTP/socket request, database/catalog access, SQL/migration, deployment, payment/provider or backup/restore operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - Next: continue Phase 108 with the next highest-risk unverified P0/P1 source-to-test area; preserve GAP-0020 and all other P0/P1 blockers until exact-head CI and disposable-environment acceptance evidence exists.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 108 checkpoint (2026-12-01)
+
+- Working branch: `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- Phase 108 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md`.
+- GAP-0124 P1 remains Open: `isPlatformAdmin(userId)` and auth middleware query Central `central_user_index` by tenant-local user ID only; no signed Central tenant binding. Existing middleware integration fixture has one tenant and no duplicate-UUID cross-tenant test.
+- GAP-0125 P1 remains Open: logout writes refresh-token hash but swallows write failure; refresh does not consult blacklist or consume/revoke old token. No replay/concurrent rotation tests.
+- GAP-0126 P2 remains Open: reset-password lookup, password update and used-flag update are separate operations; no concurrent consume/rollback tests.
+- GAP-0127 P1 new: OTP verification reads and validates a live OTP then deletes separately; two concurrent requests can both pass before deletion, and login purpose issues a session per successful request. Attempt counter is also read-then-set. Existing OTP tests cover namespacing only.
+- Phase 108 was static source/test-inventory inspection. No tests, login/OTP/reset/refresh/logout requests, replay/concurrency simulation, server boot, database/catalog access, SQL/migration, deployment, payment/provider or customer-data operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- Master register now has 127 distinct GAP IDs. Module tracker has 29 module/capability rows; all dimensions remain Not Assessed pending complete module-wide evidence. No module is certified complete.
+- Next: Phase 109 should continue high-priority Leave/Attendance transaction integrity and authorization source-to-test review, then return to unresolved P0 tenant/migration/backup gates. Preserve all P0/P1 blockers pending exact-head CI and disposable-environment acceptance.
