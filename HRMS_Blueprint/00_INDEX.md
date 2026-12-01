@@ -607,3 +607,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Latest Cycle 01 source audit — Phase 122
 
 - Employee nested child bulk-replacement atomicity: [CYCLE-01-SOURCE-AUDIT-PHASE-122.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-122.md) — GAP-0141 P1.
+
+## Latest Cycle 01 source audit — Phase 123
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-123.md` — employee/company reference matrix across Leave, Attendance and Payroll.
+- No new GAP ID. Revalidated GAP-0046 same-company FK integrity, GAP-0081 salary-structure ownership, GAP-0086 Payroll report child readers, GAP-0094 shift-reader ownership, GAP-0106 payroll atomicity, GAP-0122 Leave atomicity, GAP-0123 Attendance transition atomicity and GAP-0002 two-company isolation proof.
+- Selected company-scope and ownership tests exist; no tests were executed and module sign-off remains Not Assessed.
