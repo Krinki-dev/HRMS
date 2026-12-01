@@ -2851,3 +2851,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Automation queue:** GAP-0061 remains Open. KYC queue is process-local; startWorker only logs and does not recover persisted tasks after restart. GAP-0113 remains Open: route paths inspect private Prisma datasource internals and use environment fallbacks; queue constructs a second Prisma client and worker can default to new PrismaClient.
 - **No new finding and no closure.** Static source/test inspection only; no tests, worker, HTTP, DB, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - **Next:** continue P1 reference integrity, role authorization and background task lifecycle reviews; retain the P0/P1 blockers until exact-head CI and disposable-environment acceptance evidence exists.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 99 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 99 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-99.md`.
+- **GAP-0095 expansion:** three active platform-only guards still allow JWT role string super_admin as an alternative to Central-derived req.user.is_platform_admin: Admin routes, Plans routes and Company Document Review. Central auth middleware sources the boolean from central_user_index, but the guards also trust decoded.role. No dedicated route-level guard test was found.
+- **GAP-0100 remains separate:** subscription admin routes use restrictTo role strings and caller-selected path tenant ID as RLS context.
+- **No new finding and no closure.** Static source/test inspection only; no tests, HTTP, database, migration or deployment operations. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- **Next:** continue P1 source/test reconciliation, especially RBAC policy/route coverage and remaining object-level ownership gaps. Preserve all release blockers pending exact-head CI and disposable-environment acceptance.
