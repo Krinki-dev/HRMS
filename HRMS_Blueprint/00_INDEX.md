@@ -443,3 +443,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-60.md` — disposition of schema-only candidates and backup configuration review (2026-11-30).
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
+
+
+## Latest audit report — Phase 90 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-90.md` — authentication identity/session revalidation, platform-admin role guard, OTP identity positive control and audit matrix completeness.
+- Revalidated GAP-0095, GAP-0124, GAP-0125 and GAP-0126; no new finding or closure.
+- Matrix completeness remains draft: 111 of 126 historical rows still need finding-specific status/evidence/acceptance normalization. `copyAllowed=false`.
