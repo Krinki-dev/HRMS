@@ -1337,3 +1337,10 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - GAP-0082 remains separately open for parent employee company ownership; GAP-0046/GAP-0102 and GAP-0118 remain open. No duplicate ID.
 - employee-workbook-schema.test.js validates workbook schema/references, not API bulk replacement transaction rollback; no dedicated Employee extended-service bulk test found. No tests executed.
 - Static source/controller/route/test inventory only; no app source/test/schema/SQL changes; copyAllowed=false; main untouched.
+
+## Cycle 01 Phase 123 — Employee/company reference matrix (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-123.md`.
+- **No new GAP ID.** Matrix review across Leave, Attendance and Payroll reconfirmed application-level company checks in selected paths while database foreign keys remain ID-only for multiple employee/leave-type/salary-structure relations. This is already captured by GAP-0046; do not create one duplicate finding per model.
+- Revalidated GAP-0081 salary-structure ownership, GAP-0086 Payroll report child readers, GAP-0094 employee-shift reader company predicate, GAP-0106 Payroll processing atomicity, GAP-0122 Leave application/balance/attendance atomicity, GAP-0123 Attendance regularization/overtime atomicity and GAP-0002 exhaustive two-company isolation proof.
+- Positive controls and test-inventory limits are recorded in the Phase 123 report. No tests executed; no app source/test/schema/SQL changed; protected main untouched.
