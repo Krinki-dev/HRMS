@@ -382,3 +382,10 @@ GAP-0061 remains Open: KYC queue is a process-local array; startWorker does not 
 GAP-0095 remains Open. The role-string fallback is present in three platform-only guard implementations: Admin routes, Plans routes and Company Document Review. Each accepts decoded JWT role super_admin even when Central-derived req.user.is_platform_admin is false. Auth middleware explicitly sources the latter from Central, but the route guards still trust the role claim as an alternative. No dedicated route-level platform-admin guard test was found.
 
 **Phase 99 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-99.md. Static source/test inspection only; no tests or HTTP requests.
+
+
+## Phase 100 — Settings and Attendance RBAC policy consistency review (2026-12-01)
+
+GAP-0073 remains Open: Attendance shift/holiday writes use Attendance module permissions without the Settings-side setup-complete/admin-role gate; role allowlists and seeded role labels differ. GAP-0087 remains Open: Settings GET /departments, /designations and /branches have no settings.view guard, although service queries are company-scoped.
+
+**Phase 100 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-100.md. Source/test inspection only; no tests, HTTP requests or DB operations.
