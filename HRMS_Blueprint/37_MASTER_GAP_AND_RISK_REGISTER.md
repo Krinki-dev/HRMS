@@ -1498,3 +1498,10 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated GAP-0139 (repeat publish emails), GAP-0096 (employee CSV export uses employees.view), GAP-0039/GAP-0097 (CSV formula injection), GAP-0108 (audit activity scope), GAP-0130 (Dashboard company predicates), and GAP-0144 (Form16 sensitive export policy).
 - No Form16 PDF/email delivery path found in inspected Compliance module. No tests executed; no CSV/email/SMS/WebSocket/PDF/Form16/database/SQL/deployment/customer-data operation; no app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
 
+
+
+### Phase 133 supplemental SMTP transport revalidation
+
+- Revalidated **GAP-0128 P1**: shared email transport and SMTP test-email handler continue to set `tls.rejectUnauthorized = false`; certificate-chain/hostname verification remains disabled.
+- Revalidated **GAP-0129 P2**: shared transporter cache key omits password and secure/TLS mode; notification configuration updates do not invalidate the cached transport. No SMTP connection or interception test was performed.
+
