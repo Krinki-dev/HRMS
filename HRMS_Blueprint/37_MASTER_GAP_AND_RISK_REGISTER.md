@@ -1166,3 +1166,32 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - GAP-0122 P1 remains Open: Leave apply creates an application and separately reserves balance; approve/reject/cancel combine status, balance and attendance through independent writes without transaction or conditional prior-state transition. Concurrent applications may pass overlap/balance checks before either reservation; concurrent transitions may apply duplicate deltas.
 - GAP-0123 P2 remains Open: Attendance regularization approval writes attendance and request status separately; overtime approval updates status and separately increments comp-off balance without requiring `ot_status = pending`. Repeated approval can increment accrual more than once.
 - Existing company/employee scope and route permission controls were observed. No new cross-company finding or canonical closure. Static source/test-inventory inspection only; no tests, HTTP, DB/catalog, SQL/migration or deployment operation; no application source/test/schema changes; `main` untouched; `copyAllowed=false`.
+
+
+## GAP-0128 — SMTP TLS certificate verification is disabled
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed insecure transport configuration; no live interception test performed.
+- **Module:** Notifications / email transport security.
+- **Evidence:** `backend/shared/utils/emailService.js` blob SHA `e62ebc76d0c5a0669ede23f1afe93e22faccc2eb`, `getTransporter()` sets Nodemailer `tls.rejectUnauthorized = false`; `backend/modules/notifications/notifications.routes.js` blob SHA `ef0555fd5e9f7702777276e04411d5858a6ab9d0`, SMTP test-email handler independently sets the same option.
+- **Finding:** SMTP certificate-chain and hostname validation are disabled for normal shared email delivery and the test-email route. An attacker able to intercept/redirect the connection may present an untrusted certificate and potentially observe SMTP credentials and message content. Network reachability/exploitability was not tested.
+- **Required fix:** Enable standard TLS certificate/hostname validation. If private CAs are required, support explicit trusted CA configuration; do not globally disable verification.
+- **Acceptance:** tests prove invalid/expired/wrong-host certificates are rejected for both transport paths and a configured trusted CA succeeds; no credentials/message are sent on validation failure.
+
+## GAP-0129 — SMTP transporter cache does not reflect credential or TLS-setting changes
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed cache-key/invalidation defect; no live SMTP credential-rotation test performed.
+- **Module:** Notifications / email delivery configuration.
+- **Evidence:** `backend/shared/utils/emailService.js` blob SHA `e62ebc76d0c5a0669ede23f1afe93e22faccc2eb`; `getCacheKey()` includes host, port and username but omits password and secure/TLS mode. `backend/modules/notifications/notifications.routes.js` blob SHA `ef0555fd5e9f7702777276e04411d5858a6ab9d0`; PUT `/notifications` updates encrypted credentials and TLS mode without invalidating the shared email-service cache.
+- **Finding:** Changing only the SMTP password or secure/TLS mode preserves the cache key; subsequent email sends can keep using the old transporter configuration.
+- **Required fix:** Include a non-reversible configuration version/fingerprint in cache identity or invalidate the company's cached transport after successful configuration changes. Never place raw credentials in cache keys or logs.
+- **Acceptance:** password rotation, TLS-mode change, host/port change and concurrent send/config-update tests prove the next send uses the new saved configuration.
+
+## Cycle 01 Phase 110 — cross-phase deduplication and Notifications transport audit
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-110.md`.
+- Reconciled historical identity: 127 distinct GAP IDs through GAP-0127 is an ID count, not a root-cause count. At least GAP-0041, GAP-0109 and GAP-0117 are explicitly superseded duplicate IDs; GAP-0053/0054 are consolidated and GAP-0059 is residual under GAP-0032. GAP-0030 and GAP-0033 have separate superseded dispositions. Exact canonical root-cause count remains unverified.
+- Revalidated without duplicate IDs: Reports payroll-child reader remains GAP-0086; Expense approval item/claim binding remains GAP-0083; upload controls remain GAP-0028; employee linkage remains GAP-0046; Settings GET permission omissions remain GAP-0087.
+- Added GAP-0128 P1 for disabled SMTP TLS certificate validation and GAP-0129 P2 for stale cached SMTP transport after credential/TLS-setting changes.
+- Phase 108/109 are revalidation passes, not full module coverage. No module status promoted. No tests/runtime/provider/DB/SQL/migration/deployment operations; no application source/test/schema/SQL changed; main untouched; copyAllowed=false.
