@@ -710,3 +710,11 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Added GAP-0128 P1 (SMTP TLS certificate verification disabled) and GAP-0129 P2 (SMTP transporter cache does not reflect password/TLS-setting changes).
 - Reports, Expenses and Settings spot checks mapped to existing GAP-0086, GAP-0083, GAP-0028, GAP-0046 and GAP-0087; no duplicate IDs created.
 - This is focused source evidence, not module sign-off. All 29 module rows retain their existing dimension statuses; no module promoted to complete. No tests/runtime/provider/DB/SQL/migration/deployment operation; no app source/test/schema/SQL changes.
+
+## Cycle 01 Phase 111 — Dashboard source-to-UI audit
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-111.md`.
+- Added GAP-0130 P1 for missing company scoping across Dashboard statistics and birthday queries.
+- Added GAP-0131 P2 for DashboardPage calling missing optional API methods, leaving activity and birthday panels permanently empty.
+- Expanded GAP-0108 for unscoped Dashboard activity audit-log reader; no duplicate ID.
+- No Dashboard-specific backend test file found in the inspected test directory. Static source/test-inventory review only; no tests/browser/HTTP/DB execution. Dashboard module remains Not Assessed; no module sign-off.
