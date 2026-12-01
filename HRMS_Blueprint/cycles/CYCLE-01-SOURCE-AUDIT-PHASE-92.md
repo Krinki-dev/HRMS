@@ -87,9 +87,10 @@ GAP-0021 and GAP-0066 remain closed only for their narrow handler-export and syn
 **Current source/test evidence**
 - `wsTicket.js` issues 15-second one-time tickets from a process-local `Map`.
 - `server.js` consumes the ticket during the `/ws` HTTP upgrade and registers the identity returned by the ticket.
+- `ws-ticket.test.js` exercises the ticket helper and verifies identity propagation plus one-time consume/replay; it does not test the 15-second expiry clock or a real socket endpoint.
 - `notifications-websocket-scope.test.js` uses fake EventEmitter sockets to verify service-level tenant/company broadcast scoping.
 
-**Gap:** no reviewed test exercises the real ticket endpoint, HTTP upgrade, replay/expiry, reconnect or cross-replica ticket consumption. A process-local ticket store creates a multi-replica availability constraint even though the service-level company broadcast tests are positive controls.
+**Gap:** helper-level ticket issue/consume/replay is covered, but no reviewed test exercises the real ticket endpoint, HTTP upgrade, TTL expiry, reconnect or cross-replica ticket consumption. A process-local ticket store creates a multi-replica availability constraint even though the service-level company broadcast tests are positive controls.
 
 **Acceptance:** authenticated real socket tests for issue/consume, expiry, replay, handshake rejection, reconnect, Company A/B isolation and multi-replica routing or a shared atomic ticket store.
 
