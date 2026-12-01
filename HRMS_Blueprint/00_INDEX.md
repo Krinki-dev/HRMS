@@ -524,3 +524,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - cycles/CYCLE-01-SOURCE-AUDIT-PHASE-106.md — Payroll monthly, bank-transfer, PF and ESI report child-record company scoping review.
 - GAP-0086 remains Open: Payroll report methods scope the parent run by company but child payslip reads filter by run ID only; bank-transfer/PF/ESI outputs include sensitive employee banking/statutory fields. Requires malformed child-reference two-company negative tests.
 - Static source/test-inventory inspection only. No tests, HTTP/browser requests, server boot or database operations.
+
+
+### Latest Cycle 01 source audit — Phase 107
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-107.md` — WebSocket ticket issuance, HTTP upgrade, socket identity, tenant/company fan-out and multi-replica source-to-test review.
+- GAP-0020 remains P0/Open pending real endpoint + WebSocket integration, TTL/replay/reconnect and cross-replica acceptance. Current service fan-out is exact tenant/company scoped; earlier unscoped broadcast is corrected in source. No runtime tests were executed.
