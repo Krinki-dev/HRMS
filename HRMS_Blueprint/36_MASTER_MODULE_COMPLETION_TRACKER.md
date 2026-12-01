@@ -691,3 +691,8 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-89.md`; GAP-0124 P1, GAP-0125 P1 and GAP-0126 P2 added to risk register, manifest and matrix.
 - Findings cover tenant-bound platform-admin identity lookup, refresh-token blacklist/rotation enforcement and atomic password-reset token consumption.
 - No auth tests/runtime token operations/DB/SQL/migration. No application code changed. `copyAllowed=false`.
+
+
+## 2026-12-01 audit evidence note — Phase 108
+
+Phase 108 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md`) revalidated Authentication / Sessions / OTP / Password Reset / Central platform-admin identity. GAP-0124, GAP-0125 and GAP-0126 remain Open; GAP-0127 P1 was added for non-atomic OTP consumption under concurrent verification. Existing auth tests cover selected tenant binding, OTP identifier namespacing and reset workspace selection, but do not cover refresh replay, logout revocation, reset-token concurrency or OTP concurrent consumption. No tests were executed. Keep all HRMS-AUTH dimensions Not Assessed until full route → service → schema → integration → browser E2E audit is complete; focused source evidence does not establish module completion.
