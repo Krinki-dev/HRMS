@@ -25,7 +25,7 @@ Current Razorpay source:
 
 PhonePe webhook currently acknowledges without changing payment state; JioPay and payout callbacks are explicitly disabled with HTTP 503. This is safer than accepting unverified callbacks, but provider support is not complete.
 
-**Residual risk:** no dedicated webhook integration test was found in the current backend test inventory. Event inbox status claiming is not an atomic processing lease; concurrent delivery must be tested against downstream conditional order/invoice settlement and event-state transitions. Out-of-order event behavior and retry after partial failure are also not demonstrated by test evidence.
+**Residual risk:** helper-level tests exist: razorpay-payment-verification.test.js verifies signature/raw-body and captured-payment matching, while subscription-payment-verification.test.js checks stored subscription selection snapshots. No end-to-end event-inbox/settlement integration test was found. Event inbox status claiming is not an atomic processing lease; concurrent delivery must be tested against downstream conditional order/invoice settlement and event-state transitions. Out-of-order event behavior and retry after partial failure are also not demonstrated by test evidence.
 
 **Disposition:** Partially addressed. Add disposable PostgreSQL webhook tests for duplicate/concurrent delivery, payload mismatch, out-of-order captured/failed events, amount/currency/tenant mismatch, partial retry and invoice/subscription invariants. No live payment was performed.
 
