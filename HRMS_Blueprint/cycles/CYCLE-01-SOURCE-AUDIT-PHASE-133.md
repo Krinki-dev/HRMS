@@ -70,3 +70,8 @@ Continue Phase 132 across remaining sensitive exports and communication paths: e
 ## Next recommended audit
 
 Continue Phase 134 with security-sensitive audit/logging and messaging sinks: logger payloads and exception paths, audit before/after values, email/SMS provider error responses, upload/URL logging, and user-controlled HTML/URL fields across the remaining modules. Reuse GAP-0108, GAP-0112, GAP-0136, GAP-0144, GAP-0145 and GAP-0146 where the root cause matches.
+
+
+### Phase 133 supplemental revalidation — SMTP transport
+
+- The shared email transport and the SMTP test-email handler both still set `tls.rejectUnauthorized = false`; **GAP-0128 P1** remains Open. The transporter cache key still omits password and secure/TLS mode, and configuration updates do not invalidate the cache; **GAP-0129 P2** remains Open. No SMTP connection or interception test was performed. See the Phase 134 evidence review for the current shared email transport source.
