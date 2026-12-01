@@ -797,3 +797,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-124.md`.
 - Revalidated Employee/Training/Performance/Assets/Expenses reference controls. GAP-0046, GAP-0027, GAP-0083, GAP-0084, GAP-0105, GAP-0133, GAP-0134 and GAP-0135 remain open; GAP-0026 remains Fixed — Awaiting CI/E2E verification.
 - Selected module ownership tests exist, but no tests were executed. Employee, Training, Performance, Assets and Expenses remain Not Assessed for formal sign-off. Employee exit/FnF service route exposure remains unverified.
+
+
+## Cycle 01 Phase 125 — Compliance, onboarding and import/export
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-125.md`.
+- Added GAP-0142 P2 for non-transactional Compliance bulk UAN updates. Revalidated GAP-0086, GAP-0118, GAP-0096, GAP-0097 and GAP-0046.
+- Compliance/Reports payslip readers still require same-company child relation defense; onboarding draft employee reference requires company/active-state validation. Workbook validator is not proof of an active XLSX route. No tests executed; Compliance, Employees and Reports remain Not Assessed for formal sign-off.
