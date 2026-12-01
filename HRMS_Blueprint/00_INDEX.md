@@ -445,11 +445,11 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 93 (2026-12-01)
+## Latest audit report — Phase 94 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-93.md` — P1 source-to-test review for KYC permissions/employee linking, dashboard and audit company scope, platform-admin authority, employee export permissions, billing event attribution, KYC worker context, Recruitment controller arguments, migration SQL and Prisma client lifecycle.
-- Eleven selected findings were re-fetched and compared with the current backend test inventory. Several have no dedicated regression test; no new finding or closure was recorded.
-- Matrix normalization remains complete: 126 unique IDs, 0 generic placeholders. Full source audit, exact-head CI, runtime/API/browser tests and release readiness remain In Progress. `copyAllowed=false`.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-94.md` — P1 workflow ownership, authorization and atomicity revalidation across Performance, Assets, Payroll, Expenses, Automation, Recruitment and Leave.
+- Current-source corrections: GAP-0025's company-parent checks exist (awaiting focused verification); salary-structure assignment, expense item membership, automation task cancellation/visibility, Recruitment reference IDs, Payroll processing and Leave lifecycle atomicity remain open.
+- No new finding or closure. Matrix normalization remains complete: 126 unique IDs, 0 generic placeholders. Full source audit, exact-head CI, runtime/API/browser tests and release readiness remain In Progress. `copyAllowed=false`.
 
 ### Previous checkpoint — Phase 92 (2026-12-01)
 
