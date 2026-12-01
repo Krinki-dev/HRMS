@@ -445,11 +445,15 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 98 (2026-12-01)
+## Latest audit report — Phase 99 (2026-12-01)
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-98.md` — Employee nested-resource ownership and KYC queue durability/datasource propagation.
-- GAP-0082: extended Employee nested routes lack parent-company validation. GAP-0061: KYC queue is process-local and startWorker does not recover persisted tasks. GAP-0113: worker datasource uses private Prisma internals/environment fallbacks and may default to a new PrismaClient.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-99.md` — platform-admin authority consistency across Admin, Plans and Company Document Review.
+- GAP-0095 now records three separate guards that accept JWT role super_admin as an alternative to Central-derived is_platform_admin. No dedicated route-level guard test found; finding remains Open.
 - No new finding or closure. Matrix remains 126 unique IDs and 0 generic placeholders. Full audit/release readiness remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 98 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-98.md` — Employee nested-resource ownership and KYC queue durability/datasource propagation. GAP-0082, GAP-0061 and GAP-0113 remain Open.
 
 ### Previous checkpoint — Phase 97 (2026-12-01)
 
