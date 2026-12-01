@@ -38,14 +38,11 @@ The one-time consume behavior is positive but does not repair the identity-bindi
 
 ## 4. GAP-0120 — Central KYC RLS policy mismatch
 
-Current source has three conflicting policy definitions:
-- central_schema.sql bootstrap creates a tenant policy for central_kyc_records permitting platform admin or matching app.current_tenant;
-- 20261125_central_kyc_tenant_isolation.sql creates the same tenant-context policy;
-- 20261128_central_rls_policy_completion.sql drops those policy names and creates central_kyc_records_platform_admin, permitting platform-admin context only.
+Current source comparison shows the final bootstrap and post-completion KYC policy are both platform-admin-only: central_schema.sql creates central_kyc_records_platform_admin, and 20261128_central_rls_policy_completion.sql drops/recreates that same policy. The intermediate 20261125_central_kyc_tenant_isolation.sql temporarily installs a tenant-context policy; the later completion migration supersedes it.
 
-Meanwhile centralDb.js performs KYC lookup/create/upsert/link using withTenantRLS, not withPlatformAdminRLS. On a database where the later policy is applied, these helper calls are not authorized by the policy unless platform-admin context is supplied. This is a source-level policy/helper mismatch, not a live catalog result.
+The unresolved issue is helper/policy compatibility: centralDb.js performs KYC lookup/create/upsert/link using withTenantRLS, not withPlatformAdminRLS. Under the final platform-admin-only policy, these helper calls are not authorized unless platform-admin context is supplied. This is a source-level policy/helper mismatch, not a live catalog result.
 
-The Central bootstrap schema also declares aadhaar_hash TEXT NOT NULL UNIQUE, while the tenant-isolation migration drops the global unique constraint and creates a composite (tenant_id, aadhaar_hash) index. Clean-install/upgrade parity therefore needs explicit review beyond policy names.
+A separate fresh-install/upgrade schema mismatch remains: central_schema.sql declares aadhaar_hash TEXT NOT NULL UNIQUE, while the migration drops the global unique constraint and creates a composite (tenant_id, aadhaar_hash) index. Therefore the final policy semantics are aligned, but uniqueness/index semantics are not.
 
 **Acceptance:** owner must decide tenant-HR versus platform-only KYC access. Align bootstrap, all upgrade migrations and helper transaction context. Test pg_policies, uniqueness/index definitions, tenant A/B, legacy NULL rows, platform-admin behavior and helper CRUD using the actual non-owner/non-BYPASSRLS application role on disposable PostgreSQL.
 
