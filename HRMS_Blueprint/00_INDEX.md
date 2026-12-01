@@ -530,3 +530,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-107.md` — WebSocket ticket issuance, HTTP upgrade, socket identity, tenant/company fan-out and multi-replica source-to-test review.
 - GAP-0020 remains P0/Open pending real endpoint + WebSocket integration, TTL/replay/reconnect and cross-replica acceptance. Current service fan-out is exact tenant/company scoped; earlier unscoped broadcast is corrected in source. No runtime tests were executed.
+
+
+### Latest Cycle 01 source audit — Phase 108
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md` — authentication platform-admin tenant binding, refresh/logout revocation, password-reset one-time consumption and OTP concurrency review.
+- GAP-0124/0125/0126 remain Open; new GAP-0127 P1 records a concurrent OTP-consumption race. No runtime tests were executed. Master register now contains 127 distinct GAP IDs; module tracker still has 29 module rows and no module promoted to verified completion.
