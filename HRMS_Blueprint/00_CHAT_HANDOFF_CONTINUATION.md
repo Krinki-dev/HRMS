@@ -2778,3 +2778,17 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - **Matrix:** 175 table rows at Phase 92 (169 historical/phase rows plus 6 P0 crosswalk rows), 126 unique IDs, no missing IDs, zero generic placeholders. This is documentation normalization only.
 - **No new finding or closure.** No app source/test/schema/SQL changes; no tests, server boot, HTTP/browser request, DB/catalog/SQL/migration, backup/restore, deployment, payment/provider, credential or destructive operation. `copyAllowed=false`.
 - **Next:** independently validate the PostgreSQL baseline and two-company operational isolation harness first; then full authentication E2E, real signup/provisioning lifecycle, backup/restore proof and real WebSocket integration. Do not close any P0 without actual disposable-environment evidence.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 93 checkpoint (2026-12-01)
+
+- **Working branch:** `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- **Phase 93 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-93.md`.
+- **P1 source/test crosswalk:** re-fetched current source for GAP-0090, GAP-0091, GAP-0092, GAP-0095, GAP-0096, GAP-0108, GAP-0110, GAP-0113, GAP-0114, GAP-0115 and GAP-0116. Matrix now records exact source/test coverage and acceptance.
+- **Important refinements:** GAP-0090's verify-contact route lacks an HR/KYC guard, but current SELECT fields do not substantiate the earlier alleged contact-hash oracle; GAP-0091's KYC link helper does not validate the target employee's operational company; Dashboard stats/activity and Audit list/count omit company predicates; platform-admin route guard accepts the tenant role string; employee CSV export uses view permission; invalid-signature billing logs default to NULL tenant; KYC worker, Recruitment controller, migration trigger SQL and Prisma client cache have no dedicated test in the current backend test inventory.
+- **No new finding and no closure.** GAP-0097 remains a probable duplicate candidate of GAP-0039; GAP-0109 remains superseded by GAP-0091.
+- **Matrix:** 175 table rows at Phase 92 (169 historical/phase rows plus 6 P0 crosswalk rows), 126 unique IDs, no missing IDs, zero generic placeholders.
+- **Safety:** documentation-only updates. No application source/test/schema/SQL changes; no tests, server boot, HTTP/browser request, database/catalog/SQL/migration, backup/restore, deployment, payment/provider, credential or destructive operation. `copyAllowed=false`.
+- **Next:** continue independent source-to-test reconciliation for P1 tenant isolation, RBAC, operational data integrity and async worker paths. Prioritize the highest-impact company-scope gaps and avoid repeating already completed Phase 90–93 reviews.
