@@ -1,6 +1,6 @@
 # Master Gap Status and Disposition Matrix — Draft
 
-**Date:** 2026-11-30  
+**Date:** 2026-12-01  
 **Repository:** Krinki-dev/HRMS  
 **Branch:** architecture/postgres-tenant-isolation  
 **Starting HEAD:** 8b371d130556ec3f05fe0a8afd71dd00f597f4d5  
@@ -298,3 +298,16 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 **Matrix quality gate:** The draft contains 126 unique IDs through GAP-0126, but after P0 and selected Phase 47–90 evidence normalization, 78 historical rows still use generic verification wording. This is not a finding count or a defect count. Each such row must be replaced with its specific source, status, evidence date, test/verification state, acceptance criteria and dependency before the matrix can be signed off. The expected-reference manifest is a selected reference inventory and is not required to contain every security/product/operational finding.
 
 **Phase 90 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-90.md`. Static inspection only; no tests or runtime/database operations executed. No new gap ID; no closure; `copyAllowed=false`.
+
+## Phase 91 — matrix normalization and current-source reconciliation (2026-12-01)
+
+| Quality check | Result |
+|---|---|
+| Canonical finding IDs | 126 unique IDs, GAP-0001 through GAP-0126; none missing |
+| Historical/phase matrix rows | 169; repeated rows are evidence addenda, not new findings |
+| Generic placeholder status/evidence/action rows | 0 |
+| New findings or closures | None |
+
+Phase 91 corrected the broad GAP-0032 onboarding route claim: progress/save-step/complete exist in mounted `brand.routes.js`; only `/payroll/salary-components` remains missing. It also narrowed GAP-0043/0044 because legacy Settings DB-config GET/PUT/test handlers now return HTTP 410; all caller paths and egress controls remain to be verified. GAP-0097 is recorded as a probable duplicate candidate of GAP-0039 pending formal scope reconciliation. GAP-0109 is explicitly superseded by GAP-0091.
+
+**Phase 91 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-91.md`. Matrix normalization is complete as a documentation task; the matrix remains a draft. Exact-head CI, runtime/browser/API tests, PostgreSQL catalog checks, owner decisions and independent roadmap verification remain pending. No application source/test/schema/SQL changes; `copyAllowed=false`.
