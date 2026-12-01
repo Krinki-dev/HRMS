@@ -790,3 +790,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-123.md`.
 - Leave, Attendance and Payroll source paths show selected authenticated company predicates and writer-side parent validation; same-company DB FK integrity remains incomplete under GAP-0046. GAP-0094 shift readers, GAP-0081 salary-structure ownership, GAP-0086 report child readers, GAP-0106 Payroll atomicity, GAP-0122 Leave atomicity and GAP-0123 Attendance transition atomicity remain open.
 - Selected ownership tests exist, but no tests were executed and no module dimension is promoted. Leave, Attendance and Payroll remain Not Assessed for formal sign-off.
+
+
+## Cycle 01 Phase 124 — Workforce reference matrix
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-124.md`.
+- Revalidated Employee/Training/Performance/Assets/Expenses reference controls. GAP-0046, GAP-0027, GAP-0083, GAP-0084, GAP-0105, GAP-0133, GAP-0134 and GAP-0135 remain open; GAP-0026 remains Fixed — Awaiting CI/E2E verification.
+- Selected module ownership tests exist, but no tests were executed. Employee, Training, Performance, Assets and Expenses remain Not Assessed for formal sign-off. Employee exit/FnF service route exposure remains unverified.
