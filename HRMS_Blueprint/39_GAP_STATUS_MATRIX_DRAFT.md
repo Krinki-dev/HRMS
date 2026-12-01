@@ -324,3 +324,17 @@ Phase 91 corrected the broad GAP-0032 onboarding route claim: progress/save-step
 | GAP-0020 | Fake-socket service-scope tests; real ticket/HTTP-upgrade/multi-replica integration absent | Fixed at source — Awaiting integration |
 
 **Phase 92 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-92.md`. CI workflow configuration was inspected, but no workflow run result or test execution is claimed. No source/test/schema/SQL changes; no DB/migration/deployment/backup/restore operation.
+
+
+## Phase 93 — P1 authorization, ownership and tenant-context source-to-test review (2026-12-01)
+
+Re-fetched current source and compared it with the complete `backend/test` inventory for GAP-0090, GAP-0091, GAP-0092, GAP-0095, GAP-0096, GAP-0108, GAP-0110, GAP-0113, GAP-0114, GAP-0115 and GAP-0116. The first canonical rows now classify the actual test evidence and required acceptance:
+- KYC verify-contact lacks an HR/KYC guard, but the current KYC SELECT does not substantiate the previously alleged contact-hash oracle.
+- KYC-to-employee linking does not validate target employee company ownership.
+- Dashboard stats/activity and audit list/count omit company predicates in reviewed paths.
+- Platform-admin guard accepts a tenant role string as an alternative to the Central flag.
+- Employee CSV export uses view permission for personal data.
+- Invalid-signature billing events default to NULL tenant attribution.
+- KYC worker datasource/task context, Recruitment controller/service DB arguments, migration trigger SQL syntax and tenant Prisma cache lifecycle lack dedicated tests.
+
+**Phase 93 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-93.md`. These findings remain Open/In Progress. No new ID, no closure, no tests or runtime/database operations.
