@@ -1434,3 +1434,15 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Reports module's inspected mounted routes provide JSON summaries; no PDF/CSV report download route was found in the inspected Reports route/controller. This is a static inventory observation only.
 - No tests executed; no HTTP/server/DB/SQL/object-store/deployment/payment/provider/customer-data operations. No app source/test/schema/SQL changed; documentation only; `copyAllowed=false`; protected `main` untouched.
 
+
+
+## Cycle 01 — Phase 131: File ingress/egress, shared storage and backup artifacts (2026-12-01)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-131.md`.
+- **No new GAP ID.** Revalidated **GAP-0028 P1**: Expenses receipt upload uses Multer memoryStorage without size/type limits, does not invoke the available fail-closed ClamAV helper and has no explicit missing-file guard. Extend the same receipt lifecycle acceptance scope to validate that caller-supplied `receiptUrl` belongs to the authenticated company’s private MinIO object prefix and a successful upload; do not create a duplicate receipt-upload ID.
+- Revalidated **GAP-0009**: mounted Expenses receipt upload is auth + module-entitlement guarded but lacks explicit `expenses.create`; owner must decide whether employee self-service upload is intended and constrain it to employee/claim workflow.
+- Positive MinIO controls: UUID object key under company/module prefix, private/empty bucket policy and default one-hour presigned GET. Runtime bucket policy, credentials and URL expiry were not tested. MinIO helper defaults to minioadmin/minioadmin when environment values are absent; production credential state remains unverified, so no new production-compromise finding assigned.
+- Assets routes/service and Asset model expose no active attachment upload/download path in the inspected files. Recruitment persists caller-supplied candidate `resume_url` but has no app-managed upload/download handler. Training schema has `training_certificates.certificate_url`, but inspected Training routes/service have no certificate operations; treat as dormant/unwired, not a live exposure.
+- Revalidated **GAP-0035 P1**: backup dump is gzip-compressed but not application-layer encrypted before cloud upload. Revalidated **GAP-0074 P1**: OneDrive client-credentials token is used with Graph /me/drive. Revalidated **GAP-0076 P1 / GAP-0077 P1**: standard server does not start backup scheduler; hourly schedule misses non-zero minute configured times.
+- No tests executed; no file upload/scan, MinIO/provider connection, DB/pg_dump, backup/restore, SQL/migration/deployment or customer-data operation. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
+
