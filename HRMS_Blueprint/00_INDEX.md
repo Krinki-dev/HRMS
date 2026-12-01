@@ -601,3 +601,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Latest Cycle 01 source audit — Phase 120
 
 - Operational Prisma schema vs legacy migration inventory: [CYCLE-01-SOURCE-AUDIT-PHASE-120.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-120.md) — GAP-0003 P0 strengthened; 82 models vs 76 legacy CREATE TABLE declarations.
+## Latest Cycle 01 source audit — Phase 121
+
+- Trace of six models absent from the legacy initial migration: [CYCLE-01-SOURCE-AUDIT-PHASE-121.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-121.md) — five Employee models active; operational backup_config classification pending.
