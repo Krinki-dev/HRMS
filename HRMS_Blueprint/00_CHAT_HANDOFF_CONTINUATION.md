@@ -2968,3 +2968,15 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Phase 108 was static source/test-inventory inspection. No tests, login/OTP/reset/refresh/logout requests, replay/concurrency simulation, server boot, database/catalog access, SQL/migration, deployment, payment/provider or customer-data operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
 - Master register now has 127 distinct GAP IDs. Module tracker has 29 module/capability rows; all dimensions remain Not Assessed pending complete module-wide evidence. No module is certified complete.
 - Next: Phase 109 should continue high-priority Leave/Attendance transaction integrity and authorization source-to-test review, then return to unresolved P0 tenant/migration/backup gates. Preserve all P0/P1 blockers pending exact-head CI and disposable-environment acceptance.
+
+
+---
+
+## LATEST AUTHORITATIVE OVERRIDE — Cycle 01 Phase 109 checkpoint (2026-12-01)
+
+- Working branch: `architecture/postgres-tenant-isolation`; protected `main` untouched.
+- Phase 109 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`.
+- GAP-0122 P1 remains Open: Leave apply creates the application then separately reserves pending balance; approve/reject/cancel update application state and balance (plus attendance for approval) through independent writes. Concurrent apply can pass overlap/balance reads; concurrent state transitions can apply duplicate deltas. Require one transaction, conditional prior-state transitions, balance serialization and fault-injection/concurrency tests.
+- GAP-0123 P2 remains Open: regularization approval uses Promise.all for attendance + request status; overtime approval updates status then separately increments comp-off balance and does not require `ot_status = pending`. Repeated comp-off approval can increment accrual more than once. Require atomic claim + transaction + exactly-once accrual tests.
+- Existing company/employee ownership predicates and route permission gates were observed; this phase found no new cross-company disclosure path. Static source/test-inventory review only; no tests, HTTP, database/catalog, SQL/migration, business-data mutation or deployment operation. No application source/test/schema/SQL changes; `copyAllowed=false`.
+- Next: Phase 110 should continue the next highest-priority unresolved source-to-test tranche (remaining operational reference integrity / core HR sensitive readers), then reconcile all release blockers and exact-head CI evidence. Preserve all P0/P1 gates until disposable-environment acceptance.

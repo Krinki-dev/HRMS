@@ -536,3 +536,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md` — authentication platform-admin tenant binding, refresh/logout revocation, password-reset one-time consumption and OTP concurrency review.
 - GAP-0124/0125/0126 remain Open; new GAP-0127 P1 records a concurrent OTP-consumption race. No runtime tests were executed. Master register now contains 127 distinct GAP IDs; module tracker still has 29 module rows and no module promoted to verified completion.
+
+
+### Latest Cycle 01 source audit — Phase 109
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md` — Leave and Attendance transaction-integrity revalidation.
+- GAP-0122 P1 remains Open: Leave application/status/balance/attendance writes are not atomic and transitions are not compare-and-set guarded. GAP-0123 P2 remains Open: Attendance regularization/overtime writes are not atomic; overtime comp-off approval lacks a pending-state predicate and can increment accrual more than once. No tests were executed.

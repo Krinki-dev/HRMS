@@ -1158,3 +1158,11 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Revalidated GAP-0124 P1 (platform-admin lookup remains unbound to signed Central tenant), GAP-0125 P1 (refresh ignores blacklist; logout swallows blacklist write failure), and GAP-0126 P2 (reset token consume and password update are separate writes). Added GAP-0127 P1 for concurrent OTP consumption/attempt-counter race.
 - Existing tests inspected: auth refresh test checks tenant/company binding only; auth middleware integration fixture has one tenant; reset test checks workspace selection; OTP test checks identifier namespacing. None covers the newly identified lifecycle replay/concurrency acceptance.
 - Static source/test-inventory inspection only; no tests, auth requests, token replay/concurrency simulation, server boot, DB/catalog, SQL/migration or deployment operation. No application code/schema/test changes; `main` untouched; `copyAllowed=false`.
+
+
+## Cycle 01 Phase 109 — Leave and Attendance atomicity revalidation
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`.
+- GAP-0122 P1 remains Open: Leave apply creates an application and separately reserves balance; approve/reject/cancel combine status, balance and attendance through independent writes without transaction or conditional prior-state transition. Concurrent applications may pass overlap/balance checks before either reservation; concurrent transitions may apply duplicate deltas.
+- GAP-0123 P2 remains Open: Attendance regularization approval writes attendance and request status separately; overtime approval updates status and separately increments comp-off balance without requiring `ot_status = pending`. Repeated approval can increment accrual more than once.
+- Existing company/employee scope and route permission controls were observed. No new cross-company finding or canonical closure. Static source/test-inventory inspection only; no tests, HTTP, DB/catalog, SQL/migration or deployment operation; no application source/test/schema changes; `main` untouched; `copyAllowed=false`.

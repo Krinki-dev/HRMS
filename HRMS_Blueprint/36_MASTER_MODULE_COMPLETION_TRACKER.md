@@ -696,3 +696,8 @@ The dedicated Phase 77 report is now present on the current branch at `cycles/CY
 ## 2026-12-01 audit evidence note — Phase 108
 
 Phase 108 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md`) revalidated Authentication / Sessions / OTP / Password Reset / Central platform-admin identity. GAP-0124, GAP-0125 and GAP-0126 remain Open; GAP-0127 P1 was added for non-atomic OTP consumption under concurrent verification. Existing auth tests cover selected tenant binding, OTP identifier namespacing and reset workspace selection, but do not cover refresh replay, logout revocation, reset-token concurrency or OTP concurrent consumption. No tests were executed. Keep all HRMS-AUTH dimensions Not Assessed until full route → service → schema → integration → browser E2E audit is complete; focused source evidence does not establish module completion.
+
+
+## 2026-12-01 audit evidence note — Phase 109
+
+Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and Attendance state-transition integrity. GAP-0122 P1 remains Open for non-atomic Leave application, approval, rejection and cancellation writes, including balance reservation/concurrency. GAP-0123 P2 remains Open for non-atomic Attendance regularization and overtime-to-comp-off writes; overtime approval has no pending-state guard before comp-off accrual. Existing tests cover ownership/schema contracts, not fault-injection, concurrent transitions or replay. No tests were executed. Keep HRMS-LEAVE and HRMS-ATT dimensions Not Assessed until complete module-wide route → service → schema → integration → browser E2E evidence exists.

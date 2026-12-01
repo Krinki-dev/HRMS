@@ -564,3 +564,14 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | Password reset | Reset route reads unused/unexpired token, updates password, then marks used separately | GAP-0126 P2 remains Open. Conditional one-time consume and password update in one transaction; concurrent replay and rollback tests. |
 | OTP verification | `verifyOtp` reads latest unexpired row, checks hash, then deletes separately; failed-attempt counter is read then set | GAP-0127 P1 new. Atomic conditional consume with exactly-one-row result; atomic attempt count; concurrent correct verification yields exactly one login session. |
 | Existing focused tests | `auth-refresh-tenant-binding.test.js`, `auth-middleware.test.js`, `password-reset-workspace.test.js`, `otp-tenant-isolation.test.js` | Current coverage is partial: tenant binding, one-tenant Central lookup, reset workspace selection and OTP identifier namespacing. No refresh replay, reset concurrency, OTP concurrency or multi-tenant duplicate UUID acceptance. |
+
+
+## Phase 109 — Leave and Attendance transaction references
+
+| Workflow / path | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Leave apply | `leave.service.js::apply` validates employee/type/overlap/balance, creates pending application, then separately calls `_updateBalance` | GAP-0122 P1. Application + reservation in one transaction; serialize balance reservation; concurrent overlap/available-balance test. |
+| Leave approve/reject/cancel | Status update, balance deltas and (approval) attendance writes are independent operations; state read precedes ID-only update | GAP-0122 P1. Transaction + conditional expected-state update + exactly-once deltas; fault injection and approve/cancel/replay concurrency. |
+| Attendance regularization | Approval uses Promise.all for attendance upsert and request status update; reject reads pending then updates by ID | GAP-0123 P2. Conditional pending-state claim and transaction; concurrent approve/reject and rollback tests. |
+| Attendance overtime / comp-off | Approval query lacks `ot_status = pending`; status update is separate from leave-balance accrual increment | GAP-0123 P2. Atomic pending claim + status + exactly-once comp-off accrual; repeated/concurrent approval tests. |
+| Existing tests | `leave-tenant-ownership.test.js`, `attendance-regularization-schema-contract.test.js`, `attendance-tenant-ownership.test.js` | Ownership/schema coverage only. No transaction fault injection, concurrent state transition, replay or exactly-once accrual acceptance found in inspected suites. |

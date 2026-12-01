@@ -440,3 +440,14 @@ GAP-0124 P1 remains Open: Central platform-admin lookup in auth service and midd
 Existing tests cover selected workspace binding, single-tenant Central middleware behavior, reset workspace selection and OTP identifier namespacing. They do not cover token replay, concurrent rotation, reset-token concurrent consumption or OTP concurrent consumption. No tests were executed.
 
 **Phase 108 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-108.md`. Static source/test-inventory review only; no HTTP/auth calls, concurrency simulation, database/catalog, SQL/migration or deployment operation.
+
+
+## Phase 109 — Leave and Attendance transaction-integrity revalidation (2026-12-01)
+
+GAP-0122 P1 remains Open: Leave application creation and pending-balance reservation are separate writes; approval/rejection/cancellation update application state and balance (plus attendance on approval) through independent operations, without a transaction or conditional prior-state transition. Concurrent apply may pass overlap/available-balance reads before reservation; duplicate state transitions can apply balance deltas more than once.
+
+GAP-0123 P2 remains Open: Attendance regularization approval updates attendance and request status separately; overtime approval updates status then separately increments comp-off balance and does not require `ot_status = pending` in the initial lookup. Repeated/concurrent comp-off approval can increment accrual more than once.
+
+Existing company/employee predicates and route permission gates were observed. Existing tests cover ownership/schema contracts, not atomicity/concurrency/replay. No tests were executed.
+
+**Phase 109 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`. Static source/test-inventory review only; no HTTP, DB/catalog, SQL/migration or deployment operation.
