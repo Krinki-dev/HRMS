@@ -311,3 +311,16 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 Phase 91 corrected the broad GAP-0032 onboarding route claim: progress/save-step/complete exist in mounted `brand.routes.js`; only `/payroll/salary-components` remains missing. It also narrowed GAP-0043/0044 because legacy Settings DB-config GET/PUT/test handlers now return HTTP 410; all caller paths and egress controls remain to be verified. GAP-0097 is recorded as a probable duplicate candidate of GAP-0039 pending formal scope reconciliation. GAP-0109 is explicitly superseded by GAP-0091.
 
 **Phase 91 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-91.md`. Matrix normalization is complete as a documentation task; the matrix remains a draft. Exact-head CI, runtime/browser/API tests, PostgreSQL catalog checks, owner decisions and independent roadmap verification remain pending. No application source/test/schema/SQL changes; `copyAllowed=false`.
+
+## Phase 92 — P0 source-to-test evidence reconciliation (2026-12-01)
+
+| Active P0 | Current test/source classification | Disposition |
+|---|---|---|
+| GAP-0001 | Auth source-text/pure-helper tests plus a separate real Central PostgreSQL auth-middleware test; no full HTTP/browser login/OTP/refresh E2E | Fixed at source — Awaiting E2E |
+| GAP-0002 | Selected mocked ownership tests and real PostgreSQL Payroll/Compliance integration; Central RLS test is not operational company isolation | Open |
+| GAP-0003 | PostgreSQL Prisma schema conflicts with legacy MSSQL migration lock and T-SQL init SQL; no canonical PostgreSQL baseline | Open |
+| GAP-0004 | Storage helpers/readiness assertions exist; no full disposable DB signup/provisioning/paid-promotion lifecycle | Partially implemented |
+| GAP-0006 | Dedicated-only pg_dump/gzip upload; no restore implementation; deletion correctly fails closed; scheduler not started by server | Open |
+| GAP-0020 | Fake-socket service-scope tests; real ticket/HTTP-upgrade/multi-replica integration absent | Fixed at source — Awaiting integration |
+
+**Phase 92 evidence:** `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-92.md`. CI workflow configuration was inspected, but no workflow run result or test execution is claimed. No source/test/schema/SQL changes; no DB/migration/deployment/backup/restore operation.
