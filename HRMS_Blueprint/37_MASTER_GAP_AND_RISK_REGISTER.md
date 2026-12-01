@@ -1387,3 +1387,24 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - GAP-0024 revalidated: Recruitment interview feedback remains auth-only without assigned-interviewer authorization. GAP-0087 revalidated: Settings departments/designations/branches GETs omit settings.view. GAP-0095 revalidated: platform admin helper accepts role name super_admin. GAP-0096 revalidated: employee CSV export permission. GAP-0099 revalidated: public branch-link requester proof. GAP-0130 revalidated: Dashboard lacks company predicates and explicit module/action guard. GAP-0088/0089 Automation task authorization/cancellation remain open.
 - module-entitlements.test.js covers middleware behavior, not every mounted route. ownership-regression.test.js covers selected service/controller contracts; no comprehensive route-matrix test was found in the inspected backend/test inventory. No tests executed; no route-level RBAC sign-off.
 - Static review only; no app source/test/schema/SQL changed; docs only; protected main untouched.
+
+
+## GAP-0143 — Employee bank-account mutations lack dedicated sensitive-write permission
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed authorization inconsistency; no authenticated HTTP reproduction.
+- **Module:** Employees / bank details / Payroll bank-transfer output.
+- **Evidence:** `backend/modules/employees/employees.routes.js` SHA `e778d21fa4b368fa3dd387b27e19b56c13c166c6`; `backend/shared/middleware/permission.js` SHA `abd655f6c82bcf9728639cefe0b993712e654130`; `backend/modules/employees/employees.service.js` SHA `1ba30c3b9e438998a74c0865f9dabe31b6412fad`; `backend/modules/payroll/payroll.service.js` SHA `5426fe5692d9df9a767504b140b27d83dd11ac2c`; `backend/test/module-entitlements.test.js` SHA `25c8cdbe53887e50e05747f408ff88eb6f7c140d`; `backend/test/ownership-regression.test.js` SHA `779096d14539fb0f5883026c7a4375af223a7863`; Phase 128 report.
+- **Finding:** GET bank accounts requires `employees.view_sensitive`, but POST/PUT/DELETE bank-account routes require only ordinary `employees.edit`. The sensitive permission middleware deliberately does not grant built-in tenant admin roles an implicit bypass; ordinary permission middleware does. Bank-account creation accepts an account number, encrypts it, and defaults the new account to primary while demoting existing primary rows. Payroll bankTransferReport consumes the primary non-deleted bank account.
+- **Impact:** A user with ordinary employee-edit permission but no explicit sensitive-write permission can alter the bank destination represented in payroll bank-transfer output. This is a material financial-integrity/fraud exposure. No actual payment diversion or bank transfer was performed or established.
+- **Positive control:** Service methods bind the parent employee to authenticated companyId; update/delete also bind the child row to that employee. Existing ownership tests cover foreign-company parent rejection. This does not address route-level permission tier.
+- **Required fix:** Require explicit `employees.edit_sensitive` (or a separately approved equivalent bank-details permission) for bank create/update/delete; preserve company/employee/child checks; do not let ordinary tenant-admin role bypass grant sensitive write access; audit actor/time and before/after metadata without logging plaintext account numbers.
+- **Acceptance:** Route-level tests deny ordinary `employees.edit` and built-in tenant admins lacking explicit sensitive permission; authorized sensitive editors can perform permitted actions; platform-admin policy is separately tested; foreign employee/bank IDs fail; plaintext account numbers never appear in logs or ordinary API responses; bank-transfer output reflects only the authorized primary account.
+
+## Cycle 01 Phase 128 — Sensitive financial-data write authorization (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-128.md`.
+- **GAP-0143 P1 added:** Employee bank-account POST/PUT/DELETE routes use ordinary `employees.edit`, while bank-account GET requires `employees.view_sensitive`. The middleware has a stricter explicit sensitive-permission model; bank-account creation accepts an account number and makes the new row primary by default. Payroll bankTransferReport consumes the primary bank account. This creates a sensitive financial-write authorization gap; no real bank transfer or payment diversion is claimed.
+- Positive controls: service layer verifies company-owned parent employee and update/delete child ownership. Existing ownership tests cover those checks, not route permission parity.
+- Revalidated without duplicates: GAP-0009, GAP-0046, GAP-0088, GAP-0090, GAP-0091, GAP-0136 and GAP-0137.
+- Static source/test-inventory review only; no tests executed; no application source/test/schema/SQL changes; docs only; `copyAllowed=false`; protected `main` untouched.
