@@ -1408,3 +1408,14 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Positive controls: service layer verifies company-owned parent employee and update/delete child ownership. Existing ownership tests cover those checks, not route permission parity.
 - Revalidated without duplicates: GAP-0009, GAP-0046, GAP-0088, GAP-0090, GAP-0091, GAP-0136 and GAP-0137.
 - Static source/test-inventory review only; no tests executed; no application source/test/schema/SQL changes; docs only; `copyAllowed=false`; protected `main` untouched.
+
+
+## Cycle 01 Phase 129 — Payroll, TDS and KYC sensitive-response principal binding (2026-12-01)
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-129.md`.
+- **No new GAP ID.** Payroll self-payslip and TDS declaration endpoints derive employeeId from authenticated `req.user.employeeId`, but do not independently verify active employee + authenticated company ownership; this remains GAP-0046. Payroll payslip detail returns a raw row while list uses an explicit projection; no cross-employee access via client-selected employee ID was established.
+- Revalidated **GAP-0088**: root and nested KYC task list/detail routes are authentication-only, company-filter task rows, but return resultData/logs (and detail captcha image) without HR/creator authorization; worker result payload can contain sensitive Aadhaar/KYC data.
+- Revalidated **GAP-0089**: task cancellation writes by task ID without company predicate; captcha/OTP/confirm actions pre-read by company but then update by task ID alone.
+- Revalidated **GAP-0090**: root/nested KYC verify-contact routes lack HR/permission gate. Current Central lookup does not return the hash aliases consumed by the route, so a successful match oracle is not established; retain authorization/contract defect without overstating impact.
+- Revalidated **GAP-0091**: HR-gated KYC link still accepts employeeId without validating operational company ownership. KYC detail/duplicate-check company-scope ambiguity remains under GAP-0088/GAP-0091.
+- Static source/schema/test-inventory review only; no tests executed; no application source/test/schema/SQL changes; docs only; `copyAllowed=false`; protected `main` untouched.
