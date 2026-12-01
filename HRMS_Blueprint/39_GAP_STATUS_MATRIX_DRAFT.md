@@ -359,3 +359,10 @@ GAP-0008 is now **Partially addressed**: Razorpay verifies HMAC/raw body, requir
 GAP-0074 remains Open: OneDrive uses client_credentials but calls Microsoft Graph /me/drive for upload/list/delete. GAP-0076 remains Open: standard server bootstrap does not start backupService.scheduleAll. GAP-0077 remains Open: scheduler reads backup_time while Central Prisma declares schedule_time and schedule, and cadence/timezone semantics are not implemented.
 
 **Phase 96 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-96.md. Source/schema inspection only; no tests, server boot, provider calls, backup/restore or database operations.
+
+
+## Phase 97 — Upload, malware scanning and private file delivery review (2026-12-01)
+
+GAP-0011 is Partially addressed at helper level only: ClamAV INSTREAM helper fails closed, but Expenses and employee-photo upload paths do not invoke it; scanner tests cover only missing configuration and invalid buffers. GAP-0028 remains Open: Expenses Multer memoryStorage has no size limit, upload route lacks explicit permission middleware, and service uploads caller MIME/buffer directly to MinIO and returns a presigned URL. GAP-0037 remains Open: employee photos use MIME-header-only validation and are exposed through the public /uploads static mount. GAP-0063 remains Open: MinIO client defaults to minioadmin credentials.
+
+**Phase 97 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-97.md. Source/test inventory only; no tests, uploads, scanner/storage calls or DB operations.
