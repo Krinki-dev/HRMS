@@ -592,3 +592,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Latest Cycle 01 source audit — Phase 117
 
 - Backup retention pagination and restore safety: [CYCLE-01-SOURCE-AUDIT-PHASE-117.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-117.md) — GAP-0140; P0 restore gate remains open.
+## Latest Cycle 01 source audit — Phase 118
+
+- PostgreSQL tenant identity, routing and Central RLS revalidation: [CYCLE-01-SOURCE-AUDIT-PHASE-118.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-118.md) — no new ID; P0 tenancy and migration gates remain open.
