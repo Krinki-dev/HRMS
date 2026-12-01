@@ -3089,3 +3089,12 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - GAP-0082 parent employee ownership is separate and remains open; GAP-0046/GAP-0102 and GAP-0118 remain open.
 - Workbook schema test does not cover API bulkReplace transaction rollback; no dedicated extended Employee service bulk test found; no tests executed.
 - Static review only; no app source/test/schema/SQL changes; copyAllowed=false; main untouched.
+
+## LATEST HANDOFF — Cycle 01 Phase 123 (2026-12-01)
+
+- Latest completed audit: Phase 123, Employee/company reference matrix across Leave, Attendance and Payroll; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-123.md`.
+- No new GAP ID. Revalidated GAP-0046 (same-company FK integrity), GAP-0081 (salary-structure company ownership), GAP-0086 (Payroll report child readers), GAP-0094 (shift-reader company predicate), GAP-0106 (Payroll processing atomicity), GAP-0122 (Leave application/balance/attendance atomicity), GAP-0123 (Attendance regularization/overtime atomicity) and GAP-0002 (exhaustive two-company isolation proof).
+- Positive source controls: Leave validates employee and leave-type company ownership in key self-service/write paths; Attendance validates employee ownership in selected check-in/out/regularization/bulk paths; Payroll scopes run, employee and attendance selection by company. These do not replace composite DB integrity or complete endpoint tests.
+- Existing focused tests cover selected Leave and Attendance ownership predicates; Payroll integration test is real-PostgreSQL conditional on `PAYROLL_TEST_TENANT_DATABASE_URL`. No tests executed in this phase.
+- Static source/schema/test-inventory review only; no app source/test/schema/SQL changes; copyAllowed=false; protected main untouched. Leave, Attendance and Payroll remain Not Assessed.
+- Next: continue the reference matrix through employee transfers/exits, Training, Performance, Assets and Expenses; map any defects to existing GAP-0046 where they share the same DB-level company-reference root cause.
