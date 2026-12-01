@@ -474,3 +474,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - Additional lifecycle acceptance: candidate stage, stage history and requisition filled_count are separate writes; conversion is not atomic/idempotent; employee code count+1 allocation is concurrency-risky.
 - Related existing findings retained: GAP-0121 (foreign-company job posting reference), GAP-0102/GAP-0104 (organization references), GAP-0024 (interview/offer authorization), GAP-0114 (interview/offer DB contract).
 - Static source/schema/test-inventory review only. No Prisma validation/generation, tests, HTTP/browser/DB/SQL/migration operations. Recruitment remains Not Assessed.
+
+## Phase 113 — Performance concurrency and appraisal integrity (2026-12-01)
+
+- **GAP-0133 P2 added:** self/manager appraisal submission uses findFirst then create/update; schema lacks unique employee/cycle/type key, allowing concurrent duplicate appraisals and last-writer-wins updates.
+- **GAP-0134 P2 added:** goal weightage check/sum and create are separate operations; concurrent requests can exceed 100%.
+- Existing GAP-0025 retained; current company guards and selected ownership tests do not prove concurrency, state-transition, full authorization or E2E correctness.
+- No tests executed; static source/schema/test-inventory review only. Performance remains Not Assessed.
