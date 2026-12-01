@@ -584,3 +584,7 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - GAP-0136 P1: document list returns document_number/file_url under ordinary employees.view without sensitive permission/redaction.
 - GAP-0137 P2: document creation trusts caller isVerified under ordinary employees.edit.
 - GAP-0037 employee photo exposure remains a separate finding.
+
+## Latest Cycle 01 source audit — Phase 116
+
+- Payroll manual LOP adjustment recalculation and payslip publication retry/idempotency: [CYCLE-01-SOURCE-AUDIT-PHASE-116.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-116.md) — GAP-0138 / GAP-0139; static review only; Payroll remains Not Assessed.
