@@ -366,3 +366,12 @@ GAP-0074 remains Open: OneDrive uses client_credentials but calls Microsoft Grap
 GAP-0011 is Partially addressed at helper level only: ClamAV INSTREAM helper fails closed, but Expenses and employee-photo upload paths do not invoke it; scanner tests cover only missing configuration and invalid buffers. GAP-0028 remains Open: Expenses Multer memoryStorage has no size limit, upload route lacks explicit permission middleware, and service uploads caller MIME/buffer directly to MinIO and returns a presigned URL. GAP-0037 remains Open: employee photos use MIME-header-only validation and are exposed through the public /uploads static mount. GAP-0063 remains Open: MinIO client defaults to minioadmin credentials.
 
 **Phase 97 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-97.md. Source/test inventory only; no tests, uploads, scanner/storage calls or DB operations.
+
+
+## Phase 98 — Employee nested ownership and KYC queue durability review (2026-12-01)
+
+GAP-0082 remains Open: Employee extended controllers pass the URL employee ID directly into child services; nested address/education/family/previous-employment services filter by employee_id but do not first prove the parent employee belongs to authenticated company. Existing core bank/document tests do not cover this extended route tree.
+
+GAP-0061 remains Open: KYC queue is a process-local array; startWorker does not recover persisted tasks after restart and concurrency is per process. GAP-0113 remains Open: KYC start routes inspect private req.db._datasources and use environment fallbacks; queue constructs a second Prisma client and worker defaults to new PrismaClient if no db is injected.
+
+**Phase 98 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-98.md. Source/test inspection only; no tests, task enqueue, worker, HTTP or database operations.
