@@ -16,7 +16,7 @@
 
 | File | Blob SHA | Relevant contract |
 |---|---|---|
-| `frontend/src/pages/recruitment/CandidateDetailPage.jsx` | `[source fetched in Phase 112]` | Exposes conversion mutation, calls recruitmentApi.convertToEmployee and expects `res.data.employeeCode` plus `res.data.employee.id`. |
+| `frontend/src/pages/recruitment/CandidateDetailPage.jsx` | `1c7eed46b65c97f3ea0b34615e4f8240b794cc60` | Exposes conversion mutation, calls recruitmentApi.convertToEmployee and expects `res.data.employeeCode` plus `res.data.employee.id`. |
 | `frontend/src/services/recruitmentApi.js` | `3fc8128b40ee0a2a090aae03df37960f9acf8c07` | POSTs `/recruitment/candidates/:id/convert`. |
 | `backend/modules/recruitment/recruitment.routes.js` | `29bf8fbf994019e6dc97c68e17008d7717a7cdcd` | Mounts authenticated, recruitment-module-enabled and `create` permission route for candidate conversion. |
 | `backend/modules/recruitment/recruitment.controller.js` | `405dd6bdac73f371e05564309d71720de2bac2f3` | Passes request-scoped `req.db`, resolved company ID, candidate ID and body to service. |
