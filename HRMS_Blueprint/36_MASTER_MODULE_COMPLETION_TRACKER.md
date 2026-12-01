@@ -734,3 +734,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Added GAP-0134 P2 for goal-weightage check/insert race that can exceed 100%.
 - GAP-0025 remains open pending full module authorization, lifecycle, integration and E2E verification. Existing ownership tests cover selected negative cases only.
 - No tests or runtime operations executed; Performance remains Not Assessed.
+
+## Cycle 01 Phase 114 — Assets lifecycle concurrency
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-114.md`.
+- Added GAP-0135 P2 for concurrent allocation/delete check-write race and missing one-active-allocation invariant.
+- Existing GAP-0027 and GAP-0084 retained; selected ownership tests do not prove concurrency or complete lifecycle integrity.
+- No tests/runtime operations executed; Assets remains Not Assessed.
