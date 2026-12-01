@@ -553,3 +553,14 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | Password reset consumption | Reset handler reads unused token, updates password, then marks used in separate operations | GAP-0126 P2. Conditional one-time consume + password update transaction; concurrent replay and rollback tests. |
 | OTP identity | Shared operational OTP identifier includes Central tenant + operational company + normalized email; send/verify use same helper | Positive control. Keep source/helper tests; execute exact-head tests and PostgreSQL/HTTP concurrency/E2E before sign-off. |
 | Unused platform-admin email helper | `isPlatformAdminByEmail` queries email alone; current repository search found no caller | Unused unsafe helper; remove or require explicit Central tenant if ever activated. Not a separate reachable finding in this phase. |
+
+
+## Phase 108 — Authentication session, reset and OTP lifecycle references
+
+| Reference / path | Current source evidence | Classification / acceptance |
+|---|---|---|
+| Platform-admin lookup | `auth.service.js::isPlatformAdmin(userId)` and `auth.js` middleware query `central_user_index` by user_id only; signed centralTenantId is not included | GAP-0124 P1 remains Open. Duplicate operational UUID across Central tenants must not inherit another tenant's admin flag; bind composite tenant + user or global principal. |
+| Refresh/logout | Logout inserts token hash but catches insert errors; refresh does not query blacklist or revoke/consume presented token; `token_blacklist.token_hash` is indexed but not unique | GAP-0125 P1 remains Open. Logout/replay/concurrent refresh must be denied with atomic token-family rotation and fail-closed revocation storage. |
+| Password reset | Reset route reads unused/unexpired token, updates password, then marks used separately | GAP-0126 P2 remains Open. Conditional one-time consume and password update in one transaction; concurrent replay and rollback tests. |
+| OTP verification | `verifyOtp` reads latest unexpired row, checks hash, then deletes separately; failed-attempt counter is read then set | GAP-0127 P1 new. Atomic conditional consume with exactly-one-row result; atomic attempt count; concurrent correct verification yields exactly one login session. |
+| Existing focused tests | `auth-refresh-tenant-binding.test.js`, `auth-middleware.test.js`, `password-reset-workspace.test.js`, `otp-tenant-isolation.test.js` | Current coverage is partial: tenant binding, one-tenant Central lookup, reset workspace selection and OTP identifier namespacing. No refresh replay, reset concurrency, OTP concurrency or multi-tenant duplicate UUID acceptance. |
