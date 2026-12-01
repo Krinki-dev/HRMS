@@ -613,3 +613,10 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-123.md` — employee/company reference matrix across Leave, Attendance and Payroll.
 - No new GAP ID. Revalidated GAP-0046 same-company FK integrity, GAP-0081 salary-structure ownership, GAP-0086 Payroll report child readers, GAP-0094 shift-reader ownership, GAP-0106 payroll atomicity, GAP-0122 Leave atomicity, GAP-0123 Attendance transition atomicity and GAP-0002 two-company isolation proof.
 - Selected company-scope and ownership tests exist; no tests were executed and module sign-off remains Not Assessed.
+
+
+## Latest Cycle 01 source audit — Phase 124
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-124.md` — workforce company-reference matrix across Employee exit/FnF, Training, Performance, Assets and Expenses.
+- No new GAP ID. Revalidated GAP-0046, GAP-0027, GAP-0083, GAP-0084, GAP-0105, GAP-0133, GAP-0134 and GAP-0135. Training GAP-0026 remains Fixed — Awaiting CI/E2E verification.
+- Employee exit/FnF service route exposure was not established in the inspected standard route tree; no active endpoint defect assigned from dormant code. No tests executed; modules remain Not Assessed.
