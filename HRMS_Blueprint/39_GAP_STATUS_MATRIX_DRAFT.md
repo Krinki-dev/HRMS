@@ -460,3 +460,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - GAP-0129 P2 added: SMTP transport cache key omits password/TLS mode and config update does not invalidate the cache.
 - No duplicate ID added for Reports payroll child scoping (GAP-0086), Expense approval child-item binding (GAP-0083), receipt upload controls (GAP-0028), employee linkage (GAP-0046), or Settings GET permissions (GAP-0087).
 - Static source/document review only; no tests or live provider/DB operations. Keep module status Not Assessed pending complete evidence.
+
+## Phase 111 — Dashboard company isolation and UI contract (2026-12-01)
+
+- **GAP-0130 P1 added:** authenticated Dashboard stats read company-owned employee, attendance, leave and requisition data without applying the authenticated company ID; upcoming birthdays can expose other-company employee identities in a shared tenant DB.
+- **GAP-0131 P2 added:** DashboardPage calls missing optional dashboardApi methods for recent activity and birthdays, so both panels silently render empty states; backend activity/birthday payloads are not consumed.
+- **GAP-0108 expanded:** Dashboard activity audit_logs reader also lacks company scope; retained under the existing audit-log reader finding.
+- No Dashboard-specific backend test file was present in the inspected test inventory. Static source review only; no tests/browser/HTTP/DB operations. Dashboard remains Not Assessed.
