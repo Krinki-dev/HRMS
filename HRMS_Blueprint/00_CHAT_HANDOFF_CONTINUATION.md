@@ -3050,3 +3050,12 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Safe controls: shared/legacy/unready targets refused; dedicated schema bound to tenant UUID; permanent deletion still fails closed pending independently verified restore.
 - No tests/provider/backup/restore/DB/SQL/migration/deployment operations; no app source/test/schema/SQL changes; main untouched; copyAllowed=false.
 - Next: audit P0 PostgreSQL tenant lifecycle/RLS identity and policy assumptions against current source and disposable-CI evidence. Keep production/DB operations out of source-only audit.
+## LATEST HANDOFF — Cycle 01 Phase 118 (2026-12-01)
+
+- Latest completed audit: Phase 118, PostgreSQL tenant identity/routing/Central RLS revalidation; no new GAP ID.
+- Revalidated P0: GAP-0002 operational companyId isolation still lacks exhaustive real two-company PostgreSQL + authenticated HTTP proof; GAP-0003 has no canonical PostgreSQL operational migration history (legacy lock is MSSQL); GAP-0004 shared-to-dedicated paid promotion and provisioning recovery remain incomplete.
+- Revalidated Central RLS: GAP-0047/GAP-0048 live role/catalog and upgrade/bootstrap verification pending; GAP-0120 stale central_kyc_records_tenant_policy can survive upgrade; GAP-0124 central_user_index platform-admin lookup by user_id alone remains ambiguous across tenants.
+- GAP-0030 remains superseded/not a defect under frozen architecture; operational tables intentionally use tenant DB/schema routing plus company_id predicates, not operational RLS.
+- Positive controls: tenant and company IDs separated; resolver fails closed for unclassified/non-ready storage; RLS helper wraps context and protected query in one transaction.
+- CI evidence remains limited: db push builds disposable schemas, tenant migration workflow runs inventory-only test, and no production role/catalog or actual migration/upgrade was verified. No tests executed in audit.
+- No app source/test/schema/SQL changed; copyAllowed=false; main untouched. Next: map migration dependency graph and create acceptance matrix; do not run production migrations.
