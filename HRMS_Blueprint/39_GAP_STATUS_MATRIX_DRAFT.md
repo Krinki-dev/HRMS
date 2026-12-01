@@ -375,3 +375,10 @@ GAP-0082 remains Open: Employee extended controllers pass the URL employee ID di
 GAP-0061 remains Open: KYC queue is a process-local array; startWorker does not recover persisted tasks after restart and concurrency is per process. GAP-0113 remains Open: KYC start routes inspect private req.db._datasources and use environment fallbacks; queue constructs a second Prisma client and worker defaults to new PrismaClient if no db is injected.
 
 **Phase 98 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-98.md. Source/test inspection only; no tests, task enqueue, worker, HTTP or database operations.
+
+
+## Phase 99 — Platform-admin guard consistency review (2026-12-01)
+
+GAP-0095 remains Open. The role-string fallback is present in three platform-only guard implementations: Admin routes, Plans routes and Company Document Review. Each accepts decoded JWT role super_admin even when Central-derived req.user.is_platform_admin is false. Auth middleware explicitly sources the latter from Central, but the route guards still trust the role claim as an alternative. No dedicated route-level platform-admin guard test was found.
+
+**Phase 99 evidence:** cycles/CYCLE-01-SOURCE-AUDIT-PHASE-99.md. Static source/test inspection only; no tests or HTTP requests.
