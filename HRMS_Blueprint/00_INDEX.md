@@ -1,10 +1,10 @@
 # HRMS PROJECT BLUEPRINT — MASTER INDEX
-> **Version: 5.0** | Last Updated: 2026-11-25 | Status: Architecture reconciliation in progress — NOT production-ready
+> **Version: 5.0** | Last Updated: 2026-12-01 | Status: Architecture reconciliation in progress — NOT production-ready
 > Product: Syntern HRMS (configurable name via `PRODUCT_NAME` env var)
 
 ---
 
-## CURRENT AUTHORITY — 2026-11-25
+## CURRENT AUTHORITY — 2026-12-01
 
 Read these documents before making architecture or code changes:
 1. 35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md — mandatory master process, full-project audit, plan verification, implementation cycle and new-chat recovery protocol.\n2. 00_CHAT_HANDOFF_CONTINUATION.md — latest handoff, user-approved constraints and immediate continuation.
@@ -445,8 +445,13 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-61.md` — platform-admin guard inventory across Admin, Plans, Document Review and Subscription (2026-11-30).
 
 
-## Latest audit report — Phase 90 (2026-12-01)
+## Latest audit report — Phase 91 (2026-12-01)
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-91.md` — complete normalization of 126 unique finding IDs, historical duplicate reconciliation and current-source corrections.
+- Phase 91 corrected GAP-0032 (onboarding progress/save/complete routes exist; salary-components remains missing), narrowed GAP-0043/0044 (legacy Settings DB-config handlers return HTTP 410), and recorded GAP-0097 as a probable duplicate candidate of GAP-0039. GAP-0109 is superseded by GAP-0091.
+- Matrix: 169 historical/phase rows, 126 unique IDs, no missing IDs and 0 generic placeholder rows. Documentation normalization is complete; full source audit, exact-head CI, runtime/API/browser tests, PostgreSQL catalog checks and independent roadmap verification remain In Progress. `copyAllowed=false`.
+
+### Previous checkpoint — Phase 90 (2026-12-01)
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-90.md` — authentication identity/session revalidation, platform-admin role guard, OTP identity positive control and audit matrix completeness.
 - Revalidated GAP-0095, GAP-0124, GAP-0125 and GAP-0126; no new finding or closure.
-- Matrix completeness remains draft: after P0 and selected Phase 47–90 normalization, 0 of 126 unique findings remain with the generic placeholder status/evidence/acceptance text; all matrix rows now have finding-specific dispositions and next actions. Runtime and exact-head verification remain pending where stated. `copyAllowed=false`.
