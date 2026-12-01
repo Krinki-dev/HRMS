@@ -3189,3 +3189,14 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
 - Phase 131 was static source/schema/server-mount/test-inventory review only. No tests executed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
 
+
+
+## LATEST HANDOFF — Cycle 01 Phase 132 (2026-12-01)
+
+- Latest completed audit: **Phase 132**, Platform invoices, payslips, compliance filings and Form 16 output; report `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-132.md`.
+- **GAP-0144 P1 added:** `POST /api/v1/compliance/tds/form16` requires `compliance.create` but returns bulk employee identity and annual salary/tax aggregates. Require a dedicated sensitive-export permission. PAN is encrypted on employee write; Form16 passes the stored value through unchanged, so do not claim plaintext PAN exposure; fix output correctness in the same remediation.
+- Revalidated GAP-0009, GAP-0046, GAP-0086 and GAP-0136 response-minimization context. Platform invoice PDF is tenant-bound under tenant RLS and platform-admin guarded. Payroll `pdf_url` exists in schema/raw detail but no active Payroll PDF generation/download route was found. Compliance filing file_url is metadata only in the inspected route/service; no upload/download handler found.
+- Latest completed audit phase is **132**. Continue with Phase 133: remaining sensitive export/communication paths — employee exports, dashboard/report payloads, notification/email templates, payroll publication emails, Form16 delivery/rendering and statutory filing artifacts. Reconcile classification, permission tier, recipient selection, redaction, logging and tenant/company binding.
+- Constraints unchanged: continue on `architecture/postgres-tenant-isolation`; keep `main` untouched; audit/documentation only; no implementation, test execution, database access, SQL/migrations, deployment, payments, provider operations, backup/restore or customer-data operations without explicit authorization.
+- Phase 132 was static source/schema/route/permission review only. No tests executed; no application source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched. No module sign-off granted.
+
