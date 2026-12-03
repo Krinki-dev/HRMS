@@ -826,3 +826,11 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Duplicate adjudication: GAP-0097 is confirmed as the same employee CSV formula-injection issue as GAP-0039 (Phase 45 describes identical serializer behavior and remediation). Retain both historical IDs; create one implementation task under GAP-0039.
 - Module status remains unchanged: every module dimension stays Not Assessed unless a complete current-source and test-evidence audit supports promotion. The reconciliation work is not module completion evidence.
 - No source, tests, schema, SQL, database, deployment or customer data changed or accessed in this documentation update. No tests were run.
+
+
+## 2026-12-03 Cycle 01 Phase 136 evidence note
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`.
+- Added GAP-0151 (P1): Aadhaar Offline e-KYC XML is parsed and saved without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed fields/hash.
+- Added GAP-0152 (P2): duplicate KYC routes are mounted at the same effective paths; root automation router is mounted first and shadows nested KYC handlers.
+- Reinforced GAP-0148, GAP-0149 and GAP-0113. Static review only; no tests or runtime route traces. All module dimensions remain Not Assessed until complete evidence is available.
