@@ -866,5 +866,5 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 ## 2026-12-03 Phase 138 duplicate/ownership reconciliation
 
 - GAP-0154 is a narrower re-discovery of GAP-0089 (KYC task cancellation without company/actor predicates). Preserve GAP-0154 as historical alias; one P1 remediation task remains under GAP-0089. Extend GAP-0089 acceptance to all cancellation and CAPTCHA/OTP/confirmation writes, including conditional state transitions and worker cleanup.
-- The current owner map has six explicitly cross-cutting/provisional assignments (GAP-0007, GAP-0009, GAP-0012, GAP-0013, GAP-0014, GAP-0019). GAP-0089 is assigned to Automation/KYC task lifecycle; its former “source lookup required” label is resolved from Phase 42 and subsequent register evidence.
+- The current owner map has six deliberately cross-cutting workstreams (GAP-0007, GAP-0009, GAP-0012, GAP-0013, GAP-0014, GAP-0019). GAP-0089 is assigned to Automation/KYC task lifecycle; its former “source lookup required” label is resolved from Phase 42 and subsequent register evidence.
 - All module dimensions remain Not Assessed absent full current-source, test, integration and E2E evidence. This reconciliation does not promote module status or close GAP-0089.
