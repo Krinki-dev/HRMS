@@ -52,7 +52,9 @@ Any authenticated user who obtains or guesses another company's task ID can atte
 - Tests prove the worker observes cancellation and releases browser/temp resources.
 - The update is tenant/company scoped at the database write boundary.
 
-## Existing findings reinforced; no duplicate IDs assigned
+## Existing findings reinforced
+
+- **Duplicate adjudication (Module 00 reconciliation, 2026-12-03): GAP-0154 is a narrower re-discovery of existing GAP-0089, not a separate root cause.** Both concern KYC automation task cancellation by task ID without company/actor ownership predicates. Preserve GAP-0154 as a historical alias; one remediation task remains under GAP-0089 (P1). This later reconciliation supersedes the original provisional assignment of an independent GAP-0154.
 
 - **GAP-0152:** the root automation router is mounted before the nested KYC router; this phase reviewed the root router as the active task-handler implementation.
 - **GAP-0088 / GAP-0113:** task confidentiality and worker datasource propagation remain separate controls; no new root cause was assigned.
@@ -68,3 +70,8 @@ Any authenticated user who obtains or guesses another company's task ID can atte
 ## Next bounded action
 
 Continue the remaining import/parser, redirect/callback and externally configured URL consumer inventory. Keep Phase 138's cancellation remediation separate from the public GST automation findings and the KYC signature/route-consolidation work.
+
+
+## Final reconciliation disposition
+
+GAP-0154 remains in the historical phase record for traceability but is mapped to canonical GAP-0089 in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` and `39_GAP_STATUS_MATRIX_DRAFT.md`. Its P2 observation is a narrower subset of the existing P1 task-cancellation authorization defect. Do not count GAP-0154 as a second active root cause or create a separate implementation item. No source code or runtime behavior was changed by this documentation adjudication.
