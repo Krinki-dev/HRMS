@@ -27,7 +27,7 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 
 | Artifact | Observed state | Reconciliation result |
 |---|---|---|
-| `37_MASTER_GAP_AND_RISK_REGISTER.md` | Contains 150 distinct IDs, GAP-0001 through GAP-0150 | Latest broad findings ledger located |
+| `37_MASTER_GAP_AND_RISK_REGISTER.md` | Contains 152 distinct IDs, GAP-0001 through GAP-0150 | Latest broad findings ledger located |
 | `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 126 distinct IDs in the structured table (GAP-0001 through GAP-0126); 175 historical/phase table rows. Narrative text references GAP-0127 through GAP-0137 | Incomplete relative to the 150-ID register; cannot be used as the complete current status matrix |
 | `36_MASTER_MODULE_COMPLETION_TRACKER.md` | Last updated 2026-11-27; explicitly says dimensions are Not Assessed until evidence is checked | Stale for the latest audit phases; module completion must not be inferred from the GAP register |
 | `CYCLE-01-SOURCE-AUDIT-PHASE-135.md` | Dated 2026-12-01; static review only | Adds/reports GAP-0148, GAP-0149 and GAP-0150; no tests executed and no app code changed |
@@ -37,7 +37,7 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 
 - The findings register contains **150 distinct historical IDs**.
 - The structured status matrix contains **126 distinct IDs**.
-- Therefore **24 IDs (GAP-0127 through GAP-0150) are absent from the structured status table**. GAP-0127–GAP-0137 appear in narrative phase addenda, but do not have structured canonical rows there.
+- Therefore **26 IDs (GAP-0127 through GAP-0152) are absent from the structured status table**. GAP-0127–GAP-0137 appear in narrative phase addenda, but do not have structured canonical rows there.
 - The matrix's 175 rows are not 175 unique issues; repeated rows include phase-specific evidence addenda and crosswalks.
 - The matrix's introductory statement of 126 canonical IDs matches its structured table. However, its narrative addenda refer to GAP-0127–GAP-0137 without adding structured canonical rows, and the register continues through GAP-0150.
 - The current number of unique root causes is **Unknown**. ID count must not be presented as unique defect count.
@@ -128,12 +128,12 @@ A source change or passing unit test does not automatically close a finding. Clo
 
 | Task | Action | Completion condition |
 |---|---|---|
-| M00-01 | Reconcile all 150 IDs against every phase report and the master register | **Complete — first-pass inventory**; all 150 IDs present in the consolidated register |
+| M00-01 | Reconcile all 152 IDs against every phase report and the master register | **Complete — first-pass inventory**; all 152 IDs present in the consolidated register |
 | M00-02 | Resolve duplicate candidates and preserve history | **Complete for recorded candidates** — GAP-0097 confirmed as duplicate of GAP-0039 from Phase 45 descriptions; preserve both IDs, one remediation task |
-| M00-03 | Rebuild status matrix through GAP-0150 | **First-pass register created** at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; status remains inherited and not freshly revalidated |
-| M00-04 | Reconcile severity and module ownership | Every ID has one primary module and any related modules |
-| M00-05 | Sync module completion tracker | Not Assessed / In Progress / Verified statuses reflect evidence, not assumptions |
-| M00-06 | Freeze baseline and document next module | Baseline SHA, scope, dependencies and next audit entry recorded |
+| M00-03 | Rebuild status matrix through GAP-0152 | **First-pass register created** at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; status remains inherited and not freshly revalidated |
+| M00-04 | Reconcile severity and module ownership | **Complete — first-pass map** in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 10 cross-cutting/provisional assignments remain for module-audit confirmation |
+| M00-05 | Sync module completion tracker | **Synced 2026-12-03**; all dimensions remain Not Assessed unless full evidence supports promotion |
+| M00-06 | Freeze baseline and document next module | **Recorded** — Phase 136 bounded scope/report established; next work remains gated by evidence/status reconciliation |
 
 ### Module 00 exit criteria
 
@@ -144,3 +144,12 @@ Module 00 remains **In Progress**. The 150-ID inventory and first-pass register 
 This step performed repository metadata and documentation inspection only. No application source, test, Prisma schema, SQL migration, database, deployment, payment provider, customer data or production resource was changed or accessed. No tests were executed. The protected `main` branch was not modified.
 
 The next product-module audit must begin only after Module 00 reaches its exit criteria. It must audit one bounded module end-to-end, lock its findings, verify its plan, implement, test and update the three documentation audiences before moving to the next module.
+
+
+## 2026-12-03 update — Phase 136 and ownership map
+
+- Consolidated historical inventory now contains **152 IDs (GAP-0001–GAP-0152)**. The 150-ID inventory was extended with Phase 136 findings GAP-0151 and GAP-0152. Historical ID count is not unique root-cause count.
+- M00-04: first-pass primary module ownership is mapped for all 152 IDs in the consolidated register. Ten cross-cutting/provisional assignments remain and must be confirmed during the relevant module audits; this is module ownership, not individual staffing assignment.
+- M00-05: tracker updated; module dimensions remain Not Assessed where full route → service → data → tests → E2E evidence is absent.
+- M00-06: baseline and Phase 136 scope/report recorded. Module 00 remains In Progress because detailed current status/root-cause adjudication and provisional ownership confirmation remain.
+- Phase 136 adds GAP-0151 (UIDAI XML signature verification absent) and GAP-0152 (duplicate KYC routes; root handler shadows nested handler). See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`.
