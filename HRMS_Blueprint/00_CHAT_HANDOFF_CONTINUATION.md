@@ -12,7 +12,7 @@ This block supersedes older branch-count and audit-status statements below when 
 - Phase 137 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md`. New finding GAP-0153 P1: tenant-configurable SMTP host/port can initiate outbound connections without destination/egress validation. No private target contacted.
 - Phase 136 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`. New findings: GAP-0151 P1 (Aadhaar Offline e-KYC XML signature not verified; client-supplied save payload trusted) and GAP-0152 P2 (duplicate KYC route implementations; root router shadows nested KYC router). GAP-0148/0149/0113 are reinforced.
 - Phase 136 was static source review only. No tests, file uploads, XML/ZIP parsing, arbitrary URL fetch, database/customer data, deployment, payment or credential operation. No application source/tests/schema/SQL changed.
-- Continue bounded evidence/status reconciliation and the next source-audit batch. Do not implement or deploy without the plan/acceptance gate and explicit approval for production-sensitive actions.
+- Continue bounded evidence/status reconciliation and the next source-audit batch. Phase 138 added GAP-0154; continue import/parser, redirect/callback and externally configured URL consumer review. Do not implement or deploy without the plan/acceptance gate and explicit approval for production-sensitive actions.
 
 ---
 
@@ -2050,7 +2050,9 @@ The approved Trial policy is full-feature access for 90 days. Current `buildTria
 
 This section supersedes any older next-action, branch-head, audit-phase or implementation-status statement above when it conflicts.
 
-- **Working branch:** `architecture/postgres-tenant-isolation`. **Protected branch:** `main`; do not modify it.
+- **Working branch:** `architecture/postgres-tenant-isolation`.
+- Latest continuation update: Phase 138 source review recorded GAP-0154 (P2), an unscoped KYC automation task cancellation update; see `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`.
+- Canonical historical ID inventory is now 154 IDs (GAP-0001–GAP-0154); this is not a unique root-cause or unresolved-defect count. The Phase 137 153-ID structural-completeness note below is historical and superseded by this Phase 138 addendum. **Protected branch:** `main`; do not modify it.
 - **Phase 64 starting HEAD:** `7cc91f07c03c83ad95741c12b6fefa4c02613b82` (verified identical to the branch before this phase).
 - **Phase 64 report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-64.md` — commit `b63c6be8ebaeab99f803edc577d2c0d3e2fa6fdb`.
 - **Phase 64 risk register update:** commit `432d01abeb8c395254fa224486a260c952332028`.
