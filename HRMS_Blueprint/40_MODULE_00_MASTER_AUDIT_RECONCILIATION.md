@@ -28,7 +28,7 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 | Artifact | Observed state | Reconciliation result |
 |---|---|---|
 | `37_MASTER_GAP_AND_RISK_REGISTER.md` | Contains 150 distinct IDs, GAP-0001 through GAP-0150 | Latest broad findings ledger located |
-| `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 137 distinct IDs, GAP-0001 through GAP-0137; 175 historical/phase table rows | Incomplete relative to the 150-ID register; cannot be used as the complete current status matrix |
+| `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 126 distinct IDs in the structured table (GAP-0001 through GAP-0126); 175 historical/phase table rows. Narrative text references GAP-0127 through GAP-0137 | Incomplete relative to the 150-ID register; cannot be used as the complete current status matrix |
 | `36_MASTER_MODULE_COMPLETION_TRACKER.md` | Last updated 2026-11-27; explicitly says dimensions are Not Assessed until evidence is checked | Stale for the latest audit phases; module completion must not be inferred from the GAP register |
 | `CYCLE-01-SOURCE-AUDIT-PHASE-135.md` | Dated 2026-12-01; static review only | Adds/reports GAP-0148, GAP-0149 and GAP-0150; no tests executed and no app code changed |
 | `00_CHAT_HANDOFF_CONTINUATION.md` | Handoff date 2026-12-01; includes older branch divergence count | Update required to record the current baseline and this reconciliation |
