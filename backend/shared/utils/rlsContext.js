@@ -17,7 +17,7 @@
  * that for the complete Central RLS policy set:
  *   - `app.current_tenant` → tenant_modules, tenant_pricing_configs, invoices,
  *     tenant_branch_links, backup_config, tenant_db_config, payment_orders,
- *     billing_events, company_documents, and central_user_index.
+ *     billing_events, company_documents, central_user_index, and central_kyc_records.
  *   - `jwt.claims.is_platform_admin` → platform-wide access to tenant-scoped
  *     rows and exclusive access to tenants, central_kyc_records,
  *     central_gst_records, platform_settings, payment_webhook_events,
