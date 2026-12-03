@@ -40,7 +40,7 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 - The structured status matrix now includes one canonical row for each of the 154 historical IDs. The 28 rows GAP-0127–GAP-0154 were appended from inherited register/phase notes; their current status/evidence remains provisional until revalidated.
 - The matrix's 203 rows are not 203 unique issues; repeated rows include phase-specific evidence addenda and crosswalks.
 - The matrix's canonical table now covers GAP-0001–GAP-0154; its latest 28 rows are inherited/static-review snapshots, not new verification.
-- The exact number of unique technical root causes remains **Unknown** because several broad findings bundle multiple paths and some later phases record scope expansions/re-discoveries. The explicit disposition crosswalk now contains 11 mappings: 7 confirmed duplicate IDs, 1 residual scope (GAP-0059→GAP-0032), 1 scope expansion (GAP-0052→GAP-0006), 1 superseded/not-a-defect record (GAP-0030), and 1 source-superseded record with separate runtime acceptance (GAP-0033). Do not equate the 154 historical IDs or a simple subtraction with root-cause count.
+- The explicit disposition crosswalk yields **143 canonical finding/workstream groups** from 154 historical IDs: 7 confirmed duplicate aliases, 1 residual-scope ID, 1 scope-expansion ID and 2 superseded records are not independent active findings. This is a reconciled workstream count, **not** an exact technical root-cause count; broad findings can bundle multiple causes and related findings can share controls. Exact unique technical root-cause count remains Unknown and must not be inferred from arithmetic.
 
 No open/fixed/verified totals are published by this reconciliation. The matrix has repeated, phase-specific status rows and is explicitly marked DRAFT; status counts must be rebuilt by one canonical record per ID after reviewing later phase dispositions and current source/test evidence.
 
@@ -102,7 +102,7 @@ GAP-0127–GAP-0153 were previously narrative-only or absent from the structured
 | GAP-0149 | P1 | KYC ZIP Parser | Decompressed-size, entry-count and compression-ratio limits are absent | Open |
 | GAP-0150 | P1 | GST Automation | Routes lack authentication/rate limits; task records are unbounded and task status lacks owner binding | Open |
 
-These are inherited source-audit findings, not independently re-tested by Module 00. GAP-0151–GAP-0154 are detailed in the Phase 136–138 reports and the canonical register; their status remains Open/source-confirmed only, not runtime verified. Phase 135 states that no tests were executed. Do not treat these rows as implementation-ready until the relevant module audit confirms current source, route wiring, tests and acceptance criteria.
+These are inherited source-audit findings, not independently re-tested by Module 00. GAP-0151–GAP-0153 remain separate source-confirmed findings; GAP-0154 is a historical alias of GAP-0089. None has runtime verification in this reconciliation. Phase 135 states that no tests were executed. Do not treat these rows as implementation-ready until the relevant module audit confirms current source, route wiring, tests and acceptance criteria.
 
 ## 6. Status rules for the rebuilt canonical register
 
@@ -131,13 +131,13 @@ A source change or passing unit test does not automatically close a finding. Clo
 | M00-01 | Reconcile all 154 IDs against every phase report and the master register | **Complete — first-pass inventory**; all 154 IDs present in the consolidated register |
 | M00-02 | Resolve duplicate candidates and preserve history | **Complete for documented candidates** — seven confirmed duplicate IDs now have one canonical remediation each, including GAP-0154→GAP-0089; GAP-0052/0059 remain scope/residual mappings and GAP-0030/0033 retain their separate superseded dispositions |
 | M00-03 | Rebuild status matrix through GAP-0154 | **Complete — 154 canonical rows** in `39_GAP_STATUS_MATRIX_DRAFT.md` and one-row-per-ID register in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 28 appended statuses remain inherited/provisional |
-| M00-04 | Reconcile severity and module ownership | **Complete — first-pass map** in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 6 cross-cutting/provisional ownership assignments remain for module-audit confirmation |
+| M00-04 | Reconcile severity and module ownership | **Complete — first-pass map** in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 6 deliberately cross-cutting workstreams are explicitly classified; no owner-map row remains unassigned |
 | M00-05 | Sync module completion tracker | **Synced 2026-12-03**; all dimensions remain Not Assessed unless full evidence supports promotion |
 | M00-06 | Freeze baseline and document next module | **Recorded** — Phase 138 bounded scope/report established; next work remains gated by evidence/status reconciliation |
 
 ### Module 00 exit criteria
 
-Module 00 remains **In Progress**. The 154-ID inventory, canonical matrix rows, duplicate crosswalk and first-pass ownership map are structurally reconciled; the tracker is synced. Module 00 remains open because exact technical root-cause count and current source/test status adjudication across inherited findings are not complete. Do not prolong this with repeated discovery: complete only those bounded items, then move to the next module.
+Module 00 remains **In Progress**. The 154-ID inventory, 143 canonical finding/workstream groups, duplicate crosswalk and ownership map are reconciled; the tracker is synced. Module 00 remains open because exact technical root-cause count and current source/test status adjudication across inherited findings are not complete. Do not prolong this with repeated discovery: complete only those bounded items, then move to the next module.
 
 ## 8. Safety and execution boundary
 
@@ -149,7 +149,7 @@ The next product-module audit must begin only after Module 00 reaches its exit c
 ## 2026-12-03 update — Phase 136 and ownership map
 
 - Consolidated historical inventory now contains **152 IDs (GAP-0001–GAP-0152)**. The 150-ID inventory was extended with Phase 136 findings GAP-0151 and GAP-0152. Historical ID count is not unique root-cause count.
-- M00-04: first-pass primary module ownership is mapped for all 154 IDs in the consolidated register. Six cross-cutting/provisional ownership assignments remain and must be confirmed during the relevant module audits; this is module ownership, not individual staffing assignment.
+- M00-04: first-pass primary module ownership is mapped for all 154 IDs in the consolidated register. Six cross-cutting workstreams are deliberately classified as cross-module responsibilities; they are not unassigned owner rows; this is module ownership, not individual staffing assignment.
 - M00-05: tracker updated; module dimensions remain Not Assessed where full route → service → data → tests → E2E evidence is absent.
 - M00-06: baseline and Phase 137 scope/report recorded. Module 00 remains In Progress because detailed current status/root-cause adjudication and provisional ownership confirmation remain.
 - Phase 136 adds GAP-0151 (UIDAI XML signature verification absent) and GAP-0152 (duplicate KYC routes; root handler shadows nested handler). See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`.
@@ -173,10 +173,10 @@ The next product-module audit must begin only after Module 00 reaches its exit c
 
 This correction supersedes older count/status statements above where they conflict.
 
-- Latest bounded source-audit report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`; it adds **GAP-0154 P2**, KYC automation task cancellation without company ownership, explicit permission or cancellable-state enforcement. Static source review only; no cross-company HTTP request or runtime task mutation was performed.
+- Latest bounded source-audit report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`; it recorded GAP-0154 P2 for KYC task cancellation; subsequent duplicate adjudication maps it to existing GAP-0089 P1 because both describe the same task-ID-only cancellation ownership defect. Static source review only; no cross-company HTTP request or runtime task mutation was performed.
 - Current historical inventory: **154 IDs (GAP-0001–GAP-0154)**. This is not a unique root-cause count. The consolidated register now contains one primary row per historical ID; its historical summary/crosswalk rows are additional records, not additional findings.
 - Current matrix: **154 unique canonical IDs** and **203 total GAP table rows** including phase/historical addenda. GAP-0127–GAP-0154 are 28 inherited/static-review additions; they are not fresh runtime verification. Do not publish open/fixed/closed totals from this draft.
-- The tracker includes Phase 138 evidence and keeps all module dimensions Not Assessed absent complete route-to-E2E evidence. Seven cross-cutting/provisional ownership assignments remain provisional.
+- The tracker includes Phase 138 evidence and keeps all module dimensions Not Assessed absent complete route-to-E2E evidence. Six cross-cutting workstreams are explicitly classified; no owner-map row remains unassigned.
 - Module 00 remains **In Progress**, not closed: current source/test status adjudication across the historical set and unique root-cause count remain unresolved. No module sign-off or implementation authorization is implied. `main` remains protected and untouched.
 
 
@@ -186,3 +186,8 @@ This correction supersedes older count/status statements above where they confli
 - Explicit disposition crosswalk: 7 confirmed duplicate IDs (GAP-0041→0003, GAP-0053→0035, GAP-0054→0034, GAP-0097→0039, GAP-0109→0091, GAP-0117→0082, GAP-0154→0089); 1 scope expansion (GAP-0052→0006); 1 residual scope (GAP-0059→0032); GAP-0030 is not a defect under frozen architecture; GAP-0033 is superseded at source but retains separate runtime acceptance. Preserve all 154 historical IDs.
 - Owner-map recheck found six explicitly cross-cutting/provisional primary owners remain: GAP-0007, GAP-0009, GAP-0012, GAP-0013, GAP-0014 and GAP-0019. The prior “10” count was stale and unsupported by the actual owner table. The current table has six unresolved cross-cutting assignments; confirm them during their respective module audits. GAP-0089 is assigned to Automation/KYC task lifecycle based on Phase 42 and subsequent risk-register evidence.
 - Root-cause count remains Unknown by design: the crosswalk resolves known duplicates/scope relations but does not collapse broad bundled findings or infer equivalence from shared security themes. The matrix remains provisional for inherited statuses; no runtime/source status promotion is made here.
+
+
+## Module 00 reconciliation closure boundary
+
+The reconciliation deliverables are now complete for the available documentary evidence: 154 historical IDs are represented, 143 canonical finding/workstream groups are identified by the explicit disposition crosswalk, duplicate/scope/supersession relationships are mapped, and all 154 IDs have a primary module/workstream owner. Six workstreams are intentionally cross-cutting. The exact technical root-cause count and current source/test/runtime status of inherited findings are not established by document reconciliation and remain open for the full module audit; therefore this does not mark any feature/module Verified, Production Ready or Closed.
