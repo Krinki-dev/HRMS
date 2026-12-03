@@ -132,7 +132,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0094 | P2 | Open — acceptance expanded | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0095 | P1 | Open — platform route guard still accepts JWT/tenant role `super_admin` as alternative to Central platform-admin flag | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0096 | P1 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
-| GAP-0097 | P2 | Related / probable duplicate of GAP-0039; formal comparison pending | Pending | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0097 | P2 | Duplicate of GAP-0039 — same employee CSV formula-injection weakness: quoted cells are not neutralized against formula prefixes/control-whitespace variants | GAP-0039 | Historical ID retained; one canonical remediation task; source evidence cross-referenced to Phase 45; current implementation still requires fresh verification |
 | GAP-0098 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0099 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0100 | P1 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
