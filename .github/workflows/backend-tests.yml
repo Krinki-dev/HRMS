@@ -41,6 +41,7 @@ jobs:
       TENANT_MIGRATION_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       RLS_TEST_APP_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_test?schema=public
       CENTRAL_RLS_POLICY_TEST_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_test
+      CENTRAL_RLS_FRESH_POLICY_TEST_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_fresh_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,11 +63,19 @@ jobs:
         run: npx prisma db push --schema=prisma/central.prisma --skip-generate --accept-data-loss
       - name: Push tenant test schema
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
+      - name: Apply fresh Central SQL bootstrap
+        env:
+          CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public
+        run: npx prisma db execute --schema=prisma/central.prisma --file=prisma/central_schema.sql
       - name: Apply Central KYC tenant-policy migration (upgrade-path fixture)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_central_kyc_tenant_isolation.sql
       - name: Apply Central RLS policies
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261128_central_rls_policy_completion.sql
       - name: Seed Central auth and RLS fixtures
+        run: npx prisma db execute --schema=prisma/central.prisma --file=test/ci/central-rls-seed.sql
+      - name: Seed fresh Central bootstrap fixtures
+        env:
+          CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public
         run: npx prisma db execute --schema=prisma/central.prisma --file=test/ci/central-rls-seed.sql
       - name: Run backend tests
         run: npm test
