@@ -33,11 +33,11 @@ VALUES
   ('staff@tenant-a.test', 'auth-tenant-a', '33333333-3333-3333-3333-333333333333', '55555555-5555-5555-5555-555555555555', false, true)
 ON CONFLICT (email, company_id) DO NOTHING;
 
--- KYC RLS fixtures: a tenant-context role must not read either row because
--- the final policy is platform-admin-only. The fixture is disposable CI data.
+-- KYC RLS fixtures: each tenant sees only its own row; the NULL-tenant legacy
+-- row remains platform-admin-only. Duplicate hashes across tenants are allowed.
 INSERT INTO public.central_kyc_records (tenant_id, aadhaar_hash, method)
 VALUES
-  ('11111111-1111-1111-1111-111111111111', 'ci-kyc-hash-tenant-a', 'offline_xml'),
-  ('22222222-2222-2222-2222-222222222222', 'ci-kyc-hash-tenant-b', 'offline_xml'),
+  ('11111111-1111-1111-1111-111111111111', 'ci-same-aadhaar-hash', 'offline_xml'),
+  ('22222222-2222-2222-2222-222222222222', 'ci-same-aadhaar-hash', 'offline_xml'),
   (NULL, 'ci-kyc-hash-legacy-null-tenant', 'offline_xml')
 ON CONFLICT (tenant_id, aadhaar_hash) DO NOTHING;
