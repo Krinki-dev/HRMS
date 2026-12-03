@@ -6,7 +6,7 @@
 
 ## CURRENT AUTHORITY — 2026-12-03
 
-Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping and Phase 136–138 findings; it is a reconciliation draft, not fresh verification or release sign-off. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
+Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping and Phase 136–138 findings and GAP-0154→GAP-0089 duplicate adjudication; it is a reconciliation draft, not fresh verification or release sign-off. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
 
 Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` now has 154 canonical IDs/203 historical-phase rows, but the 28 appended rows carry inherited/static-review statuses and are not fresh release evidence.
 
@@ -660,3 +660,5 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md` — KYC automation task cancellation authorization; adds GAP-0154 P2.
 - Current canonical inventory: 154 IDs. Matrix: 154 unique canonical IDs / 203 GAP table rows including historical and phase addenda. Module 00 remains In Progress pending detailed status/root-cause adjudication.
+
+- Phase 138 reconciliation: GAP-0154 is retained as a historical alias of GAP-0089; do not create a second KYC task-cancellation remediation. Six cross-cutting owner assignments remain provisional.
