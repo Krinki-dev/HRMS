@@ -186,6 +186,7 @@ The workflow:
 The following suites must execute in CI rather than silently skip:
 - Central auth middleware integration (`AUTH_TEST_CENTRAL_DATABASE_URL`)
 - Central RLS pooling test using a non-owner role (`RLS_TEST_APP_DATABASE_URL`)
+- Central KYC upgrade-policy behavior test using a non-owner role (`CENTRAL_RLS_POLICY_TEST_DATABASE_URL`)
 - Payroll integration (`PAYROLL_TEST_TENANT_DATABASE_URL`)
 - Compliance integration (`COMPLIANCE_TEST_TENANT_DATABASE_URL`)
 - Tenant migration inventory integration (`TENANT_MIGRATION_TEST_DATABASE_URL`)
@@ -193,3 +194,16 @@ The following suites must execute in CI rather than silently skip:
 A successful backend test job should report zero skipped tests. If one of these suites cannot run, fix the disposable CI setup or make the test failure explicit; do not remove the integration test or mark the suite complete.
 
 The CI policy migration and fixtures are for disposable databases only. They do not authorize applying the RLS migration to production. Before production rollout, a DBA must verify the actual application role is not table owner/superuser and has no `BYPASSRLS`, inspect the live policy catalog, and confirm a verified backup and rollback plan.
+
+
+# Central KYC RLS upgrade-policy regression
+
+`central-rls-policy-upgrade.integration.test.js` verifies the effective KYC RLS
+policy after applying the historical tenant-policy migration followed by the
+RLS-completion migration. It connects as the non-owning `hrms_app` role and
+checks that neither tenant context can read KYC rows, while explicit
+platform-admin context can read the seeded fixtures. It also verifies that
+the application role is neither a table owner, superuser nor BYPASSRLS.
+
+The test skips outside CI unless `CENTRAL_RLS_POLICY_TEST_DATABASE_URL` is set.
+CI provisions this URL against its disposable PostgreSQL service only.
