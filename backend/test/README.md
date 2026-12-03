@@ -175,12 +175,13 @@ docker rm -f hrms-compliance-test
 The `.github/workflows/backend-tests.yml` workflow provisions an isolated PostgreSQL 16 service for every run. It does not connect to Supabase, Railway or any customer database.
 
 The workflow:
-1. Creates separate `hrms_central_test` and `hrms_tenant_test` databases.
+1. Creates separate upgrade-path Central, fresh-bootstrap Central and tenant test databases.
 2. Pushes the current Central Prisma schema into the upgrade-path Central test database and executes the full `prisma/central_schema.sql` bootstrap against a separate fresh-install Central test database.
 3. Pushes the current operational tenant Prisma schema into the tenant test database.
 4. Applies `db-migrations/20261125_central_kyc_tenant_isolation.sql`, then `db-migrations/20261128_central_rls_policy_completion.sql`, to exercise the KYC upgrade path in the disposable Central test database.
 5. Creates a non-owning `hrms_app` role with access to the test `tenant_modules` table and seeds two tenant rows for the real RLS pooling test.
 6. Seeds Central auth middleware fixtures.
+7. Seeds fresh Central bootstrap fixtures.
 8. Runs `npm test` with all seven database-dependent test URLs configured.
 
 The following suites must execute in CI rather than silently skip:
@@ -199,13 +200,12 @@ The CI policy migration and fixtures are for disposable databases only. They do 
 
 # Central KYC RLS upgrade-policy regression
 
-`central-rls-policy-upgrade.integration.test.js` verifies the effective KYC RLS
-policy after applying the historical tenant-policy migration followed by the
-RLS-completion migration. It connects as the non-owning `hrms_app` role and
+`central-rls-policy-upgrade.integration.test.js` verifies effective KYC RLS
+behavior on both a fresh Central SQL bootstrap and an upgraded Central schema
+that applies the historical tenant-policy migration followed by the RLS-completion migration. It connects as the non-owning `hrms_app` role and
 checks both upgrade and fresh-bootstrap databases for tenant A/B row isolation,
 tenant-owned insert/update behavior, legacy NULL-tenant invisibility, and
 explicit platform-admin access to all fixtures. It also verifies that
 the application role is neither a table owner, superuser nor BYPASSRLS.
 
-The test skips outside CI unless `CENTRAL_RLS_POLICY_TEST_DATABASE_URL` is set.
-CI provisions this URL against its disposable PostgreSQL service only.
+The upgrade-path and fresh-bootstrap cases skip independently outside CI unless their respective `CENTRAL_RLS_*_POLICY_TEST_DATABASE_URL` variables are set. CI provisions both URLs against disposable PostgreSQL databases only.
