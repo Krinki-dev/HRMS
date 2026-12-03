@@ -89,8 +89,8 @@ test('KYC tenant RLS policy and tenant-scoped uniqueness match in both install p
     assert.ok(policyStart >= 0, 'tenant-scoped KYC policy must exist');
     const policyEnd = source.indexOf(';', policyStart);
     const policy = source.slice(policyStart, policyEnd);
-    assert.match(policy, /jwt\\.claims\\.is_platform_admin/);
-    assert.match(policy, /app\\.current_tenant/);
+    assert.ok(policy.includes("current_setting('jwt.claims.is_platform_admin'"));
+    assert.ok(policy.includes("current_setting('app.current_tenant'"));
     assert.ok(policy.includes('tenant_id::text'));
     assert.ok(!source.includes('CREATE POLICY central_kyc_records_platform_admin ON public.central_kyc_records'));
   }
@@ -98,8 +98,8 @@ test('KYC tenant RLS policy and tenant-scoped uniqueness match in both install p
     migration.includes('DROP POLICY IF EXISTS central_kyc_records_platform_admin ON public.central_kyc_records;'),
     'upgrade must remove the legacy platform-only policy before recreating tenant-scoped policy'
   );
-  assert.match(centralPrisma, /@@unique\\(\\[tenant_id, aadhaar_hash\\]\\)/);
+  assert.ok(centralPrisma.includes('@@unique([tenant_id, aadhaar_hash])'));
   assert.ok(bootstrap.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
   assert.ok(kycTenantMigration.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
-  assert.doesNotMatch(bootstrap, /aadhaar_hash\\s+TEXT NOT NULL UNIQUE/i, 'fresh install must not enforce global Aadhaar uniqueness');
+  assert.ok(!bootstrap.includes('aadhaar_hash    TEXT NOT NULL UNIQUE'), 'fresh install must not enforce global Aadhaar uniqueness');
 });
