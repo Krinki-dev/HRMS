@@ -847,3 +847,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 
 - `HRMS_Blueprint/39_GAP_STATUS_MATRIX_DRAFT.md` now contains one canonical row for each GAP-0001–GAP-0153 (153 unique IDs; 202 total historical/phase table rows).
 - The 27 appended rows GAP-0127–GAP-0153 are inherited/static-review snapshots. Do not promote status without current source and acceptance-test evidence. All module dimensions remain Not Assessed where full module verification is incomplete.
+
+
+## 2026-12-03 Cycle 01 Phase 138 evidence note
+
+- Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`.
+- Added GAP-0154 P2: KYC automation task cancellation updates by task ID without authenticated company ownership, explicit role/permission authorization or a cancellable-state guard. Task list/detail and other input routes use company-scoped reads; cancellation is the outlier.
+- No HTTP requests, task mutation, cross-company tests, worker execution or database access. All module dimensions remain Not Assessed; no module sign-off granted.
