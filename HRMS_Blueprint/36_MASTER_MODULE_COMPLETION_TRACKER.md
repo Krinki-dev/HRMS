@@ -834,3 +834,10 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Added GAP-0151 (P1): Aadhaar Offline e-KYC XML is parsed and saved without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed fields/hash.
 - Added GAP-0152 (P2): duplicate KYC routes are mounted at the same effective paths; root automation router is mounted first and shadows nested KYC handlers.
 - Reinforced GAP-0148, GAP-0149 and GAP-0113. Static review only; no tests or runtime route traces. All module dimensions remain Not Assessed until complete evidence is available.
+
+
+## 2026-12-03 Cycle 01 Phase 137 evidence note
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md`.
+- Added GAP-0153 P1: tenant-configurable SMTP host/port values are used to create outbound Nodemailer connections without an explicit destination/egress policy. Permission checks exist but do not restrict the destination. No private host was contacted.
+- GAP-0128 TLS verification and GAP-0129 transporter-cache issues remain separate. No tests or network calls were executed.
