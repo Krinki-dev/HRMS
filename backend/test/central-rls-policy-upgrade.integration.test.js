@@ -54,7 +54,7 @@ async function verifyKycRlsDatabase(t, databaseUrl) {
     assert.equal(inserted.rowCount, 1, 'Tenant A must be able to create its own KYC row');
     const updated = await client.query(
       `UPDATE public.central_kyc_records SET method = 'otp_based'
-       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-same-aadhaar-hash-new'
+       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-unique-tenant-a-hash'
        RETURNING method`,
       [TENANT_A]
     );
