@@ -658,7 +658,7 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 ## Latest Cycle 01 source audit — Phase 138
 
-- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md` — KYC automation task cancellation authorization; adds GAP-0154 P2.
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md` — KYC automation task cancellation authorization; GAP-0154 P2 is retained as a historical alias of GAP-0089 P1.
 - Current canonical inventory: 154 IDs. Matrix: 154 unique canonical IDs / 203 GAP table rows including historical and phase addenda. Module 00 remains In Progress pending detailed status/root-cause adjudication.
 
 - Phase 138 reconciliation: GAP-0154 is retained as a historical alias of GAP-0089; do not create a second KYC task-cancellation remediation. Six cross-cutting owner assignments remain provisional.
