@@ -149,7 +149,7 @@ The next product-module audit must begin only after Module 00 reaches its exit c
 ## 2026-12-03 update — Phase 136 and ownership map
 
 - Consolidated historical inventory now contains **152 IDs (GAP-0001–GAP-0152)**. The 150-ID inventory was extended with Phase 136 findings GAP-0151 and GAP-0152. Historical ID count is not unique root-cause count.
-- M00-04: first-pass primary module ownership is mapped for all 153 IDs in the consolidated register. Ten cross-cutting/provisional assignments remain and must be confirmed during the relevant module audits; this is module ownership, not individual staffing assignment.
+- M00-04: first-pass primary module ownership is mapped for all 154 IDs in the consolidated register. Ten cross-cutting/provisional assignments remain and must be confirmed during the relevant module audits; this is module ownership, not individual staffing assignment.
 - M00-05: tracker updated; module dimensions remain Not Assessed where full route → service → data → tests → E2E evidence is absent.
 - M00-06: baseline and Phase 137 scope/report recorded. Module 00 remains In Progress because detailed current status/root-cause adjudication and provisional ownership confirmation remain.
 - Phase 136 adds GAP-0151 (UIDAI XML signature verification absent) and GAP-0152 (duplicate KYC routes; root handler shadows nested handler). See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`.
