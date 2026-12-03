@@ -6,7 +6,7 @@
 
 ## CURRENT AUTHORITY — 2026-12-03
 
-Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 152 historical GAP IDs. It includes first-pass ownership mapping and Phase 136 findings; it is a reconciliation draft, not fresh verification or release sign-off. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
+Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 153 historical GAP IDs. It includes first-pass ownership mapping and Phase 136 findings; it is a reconciliation draft, not fresh verification or release sign-off. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
 
 Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` has only 126 structured IDs; its narrative references through GAP-0137 and must not be used for complete status totals until reconciled.
 
@@ -37,12 +37,13 @@ Never paste everything at once — keep context focused.
 ## 📂 DOCUMENT MAP
 
 ### Audit reconciliation
-- HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md — 2026-12-03 one-row-per-ID index covering GAP-0001–GAP-0152.
+- HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md — 2026-12-03 one-row-per-ID index covering GAP-0001–GAP-0153.
 
 ### Continuous improvement cycle
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-1.md — routing, CI and initial security audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-2.md — WebSocket tenant broadcast and payment webhook route wiring audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-3.md — Leave and recruitment service-level access control audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-4.md — Performance, Training, Assets and file-upload security audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-5.md — Payroll controller/service contracts and Compliance ownership audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-6.md — Operational PostgreSQL RLS and database-role verification audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-7.md — Onboarding, company-document and notification-settings API contract audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-8.md — Billing conversion, backup encryption and restore/deletion audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-9.md — Employee bank/document ownership and photo privacy audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-10.md — Import/export pipeline and CSV formula-injection audit.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-11.md — Auth identity and attendance controller/service contract reconciliation.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md — Aadhaar XML signature verification and duplicate KYC route ownership audit.
+- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md — tenant-configurable SMTP outbound destination/egress boundary audit.
 - HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md — module-by-module evidence tracker.
 - HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md — consolidated risk and gap ledger.
 
