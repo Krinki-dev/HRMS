@@ -1,17 +1,19 @@
-# CURRENT HANDOFF OVERRIDE — 2026-12-03 (Module 00 reconciliation update)
+# CURRENT HANDOFF OVERRIDE — 2026-12-03 (Phase 136 continuation)
 
 This block supersedes older branch-count and audit-status statements below when they conflict.
 
-- Working branch: `architecture/postgres-tenant-isolation`. Latest documentation-only commit from this session: `7fdf7afab7827dee1ccdb2ff620b605ce9a7cdb1`; preceding commits updated the consolidated register and Module 00 reconciliation.
-- Protected branch: `main` remains untouched. Do not merge the working branch; prior comparison showed 1,958 commits ahead and 0 behind, requiring separate integration review.
-- The master risk register contains 150 historical IDs. The consolidated index at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` preserves all 150 IDs; these are not 150 confirmed unique root causes and their statuses are inherited, not freshly source/runtime-verified.
-- GAP-0097 has now been adjudicated as a duplicate of GAP-0039: both describe the same employee CSV formula-injection weakness. Preserve both historical IDs, but use one canonical remediation task under GAP-0039.
-- M00-01 inventory: complete. M00-02 recorded duplicate adjudication: complete for the candidates documented in the reconciliation. M00-03: first-pass register exists, but current status adjudication remains incomplete. M00-04 primary-module ownership mapping remains open. M00-05 tracker synchronization: tracker now carries the 2026-12-03 reconciliation note and all module dimensions remain Not Assessed until complete evidence exists. M00-06 baseline/next module freeze remains pending.
-- Module 00 is **still In Progress**. Do not claim all 150 findings are unique, fixed, verified or closed. Do not start a product-module audit until remaining Module 00 exit criteria are genuinely satisfied.
-- Phase 135 recommends Phase 136 on inbound URL/parser consumers. Resume with a bounded static audit after Module 00 gate; no production migration, deployment, payment or destructive action without explicit approval.
-- This session changed documentation only. No application source, tests, schema, SQL, database, deployment, payment or customer data was changed/accessed. No tests were run.
+- Working branch: `architecture/postgres-tenant-isolation`. Latest verified documentation work from this continuation: Phase 136 report and reconciliation updates (commit chain recorded on branch; fetch live ref before next edit).
+- Protected `main` remains untouched. Do not merge this branch: earlier compare showed material divergence and requires separate integration review.
+- Consolidated inventory now contains **152 historical IDs (GAP-0001–GAP-0152)**. This is not a count of unique root causes and inherited statuses are not freshly verified.
+- GAP-0097 is a confirmed duplicate of GAP-0039; preserve both historical IDs, one remediation task.
+- Primary module ownership first-pass map covers all 152 IDs in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 10 cross-cutting/provisional assignments need confirmation during their module audits.
+- Module 00: M00-01 inventory complete; M00-02 duplicate adjudication complete for recorded candidates; M00-03 one-row-per-ID first-pass index exists but detailed current status adjudication is incomplete; M00-04 ownership first-pass map complete with provisional assignments; M00-05 tracker synced with dimensions still Not Assessed unless evidence proves otherwise; M00-06 baseline/Phase 136 scope recorded. Module 00 remains **In Progress**.
+- Phase 136 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`. New findings: GAP-0151 P1 (Aadhaar Offline e-KYC XML signature not verified; client-supplied save payload trusted) and GAP-0152 P2 (duplicate KYC route implementations; root router shadows nested KYC router). GAP-0148/0149/0113 are reinforced.
+- Phase 136 was static source review only. No tests, file uploads, XML/ZIP parsing, arbitrary URL fetch, database/customer data, deployment, payment or credential operation. No application source/tests/schema/SQL changed.
+- Continue bounded evidence/status reconciliation and the next source-audit batch. Do not implement or deploy without the plan/acceptance gate and explicit approval for production-sensitive actions.
 
 ---
+
 
 # HRMS — Chat Continuation Handoff
 
