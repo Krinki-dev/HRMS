@@ -192,7 +192,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 ## Counts and limits
 
-- Historical IDs represented: **153 / 153**.
+- Historical IDs represented: **154 / 154**.
 - IDs intentionally preserved: all 153.
 - Explicit duplicate/supersession/consolidation mappings: 10; GAP-0097 is now confirmed as a duplicate of GAP-0039.
 - Unique root-cause count: **not calculated**; the inherited documents contain related, overlapping and phase-specific findings that require root-cause adjudication.
@@ -371,3 +371,4 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0151 | KYC / Aadhaar authenticity | Phase 136 source review |
 | GAP-0152 | Automation / KYC route ownership | Phase 136 source review |
 | GAP-0153 | Notifications / SMTP outbound network security | Phase 137 source review |
+| GAP-0154 | Automation / KYC task cancellation authorization | Phase 138 source review |
