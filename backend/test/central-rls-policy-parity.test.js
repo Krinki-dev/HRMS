@@ -82,3 +82,17 @@ test('migration does not force table-owner RLS before deployed role ownership is
   assert.doesNotMatch(migration, /FORCE ROW LEVEL SECURITY/i);
   assert.match(migration, /app role must not own/i);
 });
+
+test('KYC upgrade migration removes the earlier permissive tenant policy', () => {
+  assert.match(
+    migration,
+    /DROP POLICY IF EXISTS central_kyc_records_tenant_policy ON public\\.central_kyc_records;/,
+    'upgrade must remove the tenant-context policy before installing platform-admin-only access'
+  );
+  const kycPolicyStart = migration.indexOf('CREATE POLICY central_kyc_records_platform_admin ON public.central_kyc_records');
+  assert.ok(kycPolicyStart >= 0, 'platform-admin-only KYC policy must exist');
+  const precedingDrops = migration.slice(0, kycPolicyStart);
+  assert.match(precedingDrops, /DROP POLICY IF EXISTS central_kyc_records_tenant_policy ON public\\.central_kyc_records;/);
+  assert.doesNotMatch(bootstrap, /CREATE POLICY central_kyc_records_tenant_policy ON public\\.central_kyc_records/i);
+  assert.match(bootstrap, /CREATE POLICY central_kyc_records_platform_admin ON public\\.central_kyc_records/);
+});
