@@ -133,7 +133,7 @@ A source change or passing unit test does not automatically close a finding. Clo
 | M00-03 | Rebuild status matrix through GAP-0153 | **First-pass register created** at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; status remains inherited and not freshly revalidated |
 | M00-04 | Reconcile severity and module ownership | **Complete — first-pass map** in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 10 cross-cutting/provisional assignments remain for module-audit confirmation |
 | M00-05 | Sync module completion tracker | **Synced 2026-12-03**; all dimensions remain Not Assessed unless full evidence supports promotion |
-| M00-06 | Freeze baseline and document next module | **Recorded** — Phase 136 bounded scope/report established; next work remains gated by evidence/status reconciliation |
+| M00-06 | Freeze baseline and document next module | **Recorded** — Phase 137 bounded scope/report established; next work remains gated by evidence/status reconciliation |
 
 ### Module 00 exit criteria
 
@@ -151,7 +151,7 @@ The next product-module audit must begin only after Module 00 reaches its exit c
 - Consolidated historical inventory now contains **152 IDs (GAP-0001–GAP-0152)**. The 150-ID inventory was extended with Phase 136 findings GAP-0151 and GAP-0152. Historical ID count is not unique root-cause count.
 - M00-04: first-pass primary module ownership is mapped for all 153 IDs in the consolidated register. Ten cross-cutting/provisional assignments remain and must be confirmed during the relevant module audits; this is module ownership, not individual staffing assignment.
 - M00-05: tracker updated; module dimensions remain Not Assessed where full route → service → data → tests → E2E evidence is absent.
-- M00-06: baseline and Phase 136 scope/report recorded. Module 00 remains In Progress because detailed current status/root-cause adjudication and provisional ownership confirmation remain.
+- M00-06: baseline and Phase 137 scope/report recorded. Module 00 remains In Progress because detailed current status/root-cause adjudication and provisional ownership confirmation remain.
 - Phase 136 adds GAP-0151 (UIDAI XML signature verification absent) and GAP-0152 (duplicate KYC routes; root handler shadows nested handler). See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`.
 
 
