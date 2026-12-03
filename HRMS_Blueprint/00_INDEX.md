@@ -6,7 +6,7 @@
 
 ## CURRENT AUTHORITY — 2026-12-03
 
-Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping and Phase 136–138 findings and GAP-0154→GAP-0089 duplicate adjudication; it is a reconciliation draft, not fresh verification or release sign-off. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
+Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping, Phase 136–139 findings and GAP-0154→GAP-0089 duplicate adjudication; it is a reconciliation draft, not a release sign-off. Phase 139 revalidates GAP-0120: the KYC tenant-context policy is not removed by the final upgrade migration, and the static parity test misses this effective-policy mismatch. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
 
 Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` now has 154 canonical IDs/203 historical-phase rows, but the 28 appended rows carry inherited/static-review statuses and are not fresh release evidence.
 
@@ -45,6 +45,7 @@ Never paste everything at once — keep context focused.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md — Aadhaar XML signature verification and duplicate KYC route ownership audit.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md — tenant-configurable SMTP outbound destination/egress boundary audit.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md — KYC automation task cancellation company-ownership authorization audit.
+- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-139.md — Central KYC RLS fresh-install vs upgrade policy parity revalidation (GAP-0120).
 - HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md — module-by-module evidence tracker.
 - HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md — consolidated risk and gap ledger.
 
