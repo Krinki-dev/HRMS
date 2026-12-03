@@ -1,3 +1,17 @@
+# CURRENT HANDOFF OVERRIDE — 2026-12-03 (Module 00 reconciliation)
+
+This block supersedes older branch-count and audit-status statements below when they conflict.
+
+- Latest verified working branch before this documentation update: `architecture/postgres-tenant-isolation`, HEAD `be27713d7efbcf1fe1b2ec7fac00b854070335fa`. The Module 00 reconciliation report was then committed as `ba51016ea9fccf245c00c5e7f074ada553b5800e`; subsequent documentation-only commits update the index and this handoff.
+- Main HEAD at inspection: `cd400a602eb255029c1daeeae1d35f0c7b7ee948`. GitHub compare reported the working branch 1,958 commits ahead and 0 behind. This replaces the older 378-ahead statement. Keep `main` untouched; do not merge without a separate review.
+- `37_MASTER_GAP_AND_RISK_REGISTER.md` contains 150 distinct IDs (GAP-0001–GAP-0150). `39_GAP_STATUS_MATRIX_DRAFT.md` contains only 137 distinct IDs (GAP-0001–GAP-0137), with 175 historical/phase rows. GAP-0138–GAP-0150 are missing from that matrix. Its counts are not a complete status reconciliation.
+- Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for the discrepancy, known duplicate/supersession mappings, new IDs 0138–0150, Module 00 tasks and exit criteria.
+- The matrix has been visibly marked incomplete. Do not publish open/fixed/verified totals until one canonical row per historical ID has been reconciled against later phase notes and current source/test evidence.
+- Current work is **Module 00 — Master Audit Reconciliation**. No application code, tests, schema, SQL, database, deployment, payment or customer data was changed/accessed in this step. No tests were run. Protected `main` remains untouched.
+- Continue with M00-01 through M00-06. Do not start a product-module audit until Module 00 exit criteria pass. Preserve PostgreSQL-only architecture, tenant/company identity separation, no production migration/deployment/payment/destructive action without explicit approval, and do not ask the user to run local DB work until they say they are ready.
+
+---
+
 # HRMS — Chat Continuation Handoff
 
 **Purpose:** This is the durable handoff for continuing work in a new ChatGPT conversation without changing prior decisions, losing context, or repeating investigation. Read this file before making code changes.
