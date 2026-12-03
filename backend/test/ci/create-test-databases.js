@@ -5,7 +5,7 @@ const { Client } = require('pg');
 const adminUrl = process.env.CI_POSTGRES_ADMIN_URL;
 if (!adminUrl) throw new Error('CI_POSTGRES_ADMIN_URL is required.');
 
-const databases = ['hrms_central_test', 'hrms_tenant_test'];
+const databases = ['hrms_central_test', 'hrms_central_fresh_test', 'hrms_tenant_test'];
 
 (async () => {
   const client = new Client({ connectionString: adminUrl });
