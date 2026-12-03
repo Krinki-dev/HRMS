@@ -8,7 +8,7 @@ const DATABASE_URL = process.env.CENTRAL_RLS_POLICY_TEST_DATABASE_URL;
 const TENANT_A = '11111111-1111-1111-1111-111111111111';
 const TENANT_B = '22222222-2222-2222-2222-222222222222';
 
-test('Central KYC upgrade policy enforces tenant ownership and platform-admin access under a non-owner role', {
+test('Central KYC upgrade policy enforces tenant CRUD isolation and platform-admin access under a non-owner role', {
   skip: !DATABASE_URL && 'CENTRAL_RLS_POLICY_TEST_DATABASE_URL not set — disposable PostgreSQL required',
 }, async (t) => {
   const client = new Client({ connectionString: DATABASE_URL });
@@ -46,6 +46,27 @@ test('Central KYC upgrade policy enforces tenant ownership and platform-admin ac
     const tenantA = await client.query('SELECT aadhaar_hash FROM public.central_kyc_records');
     assert.equal(tenantA.rowCount, 1, 'Tenant A must read its own KYC row');
     assert.equal(tenantA.rows[0].aadhaar_hash, 'ci-kyc-hash-tenant-a');
+    const inserted = await client.query(
+      `INSERT INTO public.central_kyc_records (tenant_id, aadhaar_hash, method)
+       VALUES ($1::uuid, 'ci-kyc-hash-tenant-a-new', 'offline_xml')
+       RETURNING aadhaar_hash`,
+      [TENANT_A]
+    );
+    assert.equal(inserted.rowCount, 1, 'Tenant A must be able to create its own KYC row');
+    const updated = await client.query(
+      `UPDATE public.central_kyc_records SET method = 'otp_based'
+       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-kyc-hash-tenant-a-new'
+       RETURNING method`,
+      [TENANT_A]
+    );
+    assert.equal(updated.rowCount, 1, 'Tenant A must be able to update its own KYC row');
+    const foreignUpdate = await client.query(
+      `UPDATE public.central_kyc_records SET method = 'otp_based'
+       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-kyc-hash-tenant-b'
+       RETURNING aadhaar_hash`,
+      [TENANT_B]
+    );
+    assert.equal(foreignUpdate.rowCount, 0, 'Tenant A must not update Tenant B KYC rows');
   } finally {
     await client.query('ROLLBACK');
   }
@@ -64,7 +85,7 @@ test('Central KYC upgrade policy enforces tenant ownership and platform-admin ac
   try {
     await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
     const platformAdmin = await client.query('SELECT aadhaar_hash FROM public.central_kyc_records');
-    assert.equal(platformAdmin.rowCount, 2, 'platform-admin context should read both disposable KYC fixtures');
+    assert.equal(platformAdmin.rowCount, 4, 'platform-admin context should read both tenant fixtures, the new Tenant A row and the legacy NULL-tenant row');
   } finally {
     await client.query('ROLLBACK');
   }
