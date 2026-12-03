@@ -211,7 +211,7 @@ CREATE INDEX IF NOT EXISTS idx_branch_links_tenant ON tenant_branch_links (tenan
 
 -- ================================================================
 -- TABLE 5: central_kyc_records
--- Aadhaar KYC data stored centrally (cross-tenant deduplication).
+-- Aadhaar KYC data stored centrally with tenant-scoped deduplication.
 -- Referenced by: centralDb.js (automation module / Aadhaar KYC worker)
 -- Prevents the same Aadhaar from being used in multiple companies.
 -- ================================================================
@@ -221,7 +221,7 @@ CREATE TABLE IF NOT EXISTS central_kyc_records (
   tenant_id       UUID,
   -- Employee UUID belongs to the tenant database; intentionally no Central FK.
   employee_id     UUID,
-  aadhaar_hash    TEXT NOT NULL UNIQUE,          -- SHA-256 of 12-digit Aadhaar
+  aadhaar_hash    TEXT NOT NULL,                 -- SHA-256 of 12-digit Aadhaar; unique within tenant
   method          TEXT NOT NULL,                 -- 'otp_based' or 'xml_upload'
   kyc_timestamp   TIMESTAMPTZ,                   -- from XML attribute 'ts' (optional)
   
@@ -257,6 +257,8 @@ CREATE TABLE IF NOT EXISTS central_kyc_records (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key
+  ON public.central_kyc_records (tenant_id, aadhaar_hash);
 CREATE INDEX IF NOT EXISTS idx_kyc_aadhaar_hash   ON central_kyc_records (aadhaar_hash);
 
 CREATE TABLE IF NOT EXISTS central_gst_records (
