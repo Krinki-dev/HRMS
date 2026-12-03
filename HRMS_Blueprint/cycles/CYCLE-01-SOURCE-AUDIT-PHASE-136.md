@@ -20,7 +20,7 @@ Continue Phase 135's inbound trust-boundary review. Inspect the Aadhaar Offline 
 | `backend/modules/automation/kyc/kyc.routes.js` | `9597a8b15c50ad807fbb6534b036690f4d7f3202` | Nested KYC upload and save handler |
 | `backend/modules/automation/kyc/kyc.worker.js` | `26ae5280edba2de48cf520ff6c5832a842b8427b` | Regex XML parser, UIDAI browser workflow, ZIP extraction |
 | `backend/modules/employees/employees.controller.js` | `9177cfaf8439dca730fb299a575f8863cfefc7de` | JSON employee bulk import |
-| `backend/shared/utils/tenantStorageConfig.js` | `4e75dc5cf4bb651a716d8e2b5002189fb11ad238` | PostgreSQL URL protocol validation and customer-DB feature flag |
+| `backend/shared/utils/tenantStorageConfig.js` | `442c8f7bb349429cbf38e94e35d982ef132a85db` | PostgreSQL URL protocol validation and customer-DB feature flag |
 
 ## Findings
 
