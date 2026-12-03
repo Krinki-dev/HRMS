@@ -2,9 +2,9 @@
 
 # Master Gap Status and Disposition Matrix — Draft
 
-> A separate one-row-per-ID reconciliation index now exists at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` and covers GAP-0001–GAP-0153. This file remains the historical detailed evidence matrix and is still incomplete for canonical status reporting.
+> A separate one-row-per-ID reconciliation index now exists at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` and covers GAP-0001–GAP-0153. This file now has complete canonical historical-ID row coverage; detailed evidence/status verification remains incomplete and provisional.
 
-**Date:** 2026-12-01  
+**Date:** 2026-12-03  
 **Repository:** Krinki-dev/HRMS  
 **Branch:** architecture/postgres-tenant-isolation  
 **Starting HEAD:** 8b371d130556ec3f05fe0a8afd71dd00f597f4d5  
