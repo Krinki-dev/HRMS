@@ -194,7 +194,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 ## Counts and limits
 
 - Historical IDs represented: **154 / 154**.
-- IDs intentionally preserved: all 153.
+- IDs intentionally preserved: all 154.
 - Explicit duplicate/supersession/consolidation mappings: 10; GAP-0097 is now confirmed as a duplicate of GAP-0039.
 - Unique root-cause count: **not calculated**; the inherited documents contain related, overlapping and phase-specific findings that require root-cause adjudication.
 - Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
