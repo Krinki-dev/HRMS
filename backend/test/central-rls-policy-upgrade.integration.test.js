@@ -45,24 +45,24 @@ test('Central KYC upgrade policy enforces tenant CRUD isolation and platform-adm
     await client.query("SELECT set_config('app.current_tenant', $1, true)", [TENANT_A]);
     const tenantA = await client.query('SELECT aadhaar_hash FROM public.central_kyc_records');
     assert.equal(tenantA.rowCount, 1, 'Tenant A must read its own KYC row');
-    assert.equal(tenantA.rows[0].aadhaar_hash, 'ci-kyc-hash-tenant-a');
+    assert.equal(tenantA.rows[0].aadhaar_hash, 'ci-same-aadhaar-hash');
     const inserted = await client.query(
       `INSERT INTO public.central_kyc_records (tenant_id, aadhaar_hash, method)
-       VALUES ($1::uuid, 'ci-kyc-hash-tenant-a-new', 'offline_xml')
+       VALUES ($1::uuid, 'ci-same-aadhaar-hash-new', 'offline_xml')
        RETURNING aadhaar_hash`,
       [TENANT_A]
     );
     assert.equal(inserted.rowCount, 1, 'Tenant A must be able to create its own KYC row');
     const updated = await client.query(
       `UPDATE public.central_kyc_records SET method = 'otp_based'
-       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-kyc-hash-tenant-a-new'
+       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-same-aadhaar-hash-new'
        RETURNING method`,
       [TENANT_A]
     );
     assert.equal(updated.rowCount, 1, 'Tenant A must be able to update its own KYC row');
     const foreignUpdate = await client.query(
       `UPDATE public.central_kyc_records SET method = 'otp_based'
-       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-kyc-hash-tenant-b'
+       WHERE tenant_id = $1::uuid AND aadhaar_hash = 'ci-same-aadhaar-hash'
        RETURNING aadhaar_hash`,
       [TENANT_B]
     );
@@ -76,7 +76,7 @@ test('Central KYC upgrade policy enforces tenant CRUD isolation and platform-adm
     await client.query("SELECT set_config('app.current_tenant', $1, true)", [TENANT_B]);
     const tenantB = await client.query('SELECT aadhaar_hash FROM public.central_kyc_records');
     assert.equal(tenantB.rowCount, 1, 'Tenant B must read its own KYC row');
-    assert.equal(tenantB.rows[0].aadhaar_hash, 'ci-kyc-hash-tenant-b');
+    assert.equal(tenantB.rows[0].aadhaar_hash, 'ci-same-aadhaar-hash');
   } finally {
     await client.query('ROLLBACK');
   }
