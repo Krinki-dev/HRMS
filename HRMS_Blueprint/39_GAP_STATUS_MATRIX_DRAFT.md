@@ -316,7 +316,7 @@ Performance goal/appraisal service has company employee/cycle checks in reviewed
 | GAP-0151 | P1 | Open — Aadhaar Offline e-KYC XML parser extracts data without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed data/hash | — | `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`; `backend/modules/automation/kyc/kyc.worker.js`; KYC routes | Re-fetch current source and verify the stated acceptance criteria with focused automated tests; retain inherited/provisional status until exact-head evidence is recorded. |
 | GAP-0152 | P2 | Open — shared automation router and nested KYC router declare overlapping endpoints; root router is mounted first and shadows nested handlers | — | `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`; `backend/modules/automation/index.js`; root/nested KYC routes | Re-fetch current source and verify the stated acceptance criteria with focused automated tests; retain inherited/provisional status until exact-head evidence is recorded. |
 | GAP-0153 | P1 | Open — tenant-configurable SMTP host/port can initiate outbound connections without an explicit destination/egress policy | — | `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md`; notification config routes/service and email transport | Re-fetch current source and verify the stated acceptance criteria with focused automated tests; retain inherited/provisional status until exact-head evidence is recorded. |
-| GAP-0154 | P2 | Open — KYC automation task cancellation updates by task ID without authenticated company ownership or role authorization | — | `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`; `backend/modules/automation/automation.routes.js` | Add two-company negative cancellation tests, permission checks, conditional terminal-state transition and worker cleanup verification; retain Open until tests pass. |
+| GAP-0154 | P2 | Superseded duplicate/subset of GAP-0089 — KYC task cancellation lacks company/actor ownership checks | GAP-0089 | `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`; `backend/modules/automation/automation.routes.js` | Preserve historical alias; include Phase 138 acceptance details in the single GAP-0089 remediation and tests. |
 
 ## Phase 90 — Authentication revalidation and matrix completeness checkpoint
 
@@ -540,3 +540,9 @@ Existing company/employee predicates and route permission gates were observed. E
 - GAP-0154 P2 is present as the 154th canonical ID. The one-row-per-ID table now covers GAP-0001–GAP-0154 (154 unique IDs); the file contains 203 GAP table rows overall, including historical/phase addenda.
 - GAP-0154 concerns KYC automation task cancellation without authenticated company ownership, explicit permission and cancellable-state enforcement. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`.
 - Its status is Open and source-confirmed only. No HTTP/cross-company test or runtime task operation was performed. Historical status rows remain provisional; no release sign-off is implied.
+
+
+## Phase 138 duplicate adjudication — GAP-0154 → GAP-0089
+
+- GAP-0154 is a narrower re-discovery of GAP-0089, not a separate root cause: both identify the KYC automation task cancellation update by task ID without company/actor ownership predicates. GAP-0089 already covers the cancellation path and related task-input write boundaries.
+- Preserve GAP-0154 as a historical ID, mark it Superseded duplicate/subset, and track one remediation under GAP-0089. GAP-0089 remains Open/P1; no code or runtime verification is implied.
