@@ -537,9 +537,9 @@ Existing company/employee predicates and route permission gates were observed. E
 
 ## Phase 138 — canonical matrix reconciliation (2026-12-03)
 
-- GAP-0154 P2 is present as the 154th canonical ID. The one-row-per-ID table now covers GAP-0001–GAP-0154 (154 unique IDs); the file contains 203 GAP table rows overall, including historical/phase addenda.
-- GAP-0154 concerns KYC automation task cancellation without authenticated company ownership, explicit permission and cancellable-state enforcement. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`.
-- Its status is Open and source-confirmed only. No HTTP/cross-company test or runtime task operation was performed. Historical status rows remain provisional; no release sign-off is implied.
+- GAP-0154 is preserved as the 154th historical ID. The one-row-per-ID table covers GAP-0001–GAP-0154 (154 unique IDs); the file contains 203 GAP table rows overall, including historical/phase addenda.
+- Phase 138 originally recorded the task-cancellation observation as P2; subsequent duplicate adjudication maps it to canonical GAP-0089 P1. GAP-0154 is Superseded duplicate/subset, not a separate Open defect.
+- No HTTP/cross-company test or runtime task operation was performed. Historical status rows remain provisional; no release sign-off is implied.
 
 
 ## Phase 138 duplicate adjudication — GAP-0154 → GAP-0089
