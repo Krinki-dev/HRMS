@@ -169,6 +169,9 @@ CREATE POLICY tenants_platform_admin_access ON public.tenants
 
 ALTER TABLE public.central_kyc_records ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS central_kyc_records_policy ON public.central_kyc_records;
+-- Remove the permissive tenant-context policy installed by the earlier KYC migration.
+-- Leaving it in place would OR its tenant predicate with this platform-only policy.
+DROP POLICY IF EXISTS central_kyc_records_tenant_policy ON public.central_kyc_records;
 DROP POLICY IF EXISTS central_kyc_records_platform_admin ON public.central_kyc_records;
 CREATE POLICY central_kyc_records_platform_admin ON public.central_kyc_records
   FOR ALL
