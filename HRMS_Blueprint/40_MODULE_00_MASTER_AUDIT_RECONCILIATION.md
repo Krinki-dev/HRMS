@@ -128,16 +128,16 @@ A source change or passing unit test does not automatically close a finding. Clo
 
 | Task | Action | Completion condition |
 |---|---|---|
-| M00-01 | Reconcile all 150 IDs against every phase report and the master register | No missing historical ID; each ID has one canonical row |
-| M00-02 | Resolve duplicate candidates and preserve history | Confirmed duplicate mapping has evidence; uncertain cases remain Related / Pending |
-| M00-03 | Rebuild status matrix through GAP-0150 | One current disposition per ID; no stale repeated status counted twice |
+| M00-01 | Reconcile all 150 IDs against every phase report and the master register | **Complete — first-pass inventory**; all 150 IDs present in the consolidated register |
+| M00-02 | Resolve duplicate candidates and preserve history | **Partially complete** — explicit mappings recorded; GAP-0097 remains probable/pending |
+| M00-03 | Rebuild status matrix through GAP-0150 | **First-pass register created** at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; status remains inherited and not freshly revalidated |
 | M00-04 | Reconcile severity and module ownership | Every ID has one primary module and any related modules |
 | M00-05 | Sync module completion tracker | Not Assessed / In Progress / Verified statuses reflect evidence, not assumptions |
 | M00-06 | Freeze baseline and document next module | Baseline SHA, scope, dependencies and next audit entry recorded |
 
 ### Module 00 exit criteria
 
-Module 00 can close only when all six tasks above are completed, the 150 IDs are reconciled without silent deletion, canonical root-cause count is explicitly calculated, and the status matrix and module tracker agree. Until then, Module 00 remains **In Progress**.
+Module 00 remains **In Progress**. The 150-ID inventory and first-pass register are complete, but canonical root-cause count, pending duplicate adjudication, detailed evidence/status review, module ownership and tracker alignment remain open. Do not prolong this with repeated discovery: complete only those bounded items, then move to the next module.
 
 ## 8. Safety and execution boundary
 
