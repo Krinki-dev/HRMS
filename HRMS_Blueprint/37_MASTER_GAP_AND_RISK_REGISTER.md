@@ -1566,3 +1566,35 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Positive control: Razorpay webhook verifies HMAC over raw request bytes and uses a durable event inbox with payload digest/event ID conflict handling. Revalidated GAP-0099 as related but distinct public branch-link abuse.
 - No tests executed; no file upload/ZIP parse/GST lookup/browser automation/webhook/provider/DB/audit-data operation. No app source/test/schema/SQL changed; docs only; `copyAllowed=false`; protected `main` untouched.
 
+
+
+## GAP-0151 — Aadhaar Offline e-KYC XML signature is not verified before KYC data is accepted
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed absence of XML signature verification in the reviewed upload/save path; no forged XML submitted.
+- **Module:** Automation / Aadhaar KYC authenticity.
+- **Evidence:** `backend/modules/automation/kyc/kyc.worker.js` SHA `26ae5280edba2de48cf520ff6c5832a842b8427b`; `backend/modules/automation/kyc/kyc.routes.js` SHA `9597a8b15c50ad807fbb6534b036690f4d7f3202`; `backend/modules/automation/automation.routes.js` SHA `8a1d3599a6149e26edbaa358cab4d5363d87689d`; Phase 136.
+- **Finding:** `parseKycXml` extracts fields with regular expressions and does not validate XML Digital Signature, signed payload, UIDAI certificate or certificate validity. Both upload handlers call this parser. Both save-after-review handlers accept client-supplied `kycData` and `aadhaarHash` and persist them without binding to a server-held verified file digest/result. Contact mobile/email hash matching is optional and is not a substitute for verifying the UIDAI signature.
+- **Impact:** A forged or modified XML can be presented and persisted as Aadhaar offline e-KYC data after HR review. No forged file or exploitation was attempted.
+- **External basis:** UIDAI's official Offline Paperless e-KYC technical guidance describes the XML as digitally signed and specifies signature validation with UIDAI's public certificate before relying on its demographic data.
+- **Required fix:** Verify XMLDSig using the current UIDAI certificate set and a hardened XML parser; reject unsigned/invalid/altered documents; bind review and save to a server-held verified document digest and actor/company context; persist only server-verified parsed fields.
+- **Acceptance:** official valid XML passes; modified fields/photo/digest/signature, unsigned XML, invalid/expired/untrusted certificates and signature-wrapping cases fail; client cannot alter KYC data between upload/review/save; no record is saved unless verification succeeds.
+
+## GAP-0152 — Duplicate KYC route implementations shadow the nested KYC router
+
+- **Priority:** P2
+- **Status:** Open — source-confirmed duplicate route declarations and mount order; no HTTP route trace executed.
+- **Module:** Automation / KYC route ownership.
+- **Evidence:** `backend/server.js` SHA `681496f2a86b4ca6ed7d17eb5c91ecae6a63b06c`; `backend/modules/automation/index.js` SHA `3cbdc27fe387779101889f6b3aba75e271d08344`; `backend/modules/automation/automation.routes.js` SHA `8a1d3599a6149e26edbaa358cab4d5363d87689d`; `backend/modules/automation/kyc/kyc.routes.js` SHA `9597a8b15c50ad807fbb6534b036690f4d7f3202`; Phase 136.
+- **Finding:** Automation index mounts `automation.routes.js` at root before mounting `kyc.routes.js` at `/kyc`. Both declare overlapping effective endpoints, including upload and save-after-review. The earlier root router has matching handlers and sends a response, so the nested KYC handlers are shadowed for these paths. The duplicate implementations have drifted in datasource fallback and payload handling.
+- **Impact:** Maintainers can patch the nested module while requests continue to execute the earlier root implementation. This makes security fixes and behavior difficult to reason about; it compounds GAP-0148 and GAP-0113 but is a distinct route-ownership defect.
+- **Required fix:** Remove duplicate KYC endpoint declarations from the shared automation router and keep one canonical KYC router. Keep task list/input routes in the shared router only.
+- **Acceptance:** route tests prove every KYC URL reaches one canonical handler; upload authorization/cleanup and worker datasource propagation are tested against that handler.
+
+## Cycle 01 — Phase 136: Aadhaar XML authenticity and KYC route ownership (2026-12-03)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`.
+- Added GAP-0151 P1 (missing UIDAI XML signature verification and unbound client-supplied save payload) and GAP-0152 P2 (duplicate KYC endpoint implementations with root-router shadowing).
+- Reinforced GAP-0148 (upload-before-HR/cleanup), GAP-0149 (ZIP resource limits), GAP-0113 (worker datasource propagation), GAP-0042 (customer DB outbound network boundary), and GAP-0010/GAP-0038 (no actual XLSX pipeline).
+- Negative scope check: Playwright CAPTCHA image fetch occurs in the browser page context against a DOM image source, not as a Node arbitrary-URL fetch; no new SSRF finding assigned from that line.
+- Static review only; no tests, uploads, XML/ZIP parsing, arbitrary URL fetch, database access, deployment, payment or customer-data operation. No app source/test/schema/SQL changed; `main` untouched.
