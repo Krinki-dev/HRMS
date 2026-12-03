@@ -1,5 +1,5 @@
 # HRMS PROJECT BLUEPRINT — MASTER INDEX
-> **Version: 5.0** | Last Updated: 2026-12-01 | Status: Architecture reconciliation in progress — NOT production-ready
+> **Version: 5.0** | Last Updated: 2026-12-03 | Status: Architecture reconciliation in progress — NOT production-ready
 > Product: Syntern HRMS (configurable name via `PRODUCT_NAME` env var)
 
 ---
