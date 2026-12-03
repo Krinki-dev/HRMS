@@ -4,14 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');
 
-const DATABASE_URL = process.env.CENTRAL_RLS_POLICY_TEST_DATABASE_URL;
+const UPGRADE_DATABASE_URL = process.env.CENTRAL_RLS_POLICY_TEST_DATABASE_URL;
+const FRESH_DATABASE_URL = process.env.CENTRAL_RLS_FRESH_POLICY_TEST_DATABASE_URL;
 const TENANT_A = '11111111-1111-1111-1111-111111111111';
 const TENANT_B = '22222222-2222-2222-2222-222222222222';
 
-test('Central KYC upgrade policy enforces tenant CRUD isolation and platform-admin access under a non-owner role', {
-  skip: !DATABASE_URL && 'CENTRAL_RLS_POLICY_TEST_DATABASE_URL not set — disposable PostgreSQL required',
-}, async (t) => {
-  const client = new Client({ connectionString: DATABASE_URL });
+async function verifyKycRlsDatabase(t, databaseUrl) {
+  const client = new Client({ connectionString: databaseUrl });
   await client.connect();
   t.after(async () => client.end());
 
@@ -89,4 +88,17 @@ test('Central KYC upgrade policy enforces tenant CRUD isolation and platform-adm
   } finally {
     await client.query('ROLLBACK');
   }
+});
+
+
+test('Central KYC upgrade path enforces tenant CRUD isolation', {
+  skip: !UPGRADE_DATABASE_URL && 'CENTRAL_RLS_POLICY_TEST_DATABASE_URL not set — disposable PostgreSQL required',
+}, async (t) => {
+  await verifyKycRlsDatabase(t, UPGRADE_DATABASE_URL);
+});
+
+test('Central KYC fresh bootstrap enforces tenant CRUD isolation', {
+  skip: !FRESH_DATABASE_URL && 'CENTRAL_RLS_FRESH_POLICY_TEST_DATABASE_URL not set — disposable PostgreSQL required',
+}, async (t) => {
+  await verifyKycRlsDatabase(t, FRESH_DATABASE_URL);
 });
