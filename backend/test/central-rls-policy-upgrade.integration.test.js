@@ -48,7 +48,7 @@ test('Central KYC upgrade policy enforces tenant CRUD isolation and platform-adm
     assert.equal(tenantA.rows[0].aadhaar_hash, 'ci-same-aadhaar-hash');
     const inserted = await client.query(
       `INSERT INTO public.central_kyc_records (tenant_id, aadhaar_hash, method)
-       VALUES ($1::uuid, 'ci-same-aadhaar-hash-new', 'offline_xml')
+       VALUES ($1::uuid, 'ci-unique-tenant-a-hash', 'offline_xml')
        RETURNING aadhaar_hash`,
       [TENANT_A]
     );
