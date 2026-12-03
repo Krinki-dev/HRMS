@@ -1,21 +1,16 @@
-# CURRENT HANDOFF OVERRIDE — 2026-12-03 (Phase 137 continuation)
+# CURRENT HANDOFF OVERRIDE — 2026-12-03 (Phase 138 continuation)
 
 This block supersedes older branch-count and audit-status statements below when they conflict.
 
-- Working branch: `architecture/postgres-tenant-isolation`. Latest verified documentation work from this continuation: Phase 136 report and reconciliation updates (commit chain recorded on branch; fetch live ref before next edit).
-- Protected `main` remains untouched. Do not merge this branch: earlier compare showed material divergence and requires separate integration review.
-- Consolidated inventory now contains **153 historical IDs (GAP-0001–GAP-0153)**. This is not a count of unique root causes and inherited statuses are not freshly verified.
-- GAP-0097 is a confirmed duplicate of GAP-0039; preserve both historical IDs, one remediation task.
-- Primary module ownership first-pass map covers all 153 IDs in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 10 cross-cutting/provisional assignments need confirmation during their module audits.
-- Module 00: M00-01 inventory complete; M00-02 duplicate adjudication complete for recorded candidates; M00-03 canonical matrix is structurally complete for 153 IDs (39 matrix and 41 register); 27 appended statuses remain inherited/provisional, so current status adjudication is incomplete; M00-04 ownership first-pass map complete with provisional assignments; M00-05 tracker synced with dimensions still Not Assessed unless evidence proves otherwise; M00-06 baseline/Phase 137 scope recorded. Module 00 remains **In Progress**.
-- Phase 137 matrix update: `39_GAP_STATUS_MATRIX_DRAFT.md` now contains 153 canonical rows (202 total phase/historical rows); 27 appended statuses remain inherited/provisional.
-- Phase 137 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md`. New finding GAP-0153 P1: tenant-configurable SMTP host/port can initiate outbound connections without destination/egress validation. No private target contacted.
-- Phase 136 report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md`. New findings: GAP-0151 P1 (Aadhaar Offline e-KYC XML signature not verified; client-supplied save payload trusted) and GAP-0152 P2 (duplicate KYC route implementations; root router shadows nested KYC router). GAP-0148/0149/0113 are reinforced.
-- Phase 136 was static source review only. No tests, file uploads, XML/ZIP parsing, arbitrary URL fetch, database/customer data, deployment, payment or credential operation. No application source/tests/schema/SQL changed.
-- Continue bounded evidence/status reconciliation and the next source-audit batch. Phase 138 added GAP-0154; continue import/parser, redirect/callback and externally configured URL consumer review. Do not implement or deploy without the plan/acceptance gate and explicit approval for production-sensitive actions.
-
----
-
+- Working branch: `architecture/postgres-tenant-isolation`. Fetch the live branch head before the next edit; do not reuse a stale SHA.
+- Protected `main` remains untouched. Do not merge this branch; accumulated divergence requires a separate integration review.
+- Canonical historical inventory: **154 IDs (GAP-0001–GAP-0154)**. This is not a unique root-cause or unresolved-defect count.
+- Phase 138 added **GAP-0154 P2**: KYC automation task cancellation updates by task ID without authenticated company ownership, explicit role/permission authorization or cancellable-state enforcement. Static source review only; no cross-company HTTP request or task mutation.
+- `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` is reconciled to 154 primary historical IDs. `39_GAP_STATUS_MATRIX_DRAFT.md` contains 154 unique canonical IDs and 203 total GAP table rows including historical/phase addenda. GAP-0127–GAP-0154 remain inherited/static-review statuses, not fresh runtime verification.
+- Phase 136–138 reports: GAP-0151 (Aadhaar XML signature validation), GAP-0152 (duplicate/shadowed KYC routes), GAP-0153 (SMTP outbound destination policy), GAP-0154 (KYC task cancellation ownership). Earlier GAP-0148/0149/0113 controls remain reinforced.
+- Module 00 remains **In Progress**. Structural ID coverage is complete, but detailed current source/test status adjudication and unique root-cause reconciliation remain open. Ten cross-cutting/provisional module assignments still require module-audit confirmation. All module completion dimensions remain Not Assessed unless full evidence supports promotion.
+- Next bounded work: finish current evidence/status and root-cause adjudication, reconcile the remaining provisional ownerships, then prepare and verify the project-wide implementation plan. Do not start code implementation until the plan/acceptance gate is satisfied. Production-sensitive actions still require explicit approval.
+- No application code/tests/schema/SQL/database/deployment changed in Phase 138; no tests were executed.
 
 # HRMS — Chat Continuation Handoff
 
