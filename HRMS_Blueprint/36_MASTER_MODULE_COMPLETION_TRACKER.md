@@ -841,3 +841,9 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md`.
 - Added GAP-0153 P1: tenant-configurable SMTP host/port values are used to create outbound Nodemailer connections without an explicit destination/egress policy. Permission checks exist but do not restrict the destination. No private host was contacted.
 - GAP-0128 TLS verification and GAP-0129 transporter-cache issues remain separate. No tests or network calls were executed.
+
+
+## 2026-12-03 Phase 137 canonical matrix evidence note
+
+- `HRMS_Blueprint/39_GAP_STATUS_MATRIX_DRAFT.md` now contains one canonical row for each GAP-0001–GAP-0153 (153 unique IDs; 202 total historical/phase table rows).
+- The 27 appended rows GAP-0127–GAP-0153 are inherited/static-review snapshots. Do not promote status without current source and acceptance-test evidence. All module dimensions remain Not Assessed where full module verification is incomplete.
