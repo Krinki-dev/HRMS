@@ -51,8 +51,8 @@ test('fresh-install Central schema contains the same RLS policy coverage', () =>
 });
 
 test('tenant-owned Central tables require the matching tenant or platform-admin context', () => {
-  for (const table of ['backup_config', 'tenant_db_config', 'tenant_modules', 'tenant_pricing_configs', 'invoices', 'tenant_branch_links', 'central_user_index', 'payment_orders', 'billing_events', 'company_documents']) {
-    const start = migration.indexOf(`CREATE POLICY ${table === 'tenant_modules' ? 'tenant_modules_access' : table === 'tenant_pricing_configs' ? 'tenant_pricing_configs_access' : table === 'invoices' ? 'invoices_tenant_access' : table === 'tenant_branch_links' ? 'tenant_branch_links_access' : table === 'central_user_index' ? 'central_user_index_access' : table === 'payment_orders' ? 'payment_orders_tenant_access' : table === 'billing_events' ? 'billing_events_tenant_access' : table === 'company_documents' ? 'company_documents_tenant_access' : table + '_tenant_access'} ON public.${table}`);
+  for (const table of ['backup_config', 'tenant_db_config', 'tenant_modules', 'tenant_pricing_configs', 'invoices', 'tenant_branch_links', 'central_user_index', 'payment_orders', 'billing_events', 'company_documents', 'central_kyc_records']) {
+    const start = migration.indexOf(`CREATE POLICY ${table === 'tenant_modules' ? 'tenant_modules_access' : table === 'tenant_pricing_configs' ? 'tenant_pricing_configs_access' : table === 'invoices' ? 'invoices_tenant_access' : table === 'tenant_branch_links' ? 'tenant_branch_links_access' : table === 'central_user_index' ? 'central_user_index_access' : table === 'payment_orders' ? 'payment_orders_tenant_access' : table === 'billing_events' ? 'billing_events_tenant_access' : table === 'company_documents' ? 'company_documents_tenant_access' : table === 'central_kyc_records' ? 'central_kyc_records_tenant_policy' : table + '_tenant_access'} ON public.${table}`);
     assert.ok(start >= 0, `tenant policy missing for ${table}`);
     const end = migration.indexOf(';', start);
     const policy = migration.slice(start, end);
@@ -65,7 +65,6 @@ test('global Central ledgers and settings are restricted to platform-admin conte
   for (const [table, policyName] of [
     ['payment_webhook_events', 'payment_webhook_events_platform_admin'],
     ['platform_settings', 'platform_settings_platform_admin'],
-    ['central_kyc_records', 'central_kyc_records_platform_admin'],
     ['central_gst_records', 'central_gst_records_platform_admin'],
     ['company_document_reviews', 'company_document_reviews_platform_admin'],
     ['tenant_migration_jobs', 'tenant_migration_jobs_platform_admin'],
@@ -83,15 +82,19 @@ test('migration does not force table-owner RLS before deployed role ownership is
   assert.match(migration, /app role must not own/i);
 });
 
-test('KYC upgrade migration removes the earlier permissive tenant policy', () => {
+test('KYC tenant RLS policy matches the tenant-scoped service contract in both install paths', () => {
+  for (const source of [migration, bootstrap]) {
+    const policyStart = source.indexOf('CREATE POLICY central_kyc_records_tenant_policy ON public.central_kyc_records');
+    assert.ok(policyStart >= 0, 'tenant-scoped KYC policy must exist');
+    const policyEnd = source.indexOf(';', policyStart);
+    const policy = source.slice(policyStart, policyEnd);
+    assert.match(policy, /jwt\\.claims\\.is_platform_admin/);
+    assert.match(policy, /app\\.current_tenant/);
+    assert.match(policy, /tenant_id::text/);
+    assert.doesNotMatch(source, /CREATE POLICY central_kyc_records_platform_admin ON public\\.central_kyc_records/i);
+  }
   assert.ok(
-    migration.includes('DROP POLICY IF EXISTS central_kyc_records_tenant_policy ON public.central_kyc_records;'),
-    'upgrade must remove the tenant-context policy before installing platform-admin-only access'
+    migration.includes('DROP POLICY IF EXISTS central_kyc_records_platform_admin ON public.central_kyc_records;'),
+    'upgrade must remove the legacy platform-only policy before recreating tenant-scoped policy'
   );
-  const kycPolicyStart = migration.indexOf('CREATE POLICY central_kyc_records_platform_admin ON public.central_kyc_records');
-  assert.ok(kycPolicyStart >= 0, 'platform-admin-only KYC policy must exist');
-  const precedingDrops = migration.slice(0, kycPolicyStart);
-  assert.ok(precedingDrops.includes('DROP POLICY IF EXISTS central_kyc_records_tenant_policy ON public.central_kyc_records;'));
-  assert.ok(!bootstrap.includes('CREATE POLICY central_kyc_records_tenant_policy ON public.central_kyc_records'));
-  assert.ok(bootstrap.includes('CREATE POLICY central_kyc_records_platform_admin ON public.central_kyc_records'));
 });
