@@ -170,7 +170,7 @@ Before this matrix is considered authoritative:
 8. Keep `copyAllowed=false`; no migration copy, production DB write, deployment or application implementation is authorized by this draft.
 
 
-| GAP-0120 | P1 | Implemented — Awaiting Verification: tenant-scoped KYC RLS is now aligned across fresh bootstrap and upgrade; legacy NULL rows are platform-admin-only; Prisma/bootstrap/upgrade uniqueness is tenant-scoped. | Phase 140 implementation | `centralDb.js` uses `withTenantRLS` plus tenant_id predicates; bootstrap and completion migration now create `central_kyc_records_tenant_policy`; 20261125 migration provides composite unique index; static parity and disposable PostgreSQL upgrade-path CRUD/isolation test added. Fresh-bootstrap live DB parity and successful CI remain pending. |
+| GAP-0120 | P1 | Implemented — Awaiting Verification: tenant-scoped KYC RLS is now aligned across fresh bootstrap and upgrade; legacy NULL rows are platform-admin-only; Prisma/bootstrap/upgrade uniqueness is tenant-scoped. | Phase 140 implementation | `centralDb.js` uses `withTenantRLS` plus tenant_id predicates; bootstrap and completion migration now create `central_kyc_records_tenant_policy`; 20261125 migration provides composite unique index; static parity and disposable PostgreSQL upgrade-path CRUD/isolation test added. Fresh-bootstrap and upgrade-path PostgreSQL behavior tests are now both in CI; successful exact-head CI remains pending. |
 
 
 ## Phase 81 — current-source P1 revalidation delta (2026-11-30)
