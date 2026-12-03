@@ -1619,10 +1619,10 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Static review only; no SMTP connection, DNS lookup, private-network probe, email/SMS send, test or customer-data access. No app source/test/schema/SQL changed; `main` untouched.
 
 
-## GAP-0154 — KYC automation task cancellation omits tenant-company ownership authorization
+## GAP-0154 — Historical alias of GAP-0089: KYC automation task cancellation ownership
 
-- **Priority:** P2
-- **Status:** Open — source-confirmed missing object-level authorization; no cross-company request executed.
+- **Historical observation priority:** P2
+- **Current disposition:** Superseded duplicate/subset of canonical GAP-0089 (P1). Phase 138 re-discovered the same task-ID-only cancellation update already recorded under GAP-0089; preserve GAP-0154 for traceability but do not create a second remediation item.
 - **Module:** Automation / KYC task lifecycle / authorization.
 - **Evidence:** `backend/modules/automation/automation.routes.js` SHA `8a1d3599a6149e26edbaa358cab4d5363d87689d`, lines 488–495; Phase 138. `backend/server.js` SHA `681496f2a86b4ca6ed7d17eb5c91ecae6a63b06c` mounts `/api/v1/automation`.
 - **Finding:** `POST /task/:taskId/cancel` directly updates `automation_tasks` by ID only. Unlike task list/detail and other input handlers, it does not first bind the task to `req.user.companyId`, does not apply a company predicate at the write boundary, and has no explicit role/permission gate or cancellable-state guard.
@@ -1633,5 +1633,12 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 ## Cycle 01 — Phase 138: KYC automation task ownership and cancellation
 
 - Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`.
-- Added GAP-0154 P2 for the unscoped KYC task cancellation update. Task list/detail and CAPTCHA/OTP/confirm/refresh handlers use company-scoped pre-reads; cancellation is the outlier.
+- Phase 138 originally recorded GAP-0154 P2 for the unscoped KYC task cancellation update. Subsequent Module 00 duplicate adjudication maps it to existing GAP-0089 P1; preserve GAP-0154 as a historical alias. GAP-0089's broader scope also covers CAPTCHA/OTP/confirm writes that pre-read company ownership but update by task ID alone.
 - Static source review only; no HTTP requests, task mutation, cross-company test, database access or worker execution. No app source/test/schema/SQL changed; `main` untouched.
+
+
+## 2026-12-03 Module 00 duplicate adjudication — GAP-0154 → GAP-0089
+
+- Phase 138's GAP-0154 is not an independent defect. Phase 42 and subsequent reviews already record the same KYC automation task cancellation endpoint updating by task ID without company/actor predicates under GAP-0089 P1.
+- GAP-0089 additionally records CAPTCHA/OTP/confirmation writes that pre-read by company and then update by task ID only. Keep the broader GAP-0089 scope and extend its acceptance to company-scoped conditional writes, permission checks, cancellable-state transitions, replay/terminal-state behavior and worker cleanup.
+- Preserve GAP-0154 as a historical alias with its original P2 observation; current disposition is Superseded duplicate/subset. One remediation task only: GAP-0089. No cross-company runtime test or task mutation was performed.
