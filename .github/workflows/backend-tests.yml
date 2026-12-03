@@ -66,7 +66,7 @@ jobs:
       - name: Apply fresh Central SQL bootstrap
         env:
           CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public
-        run: npx prisma db execute --schema=prisma/central.prisma --file=prisma/central_schema.sql
+        run: node test/ci/apply-central-bootstrap.js
       - name: Apply Central KYC tenant-policy migration (upgrade-path fixture)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_central_kyc_tenant_isolation.sql
       - name: Apply Central RLS policies
