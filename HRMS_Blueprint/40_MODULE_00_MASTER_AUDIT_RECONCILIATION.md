@@ -36,10 +36,10 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 ### 3.1 Critical count discrepancy
 
 - The findings register contains **150 distinct historical IDs**.
-- The status matrix contains **137 distinct IDs**.
-- Therefore **13 IDs (GAP-0138 through GAP-0150) are absent from the current status matrix**.
+- The structured status matrix contains **126 distinct IDs**.
+- Therefore **24 IDs (GAP-0127 through GAP-0150) are absent from the structured status table**. GAP-0127–GAP-0137 appear in narrative phase addenda, but do not have structured canonical rows there.
 - The matrix's 175 rows are not 175 unique issues; repeated rows include phase-specific evidence addenda and crosswalks.
-- The matrix's introductory statement says 126 canonical IDs at a Phase 92 checkpoint, while its later content reaches GAP-0137. That introduction is historical and internally stale.
+- The matrix's introductory statement of 126 canonical IDs matches its structured table. However, its narrative addenda refer to GAP-0127–GAP-0137 without adding structured canonical rows, and the register continues through GAP-0150.
 - The current number of unique root causes is **Unknown**. ID count must not be presented as unique defect count.
 
 No open/fixed/verified totals are published by this reconciliation. The matrix has repeated, phase-specific status rows and is explicitly marked DRAFT; status counts must be rebuilt by one canonical record per ID after reviewing later phase dispositions and current source/test evidence.
@@ -65,7 +65,7 @@ Other findings are explicitly related but distinct in the matrix, including GAP-
 
 ## 5. Findings added after the matrix checkpoint
 
-These IDs are present in the risk register but absent from the current status matrix. Their recorded module classifications and initial dispositions are:
+These IDs are present in the risk register but absent from the structured status table. GAP-0127–GAP-0137 also appear in narrative addenda within the draft matrix. The following table records the additional register findings GAP-0138–GAP-0150 and their initial dispositions:
 
 | ID | Priority | Module / capability | Recorded issue summary | Recorded status |
 |---|---|---|---|---|
