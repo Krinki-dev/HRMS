@@ -2,7 +2,7 @@
 
 > Governed by `35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md`.  
 > **Important:** This is an audit ledger, not a claim of completion. Rows begin as **Not Assessed** until checked against current source and evidence.  
-> Last updated: 2026-11-27 | Cycle 01 Phase 1 audit: In Progress | Initial full audit: Pending.
+> Last updated: 2026-12-03 | Cycle 01 Phase 1 audit: In Progress | Initial full audit: Pending.
 
 ## Status definitions
 Use only: Not Assessed, Not Started, In Progress, Implemented — Unverified, Automated Tests Passed, Integration Verified, E2E Verified, Production Ready, Blocked, Not Applicable. Record evidence and exact commit SHA for every verified status.
@@ -818,3 +818,11 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-127.md`.
 - No new GAP ID. Revalidated GAP-0009, GAP-0024, GAP-0025, GAP-0026, GAP-0028, GAP-0087, GAP-0088, GAP-0089, GAP-0095, GAP-0096, GAP-0099, GAP-0108 and GAP-0130.
 - No comprehensive mounted-route permission matrix test found; selected middleware/ownership tests do not establish route-level RBAC. Policy exceptions for self-service, Expenses receipt upload, Roles, Audit and Dashboard require explicit owner decisions. No route-level sign-off granted; modules remain Not Assessed.
+
+
+## 2026-12-03 Module 00 reconciliation note
+
+- Consolidated finding inventory: 150 historical IDs are indexed in `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; these are not 150 confirmed unique root causes.
+- Duplicate adjudication: GAP-0097 is confirmed as the same employee CSV formula-injection issue as GAP-0039 (Phase 45 describes identical serializer behavior and remediation). Retain both historical IDs; create one implementation task under GAP-0039.
+- Module status remains unchanged: every module dimension stays Not Assessed unless a complete current-source and test-evidence audit supports promotion. The reconciliation work is not module completion evidence.
+- No source, tests, schema, SQL, database, deployment or customer data changed or accessed in this documentation update. No tests were run.
