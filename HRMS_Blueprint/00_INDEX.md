@@ -4,7 +4,11 @@
 
 ---
 
-## CURRENT AUTHORITY — 2026-12-01
+## CURRENT AUTHORITY — 2026-12-03
+
+Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` is incomplete through GAP-0137 and must not be used for complete status totals until reconciled.
+
+## HISTORICAL AUTHORITY — 2026-12-01
 
 Read these documents before making architecture or code changes:
 1. 35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md — mandatory master process, full-project audit, plan verification, implementation cycle and new-chat recovery protocol.\n2. 00_CHAT_HANDOFF_CONTINUATION.md — latest handoff, user-approved constraints and immediate continuation.
