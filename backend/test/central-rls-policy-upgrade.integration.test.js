@@ -80,6 +80,22 @@ async function verifyKycRlsDatabase(t, databaseUrl) {
     await client.query('ROLLBACK');
   }
 
+  // Exercise the same transaction-scoped helper used by centralDb.js KYC CRUD.
+  const { PrismaClient } = require('../shared/generated/central-client');
+  const { withTenantRLS } = require('../shared/utils/rlsContext');
+  const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  t.after(async () => prisma.$disconnect());
+  const helperRows = await withTenantRLS(
+    prisma,
+    TENANT_A,
+    (tx) => tx.$queryRaw`SELECT aadhaar_hash FROM public.central_kyc_records`
+  );
+  assert.deepEqual(
+    helperRows.map((row) => row.aadhaar_hash),
+    ['ci-same-aadhaar-hash'],
+    'withTenantRLS must return only the authenticated tenant KYC row'
+  );
+
   await client.query('BEGIN');
   try {
     await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
