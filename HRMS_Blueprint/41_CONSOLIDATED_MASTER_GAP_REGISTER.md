@@ -4,7 +4,7 @@
 - **Date:** 2026-12-03 (Asia/Kolkata)
 - **Repository:** `Krinki-dev/HRMS`
 - **Branch:** `architecture/postgres-tenant-isolation`
-- **Coverage:** GAP-0001 through GAP-0150 (150 historical IDs)
+- **Coverage:** GAP-0001 through GAP-0152 (152 historical IDs)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
 ## Reading this register
@@ -186,6 +186,8 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0148 | P1 | Open — KYC upload persists files before HR authorization and leaks temp files on early returns | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0149 | P1 | Open — KYC ZIP parser lacks expanded-size, entry-count and compression-ratio limits | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0150 | P1 | Open — GST automation routes lack authentication/rate limits and retain unbounded task records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0151 | P1 | Open — Aadhaar Offline e-KYC XML parser extracts data without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed data/hash | Self | Phase 136 source-confirmed; no forged XML test |
+| GAP-0152 | P2 | Open — shared automation router and nested KYC router declare overlapping endpoints; root router is mounted first and shadows nested handlers | Self | Phase 136 source-confirmed mount order; no HTTP route trace |
 
 ## Counts and limits
 
@@ -364,3 +366,6 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0148 | KYC / Automation | Inherited stream/register summary |
 | GAP-0149 | KYC / Automation | Inherited stream/register summary |
 | GAP-0150 | Authentication / Authorization | Inherited stream/register summary |
+
+| GAP-0151 | KYC / Aadhaar authenticity | Phase 136 source review |
+| GAP-0152 | Automation / KYC route ownership | Phase 136 source review |
