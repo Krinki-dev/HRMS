@@ -1,4 +1,4 @@
-# CURRENT HANDOFF OVERRIDE — 2026-12-03 (Phase 138 continuation)
+# CURRENT HANDOFF OVERRIDE — 2026-12-03 (Phase 139 continuation)
 
 This block supersedes older branch-count and audit-status statements below when they conflict.
 
@@ -9,8 +9,10 @@ This block supersedes older branch-count and audit-status statements below when 
 - `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` is reconciled to 154 primary historical IDs. `39_GAP_STATUS_MATRIX_DRAFT.md` contains 154 unique canonical IDs and 203 total GAP table rows including historical/phase addenda. GAP-0127–GAP-0154 remain inherited/static-review statuses, not fresh runtime verification.
 - Phase 136–138 reports: GAP-0151 (Aadhaar XML signature validation), GAP-0152 (duplicate/shadowed KYC routes), GAP-0153 (SMTP outbound destination policy), and GAP-0154 (historical duplicate of GAP-0089 task cancellation ownership). Earlier GAP-0148/0149/0113 controls remain reinforced.
 - Module 00 structural reconciliation is **Complete**. Detailed current source/test status adjudication remains open as full-project audit work; known duplicate/scope mappings are reconciled into 143 canonical finding/workstream groups; exact technical root-cause count remains unknown because broad findings may bundle multiple causes. All 154 historical IDs have a primary owner classification. Six are deliberately cross-cutting workstreams (GAP-0007, 0009, 0012, 0013, 0014 and 0019), not unassigned owners. GAP-0089 is assigned to Automation/KYC based on Phase 42 evidence. All module completion dimensions remain Not Assessed unless full evidence supports promotion.
-- Next bounded work: continue current source/test status revalidation and technical root-cause analysis across the inherited findings, then prepare and verify the project-wide implementation plan. Do not start code implementation until the plan/acceptance gate is satisfied. Production-sensitive actions still require explicit approval.
-- No application code/tests/schema/SQL/database/deployment changed in Phase 138; no tests were executed.
+- Phase 139 revalidated GAP-0120 P1 against current artifacts: the 2026-11-25 KYC migration creates `central_kyc_records_tenant_policy`; the 2026-11-28 completion migration does not drop it before creating the platform-admin-only policy. PostgreSQL permissive policies combine with OR, so the upgrade sequence can retain tenant-context access not present in the fresh bootstrap. The static parity test does not assert removal or effective-policy equivalence. This is a source/migration artifact finding only; no live catalog state is claimed.
+- Phase 139 report: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-139.md`. Required acceptance: drop stale policy in final upgrade migration; test policy absence; run disposable fresh-vs-upgrade `pg_policies` and behavior parity under non-owner/non-BYPASSRLS role before rollout.
+- Next bounded work: continue source/test status revalidation and technical root-cause analysis across inherited findings, then prepare and verify the project-wide implementation plan. Do not start feature/code remediation until the plan/acceptance gate is satisfied. Production-sensitive actions require explicit approval.
+- Phase 139 was documentation-only. No application code/tests/schema/SQL/database/deployment changed; no tests were executed.
 
 # HRMS — Chat Continuation Handoff
 
