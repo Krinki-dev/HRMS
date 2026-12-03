@@ -28,8 +28,8 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 | Artifact | Observed state | Reconciliation result |
 |---|---|---|
 | `37_MASTER_GAP_AND_RISK_REGISTER.md` | Contains 154 distinct IDs, GAP-0001 through GAP-0154 | Latest broad findings ledger located |
-| `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 154 distinct IDs in the structured table (GAP-0001 through GAP-0154); 203 historical/phase table rows. The 27 appended rows preserve inherited/static-review statuses and are not fresh verification | Structurally complete for all historical IDs; not a release sign-off |
-| `36_MASTER_MODULE_COMPLETION_TRACKER.md` | Last updated 2026-11-27; explicitly says dimensions are Not Assessed until evidence is checked | Stale for the latest audit phases; module completion must not be inferred from the GAP register |
+| `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 154 distinct IDs in the structured table (GAP-0001 through GAP-0154); 203 historical/phase table rows. The 28 appended rows preserve inherited/static-review statuses and are not fresh verification | Structurally complete for all historical IDs; not a release sign-off |
+| `36_MASTER_MODULE_COMPLETION_TRACKER.md` | Updated 2026-12-03 with Phase 138 evidence; dimensions remain Not Assessed until evidence is checked | Stale for the latest audit phases; module completion must not be inferred from the GAP register |
 | `CYCLE-01-SOURCE-AUDIT-PHASE-135.md` | Dated 2026-12-01; static review only | Adds/reports GAP-0148, GAP-0149 and GAP-0150; no tests executed and no app code changed |
 | `00_CHAT_HANDOFF_CONTINUATION.md` | Handoff date 2026-12-01; includes older branch divergence count | Update required to record the current baseline and this reconciliation |
 
@@ -83,7 +83,7 @@ GAP-0127–GAP-0153 were previously narrative-only or absent from the structured
 | GAP-0136 | P1 | Employee documents / Privacy | Employee document metadata and file URLs are exposed without sensitive-data permission | Open |
 | GAP-0137 | P2 | Employee documents / Verification | Document creator can self-assert verification without a separate reviewer permission/workflow | Open |
 
-### GAP-0138–GAP-0154 — detailed later register entries
+### GAP-0138–GAP-0150 — detailed later register entries
 
 
 | ID | Priority | Module / capability | Recorded issue summary | Recorded status |
@@ -102,7 +102,7 @@ GAP-0127–GAP-0153 were previously narrative-only or absent from the structured
 | GAP-0149 | P1 | KYC ZIP Parser | Decompressed-size, entry-count and compression-ratio limits are absent | Open |
 | GAP-0150 | P1 | GST Automation | Routes lack authentication/rate limits; task records are unbounded and task status lacks owner binding | Open |
 
-These are inherited source-audit findings, not independently re-tested by Module 00. Phase 135 states that no tests were executed. Do not treat these rows as implementation-ready until the relevant module audit confirms current source, route wiring, tests and acceptance criteria.
+These are inherited source-audit findings, not independently re-tested by Module 00. GAP-0151–GAP-0154 are detailed in the Phase 136–138 reports and the canonical register; their status remains Open/source-confirmed only, not runtime verified. Phase 135 states that no tests were executed. Do not treat these rows as implementation-ready until the relevant module audit confirms current source, route wiring, tests and acceptance criteria.
 
 ## 6. Status rules for the rebuilt canonical register
 
@@ -128,9 +128,9 @@ A source change or passing unit test does not automatically close a finding. Clo
 
 | Task | Action | Completion condition |
 |---|---|---|
-| M00-01 | Reconcile all 153 IDs against every phase report and the master register | **Complete — first-pass inventory**; all 154 IDs present in the consolidated register |
+| M00-01 | Reconcile all 154 IDs against every phase report and the master register | **Complete — first-pass inventory**; all 154 IDs present in the consolidated register |
 | M00-02 | Resolve duplicate candidates and preserve history | **Complete for recorded candidates** — GAP-0097 confirmed as duplicate of GAP-0039 from Phase 45 descriptions; preserve both IDs, one remediation task |
-| M00-03 | Rebuild status matrix through GAP-0154 | **Complete — 154 canonical rows** in `39_GAP_STATUS_MATRIX_DRAFT.md` and one-row-per-ID register in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 27 appended statuses remain inherited/provisional |
+| M00-03 | Rebuild status matrix through GAP-0154 | **Complete — 154 canonical rows** in `39_GAP_STATUS_MATRIX_DRAFT.md` and one-row-per-ID register in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 28 appended statuses remain inherited/provisional |
 | M00-04 | Reconcile severity and module ownership | **Complete — first-pass map** in `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; 10 cross-cutting/provisional assignments remain for module-audit confirmation |
 | M00-05 | Sync module completion tracker | **Synced 2026-12-03**; all dimensions remain Not Assessed unless full evidence supports promotion |
 | M00-06 | Freeze baseline and document next module | **Recorded** — Phase 138 bounded scope/report established; next work remains gated by evidence/status reconciliation |
@@ -165,7 +165,7 @@ The next product-module audit must begin only after Module 00 reaches its exit c
 
 ## 2026-12-03 Phase 137 matrix completion note
 
-- `39_GAP_STATUS_MATRIX_DRAFT.md` now has 153 canonical historical-ID rows (GAP-0001–GAP-0153) and 202 total historical/phase table rows. The 27 newly added rows preserve inherited/static-review status and are not fresh runtime verification.
+- `39_GAP_STATUS_MATRIX_DRAFT.md` now has 153 canonical historical-ID rows (GAP-0001–GAP-0153) and 202 total historical/phase table rows. The 28 newly added rows preserve inherited/static-review status and are not fresh runtime verification.
 - M00-03 is complete as a structural one-row-per-ID matrix task. Current status adjudication, root-cause count and verification remain open; Module 00 stays In Progress.
 
 
