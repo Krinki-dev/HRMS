@@ -178,10 +178,10 @@ The workflow:
 1. Creates separate `hrms_central_test` and `hrms_tenant_test` databases.
 2. Pushes the current Central Prisma schema into the Central test database.
 3. Pushes the current operational tenant Prisma schema into the tenant test database.
-4. Applies `db-migrations/20261128_central_rls_policy_completion.sql` to the disposable Central test database.
+4. Applies `db-migrations/20261125_central_kyc_tenant_isolation.sql`, then `db-migrations/20261128_central_rls_policy_completion.sql`, to exercise the KYC upgrade path in the disposable Central test database.
 5. Creates a non-owning `hrms_app` role with access to the test `tenant_modules` table and seeds two tenant rows for the real RLS pooling test.
 6. Seeds Central auth middleware fixtures.
-7. Runs `npm test` with all five database-dependent test URLs configured.
+7. Runs `npm test` with all six database-dependent test URLs configured.
 
 The following suites must execute in CI rather than silently skip:
 - Central auth middleware integration (`AUTH_TEST_CENTRAL_DATABASE_URL`)
