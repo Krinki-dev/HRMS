@@ -44,6 +44,7 @@ Never paste everything at once — keep context focused.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-11.md — Auth identity and attendance controller/service contract reconciliation.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-136.md — Aadhaar XML signature verification and duplicate KYC route ownership audit.
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md — tenant-configurable SMTP outbound destination/egress boundary audit.
+- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md — KYC automation task cancellation company-ownership authorization audit.
 - HRMS_Blueprint/36_MASTER_MODULE_COMPLETION_TRACKER.md — module-by-module evidence tracker.
 - HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md — consolidated risk and gap ledger.
 
