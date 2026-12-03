@@ -82,7 +82,7 @@ test('migration does not force table-owner RLS before deployed role ownership is
   assert.match(migration, /app role must not own/i);
 });
 
-test('KYC tenant RLS policy matches the tenant-scoped service contract in both install paths', () => {
+test('KYC tenant RLS policy and tenant-scoped uniqueness match in both install paths', () => {
   for (const source of [migration, bootstrap]) {
     const policyStart = source.indexOf('CREATE POLICY central_kyc_records_tenant_policy ON public.central_kyc_records');
     assert.ok(policyStart >= 0, 'tenant-scoped KYC policy must exist');
@@ -91,10 +91,14 @@ test('KYC tenant RLS policy matches the tenant-scoped service contract in both i
     assert.match(policy, /jwt\\.claims\\.is_platform_admin/);
     assert.match(policy, /app\\.current_tenant/);
     assert.match(policy, /tenant_id::text/);
-    assert.doesNotMatch(source, /CREATE POLICY central_kyc_records_platform_admin ON public\\.central_kyc_records/i);
+    assert.ok(!source.includes('CREATE POLICY central_kyc_records_platform_admin ON public.central_kyc_records'));
   }
   assert.ok(
     migration.includes('DROP POLICY IF EXISTS central_kyc_records_platform_admin ON public.central_kyc_records;'),
     'upgrade must remove the legacy platform-only policy before recreating tenant-scoped policy'
   );
+  assert.match(centralPrisma, /@@unique\\(\\[tenant_id, aadhaar_hash\\]\\)/);
+  assert.ok(bootstrap.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
+  assert.ok(migration.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
+  assert.doesNotMatch(bootstrap, /aadhaar_hash\\s+TEXT NOT NULL UNIQUE/i, 'fresh install must not enforce global Aadhaar uniqueness');
 });
