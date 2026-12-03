@@ -2,7 +2,7 @@
 
 This block supersedes older branch-count and audit-status statements below when they conflict.
 
-- Latest verified working branch before this documentation update: `architecture/postgres-tenant-isolation`, HEAD `be27713d7efbcf1fe1b2ec7fac00b854070335fa`. The Module 00 reconciliation report was then committed as `ba51016ea9fccf245c00c5e7f074ada553b5800e`; subsequent documentation-only commits update the index and this handoff.
+- Working branch: `architecture/postgres-tenant-isolation`. Audit source HEAD at inspection: `be27713d7efbcf1fe1b2ec7fac00b854070335fa`. Module 00 reconciliation report initial commit: `ba51016ea9fccf245c00c5e7f074ada553b5800e`. Latest documentation-only HEAD after reconciliation corrections: `e722585dd4f1e2b7894af0eba863afaa12adfd06`.
 - Main HEAD at inspection: `cd400a602eb255029c1daeeae1d35f0c7b7ee948`. GitHub compare reported the working branch 1,958 commits ahead and 0 behind. This replaces the older 378-ahead statement. Keep `main` untouched; do not merge without a separate review.
 - `37_MASTER_GAP_AND_RISK_REGISTER.md` contains 150 distinct IDs (GAP-0001–GAP-0150). `39_GAP_STATUS_MATRIX_DRAFT.md` contains 126 distinct IDs in its structured table (GAP-0001–GAP-0126), with 175 historical/phase rows. Narrative addenda mention GAP-0127–GAP-0137, but the structured table omits GAP-0127–GAP-0150. Its counts are not a complete status reconciliation.
 - Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for the discrepancy, known duplicate/supersession mappings, new IDs 0138–0150, Module 00 tasks and exit criteria.
