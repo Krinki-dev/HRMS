@@ -15,7 +15,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 - **Superseded / Consolidated / Residual** rows remain in history but must not create duplicate implementation work.
 - **Inherited audit record** means source claims and status are copied/normalized from existing project documentation, not re-tested on the current runtime.
 - No row is marked Verified Closed by this reconciliation alone.
-- GAP-0097 remains a probable duplicate candidate of GAP-0039 until the exact exporter/scope comparison is completed.
+- GAP-0097 is confirmed as a duplicate of GAP-0039: Phase 45 records the same employee CSV serializer weakness and same formula-prefix/control-whitespace remediation. Keep both historical IDs; use one canonical remediation task under GAP-0039.
 
 ## Canonical disposition mappings already explicit in source records
 
@@ -30,7 +30,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0059 | GAP-0032 (residual scope) |
 | GAP-0109 | GAP-0091 |
 | GAP-0117 | GAP-0082 |
-| GAP-0097 | Probable duplicate of GAP-0039; pending formal comparison |
+| GAP-0097 | GAP-0039 — confirmed duplicate; historical alias retained |
 
 ## Master table — one row per historical ID
 
@@ -191,7 +191,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 - Historical IDs represented: **150 / 150**.
 - IDs intentionally preserved: all 150.
-- Explicit duplicate/supersession/consolidation mappings: 9, plus one probable duplicate candidate (GAP-0097).
+- Explicit duplicate/supersession/consolidation mappings: 10; GAP-0097 is now confirmed as a duplicate of GAP-0039.
 - Unique root-cause count: **not calculated**; the inherited documents contain related, overlapping and phase-specific findings that require root-cause adjudication.
 - Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
 - Priority/status counts are intentionally not published as release metrics because source rows are phase-specific and several summaries are inherited snapshots.
@@ -199,7 +199,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 ## Next minimum actions
 
 1. Review only the 150 rows with current source evidence; do not repeat broad discovery.
-2. Resolve GAP-0097 against GAP-0039 and any other pending related-ID relationships.
+2. Continue reviewing any remaining related-ID relationships; GAP-0097 → GAP-0039 is adjudicated.
 3. Import detailed evidence paths and acceptance criteria from the existing matrix/register into canonical task records.
 4. Align the module completion tracker to canonical IDs.
 5. Close Module 00 only after the master table, detailed register and tracker agree.
