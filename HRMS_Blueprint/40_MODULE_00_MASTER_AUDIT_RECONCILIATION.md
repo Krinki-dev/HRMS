@@ -1,0 +1,127 @@
+# HRMS — Module 00: Master Audit Reconciliation
+
+- **Document ID:** HRMS-AUDIT-M00-001
+- **Date:** 2026-12-03 (Asia/Kolkata)
+- **Repository:** `Krinki-dev/HRMS`
+- **Working branch:** `architecture/postgres-tenant-isolation`
+- **Protected branch:** `main` (not modified)
+- **Working branch HEAD at inspection:** `be27713d7efbcf1fe1b2ec7fac00b854070335fa`
+- **Main HEAD at inspection:** `cd400a602eb255029c1daeeae1d35f0c7b7ee948`
+- **Branch comparison:** 1,958 commits ahead of main; 0 behind, according to GitHub compare at inspection time.
+- **Mode:** Documentation and repository metadata inspection only.
+- **Application code/tests/schema/SQL:** unchanged by this reconciliation step.
+
+## 1. Purpose
+
+Establish one trustworthy identity and status source for all historical audit findings before beginning the next product-module audit. This document records discrepancies discovered in the existing audit artifacts. It does not declare any finding fixed, verified, or closed.
+
+## 2. Verified repository baseline
+
+The repository exists and is public. The working branch `architecture/postgres-tenant-isolation` exists and is the branch named by the project's current handoff and execution plan. The protected branch is `main`; it was not modified.
+
+The working branch HEAD is `be27713d7efbcf1fe1b2ec7fac00b854070335fa`, whose commit message is `docs(audit): advance continuation handoff to Phase 135`. Main HEAD is `cd400a602eb255029c1daeeae1d35f0c7b7ee948`.
+
+The branch comparison reports 1,958 commits ahead and 0 behind. This is a material difference from the older handoff statement of 378 commits ahead. The live ref comparison in this document supersedes that older count. Do not merge the branch into main as part of this audit; review the branch's accumulated change set separately before any integration decision.
+
+## 3. Audit artifact reconciliation
+
+| Artifact | Observed state | Reconciliation result |
+|---|---|---|
+| `37_MASTER_GAP_AND_RISK_REGISTER.md` | Contains 150 distinct IDs, GAP-0001 through GAP-0150 | Latest broad findings ledger located |
+| `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 137 distinct IDs, GAP-0001 through GAP-0137; 175 historical/phase table rows | Incomplete relative to the 150-ID register; cannot be used as the complete current status matrix |
+| `36_MASTER_MODULE_COMPLETION_TRACKER.md` | Last updated 2026-11-27; explicitly says dimensions are Not Assessed until evidence is checked | Stale for the latest audit phases; module completion must not be inferred from the GAP register |
+| `CYCLE-01-SOURCE-AUDIT-PHASE-135.md` | Dated 2026-12-01; static review only | Adds/reports GAP-0148, GAP-0149 and GAP-0150; no tests executed and no app code changed |
+| `00_CHAT_HANDOFF_CONTINUATION.md` | Handoff date 2026-12-01; includes older branch divergence count | Update required to record the current baseline and this reconciliation |
+
+### 3.1 Critical count discrepancy
+
+- The findings register contains **150 distinct historical IDs**.
+- The status matrix contains **137 distinct IDs**.
+- Therefore **13 IDs (GAP-0138 through GAP-0150) are absent from the current status matrix**.
+- The matrix's 175 rows are not 175 unique issues; repeated rows include phase-specific evidence addenda and crosswalks.
+- The matrix's introductory statement says 126 canonical IDs at a Phase 92 checkpoint, while its later content reaches GAP-0137. That introduction is historical and internally stale.
+- The current number of unique root causes is **Unknown**. ID count must not be presented as unique defect count.
+
+No open/fixed/verified totals are published by this reconciliation. The matrix has repeated, phase-specific status rows and is explicitly marked DRAFT; status counts must be rebuilt by one canonical record per ID after reviewing later phase dispositions and current source/test evidence.
+
+## 4. Known duplicate, consolidation and supersession relationships
+
+The existing documents explicitly record these relationships. Preserve every historical ID and its evidence, but create only one implementation task for each confirmed canonical root cause.
+
+| Historical ID | Canonical / disposition | Handling |
+|---|---|---|
+| GAP-0041 | GAP-0003 | Superseded duplicate |
+| GAP-0109 | GAP-0091 | Superseded duplicate |
+| GAP-0117 | GAP-0082 | Superseded duplicate |
+| GAP-0053 | GAP-0035 | Consolidated |
+| GAP-0054 | GAP-0034 | Consolidated |
+| GAP-0059 | GAP-0032 | Residual scope only |
+| GAP-0052 | GAP-0006 | Scope expansion, not a separate top-level task |
+| GAP-0030 | Superseded / not a defect under frozen architecture | Retain historical record; no operational-RLS remediation task |
+| GAP-0033 | Superseded at source level | Keep residual runtime acceptance separate |
+| GAP-0097 | Probable duplicate of GAP-0039 | Do not merge until exact exporter/scope comparison is complete |
+
+Other findings are explicitly related but distinct in the matrix, including GAP-0081 vs GAP-0046, GAP-0086 vs GAP-0102, GAP-0104 vs GAP-0102, and GAP-0093 vs GAP-0085. Preserve those distinctions unless source-level root-cause evidence proves otherwise.
+
+## 5. Findings added after the matrix checkpoint
+
+These IDs are present in the risk register but absent from the current status matrix. Their recorded module classifications and initial dispositions are:
+
+| ID | Priority | Module / capability | Recorded issue summary | Recorded status |
+|---|---|---|---|---|
+| GAP-0138 | P1 | Payroll | Manual LOP edits do not fully recalculate payslip earnings, deductions, statutory bases and parent aggregates | Open |
+| GAP-0139 | P2 | Payroll / Notifications | Repeated publishRun calls can resend payslip emails; no durable per-recipient idempotency ledger | Open |
+| GAP-0140 | P2 | Backup / Operations | Retention cleanup reads only the first page from Google Drive and OneDrive | Open |
+| GAP-0141 | P1 | Employee records | Bulk replacement soft-deletes active child rows and sequentially inserts replacements without one transaction | Open |
+| GAP-0142 | P2 | Compliance | Bulk PF/UAN update can partially commit before a later invalid/foreign employee or DB error | Open |
+| GAP-0143 | P1 | Employee / Payroll security | Bank-account mutations lack the dedicated sensitive-write permission used by sensitive reads | Open |
+| GAP-0144 | P1 | Compliance / Form 16 | Bulk Form 16 export lacks a dedicated sensitive-export permission | Open |
+| GAP-0145 | P2 | Payroll / Email | Payslip publication email claims an attachment but caller does not pass a generated PDF buffer | Open |
+| GAP-0146 | P2 | Shared Email / Notifications | User-controlled values are interpolated into outbound HTML without contextual escaping | Open |
+| GAP-0147 | P2 | Logging / Privacy | Application logs include unmasked personal identifiers such as names, email and phone | Open |
+| GAP-0148 | P1 | KYC Upload | File is persisted before HR authorization; several early-return paths leave temporary files | Open |
+| GAP-0149 | P1 | KYC ZIP Parser | Decompressed-size, entry-count and compression-ratio limits are absent | Open |
+| GAP-0150 | P1 | GST Automation | Routes lack authentication/rate limits; task records are unbounded and task status lacks owner binding | Open |
+
+These are inherited source-audit findings, not independently re-tested by Module 00. Phase 135 states that no tests were executed. Do not treat these rows as implementation-ready until the relevant module audit confirms current source, route wiring, tests and acceptance criteria.
+
+## 6. Status rules for the rebuilt canonical register
+
+Every GAP ID must have exactly one current canonical row with these fields:
+
+1. Historical GAP ID.
+2. Canonical root-cause ID (self if no merge).
+3. Primary module and optional related modules.
+4. Severity (P0–P3).
+5. Current status: Open, In Analysis, Planned, Plan Verification, In Progress, Fixed — Awaiting Verification, Verified Closed, Blocked, Accepted Risk or Superseded.
+6. Source evidence: exact path and relevant function/route/model.
+7. Evidence commit SHA.
+8. Root cause (Confirmed / Probable / Unknown).
+9. Related IDs and duplicate disposition.
+10. Implementation task ID (one per canonical root cause).
+11. Acceptance criteria and required tests.
+12. Verification evidence and exact tested commit SHA.
+13. Last reviewed date and reviewer.
+
+A source change or passing unit test does not automatically close a finding. Closure requires all applicable acceptance tests, including tenant/company-negative tests where relevant. A status without current evidence remains provisional.
+
+## 7. Required actions to finish Module 00
+
+| Task | Action | Completion condition |
+|---|---|---|
+| M00-01 | Reconcile all 150 IDs against every phase report and the master register | No missing historical ID; each ID has one canonical row |
+| M00-02 | Resolve duplicate candidates and preserve history | Confirmed duplicate mapping has evidence; uncertain cases remain Related / Pending |
+| M00-03 | Rebuild status matrix through GAP-0150 | One current disposition per ID; no stale repeated status counted twice |
+| M00-04 | Reconcile severity and module ownership | Every ID has one primary module and any related modules |
+| M00-05 | Sync module completion tracker | Not Assessed / In Progress / Verified statuses reflect evidence, not assumptions |
+| M00-06 | Freeze baseline and document next module | Baseline SHA, scope, dependencies and next audit entry recorded |
+
+### Module 00 exit criteria
+
+Module 00 can close only when all six tasks above are completed, the 150 IDs are reconciled without silent deletion, canonical root-cause count is explicitly calculated, and the status matrix and module tracker agree. Until then, Module 00 remains **In Progress**.
+
+## 8. Safety and execution boundary
+
+This step performed repository metadata and documentation inspection only. No application source, test, Prisma schema, SQL migration, database, deployment, payment provider, customer data or production resource was changed or accessed. No tests were executed. The protected `main` branch was not modified.
+
+The next product-module audit must begin only after Module 00 reaches its exit criteria. It must audit one bounded module end-to-end, lock its findings, verify its plan, implement, test and update the three documentation audiences before moving to the next module.
