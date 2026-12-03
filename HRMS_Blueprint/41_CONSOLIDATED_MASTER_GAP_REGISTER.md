@@ -4,7 +4,7 @@
 - **Date:** 2026-12-03 (Asia/Kolkata)
 - **Repository:** `Krinki-dev/HRMS`
 - **Branch:** `architecture/postgres-tenant-isolation`
-- **Coverage:** GAP-0001 through GAP-0152 (152 historical IDs)
+- **Coverage:** GAP-0001 through GAP-0153 (153 historical IDs)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
 ## Reading this register
@@ -188,11 +188,12 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0150 | P1 | Open — GST automation routes lack authentication/rate limits and retain unbounded task records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0151 | P1 | Open — Aadhaar Offline e-KYC XML parser extracts data without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed data/hash | Self | Phase 136 source-confirmed; no forged XML test |
 | GAP-0152 | P2 | Open — shared automation router and nested KYC router declare overlapping endpoints; root router is mounted first and shadows nested handlers | Self | Phase 136 source-confirmed mount order; no HTTP route trace |
+| GAP-0153 | P1 | Open — tenant-configurable SMTP host/port can initiate outbound connections without an explicit destination/egress policy | Self | Phase 137 source-confirmed configuration/transport path; no private address contacted |
 
 ## Counts and limits
 
-- Historical IDs represented: **152 / 152**.
-- IDs intentionally preserved: all 152.
+- Historical IDs represented: **153 / 153**.
+- IDs intentionally preserved: all 153.
 - Explicit duplicate/supersession/consolidation mappings: 10; GAP-0097 is now confirmed as a duplicate of GAP-0039.
 - Unique root-cause count: **not calculated**; the inherited documents contain related, overlapping and phase-specific findings that require root-cause adjudication.
 - Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
@@ -200,7 +201,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 ## Next minimum actions
 
-1. Review the 152 historical rows with current source evidence; do not repeat broad discovery.
+1. Review the 153 historical rows with current source evidence; do not repeat broad discovery.
 2. Continue reviewing any remaining related-ID relationships; GAP-0097 → GAP-0039 is adjudicated.
 3. Import detailed evidence paths and acceptance criteria from the existing matrix/register into canonical task records.
 4. Align the module completion tracker to canonical IDs.
@@ -369,3 +370,4 @@ Ownership means the accountable product/technical module, not an individual assi
 
 | GAP-0151 | KYC / Aadhaar authenticity | Phase 136 source review |
 | GAP-0152 | Automation / KYC route ownership | Phase 136 source review |
+| GAP-0153 | Notifications / SMTP outbound network security | Phase 137 source review |
