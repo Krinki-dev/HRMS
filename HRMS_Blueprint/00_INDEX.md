@@ -6,7 +6,7 @@
 
 ## CURRENT AUTHORITY — 2026-12-03
 
-Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` is incomplete through GAP-0137 and must not be used for complete status totals until reconciled.
+Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` has only 126 structured IDs; its narrative references through GAP-0137 and must not be used for complete status totals until reconciled.
 
 ## HISTORICAL AUTHORITY — 2026-12-01
 
