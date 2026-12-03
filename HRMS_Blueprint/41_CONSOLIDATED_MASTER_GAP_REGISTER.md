@@ -191,8 +191,8 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 ## Counts and limits
 
-- Historical IDs represented: **150 / 150**.
-- IDs intentionally preserved: all 150.
+- Historical IDs represented: **152 / 152**.
+- IDs intentionally preserved: all 152.
 - Explicit duplicate/supersession/consolidation mappings: 10; GAP-0097 is now confirmed as a duplicate of GAP-0039.
 - Unique root-cause count: **not calculated**; the inherited documents contain related, overlapping and phase-specific findings that require root-cause adjudication.
 - Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
@@ -200,7 +200,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 ## Next minimum actions
 
-1. Review only the 150 rows with current source evidence; do not repeat broad discovery.
+1. Review the 152 historical rows with current source evidence; do not repeat broad discovery.
 2. Continue reviewing any remaining related-ID relationships; GAP-0097 → GAP-0039 is adjudicated.
 3. Import detailed evidence paths and acceptance criteria from the existing matrix/register into canonical task records.
 4. Align the module completion tracker to canonical IDs.
@@ -230,142 +230,142 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0012 | Cross-cutting / Frontend E2E | Inherited stream/register summary |
 | GAP-0013 | Cross-cutting / Platform operations | Inherited stream/register summary |
 | GAP-0014 | Cross-cutting / Product completeness | Inherited stream/register summary |
-| GAP-0015 | Attendance | Inherited stream/register summary |
+| GAP-0015 | Frontend / HR route-to-API integration | Inherited stream/register summary |
 | GAP-0016 | Frontend / API Integration | Inherited stream/register summary |
 | GAP-0017 | Frontend / API Integration | Inherited stream/register summary |
-| GAP-0018 | Authentication / Authorization | Inherited stream/register summary |
+| GAP-0018 | Attendance / authorization | Inherited stream/register summary |
 | GAP-0019 | Cross-cutting / CI and integration | Inherited stream/register summary |
 | GAP-0020 | Notifications | Exact phase finding description |
 | GAP-0021 | Billing | Exact phase finding description |
-| GAP-0022 | Authentication / Authorization | Inherited stream/register summary |
+| GAP-0022 | Leave / authorization | Inherited stream/register summary |
 | GAP-0023 | Leave | Inherited stream/register summary |
-| GAP-0024 | Authentication / Authorization | Inherited stream/register summary |
+| GAP-0024 | Recruitment / ownership | Inherited stream/register summary |
 | GAP-0025 | Performance | Inherited stream/register summary |
-| GAP-0026 | Attendance | Inherited stream/register summary |
+| GAP-0026 | Training / ownership | Inherited stream/register summary |
 | GAP-0027 | Assets | Inherited stream/register summary |
 | GAP-0028 | Expenses | Inherited stream/register summary |
 | GAP-0029 | Payroll / Compliance | Inherited stream/register summary |
 | GAP-0030 | Tenant RLS / architecture (superseded) | Inherited stream/register summary |
-| GAP-0031 | Payroll / Compliance | Inherited stream/register summary |
-| GAP-0032 | Payroll / Compliance | Inherited stream/register summary |
+| GAP-0031 | CI / PostgreSQL integration | Inherited stream/register summary |
+| GAP-0032 | Onboarding / API integration | Inherited stream/register summary |
 | GAP-0033 | Company documents / onboarding (superseded at source) | Inherited stream/register summary |
 | GAP-0034 | Notifications | Inherited stream/register summary |
 | GAP-0035 | Backup / Restore | Inherited stream/register summary |
 | GAP-0036 | Employees | Inherited stream/register summary |
 | GAP-0037 | Employees | Inherited stream/register summary |
-| GAP-0038 | Employees | Inherited stream/register summary |
+| GAP-0038 | Import / Export / XLSX | Inherited stream/register summary |
 | GAP-0039 | Employees | Inherited stream/register summary |
 | GAP-0040 | Attendance | Inherited stream/register summary |
 | GAP-0041 | PostgreSQL migrations (duplicate of GAP-0003) | Exact phase finding description |
-| GAP-0042 | Cross-cutting / phase source lookup required | Exact phase finding description |
-| GAP-0043 | Authentication / Authorization | Exact phase finding description |
-| GAP-0044 | Platform Architecture / Database | Exact phase finding description |
-| GAP-0045 | Platform Architecture / Database | Exact phase finding description |
-| GAP-0046 | Attendance | Exact phase finding description |
-| GAP-0047 | Billing | Exact phase finding description |
+| GAP-0042 | Tenant storage / outbound network security | Exact phase finding description |
+| GAP-0043 | Settings / legacy DB-config retirement | Exact phase finding description |
+| GAP-0044 | Settings / credential exposure | Exact phase finding description |
+| GAP-0045 | Settings / legacy storage configuration | Exact phase finding description |
+| GAP-0046 | Employees / organization-reference ownership | Exact phase finding description |
+| GAP-0047 | Central KYC / RLS | Exact phase finding description |
 | GAP-0048 | Platform Architecture / Database | Exact phase finding description |
-| GAP-0049 | Cross-cutting / phase source lookup required | Exact phase finding description |
+| GAP-0049 | PostgreSQL schema / index integrity | Exact phase finding description |
 | GAP-0050 | Backup / Restore | Exact phase finding description |
 | GAP-0051 | Platform Architecture / Database | Exact phase finding description |
 | GAP-0052 | Backup / restore (scope expansion) | Exact phase finding description |
 | GAP-0053 | Backup encryption (duplicate of GAP-0035) | Exact phase finding description |
 | GAP-0054 | Notifications configuration (duplicate of GAP-0034) | Exact phase finding description |
-| GAP-0055 | Employees | Exact phase finding description |
-| GAP-0056 | Expenses | Exact phase finding description |
-| GAP-0057 | Employees | Exact phase finding description |
+| GAP-0055 | Employees / address API contract | Exact phase finding description |
+| GAP-0056 | Expenses / upload API contract | Exact phase finding description |
+| GAP-0057 | Employees / photo API contract | Exact phase finding description |
 | GAP-0058 | Billing | Exact phase finding description |
 | GAP-0059 | Onboarding (residual of GAP-0032) | Exact phase finding description |
-| GAP-0060 | Dashboard / Reports | Exact phase finding description |
-| GAP-0061 | KYC / Automation | Exact phase finding description |
-| GAP-0062 | Billing | Exact phase finding description |
+| GAP-0060 | Frontend / API response contract | Exact phase finding description |
+| GAP-0061 | Automation / durable queue | Exact phase finding description |
+| GAP-0062 | Platform Operations / environment configuration | Exact phase finding description |
 | GAP-0063 | File Storage / Security | Exact phase finding description |
-| GAP-0064 | Cross-cutting / phase source lookup required | Exact phase finding description |
-| GAP-0065 | Quality / Operations | Exact phase finding description |
+| GAP-0064 | Security / encryption key management | Exact phase finding description |
+| GAP-0065 | Authentication / password reset workspace | Exact phase finding description |
 | GAP-0066 | Billing | Exact phase finding description |
 | GAP-0067 | Authentication / Authorization | Exact phase finding description |
 | GAP-0068 | Authentication / Authorization | Exact phase finding description |
-| GAP-0069 | Attendance | Exact phase finding description |
+| GAP-0069 | Authentication / password reset resolver | Exact phase finding description |
 | GAP-0070 | Attendance | Exact phase finding description |
 | GAP-0071 | Attendance | Exact phase finding description |
 | GAP-0072 | Attendance | Exact phase finding description |
-| GAP-0073 | Authentication / Authorization | Exact phase finding description |
+| GAP-0073 | Attendance / shift setup authorization | Exact phase finding description |
 | GAP-0074 | Backup / Restore | Exact phase finding description |
 | GAP-0075 | Backup / Restore | Exact phase finding description |
-| GAP-0076 | Billing | Exact phase finding description |
+| GAP-0076 | Backup / scheduler lifecycle | Exact phase finding description |
 | GAP-0077 | Backup / Restore | Exact phase finding description |
 | GAP-0078 | Backup / Restore | Exact phase finding description |
-| GAP-0079 | Employees | Inherited stream/register summary |
-| GAP-0080 | Employees | Inherited stream/register summary |
+| GAP-0079 | Billing / plan employee-cap policy | Inherited stream/register summary |
+| GAP-0080 | Billing / trial entitlements | Inherited stream/register summary |
 | GAP-0081 | Payroll / Compliance | Exact phase finding description |
-| GAP-0082 | Authentication / Authorization | Exact phase finding description |
+| GAP-0082 | Employees / nested record ownership | Exact phase finding description |
 | GAP-0083 | Expenses | Exact phase finding description |
 | GAP-0084 | Assets | Exact phase finding description |
 | GAP-0085 | Notifications | Exact phase finding description |
 | GAP-0086 | Payroll / Compliance | Exact phase finding description |
-| GAP-0087 | Authentication / Authorization | Exact phase finding description |
-| GAP-0088 | Authentication / Authorization | Exact phase finding description |
+| GAP-0087 | Settings / authorization | Exact phase finding description |
+| GAP-0088 | Automation / KYC task confidentiality | Exact phase finding description |
 | GAP-0089 | Cross-cutting / phase source lookup required | Exact phase finding description |
-| GAP-0090 | Authentication / Authorization | Exact phase finding description |
+| GAP-0090 | Central KYC / contact verification | Exact phase finding description |
 | GAP-0091 | KYC / Automation | Exact phase finding description |
-| GAP-0092 | Attendance | Exact phase finding description |
+| GAP-0092 | Dashboard / company data isolation | Exact phase finding description |
 | GAP-0093 | Notifications | Exact phase finding description |
-| GAP-0094 | Attendance | Exact phase finding description |
-| GAP-0095 | Authentication / Authorization | Exact phase finding description |
-| GAP-0096 | Authentication / Authorization | Exact phase finding description |
+| GAP-0094 | Attendance / Leave shift integrity | Exact phase finding description |
+| GAP-0095 | Platform Admin / privilege boundary | Exact phase finding description |
+| GAP-0096 | Employees / export authorization | Exact phase finding description |
 | GAP-0097 | Employees / CSV export (duplicate of GAP-0039) | Exact phase finding description |
 | GAP-0098 | Notifications | Exact phase finding description |
 | GAP-0099 | Platform / Onboarding | Exact phase finding description |
-| GAP-0100 | Authentication / Authorization | Exact phase finding description |
+| GAP-0100 | Billing / subscription tenant authorization | Exact phase finding description |
 | GAP-0101 | Billing | Exact phase finding description |
-| GAP-0102 | Attendance | Exact phase finding description |
+| GAP-0102 | Tenant migration inventory / relational integrity | Exact phase finding description |
 | GAP-0103 | Notifications | Exact phase finding description |
 | GAP-0104 | Recruitment | Exact phase finding description |
 | GAP-0105 | Training | Exact phase finding description |
 | GAP-0106 | Payroll / Compliance | Exact phase finding description |
 | GAP-0107 | Payroll / Compliance | Exact phase finding description |
-| GAP-0108 | Frontend / API Integration | Exact phase finding description |
+| GAP-0108 | Audit Logs / company isolation | Exact phase finding description |
 | GAP-0109 | Central KYC / identity (duplicate of GAP-0091) | Inherited stream/register summary |
-| GAP-0110 | Quality / Operations | Inherited stream/register summary |
-| GAP-0111 | Quality / Operations | Inherited stream/register summary |
+| GAP-0110 | Billing / event attribution | Inherited stream/register summary |
+| GAP-0111 | Platform Architecture / migration actor identity | Inherited stream/register summary |
 | GAP-0112 | Attendance | Inherited stream/register summary |
-| GAP-0113 | Quality / Operations | Inherited stream/register summary |
+| GAP-0113 | KYC Automation / worker datasource propagation | Inherited stream/register summary |
 | GAP-0114 | Recruitment | Inherited stream/register summary |
 | GAP-0115 | Platform Architecture / Database | Inherited stream/register summary |
-| GAP-0116 | Quality / Operations | Inherited stream/register summary |
+| GAP-0116 | Tenant middleware / Prisma client lifecycle | Inherited stream/register summary |
 | GAP-0117 | Employees / nested ownership (duplicate of GAP-0082) | Inherited stream/register summary |
-| GAP-0118 | Quality / Operations | Inherited stream/register summary |
-| GAP-0119 | Attendance | Inherited stream/register summary |
-| GAP-0120 | Quality / Operations | Inherited stream/register summary |
+| GAP-0118 | Onboarding / employee reference integrity | Inherited stream/register summary |
+| GAP-0119 | Tenant migration inventory / count accuracy | Inherited stream/register summary |
+| GAP-0120 | Central KYC / RLS policy parity | Inherited stream/register summary |
 | GAP-0121 | Recruitment | Inherited stream/register summary |
 | GAP-0122 | Attendance | Inherited stream/register summary |
 | GAP-0123 | Attendance | Inherited stream/register summary |
-| GAP-0124 | Quality / Operations | Inherited stream/register summary |
-| GAP-0125 | Quality / Operations | Inherited stream/register summary |
-| GAP-0126 | Quality / Operations | Inherited stream/register summary |
+| GAP-0124 | Platform Admin / Central identity binding | Inherited stream/register summary |
+| GAP-0125 | Authentication / refresh token lifecycle | Inherited stream/register summary |
+| GAP-0126 | Authentication / reset token lifecycle | Inherited stream/register summary |
 | GAP-0127 | Authentication / Authorization | Inherited stream/register summary |
 | GAP-0128 | Notifications | Inherited stream/register summary |
 | GAP-0129 | Notifications | Inherited stream/register summary |
 | GAP-0130 | Dashboard / Reports | Inherited stream/register summary |
 | GAP-0131 | Dashboard / Reports | Inherited stream/register summary |
-| GAP-0132 | Recruitment | Inherited stream/register summary |
+| GAP-0132 | Recruitment / employee conversion | Inherited stream/register summary |
 | GAP-0133 | Performance | Inherited stream/register summary |
-| GAP-0134 | Quality / Operations | Inherited stream/register summary |
+| GAP-0134 | Performance / goal concurrency | Inherited stream/register summary |
 | GAP-0135 | Assets | Inherited stream/register summary |
-| GAP-0136 | Authentication / Authorization | Inherited stream/register summary |
-| GAP-0137 | Quality / Operations | Inherited stream/register summary |
+| GAP-0136 | Employees / sensitive document access | Inherited stream/register summary |
+| GAP-0137 | Employees / document verification | Inherited stream/register summary |
 | GAP-0138 | Payroll / Compliance | Inherited stream/register summary |
 | GAP-0139 | Payroll / Compliance | Inherited stream/register summary |
 | GAP-0140 | Backup / Restore | Inherited stream/register summary |
 | GAP-0141 | Employees | Inherited stream/register summary |
-| GAP-0142 | Employees | Exact phase finding description |
-| GAP-0143 | Authentication / Authorization | Inherited stream/register summary |
-| GAP-0144 | Authentication / Authorization | Inherited stream/register summary |
+| GAP-0142 | Compliance / PF-UAN batch integrity | Exact phase finding description |
+| GAP-0143 | Employees / sensitive bank writes | Inherited stream/register summary |
+| GAP-0144 | Compliance / Form 16 sensitive export | Inherited stream/register summary |
 | GAP-0145 | Payroll / Compliance | Inherited stream/register summary |
-| GAP-0146 | Quality / Operations | Inherited stream/register summary |
-| GAP-0147 | Quality / Operations | Inherited stream/register summary |
+| GAP-0146 | Notifications / email HTML escaping | Inherited stream/register summary |
+| GAP-0147 | Platform Operations / PII log redaction | Inherited stream/register summary |
 | GAP-0148 | KYC / Automation | Inherited stream/register summary |
 | GAP-0149 | KYC / Automation | Inherited stream/register summary |
-| GAP-0150 | Authentication / Authorization | Inherited stream/register summary |
+| GAP-0150 | GST Automation / public route abuse | Inherited stream/register summary |
 
 | GAP-0151 | KYC / Aadhaar authenticity | Phase 136 source review |
 | GAP-0152 | Automation / KYC route ownership | Phase 136 source review |
