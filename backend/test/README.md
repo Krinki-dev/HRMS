@@ -176,17 +176,18 @@ The `.github/workflows/backend-tests.yml` workflow provisions an isolated Postgr
 
 The workflow:
 1. Creates separate `hrms_central_test` and `hrms_tenant_test` databases.
-2. Pushes the current Central Prisma schema into the Central test database.
+2. Pushes the current Central Prisma schema into the upgrade-path Central test database and executes the full `prisma/central_schema.sql` bootstrap against a separate fresh-install Central test database.
 3. Pushes the current operational tenant Prisma schema into the tenant test database.
 4. Applies `db-migrations/20261125_central_kyc_tenant_isolation.sql`, then `db-migrations/20261128_central_rls_policy_completion.sql`, to exercise the KYC upgrade path in the disposable Central test database.
 5. Creates a non-owning `hrms_app` role with access to the test `tenant_modules` table and seeds two tenant rows for the real RLS pooling test.
 6. Seeds Central auth middleware fixtures.
-7. Runs `npm test` with all six database-dependent test URLs configured.
+8. Runs `npm test` with all seven database-dependent test URLs configured.
 
 The following suites must execute in CI rather than silently skip:
 - Central auth middleware integration (`AUTH_TEST_CENTRAL_DATABASE_URL`)
 - Central RLS pooling test using a non-owner role (`RLS_TEST_APP_DATABASE_URL`)
 - Central KYC upgrade-policy behavior test using a non-owner role (`CENTRAL_RLS_POLICY_TEST_DATABASE_URL`)
+- Central KYC fresh-bootstrap behavior test using a non-owner role (`CENTRAL_RLS_FRESH_POLICY_TEST_DATABASE_URL`)
 - Payroll integration (`PAYROLL_TEST_TENANT_DATABASE_URL`)
 - Compliance integration (`COMPLIANCE_TEST_TENANT_DATABASE_URL`)
 - Tenant migration inventory integration (`TENANT_MIGRATION_TEST_DATABASE_URL`)
@@ -201,8 +202,9 @@ The CI policy migration and fixtures are for disposable databases only. They do 
 `central-rls-policy-upgrade.integration.test.js` verifies the effective KYC RLS
 policy after applying the historical tenant-policy migration followed by the
 RLS-completion migration. It connects as the non-owning `hrms_app` role and
-checks tenant A/B row isolation, tenant-owned insert/update behavior, legacy
-NULL-tenant invisibility, and explicit platform-admin access to all fixtures. It also verifies that
+checks both upgrade and fresh-bootstrap databases for tenant A/B row isolation,
+tenant-owned insert/update behavior, legacy NULL-tenant invisibility, and
+explicit platform-admin access to all fixtures. It also verifies that
 the application role is neither a table owner, superuser nor BYPASSRLS.
 
 The test skips outside CI unless `CENTRAL_RLS_POLICY_TEST_DATABASE_URL` is set.
