@@ -877,4 +877,4 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Updated `rlsContext.js` policy documentation to place KYC under tenant context, matching `centralDb.js` KYC helpers.
 - Added static policy/uniqueness parity assertions and a disposable PostgreSQL integration test for upgrade order, non-owner role, tenant A/B reads, own-row insert/update, foreign-row update denial, NULL-tenant legacy isolation, platform-admin access and same-hash cross-tenant coexistence.
 - CI now applies the 2026-11-25 KYC migration before the 2026-11-28 completion migration and provisions the integration test role/fixtures.
-- Status: **Implemented — Awaiting Verification**. CI run has been observed in progress; no pass is claimed yet. Fresh-bootstrap live PostgreSQL behavior remains an additional acceptance item. No production database/migration/deployment operation.
+- Status: **Implemented — Awaiting Verification**. CI now runs both upgrade-path and full fresh-bootstrap PostgreSQL behavior tests; runs have been observed in progress, no pass is claimed yet. No production database/migration/deployment operation.
