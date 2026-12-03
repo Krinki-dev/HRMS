@@ -201,8 +201,8 @@ The CI policy migration and fixtures are for disposable databases only. They do 
 `central-rls-policy-upgrade.integration.test.js` verifies the effective KYC RLS
 policy after applying the historical tenant-policy migration followed by the
 RLS-completion migration. It connects as the non-owning `hrms_app` role and
-checks that neither tenant context can read KYC rows, while explicit
-platform-admin context can read the seeded fixtures. It also verifies that
+checks tenant A/B row isolation, tenant-owned insert/update behavior, legacy
+NULL-tenant invisibility, and explicit platform-admin access to all fixtures. It also verifies that
 the application role is neither a table owner, superuser nor BYPASSRLS.
 
 The test skips outside CI unless `CENTRAL_RLS_POLICY_TEST_DATABASE_URL` is set.
