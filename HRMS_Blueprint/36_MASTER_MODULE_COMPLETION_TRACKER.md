@@ -852,14 +852,14 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 ## 2026-12-03 Cycle 01 Phase 138 evidence note
 
 - Evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`.
-- Added GAP-0154 P2: KYC automation task cancellation updates by task ID without authenticated company ownership, explicit role/permission authorization or a cancellable-state guard. Task list/detail and other input routes use company-scoped reads; cancellation is the outlier.
+- Phase 138 provisionally recorded GAP-0154 P2 for the unscoped KYC task cancellation update; Module 00 subsequently adjudicated it as a narrower duplicate/subset of GAP-0089 P1. Preserve GAP-0154 as a historical alias; one remediation remains under GAP-0089. Task list/detail and other input routes use company-scoped reads; cancellation is the outlier.
 - No HTTP requests, task mutation, cross-company tests, worker execution or database access. All module dimensions remain Not Assessed; no module sign-off granted.
 
 
 ## 2026-12-03 Phase 138 canonical matrix reconciliation note
 
 - The canonical gap matrix now contains 154 unique historical IDs (GAP-0001–GAP-0154) and 203 total GAP table rows including historical/phase addenda.
-- GAP-0154 is a source-confirmed KYC automation task-cancellation ownership gap; no cross-company HTTP test or runtime task operation was performed.
+- GAP-0154 is a source-confirmed historical alias of GAP-0089 for KYC task-cancellation ownership; no cross-company HTTP test or runtime task operation was performed.
 - The 28 canonical additions GAP-0127–GAP-0154 retain inherited/static-review status pending current source and acceptance-test verification. All module dimensions remain Not Assessed; no module sign-off is granted.
 
 
