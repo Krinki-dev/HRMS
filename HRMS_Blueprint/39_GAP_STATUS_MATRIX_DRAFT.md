@@ -1,8 +1,8 @@
-> **RECONCILIATION WARNING — 2026-12-03:** The master risk register contains 153 distinct historical IDs (GAP-0001–GAP-0153). The structured matrix now contains one canonical row for each of the 153 IDs and 202 historical/phase table rows. Rows GAP-0127–GAP-0153 were added from inherited register/phase evidence; they are not fresh source/runtime verification. Do not use this draft for open/fixed/closed release totals or sign-off. See `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md`.
+> **RECONCILIATION WARNING — 2026-12-03:** The master risk register contains 154 distinct historical IDs (GAP-0001–GAP-0154). The structured matrix now contains one canonical row for each of the 154 IDs and 203 historical/phase table rows. Rows GAP-0127–GAP-0154 were added from inherited register/phase evidence; they are not fresh source/runtime verification. Do not use this draft for open/fixed/closed release totals or sign-off. See `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md`.
 
 # Master Gap Status and Disposition Matrix — Draft
 
-> A separate one-row-per-ID reconciliation index now exists at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` and covers GAP-0001–GAP-0153. This file now has complete canonical historical-ID row coverage; detailed evidence/status verification remains incomplete and provisional.
+> A separate one-row-per-ID reconciliation index now exists at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` and covers GAP-0001–GAP-0154. This file now has complete canonical historical-ID row coverage; detailed evidence/status verification remains incomplete and provisional.
 
 **Date:** 2026-12-03  
 **Repository:** Krinki-dev/HRMS  
@@ -23,8 +23,8 @@ This matrix normalizes the historical gap IDs found in the master risk register.
 
 ## 2. Canonical identity and known dispositions
 
-- Total canonical IDs: **153** (GAP-0001 through GAP-0153). The current matrix contains **202 table rows** after adding 27 canonical rows for GAP-0127–GAP-0153; repeated rows elsewhere remain phase-specific evidence addenda, not additional findings. Historical IDs and superseded dispositions remain cross-referenced.
-- Initial structured table: 40 rows; the canonical table has now been extended through GAP-0153. The 27 added rows retain inherited/provisional status until fresh source and acceptance evidence is recorded.
+- Total canonical IDs: **154** (GAP-0001 through GAP-0154). The current matrix contains **203 table rows** after adding 28 canonical rows for GAP-0127–GAP-0154; repeated rows elsewhere remain phase-specific evidence addenda, not additional findings. Historical IDs and superseded dispositions remain cross-referenced.
+- Initial structured table: 40 rows; the canonical table has now been extended through GAP-0154. The 28 added rows retain inherited/provisional status until fresh source and acceptance evidence is recorded.
 - Superseded duplicates: GAP-0041 → GAP-0003; GAP-0117 → GAP-0082.
 - Consolidated findings: GAP-0053 → GAP-0035; GAP-0054 → GAP-0034; GAP-0059 residual under GAP-0032.
 - Scope expansion: GAP-0052 under GAP-0006.
@@ -533,3 +533,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - Added one canonical row for each GAP-0127–GAP-0153 from the consolidated register, including primary evidence location and a bounded revalidation action.
 - Canonical ID coverage is now 153/153. The 27 added rows retain inherited/static-review statuses; this is structural completeness, not source/runtime status verification or release sign-off.
 - Phase 136 and Phase 137 source reports document new findings GAP-0151, GAP-0152 and GAP-0153. No application source/tests/schema/SQL changed and no tests were run.
+
+
+## Phase 138 — canonical matrix reconciliation (2026-12-03)
+
+- GAP-0154 P2 is present as the 154th canonical ID. The one-row-per-ID table now covers GAP-0001–GAP-0154 (154 unique IDs); the file contains 203 GAP table rows overall, including historical/phase addenda.
+- GAP-0154 concerns KYC automation task cancellation without authenticated company ownership, explicit permission and cancellable-state enforcement. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md`.
+- Its status is Open and source-confirmed only. No HTTP/cross-company test or runtime task operation was performed. Historical status rows remain provisional; no release sign-off is implied.
