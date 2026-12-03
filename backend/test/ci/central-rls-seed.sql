@@ -11,7 +11,7 @@ $$;
 GRANT CONNECT ON DATABASE hrms_central_test TO hrms_app;
 GRANT USAGE ON SCHEMA public TO hrms_app;
 GRANT SELECT ON TABLE public.tenant_modules TO hrms_app;
-GRANT SELECT ON TABLE public.central_kyc_records TO hrms_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.central_kyc_records TO hrms_app;
 
 INSERT INTO public.tenants (id, name, subdomain)
 VALUES
@@ -38,5 +38,6 @@ ON CONFLICT (email, company_id) DO NOTHING;
 INSERT INTO public.central_kyc_records (tenant_id, aadhaar_hash, method)
 VALUES
   ('11111111-1111-1111-1111-111111111111', 'ci-kyc-hash-tenant-a', 'offline_xml'),
-  ('22222222-2222-2222-2222-222222222222', 'ci-kyc-hash-tenant-b', 'offline_xml')
+  ('22222222-2222-2222-2222-222222222222', 'ci-kyc-hash-tenant-b', 'offline_xml'),
+  (NULL, 'ci-kyc-hash-legacy-null-tenant', 'offline_xml')
 ON CONFLICT (tenant_id, aadhaar_hash) DO NOTHING;
