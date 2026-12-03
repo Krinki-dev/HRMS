@@ -197,7 +197,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 - Historical IDs represented: **154 / 154**.
 - IDs intentionally preserved: all 154.
 - Explicit duplicate/supersession/consolidation mappings: **11**. Confirmed one-task aliases/duplicates: GAP-0041→0003, GAP-0053→0035, GAP-0054→0034, GAP-0097→0039, GAP-0109→0091, GAP-0117→0082 and GAP-0154→0089. GAP-0052 remains scope expansion under GAP-0006; GAP-0059 remains residual scope under GAP-0032. GAP-0030 is not a defect under frozen architecture; GAP-0033 is superseded at source with residual runtime acceptance tracked separately.
-- Unique root-cause count: **not calculated**; the inherited documents contain related, overlapping and phase-specific findings that require root-cause adjudication.
+- Canonical finding/workstream groups after the explicit disposition crosswalk: **143** (154 historical IDs less 7 confirmed duplicate aliases, 1 residual-scope ID, 1 scope-expansion ID and 2 superseded records). This is not an exact technical root-cause count: broad findings can bundle multiple causes and related findings can share controls. Exact unique root-cause count remains unverified.
 - Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
 - Priority/status counts are intentionally not published as release metrics because source rows are phase-specific and several summaries are inherited snapshots.
 
@@ -213,9 +213,9 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 
 
-## Primary module ownership map — first-pass (2026-12-03)
+## Primary module ownership map — reconciled (2026-12-03)
 
-Ownership means the accountable product/technical module, not an individual assignee. Classification uses the original risk-register stream labels and exact phase finding descriptions where available. Where the inherited summary is generic, ownership remains cross-cutting/provisional and must be confirmed during the relevant module audit. Duplicate and superseded IDs retain their historical area for traceability; remediation stays with the canonical ID.
+Ownership means the accountable product/technical module, not an individual assignee. Classification uses the original risk-register stream labels and exact phase finding descriptions where available. Some findings are deliberately assigned to cross-cutting workstreams because their acceptance spans multiple modules; these are explicit ownership classifications, not unassigned records. Duplicate and superseded IDs retain their historical area for traceability; remediation stays with the canonical ID.
 
 | Historical ID | Primary module owner | Evidence basis |
 |---|---|---|
@@ -225,19 +225,19 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0004 | Authentication / Authorization | Inherited stream/register summary |
 | GAP-0005 | Platform / Onboarding | Inherited stream/register summary |
 | GAP-0006 | Backup / Restore | Inherited stream/register summary |
-| GAP-0007 | Cross-cutting / Core HR workflow | Inherited stream/register summary |
+| GAP-0007 | Cross-cutting workstream / Core HR end-to-end journey | Inherited stream/register summary |
 | GAP-0008 | Billing | Inherited stream/register summary |
-| GAP-0009 | Cross-cutting / RBAC and ownership | Inherited stream/register summary |
+| GAP-0009 | Cross-cutting workstream / RBAC and object ownership | Inherited stream/register summary |
 | GAP-0010 | Import / Export | Inherited stream/register summary |
 | GAP-0011 | File Storage / Security | Inherited stream/register summary |
-| GAP-0012 | Cross-cutting / Frontend E2E | Inherited stream/register summary |
-| GAP-0013 | Cross-cutting / Platform operations | Inherited stream/register summary |
-| GAP-0014 | Cross-cutting / Product completeness | Inherited stream/register summary |
+| GAP-0012 | Cross-cutting workstream / Frontend E2E and UX acceptance | Inherited stream/register summary |
+| GAP-0013 | Cross-cutting workstream / Platform operations and release readiness | Inherited stream/register summary |
+| GAP-0014 | Cross-cutting workstream / Product completeness and module coverage | Inherited stream/register summary |
 | GAP-0015 | Frontend / HR route-to-API integration | Inherited stream/register summary |
 | GAP-0016 | Frontend / API Integration | Inherited stream/register summary |
 | GAP-0017 | Frontend / API Integration | Inherited stream/register summary |
 | GAP-0018 | Attendance / authorization | Inherited stream/register summary |
-| GAP-0019 | Cross-cutting / CI and integration | Inherited stream/register summary |
+| GAP-0019 | Cross-cutting workstream / CI, integration and test coverage | Inherited stream/register summary |
 | GAP-0020 | Notifications | Exact phase finding description |
 | GAP-0021 | Billing | Exact phase finding description |
 | GAP-0022 | Leave / authorization | Inherited stream/register summary |
@@ -379,3 +379,8 @@ Ownership means the accountable product/technical module, not an individual assi
 ## Phase 138 duplicate adjudication — GAP-0154 → GAP-0089
 
 Phase 138 allocated GAP-0154 for the KYC task cancellation handler's ID-only update. The older GAP-0089 already records the same mounted Automation cancellation endpoint defect: update by task ID without company or actor predicate. Phase 138's scope is a narrower re-discovery, not an independent root cause. Preserve GAP-0154 for traceability, set its canonical disposition to GAP-0089, and maintain one remediation task under GAP-0089. GAP-0089 remains P1 because the older record also covers related CAPTCHA/OTP/confirmation task-input write paths that must be checked for company-scoped conditional writes. GAP-0154 retains its historical P2 observation but must not be counted as another open defect.
+
+
+## Ownership reconciliation result
+
+The previous handoff's count of 10 provisional owners was not supported by the actual table. The owner map contains six deliberately cross-cutting workstreams (GAP-0007, GAP-0009, GAP-0012, GAP-0013, GAP-0014 and GAP-0019); these are now explicitly named cross-cutting workstreams, not unresolved or unassigned ownership. GAP-0089's former “phase source lookup required” label is resolved to Automation / KYC task lifecycle and cancellation authorization from Phase 42 and later register evidence. All 154 historical IDs therefore have an accountable primary module/workstream classification; individual staffing is outside this ownership map.
