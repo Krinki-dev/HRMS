@@ -9,6 +9,7 @@ END
 $$;
 
 GRANT CONNECT ON DATABASE hrms_central_test TO hrms_app;
+GRANT CONNECT ON DATABASE hrms_central_fresh_test TO hrms_app;
 GRANT USAGE ON SCHEMA public TO hrms_app;
 GRANT SELECT ON TABLE public.tenant_modules TO hrms_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.central_kyc_records TO hrms_app;
