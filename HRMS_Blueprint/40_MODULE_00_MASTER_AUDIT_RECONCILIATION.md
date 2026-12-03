@@ -27,8 +27,8 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 
 | Artifact | Observed state | Reconciliation result |
 |---|---|---|
-| `37_MASTER_GAP_AND_RISK_REGISTER.md` | Contains 152 distinct IDs, GAP-0001 through GAP-0150 | Latest broad findings ledger located |
-| `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 126 distinct IDs in the structured table (GAP-0001 through GAP-0126); 175 historical/phase table rows. Narrative text references GAP-0127 through GAP-0137 | Incomplete relative to the 150-ID register; cannot be used as the complete current status matrix |
+| `37_MASTER_GAP_AND_RISK_REGISTER.md` | Contains 152 distinct IDs, GAP-0001 through GAP-0152 | Latest broad findings ledger located |
+| `39_GAP_STATUS_MATRIX_DRAFT.md` | Contains 126 distinct IDs in the structured table (GAP-0001 through GAP-0126); 175 historical/phase table rows. Narrative text references GAP-0127 through GAP-0137 | Incomplete relative to the 152-ID register; cannot be used as the complete current status matrix |
 | `36_MASTER_MODULE_COMPLETION_TRACKER.md` | Last updated 2026-11-27; explicitly says dimensions are Not Assessed until evidence is checked | Stale for the latest audit phases; module completion must not be inferred from the GAP register |
 | `CYCLE-01-SOURCE-AUDIT-PHASE-135.md` | Dated 2026-12-01; static review only | Adds/reports GAP-0148, GAP-0149 and GAP-0150; no tests executed and no app code changed |
 | `00_CHAT_HANDOFF_CONTINUATION.md` | Handoff date 2026-12-01; includes older branch divergence count | Update required to record the current baseline and this reconciliation |
@@ -39,7 +39,7 @@ The branch comparison reports 1,958 commits ahead and 0 behind. This is a materi
 - The structured status matrix contains **126 distinct IDs**.
 - Therefore **26 IDs (GAP-0127 through GAP-0152) are absent from the structured status table**. GAP-0127–GAP-0137 appear in narrative phase addenda, but do not have structured canonical rows there.
 - The matrix's 175 rows are not 175 unique issues; repeated rows include phase-specific evidence addenda and crosswalks.
-- The matrix's introductory statement of 126 canonical IDs matches its structured table. However, its narrative addenda refer to GAP-0127–GAP-0137 without adding structured canonical rows, and the register continues through GAP-0150.
+- The matrix's introductory statement of 126 canonical IDs matches its structured table. However, its narrative addenda refer to GAP-0127–GAP-0137 without adding structured canonical rows, and the register continues through GAP-0152.
 - The current number of unique root causes is **Unknown**. ID count must not be presented as unique defect count.
 
 No open/fixed/verified totals are published by this reconciliation. The matrix has repeated, phase-specific status rows and is explicitly marked DRAFT; status counts must be rebuilt by one canonical record per ID after reviewing later phase dispositions and current source/test evidence.
@@ -65,7 +65,7 @@ Other findings are explicitly related but distinct in the matrix, including GAP-
 
 ## 5. Findings missing from the structured status table
 
-These IDs are present as detailed findings in the master risk register but do not have structured canonical rows in the status matrix. GAP-0127–GAP-0137 appear only in narrative addenda within the draft matrix; GAP-0138–GAP-0150 are also absent from its structured table.
+These IDs are present as detailed findings in the master risk register but do not have structured canonical rows in the status matrix. GAP-0127–GAP-0137 appear only in narrative addenda within the draft matrix; GAP-0138–GAP-0152 are also absent from its structured table.
 
 ### GAP-0127–GAP-0137 — narrative-only IDs
 
@@ -137,7 +137,7 @@ A source change or passing unit test does not automatically close a finding. Clo
 
 ### Module 00 exit criteria
 
-Module 00 remains **In Progress**. The 150-ID inventory and first-pass register are complete, but canonical root-cause count, detailed evidence/status review, primary-module ownership mapping and tracker synchronization remain open. Do not prolong this with repeated discovery: complete only those bounded items, then move to the next module.
+Module 00 remains **In Progress**. The 152-ID inventory and first-pass register are complete. Primary module ownership is mapped with 10 provisional assignments, and the tracker is synced. Module 00 remains open because canonical root-cause count and detailed current evidence/status adjudication are not complete. Do not prolong this with repeated discovery: complete only those bounded items, then move to the next module.
 
 ## 8. Safety and execution boundary
 
