@@ -59,7 +59,7 @@ The existing documents explicitly record these relationships. Preserve every his
 | GAP-0052 | GAP-0006 | Scope expansion, not a separate top-level task |
 | GAP-0030 | Superseded / not a defect under frozen architecture | Retain historical record; no operational-RLS remediation task |
 | GAP-0033 | Superseded at source level | Keep residual runtime acceptance separate |
-| GAP-0097 | Probable duplicate of GAP-0039 | Do not merge until exact exporter/scope comparison is complete |
+| GAP-0097 | GAP-0039 | Confirmed duplicate: both describe the same employee CSV serializer escaping gap (formula prefixes and leading control/whitespace variants); retain GAP-0097 as historical alias |
 
 Other findings are explicitly related but distinct in the matrix, including GAP-0081 vs GAP-0046, GAP-0086 vs GAP-0102, GAP-0104 vs GAP-0102, and GAP-0093 vs GAP-0085. Preserve those distinctions unless source-level root-cause evidence proves otherwise.
 
@@ -129,7 +129,7 @@ A source change or passing unit test does not automatically close a finding. Clo
 | Task | Action | Completion condition |
 |---|---|---|
 | M00-01 | Reconcile all 150 IDs against every phase report and the master register | **Complete — first-pass inventory**; all 150 IDs present in the consolidated register |
-| M00-02 | Resolve duplicate candidates and preserve history | **Partially complete** — explicit mappings recorded; GAP-0097 remains probable/pending |
+| M00-02 | Resolve duplicate candidates and preserve history | **Complete for recorded candidates** — GAP-0097 confirmed as duplicate of GAP-0039 from Phase 45 descriptions; preserve both IDs, one remediation task |
 | M00-03 | Rebuild status matrix through GAP-0150 | **First-pass register created** at `41_CONSOLIDATED_MASTER_GAP_REGISTER.md`; status remains inherited and not freshly revalidated |
 | M00-04 | Reconcile severity and module ownership | Every ID has one primary module and any related modules |
 | M00-05 | Sync module completion tracker | Not Assessed / In Progress / Verified statuses reflect evidence, not assumptions |
@@ -137,7 +137,7 @@ A source change or passing unit test does not automatically close a finding. Clo
 
 ### Module 00 exit criteria
 
-Module 00 remains **In Progress**. The 150-ID inventory and first-pass register are complete, but canonical root-cause count, pending duplicate adjudication, detailed evidence/status review, module ownership and tracker alignment remain open. Do not prolong this with repeated discovery: complete only those bounded items, then move to the next module.
+Module 00 remains **In Progress**. The 150-ID inventory and first-pass register are complete, but canonical root-cause count, detailed evidence/status review, primary-module ownership mapping and tracker synchronization remain open. Do not prolong this with repeated discovery: complete only those bounded items, then move to the next module.
 
 ## 8. Safety and execution boundary
 
