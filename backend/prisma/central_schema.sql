@@ -213,7 +213,7 @@ CREATE INDEX IF NOT EXISTS idx_branch_links_tenant ON tenant_branch_links (tenan
 -- TABLE 5: central_kyc_records
 -- Aadhaar KYC data stored centrally with tenant-scoped deduplication.
 -- Referenced by: centralDb.js (automation module / Aadhaar KYC worker)
--- Prevents the same Aadhaar from being used in multiple companies.
+-- Prevents duplicate KYC records for the same Aadhaar within one tenant.
 -- ================================================================
 CREATE TABLE IF NOT EXISTS central_kyc_records (
 
