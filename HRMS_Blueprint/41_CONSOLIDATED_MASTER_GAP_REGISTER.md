@@ -15,7 +15,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 - **Superseded / Consolidated / Residual** rows remain in history but must not create duplicate implementation work.
 - **Inherited audit record** means source claims and status are copied/normalized from existing project documentation, not re-tested on the current runtime.
 - No row is marked Verified Closed by this reconciliation alone.
-- GAP-0097 is confirmed as a duplicate of GAP-0039: Phase 45 records the same employee CSV serializer weakness and same formula-prefix/control-whitespace remediation. Keep both historical IDs; use one canonical remediation task under GAP-0039.
+- GAP-0097 is confirmed as a duplicate of GAP-0039: Phase 45 records the same employee CSV serializer weakness and same formula-prefix/control-whitespace remediation. Keep both historical IDs; use one canonical remediation task under GAP-0039. Phase 138's GAP-0154 is also a narrower re-discovery of GAP-0089: both concern KYC automation task cancellation without company/actor ownership checks. Preserve GAP-0154 as a historical alias; the single remediation item is GAP-0089.
 
 ## Canonical disposition mappings already explicit in source records
 
@@ -31,6 +31,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0109 | GAP-0091 |
 | GAP-0117 | GAP-0082 |
 | GAP-0097 | GAP-0039 — confirmed duplicate; historical alias retained |
+| GAP-0154 | GAP-0089 — confirmed duplicate/subset; historical alias retained (Phase 138 re-discovery of unscoped KYC task cancellation) |
 
 ## Master table — one row per historical ID
 
@@ -189,13 +190,13 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0151 | P1 | Open — Aadhaar Offline e-KYC XML parser extracts data without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed data/hash | Self | Phase 136 source-confirmed; no forged XML test |
 | GAP-0152 | P2 | Open — shared automation router and nested KYC router declare overlapping endpoints; root router is mounted first and shadows nested handlers | Self | Phase 136 source-confirmed mount order; no HTTP route trace |
 | GAP-0153 | P1 | Open — tenant-configurable SMTP host/port can initiate outbound connections without an explicit destination/egress policy | Self | Phase 137 source-confirmed configuration/transport path; no private address contacted |
-| GAP-0154 | P2 | Open — KYC automation task cancellation updates by task ID without authenticated company ownership, role/permission authorization or cancellable-state guard | Self | Phase 138 source-confirmed route; no cross-company request executed |
+| GAP-0154 | P2 | Superseded duplicate/subset of GAP-0089 — KYC automation task cancellation lacks company/actor ownership checks | GAP-0089 | Phase 138 source evidence is a narrower re-discovery; no cross-company request executed |
 
 ## Counts and limits
 
 - Historical IDs represented: **154 / 154**.
 - IDs intentionally preserved: all 154.
-- Explicit duplicate/supersession/consolidation mappings: 10; GAP-0097 is now confirmed as a duplicate of GAP-0039.
+- Explicit duplicate/supersession/consolidation mappings: **11**. Confirmed one-task aliases/duplicates: GAP-0041→0003, GAP-0053→0035, GAP-0054→0034, GAP-0097→0039, GAP-0109→0091, GAP-0117→0082 and GAP-0154→0089. GAP-0052 remains scope expansion under GAP-0006; GAP-0059 remains residual scope under GAP-0032. GAP-0030 is not a defect under frozen architecture; GAP-0033 is superseded at source with residual runtime acceptance tracked separately.
 - Unique root-cause count: **not calculated**; the inherited documents contain related, overlapping and phase-specific findings that require root-cause adjudication.
 - Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
 - Priority/status counts are intentionally not published as release metrics because source rows are phase-specific and several summaries are inherited snapshots.
@@ -306,7 +307,7 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0086 | Payroll / Compliance | Exact phase finding description |
 | GAP-0087 | Settings / authorization | Exact phase finding description |
 | GAP-0088 | Automation / KYC task confidentiality | Exact phase finding description |
-| GAP-0089 | Cross-cutting / phase source lookup required | Exact phase finding description |
+| GAP-0089 | Automation / KYC task lifecycle and cancellation authorization | Phase 42 and later source-audit descriptions; Phase 138 GAP-0154 duplicate adjudication |
 | GAP-0090 | Central KYC / contact verification | Exact phase finding description |
 | GAP-0091 | KYC / Automation | Exact phase finding description |
 | GAP-0092 | Dashboard / company data isolation | Exact phase finding description |
@@ -372,4 +373,9 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0151 | KYC / Aadhaar authenticity | Phase 136 source review |
 | GAP-0152 | Automation / KYC route ownership | Phase 136 source review |
 | GAP-0153 | Notifications / SMTP outbound network security | Phase 137 source review |
-| GAP-0154 | Automation / KYC task cancellation authorization | Phase 138 source review |
+| GAP-0154 | Automation / KYC task cancellation authorization (historical alias of GAP-0089) | Phase 138 source review; duplicate/subset adjudicated |
+
+
+## Phase 138 duplicate adjudication — GAP-0154 → GAP-0089
+
+Phase 138 allocated GAP-0154 for the KYC task cancellation handler's ID-only update. The older GAP-0089 already records the same mounted Automation cancellation endpoint defect: update by task ID without company or actor predicate. Phase 138's scope is a narrower re-discovery, not an independent root cause. Preserve GAP-0154 for traceability, set its canonical disposition to GAP-0089, and maintain one remediation task under GAP-0089. GAP-0089 remains P1 because the older record also covers related CAPTCHA/OTP/confirmation task-input write paths that must be checked for company-scoped conditional writes. GAP-0154 retains its historical P2 observation but must not be counted as another open defect.
