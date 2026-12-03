@@ -1598,3 +1598,22 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Reinforced GAP-0148 (upload-before-HR/cleanup), GAP-0149 (ZIP resource limits), GAP-0113 (worker datasource propagation), GAP-0042 (customer DB outbound network boundary), and GAP-0010/GAP-0038 (no actual XLSX pipeline).
 - Negative scope check: Playwright CAPTCHA image fetch occurs in the browser page context against a DOM image source, not as a Node arbitrary-URL fetch; no new SSRF finding assigned from that line.
 - Static review only; no tests, uploads, XML/ZIP parsing, arbitrary URL fetch, database access, deployment, payment or customer-data operation. No app source/test/schema/SQL changed; `main` untouched.
+
+
+## GAP-0153 — Tenant SMTP configuration can initiate outbound connections to unvalidated destinations
+
+- **Priority:** P1
+- **Status:** Open — source-confirmed missing destination/egress policy; no private address contacted.
+- **Module:** Notifications / SMTP / outbound network security.
+- **Evidence:** `backend/modules/notifications/notification.routes.js` SHA `67c42ce109d88ac8286a73808ce7d1a186dddd37`; `backend/modules/notifications/notification.config.service.js` SHA `7a963f1b197d1a4668b7ebdae3ea753c42f41dd6`; `backend/shared/utils/emailService.js` SHA `e62ebc76d0c5a0669ede23f1afe93e22faccc2eb`; Phase 137.
+- **Finding:** Tenant users with `settings.edit` can save arbitrary SMTP host/port values. The test-email service constructs Nodemailer directly from those persisted values and calls `verify()`/ `sendMail()` without rejecting private, loopback, link-local, metadata or otherwise unauthorized destinations. Routine email delivery uses the same verified tenant SMTP host. The permission gate limits who can configure the endpoint but does not constrain network destinations.
+- **Impact:** A tenant administrator may cause the shared application runtime to initiate SMTP connections to internal/private destinations, creating an SSRF/network-probing boundary. Actual reachability depends on deployment egress controls and was not tested.
+- **Required fix:** Enforce an operator-controlled SMTP destination policy in both test and delivery paths; validate DNS A/AAAA results and re-check at connection time; block loopback/private/link-local/metadata/reserved destinations in managed SaaS; constrain ports/timeouts; support private SMTP only through an explicit deployment-controlled customer-hosted policy. Keep TLS certificate verification enabled under GAP-0128.
+- **Acceptance:** blocked IP ranges and DNS rebinding are rejected; permitted public SMTP works; settings-save and test routes cannot bypass policy; customer-hosted private SMTP requires an explicit deployment flag; no network request is made to blocked destinations.
+
+## Cycle 01 — Phase 137: Tenant SMTP outbound destination boundary (2026-12-03)
+
+- Evidence: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-137.md`.
+- Added GAP-0153 P1: tenant-configurable SMTP host/port can cause outbound connections to destinations without an explicit egress/host allow-deny policy.
+- GAP-0128 (SMTP TLS certificate verification) and GAP-0129 (transport cache invalidation) remain separate findings.
+- Static review only; no SMTP connection, DNS lookup, private-network probe, email/SMS send, test or customer-data access. No app source/test/schema/SQL changed; `main` untouched.
