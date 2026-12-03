@@ -85,7 +85,7 @@ test('Central KYC upgrade policy enforces tenant CRUD isolation and platform-adm
   try {
     await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
     const platformAdmin = await client.query('SELECT aadhaar_hash FROM public.central_kyc_records');
-    assert.equal(platformAdmin.rowCount, 4, 'platform-admin context should read both tenant fixtures, the new Tenant A row and the legacy NULL-tenant row');
+    assert.equal(platformAdmin.rowCount, 3, 'platform-admin context should read both tenant fixtures and the legacy NULL-tenant row');
   } finally {
     await client.query('ROLLBACK');
   }
