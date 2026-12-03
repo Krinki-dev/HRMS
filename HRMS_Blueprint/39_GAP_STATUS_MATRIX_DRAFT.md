@@ -1,4 +1,4 @@
-> **RECONCILIATION WARNING — 2026-12-03:** This draft currently contains 137 distinct GAP IDs (GAP-0001–GAP-0137), while the master risk register contains 150 (GAP-0001–GAP-0150). GAP-0138–GAP-0150 are not represented here yet. The 175 historical/phase rows are not 175 unique findings. Do not use this file for complete open/fixed/closed counts or release sign-off until Module 00 reconciliation is complete. See `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md`.
+> **RECONCILIATION WARNING — 2026-12-03:** The master risk register contains 150 distinct IDs (GAP-0001–GAP-0150). This draft's structured historical-ID table contains 126 distinct IDs (GAP-0001–GAP-0126) across 175 historical/phase rows. Narrative addenda mention GAP-0127–GAP-0137, but do not provide structured canonical rows; GAP-0127–GAP-0150 are absent from the structured table. Do not use this file for complete open/fixed/closed counts or release sign-off until Module 00 reconciliation is complete. See `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md`.
 
 # Master Gap Status and Disposition Matrix — Draft
 
