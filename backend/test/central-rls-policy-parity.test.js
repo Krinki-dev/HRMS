@@ -8,6 +8,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const centralPrisma = fs.readFileSync(path.join(root, 'prisma/central.prisma'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'db-migrations/20261128_central_rls_policy_completion.sql'), 'utf8');
+const kycTenantMigration = fs.readFileSync(path.join(root, 'db-migrations/20261125_central_kyc_tenant_isolation.sql'), 'utf8');
 const bootstrap = fs.readFileSync(path.join(root, 'prisma/central_schema.sql'), 'utf8');
 
 const centralTables = [
@@ -90,7 +91,7 @@ test('KYC tenant RLS policy and tenant-scoped uniqueness match in both install p
     const policy = source.slice(policyStart, policyEnd);
     assert.match(policy, /jwt\\.claims\\.is_platform_admin/);
     assert.match(policy, /app\\.current_tenant/);
-    assert.match(policy, /tenant_id::text/);
+    assert.ok(policy.includes('tenant_id::text'));
     assert.ok(!source.includes('CREATE POLICY central_kyc_records_platform_admin ON public.central_kyc_records'));
   }
   assert.ok(
@@ -99,6 +100,6 @@ test('KYC tenant RLS policy and tenant-scoped uniqueness match in both install p
   );
   assert.match(centralPrisma, /@@unique\\(\\[tenant_id, aadhaar_hash\\]\\)/);
   assert.ok(bootstrap.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
-  assert.ok(migration.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
+  assert.ok(kycTenantMigration.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
   assert.doesNotMatch(bootstrap, /aadhaar_hash\\s+TEXT NOT NULL UNIQUE/i, 'fresh install must not enforce global Aadhaar uniqueness');
 });
