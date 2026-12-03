@@ -966,17 +966,17 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - No new gap ID assigned and no canonical open finding closed. No tests/runtime/DB/SQL/migration/backup/restore/deployment/payment operations. No application source/test/schema/SQL changes; `main` untouched.
 
 
-## GAP-0120 — Central KYC RLS policy differs between fresh install and upgrade
+## GAP-0120 — Central KYC RLS policy and uniqueness parity
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed migration/bootstrap policy parity and application-contract defect; PostgreSQL runtime not executed
+- **Status:** Implemented — Awaiting Verification; do not mark closed until the exact-head disposable PostgreSQL CI run passes and fresh-bootstrap behavior is verified.
 - **Module:** Central database / KYC authorization / RLS migration parity
-- **Evidence:** `backend/shared/utils/centralDb.js` KYC helpers; `backend/shared/utils/rlsContext.js::withTenantRLS`; `backend/prisma/central_schema.sql`; `backend/db-migrations/20261125_central_kyc_tenant_isolation.sql`; `backend/db-migrations/20261128_central_rls_policy_completion.sql`; `backend/test/central-rls-policy-parity.test.js`; Phase 81 report.
-- **Finding:** Tenant-facing KYC helpers set `app.current_tenant`. The KYC tenant-isolation additive migration creates `central_kyc_records_tenant_policy` (platform admin OR matching non-null tenant). Fresh Central bootstrap creates only `central_kyc_records_platform_admin`. The final RLS-completion migration creates the platform-admin-only policy but does not drop the differently named tenant policy created by the KYC migration. PostgreSQL permissive policies combine with OR; therefore the upgrade path retains tenant access while a fresh bootstrap is platform-admin-only. The static parity test checks policy presence, not semantic parity or actual tenant CRUD.
-- **Impact:** Tenant-facing KYC reads/writes can fail on a fresh installation while upgrade installations behave differently. This is a production install-path mismatch in a sensitive data boundary. No runtime failure was executed or asserted.
-- **Owner decision:** Confirm whether tenant HR access to tenant-owned KYC rows is intended (as the KYC migration and app helpers imply) or KYC is platform-admin-only (as bootstrap/final policy imply). Do not silently broaden access.
-- **Required fix:** Make bootstrap and all supported upgrade paths produce identical explicit policy semantics. If tenant access is intended, permit platform admin OR non-NULL tenant_id matching app.current_tenant; keep legacy NULL rows platform-admin-only. If platform-only is intended, redesign/disable tenant-facing handlers and helper calls. Explicitly drop/recreate all prior policy names so migrations cannot accumulate permissive policies.
-- **Acceptance tests:** In disposable PostgreSQL, apply fresh bootstrap and upgrade chain separately; compare pg_policies; exercise actual withTenantRLS helper; verify tenant A/B isolation, legacy NULL visibility, permitted platform-admin access, insert/update behavior and duplicate/stale policy handling. Preserve backups and never test on production.
+- **Evidence:** `backend/shared/utils/centralDb.js` uses `withTenantRLS` and explicit `tenant_id` predicates; `backend/prisma/central.prisma` defines `@@unique([tenant_id, aadhaar_hash])`; Phase 140 implementation report.
+- **Root cause:** Three contracts had drifted: tenant-scoped KYC service calls, platform-admin-only fresh/final policies, and a global Aadhaar unique constraint in the SQL bootstrap. The 2026-11-25 migration introduced tenant policy/composite uniqueness, but the 2026-11-28 completion migration replaced the policy and fresh bootstrap did not match the tenant uniqueness.
+- **Design correction implemented:** KYC rows are tenant-owned. The final upgrade migration drops both historical policy names and recreates one policy allowing platform-admin context OR matching `app.current_tenant`. Fresh bootstrap now uses the same policy. Rows with `tenant_id IS NULL` remain invisible to tenant contexts and visible only to platform admins. Fresh SQL bootstrap and Prisma now use `(tenant_id, aadhaar_hash)` uniqueness, matching the upgrade migration.
+- **Regression coverage added:** static bootstrap/upgrade/Prisma parity; disposable PostgreSQL upgrade path applies 2026-11-25 then 2026-11-28; non-owner/non-superuser/non-BYPASSRLS role; `pg_policies` single-policy assertion; tenant A/B read isolation; tenant-owned insert/update; foreign-row update rejection; legacy NULL row visibility; platform-admin access; same Aadhaar hash allowed across separate tenants.
+- **Remaining acceptance:** exact-head CI pass; a real fresh-bootstrap disposable PostgreSQL behavior run (static bootstrap parity currently exists); inspect deployed Central role attributes and live `pg_policies` only under the separately approved production rollout process.
+- **Safety boundary:** no production/customer DB, migration, backup or deployment operation was performed. GAP-0120 remains open pending verification.
 
 
 ## Cycle 01 Phase 81 — KYC authorization, Central RLS and tenant privilege revalidation (2026-11-30)
