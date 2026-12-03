@@ -63,9 +63,28 @@ The existing documents explicitly record these relationships. Preserve every his
 
 Other findings are explicitly related but distinct in the matrix, including GAP-0081 vs GAP-0046, GAP-0086 vs GAP-0102, GAP-0104 vs GAP-0102, and GAP-0093 vs GAP-0085. Preserve those distinctions unless source-level root-cause evidence proves otherwise.
 
-## 5. Findings added after the matrix checkpoint
+## 5. Findings missing from the structured status table
 
-These IDs are present in the risk register but absent from the structured status table. GAP-0127–GAP-0137 also appear in narrative addenda within the draft matrix. The following table records the additional register findings GAP-0138–GAP-0150 and their initial dispositions:
+These IDs are present as detailed findings in the master risk register but do not have structured canonical rows in the status matrix. GAP-0127–GAP-0137 appear only in narrative addenda within the draft matrix; GAP-0138–GAP-0150 are also absent from its structured table.
+
+### GAP-0127–GAP-0137 — narrative-only IDs
+
+| ID | Priority | Module / capability | Recorded issue summary | Recorded status |
+|---|---|---|---|---|
+| GAP-0127 | P1 | Authentication / OTP | OTP verification and attempt increments have read-then-delete/read-then-set race windows; concurrent requests may consume one code more than once | Open |
+| GAP-0128 | P1 | Notifications / Email security | SMTP TLS certificate and hostname verification are disabled in shared and test-email transports | Open |
+| GAP-0129 | P2 | Notifications / Email configuration | SMTP transporter cache key omits password and TLS mode; settings changes do not invalidate the cache | Open |
+| GAP-0130 | P1 | Dashboard / Tenant data isolation | Dashboard statistics and birthday data are not scoped to the authenticated operational company | Open |
+| GAP-0131 | P2 | Dashboard / Frontend integration | Dashboard calls optional API methods that are not exported, silently rendering empty activity/birthday panels | Open |
+| GAP-0132 | P1 | Recruitment → Employee lifecycle | Candidate conversion writes a field absent from the Employee Prisma model | Open |
+| GAP-0133 | P2 | Performance / Appraisals | Concurrent appraisal submissions can create duplicate records; matching unique constraint is absent | Open |
+| GAP-0134 | P2 | Performance / Goals | Concurrent goal creation can exceed the 100% cycle weightage limit | Open |
+| GAP-0135 | P2 | Assets | Concurrent asset allocation can create multiple active allocations for one asset | Open |
+| GAP-0136 | P1 | Employee documents / Privacy | Employee document metadata and file URLs are exposed without sensitive-data permission | Open |
+| GAP-0137 | P2 | Employee documents / Verification | Document creator can self-assert verification without a separate reviewer permission/workflow | Open |
+
+### GAP-0138–GAP-0150 — detailed later register entries
+
 
 | ID | Priority | Module / capability | Recorded issue summary | Recorded status |
 |---|---|---|---|---|
