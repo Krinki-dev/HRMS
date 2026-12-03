@@ -868,3 +868,13 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - GAP-0154 is a narrower re-discovery of GAP-0089 (KYC task cancellation without company/actor predicates). Preserve GAP-0154 as historical alias; one P1 remediation task remains under GAP-0089. Extend GAP-0089 acceptance to all cancellation and CAPTCHA/OTP/confirmation writes, including conditional state transitions and worker cleanup.
 - The current owner map has six deliberately cross-cutting workstreams (GAP-0007, GAP-0009, GAP-0012, GAP-0013, GAP-0014, GAP-0019). GAP-0089 is assigned to Automation/KYC task lifecycle; its former “source lookup required” label is resolved from Phase 42 and subsequent register evidence.
 - All module dimensions remain Not Assessed absent full current-source, test, integration and E2E evidence. This reconciliation does not promote module status or close GAP-0089.
+
+
+## 2026-12-03 Phase 140 — GAP-0120 correction implementation
+
+- Implemented tenant-scoped KYC RLS consistently in the 2026-11-28 upgrade migration and fresh Central SQL bootstrap. Both historical KYC policy names are dropped before the single tenant policy is recreated.
+- Aligned KYC uniqueness across Prisma, fresh SQL bootstrap and upgrade migration to `(tenant_id, aadhaar_hash)`; removed the fresh-bootstrap global Aadhaar UNIQUE.
+- Updated `rlsContext.js` policy documentation to place KYC under tenant context, matching `centralDb.js` KYC helpers.
+- Added static policy/uniqueness parity assertions and a disposable PostgreSQL integration test for upgrade order, non-owner role, tenant A/B reads, own-row insert/update, foreign-row update denial, NULL-tenant legacy isolation, platform-admin access and same-hash cross-tenant coexistence.
+- CI now applies the 2026-11-25 KYC migration before the 2026-11-28 completion migration and provisions the integration test role/fixtures.
+- Status: **Implemented — Awaiting Verification**. CI run has been observed in progress; no pass is claimed yet. Fresh-bootstrap live PostgreSQL behavior remains an additional acceptance item. No production database/migration/deployment operation.
