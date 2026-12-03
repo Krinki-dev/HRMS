@@ -112,10 +112,11 @@ Public signup for `local` and `external_cloud` PostgreSQL targets is disabled un
 New migration artifact: `20261128_central_rls_policy_completion.sql`.
 
 - Completes RLS policy coverage for all 17 Central Prisma models, including `backup_config`, `tenant_db_config`, `payment_webhook_events` and `billing_events`.
-- Tenant-owned Central rows require `app.current_tenant` or the explicit platform-admin context. Global ledgers/settings and platform review tables are platform-admin-only.
-- The same policy set is included in `backend/prisma/central_schema.sql` for fresh installs.
+- Tenant-owned Central rows, including `central_kyc_records`, require `app.current_tenant` or the explicit platform-admin context. KYC legacy rows with `tenant_id IS NULL` are visible only to platform admins. Global ledgers/settings and platform review tables remain platform-admin-only.
+- The same policy set is included in `backend/prisma/central_schema.sql` for fresh installs. KYC uniqueness is `(tenant_id, aadhaar_hash)` in Prisma, fresh bootstrap and the 2026-11-25 tenant-isolation migration; global Aadhaar uniqueness is not used.
 - `backend/shared/utils/rlsContext.js` documents the table-to-context matrix.
 - The migration deliberately does not use `FORCE ROW LEVEL SECURITY`. Before rollout, verify the actual Central application role is not a table owner, superuser or `BYPASSRLS`; the table owner can bypass ordinary RLS.
 - Review legacy Settings DB-config routes before applying the policy. Those old endpoints currently create a direct Prisma client and do not set tenant RLS context; they must be migrated to the approved tenant context or disabled first.
 - Verify `payment_webhook_events` and `billing_events` retention/operations and ensure only the platform service uses the platform-admin context.
-- This migration has **not** been executed against Supabase or any customer database. Do not run it until a verified backup, catalog preflight, application-role review and explicit owner approval are complete.
+- CI applies the 2026-11-25 KYC tenant-policy migration followed by this completion migration to a disposable PostgreSQL database and exercises tenant A/B isolation, tenant CRUD, legacy NULL-tenant visibility and platform-admin access.
+- These migrations have **not** been executed against Supabase or any customer database. Do not run them until a verified backup, catalog preflight, application-role review and explicit owner approval are complete.
