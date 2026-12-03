@@ -8,7 +8,7 @@ const DATABASE_URL = process.env.CENTRAL_RLS_POLICY_TEST_DATABASE_URL;
 const TENANT_A = '11111111-1111-1111-1111-111111111111';
 const TENANT_B = '22222222-2222-2222-2222-222222222222';
 
-test('Central KYC upgrade policy is platform-admin-only under a non-owner role', {
+test('Central KYC upgrade policy enforces tenant ownership and platform-admin access under a non-owner role', {
   skip: !DATABASE_URL && 'CENTRAL_RLS_POLICY_TEST_DATABASE_URL not set — disposable PostgreSQL required',
 }, async (t) => {
   const client = new Client({ connectionString: DATABASE_URL });
@@ -36,15 +36,16 @@ test('Central KYC upgrade policy is platform-admin-only under a non-owner role',
   );
   assert.deepEqual(
     policies.rows,
-    [{ policyname: 'central_kyc_records_platform_admin', permissive: 'PERMISSIVE', cmd: 'ALL' }],
-    'upgrade must leave only the intended platform-admin KYC policy'
+    [{ policyname: 'central_kyc_records_tenant_policy', permissive: 'PERMISSIVE', cmd: 'ALL' }],
+    'upgrade must leave only the intended tenant-scoped KYC policy'
   );
 
   await client.query('BEGIN');
   try {
     await client.query("SELECT set_config('app.current_tenant', $1, true)", [TENANT_A]);
     const tenantA = await client.query('SELECT aadhaar_hash FROM public.central_kyc_records');
-    assert.equal(tenantA.rowCount, 0, 'ordinary Tenant A context must not read Central KYC rows');
+    assert.equal(tenantA.rowCount, 1, 'Tenant A must read its own KYC row');
+    assert.equal(tenantA.rows[0].aadhaar_hash, 'ci-kyc-hash-tenant-a');
   } finally {
     await client.query('ROLLBACK');
   }
@@ -53,7 +54,8 @@ test('Central KYC upgrade policy is platform-admin-only under a non-owner role',
   try {
     await client.query("SELECT set_config('app.current_tenant', $1, true)", [TENANT_B]);
     const tenantB = await client.query('SELECT aadhaar_hash FROM public.central_kyc_records');
-    assert.equal(tenantB.rowCount, 0, 'ordinary Tenant B context must not read Central KYC rows');
+    assert.equal(tenantB.rowCount, 1, 'Tenant B must read its own KYC row');
+    assert.equal(tenantB.rows[0].aadhaar_hash, 'ci-kyc-hash-tenant-b');
   } finally {
     await client.query('ROLLBACK');
   }
