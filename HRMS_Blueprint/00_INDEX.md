@@ -6,9 +6,9 @@
 
 ## CURRENT AUTHORITY — 2026-12-03
 
-Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 153 historical GAP IDs. It includes first-pass ownership mapping and Phase 136–137 findings; it is a reconciliation draft, not fresh verification or release sign-off. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
+Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping and Phase 136–138 findings; it is a reconciliation draft, not fresh verification or release sign-off. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
 
-Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` now has 153 canonical IDs/202 historical-phase rows, but the 27 appended rows carry inherited/static-review statuses and are not fresh release evidence.
+Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` now has 154 canonical IDs/203 historical-phase rows, but the 27 appended rows carry inherited/static-review statuses and are not fresh release evidence.
 
 ## HISTORICAL AUTHORITY — 2026-12-01
 
@@ -37,7 +37,7 @@ Never paste everything at once — keep context focused.
 ## 📂 DOCUMENT MAP
 
 ### Audit reconciliation
-- HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md — 2026-12-03 one-row-per-ID index covering GAP-0001–GAP-0153.
+- HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md — 2026-12-03 one-row-per-ID index covering GAP-0001–GAP-0154.
 
 ### Continuous improvement cycle
 - HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-1.md — routing, CI and initial security audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-2.md — WebSocket tenant broadcast and payment webhook route wiring audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-3.md — Leave and recruitment service-level access control audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-4.md — Performance, Training, Assets and file-upload security audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-5.md — Payroll controller/service contracts and Compliance ownership audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-6.md — Operational PostgreSQL RLS and database-role verification audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-7.md — Onboarding, company-document and notification-settings API contract audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-8.md — Billing conversion, backup encryption and restore/deletion audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-9.md — Employee bank/document ownership and photo privacy audit.\n- HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-10.md — Import/export pipeline and CSV formula-injection audit.
@@ -654,3 +654,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-127.md` — mounted route, permission and service-contract matrix.
 - No new GAP ID. Revalidated GAP-0009, GAP-0024, GAP-0025, GAP-0026, GAP-0028, GAP-0087, GAP-0088, GAP-0089, GAP-0095, GAP-0096, GAP-0099, GAP-0108 and GAP-0130.
 - Route inventory shows several intentional self-service auth-only paths and a few policy decisions requiring owner confirmation. No comprehensive route-matrix test was found; no tests executed and no route-level RBAC sign-off granted.
+
+
+## Latest Cycle 01 source audit — Phase 138
+
+- `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-138.md` — KYC automation task cancellation authorization; adds GAP-0154 P2.
+- Current canonical inventory: 154 IDs. Matrix: 154 unique canonical IDs / 203 GAP table rows including historical and phase addenda. Module 00 remains In Progress pending detailed status/root-cause adjudication.
