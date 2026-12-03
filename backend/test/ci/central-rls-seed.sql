@@ -11,6 +11,7 @@ $$;
 GRANT CONNECT ON DATABASE hrms_central_test TO hrms_app;
 GRANT USAGE ON SCHEMA public TO hrms_app;
 GRANT SELECT ON TABLE public.tenant_modules TO hrms_app;
+GRANT SELECT ON TABLE public.central_kyc_records TO hrms_app;
 
 INSERT INTO public.tenants (id, name, subdomain)
 VALUES
@@ -31,3 +32,11 @@ VALUES
   ('admin@syntern.in', 'syntern', '33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444', true, true),
   ('staff@tenant-a.test', 'auth-tenant-a', '33333333-3333-3333-3333-333333333333', '55555555-5555-5555-5555-555555555555', false, true)
 ON CONFLICT (email, company_id) DO NOTHING;
+
+-- KYC RLS fixtures: a tenant-context role must not read either row because
+-- the final policy is platform-admin-only. The fixture is disposable CI data.
+INSERT INTO public.central_kyc_records (tenant_id, aadhaar_hash, method)
+VALUES
+  ('11111111-1111-1111-1111-111111111111', 'ci-kyc-hash-tenant-a', 'offline_xml'),
+  ('22222222-2222-2222-2222-222222222222', 'ci-kyc-hash-tenant-b', 'offline_xml')
+ON CONFLICT (tenant_id, aadhaar_hash) DO NOTHING;
