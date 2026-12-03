@@ -4,7 +4,7 @@
 - **Date:** 2026-12-03 (Asia/Kolkata)
 - **Repository:** `Krinki-dev/HRMS`
 - **Branch:** `architecture/postgres-tenant-isolation`
-- **Coverage:** GAP-0001 through GAP-0153 (153 historical IDs)
+- **Coverage:** GAP-0001 through GAP-0154 (154 historical IDs)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
 ## Reading this register
@@ -189,6 +189,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0151 | P1 | Open — Aadhaar Offline e-KYC XML parser extracts data without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed data/hash | Self | Phase 136 source-confirmed; no forged XML test |
 | GAP-0152 | P2 | Open — shared automation router and nested KYC router declare overlapping endpoints; root router is mounted first and shadows nested handlers | Self | Phase 136 source-confirmed mount order; no HTTP route trace |
 | GAP-0153 | P1 | Open — tenant-configurable SMTP host/port can initiate outbound connections without an explicit destination/egress policy | Self | Phase 137 source-confirmed configuration/transport path; no private address contacted |
+| GAP-0154 | P2 | Open — KYC automation task cancellation updates by task ID without authenticated company ownership, role/permission authorization or cancellable-state guard | Self | Phase 138 source-confirmed route; no cross-company request executed |
 
 ## Counts and limits
 
