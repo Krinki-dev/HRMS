@@ -496,3 +496,9 @@ Continue to protect `main`; all work remains on `architecture/postgres-tenant-is
 - GAP-0154 remains a historical alias/subset of GAP-0089; one remediation only.
 - Phase 140 GAP-0120 is Implemented — Awaiting Verification; exact-head Backend Tests and Tenant Migration PostgreSQL Integration plus fresh-bootstrap/upgrade-path behavior evidence are required before closure.
 - Plan status: Ready for controlled source-code implementation. No application source or tests were changed by this planning update. Next action: HRMS-CORR-001 exact-head baseline and Phase 140 verification. Production migration/deployment/destructive/live-payment operations remain separately approval-gated.
+
+
+## 2026-12-07 — Phase 141 Wave 0 verification completed
+- HRMS-CORR-001 / GAP-0120 completed at code SHA `104fed94052ac9384acdcd636dc1c093c999b020`: exact-head Backend Tests run 2096 passed (300/300) and Tenant Migration PostgreSQL Integration run 1444 passed; both Central KYC upgrade and fresh-bootstrap behavior tests passed.
+- Fresh Central bootstrap trigger quoting/order and KYC integration-test syntax defects found by CI were corrected. GAP-0120 is Verified Closed for source/disposable-PostgreSQL acceptance only; no production DB/catalog or deployment was accessed.
+- Next task: HRMS-CORR-002 — refreshed P0 disposition for GAP-0001–0006, with canonical PostgreSQL migration baseline, tenant identity, signup/provisioning and shared-to-dedicated storage lifecycle as the first review sequence.
