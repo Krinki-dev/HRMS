@@ -20,6 +20,7 @@ const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
 const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
+const { retryTenantProvisioning } = require('./provisioningRecovery.service');
 const { maskSensitiveSettings } = require('./adminSettingsSecurity');
 const { validatePlatformSettingsUpdate } = require('./platformSettingsValidation');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
@@ -223,6 +224,51 @@ router.get('/provisioning-queue', async (req, res) => {
     return sendError(res, ERROR_CODES.SERVER, 'Failed to load provisioning recovery queue', 500);
   }
 });
+/**
+ * POST /provisioning-queue/:id/retry
+ * Reconcile an existing tenant bootstrap and activate it only when its
+ * company, administrator and Central identity index already agree.
+ */
+router.post('/provisioning-queue/:id/retry', async (req, res) => {
+  const reason = String(req.body?.reason || '').trim();
+  try {
+    if (reason.length < 10 || reason.length > 500) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Provide a recovery reason between 10 and 500 characters.', 400);
+    }
+    const result = await retryTenantProvisioning({
+      tenantId: req.params.id,
+      reason,
+      actor: { id: req.user.id, email: req.user.email },
+      centralPrisma,
+      withPlatformAdminRLS,
+      PrismaClient,
+      resolveTenantStorageTarget,
+      decrypt,
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL,
+      logger,
+    });
+    return sendSuccess(res, result, 'Tenant provisioning recovery completed.');
+  } catch (err) {
+    if (['INVALID_TENANT_ID', 'INVALID_RECOVERY_REASON'].includes(err.code)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    if (err.code === 'TENANT_NOT_RECOVERABLE') {
+      return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    }
+    logger.warn('[Admin/provisioning-retry] Recovery did not activate tenant', {
+      tenantId: req.params.id,
+      code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED',
+    });
+    return sendError(
+      res,
+      ERROR_CODES.SERVER,
+      'Tenant could not be safely recovered. It remains inactive and requires the indicated support workflow.',
+      503,
+      { code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED' }
+    );
+  }
+});
+
 /**
  * GET /tenants
  * Lists all tenants with pagination, searching, and filtering.
