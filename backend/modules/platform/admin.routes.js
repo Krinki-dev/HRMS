@@ -592,6 +592,10 @@ router.get('/tenants/:id/modules', async (req, res) => {
  */
 router.put('/tenants/:id/modules', async (req, res) => {
   try {
+
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Invalid tenant ID', 400);
+    }
     const { modules } = req.body;
     if (!Array.isArray(modules) || modules.length > ALL_MODULES.length) {
       return sendError(res, ERROR_CODES.VALIDATION, 'modules must be a bounded array', 400);
@@ -610,7 +614,7 @@ router.put('/tenants/:id/modules', async (req, res) => {
 
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
       for (const m of normalizedModules) {
-        await tx.$queryRaw`
+        await tx.$executeRaw`
           INSERT INTO tenant_modules (tenant_id, module_name, is_active, enabled_at, custom_price_paise)
           VALUES (${req.params.id}::uuid, ${m.name}, ${m.isActive}, NOW(), ${m.customPricePaise})
           ON CONFLICT (tenant_id, module_name) DO UPDATE
