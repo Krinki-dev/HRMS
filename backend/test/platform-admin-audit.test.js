@@ -77,6 +77,14 @@ test('platform audit accepts the complete Platform Admin mutation catalog', asyn
     { action: 'tenant.soft_deleted', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { changedFields: ['deleted_at'] } },
     { action: 'tenant.modules.updated', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { changedModules: [{ name: 'employees', isActive: true }] } },
     { action: 'platform.settings.updated', targetType: 'platform_settings', metadata: { section: 'Email / SMTP', changedFields: ['smtpHost'] } },
+    { action: 'plan.created', targetType: 'plan', targetId: '33333333-3333-4333-8333-333333333333', metadata: { changedFields: ['name', 'slug'] } },
+    { action: 'plan.updated', targetType: 'plan', targetId: '33333333-3333-4333-8333-333333333333', metadata: { changedFields: ['base_price_paise'] } },
+    { action: 'plan.deactivated', targetType: 'plan', targetId: '33333333-3333-4333-8333-333333333333', metadata: { changedFields: ['is_active'] } },
+    { action: 'plan.pricing.updated', targetType: 'module_pricing', metadata: { modules: ['payroll'] } },
+    { action: 'plan.discounts.updated', targetType: 'discount_config', metadata: { changedFields: ['tenure'] } },
+    { action: 'plan.promo.saved', targetType: 'promo_code', metadata: { code: 'TEST10', type: 'percent', isActive: true } },
+    { action: 'plan.promo.deleted', targetType: 'promo_code', metadata: { code: 'TEST10' } },
+    { action: 'company_document.reviewed', targetType: 'company_document', targetId: '44444444-4444-4444-8444-444444444444', metadata: { fromStatus: 'submitted', toStatus: 'approved' } },
   ];
 
   for (const event of events) {
