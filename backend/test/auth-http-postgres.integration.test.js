@@ -138,25 +138,20 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   const firstCookie = loginResponse.headers.get('set-cookie')?.split(';')[0];
   assert.match(firstCookie || '', /^refreshToken=/);
 
-  const refreshResponse = await fetch(`${baseUrl}/refresh`, {
-    method: 'POST',
-    headers: { cookie: firstCookie },
-  });
-  assert.equal(refreshResponse.status, 200);
+  const refreshAttempts = await Promise.all([
+    fetch(`${baseUrl}/refresh`, { method: 'POST', headers: { cookie: firstCookie } }),
+    fetch(`${baseUrl}/refresh`, { method: 'POST', headers: { cookie: firstCookie } }),
+  ]);
+  const refreshResponse = refreshAttempts.find((response) => response.status === 200);
+  const replayResponse = refreshAttempts.find((response) => response.status === 401);
+  assert.ok(refreshResponse, 'exactly one concurrent refresh attempt must succeed');
+  assert.ok(replayResponse, 'the concurrent replay must be rejected');
   const refreshBody = await refreshResponse.json();
   assert.equal(refreshBody.success, true);
   assert.equal(refreshBody.data.user.tenantId, tenantId);
   assert.ok(refreshBody.data.accessToken);
   const rotatedCookie = refreshResponse.headers.get('set-cookie')?.split(';')[0];
   assert.ok(rotatedCookie && rotatedCookie !== firstCookie, 'refresh token cookie must rotate');
-
-  const replayResponse = await fetch(`${baseUrl}/refresh`, {
-    method: 'POST',
-    headers: { cookie: firstCookie },
-  });
-  assert.equal(replayResponse.status, 401, 'a refresh token must not be reusable after rotation');
-
-  const originalAccessToken = refreshBody.data.accessToken;
   const otpSendResponse = await fetch(`${baseUrl}/send-otp`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
