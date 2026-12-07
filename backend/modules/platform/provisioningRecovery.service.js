@@ -69,7 +69,7 @@ async function retryTenantProvisioning({
               AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW()))
         )
         AND provisioning_attempts < 5
-      RETURNING id, name, admin_email, db_mode, db_url, schema_name, storage_tier,
+      RETURNING id, name, plan, admin_email, db_mode, db_url, schema_name, storage_tier,
                 storage_status, local_db_type, local_db_host, local_db_port,
                 local_db_name, local_db_user, local_db_pass
     `;
@@ -85,7 +85,9 @@ async function retryTenantProvisioning({
   try {
     const target = resolveTenantStorageTarget({
       ...tenantRows,
-      plan: tenantRows.plan || 'trial',
+      // The recovery lease is active, but storage resolution validates routing
+      // policy rather than lifecycle state; use a copy for that pure check.
+      storage_status: 'ready',
     }, {
       cloudDatabaseUrl,
       decryptValue: (value) => decrypt(value) || value,
