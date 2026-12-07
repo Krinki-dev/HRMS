@@ -13,8 +13,9 @@ export default function AdminAnalytics() {
     queryFn:  () => api.get('/platform/admin/stats').then(res => res.data),
     staleTime: 60_000,
   });
-  const stats = statsRes?.data || {};
-  const bp    = stats.byPlan  || {};
+  const stats = statsRes?.data ?? statsRes ?? {};
+  const bp = stats.byPlan || {};
+  const bpa = stats.byPlanActive || bp;
 
   // Fetch plans to calculate MRR dynamically
   const { data: plansRes, isLoading: plansLoading, error: plansError, refetch: refetchPlans } = useQuery({
@@ -97,13 +98,14 @@ export default function AdminAnalytics() {
   }, [stats.total, bp.free, bp.trial, bp.starter, bp.pro, bp.enterprise]);
 
   const total = stats.total || 0;
-  const paid  = (bp.starter || 0) + (bp.pro || 0) + (bp.enterprise || 0);
-  const convPct = total > 0 ? Math.round((paid / total) * 100) : 0;
+  const activeTotal = Number(stats.active || 0);
+  const paid = (bpa.starter || 0) + (bpa.pro || 0) + (bpa.enterprise || 0);
+  const convPct = activeTotal > 0 ? Math.round((paid / activeTotal) * 100) : 0;
 
   // Soft-coded MRR calculation based on backend catalog
   const MRR = catalog.reduce((sum, plan) => {
     const key = plan.slug || plan.id;
-    const count = Number(bp[key] || 0);
+    const count = Number(bpa[key] || 0);
     const monthlyPriceRupees = plan.base_price_paise != null
       ? Number(plan.base_price_paise) / 100
       : Number(plan.price || 0);
@@ -134,8 +136,8 @@ export default function AdminAnalytics() {
     <div>
       <div className="stats-grid-4">
         <div className="stat-card"><div className="stat-label">Total clients</div><div className="stat-value">{total}</div></div>
-        <div className="stat-card"><div className="stat-label">Paid conversion</div><div className="stat-value" style={{ color: convPct > 50 ? 'var(--admin-success)' : 'var(--admin-warning)' }}>{convPct}%</div><div className="stat-hint">{paid} of {total} clients</div></div>
-        <div className="stat-card"><div className="stat-label">Estimated MRR</div><div className="stat-value" style={{ color: 'var(--admin-success)' }}>{fmt(MRR)}</div></div>
+        <div className="stat-card"><div className="stat-label">Active paid share</div><div className="stat-value" style={{ color: convPct > 50 ? 'var(--admin-success)' : 'var(--admin-warning)' }}>{convPct}%</div><div className="stat-hint">{paid} of {activeTotal} active accounts</div></div>
+        <div className="stat-card"><div className="stat-label">Estimated MRR (active)</div><div className="stat-value" style={{ color: 'var(--admin-success)' }}>{fmt(MRR)}</div></div>
         <div className="stat-card"><div className="stat-label">New this week</div><div className="stat-value" style={{ color: 'var(--admin-accent)' }}>{stats.newThisWeek || 0}</div></div>
       </div>
 
