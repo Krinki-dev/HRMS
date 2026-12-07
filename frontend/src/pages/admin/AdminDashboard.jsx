@@ -2,7 +2,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '../../services/adminApi';
-import ProvisioningRecoveryPanel from './ProvisioningRecoveryPanel';
 import { THEME } from '../../utils/uiConstants';
 import '../admin/AdminLayout.css';
 
@@ -203,7 +202,6 @@ export default function AdminDashboard() {
           <span><strong>{stats.suspended} account{stats.suspended !== 1 ? 's' : ''}</strong> currently suspended. <Link to="/admin/clients?status=suspended" style={{ color: 'inherit', fontWeight: 700 }}>View →</Link></span>
         </div>
       )}
-      <ProvisioningRecoveryPanel />
     </div>
   );
 }
