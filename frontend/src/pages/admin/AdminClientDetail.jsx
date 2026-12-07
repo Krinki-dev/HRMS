@@ -7,7 +7,6 @@ import BillingConfigTab from '../platform/BillingConfigTab';
 import '../admin/AdminLayout.css';
 
 const PLAN_COLOR = { free: 'var(--admin-text-soft)', starter: 'var(--admin-accent)', pro: '#8b5cf6', enterprise: 'var(--admin-warning)' };
-const PLAN_OPTS  = ['free', 'starter', 'pro', 'enterprise'];
 
 const MODULE_LABELS = {
   employees:     'Employee management',
@@ -50,6 +49,14 @@ export default function AdminClientDetail() {
     enabled:  !!id,
   });
   const t = tenantRes?.data ?? tenantRes;
+
+  const { data: planCatalogRes } = useQuery({
+    queryKey: ['platform-plan-catalog'],
+    queryFn: adminApi.getPlanCatalog,
+    staleTime: 60_000,
+  });
+  const planCatalog = planCatalogRes?.data?.plans || planCatalogRes?.plans || [];
+  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), t?.plan].filter(Boolean))];
 
   const { data: modsRes } = useQuery({
     queryKey: ['admin-tenant-modules', id],
@@ -187,7 +194,7 @@ export default function AdminClientDetail() {
                   defaultValue={t.plan}
                   onChange={e => setPlanVal(e.target.value)}
                 >
-                  {PLAN_OPTS.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+                  {planOptions.map(p => <option key={p} value={p}>{planCatalog.find((item) => item.slug === p)?.name || p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
                 </select>
                 <button className="btn-sm" style={{ color: 'var(--admin-success)', borderColor: 'rgba(22,163,74,0.24)' }}
                   onClick={() => updateM.mutate({ plan: planVal || t.plan })}
