@@ -18,6 +18,7 @@ const { inspectTenantMigration } = require('./tenantMigrationInventory');
 const { getCentralKycRecordCount, getEmployeeCapacity } = require('./adminMetrics');
 const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
 const plansService = require('./plans.service');
+const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
@@ -321,12 +322,24 @@ router.put('/tenants/:id', async (req, res) => {
 
     params.push(req.params.id);
 
-    const rows = await c.$queryRawUnsafe(
-      `UPDATE tenants SET ${setParts.join(', ')}
-       WHERE id = $${idx}::uuid AND deleted_at IS NULL
-       RETURNING id, name, plan, is_active, updated_at`,
-      ...params
-    );
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$queryRawUnsafe(
+        `UPDATE tenants SET ${setParts.join(', ')}
+         WHERE id = ${idx}::uuid AND deleted_at IS NULL
+         RETURNING id, name, plan, is_active, updated_at`,
+        ...params
+      );
+      if (updated.length) {
+        const allowedFields = ['plan', 'planExpiresAt', 'maxEmployees', 'customDomain', 'logoUrl', 'primaryColor', 'backgroundColor', 'backgroundUrl', 'sitemapUrl', 'adminName', 'adminEmail', 'adminPhone'];
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.updated',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          metadata: { changedFields: allowedFields.filter((field) => req.body?.[field] !== undefined) },
+        });
+      }
+      return updated;
+    });
 
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     return sendSuccess(res, rows[0], 'Tenant updated');
@@ -342,17 +355,32 @@ router.put('/tenants/:id', async (req, res) => {
  */
 router.post('/tenants/:id/suspend', async (req, res) => {
   try {
-    const c = getCentral();
-    const { reason = '' } = req.body;
-    const rows = await c.$queryRaw`
-      UPDATE tenants
-      SET is_active = false,
-          suspended_at = NOW(),
-          suspension_reason = ${reason},
-          updated_at = NOW()
-      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
-      RETURNING id, name, is_active, suspended_at
-    `;
+    const rawReason = req.body?.reason;
+    if (rawReason !== undefined && typeof rawReason !== 'string') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Suspension reason must be text.', 400);
+    }
+    const reason = String(rawReason || '').trim().slice(0, 500);
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$queryRaw`
+        UPDATE tenants
+        SET is_active = false,
+            suspended_at = NOW(),
+            suspension_reason = ${reason || null},
+            updated_at = NOW()
+        WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+        RETURNING id, name, is_active, suspended_at
+      `;
+      if (updated.length) {
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.suspended',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          reason,
+          metadata: { changedFields: ['is_active', 'suspended_at', 'suspension_reason'] },
+        });
+      }
+      return updated;
+    });
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     return sendSuccess(res, rows[0], 'Tenant suspended');
   } catch (err) {
@@ -367,16 +395,26 @@ router.post('/tenants/:id/suspend', async (req, res) => {
  */
 router.post('/tenants/:id/activate', async (req, res) => {
   try {
-    const c = getCentral();
-    const rows = await c.$queryRaw`
-      UPDATE tenants
-      SET is_active = true,
-          suspended_at = NULL,
-          suspension_reason = NULL,
-          updated_at = NOW()
-      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
-      RETURNING id, name, is_active
-    `;
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$queryRaw`
+        UPDATE tenants
+        SET is_active = true,
+            suspended_at = NULL,
+            suspension_reason = NULL,
+            updated_at = NOW()
+        WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+        RETURNING id, name, is_active
+      `;
+      if (updated.length) {
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.activated',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          metadata: { changedFields: ['is_active', 'suspended_at', 'suspension_reason'] },
+        });
+      }
+      return updated;
+    });
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     return sendSuccess(res, rows[0], 'Tenant activated');
   } catch (err) {
