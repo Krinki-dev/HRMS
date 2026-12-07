@@ -1002,6 +1002,7 @@ router.put('/settings', async (req, res) => {
     }
 
     changedFields = Object.keys(values);
+    if (!changedFields.length) return sendSuccess(res, null, 'No settings changes to save');
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
       await tx.$executeRaw`
         INSERT INTO platform_settings (id, values, updated_at)
