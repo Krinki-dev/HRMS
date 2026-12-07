@@ -63,6 +63,8 @@ jobs:
         run: npx prisma db push --schema=prisma/central.prisma --skip-generate --accept-data-loss
       - name: Push tenant test schema
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
+      - name: Apply tenant refresh-token replay guard
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261207_refresh_token_replay_guard.sql
       - name: Apply fresh Central SQL bootstrap
         env:
           CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public
