@@ -7,6 +7,14 @@ const ACTIONS = new Set([
   'tenant.soft_deleted',
   'tenant.modules.updated',
   'platform.settings.updated',
+  'plan.created',
+  'plan.updated',
+  'plan.deactivated',
+  'plan.pricing.updated',
+  'plan.discounts.updated',
+  'plan.promo.saved',
+  'plan.promo.deleted',
+  'company_document.reviewed',
 ]);
 
 async function recordPlatformAdminAudit(tx, req, event) {
