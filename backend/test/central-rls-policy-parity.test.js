@@ -103,3 +103,9 @@ test('KYC tenant RLS policy and tenant-scoped uniqueness match in both install p
   assert.ok(kycTenantMigration.includes('CREATE UNIQUE INDEX IF NOT EXISTS central_kyc_records_tenant_id_aadhaar_hash_key'));
   assert.ok(!bootstrap.includes('aadhaar_hash    TEXT NOT NULL UNIQUE'), 'fresh install must not enforce global Aadhaar uniqueness');
 });
+
+test('tenant migration-job trigger uses a valid PostgreSQL dollar-quoted function body', () => {
+  const migrationJobs = fs.readFileSync(path.join(root, 'db-migrations/20261125_tenant_migration_jobs.sql'), 'utf8');
+  assert.match(migrationJobs, /LANGUAGE plpgsql\\s+AS \\$\\$[\\s\\S]*?END;\\s+\\$\\$;/);
+  assert.doesNotMatch(migrationJobs, /LANGUAGE plpgsql\\s+AS \\$\\s/);
+});
