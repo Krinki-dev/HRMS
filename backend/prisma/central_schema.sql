@@ -424,6 +424,14 @@ CREATE TABLE IF NOT EXISTS invoices (
 CREATE INDEX IF NOT EXISTS idx_invoices_tenant ON invoices (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices (status);
 
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+
 DROP TRIGGER IF EXISTS trg_invoices_updated_at ON invoices;
 CREATE TRIGGER trg_invoices_updated_at
   BEFORE UPDATE ON invoices
@@ -432,14 +440,6 @@ CREATE TRIGGER trg_invoices_updated_at
 -- ================================================================
 -- AUTO-UPDATE updated_at on tenants and central_user_index
 -- ================================================================
-CREATE OR REPLACE FUNCTION update_updated_at_column()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
 DROP TRIGGER IF EXISTS trg_tenants_updated_at ON tenants;
 CREATE TRIGGER trg_tenants_updated_at
   BEFORE UPDATE ON tenants
