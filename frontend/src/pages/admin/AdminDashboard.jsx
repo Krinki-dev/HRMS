@@ -41,7 +41,7 @@ export default function AdminDashboard() {
     staleTime: 60_000,
   });
 
-  const stats = data?.data || {};
+  const stats = data?.data ?? data ?? {};
 
   useEffect(() => {
     if (!stats.byPlan || !chartRef.current) return;
@@ -61,7 +61,7 @@ export default function AdminDashboard() {
           labels: ['Free', 'Trial', 'Starter', 'Pro', 'Enterprise'],
           datasets: [{
             data: [bp.free, bp.trial, bp.starter, bp.pro, bp.enterprise],
-            backgroundColor: [PLAN_COLOR.free, PLAN_COLOR.starter, PLAN_COLOR.pro, PLAN_COLOR.enterprise],
+            backgroundColor: [PLAN_COLOR.free, PLAN_COLOR.trial, PLAN_COLOR.starter, PLAN_COLOR.pro, PLAN_COLOR.enterprise],
             borderWidth: 0,
             hoverOffset: 4,
           }],
