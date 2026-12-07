@@ -259,13 +259,11 @@ router.post('/provisioning-queue/:id/retry', async (req, res) => {
       tenantId: req.params.id,
       code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED',
     });
-    return sendError(
-      res,
-      ERROR_CODES.SERVER,
-      'Tenant could not be safely recovered. It remains inactive and requires the indicated support workflow.',
-      503,
-      { code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED' }
-    );
+    return res.status(503).json({
+      success: false,
+      code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED',
+      message: 'Tenant could not be safely recovered. It remains inactive and requires the indicated support workflow.',
+    });
   }
 });
 
