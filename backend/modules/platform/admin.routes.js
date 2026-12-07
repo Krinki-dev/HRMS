@@ -105,7 +105,7 @@ router.get('/stats', async (req, res) => {
         LIMIT 10
       `,
       c.$queryRaw`SELECT SUM(max_employees) as total FROM tenants WHERE deleted_at IS NULL`,
-      c.$queryRaw`SELECT COUNT(*) as total FROM kyc_cache`.catch(() => [{ total: 0 }])
+      c.$queryRaw`SELECT COUNT(*) as total FROM central_kyc_records`
     ]);
 
     const stats = allTenants[0] || {};
