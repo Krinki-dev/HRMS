@@ -5,7 +5,7 @@
 **Working branch:** architecture/postgres-tenant-isolation  
 **Protected branch:** main — do not modify, push to, or merge into it  
 **Plan status:** Ready for controlled source-code implementation  
-**Implementation status:** Not started by this plan; Phase 140 is a prior implementation increment awaiting exact-head verification  
+**Implementation status:** Wave 0 / HRMS-CORR-001 completed and verified at code SHA `104fed94052ac9384acdcd636dc1c093c999b020`; proceed to HRMS-CORR-002. 
 **Authority:** Current branch source → 35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md → 07_FROZEN_DECISIONS.md → 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md → current canonical GAP register and duplicate crosswalk.
 
 ---
@@ -18,7 +18,7 @@ The audit inventory contains **154 historical GAP IDs**, reconciled into **143 c
 
 **One remediation per canonical root cause.** Preserve duplicate IDs as historical aliases; do not create parallel fixes. In particular, GAP-0154 is a historical alias/subset of GAP-0089, not a separate task. Other crosswalks in the master register remain authoritative.
 
-Phase 140 already implemented the GAP-0120 Central KYC RLS/uniqueness parity correction and its test/CI wiring. It is **Implemented — Awaiting Verification**, not closed. First re-check both required PostgreSQL CI paths against the exact current branch head; fix any failure before claiming completion.
+Phase 140 GAP-0120 is now **Verified Closed** for source + disposable PostgreSQL acceptance. At exact code SHA `104fed94052ac9384acdcd636dc1c093c999b020`, Backend Tests run 2096 passed (300/300, 0 failed/skipped) and Tenant Migration PostgreSQL Integration run 1444 passed. Both upgrade-path and fresh-bootstrap KYC RLS behavior tests passed. No production DB/catalog was accessed; production-role verification remains a separate release gate.
 
 ## 2. Non-negotiable architecture and safety rules
 
@@ -65,9 +65,9 @@ No task may be marked complete if its acceptance criteria are unmet or its exact
 - Verify the upgrade path applies the 2026-11-25 KYC migration before the 2026-11-28 completion migration.
 - Verify fresh bootstrap policy parity and (tenant_id, aadhaar_hash) uniqueness parity.
 - Require successful exact-head Backend Tests and Tenant Migration PostgreSQL Integration, including the disposable PostgreSQL behavior tests for non-owner role, tenant A/B isolation, own-row insert/update, foreign-row denial, NULL-tenant legacy isolation, platform-admin access and same-hash coexistence.
-- If CI fails, correct Phase 140 before moving on. Do not claim GAP-0120 closed until all required behavior tests pass.
+- Completed: corrected the fresh-bootstrap SQL function delimiters and function-before-trigger order, repaired the KYC RLS integration-test syntax, and reran both exact-head PostgreSQL workflows successfully. GAP-0120 closed only for the disposable PostgreSQL source acceptance scope.
 
-**Deliverable:** exact-head baseline note and Phase 140 verification disposition.
+**Deliverable:** exact-head CI and KYC behavior evidence recorded; GAP-0120 Verified Closed for source/disposable-PostgreSQL scope.
 
 ### Wave 1 — P0 tenant, identity, PostgreSQL and recovery foundation
 
@@ -174,7 +174,7 @@ Canonical groups include GAP-0028, GAP-0035, GAP-0037, GAP-0039 (also historical
 
 | Task ID | Priority | Canonical scope | First deliverable / acceptance focus |
 |---|---|---|---|
-| HRMS-CORR-001 | P0 | Phase 140 / GAP-0120 | Exact-head PostgreSQL CI verification; fix any failing fresh-bootstrap/upgrade/RLS parity test |
+| HRMS-CORR-001 | P0 | Phase 140 / GAP-0120 | **Completed** — exact-head Backend Tests 300/300 and Tenant Migration PostgreSQL Integration passed; fresh-bootstrap + upgrade KYC behavior tests passed |
 | HRMS-CORR-002 | P0 | GAP-0001–0006 | Current-source P0 disposition matrix; identity/storage/migration/provisioning/backup dependencies and gates |
 | HRMS-CORR-003 | P1 | GAP-0088/0089/0090/0091/0113 | KYC automation task and worker authorization/datasource contract, including GAP-0154 alias |
 | HRMS-CORR-004 | P1 | GAP-0095/0100/0111/0124–0127 | Platform identity, company switch, token/OTP/reset atomicity |
@@ -217,4 +217,4 @@ The correction program is complete only when:
 
 ## 8. Immediate next action
 
-Start with **HRMS-CORR-001**: fetch the exact current branch head, inspect the Phase 140 diff and CI status, run/observe the required exact-head PostgreSQL workflows, and fix any failure. Then proceed to the first P0 source correction selected by the refreshed P0 disposition matrix. Do not skip directly to lower-priority module polish.
+**HRMS-CORR-001 is complete.** Next start **HRMS-CORR-002**: refresh the current-source P0 disposition for GAP-0001–0006, beginning with the canonical PostgreSQL migration baseline and its tenant identity/storage/provisioning dependencies. Do not skip directly to lower-priority module polish. Do not skip directly to lower-priority module polish.
