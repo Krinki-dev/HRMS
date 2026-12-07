@@ -81,7 +81,7 @@ test('platform audit accepts the complete Platform Admin mutation catalog', asyn
 
   for (const event of events) {
     await recordPlatformAdminAudit(tx, actor, event);
-    assert.match(tx.sql, /INSERT INTO public\\.platform_admin_audit_logs/i);
+    assert.match(tx.sql, /INSERT INTO public\.platform_admin_audit_logs/i);
     assert.equal(tx.values[2], event.action);
   }
 });
