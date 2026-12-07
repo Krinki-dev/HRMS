@@ -19,3 +19,10 @@ test('required Central schema migration failure makes the deployment command fai
   assert.match(failureHandler, /aborting startup/i);
   assert.doesNotMatch(failureHandler, /continuing to start server/i);
 });
+
+test('canonical schema migration executes on one Prisma transaction connection', () => {
+  assert.match(script, /centralPrisma\.\$transaction\(async \(tx\) =>/);
+  assert.match(script, /tx\.\$executeRawUnsafe\(statement\)/);
+  assert.doesNotMatch(script, /centralPrisma\.\$executeRawUnsafe\(statement\)/);
+  assert.match(script, /return !\/\^\(BEGIN\|COMMIT\)/);
+});
