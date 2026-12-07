@@ -45,6 +45,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Corrected the admin KYC metric to count from the canonical Central `central_kyc_records` table instead of a non-existent `kyc_cache` table; database errors are no longer silently converted to a false zero. The response now maps the helper's numeric result correctly.
 - Masked stored GST API keys in the Platform Settings response and removed the fallback that could pass encrypted SMTP ciphertext to Nodemailer as if it were a plaintext password.
 - Renamed the dashboard tenant-status metric from “Active now / subscriptions” to “Active companies / not suspended” to match what the Central query actually counts.
+- Extracted tenant-list query construction, clamped page sizes to 1–100, bounded search input, and made cursor pagination stable with `(created_at, id)` ordering so equal timestamps do not skip tenants.
 - Removed the explicit `rejectUnauthorized: false` SMTP setting; the transport now retains Nodemailer’s default TLS certificate verification, with focused tests.
 
 ### Relevant pre-existing risks to carry into remediation
@@ -70,7 +71,7 @@ A workstream is not complete merely because a page renders or a route returns HT
 9. **Operations:** recovery, backup/restore, rate limits, secret management, SMTP/SMS/payment/storage dependencies and health/readiness are documented.
 10. **Owner sign-off:** production credentials, production DB role, external-provider accounts, DNS and go-live approval remain owner-controlled. Never request secrets in chat.
 
-## 5. Active execution order inside Platform Admin
+## 5. Verification checkpoint\n\n- Backend Tests passed on commit `99957cbbf1711e41ae1cd0457819d1880dfcbd71` after the Central KYC metric, SMTP TLS, GST-key masking and ciphertext-fallback corrections. The subsequent stable tenant-pagination patch has its own Backend Tests and PostgreSQL integration runs in progress; do not treat those as passed yet.\n- Frontend Build passed on commit `00adbc4278a995a3c537c589733feca0c6dee400` after the strict frontend platform-admin gate and active-company metric label correction.\n- Tenant Migration PostgreSQL Integration passed on commit `99957cbbf1711e41ae1cd0457819d1880dfcbd71`; latest tenant-query changes do not modify schema, but exact-head integration verification is running.\n\n## 6. Active execution order inside Platform Admin
 
 - **P0-A — Authorization foundation:** shared Central guard, route coverage and tenant-targeted billing boundaries. Current code patch is committed; CI is running/pending.
 - **P0-B — Frontend route/API completeness:** repair missing navigation destinations; map each admin page to mounted routes and confirm response envelopes.
@@ -80,14 +81,14 @@ A workstream is not complete merely because a page renders or a route returns HT
 - **P0-F — Platform settings and security:** fix SMTP TLS verification, secret handling/redaction, settings validation, audit and dependency tests.
 - **P0-G — Full admin acceptance:** browser journeys plus disposable PostgreSQL, authorization matrix, regression suite, runbooks and exact-head CI.
 
-## 6. Explicitly paused — Talent / Employee
+## 7. Explicitly paused — Talent / Employee
 
 - Existing Employee CSV parser and reference-validation changes are preserved.
 - Do not add new Employee Import functionality until Platform Admin passes the acceptance gates.
 - When Talent starts, resume the planned CSV round-trip, duplicate handling, company scoping, transactional behavior, audit and 1,000-row resource-bound tests.
 - Attendance and later modules remain sequenced after Talent.
 
-## 7. Safety
+## 8. Safety
 
 - Work only on `architecture/postgres-tenant-isolation`; keep `main` untouched.
 - Use disposable PostgreSQL fixtures only. No production database, customer data, real payment, external credential or deployment operations.
