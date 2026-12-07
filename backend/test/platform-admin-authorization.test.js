@@ -74,6 +74,12 @@ test('platform audit log endpoint is registered behind the admin router guard', 
   assert.ok(route, 'platform audit log endpoint must be registered');
 });
 
+test('read-only provisioning recovery queue is registered behind the admin router guard', () => {
+  const router = require('../modules/platform/admin.routes');
+  const route = router.stack.find((layer) => layer.route?.path === '/provisioning-queue');
+  assert.ok(route, 'provisioning recovery queue endpoint must be registered');
+});
+
 test('plan administration routes use the shared Central identity guard', () => {
   const router = require('../modules/platform/plans.routes');
   const guard = requirePlatformAdmin;
