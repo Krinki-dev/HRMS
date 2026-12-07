@@ -104,7 +104,7 @@ const registerTenant = async (req, res) => {
     if (selectedDbMode === 'local' && localDb?.type && !['postgres', 'postgresql'].includes(String(localDb.type).toLowerCase())) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Only PostgreSQL is supported for new registrations.', 400, { field: 'localDb.type' });
     }
-    if (selectedDbMode === 'external_cloud' && !/^postgres(?:ql)?:\\/\\//i.test(String(externalDbUrl || '').trim())) {
+    if (selectedDbMode === 'external_cloud' && !/^postgres(?:ql)?:\/\//i.test(String(externalDbUrl || '').trim())) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Your cloud database URL must use PostgreSQL (postgres:// or postgresql://).', 400, { field: 'externalDbUrl' });
     }
     if (cleanGstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(cleanGstin)) {
