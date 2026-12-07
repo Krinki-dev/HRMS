@@ -44,3 +44,5 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Run PostgreSQL migration inventory integration test
         run: node --test test/tenant-migration-inventory.integration.test.js
+      - name: Run Platform Admin audit RLS integration test
+        run: node --test test/platform-admin-audit.integration.test.js
