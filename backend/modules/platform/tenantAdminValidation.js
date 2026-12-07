@@ -1,16 +1,17 @@
 'use strict';
 
-const PLAN_SLUG = /^[a-z][a-z0-9_-]{0,39}$/;
+const PLAN_SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validateTenantAdminUpdate(input = {}) {
+function validateTenantAdminUpdate(input = {}, { planSlugs } = {}) {
   const errors = [];
   const body = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
 
   if (body.plan !== undefined) {
     const plan = String(body.plan).trim().toLowerCase();
     if (!PLAN_SLUG.test(plan)) errors.push('Plan must be a valid plan slug.');
+    else if (Array.isArray(planSlugs) && !planSlugs.includes(plan)) errors.push('Selected plan does not exist in the platform plan catalogue.');
   }
 
   if (body.maxEmployees !== undefined) {
