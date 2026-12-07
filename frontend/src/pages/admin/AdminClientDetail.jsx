@@ -44,7 +44,7 @@ export default function AdminClientDetail() {
   const [tab, setTab] = useState('overview');
   const [migrationPreviewRequested, setMigrationPreviewRequested] = useState(false);
 
-  const { data: tenantRes, isLoading } = useQuery({
+  const { data: tenantRes, isLoading, error: tenantError, refetch: refetchTenant } = useQuery({
     queryKey: ['admin-tenant', id],
     queryFn:  () => adminApi.getTenant(id),
     enabled:  !!id,
@@ -148,7 +148,13 @@ export default function AdminClientDetail() {
   ];
 
   if (isLoading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--admin-text-soft)', fontSize: 12 }}>Loading…</div>;
-  if (!t) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--admin-danger)', fontSize: 12 }}>Client not found. <Link to="/admin/clients">← Back</Link></div>;
+  if (!t) return (
+    <div style={{ padding: 40, textAlign: 'center', color: 'var(--admin-danger)', fontSize: 12 }}>
+      {tenantError ? (tenantError.response?.data?.message || 'Unable to load this company.') : 'Client not found.'}
+      {tenantError && <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => refetchTenant()}>Retry</button>}
+      {' '}<Link to="/admin/clients">← Back</Link>
+    </div>
+  );
 
   return (
     <div>
