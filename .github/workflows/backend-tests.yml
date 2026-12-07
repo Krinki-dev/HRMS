@@ -69,6 +69,8 @@ jobs:
         run: node test/ci/apply-central-bootstrap.js
       - name: Apply Central KYC tenant-policy migration (upgrade-path fixture)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_central_kyc_tenant_isolation.sql
+      - name: Apply Central tenant-migration-jobs DDL (upgrade-path fixture)
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_tenant_migration_jobs.sql
       - name: Apply Central RLS policies
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261128_central_rls_policy_completion.sql
       - name: Seed Central auth and RLS fixtures
