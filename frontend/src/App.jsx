@@ -28,6 +28,7 @@ import LandingPage         from './pages/landing/LandingPage';
 import SmartLoginPage      from './pages/auth/SmartLoginPage';
 import CompanyRegisterPage from './pages/auth/CompanyRegisterPage';
 import ForgotPasswordPage  from './pages/auth/ForgotPasswordPage';
+import ResetPasswordPage  from './pages/auth/ResetPasswordPage';
 import ChangePasswordPage  from './pages/auth/ChangePasswordPage';
 
 import OnboardingWizard from './pages/onboarding/OnboardingWizard';
@@ -221,7 +222,7 @@ export default function App() {
         <Route path="/gst"          element={<GstPublicPage />} />
         <Route path="/login"           element={<SmartLoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password"  element={<ForgotPasswordPage />} />
+        <Route path="/reset-password"  element={<ResetPasswordPage />} />
         <Route path="/change-password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
         {!IS_PLATFORM_ROOT && <Route path="/register" element={<Navigate to="/login" replace />} />}
 
