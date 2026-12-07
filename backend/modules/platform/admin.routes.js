@@ -115,7 +115,7 @@ router.get('/stats', async (req, res) => {
       totalTenants:  Number(stats.total || 0),
       activeSubs:    Number(stats.active || 0),
       totalEmployees: Number(totalEmployees[0]?.total || 0),
-      kycRecords:    Number(kycCount[0]?.total || 0),
+      kycRecords:    Number(kycCount || 0),
       
       total:         Number(stats.total || 0), // backward compat
       active:        Number(stats.active || 0), // backward compat
