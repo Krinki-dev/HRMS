@@ -213,8 +213,8 @@ router.get('/provisioning-queue', async (req, res) => {
       items,
       hasMore,
       cursor: hasMore && items.length ? items[items.length - 1].id : null,
-      recoveryActionsEnabled: false,
-      recoveryNotice: 'Automatic retry is disabled until idempotent tenant seeding and bootstrap-credential recovery are verified.',
+      recoveryActionsEnabled: true,
+      recoveryNotice: 'Manual recovery only activates a tenant when its existing company, administrator and Central identity records match. Missing bootstrap credentials are never recreated by this action.',
     });
   } catch (err) {
     if (/Invalid provisioning queue/.test(err.message)) {
