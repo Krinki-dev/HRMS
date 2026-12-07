@@ -44,7 +44,8 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Added a disposable PostgreSQL integration test for the audit migration: non-admin RLS denial, platform-admin read/write, and append-only UPDATE/DELETE rejection. The Tenant Migration PostgreSQL Integration workflow completed successfully with this test step.
 - Updated the Admin Audit Logs UI filters to include the newly audited event types and all target categories; the default view now shows all targets.
 - Added a read-only Platform Admin Provisioning Recovery Queue in the active app router and sidebar. It lists failed or expired provisioning attempts with bounded cursor pagination, attempt count and error code; the API explicitly returns `recoveryActionsEnabled: false` until safe retry semantics are implemented.
-- Added unit coverage for provisioning queue status filters, UUID cursor validation, bounded page size and route registration. Automatic retry is deliberately not exposed: a seed may have committed while the activation lease was lost, so retry must first detect/reuse the existing tenant company, role and admin records and provide safe bootstrap-credential recovery.
+- Added unit coverage for provisioning queue status filters, UUID cursor validation, bounded page size and route registration.
+- Added recursive secret masking for Platform Admin settings returned to the browser, including unrecognized sections and nested integration settings; presence flags remain booleans and deeply nested payloads are redacted. Focused backend tests cover this behavior. Automatic retry is deliberately not exposed: a seed may have committed while the activation lease was lost, so retry must first detect/reuse the existing tenant company, role and admin records and provide safe bootstrap-credential recovery.
 - Added backend tests for true Central platform admin, tenant `super_admin`, tenant `Admin`, missing identity, and protected route wiring.
 - Removed the frontend-only tenant-role fallback from `RequirePlatformAdmin` in `frontend/src/App.jsx`; the platform UI now requires `user.is_platform_admin === true`. Backend authorization remains authoritative.
 - Confirmed the active route table in `frontend/src/App.jsx` already registers Pricing Manager and Company Document Review. The separate `frontend/src/router/adminRoutes.jsx` is not imported by the active app router; a temporary edit there was reverted rather than maintaining a misleading duplicate route registry.
@@ -107,11 +108,11 @@ A workstream is not complete merely because a page renders or a route returns HT
 
 ## 5. Verification checkpoint
 
-- **Backend Tests:** PASS — workflow run 2307, commit `8e2ee84f43b1b01587d40e3ae99e584a245f24fb`. Includes plan-service transaction tests, audit event catalog tests, audit migration idempotency and the backend test suite.
-- **Tenant Migration PostgreSQL Integration:** PASS — workflow run 1655, same commit. Includes the disposable PostgreSQL audit RLS / append-only integration test.
-- **Frontend Build:** PASS — workflow run 82, commit `70663b12e740f2ef5cb4aeec159c4d8a21bf2a05`. Includes frontend unit tests and the production Vite build, including the expanded Audit Logs filters.
-- Backend and frontend checks ran on different commits because they were triggered by changes in their respective layers. The later commit after these checks only updated this plan document; no production deployment or live database operation was performed.
-- **Still not verified:** complete browser journeys across every admin page; a full UI-to-API-to-Central-PostgreSQL round-trip for every control; payment gateway/webhook and external SMTP/SMS integrations; tenant provisioning recovery; domain DNS/SSL lifecycle; production DB role configuration; staging backup/restore drill; owner go-live sign-off.
+- **Backend Tests:** PASS — workflow run 2333, commit `e28854e15ad2aaf8bd26a8a7723b15099c64b5e4`. Includes provisioning queue query/route tests, recursive settings-secret masking tests, Central audit migration idempotency and the full backend suite.
+- **Tenant Migration PostgreSQL Integration:** PASS — workflow run 1681, same commit. Includes the disposable PostgreSQL audit RLS / append-only integration test.
+- **Frontend Build:** PASS — workflow run 89, commit `d28612fcfe2994fbe895a95526d327ae918951dc`. Includes frontend unit tests and the production Vite build, including the provisioning queue and expanded Audit Logs context.
+- Backend and frontend checks ran on different commits because they were triggered by changes in their respective layers. The later branch commit only updates this plan document; no production deployment or live database operation was performed.
+- **Still not verified:** complete browser journeys across every admin page; full UI-to-API-to-Central-PostgreSQL round-trip for every control; payment gateway/webhook and external SMTP/SMS integrations; tenant provisioning retry/recovery; domain DNS/SSL lifecycle; production DB role configuration; staging backup/restore drill; owner go-live sign-off.
 
 
 
