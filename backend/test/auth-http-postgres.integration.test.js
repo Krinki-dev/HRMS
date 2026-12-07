@@ -21,6 +21,7 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   const express = require('express');
   const cookieParser = require('cookie-parser');
   const emailService = require('../shared/utils/emailService');
+  const eventNotifier = require('../modules/notifications/event-notifier.service');
   const authRoutes = require('../modules/auth/auth.routes');
 
   const centralConnection = new URL(CENTRAL_URL);
@@ -39,6 +40,8 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   let capturedOtp = null;
   let otpMailCompanyId = null;
   const originalSendOtp = emailService.sendOTP;
+  const originalNotifyLogin = eventNotifier.notifyLogin;
+  eventNotifier.notifyLogin = async () => {};
   emailService.sendOTP = async (_db, company, payload) => {
     otpMailCompanyId = company;
     capturedOtp = payload.otp;
@@ -58,6 +61,7 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
 
   t.after(async () => {
     emailService.sendOTP = originalSendOtp;
+    eventNotifier.notifyLogin = originalNotifyLogin;
     await new Promise((resolve) => server.close(resolve));
     try {
       await central.query('DELETE FROM public.central_user_index WHERE company_id = $1::uuid', [tenantId]);
