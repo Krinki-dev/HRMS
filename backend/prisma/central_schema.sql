@@ -382,11 +382,11 @@ CREATE INDEX IF NOT EXISTS idx_platform_admin_audit_target_created
 CREATE OR REPLACE FUNCTION public.reject_platform_admin_audit_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $platform_admin_audit_trigger$
 BEGIN
   RAISE EXCEPTION 'platform_admin_audit_logs is append-only';
 END;
-$;
+$platform_admin_audit_trigger$;
 
 DROP TRIGGER IF EXISTS platform_admin_audit_logs_append_only ON public.platform_admin_audit_logs;
 CREATE TRIGGER platform_admin_audit_logs_append_only
