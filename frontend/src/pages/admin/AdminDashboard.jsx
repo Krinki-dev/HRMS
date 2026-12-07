@@ -7,6 +7,7 @@ import '../admin/AdminLayout.css';
 
 const PLAN_COLOR = {
   free: 'var(--admin-text-soft)',
+  trial: 'var(--admin-success)',
   starter: 'var(--admin-accent)',
   pro: '#8b5cf6',
   enterprise: 'var(--admin-warning)',
@@ -57,9 +58,9 @@ export default function AdminDashboard() {
       chartInstance.current = new Chart(chartRef.current, {
         type: 'doughnut',
         data: {
-          labels: ['Free', 'Starter', 'Pro', 'Enterprise'],
+          labels: ['Free', 'Trial', 'Starter', 'Pro', 'Enterprise'],
           datasets: [{
-            data: [bp.free, bp.starter, bp.pro, bp.enterprise],
+            data: [bp.free, bp.trial, bp.starter, bp.pro, bp.enterprise],
             backgroundColor: [PLAN_COLOR.free, PLAN_COLOR.starter, PLAN_COLOR.pro, PLAN_COLOR.enterprise],
             borderWidth: 0,
             hoverOffset: 4,
