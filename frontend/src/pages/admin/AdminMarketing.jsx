@@ -94,12 +94,21 @@ export default function AdminMarketing() {
 
   function handleSave() {
     saveM.mutate({
-      ...(marketingRes || {}),
       heroHeading: hero.heading,
       heroSubhead: hero.subhead,
       ctaText: hero.ctaText,
       ctaUrl: hero.ctaUrl,
       ctaSub: hero.ctaSub,
+      features,
+      testimonials,
+      bottomCtaHeading: cta.heading,
+      bottomCtaSubhead: cta.subhead,
+      bottomCtaPrimaryText: cta.primaryText,
+      bottomCtaPrimaryUrl: cta.primaryUrl,
+      bottomCtaSecondaryText: cta.secondaryText,
+      bottomCtaSecondaryUrl: cta.secondaryUrl,
+      bottomCtaContactText: cta.contactText,
+      bottomCtaContactUrl: cta.contactUrl,
     });
   }
 
