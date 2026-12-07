@@ -24,15 +24,6 @@ export default function AdminClients() {
   const [suspendModal, setSuspendModal] = useState(null);
   const [suspendReason, setSuspendReason] = useState('');
   const [deleteModal, setDeleteModal] = useState(null);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteConfirmExternal, setDeleteConfirmExternal] = useState(false);
-  const [backupProvider, setBackupProvider] = useState('');
-  const [backupClientId, setBackupClientId] = useState('');
-  const [backupClientSecret, setBackupClientSecret] = useState('');
-  const [backupRefreshToken, setBackupRefreshToken] = useState('');
-  const [backupFolderId, setBackupFolderId] = useState('root');
-  const [backupTenantId, setBackupTenantId] = useState('common');
-  const [backupFolderPath, setBackupFolderPath] = useState('/HRMS_Backups');
 
   const reset = useCallback(() => { setCursor(null); setHistory([null]); }, []);
 
@@ -47,16 +38,6 @@ export default function AdminClients() {
   const tenants = tenantPayload?.tenants || [];
   const hasMore = tenantPayload?.hasMore || false;
   const nextCursor = tenantPayload?.cursor || null;
-
-  const { data: deleteReadinessRes } = useQuery({
-    queryKey: ['admin-delete-readiness', deleteModal?.id],
-    queryFn: () => adminApi.getDeleteReadiness(deleteModal.id),
-    enabled: !!deleteModal?.id,
-    staleTime: 15_000,
-  });
-
-  const deleteReadiness = deleteReadinessRes?.data;
-  const backupNeedsSetup = !!deleteReadiness?.backup?.needsSetup;
 
   const suspendM = useMutation({
     mutationFn: ({ id, reason }) => adminApi.suspendTenant(id, reason),
@@ -78,18 +59,6 @@ export default function AdminClients() {
       qc.invalidateQueries({ queryKey: ['admin-stats'] });
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed to activate'),
-  });
-
-  const deleteM = useMutation({
-    mutationFn: ({ id, password, reason, confirmExternalDelete, backupConfig }) =>
-      adminApi.deleteTenantPermanent(id, { password, reason, confirmExternalDelete, backupConfig }),
-    onSuccess: () => {
-      toast.success('Company permanently deleted');
-      setDeleteModal(null);
-      qc.invalidateQueries({ queryKey: ['admin-tenants'] });
-      qc.invalidateQueries({ queryKey: ['admin-stats'] });
-    },
-    onError: (e) => toast.error(e.response?.data?.message || 'Deletion failed'),
   });
 
   function handleSearch(e) {
