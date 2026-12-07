@@ -259,7 +259,7 @@ const authService = {
       },
     });
 
-    await emailSvc.sendOTP(db, tenantId, {
+    await emailSvc.sendOTP(db, companyId, {
       email,
       otp,
       purpose,
