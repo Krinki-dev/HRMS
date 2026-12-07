@@ -154,6 +154,7 @@ router.get('/stats', async (req, res) => {
  */
 router.get('/tenants', async (req, res) => {
   try {
+    const c = getCentral();
     const query = buildTenantListQuery(req.query);
     const rows = await c.$queryRawUnsafe(query.sql, ...query.params);
     const take = query.take;
