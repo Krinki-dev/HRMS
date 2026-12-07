@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
+const { resolveEmployeeImportReferences } = require('./employeeImportValidation');
 
 async function writeAuditLog(db, { companyId, userId, module = 'employees', action, recordId, recordType = 'employee', oldValues, newValues, ip }) {
   try {
@@ -658,9 +659,11 @@ const employeeService = {
 
     for (const row of rows) {
       try {
-        const departmentId  = row.departmentName  ? deptMap[row.departmentName.toLowerCase().trim()]   || null : null;
-        const designationId = row.designationName ? desigMap[row.designationName.toLowerCase().trim()]  || null : null;
-        const branchId      = row.branchName      ? branchMap[row.branchName.toLowerCase().trim()]     || null : null;
+        const { departmentId, designationId, branchId } = resolveEmployeeImportReferences(row, {
+          departments: deptMap,
+          designations: desigMap,
+          branches: branchMap,
+        });
 
         await employeeService.create(db, companyId, {
           employeeCode:           row.employeeCode        || null,
