@@ -75,12 +75,12 @@ A workstream is not complete merely because a page renders or a route returns HT
 
 ## 5. Verification checkpoint\n\n- Backend Tests passed on commit `99957cbbf1711e41ae1cd0457819d1880dfcbd71` after the Central KYC metric, SMTP TLS, GST-key masking and ciphertext-fallback corrections. The subsequent stable tenant-pagination patch has its own Backend Tests and PostgreSQL integration runs in progress; do not treat those as passed yet.\n- Frontend Build passed on commit `00adbc4278a995a3c537c589733feca0c6dee400` after the strict frontend platform-admin gate and active-company metric label correction.\n- Tenant Migration PostgreSQL Integration passed on commit `99957cbbf1711e41ae1cd0457819d1880dfcbd71`; latest tenant-query changes do not modify schema, but exact-head integration verification is running.\n\n## 6. Active execution order inside Platform Admin
 
-- **P0-A — Authorization foundation:** shared Central guard, route coverage and tenant-targeted billing boundaries. Current code patch is committed; CI is running/pending.
-- **P0-B — Frontend route/API completeness:** repair missing navigation destinations; map each admin page to mounted routes and confirm response envelopes.
+- **P0-A — Authorization foundation:** shared Central guard, route coverage and tenant-targeted billing boundaries. Shared guard, frontend role-fallback removal and route/unit coverage are implemented; backend suite passed. Cross-tenant HTTP integration is still required before closure.
+- **P0-B — Frontend route/API completeness:** reconcile the active `App.jsx` route table with mounted APIs, remove stale duplicate route registries and confirm response envelopes.
 - **P0-C — Tenant lifecycle and provisioning:** registration, lease expiry recovery, activation, suspension, safe deletion, entitlements and audit.
 - **P0-D — Plan, pricing and billing:** reconcile UI, API, calculation logic and Central schema; test payment and renewal idempotency.
 - **P0-E — Storage lifecycle:** complete dedicated schema provisioning, copy validation, cutover, rollback and customer-owned DB security gates.
-- **P0-F — Platform settings and security:** fix SMTP TLS verification, secret handling/redaction, settings validation, audit and dependency tests.
+- **P0-F — Platform settings and security:** SMTP TLS verification and secret redaction fixes are implemented; settings validation, audit and dependency tests remain.
 - **P0-G — Full admin acceptance:** browser journeys plus disposable PostgreSQL, authorization matrix, regression suite, runbooks and exact-head CI.
 
 ## 7. Explicitly paused — Talent / Employee
