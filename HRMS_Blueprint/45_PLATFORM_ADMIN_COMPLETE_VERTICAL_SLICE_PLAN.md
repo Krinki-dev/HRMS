@@ -19,7 +19,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 | Admin identity and access | Central-indexed platform-admin identity; no tenant-role privilege escalation; denied access on Central lookup failure | Route-level positive/negative tests across every admin router |
 | Dashboard | Accurate tenant, plan, activity, renewal, capacity and operational KPIs | API contract tests; metric definitions reconciled with actual data sources |
 | Tenant / client control | Search, filters, pagination, details, activation/suspension, safe deletion readiness, modules and notification configuration | API + disposable PostgreSQL tests; lifecycle and audit assertions |
-| Tenant provisioning | Registration, provisioning lease, activation, retry/recovery, failure cleanup and plan entitlements | Disposable PostgreSQL registration and recovery journeys |
+| Tenant provisioning / recovery operations | Registration, provisioning lease, activation, expired/failed lease queue, safe retry/recovery, failure cleanup and plan entitlements | Disposable PostgreSQL registration and recovery journeys |
 | Storage control | Shared/free-trial and paid dedicated-schema lifecycle, inventory preview, safe migration/cutover/rollback | PostgreSQL integration, idempotency, recovery and data-integrity proof; no production execution |
 | Plans and pricing | Plan catalog, modules, pricing, discounts, promo codes, employee caps and entitlement consistency | API/UI round-trip, calculation tests and database constraints |
 | Subscription and billing | Tenant pricing, invoices, payment orders, renewals, payment verification, webhook inbox and reconciliation | Gateway test fixtures, idempotency and cross-tenant authorization tests |
@@ -77,7 +77,7 @@ A workstream is not complete merely because a page renders or a route returns HT
 
 - **P0-A — Authorization foundation:** shared Central guard, route coverage and tenant-targeted billing boundaries. Shared guard, frontend role-fallback removal and route/unit coverage are implemented; backend suite passed. Cross-tenant HTTP integration is still required before closure.
 - **P0-B — Frontend route/API completeness:** reconcile the active `App.jsx` route table with mounted APIs, remove stale duplicate route registries and confirm response envelopes.
-- **P0-C — Tenant lifecycle and provisioning:** registration, lease expiry recovery, activation, suspension, safe deletion, entitlements and audit.
+- **P0-C — Tenant lifecycle and provisioning:** registration, lease expiry recovery, activation, suspension, safe deletion, entitlements and audit. Current registration uses a 30-minute token lease, inactive Central index and atomic operational seed; no expired-lease recovery worker/admin retry exists. A crash can strand a provisioning row and block the same subdomain/email. Do not add a superficial Retry button until idempotent resume/compensation and bootstrap-identity recovery are designed and tested.
 - **P0-D — Plan, pricing and billing:** reconcile UI, API, calculation logic and Central schema; test payment and renewal idempotency.
 - **P0-E — Storage lifecycle:** complete dedicated schema provisioning, copy validation, cutover, rollback and customer-owned DB security gates.
 - **P0-F — Platform settings and security:** SMTP TLS verification and secret redaction fixes are implemented; settings validation, audit and dependency tests remain.
