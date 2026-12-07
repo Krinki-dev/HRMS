@@ -7,6 +7,7 @@ const { maskSensitiveSettings, MASK } = require('../modules/platform/adminSettin
 test('platform settings mask known and unknown secret-bearing fields recursively', () => {
   const input = {
     smtpPass: 'encrypted-smtp-password',
+    hasSmtpPass: true,
     smsApiKey: 'sms-secret',
     gstApiKey: 'gst-secret',
     customIntegration: {
@@ -19,6 +20,7 @@ test('platform settings mask known and unknown secret-bearing fields recursively
 
   const result = maskSensitiveSettings(input);
   assert.equal(result.smtpPass, MASK);
+  assert.equal(result.hasSmtpPass, true);
   assert.equal(result.smsApiKey, MASK);
   assert.equal(result.gstApiKey, MASK);
   assert.equal(result.customIntegration.clientSecret, MASK);
