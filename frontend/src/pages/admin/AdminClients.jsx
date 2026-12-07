@@ -45,7 +45,7 @@ export default function AdminClients() {
     staleTime: 60_000,
   });
   const planCatalog = planCatalogRes?.data?.plans || planCatalogRes?.plans || [];
-  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), planF].filter(Boolean))];
+  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), 'trial', planF].filter(Boolean))];
 
   const suspendM = useMutation({
     mutationFn: ({ id, reason }) => adminApi.suspendTenant(id, reason),
