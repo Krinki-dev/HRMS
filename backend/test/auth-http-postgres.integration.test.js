@@ -37,8 +37,12 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   const email = `auth-e2e-${userId}@example.test`;
   const password = 'Disposable-E2E-password-123!';
   let capturedOtp = null;
+  let otpMailCompanyId = null;
   const originalSendOtp = emailService.sendOTP;
-  emailService.sendOTP = async (_db, _tenantId, payload) => { capturedOtp = payload.otp; };
+  emailService.sendOTP = async (_db, company, payload) => {
+    otpMailCompanyId = company;
+    capturedOtp = payload.otp;
+  };
 
   const app = express();
   app.use(express.json());
@@ -142,6 +146,7 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   });
   assert.equal(otpSendResponse.status, 200);
   assert.ok(capturedOtp, 'OTP must be generated and delivered through the test mail adapter');
+  assert.equal(otpMailCompanyId, companyId, 'OTP mail settings must be scoped to the operational company');
 
   const otpVerifyResponse = await fetch(`${baseUrl}/verify-otp`, {
     method: 'POST',
