@@ -49,6 +49,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Added Central-RLS-scoped metric helpers and tests so employee capacity is explicitly computed from tenant seat limits and KYC count uses the canonical Central table.
 - Added server-side validation for tenant-admin updates: plan slug shape, positive bounded employee limits, expiry date, admin contact fields and hexadecimal theme colors. Invalid values now return a validation error before any tenant row is updated.
 - Added explicit retry/error states to the Platform Admin client list and client-detail views so API failures are not misrepresented as an empty tenant list or a missing company.
+- Aligned the Clients UI with the backend's fail-closed permanent-deletion safeguard: the UI now explains that deletion is disabled pending independently verified restore, tenant-ownership audit and approval controls, and no longer asks the operator to enter backup credentials for an operation that cannot proceed.
 - Corrected the Platform Admin plan-distribution chart to include Trial tenants, matching the Central KPI aggregation and plan catalogue.
 - Extracted tenant-list query construction, clamped page sizes to 1–100, bounded search input, validated UUID cursors, and made cursor pagination stable with `(created_at, id)` ordering so equal timestamps do not skip tenants.
 - Corrected live tenant and plan-distribution counts to exclude soft-deleted tenants.
