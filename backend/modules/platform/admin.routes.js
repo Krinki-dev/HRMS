@@ -1038,6 +1038,10 @@ router.put('/settings', async (req, res) => {
     }
 
     const targetId = normalizeSectionId(section);
+    if (typeof targetId !== 'string' || !targetId || typeof values !== 'object' || Array.isArray(values)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Settings section and values are invalid', 400);
+    }
+    const changedFields = Object.keys(values).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key));
 
     logger.info(`${THEME.ICONS.SAVE} [Admin/settings] Updating section: ${targetId}`);
 
@@ -1060,13 +1064,20 @@ router.put('/settings', async (req, res) => {
       delete values.gstApiKey;
     }
 
-    await c.$executeRaw`
-      INSERT INTO platform_settings (id, values, updated_at)
-      VALUES (${targetId}, ${JSON.stringify(values)}::jsonb, NOW())
-      ON CONFLICT (id) DO UPDATE SET
-        values = platform_settings.values || ${JSON.stringify(values)}::jsonb,
-        updated_at = NOW()
-    `;
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await tx.$executeRaw`
+        INSERT INTO platform_settings (id, values, updated_at)
+        VALUES (${targetId}, ${JSON.stringify(values)}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE SET
+          values = platform_settings.values || ${JSON.stringify(values)}::jsonb,
+          updated_at = NOW()
+      `;
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'platform.settings.updated',
+        targetType: 'platform_settings',
+        metadata: { section: targetId, changedFields },
+      });
+    });
 
     return sendSuccess(res, null, 'Settings saved');
   } catch (err) {
