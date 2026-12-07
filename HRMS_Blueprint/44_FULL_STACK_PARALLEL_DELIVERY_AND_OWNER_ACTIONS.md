@@ -35,13 +35,15 @@ The exact order may change when a blocker is discovered, but work remains parall
 ## Current active vertical slice: Employee CSV import
 
 ### Changes committed
-- Frontend CSV parser now handles quoted commas, escaped quotes, multiline fields, UTF-8 BOM and CRLF.
-- Frontend import field mapping now matches the backend template names for `departmentName`, `designationName`, and `branchName`.
-- Removed the unsupported `managerCode` import field from the frontend because the current backend bulk-import service does not resolve it; this prevents a false promise that the field is imported.
-- Added a frontend Node test command and parser tests.
+- [x] Frontend CSV parser now handles quoted commas, escaped quotes, multiline fields, UTF-8 BOM and CRLF.
+- [x] Frontend import field mapping now matches the backend template names for `departmentName`, `designationName`, and `branchName`.
+- [x] Removed the unsupported `managerCode` import field from the frontend because the current backend bulk-import service does not resolve it; this prevents a false promise that the field is imported.
+- [x] Added a frontend Node test command and parser tests.
+- [x] Added backend organisation-reference validation helper and unit tests.
 
 ### Verification
 - Parser tests run locally against the exact parser implementation: **6/6 PASS**.
+- Backend organisation-reference tests run locally against the exact helper implementation: **4/4 PASS**.
 - Repository contains `frontend/test/csvParser.test.js` and `frontend/src/utils/csvParser.js`.
 - Full Vite production build and GitHub Actions result are still pending; do not mark the whole Employee module complete yet.
 
