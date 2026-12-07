@@ -21,6 +21,7 @@ const plansService = require('./plans.service');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
 const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
+const { maskSensitiveSettings } = require('./adminSettingsSecurity');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
@@ -957,13 +958,15 @@ router.get('/settings', async (req, res) => {
       let vals = r.values || {};
       // Safety: Handle case where DB might return JSON as string
       if (typeof vals === 'string') { try { vals = JSON.parse(vals); } catch (e) { vals = {}; } }
+      vals = maskSensitiveSettings(vals);
 
       const key = normalizeSectionId(r.id);
 
-      // Mask sensitive fields in response for browser security
-      if (key === 'Email / SMTP'     && vals.smtpPass)  { vals.smtpPass = '********';  vals.hasSmtpPass = true; }
-      if (key === 'SMS gateway'      && vals.smsApiKey) { vals.smsApiKey = '********'; vals.hasSmsKey = true; }
-      if (key === 'GST settings'      && vals.gstApiKey) { vals.gstApiKey = '********'; vals.hasGstApiKey = true; }
+      // Preserve UI presence flags while ensuring unknown/nested secret fields
+      // are also masked before any section is returned to the browser.
+      if (key === 'Email / SMTP' && vals.smtpPass) vals.hasSmtpPass = true;
+      if (key === 'SMS gateway' && vals.smsApiKey) vals.hasSmsKey = true;
+      if (key === 'GST settings' && vals.gstApiKey) vals.hasGstApiKey = true;
 
       if (settings[key]) {
         settings[key] = { ...settings[key], ...vals }; 
