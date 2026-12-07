@@ -151,12 +151,14 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   assert.equal(otpBody.success, true);
   assert.equal(otpBody.data.user.tenantId, tenantId);
   assert.ok(otpBody.data.accessToken);
+  const otpCookie = otpVerifyResponse.headers.get('set-cookie')?.split(';')[0];
+  assert.match(otpCookie || '', /^refreshToken=/);
 
   const logoutResponse = await fetch(`${baseUrl}/logout`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${otpBody.data.accessToken}`,
-      cookie: rotatedCookie,
+      cookie: otpCookie,
     },
   });
   assert.equal(logoutResponse.status, 200);
