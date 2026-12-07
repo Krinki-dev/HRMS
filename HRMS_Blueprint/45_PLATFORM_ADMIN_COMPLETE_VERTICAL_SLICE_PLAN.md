@@ -38,6 +38,11 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Replaced the duplicated role-name fallback in plan catalog/pricing/discount/promo administration.
 - Replaced the duplicated role-name fallback on company-document review queue, secure download, history and review mutation.
 - Replaced tenant-role checks on cross-tenant subscription/pricing/invoice administration with the Central platform-admin guard.
+- Added the missing `GET /audit-logs` API used by the existing Admin Audit Logs page, with bounded page size, parameterized filters and stable cursor pagination.
+- Expanded audit coverage to tenant soft-delete, module entitlement changes, platform settings, plan catalog/pricing/discount/promo mutations and company-document review. Mutations and audit writes now share one Central PostgreSQL transaction for these flows.
+- Refactored plan catalog write helpers to accept the caller's transaction, so the audit insert commits or rolls back with the plan/pricing/discount/promo change.
+- Added a disposable PostgreSQL integration test for the audit migration: non-admin RLS denial, platform-admin read/write, and append-only UPDATE/DELETE rejection. The Tenant Migration PostgreSQL Integration workflow completed successfully with this test step.
+- Updated the Admin Audit Logs UI filters to include the newly audited event types and all target categories; the default view now shows all targets.
 - Added backend tests for true Central platform admin, tenant `super_admin`, tenant `Admin`, missing identity, and protected route wiring.
 - Removed the frontend-only tenant-role fallback from `RequirePlatformAdmin` in `frontend/src/App.jsx`; the platform UI now requires `user.is_platform_admin === true`. Backend authorization remains authoritative.
 - Confirmed the active route table in `frontend/src/App.jsx` already registers Pricing Manager and Company Document Review. The separate `frontend/src/router/adminRoutes.jsx` is not imported by the active app router; a temporary edit there was reverted rather than maintaining a misleading duplicate route registry.
