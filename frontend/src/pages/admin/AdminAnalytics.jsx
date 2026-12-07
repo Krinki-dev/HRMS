@@ -8,7 +8,7 @@ export default function AdminAnalytics() {
   const planRef = useRef(null);
   let growChart, planChart;
 
-  const { data: statsRes } = useQuery({
+  const { data: statsRes, isLoading: statsLoading, error: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['admin-stats'],
     queryFn:  () => api.get('/platform/admin/stats').then(res => res.data),
     staleTime: 60_000,
@@ -17,7 +17,7 @@ export default function AdminAnalytics() {
   const bp    = stats.byPlan  || {};
 
   // Fetch plans to calculate MRR dynamically
-  const { data: plansRes } = useQuery({
+  const { data: plansRes, isLoading: plansLoading, error: plansError, refetch: refetchPlans } = useQuery({
     queryKey: ['plans-catalog'],
     queryFn: () => api.get('/platform/admin/plans').then(res => res.data),
   });
@@ -114,6 +114,20 @@ export default function AdminAnalytics() {
     if (n >= 10_00_000) return `₹${(n/10_00_000).toFixed(1)}L`;
     if (n >= 1_000)     return `₹${(n/1_000).toFixed(1)}K`;
     return `₹${n.toLocaleString('en-IN')}`;
+  }
+
+  if (statsLoading || plansLoading) {
+    return <div className="admin-empty-state">Loading platform analytics…</div>;
+  }
+
+  if (statsError || plansError) {
+    const message = statsError?.response?.data?.message || plansError?.response?.data?.message || 'Unable to load platform analytics.';
+    return (
+      <div className="card admin-panel-body" style={{ color: 'var(--admin-danger)', fontSize: 12 }}>
+        {message}
+        <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => { refetchStats(); refetchPlans(); }}>Retry</button>
+      </div>
+    );
   }
 
   return (
