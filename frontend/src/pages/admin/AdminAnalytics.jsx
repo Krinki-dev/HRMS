@@ -137,7 +137,7 @@ export default function AdminAnalytics() {
       <div className="stats-grid-4">
         <div className="stat-card"><div className="stat-label">Total clients</div><div className="stat-value">{total}</div></div>
         <div className="stat-card"><div className="stat-label">Active paid share</div><div className="stat-value" style={{ color: convPct > 50 ? 'var(--admin-success)' : 'var(--admin-warning)' }}>{convPct}%</div><div className="stat-hint">{paid} of {activeTotal} active accounts</div></div>
-        <div className="stat-card"><div className="stat-label">Estimated MRR (active)</div><div className="stat-value" style={{ color: 'var(--admin-success)' }}>{fmt(MRR)}</div></div>
+        <div className="stat-card"><div className="stat-label">Estimated MRR (active)</div><div className="stat-value" style={{ color: 'var(--admin-success)' }}>{fmt(MRR)}</div><div className="stat-hint">Catalog list-price estimate, not collected revenue</div></div>
         <div className="stat-card"><div className="stat-label">New this week</div><div className="stat-value" style={{ color: 'var(--admin-accent)' }}>{stats.newThisWeek || 0}</div></div>
       </div>
 
