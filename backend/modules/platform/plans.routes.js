@@ -27,6 +27,9 @@ const auth    = require('../../shared/middleware/auth');
 const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const logger  = require('../../shared/utils/logger');
+const { centralPrisma } = require('../../shared/utils/centralPrisma');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
+const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const svc     = require('./plans.service');
 
 
@@ -127,7 +130,16 @@ router.get('/admin/plans', auth, requirePlatformAdmin, async (req, res) => {
 
 router.post('/admin/plans', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const plan = await svc.savePlan({ ...req.body });
+    const plan = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.savePlan({ ...req.body }, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.created',
+        targetType: 'plan',
+        targetId: saved.id,
+        metadata: { changedFields: Object.keys(req.body || {}).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)) },
+      });
+      return saved;
+    });
     logger.info(`[Admin] Plan created: ${plan.name} by ${req.user?.email}`);
     return sendSuccess(res, plan, 'Plan created');
   } catch (err) {
@@ -138,7 +150,15 @@ router.post('/admin/plans', auth, requirePlatformAdmin, async (req, res) => {
 
 router.put('/admin/plans/pricing', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const pricing = await svc.saveModulePricing(req.body);
+    const pricing = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.saveModulePricing(req.body, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.pricing.updated',
+        targetType: 'module_pricing',
+        metadata: { modules: Object.keys(req.body || {}).slice(0, 50) },
+      });
+      return saved;
+    });
     logger.info(`[Admin] Module pricing updated by ${req.user?.email}`);
     return sendSuccess(res, pricing, 'Module pricing saved');
   } catch (err) {
@@ -153,7 +173,15 @@ router.get('/admin/plans/pricing', auth, requirePlatformAdmin, async (req, res) 
 
 router.put('/admin/plans/discounts', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const d = await svc.saveDiscounts(req.body);
+    const d = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.saveDiscounts(req.body, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.discounts.updated',
+        targetType: 'discount_config',
+        metadata: { changedFields: Object.keys(req.body || {}).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)) },
+      });
+      return saved;
+    });
     return sendSuccess(res, d, 'Discounts saved');
   } catch (err) {
     return sendError(res, ERROR_CODES.SERVER, 'Save failed', 500);
@@ -194,9 +222,17 @@ router.post('/admin/plans/promos', auth, requirePlatformAdmin, async (req, res) 
     if (typeof is_active !== 'boolean' || (description != null && String(description).length > 240)) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Invalid promo status or description.', 400);
     }
-    const promo = await svc.savePromoCode({
-      code: normalizedCode, type, value_paise: flatValue, value_pct: percentValue,
-      expiry: expiry || null, is_active, description: String(description || '').trim(),
+    const promo = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.savePromoCode({
+        code: normalizedCode, type, value_paise: flatValue, value_pct: percentValue,
+        expiry: expiry || null, is_active, description: String(description || '').trim(),
+      }, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.promo.saved',
+        targetType: 'promo_code',
+        metadata: { code: normalizedCode, type, isActive: is_active },
+      });
+      return saved;
     });
     return sendSuccess(res, promo, 'Promo code saved');
   } catch (err) {
@@ -207,7 +243,15 @@ router.post('/admin/plans/promos', auth, requirePlatformAdmin, async (req, res) 
 
 router.delete('/admin/plans/promos/:code', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    await svc.deletePromoCode(req.params.code);
+    const code = String(req.params.code || '').trim().toUpperCase();
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await svc.deletePromoCode(code, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.promo.deleted',
+        targetType: 'promo_code',
+        metadata: { code },
+      });
+    });
     return sendSuccess(res, null, 'Deleted');
   } catch (err) {
     return sendError(res, ERROR_CODES.SERVER, 'Failed', 500);
@@ -218,7 +262,16 @@ router.delete('/admin/plans/promos/:code', auth, requirePlatformAdmin, async (re
 //     Express matching ":id" as "pricing" or "discounts"
 router.put('/admin/plans/:id', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const plan = await svc.savePlan({ ...req.body, id: req.params.id });
+    const plan = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.savePlan({ ...req.body, id: req.params.id }, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.updated',
+        targetType: 'plan',
+        targetId: saved.id,
+        metadata: { changedFields: Object.keys(req.body || {}).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)) },
+      });
+      return saved;
+    });
     return sendSuccess(res, plan, 'Plan updated');
   } catch (err) {
     logger.error('[Admin/plans/update]', err);
@@ -228,7 +281,15 @@ router.put('/admin/plans/:id', auth, requirePlatformAdmin, async (req, res) => {
 
 router.delete('/admin/plans/:id', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    await svc.deletePlan(req.params.id);
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await svc.deletePlan(req.params.id, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.deactivated',
+        targetType: 'plan',
+        targetId: req.params.id,
+        metadata: { changedFields: ['is_active'] },
+      });
+    });
     return sendSuccess(res, null, 'Plan deactivated');
   } catch (err) {
     logger.error('[Admin/plans/deactivate]', err);
