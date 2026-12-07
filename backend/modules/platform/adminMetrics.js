@@ -11,4 +11,16 @@ async function getCentralKycRecordCount(queryRaw) {
   return Number(rows[0]?.total || 0);
 }
 
-module.exports = { getCentralKycRecordCount };
+
+/**
+ * Sum contracted employee seats across active tenant records.
+ * This is capacity, not the count of actual employee rows in tenant databases.
+ */
+async function getEmployeeCapacity(queryRaw) {
+  if (typeof queryRaw !== 'function') throw new TypeError('A Central RLS-scoped query function is required');
+  const rows = await queryRaw`SELECT COALESCE(SUM(max_employees), 0) AS total FROM tenants WHERE deleted_at IS NULL`;
+  return Number(rows[0]?.total || 0);
+}
+
+module.exports = { getCentralKycRecordCount, getEmployeeCapacity };
+
