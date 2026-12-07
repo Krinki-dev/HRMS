@@ -14,7 +14,7 @@ function maskSensitiveSettings(value, depth = 0) {
 
   const masked = {};
   for (const [key, entry] of Object.entries(value)) {
-    if (SECRET_KEY_PATTERN.test(key)) {
+    if (SECRET_KEY_PATTERN.test(key) && !/^has[A-Z]/.test(key)) {
       masked[key] = entry === null || entry === '' ? entry : MASK;
     } else {
       masked[key] = maskSensitiveSettings(entry, depth + 1);
