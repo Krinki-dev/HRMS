@@ -43,10 +43,10 @@ export default function AdminProvisioningQueue() {
 
   return (
     <div>
-      <div className="admin-page-header">
+      <div className="card-header" style={{ marginBottom: 12 }}>
         <div>
-          <h1>Provisioning Recovery Queue</h1>
-          <p>Failed and expired tenant setup attempts that need controlled recovery review.</p>
+          <div className="card-title">Provisioning Recovery Queue</div>
+          <div className="card-sub">Failed and expired tenant setup attempts that need controlled recovery review.</div>
         </div>
       </div>
 
@@ -98,7 +98,7 @@ export default function AdminProvisioningQueue() {
                     </td>
                     <td>{item.subdomain}</td>
                     <td>{item.admin_email || '—'}</td>
-                    <td><span className={`admin-pill ${item.recovery_state === 'failed' ? 'admin-pill--danger' : 'admin-pill--warning'}`}>{item.recovery_state === 'failed' ? 'Failed' : 'Lease expired'}</span></td>
+                    <td><span className="admin-pill admin-pill--accent">{item.recovery_state === 'failed' ? 'Failed' : 'Lease expired'}</span></td>
                     <td>{item.provisioning_attempts}</td>
                     <td>{item.storage_error_code || '—'}</td>
                     <td>{formatDate(item.storage_lease_expires_at)}</td>
