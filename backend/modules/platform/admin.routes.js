@@ -20,6 +20,7 @@ const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
 const plansService = require('./plans.service');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
+const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
@@ -178,6 +179,35 @@ router.get('/audit-logs', async (req, res) => {
     }
     logger.error('[Admin/audit-logs] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to load platform audit history', 500);
+  }
+});
+/**
+ * GET /provisioning-queue
+ * Read-only queue of failed or expired tenant provisioning leases.
+ */
+router.get('/provisioning-queue', async (req, res) => {
+  try {
+    const query = buildProvisioningQueueQuery({
+      status: req.query.status || 'all',
+      limit: req.query.limit || 20,
+      cursor: req.query.cursor || null,
+    });
+    const rows = await getCentral().$queryRawUnsafe(query.sql, ...query.params);
+    const hasMore = rows.length > query.take;
+    const items = hasMore ? rows.slice(0, query.take) : rows;
+    return sendSuccess(res, {
+      items,
+      hasMore,
+      cursor: hasMore && items.length ? items[items.length - 1].id : null,
+      recoveryActionsEnabled: false,
+      recoveryNotice: 'Automatic retry is disabled until idempotent tenant seeding and bootstrap-credential recovery are verified.',
+    });
+  } catch (err) {
+    if (/Invalid provisioning queue/.test(err.message)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    logger.error('[Admin/provisioning-queue] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load provisioning recovery queue', 500);
   }
 });
 /**
