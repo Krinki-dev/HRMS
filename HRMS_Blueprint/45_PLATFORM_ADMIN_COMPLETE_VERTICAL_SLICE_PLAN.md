@@ -42,6 +42,9 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Removed the frontend-only tenant-role fallback from `RequirePlatformAdmin` in `frontend/src/App.jsx`; the platform UI now requires `user.is_platform_admin === true`. Backend authorization remains authoritative.
 - Confirmed the active route table in `frontend/src/App.jsx` already registers Pricing Manager and Company Document Review. The separate `frontend/src/router/adminRoutes.jsx` is not imported by the active app router; a temporary edit there was reverted rather than maintaining a misleading duplicate route registry.
 - Fixed a pre-existing syntax error in `backend/shared/utils/backupService.js` that prevented the main admin and document-review routers from loading in route tests.
+- Corrected the admin KYC metric to count from the canonical Central `central_kyc_records` table instead of a non-existent `kyc_cache` table; database errors are no longer silently converted to a false zero.
+- Renamed the dashboard tenant-status metric from “Active now / subscriptions” to “Active companies / not suspended” to match what the Central query actually counts.
+- Removed the explicit `rejectUnauthorized: false` SMTP setting; the transport now retains Nodemailer’s default TLS certificate verification, with focused tests.
 
 ### Relevant pre-existing risks to carry into remediation
 
