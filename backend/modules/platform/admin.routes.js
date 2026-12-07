@@ -16,6 +16,7 @@ const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorage
 const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
 const { getCentralKycRecordCount, getEmployeeCapacity } = require('./adminMetrics');
+const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
@@ -271,6 +272,15 @@ router.put('/tenants/:id', async (req, res) => {
       adminName, adminEmail, adminPhone,
     } = req.body;
 
+    const validation = validateTenantAdminUpdate(req.body);
+    if (!validation.valid) {
+      return sendError(res, ERROR_CODES.VALIDATION, validation.errors.join(' '), 400);
+    }
+
+    const normalizedPlan = plan !== undefined ? String(plan).trim().toLowerCase() : undefined;
+    const normalizedMaxEmployees = maxEmployees !== undefined ? Number(maxEmployees) : undefined;
+    const normalizedPlanExpiresAt = planExpiresAt === '' ? null : planExpiresAt;
+
     let normalizedCustomDomain = customDomain;
     if (customDomain !== undefined && customDomain !== null) {
       normalizedCustomDomain = String(customDomain).trim().toLowerCase().replace(/\.$/, '');
@@ -291,9 +301,9 @@ router.put('/tenants/:id', async (req, res) => {
       }
     };
 
-    set('plan',             plan);
-    set('plan_expires_at',  planExpiresAt);
-    set('max_employees',    maxEmployees);
+    set('plan',             normalizedPlan);
+    set('plan_expires_at',  normalizedPlanExpiresAt);
+    set('max_employees',    normalizedMaxEmployees);
     set('custom_domain',    normalizedCustomDomain);
     set('logo_url',         logoUrl);
     set('primary_color',    primaryColor);
