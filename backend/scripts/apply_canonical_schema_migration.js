@@ -13,10 +13,22 @@ async function run() {
   const sql = fs.readFileSync(file, 'utf8');
   const statements = splitSqlStatements(sql).map(statement => statement.trim()).filter(Boolean);
 
-  console.log(`[Migration] Applying canonical schema migration (${statements.length} statements)`);
-  for (const statement of statements) {
-    await centralPrisma.$executeRawUnsafe(statement);
-  }
+  const executableStatements = statements.filter((statement) => {
+    const withoutComments = statement
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*--.*$/gm, '')
+      .trim();
+    return !/^(BEGIN|COMMIT)\\s*;?$/i.test(withoutComments);
+  });
+
+  console.log(`[Migration] Applying canonical schema migration (${executableStatements.length} statements)`);
+  // Keep every statement on one Prisma transaction/connection. Executing
+  // BEGIN/COMMIT as separate pooled queries does not preserve session affinity.
+  await centralPrisma.$transaction(async (tx) => {
+    for (const statement of executableStatements) {
+      await tx.$executeRawUnsafe(statement);
+    }
+  });
   console.log('[Migration] Canonical schema migration applied');
 }
 
