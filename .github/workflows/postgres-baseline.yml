@@ -73,7 +73,7 @@ jobs:
             --exit-code
       - name: Reject non-PostgreSQL output and empty schema
         run: |
-          if grep -Ein 'BEGIN TRY|END TRY|NVARCHAR|DATETIME2|\\[dbo\\]|IDENTITY\\(' baseline-artifact/migration.sql; then
+          if grep -Eiq 'BEGIN TRY|END TRY|NVARCHAR|DATETIME2|[[]dbo[]]|IDENTITY[(]' baseline-artifact/migration.sql; then
             echo "Generated baseline contains SQL Server syntax."
             exit 1
           fi
@@ -86,7 +86,7 @@ jobs:
       - name: Record schema and artifact checksums
         run: |
           sha256sum prisma/schema.prisma baseline-artifact/migration.sql > baseline-artifact/SHA256SUMS
-          printf 'Source commit: %s\\n' "$GITHUB_SHA" > baseline-artifact/SOURCE_COMMIT.txt
+          echo "Source commit: $GITHUB_SHA" > baseline-artifact/SOURCE_COMMIT.txt
       - name: Upload review-only baseline artifact
         uses: actions/upload-artifact@v4
         with:
