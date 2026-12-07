@@ -51,7 +51,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Added explicit retry/error states to the Platform Admin client list and client-detail views so API failures are not misrepresented as an empty tenant list or a missing company.
 - Aligned the Clients UI with the backend's fail-closed permanent-deletion safeguard: the UI now explains that deletion is disabled pending independently verified restore, tenant-ownership audit and approval controls, and no longer asks the operator to enter backup credentials for an operation that cannot proceed.
 - Corrected the Platform Admin plan-distribution chart to include Trial tenants, matching the Central KPI aggregation and plan catalogue.
-- Updated the domain inventory to use cursor pagination (rather than silently stopping at the first 100 tenants), display page-scoped counts, and provide a retry state when the tenant API fails.
+- Updated the domain inventory to use cursor pagination (rather than silently stopping at the first 100 tenants), display page-scoped counts, and provide a retry state when the tenant API fails. Its page heading now says “Mapped” rather than “Active” until DNS and SSL checks are actually implemented.
 - Added explicit loading and retry/error handling to Platform Admin analytics so missing stats or plan-catalog data cannot silently render as zero-valued KPIs.
 - Added the same loading and retry/error handling to the Plans & Analytics page for both Central tenant statistics and the live plan catalogue.
 - Removed hard-coded sample plans from the live Pricing Manager. If the Central plan catalogue is empty it now stays empty (rather than presenting fabricated plan IDs/prices), and API load failures show a retryable error state.
