@@ -58,6 +58,9 @@ test('platform admin audit log has an idempotent migration and platform-only RLS
   assert.match(platformAuditMigration, /ALTER TABLE public\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
   assert.match(platformAuditMigration, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\.platform_admin_audit_logs/);
   assert.match(platformAuditMigration, /current_setting\('jwt\.claims\.is_platform_admin', true\) = 'true'/);
+  assert.match(platformAuditMigration, /CREATE TRIGGER platform_admin_audit_logs_append_only[\s\S]*BEFORE UPDATE OR DELETE/);
+  assert.match(platformAuditMigration, /LANGUAGE plpgsql\s+AS \$platform_admin_audit_trigger\$[\s\S]*END;\s+\$platform_admin_audit_trigger\$;/);
+  assert.match(bootstrap, /CREATE TRIGGER platform_admin_audit_logs_append_only[\s\S]*BEFORE UPDATE OR DELETE/);
   assert.match(bootstrap, /CREATE TABLE IF NOT EXISTS platform_admin_audit_logs/);
   assert.match(bootstrap, /ALTER TABLE public\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
   assert.match(bootstrap, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\.platform_admin_audit_logs/);
