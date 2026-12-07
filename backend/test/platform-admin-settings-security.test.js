@@ -37,6 +37,6 @@ test('platform settings preserve empty secret values and bound recursion depth',
   const result = maskSensitiveSettings(input);
   assert.equal(result.apiKey, '');
   let cursor = result.nested;
-  for (let index = 0; index < 9; index += 1) cursor = cursor.child;
-  assert.equal(cursor.child.secret, 'not traversed beyond depth limit');
+  for (let index = 0; index < 8; index += 1) cursor = cursor.child;
+  assert.equal(cursor, '[REDACTED_DEPTH_LIMIT]');
 });
