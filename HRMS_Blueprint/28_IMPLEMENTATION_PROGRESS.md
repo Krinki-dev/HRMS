@@ -1470,3 +1470,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - GAP-0154 remains a historical alias of GAP-0089. No duplicate remediation task created.
 - Phase 140 GAP-0120 remains Implemented — Awaiting Verification; exact-head PostgreSQL CI and bootstrap/upgrade behavior are the first gate.
 - No application source, tests, schema, SQL or runtime data changed. Implementation has not started in this update; next task is HRMS-CORR-001.
+
+
+## 2026-12-07 — Phase 141 Wave 0 / HRMS-CORR-001 verified
+- Exact branch head: `104fed94052ac9384acdcd636dc1c093c999b020`.
+- Fixed the fresh Central SQL bootstrap defects found by exact-head CI: corrected `prevent_tenant_migration_job_mutation()` dollar quoting; moved `update_updated_at_column()` before its first trigger; corrected that function's `AS $$ ... $$` delimiter; fixed an extra `)` in the Central KYC RLS integration test helper.
+- GitHub Actions exact-head evidence: Backend Tests run 2096 passed — 300/300 tests, 0 failed, 0 skipped. Tenant Migration PostgreSQL Integration run 1444 passed. Both `Central KYC upgrade path enforces tenant CRUD isolation` and `Central KYC fresh bootstrap enforces tenant CRUD isolation` passed.
+- KYC behavior verified against disposable PostgreSQL: application role is non-superuser, has no BYPASSRLS and does not own the table; tenant A/B isolation; own-row insert/update; foreign-tenant update denied; legacy NULL-tenant row visible only in platform-admin context; identical Aadhaar hash permitted across different tenants.
+- GAP-0120 disposition updated to Verified Closed for source + disposable PostgreSQL CI. This does not constitute production DB role/catalog verification or authorize production migrations/deployment.
+- Next execution: HRMS-CORR-002 P0 source disposition for GAP-0001–0006; first inspect canonical migration baseline, identity claims, signup/provisioning and shared-to-dedicated storage lifecycle. Preserve all production safety gates.
