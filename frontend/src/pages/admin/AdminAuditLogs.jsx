@@ -11,6 +11,14 @@ const ACTION_OPTIONS = [
   { value: 'tenant.soft_deleted', label: 'Tenant soft-deleted' },
   { value: 'tenant.modules.updated', label: 'Tenant modules updated' },
   { value: 'platform.settings.updated', label: 'Platform settings updated' },
+  { value: 'plan.created', label: 'Plan created' },
+  { value: 'plan.updated', label: 'Plan updated' },
+  { value: 'plan.deactivated', label: 'Plan deactivated' },
+  { value: 'plan.pricing.updated', label: 'Module pricing updated' },
+  { value: 'plan.discounts.updated', label: 'Plan discounts updated' },
+  { value: 'plan.promo.saved', label: 'Promo code saved' },
+  { value: 'plan.promo.deleted', label: 'Promo code deleted' },
+  { value: 'company_document.reviewed', label: 'Company document reviewed' },
 ];
 
 export default function AdminAuditLogs() {
@@ -59,6 +67,11 @@ export default function AdminAuditLogs() {
           <option value="">All targets</option>
           <option value="tenant">Tenant</option>
           <option value="platform_settings">Platform settings</option>
+          <option value="plan">Plan</option>
+          <option value="module_pricing">Module pricing</option>
+          <option value="discount_config">Discount configuration</option>
+          <option value="promo_code">Promo code</option>
+          <option value="company_document">Company document</option>
         </select>
         <span style={{ fontSize: 11, color: 'var(--admin-text-soft)' }}>Central audit events · newest first</span>
       </div>
