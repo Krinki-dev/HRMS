@@ -503,6 +503,27 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token company identity does not match the user.', 401);
     }
+
+    // Atomically claim the presented refresh token before issuing its successor.
+    // The unique token_hash index makes concurrent replay attempts single-winner.
+    const presentedTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    try {
+      await activeDb.token_blacklist.create({
+        data: {
+          token_hash: presentedTokenHash,
+          user_id: decoded.id,
+          expires_at: decoded.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        },
+      });
+    } catch (revocationError) {
+      if (revocationError.code === 'P2002' || revocationError.code === '23505') {
+        if (isTemporary) await activeDb.$disconnect();
+        res.clearCookie('refreshToken');
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token has already been used. Please log in again.', 401);
+      }
+      throw revocationError;
+    }
+
     const permissions = safeParseJSON(user.role?.permissions);
     const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId);
     const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null);
