@@ -70,14 +70,14 @@ test('platform admin router mounts authentication before the Central identity gu
 
 test('platform audit log endpoint is registered behind the admin router guard', () => {
   const router = require('../modules/platform/admin.routes');
-  const route = router.stack.find((layer) => layer.route?.path === '/audit-logs');
-  assert.ok(route, 'platform audit log endpoint must be registered');
+  const routes = router.stack.filter((layer) => layer.route?.path === '/audit-logs');
+  assert.equal(routes.length, 1, 'platform audit log endpoint must be registered exactly once');
 });
 
 test('read-only provisioning recovery queue is registered behind the admin router guard', () => {
   const router = require('../modules/platform/admin.routes');
-  const route = router.stack.find((layer) => layer.route?.path === '/provisioning-queue');
-  assert.ok(route, 'provisioning recovery queue endpoint must be registered');
+  const routes = router.stack.filter((layer) => layer.route?.path === '/provisioning-queue');
+  assert.equal(routes.length, 1, 'provisioning recovery queue endpoint must be registered exactly once');
 });
 
 test('plan administration routes use the shared Central identity guard', () => {
