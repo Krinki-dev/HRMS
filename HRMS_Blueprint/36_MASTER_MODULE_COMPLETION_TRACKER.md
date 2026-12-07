@@ -886,3 +886,11 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Plan organizes correction execution into Wave 0 exact-head/Phase 140 verification; Wave 1 P0 tenant/PostgreSQL/recovery; Wave 2 auth/RBAC; Wave 3 workflow integrity; Wave 4 files/privacy/egress; Wave 5 P2 module completeness; Wave 6 release hardening.
 - Stable work-package IDs HRMS-CORR-001–011 established. These are implementation work packages, not automatic proof that every listed GAP remains open.
 - GAP-0154 is retained as historical alias of canonical GAP-0089. Phase 140 GAP-0120 awaits exact-head verification. Module dimensions remain Not Assessed until full acceptance evidence is recorded.
+
+
+## 2026-12-07 — Phase 141 Wave 0 completed: GAP-0120 verification
+- HRMS-CORR-001 completed at exact branch head `104fed94052ac9384acdcd636dc1c093c999b020`.
+- Corrected three fresh-Central-bootstrap defects in `backend/prisma/central_schema.sql`: immutable-trigger function dollar quoting, `update_updated_at_column()` definition order, and its malformed dollar quoting. Corrected the extra closing parenthesis in `backend/test/central-rls-policy-upgrade.integration.test.js`.
+- Exact-head GitHub Actions: Backend Tests run 2096 **passed** (300 tests, 300 passed, 0 failed, 0 skipped); Tenant Migration PostgreSQL Integration run 1444 **passed**. The KYC upgrade-path and fresh-bootstrap tests both passed, including non-owner/non-BYPASSRLS role checks, tenant A/B isolation, own-row insert/update, foreign-row update denial, platform-admin visibility of legacy NULL-tenant rows, and same-hash coexistence across tenants.
+- GAP-0120 is now **Verified Closed** for the source/disposable-PostgreSQL acceptance scope. No production database, deployed role/catalog, live migration or deployment was touched; production role verification remains a separate release gate.
+- Next: HRMS-CORR-002 — refresh and implement the P0 GAP-0001–0006 disposition matrix, starting with the canonical PostgreSQL migration baseline and tenant identity/storage dependencies.
