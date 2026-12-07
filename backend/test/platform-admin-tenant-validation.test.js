@@ -63,3 +63,8 @@ test('tenant admin update accepts a plan that exists in the live catalogue', () 
   const result = validateTenantAdminUpdate({ plan: 'custom' }, { planSlugs: ['free', 'custom', 'pro'] });
   assert.deepEqual(result, { valid: true, errors: [] });
 });
+
+test('tenant admin update accepts the system Trial state alongside catalogue plans', () => {
+  const result = validateTenantAdminUpdate({ plan: 'trial' }, { planSlugs: ['free', 'custom', 'pro', 'trial'] });
+  assert.deepEqual(result, { valid: true, errors: [] });
+});
