@@ -1,7 +1,7 @@
 # Full-Stack Parallel Delivery Plan and Owner Action List
 
 **Branch:** `architecture/postgres-tenant-isolation`  
-**Operating rule:** Deliver each business module as one vertical slice. Frontend, API/controller/service, middleware/security, database/schema/migrations, and integration tests move together. Do not call a module complete while any required layer is missing.
+**Operating rule:** Deliver each business module as one vertical slice. Frontend, API/controller/service, middleware/security, database/schema/migrations, and integration tests move together. Do not call a module complete while any required layer is missing.\n\n**Priority correction (2026-12-07): Platform Admin is the active P0 module and must be completed end-to-end before Talent / Employee work resumes.** See [45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md](./45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md) for scope and acceptance gates. Employee CSV Import changes remain preserved but are paused.
 
 ## Delivery gates for every module
 
@@ -21,7 +21,7 @@ The exact order may change when a blocker is discovered, but work remains parall
 
 | Priority | Module / vertical slice | Frontend | API/backend | DB/migrations | Security/middleware | Integration |
 |---|---|---|---|---|---|---|
-| P0 | Tenant identity, routing and storage lifecycle | tenant selection / onboarding | tenant resolver + provisioning | central metadata + tenant schema baseline | isolation, DB role, RLS scope | cross-tenant isolation + provision/recovery |
+| P0 | Platform Admin control plane (dashboard, tenant lifecycle, plans/pricing, billing, domains, document review, settings, audit) | complete admin UI + route/API mapping | all Central admin services + lifecycle | Central PostgreSQL schema/migrations | Central identity-only platform-admin authorization | full admin acceptance + disposable PostgreSQL |\n| P0 | Tenant identity, routing and storage lifecycle | tenant selection / onboarding | tenant resolver + provisioning | central metadata + tenant schema baseline | isolation, DB role, RLS scope | cross-tenant isolation + provision/recovery |
 | P0 | Authentication and company onboarding | register/login/reset/setup wizard | auth, session, tenant resolution | users, roles, onboarding state | authz, token/session handling, tenant context | register → login → setup |
 | P1 | Employee master and onboarding | list/add/edit/profile/import | employee APIs + validation | employee + dependent records | company scope, sensitive PII controls, audit | add → edit → import → profile |
 | P1 | Attendance and shifts | dashboard, correction, shift UI | attendance rules, device/import endpoints | shifts, punches, corrections, holidays | manager approvals, tenant scope | mark → correct → approve → payroll input |
@@ -32,9 +32,9 @@ The exact order may change when a blocker is discovered, but work remains parall
 | P2 | Recruitment, performance, training, assets, expenses | module screens | module APIs/workflows | module-specific tables | permissions and company scope | complete critical workflow per module |
 | P2 | Reports, notifications and automation | reports/preferences/status | report jobs, queues, event handlers | job/outbox/audit metadata | access filtering, secret handling | event → job → notification/report |
 
-## Current active vertical slice: Employee CSV import
+## Paused vertical slice: Employee CSV import (resume after Platform Admin sign-off)
 
-### Changes committed
+### Changes committed (preserved; no new Talent work until Platform Admin is complete)
 - [x] Frontend CSV parser now handles quoted commas, escaped quotes, multiline fields, UTF-8 BOM and CRLF.
 - [x] Frontend import field mapping now matches the backend template names for `departmentName`, `designationName`, and `branchName`.
 - [x] Removed the unsupported `managerCode` import field from the frontend because the current backend bulk-import service does not resolve it; this prevents a false promise that the field is imported.
@@ -66,7 +66,7 @@ No office-time action is needed now. These items require owner access, product c
 - [ ] **Backup/restore sign-off:** Confirm the chosen backup destination/retention and approve one restore drill in staging before production go-live.
 - [ ] **Go-live approval:** Explicitly approve production cutover only after the staging acceptance and rollback checklist pass.
 
-## Pending automated verification (not an owner task)
+## Pending automated verification (not an owner task)\n\n- **PENDING:** Platform Admin authorization patch exact-head Backend Tests and PostgreSQL integration results; Frontend Build result is being checked separately. Do not close GAP-0095/GAP-0100 until required evidence is reviewed.
 
 - **PENDING:** Step 2 PostgreSQL canonical baseline workflow run and artifact review. The owner does not need to run local tests; resume through automated CI when available.
 - **PENDING:** Full frontend production build after the CSV import correction.
