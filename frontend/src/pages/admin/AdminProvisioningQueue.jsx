@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../../services/adminApi';
 import '../admin/AdminLayout.css';
 
@@ -11,6 +11,27 @@ export default function AdminProvisioningQueue() {
   const [status, setStatus] = useState('all');
   const [cursor, setCursor] = useState(null);
   const [history, setHistory] = useState([null]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [reason, setReason] = useState('');
+  const queryClient = useQueryClient();
+
+  const retryMutation = useMutation({
+    mutationFn: ({ id, recoveryReason }) => adminApi.retryProvisioning(id, recoveryReason),
+    onSuccess: async () => {
+      setSelectedId(null);
+      setReason('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['platform-provisioning-queue'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-stats'] }),
+      ]);
+    },
+  });
+
+  function submitRecovery(event, tenantId) {
+    event.preventDefault();
+    if (reason.trim().length < 10 || reason.trim().length > 500) return;
+    retryMutation.mutate({ id: tenantId, recoveryReason: reason.trim() });
+  }
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['platform-provisioning-queue', { status, cursor }],
@@ -56,13 +77,13 @@ export default function AdminProvisioningQueue() {
           <option value="failed">Failed provisioning</option>
           <option value="expired">Expired provisioning lease</option>
         </select>
-        <span style={{ fontSize: 11, color: 'var(--admin-text-soft)' }}>Read-only queue · newest updates first</span>
+        <span style={{ fontSize: 11, color: 'var(--admin-text-soft)' }}>Manual recovery · newest updates first</span>
       </div>
 
       <div className="card" style={{ padding: 14, marginBottom: 16 }}>
-        <strong>Automatic retry is disabled.</strong>
+        <strong>Guarded manual recovery is available.</strong>
         <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--admin-text-secondary)' }}>
-          A retry could create duplicate company, role or administrator records if the earlier seed committed but activation failed. Recovery stays read-only until idempotent seeding and bootstrap-credential recovery are verified.
+          Recovery only reactivates a tenant when its existing company, administrator, role and Central identity records match. It never creates users or resets passwords. Incomplete bootstrap records remain inactive for secure support recovery.
         </p>
       </div>
 
@@ -87,6 +108,7 @@ export default function AdminProvisioningQueue() {
                   <th>Error code</th>
                   <th>Lease expiry</th>
                   <th>Last updated</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -103,10 +125,24 @@ export default function AdminProvisioningQueue() {
                     <td>{item.storage_error_code || '—'}</td>
                     <td>{formatDate(item.storage_lease_expires_at)}</td>
                     <td>{formatDate(item.updated_at)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn-sm"
+                        disabled={item.provisioning_attempts >= 5 || retryMutation.isPending || item.is_retryable === false}
+                        onClick={() => {
+                          setSelectedId(selectedId === item.id ? null : item.id);
+                          setReason('');
+                          retryMutation.reset();
+                        }}
+                      >
+                        {selectedId === item.id ? 'Close' : 'Review'}
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {items.length === 0 && (
-                  <tr><td colSpan={8} className="admin-empty-state">No failed or expired provisioning cases found.</td></tr>
+                  <tr><td colSpan={9} className="admin-empty-state">No failed or expired provisioning cases found.</td></tr>
                 )}
               </tbody>
             </table>
@@ -120,6 +156,48 @@ export default function AdminProvisioningQueue() {
           </div>
         </div>
       </div>
+
+      {selectedId && (
+        <form
+          className="card admin-panel-body"
+          onSubmit={(event) => submitRecovery(event, selectedId)}
+          style={{ marginTop: 12 }}
+        >
+          <div className="card-title">Confirm tenant recovery</div>
+          <p className="card-sub" style={{ marginBottom: 10 }}>
+            The server will verify the existing company, active administrator, role and Central identity before activating this tenant. No account or password will be created.
+          </p>
+          <label className="form-label" htmlFor="provisioning-recovery-reason">Recovery reason (10–500 characters)</label>
+          <textarea
+            id="provisioning-recovery-reason"
+            className="form-input"
+            rows={3}
+            minLength={10}
+            maxLength={500}
+            required
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="Explain why this tenant is being reviewed for recovery…"
+          />
+          {retryMutation.isError && (
+            <div className="admin-alert admin-alert--danger">
+              {retryMutation.error?.response?.data?.message || 'Recovery was not completed. The tenant remains inactive.'}
+              {retryMutation.error?.response?.data?.code && (
+                <span> Code: {retryMutation.error.response.data.code}</span>
+              )}
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <button type="submit" className="btn-sm" disabled={reason.trim().length < 10 || retryMutation.isPending}>
+              {retryMutation.isPending ? 'Checking…' : 'Run safe recovery'}
+            </button>
+            <button type="button" className="btn-sm" onClick={() => { setSelectedId(null); setReason(''); }}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
     </div>
   );
 }
