@@ -45,13 +45,13 @@ export default function AdminMarketing() {
   // 1. Fetch current marketing settings from DB
   const { data: marketingRes, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-marketing'],
-    queryFn: () => api.get('/platform/admin/settings').then(res => res.data?.data?.Marketing || {}),
+    queryFn: () => api.get('/platform/admin/settings').then(res => res.data?.Marketing || {}),
   });
 
   // 1.1 Fetch current plan catalog for preview
   const { data: plansRes } = useQuery({
     queryKey: ['admin-plans-catalog'],
-    queryFn: () => api.get('/platform/admin/plans').then(res => res.data?.data || {}),
+    queryFn: () => api.get('/platform/admin/plans').then(res => res.data || {}),
   });
   const catalogPlans = plansRes?.plans || [];
 
