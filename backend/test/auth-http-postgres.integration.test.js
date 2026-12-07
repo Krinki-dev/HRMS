@@ -57,7 +57,7 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
       await central.query('DELETE FROM public.central_user_index WHERE company_id = $1::uuid', [tenantId]);
       await central.query('DELETE FROM public.tenants WHERE id = $1::uuid', [tenantId]);
       await tenantDb.token_blacklist.deleteMany({ where: { user_id: userId } });
-      await tenantDb.otp_store.deleteMany({ where: { identifier: { contains: userId } } });
+      await tenantDb.otp_store.deleteMany({ where: { identifier: { contains: email } } });
       await tenantDb.users.deleteMany({ where: { id: userId } });
       await tenantDb.roles.deleteMany({ where: { id: roleId } });
       await tenantDb.companies.deleteMany({ where: { id: companyId } });
