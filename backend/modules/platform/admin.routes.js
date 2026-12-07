@@ -15,7 +15,7 @@ const { THEME } = require('../../shared/utils/uiConstants');
 const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
 const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
-const { getCentralKycRecordCount } = require('./adminMetrics');
+const { getCentralKycRecordCount, getEmployeeCapacity } = require('./adminMetrics');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
@@ -83,7 +83,7 @@ router.get('/stats', async (req, res) => {
   try {
     const c = getCentral();
 
-    const [allTenants, recentTenants, totalEmployees, kycCount] = await Promise.all([
+    const [allTenants, recentTenants, employeeCapacity, kycCount] = await Promise.all([
       c.$queryRaw`
         SELECT
           COUNT(*) FILTER (WHERE deleted_at IS NULL)                  AS total,
@@ -106,7 +106,7 @@ router.get('/stats', async (req, res) => {
         ORDER BY created_at DESC
         LIMIT 10
       `,
-      c.$queryRaw`SELECT SUM(max_employees) as total FROM tenants WHERE deleted_at IS NULL`,
+      getEmployeeCapacity(c.$queryRaw),
       getCentralKycRecordCount(c.$queryRaw)
     ]);
 
@@ -114,8 +114,8 @@ router.get('/stats', async (req, res) => {
 
     return sendSuccess(res, {
       totalTenants:  Number(stats.total || 0),
-      activeSubs:    Number(stats.active || 0),
-      totalEmployees: Number(totalEmployees[0]?.total || 0),
+      activeSubs:    Number(stats.active || 0), // backward compat: active tenant accounts, not paid subscriptions
+      employeeCapacity,
       kycRecords:    Number(kycCount || 0),
       
       total:         Number(stats.total || 0), // backward compat
