@@ -60,6 +60,13 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Reworded catalog-price-derived MRR/ARR displays as estimates; actual realized revenue still requires invoice/payment reconciliation.
 - Removed the explicit `rejectUnauthorized: false` SMTP setting; the transport now retains Nodemailer’s default TLS certificate verification, with focused tests.
 
+### Central audit trail — first implementation slice
+
+- Added `platform_admin_audit_logs` to the Central Prisma schema, Central SQL bootstrap and an idempotent dated migration, with RLS restricted to Central platform admins.
+- Tenant update, suspension and activation now write audit events in the same Central transaction as the state change. Events include actor, action, tenant target, reason, changed-field names, IP and bounded user-agent; field values and secrets are not copied into metadata.
+- Added a bounded, cursor-paginated `GET /platform/admin/audit-logs` endpoint and a Platform Admin Audit Log page in the sidebar.
+- **Coverage remains partial:** plan/pricing changes, document decisions, settings, billing and storage operations still need to be routed through the same audit writer before the Central audit trail can be called complete. Exact-head schema/RLS and CI verification is pending.
+
 ### Confirmed Platform Admin completion blockers
 
 - **Central audit trail is not yet implemented for platform-owner actions.** The existing tenant `audit_logs` table belongs to tenant databases and is not a substitute for an immutable Central audit stream covering cross-tenant plan changes, suspension/activation, settings and document review.
