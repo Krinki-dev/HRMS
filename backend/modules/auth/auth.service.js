@@ -37,7 +37,7 @@ const authService = {
 
   signRefreshToken(userId, centralTenantId = null, companyId = null) {
     return jwt.sign(
-      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null },
+      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, jti: crypto.randomUUID() },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
     );
