@@ -3,7 +3,7 @@ const router = express.Router();
 const subscriptionController = require('./subscription.controller');
 const paymentController = require('./payment.controller');
 const authMiddleware = require('../../shared/middleware/auth');
-const { restrictTo } = require('../../shared/middleware/auth');
+const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 
 // Public Webhook (JioPay calls this directly)
 router.post('/jiopay-webhook', paymentController.handleJioPayWebhook);
@@ -34,28 +34,28 @@ router.get('/my-invoices', authMiddleware, subscriptionController.getMyInvoices)
 router.get(
   '/admin/subscription/:tenantId', 
   authMiddleware, 
-  restrictTo('super_admin', 'Admin'), 
+  requirePlatformAdmin, 
   subscriptionController.getTenantPricing
 );
 
 router.patch(
   '/admin/subscription/:tenantId', 
   authMiddleware, 
-  restrictTo('super_admin', 'Admin'), 
+  requirePlatformAdmin, 
   subscriptionController.updateTenantPricing
 );
 
 router.get(
   '/admin/subscription/:tenantId/invoices',
   authMiddleware,
-  restrictTo('super_admin', 'Admin'),
+  requirePlatformAdmin,
   subscriptionController.getTenantInvoices
 );
 
 router.get(
   '/admin/subscription/:tenantId/invoices/:invoiceId/pdf',
   authMiddleware,
-  restrictTo('super_admin', 'Admin'),
+  requirePlatformAdmin,
   subscriptionController.downloadInvoicePDF
 );
 
