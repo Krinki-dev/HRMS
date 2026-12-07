@@ -11,6 +11,9 @@ export const adminApi = {
   listProvisioningQueue: (params = {}) =>
     api.get('/platform/admin/provisioning-queue', { params }).then(r => r.data),
 
+  retryProvisioning: (id, reason) =>
+    api.post(`/platform/admin/provisioning-queue/${id}/retry`, { reason }).then(r => r.data),
+
   getPlanCatalog: () =>
     api.get('/platform/admin/plans').then(r => r.data),
 
