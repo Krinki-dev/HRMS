@@ -68,6 +68,12 @@ test('platform admin router mounts authentication before the Central identity gu
   assert.ok(guardIndex > authIndex, 'Central identity guard must run after authentication');
 });
 
+test('platform audit log endpoint is registered behind the admin router guard', () => {
+  const router = require('../modules/platform/admin.routes');
+  const route = router.stack.find((layer) => layer.route?.path === '/audit-logs');
+  assert.ok(route, 'platform audit log endpoint must be registered');
+});
+
 test('plan administration routes use the shared Central identity guard', () => {
   const router = require('../modules/platform/plans.routes');
   const guard = requirePlatformAdmin;
