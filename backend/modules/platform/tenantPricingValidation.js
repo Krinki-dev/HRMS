@@ -32,7 +32,7 @@ const FIELD_MAP = {
 const MODULES = new Set([
   'employees', 'attendance', 'leave', 'payroll', 'compliance', 'recruitment',
   'performance', 'training', 'assets', 'expenses', 'reports', 'automation',
-  'notifications', 'settings', 'documents', 'fieldforce', 'ai',
+  'notifications', 'settings', 'documents',
 ]);
 
 function invalid(message) {
