@@ -592,24 +592,41 @@ router.get('/tenants/:id/modules', async (req, res) => {
  */
 router.put('/tenants/:id/modules', async (req, res) => {
   try {
-    const c = getCentral();
     const { modules } = req.body;
-    if (!Array.isArray(modules)) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'modules must be an array', 400);
+    if (!Array.isArray(modules) || modules.length > ALL_MODULES.length) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'modules must be a bounded array', 400);
+    }
+    if (modules.some((m) => !m || typeof m.name !== 'string' || !ALL_MODULES.includes(m.name))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'One or more module names are invalid', 400);
+    }
+    const normalizedModules = modules.map((m) => ({
+      name: m.name,
+      isActive: m.isActive === true,
+      customPricePaise: m.customPricePaise == null ? null : Number(m.customPricePaise),
+    }));
+    if (normalizedModules.some((m) => m.customPricePaise !== null && (!Number.isSafeInteger(m.customPricePaise) || m.customPricePaise < 0))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Module custom prices must be non-negative integer paise values', 400);
     }
 
-    for (const m of modules) {
-      if (!ALL_MODULES.includes(m.name)) continue;
-      await c.$queryRaw`
-        INSERT INTO tenant_modules (tenant_id, module_name, is_active, enabled_at, custom_price_paise)
-        VALUES (${req.params.id}::uuid, ${m.name}, ${!!m.isActive}, NOW(), ${m.customPricePaise || null})
-        ON CONFLICT (tenant_id, module_name) DO UPDATE
-          SET is_active  = ${!!m.isActive},
-              custom_price_paise = ${m.customPricePaise || null},
-              enabled_at  = CASE WHEN ${!!m.isActive} THEN NOW() ELSE tenant_modules.enabled_at END,
-              disabled_at = CASE WHEN NOT ${!!m.isActive} THEN NOW() ELSE NULL END
-      `;
-    }
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      for (const m of normalizedModules) {
+        await tx.$queryRaw`
+          INSERT INTO tenant_modules (tenant_id, module_name, is_active, enabled_at, custom_price_paise)
+          VALUES (${req.params.id}::uuid, ${m.name}, ${m.isActive}, NOW(), ${m.customPricePaise})
+          ON CONFLICT (tenant_id, module_name) DO UPDATE
+            SET is_active = EXCLUDED.is_active,
+                custom_price_paise = EXCLUDED.custom_price_paise,
+                enabled_at = CASE WHEN EXCLUDED.is_active THEN NOW() ELSE tenant_modules.enabled_at END,
+                disabled_at = CASE WHEN NOT EXCLUDED.is_active THEN NOW() ELSE NULL END
+        `;
+      }
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.modules.updated',
+        targetType: 'tenant',
+        targetId: req.params.id,
+        metadata: { changedModules: normalizedModules.map(({ name, isActive }) => ({ name, isActive })) },
+      });
+    });
 
     return sendSuccess(res, null, 'Modules updated');
   } catch (err) {
