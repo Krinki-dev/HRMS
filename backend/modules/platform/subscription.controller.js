@@ -8,6 +8,13 @@ const { withTenantRLS, withPlatformAdminRLS } = require('../../shared/utils/rlsC
 const plansService = require('./plans.service');
 const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { buildFreePlanEntitlements, buildTrialPlanEntitlements } = require('./subscriptionEntitlements');
+const { recordPlatformAdminAudit } = require('./platformAdminAudit');
+const { validateTenantPricingUpdate } = require('./tenantPricingValidation');
+
+function withSubscriptionRLS(req, tenantId, fn) {
+  if (req.user?.is_platform_admin === true) return withPlatformAdminRLS(centralPrisma, fn);
+  return withTenantRLS(centralPrisma, tenantId, fn);
+}
 
 /**
  * Fetches the pricing configuration and current subscription status for a tenant.
@@ -15,31 +22,35 @@ const { buildFreePlanEntitlements, buildTrialPlanEntitlements } = require('./sub
 exports.getTenantPricing = async (req, res) => {
   try {
     const { tenantId } = req.params;
-
-    // SET LOCAL app.current_tenant must be issued and consumed inside the
-    // SAME transaction as the queries it protects — see shared/utils/rlsContext.js.
-    const [config, modules, tenant] = await withTenantRLS(centralPrisma, tenantId, (tx) => Promise.all([
+    const [config, modules, tenant] = await withSubscriptionRLS(req, tenantId, (tx) => Promise.all([
       tx.tenant_pricing_configs.findUnique({ where: { tenant_id: tenantId } }),
       tx.tenant_modules.findMany({ where: { tenant_id: tenantId, is_active: true } }),
-      tx.tenants.findUnique({ where: { id: tenantId }, select: { max_employees: true } })
+      tx.tenants.findUnique({
+        where: { id: tenantId },
+        select: { id: true, plan: true, plan_expires_at: true, max_employees: true, is_active: true },
+      }),
     ]));
 
+    if (!tenant || !tenant.is_active) {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Active tenant not found.', 404);
+    }
     if (!config) {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'Pricing configuration not found.', 404);
     }
 
-    // Get current employee count (This usually comes from the tenant's specific DB)
-    // For billing preview, we use the max_employees or a cached count
-    const employeeCount = tenant?.max_employees || 0;
-    const activeModuleNames = modules.map(m => m.module_name);
-
-    const calculation = calculateSubscription(config, activeModuleNames, employeeCount);
+    const employeeCount = tenant.max_employees || 0;
+    const activeModules = modules.map((module) => ({
+      module_name: module.module_name,
+      custom_price_paise: module.custom_price_paise,
+    }));
+    const calculation = calculateSubscription(config, activeModules, employeeCount);
 
     return sendSuccess(res, {
       config,
-      activeModules: activeModuleNames,
+      tenant: { id: tenant.id, plan: tenant.plan, planExpiresAt: tenant.plan_expires_at, maxEmployees: tenant.max_employees },
+      activeModules: activeModules.map((module) => module.module_name),
       employeeCount,
-      currentBillingPreview: calculation
+      currentBillingPreview: calculation,
     }, 'Pricing configuration retrieved.');
   } catch (error) {
     logger.error(`${THEME.ICONS.ERROR} [getTenantPricing] Failed:`, error);
@@ -53,36 +64,69 @@ exports.getTenantPricing = async (req, res) => {
 exports.updateTenantPricing = async (req, res) => {
   try {
     const { tenantId } = req.params;
-    const updateData = req.body;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(tenantId || ''))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Invalid tenant ID.', 400);
+    }
 
-    // Sanitize input: Percentages should be decimals/numbers
-    const formattedData = {
-      base_price_paise: updateData.basePricePaise,
-      employee_cap: updateData.employeeCap,
-      discount_base_pct: updateData.discountBasePct,
-      discount_bundle_pct: updateData.discountBundlePct,
-      bundle_trigger_count: updateData.bundleTriggerCount,
-      discount_tenure_pct: updateData.discountTenurePct,
-      tenure_months: updateData.tenureMonths,
-      offer_flat_paise: updateData.offerFlatPaise,
-      offer_expiry_date: updateData.offerExpiryDate ? new Date(updateData.offerExpiryDate) : undefined,
-      is_stackable: updateData.isStackable,
-      final_override_paise: updateData.finalOverridePaise,
-      billing_cycle: updateData.billingCycle,
-      discount_module_pct: updateData.discountModulePct // Should be JSON
-    };
+    const { data, modules, changedFields } = validateTenantPricingUpdate(req.body);
+    const result = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const tenant = await tx.tenants.findUnique({
+        where: { id: tenantId },
+        select: { id: true, is_active: true },
+      });
+      if (!tenant || !tenant.is_active) return { notFound: true };
 
-    // Remove undefined fields
-    Object.keys(formattedData).forEach(key => formattedData[key] === undefined && delete formattedData[key]);
+      let updatedConfig = null;
+      if (Object.keys(data).length) {
+        updatedConfig = await tx.tenant_pricing_configs.upsert({
+          where: { tenant_id: tenantId },
+          update: data,
+          create: { tenant_id: tenantId, ...data },
+        });
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.pricing.updated',
+          targetType: 'tenant',
+          targetId: tenantId,
+          metadata: { changedFields },
+        });
+      }
 
-    const updated = await withTenantRLS(centralPrisma, tenantId, (tx) => tx.tenant_pricing_configs.update({
-      where: { tenant_id: tenantId },
-      data: formattedData
-    }));
+      if (modules !== undefined) {
+        for (const module of modules) {
+          const now = new Date();
+          await tx.tenant_modules.upsert({
+            where: { uq_tenant_module: { tenant_id: tenantId, module_name: module.name } },
+            update: {
+              is_active: module.isActive,
+              custom_price_paise: module.customPricePaise,
+              enabled_at: module.isActive ? now : undefined,
+              disabled_at: module.isActive ? null : now,
+            },
+            create: {
+              tenant_id: tenantId,
+              module_name: module.name,
+              is_active: module.isActive,
+              custom_price_paise: module.customPricePaise,
+              enabled_at: module.isActive ? now : null,
+              disabled_at: module.isActive ? null : now,
+            },
+          });
+        }
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.modules.updated',
+          targetType: 'tenant',
+          targetId: tenantId,
+          metadata: { changedModules: modules.map(({ name, isActive }) => ({ name, isActive })) },
+        });
+      }
 
-    logger.info(`${THEME.ICONS.SUCCESS} Updated pricing for tenant ${tenantId}`);
-    return sendSuccess(res, updated, 'Pricing configuration updated successfully.');
+      return { config: updatedConfig || await tx.tenant_pricing_configs.findUnique({ where: { tenant_id: tenantId } }) };
+    });
+
+    if (result.notFound) return sendError(res, ERROR_CODES.NOT_FOUND, 'Active tenant not found.', 404);
+    return sendSuccess(res, result.config, 'Billing configuration updated successfully.');
   } catch (error) {
+    if (error.status === 400) return sendError(res, ERROR_CODES.VALIDATION, error.message, 400);
     logger.error(`${THEME.ICONS.ERROR} [updateTenantPricing] Failed:`, error);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to update pricing.', 500);
   }
@@ -127,7 +171,7 @@ exports.getTenantInvoices = async (req, res) => {
   try {
     const { tenantId } = req.params;
 
-    const invoices = await withTenantRLS(centralPrisma, tenantId, (tx) => tx.invoices.findMany({
+    const invoices = await withSubscriptionRLS(req, tenantId, (tx) => tx.invoices.findMany({
       where: { tenant_id: tenantId },
       orderBy: { period_start: 'desc' },
       take: 24 // Last 2 years
@@ -147,7 +191,7 @@ exports.downloadInvoicePDF = async (req, res) => {
   try {
     const { tenantId, invoiceId } = req.params;
 
-    const [invoice, tenant] = await withTenantRLS(centralPrisma, tenantId, (tx) => Promise.all([
+    const [invoice, tenant] = await withPlatformAdminRLS(centralPrisma, (tx) => Promise.all([
       tx.invoices.findFirst({ where: { id: invoiceId, tenant_id: tenantId } }),
       tx.tenants.findUnique({ where: { id: tenantId } })
     ]));
