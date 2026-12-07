@@ -50,14 +50,6 @@ export default function AdminClientDetail() {
   });
   const t = tenantRes?.data ?? tenantRes;
 
-  const { data: planCatalogRes } = useQuery({
-    queryKey: ['platform-plan-catalog'],
-    queryFn: adminApi.getPlanCatalog,
-    staleTime: 60_000,
-  });
-  const planCatalog = planCatalogRes?.data?.plans || planCatalogRes?.plans || [];
-  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), 'trial', t?.plan].filter(Boolean))];
-
   const { data: modsRes } = useQuery({
     queryKey: ['admin-tenant-modules', id],
     queryFn:  () => adminApi.getModules(id),
@@ -86,14 +78,6 @@ export default function AdminClientDetail() {
     enabled:  !!id && tab === 'email',
   });
   const notifCfg = notifRes?.data?.config || notifRes?.config || {};
-
-  const [planEdit, setPlanEdit] = useState(false);
-  const [planVal,  setPlanVal]  = useState('');
-  const updateM = useMutation({
-    mutationFn: (data) => adminApi.updateTenant(id, data),
-    onSuccess:  () => { toast.success('Updated'); setPlanEdit(false); qc.invalidateQueries({ queryKey: ['admin-tenant', id] }); },
-    onError:    (e) => toast.error(e.response?.data?.message || 'Failed'),
-  });
 
   const suspendM = useMutation({
     mutationFn: () => adminApi.suspendTenant(id, ''),
@@ -185,32 +169,14 @@ export default function AdminClientDetail() {
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
 
-            {}
-            {planEdit ? (
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <select
-                  className="form-input"
-                  style={{ width: 130, fontSize: 11 }}
-                  defaultValue={t.plan}
-                  onChange={e => setPlanVal(e.target.value)}
-                >
-                  {planOptions.map(p => <option key={p} value={p}>{planCatalog.find((item) => item.slug === p)?.name || p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-                </select>
-                <button className="btn-sm" style={{ color: 'var(--admin-success)', borderColor: 'rgba(22,163,74,0.24)' }}
-                  onClick={() => updateM.mutate({ plan: planVal || t.plan })}
-                  disabled={updateM.isPending}>
-                  {updateM.isPending ? '…' : 'Save'}
-                </button>
-                <button className="btn-sm" onClick={() => setPlanEdit(false)}>✕</button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ background: `${PLAN_COLOR[t.plan] || 'var(--admin-text-soft)'}22`, color: PLAN_COLOR[t.plan] || 'var(--admin-text-soft)', fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 4 }}>
-                  {(t.plan || 'free').toUpperCase()}
-                </span>
-                <button className="btn-sm" onClick={() => { setPlanEdit(true); setPlanVal(t.plan); }}>Change plan</button>
-              </div>
-            )}
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <span style={{ background: `${PLAN_COLOR[t.plan] || 'var(--admin-text-soft)'}22`, color: PLAN_COLOR[t.plan] || 'var(--admin-text-soft)', fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 4 }}>
+                {(t.plan || 'free').toUpperCase()}
+              </span>
+              <span style={{ fontSize: 10, color: 'var(--admin-text-muted)' }}>
+                Plan changes require the tenant billing workflow
+              </span>
+            </div>
 
             <span className={`badge ${t.isActive ? 'badge-active' : 'badge-suspended'}`}>
               {t.isActive ? 'Active' : 'Suspended'}
