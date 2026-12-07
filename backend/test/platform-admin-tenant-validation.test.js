@@ -4,11 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validateTenantAdminUpdate } = require('../modules/platform/tenantAdminValidation');
 
-test('tenant admin update accepts a bounded plan, seat limit, expiry, and contact fields', () => {
+test('tenant admin update accepts bounded seat limits and contact fields', () => {
   const result = validateTenantAdminUpdate({
-    plan: 'starter',
     maxEmployees: 250,
-    planExpiresAt: '2027-01-31T00:00:00.000Z',
     adminName: 'Platform Customer Admin',
     adminEmail: 'admin@example.test',
     adminPhone: '+91 98765 43210',
@@ -18,11 +16,13 @@ test('tenant admin update accepts a bounded plan, seat limit, expiry, and contac
   assert.deepEqual(result, { valid: true, errors: [] });
 });
 
-test('tenant admin update rejects malformed plan slugs and unsafe employee limits', () => {
-  const result = validateTenantAdminUpdate({ plan: 'starter; DROP TABLE tenants', maxEmployees: -1 });
-  assert.equal(result.valid, false);
-  assert.ok(result.errors.some((message) => message.includes('plan slug')));
-  assert.ok(result.errors.some((message) => message.includes('Employee limit')));
+test('tenant admin update rejects direct plan and expiry overrides', () => {
+  const plan = validateTenantAdminUpdate({ plan: 'starter' });
+  const expiry = validateTenantAdminUpdate({ planExpiresAt: '2027-01-31T00:00:00.000Z' });
+  assert.equal(plan.valid, false);
+  assert.ok(plan.errors.some((message) => message.includes('verified subscription workflow')));
+  assert.equal(expiry.valid, false);
+  assert.ok(expiry.errors.some((message) => message.includes('verified billing workflow')));
 });
 
 test('tenant admin update rejects non-integer and excessive employee limits', () => {
@@ -31,20 +31,18 @@ test('tenant admin update rejects non-integer and excessive employee limits', ()
   }
 });
 
-test('tenant admin update rejects invalid expiry, email, phone, and color values', () => {
+test('tenant admin update rejects invalid email, phone, and color values', () => {
   const result = validateTenantAdminUpdate({
-    planExpiresAt: 'not-a-date',
     adminEmail: 'not-an-email',
     adminPhone: 'call-me-maybe',
     primaryColor: 'url(javascript:alert(1))',
   });
   assert.equal(result.valid, false);
-  assert.equal(result.errors.length, 4);
+  assert.equal(result.errors.length, 3);
 });
 
-test('tenant admin update permits explicit null expiry and blank optional contact values', () => {
+test('tenant admin update permits blank optional contact values and nullable branding fields', () => {
   const result = validateTenantAdminUpdate({
-    planExpiresAt: null,
     adminEmail: '',
     adminPhone: '',
     primaryColor: null,
@@ -53,18 +51,10 @@ test('tenant admin update permits explicit null expiry and blank optional contac
   assert.deepEqual(result, { valid: true, errors: [] });
 });
 
-test('tenant admin update rejects a syntactically valid plan absent from the live catalogue', () => {
-  const result = validateTenantAdminUpdate({ plan: 'enterprise' }, { planSlugs: ['free', 'pro'] });
-  assert.equal(result.valid, false);
-  assert.ok(result.errors.some((message) => message.includes('plan catalogue')));
-});
-
-test('tenant admin update accepts a plan that exists in the live catalogue', () => {
-  const result = validateTenantAdminUpdate({ plan: 'custom' }, { planSlugs: ['free', 'custom', 'pro'] });
-  assert.deepEqual(result, { valid: true, errors: [] });
-});
-
-test('tenant admin update accepts the system Trial state alongside catalogue plans', () => {
-  const result = validateTenantAdminUpdate({ plan: 'trial' }, { planSlugs: ['free', 'custom', 'pro', 'trial'] });
-  assert.deepEqual(result, { valid: true, errors: [] });
+test('tenant admin update blocks plan overrides regardless of catalogue membership', () => {
+  for (const plan of ['free', 'trial', 'starter', 'enterprise', 'custom']) {
+    const result = validateTenantAdminUpdate({ plan });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some((message) => message.includes('verified subscription workflow')));
+  }
 });
