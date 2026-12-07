@@ -73,7 +73,7 @@ test('requires a decryptor for encrypted tenant URLs',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',
     db_url:'encrypted-value',
-  }),{}),/decryption function is required/);
+  }),{env:{CUSTOMER_DATABASE_CONNECTIONS_ENABLED:'true'}}),/decryption function is required/);
 });
 test('rejects non-PostgreSQL and unsupported legacy hybrid routing',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({
