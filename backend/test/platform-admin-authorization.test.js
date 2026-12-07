@@ -62,18 +62,19 @@ test('missing authenticated identity is rejected', () => {
 
 test('platform admin router mounts authentication before the Central identity guard', () => {
   const router = require('../modules/platform/admin.routes');
-  const guard = router.stack.find((layer) => layer.name === 'requirePlatformAdmin');
-  assert.ok(guard, 'admin router must install the shared platform admin guard');
+  const authIndex = router.stack.findIndex((layer) => layer.name === 'authMiddleware');
+  const guardIndex = router.stack.findIndex((layer) => layer.name === 'requirePlatformAdmin');
+  assert.ok(authIndex >= 0, 'admin router must authenticate before authorization');
+  assert.ok(guardIndex > authIndex, 'Central identity guard must run after authentication');
 });
 
 test('plan administration routes use the shared Central identity guard', () => {
   const router = require('../modules/platform/plans.routes');
   const guard = requirePlatformAdmin;
-  const protectedPaths = ['/admin/plans', '/admin/plans/pricing', '/admin/plans/discounts', '/admin/plans/promos'];
-  for (const path of protectedPaths) {
-    const route = router.stack.find((layer) => layer.route?.path === path);
-    assert.ok(route, `missing route ${path}`);
-    assert.ok(route.route.stack.some((layer) => layer.handle === guard), `route ${path} lacks platform admin guard`);
+  const protectedRoutes = router.stack.filter((layer) => layer.route?.path.startsWith('/admin/plans'));
+  assert.ok(protectedRoutes.length > 0, 'plan administration routes should be registered');
+  for (const route of protectedRoutes) {
+    assert.ok(route.route.stack.some((layer) => layer.handle === guard), `route ${route.route.path} lacks platform admin guard`);
   }
 });
 
@@ -85,9 +86,11 @@ test('subscription tenant-targeted billing routes require Central platform admin
     '/admin/subscription/:tenantId/invoices/:invoiceId/pdf',
   ];
   for (const path of protectedPaths) {
-    const route = router.stack.find((layer) => layer.route?.path === path);
-    assert.ok(route, `missing route ${path}`);
-    assert.ok(route.route.stack.some((layer) => layer.handle === requirePlatformAdmin), `route ${path} lacks platform admin guard`);
+    const routes = router.stack.filter((layer) => layer.route?.path === path);
+    assert.ok(routes.length > 0, `missing route ${path}`);
+    for (const route of routes) {
+      assert.ok(route.route.stack.some((layer) => layer.handle === requirePlatformAdmin), `route ${path} lacks platform admin guard`);
+    }
   }
 });
 
