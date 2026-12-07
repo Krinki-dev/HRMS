@@ -32,8 +32,8 @@ exports.getTenantPricing = async (req, res) => {
       }),
     ]));
 
-    if (!tenant || !tenant.is_active) {
-      return sendError(res, ERROR_CODES.NOT_FOUND, 'Active tenant not found.', 404);
+    if (!tenant) {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found.', 404);
     }
     if (!config) {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'Pricing configuration not found.', 404);
@@ -73,9 +73,9 @@ exports.updateTenantPricing = async (req, res) => {
     const result = await withPlatformAdminRLS(centralPrisma, async (tx) => {
       const tenant = await tx.tenants.findUnique({
         where: { id: tenantId },
-        select: { id: true, is_active: true },
+        select: { id: true },
       });
-      if (!tenant || !tenant.is_active) return { notFound: true };
+      if (!tenant) return { notFound: true };
 
       let updatedConfig = null;
       if (Object.keys(data).length) {
@@ -124,7 +124,7 @@ exports.updateTenantPricing = async (req, res) => {
       return { config: updatedConfig || await tx.tenant_pricing_configs.findUnique({ where: { tenant_id: tenantId } }) };
     });
 
-    if (result.notFound) return sendError(res, ERROR_CODES.NOT_FOUND, 'Active tenant not found.', 404);
+    if (result.notFound) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found.', 404);
     return sendSuccess(res, result.config, 'Billing configuration updated successfully.');
   } catch (error) {
     if (error.status === 400) return sendError(res, ERROR_CODES.VALIDATION, error.message, 400);
