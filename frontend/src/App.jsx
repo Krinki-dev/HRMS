@@ -22,6 +22,7 @@ import AdminMarketing    from './pages/admin/AdminMarketing';
 import AdminSettings     from './pages/admin/AdminSettings';
 import AdminDocuments    from './pages/admin/AdminDocuments';
 import AdminAuditLogs     from './pages/admin/AdminAuditLogs';
+import AdminProvisioningQueue from './pages/admin/AdminProvisioningQueue';
 
 import LandingPage         from './pages/landing/LandingPage';
 import SmartLoginPage      from './pages/auth/SmartLoginPage';
@@ -208,6 +209,7 @@ export default function App() {
               <Route path="settings"    element={<AdminSettings />} />
               <Route path="documents"   element={<AdminDocuments />} />
               <Route path="audit-logs"  element={<AdminAuditLogs />} />
+              <Route path="provisioning" element={<AdminProvisioningQueue />} />
             </Route>
 
             <Route path="/platform"   element={<Navigate to="/admin" replace />} />
