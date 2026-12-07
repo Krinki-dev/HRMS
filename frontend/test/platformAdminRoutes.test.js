@@ -5,12 +5,16 @@ import { readFile } from 'node:fs/promises';
 const appSource = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const layoutSource = await readFile(new URL('../src/components/admin/AdminLayout.jsx', import.meta.url), 'utf8');
 
-test('every Platform Admin sidebar destination is registered in the active application router', () => {
+test('every Platform Admin sidebar destination is registered inside the guarded admin route group', () => {
   const destinations = [...layoutSource.matchAll(/path:\s*'\/admin\/([^']+)'/g)]
     .map((match) => match[1]);
 
   assert.ok(destinations.length > 0, 'Platform Admin sidebar must expose destinations');
-  const routeLines = appSource.split('\n').filter((line) => line.includes('<Route'));
+  const adminStart = appSource.indexOf('<Route path="/admin"');
+  const adminEnd = appSource.indexOf('</Route>', adminStart);
+  assert.ok(adminStart >= 0 && adminEnd > adminStart, 'Platform Admin route group must exist');
+  const adminRouteBlock = appSource.slice(adminStart, adminEnd);
+
   for (const destination of destinations) {
     assert.ok(
       adminRouteBlock.includes(`path="${destination}"`),
