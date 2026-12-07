@@ -17,7 +17,6 @@ const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConf
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
 const { getCentralKycRecordCount, getEmployeeCapacity } = require('./adminMetrics');
 const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
-const plansService = require('./plans.service');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
 const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
@@ -993,83 +992,6 @@ router.get('/settings', async (req, res) => {
     logger.error(`${THEME.ICONS.ERROR} [Admin/settings fetch] Failure:`, err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to fetch settings', 500);
   }
-});
-
-/**
- * GET /plans
- * Returns the dynamic configuration object needed by PricingManager.
- */
-router.get('/plans', async (req, res) => {
-  try {
-    const c = getCentral();
-    const row = await c.$queryRaw`SELECT values FROM platform_settings WHERE id = 'Subscription Plans' LIMIT 1`;
-    
-    const defaults = { 
-      plans: [
-        { id: 'starter', name: 'Starter', price: 2999, maxEmployees: 100, features: ['Core HR', 'Payroll'] },
-        { id: 'pro', name: 'Professional', price: 7999, maxEmployees: null, features: ['Advanced HR', 'Recruitment'] }
-      ], 
-      modulePricing: {},
-      discounts: { tenure: [], bundle: {} },
-      promoCodes: [],
-      gstRate: 18 
-    };
-
-    if (row.length && row[0].values) {
-      return sendSuccess(res, { ...defaults, ...row[0].values });
-    }
-    return sendSuccess(res, defaults);
-  } catch (err) {
-    return sendError(res, ERROR_CODES.SERVER, 'Failed to load plans', 500);
-  }
-});
-
-/**
- * GET /plans
- * Returns the dynamic platform plan catalog based on market research and the pricing guide.
- */
-router.get('/plans', async (req, res) => {
-  const plans = [
-    { 
-      id: 'starter', 
-      name: 'Starter', 
-      price: 1499, 
-      originalPrice: 2999,
-      period: 'month', 
-      baseEmployees: 25,
-      expansionPrice: 50,
-      features: ['Core HR Foundation', 'Attendance & Leave', 'Standard Support'],
-      modules: [
-        { id: 'payroll', name: 'Payroll', price: 30, type: 'per_employee', desc: 'Auto-filing & TDS' },
-        { id: 'compliance', name: 'Compliance', price: 18, type: 'per_employee', desc: 'PF/ESI/PT/LWF' },
-        { id: 'field_force', name: 'Field Force', price: 25, type: 'per_employee', desc: 'GPS Tracking' }
-      ]
-    },
-    { 
-      id: 'pro', 
-      name: 'Professional', 
-      price: 4999, 
-      period: 'month', 
-      highlight: true, 
-      baseEmployees: 100,
-      expansionPrice: 40,
-      features: ['Everything in Starter', 'Recruitment ATS', 'Priority Support'],
-      modules: [
-        { id: 'payroll', name: 'Payroll', price: 25, type: 'per_employee' },
-        { id: 'recruitment', name: 'Recruitment', price: 1200, type: 'flat', desc: 'ATS & Job Boards' },
-        { id: 'performance', name: 'Performance', price: 900, type: 'flat', desc: 'KRA/KPI Appraisal' }
-      ]
-    },
-    { 
-      id: 'enterprise', 
-      name: 'Enterprise', 
-      price: null, 
-      period: null, 
-      features: ['No Employee Limits', 'Own Server Deployment', 'Dedicated Account Manager'],
-      note: 'Per-employee hosting fees are waived for "Own Cloud" or "On-Premise" models.'
-    }
-  ];
-  return sendSuccess(res, { plans, gstRate: 18 });
 });
 
 /**
