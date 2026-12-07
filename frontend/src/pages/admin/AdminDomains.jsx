@@ -63,8 +63,8 @@ export default function AdminDomains() {
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="card-header">
           <div>
-            <div className="card-title">Active custom domains</div>
-            <div className="card-sub">Enterprise/Pro clients using their own domain</div>
+            <div className="card-title">Mapped custom domains</div>
+            <div className="card-sub">Paid clients with a custom-domain mapping awaiting DNS and SSL verification</div>
           </div>
           <button className="btn-primary" onClick={() => setAddModal(true)}>+ Map domain</button>
         </div>
