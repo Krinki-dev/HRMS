@@ -21,7 +21,7 @@
  *   - `jwt.claims.is_platform_admin` → platform-wide access to tenant-scoped
  *     rows and exclusive access to tenants,
  *     central_gst_records, platform_settings, payment_webhook_events,
- *     company_document_reviews, and tenant_migration_jobs.
+ *     company_document_reviews, tenant_migration_jobs, and platform_admin_audit_logs.
  *
  * Policy parity is maintained in both
  * `backend/db-migrations/20261128_central_rls_policy_completion.sql` and
