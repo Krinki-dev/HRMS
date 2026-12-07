@@ -977,7 +977,8 @@ router.put('/settings', async (req, res) => {
     if (typeof targetId !== 'string' || !targetId) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Settings section is invalid', 400);
     }
-    const { changedFields } = validatePlatformSettingsUpdate(targetId, values);
+    validatePlatformSettingsUpdate(targetId, values);
+    let changedFields = Object.keys(values);
 
     logger.info(`${THEME.ICONS.SAVE} [Admin/settings] Updating section: ${targetId}`);
 
@@ -1000,6 +1001,7 @@ router.put('/settings', async (req, res) => {
       delete values.gstApiKey;
     }
 
+    changedFields = Object.keys(values);
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
       await tx.$executeRaw`
         INSERT INTO platform_settings (id, values, updated_at)
