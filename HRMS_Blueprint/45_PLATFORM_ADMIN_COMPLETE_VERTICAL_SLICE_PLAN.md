@@ -70,11 +70,11 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Added `platform_admin_audit_logs` to the Central Prisma schema, Central SQL bootstrap and an idempotent dated migration, with RLS restricted to Central platform admins.
 - Tenant update, suspension and activation now write audit events in the same Central transaction as the state change. Events include actor, action, tenant target, reason, changed-field names, IP and bounded user-agent; field values and secrets are not copied into metadata.
 - Added a bounded, cursor-paginated `GET /platform/admin/audit-logs` endpoint and a Platform Admin Audit Log page in the sidebar.
-- **Coverage remains partial:** plan/pricing changes, document decisions, settings, billing and storage operations still need to be routed through the same audit writer before the Central audit trail can be called complete. Exact-head schema/RLS and CI verification is pending.
+- **Coverage is now broader but still partial:** tenant changes, module entitlements, platform settings, plan/pricing/discount/promo mutations and company-document decisions use the Central audit writer. Billing/payment and storage/provisioning operations still need explicit audit events and UI-to-database acceptance before the audit trail is complete. Exact-head schema/RLS and CI verification is pending.
 
 ### Confirmed Platform Admin completion blockers
 
-- **Central audit trail is not yet implemented for platform-owner actions.** The existing tenant `audit_logs` table belongs to tenant databases and is not a substitute for an immutable Central audit stream covering cross-tenant plan changes, suspension/activation, settings and document review.
+- **Central audit trail coverage is not yet complete.** The append-only Central table, RLS policy, audit API and UI are implemented; tenant, settings, plan/pricing/promo and document-review changes are recorded. Billing/payment, storage/provisioning and certain operational actions remain outside the audit stream.
 - **Provisioning recovery is not yet a complete Admin workflow.** Registration records provisioning state and leases, but the Admin panel still needs a bounded queue for failed/expired leases, safe retry controls, ownership checks, idempotency and recovery evidence.
 - **Custom-domain lifecycle is incomplete.** Domain mapping is stored and displayed as unverified; DNS ownership verification, routing readiness and certificate/SSL provisioning are not implemented. The UI intentionally does not mark mapped domains as live.
 - **Permanent tenant deletion remains disabled by design.** A safe restore drill, schema-ownership proof and independent approval flow must exist before either backend or UI can enable it.
@@ -103,14 +103,22 @@ A workstream is not complete merely because a page renders or a route returns HT
 9. **Operations:** recovery, backup/restore, rate limits, secret management, SMTP/SMS/payment/storage dependencies and health/readiness are documented.
 10. **Owner sign-off:** production credentials, production DB role, external-provider accounts, DNS and go-live approval remain owner-controlled. Never request secrets in chat.
 
-## 5. Verification checkpoint\n\n- Backend Tests passed on commit `99957cbbf1711e41ae1cd0457819d1880dfcbd71` after the Central KYC metric, SMTP TLS, GST-key masking and ciphertext-fallback corrections. The subsequent stable tenant-pagination patch has its own Backend Tests and PostgreSQL integration runs in progress; do not treat those as passed yet.\n- Frontend Build passed on commit `00adbc4278a995a3c537c589733feca0c6dee400` after the strict frontend platform-admin gate and active-company metric label correction.\n- Tenant Migration PostgreSQL Integration passed on commit `99957cbbf1711e41ae1cd0457819d1880dfcbd71`; latest tenant-query changes do not modify schema, but exact-head integration verification is running.\n\n## 6. Active execution order inside Platform Admin
+## 5. Verification checkpoint
+
+- **Backend Tests:** PASS — workflow run 2307, commit `8e2ee84f43b1b01587d40e3ae99e584a245f24fb`. Includes plan-service transaction tests, audit event catalog tests, audit migration idempotency and the backend test suite.
+- **Tenant Migration PostgreSQL Integration:** PASS — workflow run 1655, same commit. Includes the disposable PostgreSQL audit RLS / append-only integration test.
+- **Frontend Build:** PASS — workflow run 82, commit `70663b12e740f2ef5cb4aeec159c4d8a21bf2a05`. Includes frontend unit tests and the production Vite build, including the expanded Audit Logs filters.
+- Backend and frontend checks ran on different commits because they were triggered by changes in their respective layers. The later commit after these checks only updated this plan document; no production deployment or live database operation was performed.
+- **Still not verified:** complete browser journeys across every admin page; a full UI-to-API-to-Central-PostgreSQL round-trip for every control; payment gateway/webhook and external SMTP/SMS integrations; tenant provisioning recovery; domain DNS/SSL lifecycle; production DB role configuration; staging backup/restore drill; owner go-live sign-off.
+
+\n\n## 6. Active execution order inside Platform Admin
 
 - **P0-A — Authorization foundation:** shared Central guard, route coverage and tenant-targeted billing boundaries. Shared guard, frontend role-fallback removal and route/unit coverage are implemented; backend suite passed. Cross-tenant HTTP integration is still required before closure.
 - **P0-B — Frontend route/API completeness:** reconcile the active `App.jsx` route table with mounted APIs, remove stale duplicate route registries and confirm response envelopes.
 - **P0-C — Tenant lifecycle and provisioning:** registration, lease expiry recovery, activation, suspension, safe deletion, entitlements and audit. Current registration uses a 30-minute token lease, inactive Central index and atomic operational seed; no expired-lease recovery worker/admin retry exists. A crash can strand a provisioning row and block the same subdomain/email. Do not add a superficial Retry button until idempotent resume/compensation and bootstrap-identity recovery are designed and tested.
 - **P0-D — Plan, pricing and billing:** reconcile UI, API, calculation logic and Central schema; test payment and renewal idempotency.
 - **P0-E — Storage lifecycle:** complete dedicated schema provisioning, copy validation, cutover, rollback and customer-owned DB security gates.
-- **P0-F — Platform settings and security:** SMTP TLS verification and secret redaction fixes are implemented; settings validation, audit and dependency tests remain.
+- **P0-F — Platform settings and security:** SMTP TLS verification and secret redaction fixes are implemented; settings mutations are audited and the audit migration/RLS has disposable-PostgreSQL coverage. Continue with settings input allowlists and SMTP/SMS/GST provider integration tests.
 - **P0-G — Full admin acceptance:** browser journeys plus disposable PostgreSQL, authorization matrix, regression suite, runbooks and exact-head CI.
 
 ## 7. Explicitly paused — Talent / Employee
