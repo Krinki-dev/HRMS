@@ -106,6 +106,6 @@ test('KYC tenant RLS policy and tenant-scoped uniqueness match in both install p
 
 test('tenant migration-job trigger uses a valid PostgreSQL dollar-quoted function body', () => {
   const migrationJobs = fs.readFileSync(path.join(root, 'db-migrations/20261125_tenant_migration_jobs.sql'), 'utf8');
-  assert.match(migrationJobs, /LANGUAGE plpgsql\\s+AS \\$\\$[\\s\\S]*?END;\\s+\\$\\$;/);
-  assert.doesNotMatch(migrationJobs, /LANGUAGE plpgsql\\s+AS \\$\\s/);
+  assert.match(migrationJobs, /LANGUAGE plpgsql\s+AS \$\$[\s\S]*?END;\s+\$\$;/);
+  assert.doesNotMatch(migrationJobs, /LANGUAGE plpgsql\s+AS \$\s/);
 });
