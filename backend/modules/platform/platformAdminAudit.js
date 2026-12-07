@@ -6,6 +6,7 @@ const ACTIONS = new Set([
   'tenant.activated',
   'tenant.soft_deleted',
   'tenant.modules.updated',
+  'tenant.pricing.updated',
   'platform.settings.updated',
   'plan.created',
   'plan.updated',
