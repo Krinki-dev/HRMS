@@ -15,6 +15,23 @@ const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const logger = require('../../shared/utils/logger');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { normalizeHostname, buildHostnameCandidates } = require('../../shared/utils/domainRouting');
+const { extractPublicThemeSettings } = require('./platformThemeSettings');
+
+/**
+ * GET /theme
+ * Public, validated platform-wide theme palette. No settings secrets are exposed.
+ */
+router.get('/theme', async (req, res) => {
+  try {
+    const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      SELECT values FROM platform_settings WHERE id = 'Theme' LIMIT 1
+    `);
+    return sendSuccess(res, extractPublicThemeSettings(rows[0]?.values || {}));
+  } catch (error) {
+    logger.warn(`[PlatformTheme] Theme settings unavailable: ${error.message}`);
+    return sendSuccess(res, {});
+  }
+});
 
 /**
  * GET /marketing
