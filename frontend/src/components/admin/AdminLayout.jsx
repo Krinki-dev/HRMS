@@ -13,6 +13,7 @@ import {
   Megaphone,
   Settings,
   FileCheck,
+  ScrollText,
   Building2,
   LogOut,
   PlusCircle,
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { path: '/admin/analytics',  icon: TrendingUp,        label: 'Analytics'          },
   { path: '/admin/marketing',  icon: Megaphone,         label: 'Marketing'          },
   { path: '/admin/documents',  icon: FileCheck,         label: 'Document Review'    },
+  { path: '/admin/audit-logs', icon: ScrollText,        label: 'Audit Log'           },
   { path: '/admin/settings',   icon: Settings,          label: 'Settings'           },
 ];
 
