@@ -71,17 +71,22 @@ jobs:
             --from-schema-datamodel prisma/schema.prisma \
             --to-url "$BASELINE_TEST_DATABASE_URL" \
             --exit-code
-      - name: Reject non-PostgreSQL output
+      - name: Reject non-PostgreSQL output and empty schema
         run: |
-          if grep -Ein 'BEGIN TRY|END TRY|NVARCHAR|DATETIME2|\[dbo\]|IDENTITY\(' baseline-artifact/migration.sql; then
+          if grep -Ein 'BEGIN TRY|END TRY|NVARCHAR|DATETIME2|\\[dbo\\]|IDENTITY\\(' baseline-artifact/migration.sql; then
             echo "Generated baseline contains SQL Server syntax."
             exit 1
           fi
           grep -Eiq 'CREATE TABLE|CREATE TYPE' baseline-artifact/migration.sql
+          TABLE_COUNT=$(grep -Ec '^CREATE TABLE' baseline-artifact/migration.sql || true)
+          INDEX_COUNT=$(grep -Ec '^CREATE (UNIQUE )?INDEX' baseline-artifact/migration.sql || true)
+          FK_COUNT=$(grep -Ec 'ADD CONSTRAINT .*FOREIGN KEY' baseline-artifact/migration.sql || true)
+          test "$TABLE_COUNT" -gt 0
+          echo "Generated PostgreSQL baseline: tables=$TABLE_COUNT indexes=$INDEX_COUNT foreign_keys=$FK_COUNT"
       - name: Record schema and artifact checksums
         run: |
           sha256sum prisma/schema.prisma baseline-artifact/migration.sql > baseline-artifact/SHA256SUMS
-          printf 'Source commit: %s\n' "$GITHUB_SHA" > baseline-artifact/SOURCE_COMMIT.txt
+          printf 'Source commit: %s\\n' "$GITHUB_SHA" > baseline-artifact/SOURCE_COMMIT.txt
       - name: Upload review-only baseline artifact
         uses: actions/upload-artifact@v4
         with:
