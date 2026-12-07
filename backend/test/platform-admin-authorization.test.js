@@ -103,8 +103,10 @@ test('company document review routes require Central platform admin identity', (
     '/company-documents/:id/review',
   ];
   for (const path of protectedPaths) {
-    const route = router.stack.find((layer) => layer.route?.path === path);
-    assert.ok(route, `missing route ${path}`);
-    assert.ok(route.route.stack.some((layer) => layer.handle === requirePlatformAdmin), `route ${path} lacks platform admin guard`);
+    const routes = router.stack.filter((layer) => layer.route?.path === path);
+    assert.ok(routes.length > 0, `missing route ${path}`);
+    for (const route of routes) {
+      assert.ok(route.route.stack.some((layer) => layer.handle === requirePlatformAdmin), `route ${path} lacks platform admin guard`);
+    }
   }
 });
