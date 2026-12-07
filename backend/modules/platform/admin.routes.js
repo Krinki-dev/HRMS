@@ -86,15 +86,15 @@ router.get('/stats', async (req, res) => {
     const [allTenants, recentTenants, totalEmployees, kycCount] = await Promise.all([
       c.$queryRaw`
         SELECT
-          COUNT(*)                                                    AS total,
+          COUNT(*) FILTER (WHERE deleted_at IS NULL)                  AS total,
           COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL)  AS active,
           COUNT(*) FILTER (WHERE is_active = false AND deleted_at IS NULL) AS suspended,
           COUNT(*) FILTER (WHERE deleted_at IS NOT NULL)              AS deleted,
-          COUNT(*) FILTER (WHERE plan = 'free')                       AS plan_free,
-          COUNT(*) FILTER (WHERE plan = 'trial')                      AS plan_trial,
-          COUNT(*) FILTER (WHERE plan = 'starter')                    AS plan_starter,
-          COUNT(*) FILTER (WHERE plan = 'pro')                        AS plan_pro,
-          COUNT(*) FILTER (WHERE plan = 'enterprise')                 AS plan_enterprise,
+          COUNT(*) FILTER (WHERE plan = 'free' AND deleted_at IS NULL)                       AS plan_free,
+          COUNT(*) FILTER (WHERE plan = 'trial' AND deleted_at IS NULL)                      AS plan_trial,
+          COUNT(*) FILTER (WHERE plan = 'starter' AND deleted_at IS NULL)                    AS plan_starter,
+          COUNT(*) FILTER (WHERE plan = 'pro' AND deleted_at IS NULL)                        AS plan_pro,
+          COUNT(*) FILTER (WHERE plan = 'enterprise' AND deleted_at IS NULL)                 AS plan_enterprise,
           COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '7 days' AND deleted_at IS NULL) AS new_this_week,
           COUNT(*) FILTER (WHERE plan_expires_at IS NOT NULL AND plan_expires_at < NOW() + INTERVAL '7 days' AND plan_expires_at > NOW() AND deleted_at IS NULL) AS expiring_soon
         FROM tenants
