@@ -1,6 +1,13 @@
 'use strict';
 
-const ACTIONS = new Set(['tenant.updated', 'tenant.suspended', 'tenant.activated']);
+const ACTIONS = new Set([
+  'tenant.updated',
+  'tenant.suspended',
+  'tenant.activated',
+  'tenant.soft_deleted',
+  'tenant.modules.updated',
+  'platform.settings.updated',
+]);
 
 async function recordPlatformAdminAudit(tx, req, event) {
   if (!tx || typeof tx.$executeRaw !== 'function') {
