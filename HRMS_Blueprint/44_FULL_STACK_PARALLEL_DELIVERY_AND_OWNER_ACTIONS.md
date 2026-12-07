@@ -66,12 +66,11 @@ No office-time action is needed now. These items require owner access, product c
 - [ ] **Backup/restore sign-off:** Confirm the chosen backup destination/retention and approve one restore drill in staging before production go-live.
 - [ ] **Go-live approval:** Explicitly approve production cutover only after the staging acceptance and rollback checklist pass.
 
-## Pending automated verification (not an owner task)\n\n- **PENDING:** Platform Admin authorization patch exact-head Backend Tests and PostgreSQL integration results; Frontend Build result is being checked separately. Do not close GAP-0095/GAP-0100 until required evidence is reviewed.
+## Pending automated verification (not an owner task)\n\n- **PASS:** Platform Admin backend suite (334/334), tenant migration PostgreSQL integration, and frontend production build have passed on the corresponding latest source commits. Full Platform Admin acceptance is still open: GAP-0095/GAP-0100 need real HTTP/Central identity and cross-tenant target tests; SMTP certificate rejection needs an integration check.
 
 - **PENDING:** Step 2 PostgreSQL canonical baseline workflow run and artifact review. The owner does not need to run local tests; resume through automated CI when available.
-- **PENDING:** Full frontend production build after the CSV import correction.
 - **PENDING:** Full Employee module PostgreSQL integration and end-to-end round-trip.
-- **PENDING:** Tenant provisioning and migration integration tests.
+- **PARTIAL:** Tenant migration inventory PostgreSQL integration passes. Full provisioning lease expiry, retry/recovery, activation and failure-injection integration remain pending.
 
 ## Safety boundaries
 
