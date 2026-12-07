@@ -665,3 +665,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - Phase 138 reconciliation: GAP-0154 is retained as a historical alias of GAP-0089; do not create a second KYC task-cancellation remediation. Six primary owners are intentionally cross-cutting workstreams; no owner-map row remains unassigned.
 - Module 00 structural reconciliation: 154 historical IDs mapped to 143 canonical finding/workstream groups; exact technical root-cause count and runtime status verification remain open.
+
+
+- `HRMS_Blueprint/cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md` — authoritative correction implementation waves, stable task IDs, acceptance gates and release sequence (2026-12-07).
