@@ -10,6 +10,7 @@ const {
   assertSchemaName,
   deriveTenantSchemaName,
   validatePostgresUrl,
+  customerDatabaseConnectionsEnabled,
 } = require('./tenantStorageConfig');
 
 function decryptConfiguredValue(value, decryptValue) {
@@ -53,6 +54,7 @@ function buildLocalPostgresUrl(tenant, decryptValue) {
 function resolveTenantStorageTarget(tenant, {
   cloudDatabaseUrl,
   decryptValue,
+  env = process.env,
 } = {}) {
   if (!tenant || typeof tenant !== 'object' || !tenant.id) {
     throw new Error('A tenant record with an ID is required.');
@@ -69,6 +71,12 @@ function resolveTenantStorageTarget(tenant, {
   if (status !== STORAGE_STATUSES.READY) {
     const error = new Error(`Tenant storage is not ready (status: ${status}).`);
     error.code = 'TENANT_STORAGE_NOT_READY';
+    throw error;
+  }
+
+  if (['external_cloud', 'local'].includes(tenant.db_mode) && !customerDatabaseConnectionsEnabled(env)) {
+    const error = new Error('Customer-managed PostgreSQL connections are disabled until the deployment outbound network security policy is approved.');
+    error.code = 'CUSTOMER_DATABASE_CONNECTIONS_DISABLED';
     throw error;
   }
 
