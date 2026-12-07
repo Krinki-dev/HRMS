@@ -153,22 +153,26 @@ export default function AdminAnalytics() {
       </div>
 
       <div className="card admin-panel-body" style={{ marginTop: 14 }}>
-        <div className="card-title" style={{ marginBottom: 14 }}>Conversion funnel</div>
+        <div className="card-title" style={{ marginBottom: 14 }}>Account lifecycle snapshot</div>
         {[
-          { label: 'Registered', count: total, color: 'var(--admin-text-soft)', pct: 100 },
-          { label: 'Started trial', count: bp.trial || 0, color: 'var(--admin-success)', pct: total > 0 ? Math.round(((bp.trial || 0) / total) * 100) : 0 },
-          { label: 'Converted to paid', count: paid, color: 'var(--admin-accent)', pct: total > 0 ? Math.round((paid / total) * 100) : 0 },
-        ].map((s, i) => (
-          <div key={i} style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-              <span style={{ fontWeight: 600, color: 'var(--admin-text)' }}>{s.label}</span>
-              <span style={{ color: 'var(--admin-text-muted)' }}>{s.count} ({s.pct}%)</span>
+          { label: 'Active accounts', count: Number(stats.active || 0), color: 'var(--admin-success)' },
+          { label: 'Suspended accounts', count: Number(stats.suspended || 0), color: 'var(--admin-warning)' },
+          { label: 'Deleted accounts', count: Number(stats.deleted || 0), color: 'var(--admin-danger)' },
+        ].map((item) => {
+          const allAccounts = total + Number(stats.deleted || 0);
+          const pct = allAccounts > 0 ? Math.round((item.count / allAccounts) * 100) : 0;
+          return (
+            <div key={item.label} style={{ marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                <span style={{ fontWeight: 600, color: 'var(--admin-text)' }}>{item.label}</span>
+                <span style={{ color: 'var(--admin-text-muted)' }}>{item.count} ({pct}%)</span>
+              </div>
+              <div style={{ height: 8, background: 'var(--admin-surface-muted)', borderRadius: 4, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: pct + '%', background: item.color, borderRadius: 4, transition: 'width 0.4s' }} />
+              </div>
             </div>
-            <div style={{ height: 8, background: 'var(--admin-surface-muted)', borderRadius: 4, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${s.pct}%`, background: s.color, borderRadius: 4, transition: 'width 0.4s' }} />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
