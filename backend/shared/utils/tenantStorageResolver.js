@@ -74,7 +74,9 @@ function resolveTenantStorageTarget(tenant, {
     throw error;
   }
 
-  if (['external_cloud', 'local'].includes(tenant.db_mode) && !customerDatabaseConnectionsEnabled(env)) {
+  const usesConfiguredDatabaseTarget = ['external_cloud', 'local'].includes(tenant.db_mode)
+    || (tenant.db_mode === 'cloud' && Boolean(tenant.db_url));
+  if (usesConfiguredDatabaseTarget && !customerDatabaseConnectionsEnabled(env)) {
     const error = new Error('Customer-managed PostgreSQL connections are disabled until the deployment outbound network security policy is approved.');
     error.code = 'CUSTOMER_DATABASE_CONNECTIONS_DISABLED';
     throw error;
