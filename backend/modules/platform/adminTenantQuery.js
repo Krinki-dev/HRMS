@@ -5,6 +5,10 @@ const TENANT_SELECT = `SELECT id, name, subdomain, custom_domain, plan, plan_exp
               gstin, state, city, db_mode, created_at, updated_at
        FROM tenants`;
 
+function isValidTenantCursor(cursor) {
+  return !cursor || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(cursor));
+}
+
 function normalizeLimit(value) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed === 0) return 20;
@@ -45,4 +49,4 @@ function buildTenantListQuery({ search = '', plan = '', status = 'active', limit
   };
 }
 
-module.exports = { buildTenantListQuery, normalizeLimit };
+module.exports = { buildTenantListQuery, normalizeLimit, isValidTenantCursor };
