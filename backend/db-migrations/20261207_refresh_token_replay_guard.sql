@@ -8,7 +8,7 @@ USING public.token_blacklist newer
 WHERE older.token_hash = newer.token_hash
   AND older.ctid < newer.ctid;
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_token_blacklist_token_hash_unique
+CREATE UNIQUE INDEX IF NOT EXISTS token_blacklist_token_hash_key
   ON public.token_blacklist (token_hash);
 
 COMMIT;
