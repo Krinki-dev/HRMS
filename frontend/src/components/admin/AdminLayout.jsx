@@ -14,6 +14,7 @@ import {
   Settings,
   FileCheck,
   ScrollText,
+  Activity,
   Building2,
   LogOut,
   PlusCircle,
