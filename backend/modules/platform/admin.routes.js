@@ -15,6 +15,7 @@ const { THEME } = require('../../shared/utils/uiConstants');
 const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
 const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
+const { getCentralKycRecordCount } = require('./adminMetrics');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
   getDeletionReadiness,
@@ -105,7 +106,7 @@ router.get('/stats', async (req, res) => {
         LIMIT 10
       `,
       c.$queryRaw`SELECT SUM(max_employees) as total FROM tenants WHERE deleted_at IS NULL`,
-      c.$queryRaw`SELECT COUNT(*) as total FROM central_kyc_records`
+      getCentralKycRecordCount(c.$queryRaw)
     ]);
 
     const stats = allTenants[0] || {};
