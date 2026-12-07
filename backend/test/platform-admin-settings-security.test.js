@@ -30,8 +30,13 @@ test('platform settings mask known and unknown secret-bearing fields recursively
 });
 
 test('platform settings preserve empty secret values and bound recursion depth', () => {
-  const input = { apiKey: '', nested: { value: { deep: { further: { secret: 'not traversed' } } } } };
+  const deep = { secret: 'not traversed beyond depth limit' };
+  let nested = deep;
+  for (let index = 0; index < 10; index += 1) nested = { child: nested };
+  const input = { apiKey: '', nested };
   const result = maskSensitiveSettings(input);
   assert.equal(result.apiKey, '');
-  assert.equal(result.nested.value.deep.further.secret, 'not traversed');
+  let cursor = result.nested;
+  for (let index = 0; index < 9; index += 1) cursor = cursor.child;
+  assert.equal(cursor.secret, 'not traversed beyond depth limit');
 });
