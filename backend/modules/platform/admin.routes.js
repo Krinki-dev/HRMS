@@ -836,13 +836,13 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
     }
 
     const pass = cfg.email_pass_enc ? tryDecrypt(cfg.email_pass_enc) : '';
-    const transporter = nodemailer.createTransport({
-      host:   cfg.email_host,
-      port:   cfg.email_port || 587,
-      secure: cfg.email_ssl  || false,
-      auth:   cfg.email_user ? { user: cfg.email_user, pass } : undefined,
-      tls:    { rejectUnauthorized: false },
-    });
+    const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
+      host: cfg.email_host,
+      port: cfg.email_port || 587,
+      secure: cfg.email_ssl || false,
+      user: cfg.email_user,
+      pass,
+    }));
 
     await transporter.verify();
     await transporter.sendMail({
