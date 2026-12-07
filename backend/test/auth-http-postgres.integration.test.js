@@ -106,6 +106,20 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
     [email, `e2e-${userId.slice(0, 8)}`, tenantId, userId]
   );
 
+  const wrongCompanyResponse = await fetch(`${baseUrl}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password, companyId: randomUUID() }),
+  });
+  assert.equal(wrongCompanyResponse.status, 401, 'a user cannot select another operational company');
+
+  const wrongTenantResponse = await fetch(`${baseUrl}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password, companyId, tenantId: randomUUID() }),
+  });
+  assert.equal(wrongTenantResponse.status, 401, 'a request body cannot rebind the authenticated tenant host');
+
   const loginResponse = await fetch(`${baseUrl}/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
