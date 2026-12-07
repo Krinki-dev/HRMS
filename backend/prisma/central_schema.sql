@@ -392,6 +392,9 @@ DROP TRIGGER IF EXISTS platform_admin_audit_logs_append_only ON public.platform_
 CREATE TRIGGER platform_admin_audit_logs_append_only
   BEFORE UPDATE OR DELETE ON public.platform_admin_audit_logs
   FOR EACH ROW EXECUTE FUNCTION public.reject_platform_admin_audit_mutation();
+CREATE TRIGGER platform_admin_audit_logs_no_truncate
+  BEFORE TRUNCATE ON public.platform_admin_audit_logs
+  FOR EACH STATEMENT EXECUTE FUNCTION public.reject_platform_admin_audit_mutation();
 
 -- ================================================================
 -- TABLE 8: tenant_pricing_configs
