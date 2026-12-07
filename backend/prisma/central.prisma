@@ -258,6 +258,24 @@ model platform_settings {
   updated_at DateTime @default(now()) @db.Timestamptz
 }
 
+model platform_admin_audit_logs {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_user_id String   @db.Uuid
+  actor_email   String
+  action        String
+  target_type   String
+  target_id     String?  @db.Uuid
+  reason        String?
+  metadata      Json     @default("{}")
+  ip_address    String?
+  user_agent    String?
+  created_at    DateTime @default(now()) @db.Timestamptz
+
+  @@index([created_at])
+  @@index([actor_user_id, created_at])
+  @@index([target_type, target_id, created_at])
+}
+
 model tenant_pricing_configs {
   id                        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id                 String    @unique @db.Uuid
