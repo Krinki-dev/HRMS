@@ -4,6 +4,7 @@ const nodemailer = require('nodemailer');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
+const { buildSmtpTransportOptions } = require('../platform/smtpTransportOptions');
 
 function tryDecrypt(val) {
   if (!val) return null;
@@ -82,13 +83,13 @@ const notificationConfigService = {
     }
 
     const pass = cfg.email_pass_enc ? tryDecrypt(cfg.email_pass_enc) : '';
-    const transporter = nodemailer.createTransport({
+    const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
       host: cfg.email_host,
       port: cfg.email_port || 587,
       secure: cfg.email_ssl || false,
-      auth: cfg.email_user ? { user: cfg.email_user, pass } : undefined,
-      tls: { rejectUnauthorized: false },
-    });
+      user: cfg.email_user,
+      pass,
+    }));
 
     await transporter.verify();
     await transporter.sendMail({
