@@ -511,7 +511,7 @@ router.post('/refresh', async (req, res) => {
       await activeDb.$transaction(async (tx) => {
         // Serialize concurrent claims for the same token even before the
         // unique-index migration has reached every tenant database.
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${presentedTokenHash}, 0))`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${presentedTokenHash}, 0))::text AS lock_acquired`;
         const alreadyUsed = await tx.token_blacklist.findFirst({
           where: { token_hash: presentedTokenHash },
           select: { id: true },
