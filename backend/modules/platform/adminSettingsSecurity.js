@@ -8,7 +8,8 @@ const MASK = '********';
  * in unrecognized sections and nested integration configuration.
  */
 function maskSensitiveSettings(value, depth = 0) {
-  if (depth > 8 || value === null || typeof value !== 'object') return value;
+  if (depth > 8) return '[REDACTED_DEPTH_LIMIT]';
+  if (value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((item) => maskSensitiveSettings(item, depth + 1));
 
   const masked = {};
