@@ -10,17 +10,35 @@ export default function AdminDomains() {
   const qc = useQueryClient();
   const [addModal, setAddModal] = useState(false);
   const [form, setForm] = useState({ tenantId: '', customDomain: '' });
+  const [cursor, setCursor] = useState(null);
+  const [history, setHistory] = useState([null]);
 
-  const { data: res, isLoading } = useQuery({
-    queryKey: ['admin-tenants-domains'],
-    queryFn:  () => adminApi.listTenants({ limit: 100, status: 'all' }),
+  const { data: res, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ['admin-tenants-domains', cursor],
+    queryFn:  () => adminApi.listTenants({ limit: 100, status: 'all', cursor }),
     staleTime: 60_000,
   });
-  const allTenants  = (res?.data ?? res)?.tenants || [];
+  const tenantPayload = res?.data ?? res;
+  const allTenants  = tenantPayload?.tenants || [];
+  const hasMore = !!tenantPayload?.hasMore;
+  const nextCursor = tenantPayload?.cursor || null;
   const withDomain  = allTenants.filter(t => t.customDomain);
   const withoutDomain = allTenants.filter(t => !t.customDomain && t.plan !== 'free' && t.plan !== 'trial');
   const normalizedDomain = form.customDomain.trim().toLowerCase().replace(/\.$/, '');
   const domainValid = DOMAIN_RE.test(normalizedDomain);
+
+  function goNext() {
+    if (!hasMore || !nextCursor) return;
+    setHistory((items) => [...items, cursor]);
+    setCursor(nextCursor);
+  }
+
+  function goBack() {
+    if (history.length <= 1) return;
+    const previous = history[history.length - 2] ?? null;
+    setHistory((items) => items.slice(0, -1));
+    setCursor(previous);
+  }
 
   const updateM = useMutation({
     mutationFn: ({ id, customDomain }) => adminApi.updateTenant(id, { customDomain }),
@@ -37,8 +55,8 @@ export default function AdminDomains() {
   return (
     <div>
       <div className="stats-grid-4">
-        <div className="stat-card"><div className="stat-label">Custom domains</div><div className="stat-value">{withDomain.length}</div></div>
-        <div className="stat-card"><div className="stat-label">Eligible (no domain yet)</div><div className="stat-value" style={{ color: 'var(--admin-warning)' }}>{withoutDomain.length}</div><div className="stat-hint">Starter+ clients</div></div>
+        <div className="stat-card"><div className="stat-label">Custom domains (this page)</div><div className="stat-value">{withDomain.length}</div></div>
+        <div className="stat-card"><div className="stat-label">Eligible (this page)</div><div className="stat-value" style={{ color: 'var(--admin-warning)' }}>{withoutDomain.length}</div><div className="stat-hint">Starter+ clients</div></div>
         <div className="stat-card"><div className="stat-label">SSL verification</div><div className="stat-value" style={{ color: 'var(--admin-warning)' }}>Pending</div><div className="stat-hint">Requires DNS and certificate checks</div></div>
       </div>
 
@@ -50,7 +68,12 @@ export default function AdminDomains() {
           </div>
           <button className="btn-primary" onClick={() => setAddModal(true)}>+ Map domain</button>
         </div>
-        {isLoading
+        {error && !isLoading ? (
+          <div className="admin-empty-state" style={{ color: 'var(--admin-danger)' }}>
+            {error.response?.data?.message || 'Unable to load tenant domains.'}
+            <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => refetch()}>Retry</button>
+          </div>
+        ) : isLoading
           ? <div className="admin-empty-state">Loading…</div>
           : (
             <div className="admin-table-scroll">
@@ -123,6 +146,14 @@ export default function AdminDomains() {
           </div>
         </div>
       )}
+
+      <div className="admin-table-footer" style={{ marginTop: 12 }}>
+        <span>{allTenants.length} companies on this page{isFetching ? ' · Refreshing…' : ''}</span>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn-sm" onClick={goBack} disabled={history.length <= 1 || isFetching}>← Prev</button>
+          <button type="button" className="btn-sm" onClick={goNext} disabled={!hasMore || isFetching}>Next →</button>
+        </div>
+      </div>
 
       <div className="card admin-panel-body" style={{ marginTop: 14 }}>
         <div className="card-title" style={{ marginBottom: 8 }}>DNS setup instructions (send to client)</div>
