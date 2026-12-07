@@ -10,6 +10,7 @@ const ACTION_OPTIONS = [
   { value: 'tenant.activated', label: 'Tenant activated' },
   { value: 'tenant.soft_deleted', label: 'Tenant soft-deleted' },
   { value: 'tenant.modules.updated', label: 'Tenant modules updated' },
+  { value: 'tenant.pricing.updated', label: 'Tenant pricing updated' },
   { value: 'platform.settings.updated', label: 'Platform settings updated' },
   { value: 'plan.created', label: 'Plan created' },
   { value: 'plan.updated', label: 'Plan updated' },
