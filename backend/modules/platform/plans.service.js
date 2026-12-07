@@ -117,15 +117,13 @@ const DEFAULT_DISCOUNTS = {
 
 // ── Generic DB helpers ────────────────────────────────────────────────────────
 async function _read(key) {
-  try {
-    const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-      SELECT values FROM platform_settings WHERE id = ${key} LIMIT 1
-    `);
-    return rows[0]?.values || null;
-  } catch (e) {
-    logger.warn(`[plans.service] DB read "${key}" failed — using defaults:`, e.message);
-    return null;
-  }
+  const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+    SELECT values FROM platform_settings WHERE id = ${key} LIMIT 1
+  `);
+  // A missing row is a first-run state and may use defaults. A database
+  // failure must propagate; silently returning defaults can mislead admins
+  // into editing or quoting prices against a catalogue that was not loaded.
+  return rows[0]?.values || null;
 }
 
 /**
