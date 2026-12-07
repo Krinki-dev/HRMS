@@ -29,13 +29,19 @@ test('Central tenant migration inventory records reject update and delete in Pos
     );
     const id = inserted.rows[0].id;
 
-    await assert.rejects(
-      client.query('UPDATE public.tenant_migration_jobs SET status = $2 WHERE id = $1', [id, 'completed']),
-      (error) => error.code === 'P0001' && /immutable/.test(error.message)
+    const expectImmutableRejection = async (statement) => {
+      await client.query('SAVEPOINT immutable_guard');
+      await assert.rejects(
+        statement(),
+        (error) => error.code === 'P0001' && /immutable/.test(error.message)
+      );
+      await client.query('ROLLBACK TO SAVEPOINT immutable_guard');
+    };
+    await expectImmutableRejection(() =>
+      client.query('UPDATE public.tenant_migration_jobs SET status = $2 WHERE id = $1', [id, 'completed'])
     );
-    await assert.rejects(
-      client.query('DELETE FROM public.tenant_migration_jobs WHERE id = $1', [id]),
-      (error) => error.code === 'P0001' && /immutable/.test(error.message)
+    await expectImmutableRejection(() =>
+      client.query('DELETE FROM public.tenant_migration_jobs WHERE id = $1', [id])
     );
   } finally {
     await client.query('ROLLBACK');
