@@ -486,3 +486,13 @@ Continue to protect `main`; all work remains on `architecture/postgres-tenant-is
 - External backup dumps are gzip-compressed but not application-layer encrypted before upload (GAP-0035).
 - OneDrive's current client-credentials app-only flow calls `/me/drive`, which requires delegated user context (GAP-0074). Syntern-managed provider coverage is not evidenced in the inspected app path (GAP-0075).
 - Keep permanent deletion blocked until an independently verified restore and approval workflow exists. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-39.md`.
+
+
+## 2026-12-07 — Correction implementation roadmap finalized (Phase 141)
+
+- Authoritative correction roadmap: `cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md`.
+- The plan sequences work into baseline/Phase 140 verification, P0 tenant/PostgreSQL/recovery foundation, P1 authorization/session, workflow integrity, files/privacy/outbound integrations, P2 module completion and release hardening.
+- Canonical scope is 143 finding/workstream groups from 154 historical IDs after duplicate/supersession crosswalk. This is not a count of currently open defects; each item must be revalidated at execution time.
+- GAP-0154 remains a historical alias/subset of GAP-0089; one remediation only.
+- Phase 140 GAP-0120 is Implemented — Awaiting Verification; exact-head Backend Tests and Tenant Migration PostgreSQL Integration plus fresh-bootstrap/upgrade-path behavior evidence are required before closure.
+- Plan status: Ready for controlled source-code implementation. No application source or tests were changed by this planning update. Next action: HRMS-CORR-001 exact-head baseline and Phase 140 verification. Production migration/deployment/destructive/live-payment operations remain separately approval-gated.
