@@ -8,6 +8,9 @@ export const adminApi = {
   listPlatformAuditLogs: (params = {}) =>
     api.get('/platform/admin/audit-logs', { params }).then(r => r.data),
 
+  listProvisioningQueue: (params = {}) =>
+    api.get('/platform/admin/provisioning-queue', { params }).then(r => r.data),
+
   getPlanCatalog: () =>
     api.get('/platform/admin/plans').then(r => r.data),
 
