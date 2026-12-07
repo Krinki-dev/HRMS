@@ -355,6 +355,31 @@ CREATE TABLE IF NOT EXISTS platform_settings (
 );
 
 -- ================================================================
+-- TABLE: platform_admin_audit_logs
+-- Immutable Central audit stream for cross-tenant platform-owner actions.
+-- ================================================================
+CREATE TABLE IF NOT EXISTS platform_admin_audit_logs (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_user_id UUID NOT NULL,
+  actor_email   TEXT NOT NULL,
+  action        TEXT NOT NULL,
+  target_type   TEXT NOT NULL,
+  target_id     UUID,
+  reason        TEXT,
+  metadata      JSONB NOT NULL DEFAULT '{}',
+  ip_address    TEXT,
+  user_agent    TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_platform_admin_audit_created_at
+  ON platform_admin_audit_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_platform_admin_audit_actor_created
+  ON platform_admin_audit_logs (actor_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_platform_admin_audit_target_created
+  ON platform_admin_audit_logs (target_type, target_id, created_at DESC);
+
+-- ================================================================
 -- TABLE 8: tenant_pricing_configs
 -- Stores the dynamic pricing engine rules for each client.
 -- ================================================================
@@ -824,6 +849,13 @@ ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS platform_settings_admin ON public.platform_settings;
 DROP POLICY IF EXISTS platform_settings_platform_admin ON public.platform_settings;
 CREATE POLICY platform_settings_platform_admin ON public.platform_settings
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS platform_admin_audit_logs_platform_admin ON public.platform_admin_audit_logs;
+CREATE POLICY platform_admin_audit_logs_platform_admin ON public.platform_admin_audit_logs
   FOR ALL
   USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
   WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
