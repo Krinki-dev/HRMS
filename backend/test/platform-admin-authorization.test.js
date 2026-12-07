@@ -106,6 +106,81 @@ test('subscription tenant-targeted billing routes require Central platform admin
   }
 });
 
+
+test('Platform Admin client, billing, plan and document UI API contracts are mounted', () => {
+  const admin = require('../modules/platform/admin.routes');
+  const plans = require('../modules/platform/plans.routes');
+  const brand = require('../modules/platform/brand.routes');
+  const subscriptions = require('../modules/platform/subscription.routes');
+
+  const hasRoute = (router, method, routePath) => router.stack.some((layer) =>
+    layer.route?.path === routePath && Boolean(layer.route.methods?.[method])
+  );
+
+  const adminRoutes = [
+    ['get', '/stats'],
+    ['get', '/audit-logs'],
+    ['get', '/provisioning-queue'],
+    ['get', '/tenants'],
+    ['get', '/tenants/:id'],
+    ['put', '/tenants/:id'],
+    ['post', '/tenants/:id/suspend'],
+    ['post', '/tenants/:id/activate'],
+    ['get', '/tenants/:id/deletion-readiness'],
+    ['delete', '/tenants/:id'],
+    ['get', '/tenants/:id/modules'],
+    ['put', '/tenants/:id/modules'],
+    ['get', '/tenants/:id/notifications'],
+    ['put', '/tenants/:id/notifications'],
+    ['post', '/tenants/:id/notifications/test'],
+    ['get', '/tenants/:id/migration-preview'],
+    ['get', '/tenants/:id/migration-history'],
+    ['get', '/settings'],
+    ['put', '/settings'],
+    ['post', '/test-smtp'],
+  ];
+  for (const [method, routePath] of adminRoutes) {
+    assert.ok(hasRoute(admin, method, routePath), `missing Platform Admin API: ${method.toUpperCase()} ${routePath}`);
+  }
+
+  const planRoutes = [
+    ['get', '/admin/plans'],
+    ['post', '/admin/plans'],
+    ['put', '/admin/plans/:id'],
+    ['delete', '/admin/plans/:id'],
+    ['get', '/admin/plans/pricing'],
+    ['put', '/admin/plans/pricing'],
+    ['get', '/admin/plans/discounts'],
+    ['put', '/admin/plans/discounts'],
+    ['get', '/admin/plans/promos'],
+    ['post', '/admin/plans/promos'],
+    ['delete', '/admin/plans/promos/:code'],
+  ];
+  for (const [method, routePath] of planRoutes) {
+    assert.ok(hasRoute(plans, method, routePath), `missing plan API: ${method.toUpperCase()} ${routePath}`);
+  }
+
+  const documentRoutes = [
+    ['get', '/company-documents/review-queue'],
+    ['get', '/company-documents/:id/review-download'],
+    ['get', '/company-documents/:id/reviews'],
+    ['patch', '/company-documents/:id/review'],
+  ];
+  for (const [method, routePath] of documentRoutes) {
+    assert.ok(hasRoute(brand, method, routePath), `missing document review API: ${method.toUpperCase()} ${routePath}`);
+  }
+
+  const billingRoutes = [
+    ['get', '/admin/subscription/:tenantId'],
+    ['patch', '/admin/subscription/:tenantId'],
+    ['get', '/admin/subscription/:tenantId/invoices'],
+    ['get', '/admin/subscription/:tenantId/invoices/:invoiceId/pdf'],
+  ];
+  for (const [method, routePath] of billingRoutes) {
+    assert.ok(hasRoute(subscriptions, method, routePath), `missing tenant billing API: ${method.toUpperCase()} ${routePath}`);
+  }
+});
+
 test('company document review routes require Central platform admin identity', () => {
   const router = require('../modules/platform/brand.routes');
   const protectedPaths = [
