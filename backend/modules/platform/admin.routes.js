@@ -22,6 +22,7 @@ const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
 const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
 const { maskSensitiveSettings } = require('./adminSettingsSecurity');
+const { validatePlatformSettingsUpdate } = require('./platformSettingsValidation');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
@@ -1073,10 +1074,10 @@ router.put('/settings', async (req, res) => {
     }
 
     const targetId = normalizeSectionId(section);
-    if (typeof targetId !== 'string' || !targetId || typeof values !== 'object' || Array.isArray(values)) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Settings section and values are invalid', 400);
+    if (typeof targetId !== 'string' || !targetId) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Settings section is invalid', 400);
     }
-    const changedFields = Object.keys(values).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key));
+    const { changedFields } = validatePlatformSettingsUpdate(targetId, values);
 
     logger.info(`${THEME.ICONS.SAVE} [Admin/settings] Updating section: ${targetId}`);
 
@@ -1116,6 +1117,7 @@ router.put('/settings', async (req, res) => {
 
     return sendSuccess(res, null, 'Settings saved');
   } catch (err) {
+    if (err.status === 400) return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
     logger.error('[Admin/settings update] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to save settings', 500);
   }
