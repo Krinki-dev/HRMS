@@ -52,3 +52,14 @@ test('tenant admin update permits explicit null expiry and blank optional contac
   });
   assert.deepEqual(result, { valid: true, errors: [] });
 });
+
+test('tenant admin update rejects a syntactically valid plan absent from the live catalogue', () => {
+  const result = validateTenantAdminUpdate({ plan: 'enterprise' }, { planSlugs: ['free', 'pro'] });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some((message) => message.includes('plan catalogue')));
+});
+
+test('tenant admin update accepts a plan that exists in the live catalogue', () => {
+  const result = validateTenantAdminUpdate({ plan: 'custom' }, { planSlugs: ['free', 'custom', 'pro'] });
+  assert.deepEqual(result, { valid: true, errors: [] });
+});
