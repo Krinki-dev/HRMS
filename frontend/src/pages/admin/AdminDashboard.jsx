@@ -105,7 +105,7 @@ export default function AdminDashboard() {
     <div>
       <div className="stats-grid-4">
         <StatCard label="Total companies" value={stats.totalTenants} sub="registered" icon="🏢" />
-        <StatCard label="Active now" value={stats.activeSubs} color="var(--admin-success)" sub="subscriptions" icon="✅" />
+        <StatCard label="Active companies" value={stats.activeSubs} color="var(--admin-success)" sub="not suspended" icon="✅" />
         <StatCard label="New this week" value={stats.newThisWeek} color="var(--admin-accent)" icon="✨" />
         <StatCard label="Expiring soon" value={stats.expiringSoon} color={stats.expiringSoon > 0 ? 'var(--admin-warning)' : undefined} sub="within 7 days" icon="⏳" />
       </div>
