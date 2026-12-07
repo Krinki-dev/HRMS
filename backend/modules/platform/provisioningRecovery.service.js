@@ -103,9 +103,10 @@ async function retryTenantProvisioning({
 
     const tableState = await tenantClient.$queryRaw`
       SELECT to_regclass('companies')::text AS companies,
-             to_regclass('users')::text AS users
+             to_regclass('users')::text AS users,
+             to_regclass('roles')::text AS roles
     `;
-    if (!tableState[0]?.companies || !tableState[0]?.users) {
+    if (!tableState[0]?.companies || !tableState[0]?.users || !tableState[0]?.roles) {
       const error = new Error('Tenant database is missing required bootstrap tables.');
       error.code = 'TENANT_SCHEMA_NOT_INSTALLED';
       throw error;
@@ -138,7 +139,7 @@ async function retryTenantProvisioning({
       adminUsers: adminRows.length,
       centralAdminIndex: centralIndexRows.length,
       adminCompanyMatches,
-      adminHasRole: adminRows.length === 1 && Boolean(adminRows[0].role_id),
+      adminHasRole: roleRows.length === 1,
       centralIdentityMatches,
     });
     if (!state.recoverable) {
