@@ -102,6 +102,11 @@ router.get('/stats', async (req, res) => {
           COUNT(*) FILTER (WHERE plan = 'starter' AND deleted_at IS NULL)                    AS plan_starter,
           COUNT(*) FILTER (WHERE plan = 'pro' AND deleted_at IS NULL)                        AS plan_pro,
           COUNT(*) FILTER (WHERE plan = 'enterprise' AND deleted_at IS NULL)                 AS plan_enterprise,
+          COUNT(*) FILTER (WHERE plan = 'free' AND is_active = true AND deleted_at IS NULL) AS active_plan_free,
+          COUNT(*) FILTER (WHERE plan = 'trial' AND is_active = true AND deleted_at IS NULL) AS active_plan_trial,
+          COUNT(*) FILTER (WHERE plan = 'starter' AND is_active = true AND deleted_at IS NULL) AS active_plan_starter,
+          COUNT(*) FILTER (WHERE plan = 'pro' AND is_active = true AND deleted_at IS NULL) AS active_plan_pro,
+          COUNT(*) FILTER (WHERE plan = 'enterprise' AND is_active = true AND deleted_at IS NULL) AS active_plan_enterprise,
           COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '7 days' AND deleted_at IS NULL) AS new_this_week,
           COUNT(*) FILTER (WHERE plan_expires_at IS NOT NULL AND plan_expires_at < NOW() + INTERVAL '7 days' AND plan_expires_at > NOW() AND deleted_at IS NULL) AS expiring_soon
         FROM tenants
@@ -137,6 +142,13 @@ router.get('/stats', async (req, res) => {
         starter:    Number(stats.plan_starter || 0),
         pro:        Number(stats.plan_pro || 0),
         enterprise: Number(stats.plan_enterprise || 0),
+      },
+      byPlanActive: {
+        free:       Number(stats.active_plan_free || 0),
+        trial:      Number(stats.active_plan_trial || 0),
+        starter:    Number(stats.active_plan_starter || 0),
+        pro:        Number(stats.active_plan_pro || 0),
+        enterprise: Number(stats.active_plan_enterprise || 0),
       },
       recentTenants: recentTenants.map(t => ({
         id:         t.id,
