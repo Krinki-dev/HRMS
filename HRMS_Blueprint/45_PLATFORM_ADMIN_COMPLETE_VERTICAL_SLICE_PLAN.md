@@ -59,6 +59,14 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Reworded catalog-price-derived MRR/ARR displays as estimates; actual realized revenue still requires invoice/payment reconciliation.
 - Removed the explicit `rejectUnauthorized: false` SMTP setting; the transport now retains Nodemailer’s default TLS certificate verification, with focused tests.
 
+### Confirmed Platform Admin completion blockers
+
+- **Central audit trail is not yet implemented for platform-owner actions.** The existing tenant `audit_logs` table belongs to tenant databases and is not a substitute for an immutable Central audit stream covering cross-tenant plan changes, suspension/activation, settings and document review.
+- **Provisioning recovery is not yet a complete Admin workflow.** Registration records provisioning state and leases, but the Admin panel still needs a bounded queue for failed/expired leases, safe retry controls, ownership checks, idempotency and recovery evidence.
+- **Custom-domain lifecycle is incomplete.** Domain mapping is stored and displayed as unverified; DNS ownership verification, routing readiness and certificate/SSL provisioning are not implemented. The UI intentionally does not mark mapped domains as live.
+- **Permanent tenant deletion remains disabled by design.** A safe restore drill, schema-ownership proof and independent approval flow must exist before either backend or UI can enable it.
+- **Actual employee headcount is not a Central metric today.** The Admin dashboard now labels the available `max_employees` sum as seat capacity rather than pretending it is actual employee rows across tenant databases.
+
 ### Relevant pre-existing risks to carry into remediation
 
 - GAP-0095: duplicated role-name fallbacks in platform-admin authorization. The source correction above addresses the identified guard locations; exact-head tests and CI are still required before closure.
