@@ -10,12 +10,18 @@ test('every Platform Admin sidebar destination is registered in the active appli
     .map((match) => match[1]);
 
   assert.ok(destinations.length > 0, 'Platform Admin sidebar must expose destinations');
+  const routeLines = appSource.split('\n').filter((line) => line.includes('<Route'));
   for (const destination of destinations) {
-    const routePattern = new RegExp(`<Route\\s+path=["']${destination.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}["']`);
-    assert.match(appSource, routePattern, `Missing active Platform Admin route: /admin/${destination}`);
+    assert.ok(
+      routeLines.some((line) => line.includes(`path="${destination}"`)),
+      `Missing active Platform Admin route: /admin/${destination}`
+    );
   }
 });
 
 test('Platform Admin layout is nested behind the Platform Admin route guard', () => {
-  assert.match(appSource, /<Route\\s+path=["']\/admin["']\\s+element=\\{<RequirePlatformAdmin><AdminLayout \/><\\/RequirePlatformAdmin>\\}/);
+  assert.ok(
+    appSource.includes('<Route path="/admin" element={<RequirePlatformAdmin><AdminLayout /></RequirePlatformAdmin>}>'),
+    'Platform Admin layout must remain protected by RequirePlatformAdmin'
+  );
 });
