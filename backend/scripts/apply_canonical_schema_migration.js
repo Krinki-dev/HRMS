@@ -28,7 +28,7 @@ async function run() {
     for (const statement of executableStatements) {
       await tx.$executeRawUnsafe(statement);
     }
-  });
+  }, { maxWait: 10_000, timeout: 120_000 });
   console.log('[Migration] Canonical schema migration applied');
 }
 
