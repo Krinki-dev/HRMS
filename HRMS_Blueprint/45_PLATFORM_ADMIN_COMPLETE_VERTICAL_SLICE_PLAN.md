@@ -48,6 +48,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Corrected the legacy platform overview cards: tenant status is labelled as active companies, `max_employees` is labelled as contracted employee seat capacity (not actual employee headcount), and KYC records are not called a cache.
 - Added Central-RLS-scoped metric helpers and tests so employee capacity is explicitly computed from tenant seat limits and KYC count uses the canonical Central table.
 - Added server-side validation for tenant-admin updates: plan slug shape, positive bounded employee limits, expiry date, admin contact fields and hexadecimal theme colors. Invalid values now return a validation error before any tenant row is updated.
+- Added explicit retry/error states to the Platform Admin client list and client-detail views so API failures are not misrepresented as an empty tenant list or a missing company.
 - Extracted tenant-list query construction, clamped page sizes to 1–100, bounded search input, validated UUID cursors, and made cursor pagination stable with `(created_at, id)` ordering so equal timestamps do not skip tenants.
 - Corrected live tenant and plan-distribution counts to exclude soft-deleted tenants.
 - Reworded catalog-price-derived MRR/ARR displays as estimates; actual realized revenue still requires invoice/payment reconciliation.
