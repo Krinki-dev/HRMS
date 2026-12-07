@@ -121,8 +121,8 @@ export default function ProvisioningRecoveryPanel() {
           {retryMutation.isError && (
             <div className="admin-alert admin-alert--danger">
               {retryMutation.error?.response?.data?.message || 'Recovery was not completed. The tenant remains inactive.'}
-              {retryMutation.error?.response?.data?.details?.code && (
-                <span> Code: {retryMutation.error.response.data.details.code}</span>
+              {retryMutation.error?.response?.data?.code && (
+                <span> Code: {retryMutation.error.response.data.code}</span>
               )}
             </div>
           )}
