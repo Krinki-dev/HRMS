@@ -241,9 +241,9 @@ export function SynternDashboardPage() {
 
   const STAT_CARDS = [
     { key: 'totalTenants', label: 'Total companies', delta: '+2 this week', positive: true, icon: '⊞' },
-    { key: 'activeSubs', label: 'Active subscriptions', delta: '₹' + (stats?.mrr?.toLocaleString('en-IN') || '0') + ' MRR', positive: true, icon: '₹' },
-    { key: 'totalEmployees', label: 'Employees (all tenants)', delta: 'Across all companies', positive: true, icon: '◉' },
-    { key: 'kycRecords', label: 'KYC cache records', delta: 'Central DB', positive: true, icon: '⊛' },
+    { key: 'activeSubs', label: 'Active companies', delta: 'Not suspended', positive: true, icon: '🏢' },
+    { key: 'employeeCapacity', label: 'Employee seat capacity', delta: 'Contracted limits across tenants', positive: true, icon: '◉' },
+    { key: 'kycRecords', label: 'KYC records', delta: 'Central DB', positive: true, icon: '⊛' },
   ];
 
   return (
