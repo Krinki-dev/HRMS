@@ -111,11 +111,11 @@ export default function AdminAuditLogs() {
                     <td><span className="admin-pill admin-pill--accent">{entry.action}</span></td>
                     <td>
                       <div style={{ fontSize: 11 }}>{entry.target_type}</div>
-                      <div style={{ fontSize: 10, color: 'var(--admin-text-muted)', fontFamily: 'monospace' }}>{entry.target_id || '—'}</div>
+                      <div style={{ fontSize: 10, color: 'var(--admin-text-muted)', fontFamily: 'monospace' }}>{entry.target_id || entry.metadata?.code || entry.metadata?.section || entry.metadata?.tenantId || '—'}</div>
                     </td>
                     <td style={{ maxWidth: 220, fontSize: 11, whiteSpace: 'normal' }}>{entry.reason || '—'}</td>
                     <td style={{ fontSize: 10, color: 'var(--admin-text-secondary)' }}>
-                      {[...(entry.metadata?.changedFields || []), ...(entry.metadata?.changedModules || []).map((item) => `${item.name}: ${item.isActive ? 'on' : 'off'}`)].join(', ') || '—'}
+                      {[...(entry.metadata?.changedFields || []), ...(entry.metadata?.changedModules || []).map((item) => `${item.name}: ${item.isActive ? 'on' : 'off'}`), ...(entry.metadata?.fromStatus ? [`${entry.metadata.fromStatus} → ${entry.metadata.toStatus}`] : [])].join(', ') || '—'}
                     </td>
                     <td style={{ fontSize: 10, fontFamily: 'monospace' }}>{entry.ip_address || '—'}</td>
                   </tr>
