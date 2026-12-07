@@ -297,6 +297,7 @@ model token_blacklist {
 
   user users @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
+  @@unique([token_hash])
   @@index([token_hash])
 }
 
