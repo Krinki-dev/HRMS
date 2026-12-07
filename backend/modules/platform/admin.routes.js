@@ -153,6 +153,34 @@ router.get('/stats', async (req, res) => {
 });
 
 /**
+ * GET /audit-logs
+ * Central append-only Platform Admin audit history.
+ */
+router.get('/audit-logs', async (req, res) => {
+  try {
+    const query = buildPlatformAuditQuery({
+      cursor: req.query.cursor || null,
+      limit: req.query.limit || 50,
+      action: req.query.action || '',
+      targetType: req.query.targetType || '',
+    });
+    const rows = await getCentral().$queryRawUnsafe(query.sql, ...query.params);
+    const hasMore = rows.length > query.take;
+    const items = hasMore ? rows.slice(0, query.take) : rows;
+    return sendSuccess(res, {
+      items,
+      hasMore,
+      cursor: hasMore && items.length ? items[items.length - 1].id : null,
+    });
+  } catch (err) {
+    if (/Invalid audit cursor/.test(err.message)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    logger.error('[Admin/audit-logs] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load platform audit history', 500);
+  }
+});
+/**
  * GET /tenants
  * Lists all tenants with pagination, searching, and filtering.
  */
