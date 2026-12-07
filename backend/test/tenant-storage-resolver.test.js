@@ -79,7 +79,7 @@ test('rejects non-PostgreSQL and unsupported legacy hybrid routing',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',
     db_url:'mysql://client:pw@db.client.test/hrms',
-  }),{decryptValue:()=> 'mysql://client:pw@db.client.test/hrms'}),/Only PostgreSQL/);
+  }),{decryptValue:()=> 'mysql://client:pw@db.client.test/hrms',env:{CUSTOMER_DATABASE_CONNECTIONS_ENABLED:'true'}}),/Only PostgreSQL/);
   assert.throws(()=>resolveTenantStorageTarget(tenant({db_mode:'hybrid'}),{cloudDatabaseUrl:cloudUrl}),/Unsupported database mode/);
 });
 test('dedicated database tier requires enterprise and no schema override',()=>{
