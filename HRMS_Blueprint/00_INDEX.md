@@ -670,3 +670,8 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - `HRMS_Blueprint/cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md` — authoritative correction implementation waves, stable task IDs, acceptance gates and release sequence (2026-12-07).
 
 - Phase 141 Wave 0 / HRMS-CORR-001 verification evidence: GAP-0120 is Verified Closed for source + disposable PostgreSQL; next task HRMS-CORR-002 (P0 GAP-0001–0006 disposition and canonical migration baseline).
+
+
+## Production readiness execution checkpoint
+
+- [43_PRODUCTION_READINESS_CHECKPOINT_STEP2_PENDING_STEP3_NEXT.md](./43_PRODUCTION_READINESS_CHECKPOINT_STEP2_PENDING_STEP3_NEXT.md) — Step 2 PostgreSQL baseline CI verification remains pending; Step 3 tenant storage provisioning and migration is next.
