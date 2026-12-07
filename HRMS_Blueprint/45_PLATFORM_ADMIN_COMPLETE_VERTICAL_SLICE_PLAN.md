@@ -39,13 +39,15 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Replaced the duplicated role-name fallback on company-document review queue, secure download, history and review mutation.
 - Replaced tenant-role checks on cross-tenant subscription/pricing/invoice administration with the Central platform-admin guard.
 - Added backend tests for true Central platform admin, tenant `super_admin`, tenant `Admin`, missing identity, and protected route wiring.
-- Registered the existing Pricing Manager and Company Document Review pages in `frontend/src/router/adminRoutes.jsx`. The admin sidebar already linked to `/admin/pricing` and `/admin/documents`, but those route entries were missing.
+- Removed the frontend-only tenant-role fallback from `RequirePlatformAdmin` in `frontend/src/App.jsx`; the platform UI now requires `user.is_platform_admin === true`. Backend authorization remains authoritative.
+- Confirmed the active route table in `frontend/src/App.jsx` already registers Pricing Manager and Company Document Review. The separate `frontend/src/router/adminRoutes.jsx` is not imported by the active app router; a temporary edit there was reverted rather than maintaining a misleading duplicate route registry.
+- Fixed a pre-existing syntax error in `backend/shared/utils/backupService.js` that prevented the main admin and document-review routers from loading in route tests.
 
 ### Relevant pre-existing risks to carry into remediation
 
 - GAP-0095: duplicated role-name fallbacks in platform-admin authorization. The source correction above addresses the identified guard locations; exact-head tests and CI are still required before closure.
 - GAP-0100: tenant Admin could access URL-targeted subscription administration. The source correction above moves these endpoints to Central platform-admin authorization; cross-tenant denial tests are required.
-- GAP-0128: SMTP transport disables TLS certificate verification in the admin test-email path. This remains open until secure certificate verification is enforced and tested.
+- GAP-0128: SMTP transport disabled TLS certificate verification in the admin test-email path. The explicit insecure override has been removed and Nodemailer default certificate verification is retained; tests are added and exact-head verification is pending.
 - Tenant storage migration endpoints currently produce read-only inventory previews. They do not provision the dedicated schema, copy tenant data, cut over traffic or roll back. Do not represent the migration workflow as complete.
 - Existing UI presence is not proof of backend completeness. Each page must be mapped to a mounted API route and a persistent data source, including error/loading/empty states.
 
