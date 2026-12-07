@@ -45,7 +45,7 @@ The exact order may change when a blocker is discovered, but work remains parall
 - Parser tests run locally against the exact parser implementation: **6/6 PASS**.
 - Backend organisation-reference tests run locally against the exact helper implementation: **4/4 PASS**.
 - Repository contains `frontend/test/csvParser.test.js` and `frontend/src/utils/csvParser.js`.
-- Full Vite production build and GitHub Actions result are still pending; do not mark the whole Employee module complete yet.
+- Frontend CI now runs `npm test` before the Vite production build. The CI result is still pending; do not mark the whole Employee module complete yet.
 
 ### Remaining Employee module work
 1. Backend bulk import should validate organisation references (unknown department/designation/branch must not silently become null).
@@ -61,7 +61,7 @@ No office-time action is needed now. These items require owner access, product c
 
 - [ ] **Staging access:** Provide/authorize a disposable staging environment and restricted test credentials through the approved secret manager/GitHub Actions secrets (never paste passwords or API keys into chat).
 - [ ] **External services:** Confirm which SMTP/SMS provider, object-storage bucket, payment gateway test account/webhook, and domain/DNS provider should be used for final staging verification.
-- [ ] **Business acceptance:** Run the critical staging journeys with dummy data: company registration, employee add/import, attendance, leave approval, payroll preview, invoice/payment test.
+- [ ] **Business acceptance:** When available, review the staging journey using dummy data: company registration, employee add/import, attendance, leave approval, payroll preview, invoice/payment test.
 - [ ] **Production DB security sign-off:** Confirm the deployed application role is non-superuser, has no BYPASSRLS, does not own protected tables, and has only required grants.
 - [ ] **Backup/restore sign-off:** Confirm the chosen backup destination/retention and approve one restore drill in staging before production go-live.
 - [ ] **Go-live approval:** Explicitly approve production cutover only after the staging acceptance and rollback checklist pass.
