@@ -104,7 +104,7 @@ async function verifyKycRlsDatabase(t, databaseUrl) {
   } finally {
     await client.query('ROLLBACK');
   }
-});
+}
 
 
 test('Central KYC upgrade path enforces tenant CRUD isolation', {
