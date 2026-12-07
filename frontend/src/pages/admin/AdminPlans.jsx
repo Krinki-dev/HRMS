@@ -20,7 +20,7 @@ export default function AdminPlans() {
   const [editPlan, setEditPlan] = useState(null);
 
 
-  const { data: statsRes, isLoading } = useQuery({
+  const { data: statsRes, isLoading: statsLoading, error: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['admin-stats'],
     queryFn:  adminApi.getStats,
     staleTime: 60_000,
@@ -29,7 +29,7 @@ export default function AdminPlans() {
   const bp    = stats.byPlan || {};
 
 
-  const { data: plansRes } = useQuery({
+  const { data: plansRes, isLoading: plansLoading, error: plansError, refetch: refetchPlans } = useQuery({
     queryKey: ['plans'],
     queryFn:  () => import('../../services/api').then(m => m.default.get('/platform/admin/plans').then(r => r.data)),
     staleTime: 3600_000,
@@ -56,6 +56,19 @@ export default function AdminPlans() {
     return `₹${n.toLocaleString('en-IN')}`;
   }
 
+  if (statsLoading || plansLoading) {
+    return <div className="admin-empty-state">Loading plans and pricing analytics…</div>;
+  }
+
+  if (statsError || plansError) {
+    const message = statsError?.response?.data?.message || plansError?.response?.data?.message || 'Unable to load plan data.';
+    return (
+      <div className="card admin-panel-body" style={{ color: 'var(--admin-danger)', fontSize: 12 }}>
+        {message}
+        <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => { refetchStats(); refetchPlans(); }}>Retry</button>
+      </div>
+    );
+  }
 
   return (
     <div>
