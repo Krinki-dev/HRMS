@@ -66,3 +66,22 @@ test('platform audit bounds user-agent and IP fields and normalizes empty metada
   assert.equal(tx.values[7].length, 64);
   assert.equal(tx.values[8].length, 500);
 });
+
+test('platform audit accepts the complete Platform Admin mutation catalog', async () => {
+  const tx = makeTx();
+  const actor = {
+    user: { id: '11111111-1111-4111-8111-111111111111', email: 'admin@example.test' },
+    headers: {},
+  };
+  const events = [
+    { action: 'tenant.soft_deleted', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { changedFields: ['deleted_at'] } },
+    { action: 'tenant.modules.updated', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { changedModules: [{ name: 'employees', isActive: true }] } },
+    { action: 'platform.settings.updated', targetType: 'platform_settings', metadata: { section: 'Email / SMTP', changedFields: ['smtpHost'] } },
+  ];
+
+  for (const event of events) {
+    await recordPlatformAdminAudit(tx, actor, event);
+    assert.match(tx.sql, /INSERT INTO public\\.platform_admin_audit_logs/i);
+    assert.equal(tx.values[2], event.action);
+  }
+});
