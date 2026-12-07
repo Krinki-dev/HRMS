@@ -17,6 +17,7 @@ const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConf
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
 const { getCentralKycRecordCount, getEmployeeCapacity } = require('./adminMetrics');
 const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
+const plansService = require('./plans.service');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
@@ -272,12 +273,16 @@ router.put('/tenants/:id', async (req, res) => {
       adminName, adminEmail, adminPhone,
     } = req.body;
 
-    const validation = validateTenantAdminUpdate(req.body);
+    const normalizedPlan = plan !== undefined ? String(plan).trim().toLowerCase() : undefined;
+    const planSlugs = normalizedPlan !== undefined
+      ? (await plansService.getPlans({ includeInactive: true })).map((item) => item.slug)
+      : undefined;
+    const validation = validateTenantAdminUpdate(req.body, { planSlugs });
     if (!validation.valid) {
       return sendError(res, ERROR_CODES.VALIDATION, validation.errors.join(' '), 400);
     }
 
-    const normalizedPlan = plan !== undefined ? String(plan).trim().toLowerCase() : undefined;
+
     const normalizedMaxEmployees = maxEmployees !== undefined ? Number(maxEmployees) : undefined;
     const normalizedPlanExpiresAt = planExpiresAt === '' ? null : planExpiresAt;
 
