@@ -6,6 +6,7 @@ const { PrismaClient } = require('@prisma/client');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const auth        = require('../../shared/middleware/auth');
+const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 const nodemailer  = require('nodemailer');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const logger = require('../../shared/utils/logger');
@@ -38,14 +39,7 @@ function resolveAdminTenantDbUrl(tenant) {
 /**
  * Middleware to enforce platform-level super admin access.
  */
-function superAdmin(req, res, next) {
-  if (!req.user || (!req.user.is_platform_admin && req.user.role !== 'super_admin')) {
-    return sendError(res, ERROR_CODES.FORBIDDEN, `${THEME.ICONS.LOCK} Super admin access required`, 403);
-  }
-  next();
-}
-
-router.use(auth, superAdmin);
+router.use(auth, requirePlatformAdmin);
 
 /**
  * Safely attempts to decrypt a value.
