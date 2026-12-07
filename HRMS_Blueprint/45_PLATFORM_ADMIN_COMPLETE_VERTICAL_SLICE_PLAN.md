@@ -86,7 +86,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - The Platform Admin sidebar now exposes **Provisioning Queue**. It shows failed and expired inactive tenant provisioning records, including tenant, subdomain, admin email, recovery state, attempt count, safe error code, lease expiry and last update.
 - The API is guarded by the shared Central platform-admin middleware and reads through the Central RLS wrapper. Filters are allowlisted, page size is clamped, cursor is UUID-validated and cursor values are parameterized.
 - Automatic retry is deliberately unavailable. The next implementation gate is an idempotent recovery design that proves the earlier registration did not already create company, role or administrator rows and can safely recover initial credentials without disclosing secrets.
-- Unit tests cover query construction, filter validation, cursor validation, bounded page size and route registration. A disposable PostgreSQL integration test now executes the generated SQL against temporary tenant fixtures and checks status filtering, inactive-only selection and pagination. The new integration workflow run is pending.
+- Unit tests cover query construction, filter validation, cursor validation, bounded page size and route registration. A disposable PostgreSQL integration test now executes the generated SQL against temporary tenant fixtures and checks status filtering, inactive-only selection and pagination. The disposable PostgreSQL query integration passed in workflow run 1740; the complete backend and frontend checks also passed on commit `6d857dbf0283119825e64f36c7fe7d847b01ad4a`.
 
 ### Confirmed Platform Admin completion blockers
 
@@ -121,12 +121,11 @@ A workstream is not complete merely because a page renders or a route returns HT
 
 ## 5. Verification checkpoint
 
-- **Backend Tests:** PASS — workflow run 2333, commit `e28854e15ad2aaf8bd26a8a7723b15099c64b5e4`. Includes provisioning queue query/route tests, recursive settings-secret masking tests, Central audit migration idempotency and the full backend suite.
-- **Tenant Migration PostgreSQL Integration:** PASS — workflow run 1681, same commit. Includes the disposable PostgreSQL audit RLS / append-only integration test.
-- **Frontend Build:** PASS — workflow run 89, commit `d28612fcfe2994fbe895a95526d327ae918951dc`. Includes frontend unit tests and the production Vite build, including the provisioning queue and expanded Audit Logs context.
-- Backend and frontend checks ran on different commits because they were triggered by changes in their respective layers. The later branch commit only updates this plan document; no production deployment or live database operation was performed.
-- **Still not verified:** complete browser journeys across every admin page; full UI-to-API-to-Central-PostgreSQL round-trip for every control; payment gateway/webhook and external SMTP/SMS integrations; tenant provisioning retry/recovery; domain DNS/SSL lifecycle; production DB role configuration; staging backup/restore drill; owner go-live sign-off.
-
+- **Backend Tests:** PASS — workflow run 2392, commit `6d857dbf0283119825e64f36c7fe7d847b01ad4a`. Includes provisioning queue query/route tests, Central audit migration idempotency and the full backend suite.
+- **Tenant Migration PostgreSQL Integration:** PASS — workflow run 1740, same commit. Includes the disposable PostgreSQL audit RLS / append-only test and the provisioning queue SQL integration test against temporary tenant fixtures.
+- **Frontend Build:** PASS — workflow run 104, same commit. Includes frontend unit tests (including active Platform Admin sidebar-to-route/guard checks) and the production Vite build.
+- These checks ran on the same source commit. The only later change is this documentation update; no production deployment or live database operation was performed.
+- **Still not verified:** complete browser journeys across every admin page; full UI-to-API-to-Central-PostgreSQL acceptance for every control; payment gateway/webhook and external SMTP/SMS integrations; tenant provisioning retry/recovery; domain DNS/SSL lifecycle; production DB role configuration; staging backup/restore drill; owner go-live sign-off.
 
 
 ## 6. Active execution order inside Platform Admin
