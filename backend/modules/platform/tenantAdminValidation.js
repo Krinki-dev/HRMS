@@ -1,10 +1,9 @@
 'use strict';
 
-const PLAN_SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validateTenantAdminUpdate(input = {}, { planSlugs } = {}) {
+function validateTenantAdminUpdate(input = {}) {
   const errors = [];
   const body = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
 
