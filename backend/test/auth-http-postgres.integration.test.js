@@ -23,7 +23,9 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   const emailService = require('../shared/utils/emailService');
   const authRoutes = require('../modules/auth/auth.routes');
 
-  const central = new Client({ connectionString: CENTRAL_URL });
+  const centralConnection = new URL(CENTRAL_URL);
+  centralConnection.searchParams.delete('schema');
+  const central = new Client({ connectionString: centralConnection.toString() });
   const tenantDb = new PrismaClient({ datasources: { db: { url: TENANT_URL } } });
   await central.connect();
   await tenantDb.$connect();
