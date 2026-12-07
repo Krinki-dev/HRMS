@@ -19,10 +19,11 @@ function validateRecoveryRequest(tenantId, reason) {
   return normalizedReason;
 }
 
-function evaluateBootstrapState({ companies, adminUsers, centralAdminIndex }) {
+function evaluateBootstrapState({ companies, adminUsers, centralAdminIndex, adminCompanyMatches = true, adminHasRole = true, centralIdentityMatches = true }) {
   if (companies !== 1) return { recoverable: false, code: 'TENANT_COMPANY_STATE_UNSAFE' };
   if (adminUsers !== 1) return { recoverable: false, code: 'ADMIN_BOOTSTRAP_REQUIRED' };
-  if (centralAdminIndex !== 1) return { recoverable: false, code: 'CENTRAL_ADMIN_INDEX_UNSAFE' };
+  if (!adminCompanyMatches || !adminHasRole) return { recoverable: false, code: 'TENANT_ADMIN_RELATIONSHIP_UNSAFE' };
+  if (centralAdminIndex !== 1 || !centralIdentityMatches) return { recoverable: false, code: 'CENTRAL_ADMIN_INDEX_UNSAFE' };
   return { recoverable: true, code: null };
 }
 
@@ -45,6 +46,11 @@ async function retryTenantProvisioning({
   logger = console,
 }) {
   const normalizedReason = validateRecoveryRequest(tenantId, reason);
+  if (!actor || !TENANT_ID_PATTERN.test(String(actor.id || '')) || !String(actor.email || '').trim()) {
+    const error = new Error('An authenticated Platform Admin identity is required.');
+    error.code = 'PLATFORM_ADMIN_IDENTITY_REQUIRED';
+    throw error;
+  }
   if (!centralPrisma || typeof withPlatformAdminRLS !== 'function' || !PrismaClient
       || typeof resolveTenantStorageTarget !== 'function') {
     throw new TypeError('Provisioning recovery dependencies are incomplete.');
@@ -123,10 +129,17 @@ async function retryTenantProvisioning({
       LIMIT 2
     `);
 
+    const adminCompanyMatches = adminRows.length === 1
+      && String(adminRows[0].company_id) === String(companyRows[0]?.id);
+    const centralIdentityMatches = adminRows.length === 1 && centralIndexRows.length === 1
+      && String(centralIndexRows[0].user_id) === String(adminRows[0].id);
     const state = evaluateBootstrapState({
       companies: companyRows.length,
       adminUsers: adminRows.length,
       centralAdminIndex: centralIndexRows.length,
+      adminCompanyMatches,
+      adminHasRole: adminRows.length === 1 && Boolean(adminRows[0].role_id),
+      centralIdentityMatches,
     });
     if (!state.recoverable) {
       const error = new Error('Existing tenant bootstrap records are incomplete or ambiguous; credential-safe manual recovery is required.');
