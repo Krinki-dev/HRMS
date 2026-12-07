@@ -9,9 +9,7 @@ function validateTenantAdminUpdate(input = {}, { planSlugs } = {}) {
   const body = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
 
   if (body.plan !== undefined) {
-    const plan = String(body.plan).trim().toLowerCase();
-    if (!PLAN_SLUG.test(plan)) errors.push('Plan must be a valid plan slug.');
-    else if (Array.isArray(planSlugs) && !planSlugs.includes(plan)) errors.push('Selected plan does not exist in the platform plan catalogue.');
+    errors.push('Direct plan changes are disabled. Plan changes must use the verified subscription workflow.');
   }
 
   if (body.maxEmployees !== undefined) {
@@ -21,9 +19,8 @@ function validateTenantAdminUpdate(input = {}, { planSlugs } = {}) {
     }
   }
 
-  if (body.planExpiresAt !== undefined && body.planExpiresAt !== null && body.planExpiresAt !== '') {
-    const value = new Date(body.planExpiresAt);
-    if (Number.isNaN(value.getTime())) errors.push('Plan expiry must be a valid date.');
+  if (body.planExpiresAt !== undefined) {
+    errors.push('Direct plan expiry changes are disabled. Plan renewals must use the verified billing workflow.');
   }
 
   if (body.adminName !== undefined && String(body.adminName).trim().length > 120) {
