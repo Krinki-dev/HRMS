@@ -10,6 +10,7 @@ const centralPrisma = fs.readFileSync(path.join(root, 'prisma/central.prisma'), 
 const migration = fs.readFileSync(path.join(root, 'db-migrations/20261128_central_rls_policy_completion.sql'), 'utf8');
 const kycTenantMigration = fs.readFileSync(path.join(root, 'db-migrations/20261125_central_kyc_tenant_isolation.sql'), 'utf8');
 const bootstrap = fs.readFileSync(path.join(root, 'prisma/central_schema.sql'), 'utf8');
+const platformAuditMigration = fs.readFileSync(path.join(root, 'db-migrations/20261207_platform_admin_audit_logs.sql'), 'utf8');
 
 const centralTables = [
   'tenants',
@@ -49,6 +50,16 @@ test('fresh-install Central schema contains the same RLS policy coverage', () =>
     assert.match(bootstrap, new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY;`), `bootstrap RLS missing for ${table}`);
     assert.match(bootstrap, new RegExp(`CREATE POLICY [a-z0-9_]+ ON public\\.${table}`), `bootstrap policy missing for ${table}`);
   }
+});
+
+test('platform admin audit log has an idempotent migration and platform-only RLS policy', () => {
+  assert.match(platformAuditMigration, /CREATE TABLE IF NOT EXISTS public\\.platform_admin_audit_logs/);
+  assert.match(platformAuditMigration, /ALTER TABLE public\\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
+  assert.match(platformAuditMigration, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\\.platform_admin_audit_logs/);
+  assert.match(platformAuditMigration, /current_setting\\('jwt\\.claims\\.is_platform_admin', true\\) = 'true'/);
+  assert.match(bootstrap, /CREATE TABLE IF NOT EXISTS platform_admin_audit_logs/);
+  assert.match(bootstrap, /ALTER TABLE public\\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
+  assert.match(bootstrap, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\\.platform_admin_audit_logs/);
 });
 
 test('tenant-owned Central tables require the matching tenant or platform-admin context', () => {
