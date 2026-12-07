@@ -1,32 +1,61 @@
 ﻿﻿'use strict';
 
 const nodemailer   = require('nodemailer');
+const crypto       = require('crypto');
 const logger       = require('./logger');
 const { decrypt }  = require('./encryption');
+const { centralPrisma } = require('./centralPrisma');
+const { withPlatformAdminRLS } = require('./rlsContext');
+const { buildSmtpTransportOptions } = require('../../modules/platform/smtpTransportOptions');
 
 const transporterCache = {};
 
 function getCacheKey(cfg) {
-  return `${cfg.host}:${cfg.port}:${cfg.user}`;
+  const passFingerprint = crypto.createHash('sha256').update(String(cfg.pass || '')).digest('hex');
+  return `${cfg.host}:${cfg.port}:${cfg.user}:${passFingerprint}`;
 }
 
 function getTransporter(smtpConfig) {
   const key = getCacheKey(smtpConfig);
   if (transporterCache[key]) return transporterCache[key];
 
-  const transporter = nodemailer.createTransport({
-    host:   smtpConfig.host,
-    port:   smtpConfig.port,
+  const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
+    host: smtpConfig.host,
+    port: smtpConfig.port,
     secure: smtpConfig.secure,
-    auth:   smtpConfig.user ? {
-      user: smtpConfig.user,
-      pass: smtpConfig.pass,
-    } : undefined,
-    tls: { rejectUnauthorized: false },
-  });
+    user: smtpConfig.user,
+    pass: smtpConfig.pass,
+  }));
 
   transporterCache[key] = transporter;
+  const cacheKeys = Object.keys(transporterCache);
+  if (cacheKeys.length > 20) delete transporterCache[cacheKeys[0]];
   return transporter;
+}
+
+async function getPlatformSmtpConfig() {
+  try {
+    const row = await withPlatformAdminRLS(centralPrisma, (tx) =>
+      tx.platform_settings.findUnique({ where: { id: 'Email / SMTP' }, select: { values: true } })
+    );
+    if (!row?.values) return null;
+    let values = row.values;
+    if (typeof values === 'string') {
+      try { values = JSON.parse(values); } catch { return null; }
+    }
+    if (!values.smtpHost || !values.smtpUser) return null;
+    return {
+      host: String(values.smtpHost),
+      port: parseInt(values.smtpPort || '587', 10),
+      secure: values.smtpSecure === true || values.smtpSecure === 'true',
+      user: String(values.smtpUser),
+      pass: values.smtpPass ? tryDecrypt(values.smtpPass) : '',
+      from: values.smtpFrom || `"${process.env.PRODUCT_NAME || 'Syntern HRMS'}" <${values.smtpUser}>`,
+    };
+  } catch (error) {
+    logger.warn('[EmailService] Platform SMTP settings unavailable; using environment fallback:', error.message);
+    return null;
+  }
 }
 
 async function getSmtpConfig(db, companyId) {
@@ -51,9 +80,12 @@ async function getSmtpConfig(db, companyId) {
     }
   }
 
+  const platformSmtp = await getPlatformSmtpConfig();
+  if (platformSmtp) return platformSmtp;
+
   return {
     host:   process.env.SMTP_HOST   || '',
-    port:   parseInt(process.env.SMTP_PORT || '587'),
+    port:   parseInt(process.env.SMTP_PORT || '587', 10),
     secure: process.env.SMTP_SECURE === 'true',
     user:   process.env.SMTP_USER   || '',
     pass:   process.env.SMTP_PASS   || '',
