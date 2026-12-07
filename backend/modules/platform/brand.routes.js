@@ -13,6 +13,7 @@ const router = express.Router();
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const logger = require('../../shared/utils/logger');
+const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { normalizeHostname, buildHostnameCandidates } = require('../../shared/utils/domainRouting');
 
 /**
@@ -473,6 +474,13 @@ router.patch('/company-documents/:id/review', auth, requirePlatformAdmin, async 
           (${rows[0].id}::uuid, ${rows[0].tenant_id}::uuid, ${req.user?.id || null}::uuid,
            ${current.status}, ${status}, ${String(reviewerNote)})
       `;
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'company_document.reviewed',
+        targetType: 'company_document',
+        targetId: rows[0].id,
+        reason: String(reviewerNote).slice(0, 500) || null,
+        metadata: { tenantId: rows[0].tenant_id, fromStatus: current.status, toStatus: status },
+      });
       return rows[0];
     });
     if (result?.notFound) return sendError(res, ERROR_CODES.NOT_FOUND, 'Company document not found.', 404);
