@@ -369,7 +369,7 @@ async function runBackup(db, companyId) {
         last_backup_status: 'failed',
         last_error:         err.message,
       },
-    }).catch(() => {});
+    }).catch(() => {}));
 
     const company = await withBackupRLS(db, (tx) => tx.companies.findFirst({ where: { id: companyId } }).catch(() => null));
     if (company?.email) {
