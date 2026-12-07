@@ -23,6 +23,20 @@ CREATE INDEX IF NOT EXISTS idx_platform_admin_audit_actor_created
 CREATE INDEX IF NOT EXISTS idx_platform_admin_audit_target_created
   ON public.platform_admin_audit_logs (target_type, target_id, created_at DESC);
 
+CREATE OR REPLACE FUNCTION public.reject_platform_admin_audit_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  RAISE EXCEPTION 'platform_admin_audit_logs is append-only';
+END;
+$;
+
+DROP TRIGGER IF EXISTS platform_admin_audit_logs_append_only ON public.platform_admin_audit_logs;
+CREATE TRIGGER platform_admin_audit_logs_append_only
+  BEFORE UPDATE OR DELETE ON public.platform_admin_audit_logs
+  FOR EACH ROW EXECUTE FUNCTION public.reject_platform_admin_audit_mutation();
+
 ALTER TABLE public.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS platform_admin_audit_logs_platform_admin ON public.platform_admin_audit_logs;
 CREATE POLICY platform_admin_audit_logs_platform_admin ON public.platform_admin_audit_logs
