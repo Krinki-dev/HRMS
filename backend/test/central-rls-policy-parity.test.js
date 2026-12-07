@@ -32,10 +32,11 @@ const centralTables = [
   'tenant_migration_jobs',
 ];
 
-test('Central Prisma models match the expected 17-table RLS inventory', () => {
+test('Central Prisma models include the 17-table RLS inventory plus the platform audit log', () => {
   const models = [...centralPrisma.matchAll(/model\s+(\w+)\s*\{/g)].map((match) => match[1]);
-  assert.equal(models.length, 17);
+  assert.equal(models.length, 18);
   for (const table of centralTables) assert.ok(models.includes(table), `missing Prisma model ${table}`);
+  assert.ok(models.includes('platform_admin_audit_logs'), 'missing Prisma model platform_admin_audit_logs');
 });
 
 test('every Central table has RLS enabled and an explicit policy in the migration', () => {
