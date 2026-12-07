@@ -8,11 +8,14 @@ const ACTION_OPTIONS = [
   { value: 'tenant.updated', label: 'Tenant updated' },
   { value: 'tenant.suspended', label: 'Tenant suspended' },
   { value: 'tenant.activated', label: 'Tenant activated' },
+  { value: 'tenant.soft_deleted', label: 'Tenant soft-deleted' },
+  { value: 'tenant.modules.updated', label: 'Tenant modules updated' },
+  { value: 'platform.settings.updated', label: 'Platform settings updated' },
 ];
 
 export default function AdminAuditLogs() {
   const [action, setAction] = useState('');
-  const [targetType, setTargetType] = useState('tenant');
+  const [targetType, setTargetType] = useState('');
   const [cursor, setCursor] = useState(null);
   const [history, setHistory] = useState([null]);
 
@@ -55,6 +58,7 @@ export default function AdminAuditLogs() {
         <select className="form-input" value={targetType} onChange={(e) => resetFilters(() => setTargetType(e.target.value))}>
           <option value="">All targets</option>
           <option value="tenant">Tenant</option>
+          <option value="platform_settings">Platform settings</option>
         </select>
         <span style={{ fontSize: 11, color: 'var(--admin-text-soft)' }}>Central audit events · newest first</span>
       </div>
@@ -98,7 +102,7 @@ export default function AdminAuditLogs() {
                     </td>
                     <td style={{ maxWidth: 220, fontSize: 11, whiteSpace: 'normal' }}>{entry.reason || '—'}</td>
                     <td style={{ fontSize: 10, color: 'var(--admin-text-secondary)' }}>
-                      {(entry.metadata?.changedFields || []).join(', ') || '—'}
+                      {[...(entry.metadata?.changedFields || []), ...(entry.metadata?.changedModules || []).map((item) => `${item.name}: ${item.isActive ? 'on' : 'off'}`)].join(', ') || '—'}
                     </td>
                     <td style={{ fontSize: 10, fontFamily: 'monospace' }}>{entry.ip_address || '—'}</td>
                   </tr>
