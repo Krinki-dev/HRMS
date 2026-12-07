@@ -45,7 +45,9 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Corrected the admin KYC metric to count from the canonical Central `central_kyc_records` table instead of a non-existent `kyc_cache` table; database errors are no longer silently converted to a false zero. The response now maps the helper's numeric result correctly.
 - Masked stored GST API keys in the Platform Settings response and removed the fallback that could pass encrypted SMTP ciphertext to Nodemailer as if it were a plaintext password.
 - Renamed the dashboard tenant-status metric from “Active now / subscriptions” to “Active companies / not suspended” to match what the Central query actually counts.
-- Extracted tenant-list query construction, clamped page sizes to 1–100, bounded search input, and made cursor pagination stable with `(created_at, id)` ordering so equal timestamps do not skip tenants.
+- Extracted tenant-list query construction, clamped page sizes to 1–100, bounded search input, validated UUID cursors, and made cursor pagination stable with `(created_at, id)` ordering so equal timestamps do not skip tenants.
+- Corrected live tenant and plan-distribution counts to exclude soft-deleted tenants.
+- Reworded catalog-price-derived MRR/ARR displays as estimates; actual realized revenue still requires invoice/payment reconciliation.
 - Removed the explicit `rejectUnauthorized: false` SMTP setting; the transport now retains Nodemailer’s default TLS certificate verification, with focused tests.
 
 ### Relevant pre-existing risks to carry into remediation
