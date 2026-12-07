@@ -192,4 +192,12 @@ test('blocks customer-managed database routing when the deployment feature flag 
     local_db_name: 'hrms',
     local_db_user: 'hrms_app',
   }), { decryptValue }), { code: 'CUSTOMER_DATABASE_CONNECTIONS_DISABLED' });
+
+  assert.throws(() => resolveTenantStorageTarget(tenant({
+    db_mode: 'cloud',
+    db_url: 'enc:postgresql://configured-host:5432/hrms',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+    plan: 'enterprise',
+  }), { decryptValue, cloudDatabaseUrl: cloudUrl }), { code: 'CUSTOMER_DATABASE_CONNECTIONS_DISABLED' });
 });
