@@ -3258,3 +3258,16 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 
 - **Duplicate crosswalk update:** seven confirmed duplicate IDs have one remediation each, including GAP-0154→GAP-0089; GAP-0052 remains scope expansion under GAP-0006; GAP-0059 remains residual under GAP-0032; GAP-0030 is not a defect under frozen architecture; GAP-0033 is source-superseded with runtime acceptance separate.
 - **Module 00 reconciliation closure:** 154/154 IDs mapped; 143 canonical finding/workstream groups after explicit duplicate/scope/supersession crosswalk; 6 intentional cross-cutting workstreams. Source/test/runtime status revalidation remains a separate full-audit task; no module or finding is newly verified closed.
+
+
+## LATEST AUTHORITATIVE HANDOFF — Correction implementation plan finalized (2026-12-07)
+
+- Working repository: `Krinki-dev/HRMS`; working branch: `architecture/postgres-tenant-isolation`; protected `main` remains untouched.
+- Correction implementation plan: `HRMS_Blueprint/cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md`.
+- Plan covers Waves 0–6: exact-head/Phase 140 verification; P0 tenant identity, PostgreSQL migration, isolation, provisioning and backup/restore; P1 auth/RBAC/KYC; transaction integrity; files/imports/exports/privacy/egress; P2 modules; release gates.
+- Inventory reconciliation: 154 historical GAP IDs → 143 canonical finding/workstream groups after duplicate/scope/supersession crosswalk. Do not treat 143 as 143 open bugs. Revalidate source/status before each implementation task.
+- GAP-0154 is a historical alias/subset of GAP-0089; do not create a second KYC cancellation fix.
+- Phase 140 GAP-0120: implementation and CI wiring recorded; status remains Implemented — Awaiting Verification. Exact-head Backend Tests and Tenant Migration PostgreSQL Integration and disposable PostgreSQL bootstrap/upgrade behavior must pass before closure.
+- **Implementation has not started in this planning session.** Next exact task: HRMS-CORR-001 — refresh branch head, inspect Phase 140 diff, verify exact-head CI; fix failures before moving to P0 corrections.
+- No app source/tests/schema/SQL/database/deployment/provider/payment/customer data changed or accessed in this planning session. No module sign-off granted.
+- Continue with the existing PostgreSQL-only modular monolith and owner-approved product decisions. Keep main untouched. Production DB migration, deployment, live payment, destructive action and credential changes require separate explicit approval.
