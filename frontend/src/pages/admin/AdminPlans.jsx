@@ -65,13 +65,13 @@ export default function AdminPlans() {
         {/* ARR */}
         <div className="stat-card">
           <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--admin-success)', letterSpacing: '-0.02em' }}>{fmt(ARR)}</div>
-          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Annualised revenue</div>
+          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Estimated annualised value</div>
         </div>
 
         {/* MRR */}
         <div className="stat-card">
           <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--admin-accent)', letterSpacing: '-0.02em' }}>{fmt(totalMRR)}</div>
-          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Monthly recurring revenue</div>
+          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Estimated monthly recurring value</div>
         </div>
 
         {/* Paid clients */}
