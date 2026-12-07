@@ -277,7 +277,7 @@ router.put('/tenants/:id', async (req, res) => {
 
     const normalizedPlan = plan !== undefined ? String(plan).trim().toLowerCase() : undefined;
     const planSlugs = normalizedPlan !== undefined
-      ? (await plansService.getPlans({ includeInactive: true })).map((item) => item.slug)
+      ? [...(await plansService.getPlans({ includeInactive: true })).map((item) => item.slug), 'trial']
       : undefined;
     const validation = validateTenantAdminUpdate(req.body, { planSlugs });
     if (!validation.valid) {
