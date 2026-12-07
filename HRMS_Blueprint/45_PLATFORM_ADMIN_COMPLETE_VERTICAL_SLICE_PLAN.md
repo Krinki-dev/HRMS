@@ -121,10 +121,10 @@ A workstream is not complete merely because a page renders or a route returns HT
 
 ## 5. Verification checkpoint
 
-- **Backend Tests:** PASS — workflow run 2392, commit `6d857dbf0283119825e64f36c7fe7d847b01ad4a`. Includes provisioning queue query/route tests, Central audit migration idempotency and the full backend suite.
-- **Tenant Migration PostgreSQL Integration:** PASS — workflow run 1740, same commit. Includes the disposable PostgreSQL audit RLS / append-only test and the provisioning queue SQL integration test against temporary tenant fixtures.
-- **Frontend Build:** PASS — workflow run 104, same commit. Includes frontend unit tests (including active Platform Admin sidebar-to-route/guard checks) and the production Vite build.
-- These checks ran on the same source commit. The only later change is this documentation update; no production deployment or live database operation was performed.
+- **Backend Tests:** PASS — workflow run 2398, commit `c59c30f3c9b0052b458bc31effde66fda9dc1930`. Includes the new frontend-facing Platform Admin API route contract checks, Central audit migration idempotency and the full backend suite.
+- **Tenant Migration PostgreSQL Integration:** PASS — workflow run 1746, same commit. Includes the disposable PostgreSQL audit RLS / append-only test and provisioning queue SQL integration against temporary tenant fixtures.
+- **Frontend Build:** PASS — workflow run 104, commit `6d857dbf0283119825e64f36c7fe7d847b01ad4a`. Includes frontend unit tests (Platform Admin sidebar-to-route/guard checks) and production Vite build.
+- Backend and PostgreSQL integration checks ran on the later backend contract-test commit; frontend checks ran on the latest frontend source commit. The later commit only updates this plan document; no production deployment or live database operation was performed.
 - **Still not verified:** complete browser journeys across every admin page; full UI-to-API-to-Central-PostgreSQL acceptance for every control; payment gateway/webhook and external SMTP/SMS integrations; tenant provisioning retry/recovery; domain DNS/SSL lifecycle; production DB role configuration; staging backup/restore drill; owner go-live sign-off.
 
 
