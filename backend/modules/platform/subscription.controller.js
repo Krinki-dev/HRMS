@@ -10,6 +10,7 @@ const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { buildFreePlanEntitlements, buildTrialPlanEntitlements } = require('./subscriptionEntitlements');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { validateTenantPricingUpdate } = require('./tenantPricingValidation');
+const { normalizeSubscriptionPreviewInput } = require('./subscriptionPreviewValidation');
 
 function withSubscriptionRLS(req, tenantId, fn) {
   if (req.user?.is_platform_admin === true) return withPlatformAdminRLS(centralPrisma, fn);
@@ -137,29 +138,12 @@ exports.updateTenantPricing = async (req, res) => {
  */
 exports.calculatePreview = async (req, res) => {
   try {
-    const { config, activeModules, employeeCount } = req.body;
-
-    if (!config) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Configuration object is required.', 400);
-    }
-
-    // Transform CamelCase to snake_case for the utility if needed
-    const normalizedConfig = {
-      ...config,
-      base_price_paise: config.basePricePaise,
-      discount_base_pct: config.discountBasePct,
-      discount_module_pct: config.discountModulePct,
-      discount_bundle_pct: config.discountBundlePct,
-      bundle_trigger_count: config.bundleTriggerCount,
-      discount_tenure_pct: config.discountTenurePct,
-      is_stackable: config.isStackable,
-      offer_flat_paise: config.offerFlatPaise,
-      final_override_paise: config.finalOverridePaise
-    };
-
-    const result = calculateSubscription(normalizedConfig, activeModules, employeeCount);
+    const { config, activeModules, employeeCount } = normalizeSubscriptionPreviewInput(req.body);
+    const result = calculateSubscription(config, activeModules, employeeCount);
     return sendSuccess(res, result, 'Price preview calculated.');
   } catch (error) {
+    if (error.status === 400) return sendError(res, ERROR_CODES.VALIDATION, error.message, 400);
+    logger.error('[calculatePreview] Failed:', error);
     return sendError(res, ERROR_CODES.SERVER, 'Calculation failed.', 500);
   }
 };
