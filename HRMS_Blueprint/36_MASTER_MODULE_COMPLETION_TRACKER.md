@@ -878,3 +878,11 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Added static policy/uniqueness parity assertions and a disposable PostgreSQL integration test for upgrade order, non-owner role, tenant A/B reads, own-row insert/update, foreign-row update denial, NULL-tenant legacy isolation, platform-admin access and same-hash cross-tenant coexistence.
 - CI now applies the 2026-11-25 KYC migration before the 2026-11-28 completion migration and provisions the integration test role/fixtures.
 - Status: **Implemented — Awaiting Verification**. CI now runs both upgrade-path and full fresh-bootstrap PostgreSQL behavior tests; runs have been observed in progress, no pass is claimed yet. No production database/migration/deployment operation.
+
+
+## 2026-12-07 — Phase 141 correction implementation plan
+
+- Authoritative plan: `cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md`.
+- Plan organizes correction execution into Wave 0 exact-head/Phase 140 verification; Wave 1 P0 tenant/PostgreSQL/recovery; Wave 2 auth/RBAC; Wave 3 workflow integrity; Wave 4 files/privacy/egress; Wave 5 P2 module completeness; Wave 6 release hardening.
+- Stable work-package IDs HRMS-CORR-001–011 established. These are implementation work packages, not automatic proof that every listed GAP remains open.
+- GAP-0154 is retained as historical alias of canonical GAP-0089. Phase 140 GAP-0120 awaits exact-head verification. Module dimensions remain Not Assessed until full acceptance evidence is recorded.
