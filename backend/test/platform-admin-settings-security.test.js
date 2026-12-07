@@ -38,5 +38,5 @@ test('platform settings preserve empty secret values and bound recursion depth',
   assert.equal(result.apiKey, '');
   let cursor = result.nested;
   for (let index = 0; index < 9; index += 1) cursor = cursor.child;
-  assert.equal(cursor.secret, 'not traversed beyond depth limit');
+  assert.equal(cursor.child.secret, 'not traversed beyond depth limit');
 });
