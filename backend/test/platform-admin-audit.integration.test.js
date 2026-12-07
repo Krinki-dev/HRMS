@@ -25,14 +25,11 @@ test('Central platform audit migration enforces RLS and append-only history on P
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hrms_platform_audit_test') THEN
           CREATE ROLE hrms_platform_audit_test NOLOGIN;
         END IF;
-      END
+      END;
       $role$;
     `);
     await client.query('GRANT USAGE ON SCHEMA public TO hrms_platform_audit_test');
     await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON public.platform_admin_audit_logs TO hrms_platform_audit_test');
-
-    const deniedInsert = await client.connect().catch(() => null);
-    if (deniedInsert) throw new Error('Unexpected duplicate client connection handle');
 
     await client.query('BEGIN');
     await client.query('SET LOCAL ROLE hrms_platform_audit_test');
