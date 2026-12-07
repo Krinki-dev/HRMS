@@ -98,7 +98,7 @@ export default function AdminProvisioningQueue() {
                     </td>
                     <td>{item.subdomain}</td>
                     <td>{item.admin_email || '—'}</td>
-                    <td><span className="admin-pill admin-pill--accent">{item.recovery_state === 'failed' ? 'Failed' : 'Lease expired'}</span></td>
+                    <td><span className={`admin-pill ${item.recovery_state === 'failed' ? 'admin-pill--danger' : 'admin-pill--warning'}`}>{item.recovery_state === 'failed' ? 'Failed' : 'Lease expired'}</span></td>
                     <td>{item.provisioning_attempts}</td>
                     <td>{item.storage_error_code || '—'}</td>
                     <td>{formatDate(item.storage_lease_expires_at)}</td>
