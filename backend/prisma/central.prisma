@@ -271,9 +271,9 @@ model platform_admin_audit_logs {
   user_agent    String?
   created_at    DateTime @default(now()) @db.Timestamptz
 
-  @@index([created_at])
-  @@index([actor_user_id, created_at])
-  @@index([target_type, target_id, created_at])
+  @@index([created_at], map: "idx_platform_admin_audit_created_at")
+  @@index([actor_user_id, created_at], map: "idx_platform_admin_audit_actor_created")
+  @@index([target_type, target_id, created_at], map: "idx_platform_admin_audit_target_created")
 }
 
 model tenant_pricing_configs {
