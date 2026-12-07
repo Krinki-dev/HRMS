@@ -8,6 +8,7 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 const auth        = require('../../shared/middleware/auth');
 const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 const nodemailer  = require('nodemailer');
+const { buildSmtpTransportOptions } = require('./smtpTransportOptions');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
@@ -989,13 +990,13 @@ router.post('/test-smtp', async (req, res) => {
     if (smtpPort === 587) smtpSecure = false;
     if (smtpPort === 465) smtpSecure = true;
 
-    const transporter = nodemailer.createTransport({
-      host:   smtpHost,
-      port:   smtpPort,
+    const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
+      host: smtpHost,
+      port: smtpPort,
       secure: smtpSecure,
-      auth:   { user: smtpUser, pass: smtpPass },
-      tls:    { rejectUnauthorized: false }
-    });
+      user: smtpUser,
+      pass: smtpPass,
+    }));
 
     await transporter.sendMail({
       from:    smtpFrom,
