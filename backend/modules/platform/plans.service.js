@@ -130,22 +130,27 @@ async function _read(key) {
  * Read-modify-write operations must not fall back to defaults when the database
  * is unavailable. Doing so could replace a live catalog with defaults.
  */
-async function _readForWrite(key) {
-  const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+async function _readForWrite(key, transaction = null) {
+  const read = (tx) => tx.$queryRaw`
     SELECT values FROM platform_settings WHERE id = ${key} LIMIT 1
-  `);
+  `;
+  const rows = transaction
+    ? await read(transaction)
+    : await withPlatformAdminRLS(centralPrisma, read);
   return rows[0]?.values || null;
 }
 
-async function _write(key, payload) {
+async function _write(key, payload, transaction = null) {
   const json = JSON.stringify(payload);
-  await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+  const write = (tx) => tx.$executeRaw`
     INSERT INTO platform_settings (id, values, updated_at)
     VALUES (${key}, ${json}::jsonb, NOW())
     ON CONFLICT (id) DO UPDATE
-      SET values     = ${json}::jsonb,
+      SET values = ${json}::jsonb,
           updated_at = NOW()
-  `);
+  `;
+  if (transaction) return write(transaction);
+  return withPlatformAdminRLS(centralPrisma, write);
 }
 
 // ── Plans ─────────────────────────────────────────────────────────────────────
@@ -156,8 +161,8 @@ async function getPlans({ includeInactive = false } = {}) {
   return plans.sort((a, b) => (a.sort_order ?? 99) - (b.sort_order ?? 99));
 }
 
-async function savePlan(planData) {
-  const data = await _readForWrite(KEY.PLANS);
+async function savePlan(planData, transaction = null) {
+  const data = await _readForWrite(KEY.PLANS, transaction);
   const plans = data?.plans || DEFAULT_PLANS;
   const isNew = !planData.id;
   const existingIndex = isNew ? -1 : plans.findIndex((plan) => plan.id === planData.id);
@@ -201,19 +206,19 @@ async function savePlan(planData) {
   const nextPlans = [...plans];
   if (isNew) nextPlans.push(candidate);
   else nextPlans[existingIndex] = candidate;
-  await _write(KEY.PLANS, { plans: nextPlans });
+  await _write(KEY.PLANS, { plans: nextPlans }, transaction);
   return candidate;
 }
 
-async function deletePlan(id) {
-  const data = await _readForWrite(KEY.PLANS);
+async function deletePlan(id, transaction = null) {
+  const data = await _readForWrite(KEY.PLANS, transaction);
   const plans = [...(data?.plans || DEFAULT_PLANS)];
   const index = plans.findIndex((plan) => plan.id === id);
   if (index === -1) throw new Error('Plan not found');
   if (plans[index].slug === 'free') throw new Error('The free baseline plan cannot be removed; deactivate or edit other plans instead.');
   // Retain the catalog record for historical subscription references and auditability.
   plans[index] = { ...plans[index], is_active: false };
-  await _write(KEY.PLANS, { plans });
+  await _write(KEY.PLANS, { plans }, transaction);
 }
 
 // ── Module Pricing ────────────────────────────────────────────────────────────
@@ -222,8 +227,8 @@ async function getModulePricing() {
   return { ...DEFAULT_MODULE_PRICING, ...(data?.pricing || {}) };
 }
 
-async function saveModulePricing(pricing) {
-  await _write(KEY.PRICING, { pricing });
+async function saveModulePricing(pricing, transaction = null) {
+  await _write(KEY.PRICING, { pricing }, transaction);
   return pricing;
 }
 
@@ -233,8 +238,8 @@ async function getDiscounts() {
   return data?.discounts || DEFAULT_DISCOUNTS;
 }
 
-async function saveDiscounts(discounts) {
-  await _write(KEY.DISCOUNTS, { discounts });
+async function saveDiscounts(discounts, transaction = null) {
+  await _write(KEY.DISCOUNTS, { discounts }, transaction);
   return discounts;
 }
 
@@ -244,20 +249,20 @@ async function getPromoCodes() {
   return data?.codes || [];
 }
 
-async function savePromoCode(code) {
-  const data  = await _readForWrite(KEY.PROMOS);
+async function savePromoCode(code, transaction = null) {
+  const data  = await _readForWrite(KEY.PROMOS, transaction);
   let codes   = data?.codes || [];
   const isNew = !codes.find(c => c.code === code.code);
   if (isNew) { code.created_at = new Date().toISOString(); codes.push(code); }
   else codes = codes.map(c => (c.code === code.code ? { ...c, ...code } : c));
-  await _write(KEY.PROMOS, { codes });
+  await _write(KEY.PROMOS, { codes }, transaction);
   return code;
 }
 
-async function deletePromoCode(code) {
-  const data  = await _readForWrite(KEY.PROMOS);
+async function deletePromoCode(code, transaction = null) {
+  const data  = await _readForWrite(KEY.PROMOS, transaction);
   const codes = (data?.codes || []).filter(c => c.code !== code);
-  await _write(KEY.PROMOS, { codes });
+  await _write(KEY.PROMOS, { codes }, transaction);
 }
 
 async function validatePromoCode(code) {
