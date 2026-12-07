@@ -676,4 +676,5 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - [43_PRODUCTION_READINESS_CHECKPOINT_STEP2_PENDING_STEP3_NEXT.md](./43_PRODUCTION_READINESS_CHECKPOINT_STEP2_PENDING_STEP3_NEXT.md) — Step 2 PostgreSQL baseline CI verification remains pending; Step 3 tenant storage provisioning and migration is next.
 
-- [44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md](./44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md) — full-stack parallel module delivery gates, active Employee CSV import work, and highlighted owner-only actions to complete on arrival home.
+- [44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md](./44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md)
+- [45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md](./45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md) — P0 sequencing decision and complete Platform Admin vertical-slice scope, current fixes, acceptance gates, and Talent pause. — full-stack parallel module delivery gates, active Employee CSV import work, and highlighted owner-only actions to complete on arrival home.
