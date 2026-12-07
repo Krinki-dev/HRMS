@@ -508,15 +508,29 @@ router.post('/refresh', async (req, res) => {
     // The unique token_hash index makes concurrent replay attempts single-winner.
     const presentedTokenHash = crypto.createHash('sha256').update(token).digest('hex');
     try {
-      await activeDb.token_blacklist.create({
-        data: {
-          token_hash: presentedTokenHash,
-          user_id: decoded.id,
-          expires_at: decoded.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        },
+      await activeDb.$transaction(async (tx) => {
+        // Serialize concurrent claims for the same token even before the
+        // unique-index migration has reached every tenant database.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${presentedTokenHash}, 0))`;
+        const alreadyUsed = await tx.token_blacklist.findFirst({
+          where: { token_hash: presentedTokenHash },
+          select: { id: true },
+        });
+        if (alreadyUsed) {
+          const replayError = new Error('REFRESH_TOKEN_ALREADY_USED');
+          replayError.code = 'REFRESH_TOKEN_ALREADY_USED';
+          throw replayError;
+        }
+        await tx.token_blacklist.create({
+          data: {
+            token_hash: presentedTokenHash,
+            user_id: decoded.id,
+            expires_at: decoded.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
+        });
       });
     } catch (revocationError) {
-      if (revocationError.code === 'P2002' || revocationError.code === '23505') {
+      if (['REFRESH_TOKEN_ALREADY_USED', 'P2002', '23505'].includes(revocationError.code)) {
         if (isTemporary) await activeDb.$disconnect();
         res.clearCookie('refreshToken');
         return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token has already been used. Please log in again.', 401);
