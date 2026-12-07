@@ -617,11 +617,11 @@ CREATE INDEX IF NOT EXISTS idx_tenant_migration_jobs_status_created
 CREATE OR REPLACE FUNCTION public.prevent_tenant_migration_job_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   RAISE EXCEPTION 'Tenant migration inventory audit records are immutable';
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS trg_tenant_migration_jobs_immutable
   ON public.tenant_migration_jobs;
 CREATE TRIGGER trg_tenant_migration_jobs_immutable
