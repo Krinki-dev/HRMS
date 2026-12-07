@@ -13,7 +13,7 @@ test('every Platform Admin sidebar destination is registered in the active appli
   const routeLines = appSource.split('\n').filter((line) => line.includes('<Route'));
   for (const destination of destinations) {
     assert.ok(
-      routeLines.some((line) => line.includes(`path="${destination}"`)),
+      adminRouteBlock.includes(`path="${destination}"`),
       `Missing active Platform Admin route: /admin/${destination}`
     );
   }
