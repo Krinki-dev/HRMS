@@ -22,10 +22,10 @@ async function run() {
 
 run()
   .catch((error) => {
-    // Non-fatal: this migration is idempotent (IF NOT EXISTS) and re-runs on every
-    // deploy, so a transient DB connectivity issue here must not block server startup
-    // (startCommand chains this script with `&& node server.js`).
-    console.error('[Migration] Canonical schema migration failed (continuing to start server):', error.message);
+    // A server with an unapplied required schema is not ready for traffic.
+    // Fail the deployment command so the chained server process never starts.
+    console.error('[Migration] Canonical schema migration failed; aborting startup:', error.message);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await centralPrisma.$disconnect();
