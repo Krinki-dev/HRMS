@@ -70,7 +70,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Added `platform_admin_audit_logs` to the Central Prisma schema, Central SQL bootstrap and an idempotent dated migration, with RLS restricted to Central platform admins.
 - Tenant update, suspension and activation now write audit events in the same Central transaction as the state change. Events include actor, action, tenant target, reason, changed-field names, IP and bounded user-agent; field values and secrets are not copied into metadata.
 - Added a bounded, cursor-paginated `GET /platform/admin/audit-logs` endpoint and a Platform Admin Audit Log page in the sidebar.
-- **Coverage is now broader but still partial:** tenant changes, module entitlements, platform settings, plan/pricing/discount/promo mutations and company-document decisions use the Central audit writer. Billing/payment and storage/provisioning operations still need explicit audit events and UI-to-database acceptance before the audit trail is complete. Exact-head schema/RLS and CI verification is pending.
+- **Coverage is now broader but still partial:** tenant changes, module entitlements, platform settings, plan/pricing/discount/promo mutations and company-document decisions use the Central audit writer. Billing/payment and storage/provisioning operations still need explicit audit events and UI-to-database acceptance before the audit trail is complete. The audit migration, RLS denial/allow behavior, append-only protections and backend tests have passed on disposable PostgreSQL; full admin browser/API acceptance remains pending.
 
 ### Confirmed Platform Admin completion blockers
 
@@ -111,7 +111,9 @@ A workstream is not complete merely because a page renders or a route returns HT
 - Backend and frontend checks ran on different commits because they were triggered by changes in their respective layers. The later commit after these checks only updated this plan document; no production deployment or live database operation was performed.
 - **Still not verified:** complete browser journeys across every admin page; a full UI-to-API-to-Central-PostgreSQL round-trip for every control; payment gateway/webhook and external SMTP/SMS integrations; tenant provisioning recovery; domain DNS/SSL lifecycle; production DB role configuration; staging backup/restore drill; owner go-live sign-off.
 
-\n\n## 6. Active execution order inside Platform Admin
+
+
+## 6. Active execution order inside Platform Admin
 
 - **P0-A — Authorization foundation:** shared Central guard, route coverage and tenant-targeted billing boundaries. Shared guard, frontend role-fallback removal and route/unit coverage are implemented; backend suite passed. Cross-tenant HTTP integration is still required before closure.
 - **P0-B — Frontend route/API completeness:** reconcile the active `App.jsx` route table with mounted APIs, remove stale duplicate route registries and confirm response envelopes.
