@@ -36,7 +36,7 @@ export default function AdminClients() {
 
   const reset = useCallback(() => { setCursor(null); setHistory([null]); }, []);
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['admin-tenants', { search, planF, statusF, cursor }],
     queryFn: () => adminApi.listTenants({ search, plan: planF, status: statusF, cursor, limit: 20 }),
     placeholderData: (prev) => prev,
@@ -154,7 +154,15 @@ export default function AdminClients() {
               {isLoading && (
                 <tr><td colSpan={8} className="admin-empty-state">Loading…</td></tr>
               )}
-              {!isLoading && tenants.length === 0 && (
+              {error && !isLoading && (
+                <tr>
+                  <td colSpan={8} className="admin-empty-state" style={{ color: 'var(--admin-danger)' }}>
+                    {error.response?.data?.message || 'Unable to load companies. Check your connection and retry.'}
+                    <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => refetch()}>Retry</button>
+                  </td>
+                </tr>
+              )}
+              {!isLoading && !error && tenants.length === 0 && (
                 <tr><td colSpan={8} className="admin-empty-state">No companies found</td></tr>
               )}
               {tenants.map(t => (
