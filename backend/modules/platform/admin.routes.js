@@ -532,12 +532,24 @@ router.post('/tenants/:id/delete-permanent', async (req, res) => {
  */
 router.delete('/tenants/:id', async (req, res) => {
   try {
-    const c = getCentral();
-    await c.$queryRaw`
-      UPDATE tenants
-      SET deleted_at = NOW(), is_active = false, updated_at = NOW()
-      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
-    `;
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$queryRaw`
+        UPDATE tenants
+        SET deleted_at = NOW(), is_active = false, updated_at = NOW()
+        WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+        RETURNING id
+      `;
+      if (updated.length) {
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.soft_deleted',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          metadata: { changedFields: ['deleted_at', 'is_active'] },
+        });
+      }
+      return updated;
+    });
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     return sendSuccess(res, null, 'Tenant deleted');
   } catch (err) {
     logger.error('[Admin/delete] Failure:', err);
