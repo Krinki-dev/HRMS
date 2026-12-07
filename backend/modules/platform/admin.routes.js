@@ -816,6 +816,7 @@ router.get('/settings', async (req, res) => {
       // Mask sensitive fields in response for browser security
       if (key === 'Email / SMTP'     && vals.smtpPass)  { vals.smtpPass = '********';  vals.hasSmtpPass = true; }
       if (key === 'SMS gateway'      && vals.smsApiKey) { vals.smsApiKey = '********'; vals.hasSmsKey = true; }
+      if (key === 'GST settings'      && vals.gstApiKey) { vals.gstApiKey = '********'; vals.hasGstApiKey = true; }
 
       if (settings[key]) {
         settings[key] = { ...settings[key], ...vals }; 
@@ -979,7 +980,7 @@ router.post('/test-smtp', async (req, res) => {
     const smtpHost = host || saved.smtpHost || process.env.SMTP_HOST;
     const smtpPort = Number(port || saved.smtpPort || process.env.SMTP_PORT || 587);
     const smtpUser = user || saved.smtpUser || process.env.SMTP_USER || '';
-    const smtpPass = pass || tryDecrypt(saved.smtpPass) || saved.smtpPass || process.env.SMTP_PASS;
+    const smtpPass = pass || tryDecrypt(saved.smtpPass) || process.env.SMTP_PASS;
     const smtpFrom = from || saved.smtpFrom || process.env.SMTP_FROM || smtpUser;
     
     let smtpSecureInput = secure !== undefined ? secure : saved.smtpSecure;
