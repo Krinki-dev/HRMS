@@ -596,7 +596,7 @@ router.get('/tenants/:id/modules', async (req, res) => {
   try {
     const c = getCentral();
     const rows = await c.$queryRaw`
-      SELECT module_name, is_active, enabled_at, disabled_at
+      SELECT module_name, is_active, enabled_at, disabled_at, custom_price_paise
       FROM tenant_modules
       WHERE tenant_id = ${req.params.id}::uuid
     `;
@@ -608,6 +608,7 @@ router.get('/tenants/:id/modules', async (req, res) => {
       isActive:   enabled.has(name) ? enabled.get(name).is_active : false,
       enabledAt:  enabled.get(name)?.enabled_at  || null,
       disabledAt: enabled.get(name)?.disabled_at || null,
+      customPricePaise: enabled.get(name)?.custom_price_paise ?? null,
     }));
 
     return sendSuccess(res, { modules });
