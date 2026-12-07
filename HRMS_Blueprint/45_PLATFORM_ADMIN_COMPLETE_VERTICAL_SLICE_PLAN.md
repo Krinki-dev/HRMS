@@ -1,0 +1,89 @@
+# Platform Admin — Complete Vertical-Slice Plan
+
+**Status:** Active P0 delivery priority  
+**Branch:** `architecture/postgres-tenant-isolation`  
+**Sequence decision:** Platform Admin must reach verified end-to-end completion before Talent / Employee work resumes. Employee CSV Import remains in the backlog and is not the active delivery slice.
+
+## 1. Release sequence
+
+1. **Platform Admin (P0):** complete the owner/control-plane panel across frontend, API, backend services, Central PostgreSQL, authorization, audit, integrations and acceptance tests.
+2. **Talent / Employee (P1):** resume Employee Master, onboarding, CSV import/export, documents, employee lifecycle and related workflows only after Platform Admin exit criteria pass.
+3. Then continue Attendance, Leave, Payroll and subsequent modules according to the master tracker.
+
+This sequence does not mean other module work is deleted. Existing work is preserved, but no new Talent feature should be started while Platform Admin is the active priority, except a security or compatibility fix required by the platform layer.
+
+## 2. Platform Admin scope
+
+| Workstream | Required end-to-end capability | Evidence required |
+|---|---|---|
+| Admin identity and access | Central-indexed platform-admin identity; no tenant-role privilege escalation; denied access on Central lookup failure | Route-level positive/negative tests across every admin router |
+| Dashboard | Accurate tenant, plan, activity, renewal, capacity and operational KPIs | API contract tests; metric definitions reconciled with actual data sources |
+| Tenant / client control | Search, filters, pagination, details, activation/suspension, safe deletion readiness, modules and notification configuration | API + disposable PostgreSQL tests; lifecycle and audit assertions |
+| Tenant provisioning | Registration, provisioning lease, activation, retry/recovery, failure cleanup and plan entitlements | Disposable PostgreSQL registration and recovery journeys |
+| Storage control | Shared/free-trial and paid dedicated-schema lifecycle, inventory preview, safe migration/cutover/rollback | PostgreSQL integration, idempotency, recovery and data-integrity proof; no production execution |
+| Plans and pricing | Plan catalog, modules, pricing, discounts, promo codes, employee caps and entitlement consistency | API/UI round-trip, calculation tests and database constraints |
+| Subscription and billing | Tenant pricing, invoices, payment orders, renewals, payment verification, webhook inbox and reconciliation | Gateway test fixtures, idempotency and cross-tenant authorization tests |
+| Domain and branding | Custom-domain validation, mapping status, verification readiness, branding and safe public content | DNS/certificate status contract; domain-routing tests |
+| Company document review | Queue, secure time-limited download, status transitions, reviewer identity and immutable history | Cross-tenant tests, transition tests and access-control tests |
+| Marketing and public content | Safe editable content and public read-only rendering | Schema validation, output allowlist and frontend preview |
+| Platform settings | Platform identity/theme, SMTP, SMS, GST, security controls and encrypted secrets | Secret redaction, encryption/decryption, transport-security tests and audit history |
+| Audit and operations | Admin actions attributable to Central user, searchable audit trail, health/readiness and dependency status | Audit integration tests, operational checks and runbooks |
+
+## 3. Current source findings and changes in this delivery
+
+### Implemented in source — awaiting exact-head CI review
+
+- Added shared `backend/shared/middleware/platformAdmin.js`. It authorizes only when `req.user.is_platform_admin === true`, which auth middleware sources from the Central `central_user_index`; it does not accept tenant JWT role names.
+- Applied the shared guard to the Platform Admin router.
+- Replaced the duplicated role-name fallback in plan catalog/pricing/discount/promo administration.
+- Replaced the duplicated role-name fallback on company-document review queue, secure download, history and review mutation.
+- Replaced tenant-role checks on cross-tenant subscription/pricing/invoice administration with the Central platform-admin guard.
+- Added backend tests for true Central platform admin, tenant `super_admin`, tenant `Admin`, missing identity, and protected route wiring.
+- Registered the existing Pricing Manager and Company Document Review pages in `frontend/src/router/adminRoutes.jsx`. The admin sidebar already linked to `/admin/pricing` and `/admin/documents`, but those route entries were missing.
+
+### Relevant pre-existing risks to carry into remediation
+
+- GAP-0095: duplicated role-name fallbacks in platform-admin authorization. The source correction above addresses the identified guard locations; exact-head tests and CI are still required before closure.
+- GAP-0100: tenant Admin could access URL-targeted subscription administration. The source correction above moves these endpoints to Central platform-admin authorization; cross-tenant denial tests are required.
+- GAP-0128: SMTP transport disables TLS certificate verification in the admin test-email path. This remains open until secure certificate verification is enforced and tested.
+- Tenant storage migration endpoints currently produce read-only inventory previews. They do not provision the dedicated schema, copy tenant data, cut over traffic or roll back. Do not represent the migration workflow as complete.
+- Existing UI presence is not proof of backend completeness. Each page must be mapped to a mounted API route and a persistent data source, including error/loading/empty states.
+
+## 4. Acceptance gates — all mandatory
+
+A workstream is not complete merely because a page renders or a route returns HTTP 200.
+
+1. **Frontend:** all sidebar destinations resolve; every control is connected to a real API; validation, loading, empty, failure and success states work; destructive actions require explicit confirmation.
+2. **API:** each screen has a documented request/response contract, bounded pagination, validation and stable error behavior.
+3. **Authorization:** unauthenticated, tenant employee, tenant Admin, tenant JWT role `super_admin`, Central lookup failure and true Central platform admin cases are tested.
+4. **Database:** Central Prisma schema and canonical PostgreSQL migration baseline agree; constraints, indexes and RLS policies are tested on disposable PostgreSQL.
+5. **Tenant safety:** URL/body-supplied tenant IDs cannot bypass Central admin authorization; every tenant-targeted read/write is tested against two tenants.
+6. **Audit:** actor, action, target, outcome and timestamp are recorded without secrets or sensitive payload leakage.
+7. **Integration:** critical UI-to-API-to-PostgreSQL journeys pass, including failure and retry paths.
+8. **CI:** Backend Tests, Frontend Build and relevant PostgreSQL integration workflows pass against the exact final commit SHA; review logs/artifacts.
+9. **Operations:** recovery, backup/restore, rate limits, secret management, SMTP/SMS/payment/storage dependencies and health/readiness are documented.
+10. **Owner sign-off:** production credentials, production DB role, external-provider accounts, DNS and go-live approval remain owner-controlled. Never request secrets in chat.
+
+## 5. Active execution order inside Platform Admin
+
+- **P0-A — Authorization foundation:** shared Central guard, route coverage and tenant-targeted billing boundaries. Current code patch is committed; CI is running/pending.
+- **P0-B — Frontend route/API completeness:** repair missing navigation destinations; map each admin page to mounted routes and confirm response envelopes.
+- **P0-C — Tenant lifecycle and provisioning:** registration, lease expiry recovery, activation, suspension, safe deletion, entitlements and audit.
+- **P0-D — Plan, pricing and billing:** reconcile UI, API, calculation logic and Central schema; test payment and renewal idempotency.
+- **P0-E — Storage lifecycle:** complete dedicated schema provisioning, copy validation, cutover, rollback and customer-owned DB security gates.
+- **P0-F — Platform settings and security:** fix SMTP TLS verification, secret handling/redaction, settings validation, audit and dependency tests.
+- **P0-G — Full admin acceptance:** browser journeys plus disposable PostgreSQL, authorization matrix, regression suite, runbooks and exact-head CI.
+
+## 6. Explicitly paused — Talent / Employee
+
+- Existing Employee CSV parser and reference-validation changes are preserved.
+- Do not add new Employee Import functionality until Platform Admin passes the acceptance gates.
+- When Talent starts, resume the planned CSV round-trip, duplicate handling, company scoping, transactional behavior, audit and 1,000-row resource-bound tests.
+- Attendance and later modules remain sequenced after Talent.
+
+## 7. Safety
+
+- Work only on `architecture/postgres-tenant-isolation`; keep `main` untouched.
+- Use disposable PostgreSQL fixtures only. No production database, customer data, real payment, external credential or deployment operations.
+- No destructive tenant deletion or schema migration against a live database.
+- A code commit is not a verified fix. Keep items Awaiting Verification until exact-head CI and acceptance evidence exist.
