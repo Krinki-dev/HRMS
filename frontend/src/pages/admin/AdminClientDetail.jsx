@@ -56,7 +56,7 @@ export default function AdminClientDetail() {
     staleTime: 60_000,
   });
   const planCatalog = planCatalogRes?.data?.plans || planCatalogRes?.plans || [];
-  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), t?.plan].filter(Boolean))];
+  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), 'trial', t?.plan].filter(Boolean))];
 
   const { data: modsRes } = useQuery({
     queryKey: ['admin-tenant-modules', id],
