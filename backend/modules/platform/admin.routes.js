@@ -16,7 +16,7 @@ const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorage
 const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
 const { getCentralKycRecordCount } = require('./adminMetrics');
-const { buildTenantListQuery } = require('./adminTenantQuery');
+const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
   getDeletionReadiness,
@@ -154,6 +154,9 @@ router.get('/stats', async (req, res) => {
  */
 router.get('/tenants', async (req, res) => {
   try {
+    if (!isValidTenantCursor(req.query.cursor)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Invalid tenant pagination cursor', 400);
+    }
     const c = getCentral();
     const query = buildTenantListQuery(req.query);
     const rows = await c.$queryRawUnsafe(query.sql, ...query.params);
