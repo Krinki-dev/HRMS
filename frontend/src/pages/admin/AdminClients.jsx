@@ -39,6 +39,14 @@ export default function AdminClients() {
   const hasMore = tenantPayload?.hasMore || false;
   const nextCursor = tenantPayload?.cursor || null;
 
+  const { data: planCatalogRes } = useQuery({
+    queryKey: ['platform-plan-catalog'],
+    queryFn: adminApi.getPlanCatalog,
+    staleTime: 60_000,
+  });
+  const planCatalog = planCatalogRes?.data?.plans || planCatalogRes?.plans || [];
+  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), planF].filter(Boolean))];
+
   const suspendM = useMutation({
     mutationFn: ({ id, reason }) => adminApi.suspendTenant(id, reason),
     onSuccess: () => {
@@ -91,10 +99,11 @@ export default function AdminClients() {
         />
         <select className="form-input" style={{ width: 140 }} value={planF} onChange={e => { setPlanF(e.target.value); reset(); }}>
           <option value="">All plans</option>
-          <option value="free">Free</option>
-          <option value="starter">Starter</option>
-          <option value="pro">Pro</option>
-          <option value="enterprise">Enterprise</option>
+          {planOptions.map((slug) => (
+            <option key={slug} value={slug}>
+              {planCatalog.find((item) => item.slug === slug)?.name || slug.charAt(0).toUpperCase() + slug.slice(1)}
+            </option>
+          ))}
         </select>
         <select className="form-input" style={{ width: 140 }} value={statusF} onChange={e => { setStatusF(e.target.value); reset(); }}>
           <option value="all">All status</option>
