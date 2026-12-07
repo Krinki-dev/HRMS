@@ -27,6 +27,40 @@ async function verifyKycRlsDatabase(t, databaseUrl) {
   assert.equal(role.rows[0].rolbypassrls, false, 'test role must not have BYPASSRLS');
   assert.equal(role.rows[0].owns_table, false, 'test role must not own the KYC table');
 
+  // RLS is only effective for the application role when it is neither a
+  // superuser, BYPASSRLS role, nor owner of any protected Central table.
+  const protectedTables = [
+    'tenants', 'backup_config', 'tenant_db_config', 'tenant_modules',
+    'central_user_index', 'tenant_branch_links', 'central_kyc_records',
+    'central_gst_records', 'platform_settings', 'tenant_pricing_configs',
+    'invoices', 'payment_orders', 'payment_webhook_events', 'billing_events',
+    'company_documents', 'company_document_reviews', 'tenant_migration_jobs',
+  ];
+  const tableSecurity = await client.query(
+    `SELECT c.relname, c.relrowsecurity,
+            c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) AS app_role_owns_table
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'r'
+        AND c.relname = ANY($1::text[])
+      ORDER BY c.relname`,
+    [protectedTables]
+  );
+  assert.equal(tableSecurity.rowCount, protectedTables.length, 'all protected Central tables must exist');
+  for (const table of tableSecurity.rows) {
+    assert.equal(table.relrowsecurity, true, `RLS must be enabled for ${table.relname}`);
+    assert.equal(table.app_role_owns_table, false, `application role must not own ${table.relname}`);
+  }
+
+  const policyCoverage = await client.query(
+    `SELECT tablename, COUNT(*)::int AS policy_count
+       FROM pg_policies
+      WHERE schemaname = 'public' AND tablename = ANY($1::text[])
+      GROUP BY tablename`,
+    [protectedTables]
+  );
+  assert.equal(policyCoverage.rowCount, protectedTables.length, 'every protected Central table must have at least one policy');
+
   const policies = await client.query(
     `SELECT policyname, permissive, cmd
        FROM pg_policies
