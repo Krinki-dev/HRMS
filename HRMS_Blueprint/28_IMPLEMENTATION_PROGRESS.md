@@ -1461,3 +1461,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added **GAP-0125 P1**: logout writes refresh token hash to token_blacklist, but refresh never reads blacklist or consumes/revokes presented token during rotation; logged-out/rotated tokens remain usable until expiry.
 - Added **GAP-0126 P2**: password-reset token is read unused, password updated, then token marked used in separate writes; concurrent replay can race.
 - Updated risk register, expected-reference manifest and matrix. No login/token/reset/refresh calls or tests, no DB/SQL/migration/provider/destructive operations; no app source/test/schema/SQL changes; `main` untouched; `copyAllowed=false`.
+
+
+## 2026-12-07 — Correction implementation plan finalized (Phase 141)
+
+- Created `cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md` with ordered Wave 0–6 remediation sequence and stable HRMS-CORR-001–011 work-package IDs.
+- Planning reconciles 154 historical GAP IDs into 143 canonical finding/workstream groups after duplicate/supersession adjudication. This is not an unresolved-defect count.
+- GAP-0154 remains a historical alias of GAP-0089. No duplicate remediation task created.
+- Phase 140 GAP-0120 remains Implemented — Awaiting Verification; exact-head PostgreSQL CI and bootstrap/upgrade behavior are the first gate.
+- No application source, tests, schema, SQL or runtime data changed. Implementation has not started in this update; next task is HRMS-CORR-001.
