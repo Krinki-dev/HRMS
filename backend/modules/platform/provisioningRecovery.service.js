@@ -135,6 +135,11 @@ async function retryTenantProvisioning({
     }
 
     const adminUserId = adminRows[0].id;
+    if (String(adminRows[0].company_id) !== String(companyRows[0].id) || !adminRows[0].role_id) {
+      const error = new Error('Tenant administrator is not linked to the single existing company and role.');
+      error.code = 'TENANT_ADMIN_RELATIONSHIP_UNSAFE';
+      throw error;
+    }
     const indexMatches = centralIndexRows.filter((row) => String(row.user_id) === String(adminUserId));
     if (indexMatches.length !== 1) {
       const error = new Error('Tenant administrator identity does not match the inactive Central account index.');
