@@ -675,3 +675,5 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Production readiness execution checkpoint
 
 - [43_PRODUCTION_READINESS_CHECKPOINT_STEP2_PENDING_STEP3_NEXT.md](./43_PRODUCTION_READINESS_CHECKPOINT_STEP2_PENDING_STEP3_NEXT.md) — Step 2 PostgreSQL baseline CI verification remains pending; Step 3 tenant storage provisioning and migration is next.
+
+- [44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md](./44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md) — full-stack parallel module delivery gates, active Employee CSV import work, and highlighted owner-only actions to complete on arrival home.
