@@ -6,7 +6,7 @@
 
 ## CURRENT AUTHORITY — 2026-12-03
 
-Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping, Phase 136–140 findings and GAP-0154→GAP-0089 duplicate adjudication; it is a reconciliation draft, not a release sign-off. Phase 140 records the GAP-0120 correction as Implemented — Awaiting Verification, with disposable PostgreSQL CI pending. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
+Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping, Phase 136–140 findings and GAP-0154→GAP-0089 duplicate adjudication; it is a reconciliation draft, not a release sign-off. Phase 141 Wave 0 verified GAP-0120 at code SHA `104fed94052ac9384acdcd636dc1c093c999b020` (Backend Tests 300/300; Tenant Migration PostgreSQL Integration passed), source/disposable-PostgreSQL scope only. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
 
 Read `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` first for the verified GAP inventory discrepancy and Module 00 exit criteria. `39_GAP_STATUS_MATRIX_DRAFT.md` now has 154 canonical IDs/203 historical-phase rows, but the 28 appended rows carry inherited/static-review statuses and are not fresh release evidence.
 
@@ -668,3 +668,5 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 
 - `HRMS_Blueprint/cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md` — authoritative correction implementation waves, stable task IDs, acceptance gates and release sequence (2026-12-07).
+
+- Phase 141 Wave 0 / HRMS-CORR-001 verification evidence: GAP-0120 is Verified Closed for source + disposable PostgreSQL; next task HRMS-CORR-002 (P0 GAP-0001–0006 disposition and canonical migration baseline).
