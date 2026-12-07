@@ -52,6 +52,7 @@ This sequence does not mean other module work is deleted. Existing work is prese
 - Aligned the Clients UI with the backend's fail-closed permanent-deletion safeguard: the UI now explains that deletion is disabled pending independently verified restore, tenant-ownership audit and approval controls, and no longer asks the operator to enter backup credentials for an operation that cannot proceed.
 - Corrected the Platform Admin plan-distribution chart to include Trial tenants, matching the Central KPI aggregation and plan catalogue.
 - Updated the domain inventory to use cursor pagination (rather than silently stopping at the first 100 tenants), display page-scoped counts, and provide a retry state when the tenant API fails.
+- Added explicit loading and retry/error handling to Platform Admin analytics so missing stats or plan-catalog data cannot silently render as zero-valued KPIs.
 - Extracted tenant-list query construction, clamped page sizes to 1–100, bounded search input, validated UUID cursors, and made cursor pagination stable with `(created_at, id)` ordering so equal timestamps do not skip tenants.
 - Corrected live tenant and plan-distribution counts to exclude soft-deleted tenants.
 - Reworded catalog-price-derived MRR/ARR displays as estimates; actual realized revenue still requires invoice/payment reconciliation.
