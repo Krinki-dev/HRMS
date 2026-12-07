@@ -66,7 +66,7 @@ test('decrypts a configured external PostgreSQL URL using injected decryption',(
   const result=resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',
     db_url:'enc:postgresql://client:pw@db.client.test:5432/hrms',
-  }),{decryptValue,cloudDatabaseUrl:cloudUrl});
+  }),{decryptValue,cloudDatabaseUrl:cloudUrl,env:{CUSTOMER_DATABASE_CONNECTIONS_ENABLED:'true'}});
   assert.equal(new URL(result.databaseUrl).hostname,'db.client.test');
 });
 test('requires a decryptor for encrypted tenant URLs',()=>{
@@ -139,7 +139,7 @@ test('routes a ready customer-managed local PostgreSQL database without a schema
     local_db_name: 'hrms',
     local_db_user: 'hrms_app',
     local_db_pass: 'enc:secret',
-  }), { decryptValue: (value) => value.replace('enc:', '') });
+  }), { decryptValue: (value) => value.replace('enc:', ''), env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } });
   assert.equal(new URL(result.databaseUrl).hostname, '192.168.1.20');
   assert.equal(new URL(result.databaseUrl).searchParams.has('schema'), false);
 });
@@ -168,8 +168,28 @@ test('resolves a trial customer-managed database without a schema override', () 
     local_db_name: 'customer_hrms',
     local_db_user: 'hrms_app',
     local_db_pass: 'secret',
-  }), { decryptValue });
+  }), { decryptValue, env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } });
   assert.equal(result.storageTier, STORAGE_TIERS.DEDICATED_DATABASE);
   assert.equal(result.schemaName, null);
   assert.equal(new URL(result.databaseUrl).searchParams.has('schema'), false);
+});
+
+test('blocks customer-managed database routing when the deployment feature flag is disabled', () => {
+  assert.throws(() => resolveTenantStorageTarget(tenant({
+    db_mode: 'external_cloud',
+    db_url: 'enc:postgresql://client:pw@db.client.test:5432/hrms',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  }), { decryptValue }), { code: 'CUSTOMER_DATABASE_CONNECTIONS_DISABLED' });
+
+  assert.throws(() => resolveTenantStorageTarget(tenant({
+    db_mode: 'local',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+    local_db_type: 'postgres',
+    local_db_host: '127.0.0.1',
+    local_db_port: 5432,
+    local_db_name: 'hrms',
+    local_db_user: 'hrms_app',
+  }), { decryptValue }), { code: 'CUSTOMER_DATABASE_CONNECTIONS_DISABLED' });
 });
