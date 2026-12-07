@@ -168,6 +168,7 @@ router.get('/brand', async (req, res) => {
 
 
 const auth = require('../../shared/middleware/auth');
+const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 const { upsertBackupConfigForTenant } = require('./tenantDeletion.service');
 
 /**
@@ -381,17 +382,8 @@ router.get('/company-documents/:id/download', auth, async (req, res) => {
 });
 
 
-function requireDocumentReviewer(req, res) {
-  if (!req.user?.is_platform_admin && req.user?.role !== 'super_admin') {
-    sendError(res, ERROR_CODES.FORBIDDEN, 'Platform reviewer access required.', 403);
-    return false;
-  }
-  return true;
-}
-
-router.get('/company-documents/review-queue', auth, async (req, res) => {
+router.get('/company-documents/review-queue', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    if (!requireDocumentReviewer(req, res)) return;
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT d.id, d.tenant_id, t.name AS company_name, t.subdomain,
              d.document_type, d.file_name, d.mime_type, d.size_bytes,
@@ -409,9 +401,8 @@ router.get('/company-documents/review-queue', auth, async (req, res) => {
   }
 });
 
-router.get('/company-documents/:id/review-download', auth, async (req, res) => {
+router.get('/company-documents/:id/review-download', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    if (!requireDocumentReviewer(req, res)) return;
     if (!documentStorageReady()) return sendError(res, ERROR_CODES.SERVER, 'Private document storage is unavailable.', 503);
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT object_key, file_name FROM company_documents WHERE id = ${req.params.id}::uuid LIMIT 1
@@ -425,9 +416,8 @@ router.get('/company-documents/:id/review-download', auth, async (req, res) => {
   }
 });
 
-router.get('/company-documents/:id/reviews', auth, async (req, res) => {
+router.get('/company-documents/:id/reviews', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    if (!requireDocumentReviewer(req, res)) return;
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id, document_id, tenant_id, reviewer_id, from_status, to_status, reviewer_note, created_at
       FROM company_document_reviews WHERE document_id = ${req.params.id}::uuid
@@ -440,9 +430,8 @@ router.get('/company-documents/:id/reviews', auth, async (req, res) => {
   }
 });
 
-router.patch('/company-documents/:id/review', auth, async (req, res) => {
+router.patch('/company-documents/:id/review', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    if (!requireDocumentReviewer(req, res)) return;
     const { status, reviewerNote = '' } = req.body || {};
     const allowed = new Set(['under_review', 'approved', 'rejected', 'resubmission_required']);
     if (!allowed.has(status) || String(reviewerNote).length > 2000) {
