@@ -269,3 +269,7 @@ The current exact-head CI/build state has not been rechecked after this document
 - P1: Remove static fallback key in shared/utils/encryption.js; align server, worker, script and PII key validation into one key contract.
 - P1: The canonical schema migration script can swallow errors and still allow server boot. Add schema readiness/version gate; successful process start must not imply successful migration.
 - Operator scripts that scan every tenant must require explicit tenant allowlist, dry-run, backup and audit.
+
+## 2026-12-07 — Correction implementation plan superseding older sequencing snapshots
+
+The current execution sequence is defined by `cycles/CYCLE-01-CORRECTION-IMPLEMENTATION-PLAN-PHASE-141.md`. It preserves the P0/P1/P2 architecture and release gates above, and adds the latest reconciled 154-ID / 143-canonical-group crosswalk, Phase 140 GAP-0120 verification gate, KYC task-authorization scope under GAP-0089 (GAP-0154 alias), and explicit HRMS-CORR-001–011 work packages. Start with exact-head Phase 140 verification; do not infer production readiness or authorization from this plan.
