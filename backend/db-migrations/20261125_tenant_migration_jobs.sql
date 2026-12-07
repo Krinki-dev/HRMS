@@ -37,11 +37,11 @@ CREATE POLICY tenant_migration_jobs_platform_admin
 CREATE OR REPLACE FUNCTION public.prevent_tenant_migration_job_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   RAISE EXCEPTION 'Tenant migration inventory audit records are immutable';
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS trg_tenant_migration_jobs_immutable
   ON public.tenant_migration_jobs;
