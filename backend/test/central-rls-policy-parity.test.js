@@ -54,13 +54,13 @@ test('fresh-install Central schema contains the same RLS policy coverage', () =>
 });
 
 test('platform admin audit log has an idempotent migration and platform-only RLS policy', () => {
-  assert.match(platformAuditMigration, /CREATE TABLE IF NOT EXISTS public\\.platform_admin_audit_logs/);
-  assert.match(platformAuditMigration, /ALTER TABLE public\\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
-  assert.match(platformAuditMigration, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\\.platform_admin_audit_logs/);
-  assert.match(platformAuditMigration, /current_setting\\('jwt\\.claims\\.is_platform_admin', true\\) = 'true'/);
+  assert.match(platformAuditMigration, /CREATE TABLE IF NOT EXISTS public\.platform_admin_audit_logs/);
+  assert.match(platformAuditMigration, /ALTER TABLE public\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
+  assert.match(platformAuditMigration, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\.platform_admin_audit_logs/);
+  assert.match(platformAuditMigration, /current_setting\('jwt\.claims\.is_platform_admin', true\) = 'true'/);
   assert.match(bootstrap, /CREATE TABLE IF NOT EXISTS platform_admin_audit_logs/);
-  assert.match(bootstrap, /ALTER TABLE public\\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
-  assert.match(bootstrap, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\\.platform_admin_audit_logs/);
+  assert.match(bootstrap, /ALTER TABLE public\.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;/);
+  assert.match(bootstrap, /CREATE POLICY platform_admin_audit_logs_platform_admin ON public\.platform_admin_audit_logs/);
 });
 
 test('tenant-owned Central tables require the matching tenant or platform-admin context', () => {
