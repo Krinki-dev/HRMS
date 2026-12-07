@@ -870,40 +870,6 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
   }
 });
 
-/**
- * GET /settings
- * Fetches all global platform settings from the central database.
- */
-router.get('/audit-logs', async (req, res) => {
-  try {
-    let query;
-    try {
-      query = buildPlatformAuditQuery({
-        cursor: req.query.cursor,
-        limit: req.query.limit,
-        action: req.query.action,
-        targetType: req.query.targetType,
-      });
-    } catch (validationError) {
-      return sendError(res, ERROR_CODES.VALIDATION, validationError.message, 400);
-    }
-
-    const rows = await withPlatformAdminRLS(centralPrisma, (tx) =>
-      tx.$queryRawUnsafe(query.sql, ...query.params)
-    );
-    const hasMore = rows.length > query.take;
-    const items = rows.slice(0, query.take);
-    return sendSuccess(res, {
-      items,
-      hasMore,
-      cursor: hasMore && items.length ? items[items.length - 1].id : null,
-    }, 'Platform audit log loaded');
-  } catch (err) {
-    logger.error('[Admin/audit-logs] Failure:', err);
-    return sendError(res, ERROR_CODES.SERVER, 'Failed to load platform audit log', 500);
-  }
-});
-
 router.get('/settings', async (req, res) => {
   try {
     const c = getCentral();
