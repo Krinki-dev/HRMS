@@ -126,12 +126,11 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   const rotatedCookie = refreshResponse.headers.get('set-cookie')?.split(';')[0];
   assert.ok(rotatedCookie && rotatedCookie !== firstCookie, 'refresh token cookie must rotate');
 
-  await assert.rejects(
-    fetch(`${baseUrl}/refresh`, { method: 'POST', headers: { cookie: firstCookie } }).then(async (response) => {
-      assert.equal(response.status, 401);
-    }).then(() => { throw new Error('replayed refresh cookie unexpectedly succeeded'); }),
-    /replayed refresh cookie unexpectedly succeeded/
-  );
+  const replayResponse = await fetch(`${baseUrl}/refresh`, {
+    method: 'POST',
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(replayResponse.status, 401, 'a refresh token must not be reusable after rotation');
 
   const originalAccessToken = refreshBody.data.accessToken;
   const otpSendResponse = await fetch(`${baseUrl}/send-otp`, {
