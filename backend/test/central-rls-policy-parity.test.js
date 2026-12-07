@@ -60,6 +60,8 @@ test('platform admin audit log has an idempotent migration and platform-only RLS
   assert.match(platformAuditMigration, /current_setting\('jwt\.claims\.is_platform_admin', true\) = 'true'/);
   assert.match(platformAuditMigration, /CREATE TRIGGER platform_admin_audit_logs_append_only[\s\S]*BEFORE UPDATE OR DELETE/);
   assert.match(platformAuditMigration, /CREATE TRIGGER platform_admin_audit_logs_no_truncate[\s\S]*BEFORE TRUNCATE/);
+  assert.match(platformAuditMigration, /DROP TRIGGER IF EXISTS platform_admin_audit_logs_no_truncate/);
+  assert.match(bootstrap, /DROP TRIGGER IF EXISTS platform_admin_audit_logs_no_truncate/);
   assert.match(bootstrap, /CREATE TRIGGER platform_admin_audit_logs_no_truncate[\s\S]*BEFORE TRUNCATE/);
   assert.match(platformAuditMigration, /LANGUAGE plpgsql\s+AS \$platform_admin_audit_trigger\$[\s\S]*END;\s+\$platform_admin_audit_trigger\$;/);
   assert.match(bootstrap, /CREATE TRIGGER platform_admin_audit_logs_append_only[\s\S]*BEFORE UPDATE OR DELETE/);
