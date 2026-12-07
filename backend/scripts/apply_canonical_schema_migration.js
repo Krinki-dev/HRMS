@@ -18,7 +18,7 @@ async function run() {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*--.*$/gm, '')
       .trim();
-    return !/^(BEGIN|COMMIT)\\s*;?$/i.test(withoutComments);
+    return !/^(BEGIN|COMMIT)\s*;?$/i.test(withoutComments);
   });
 
   console.log(`[Migration] Applying canonical schema migration (${executableStatements.length} statements)`);
