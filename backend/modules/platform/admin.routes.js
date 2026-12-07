@@ -16,6 +16,7 @@ const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorage
 const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
 const { getCentralKycRecordCount } = require('./adminMetrics');
+const { buildTenantListQuery } = require('./adminTenantQuery');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
   getDeletionReadiness,
@@ -153,42 +154,9 @@ router.get('/stats', async (req, res) => {
  */
 router.get('/tenants', async (req, res) => {
   try {
-    const { search = '', plan = '', status = 'active', limit = 20, cursor } = req.query;
-    const take = Math.min(Number(limit) || 20, 100);
-
-    const conditions = [`deleted_at IS NULL`];
-    const params = [];
-    let idx = 1;
-
-    if (status === 'active')    conditions.push(`is_active = true`);
-    if (status === 'suspended') conditions.push(`is_active = false`);
-
-    if (plan) {
-      conditions.push(`plan = $${idx++}`);
-      params.push(plan);
-    }
-    if (search) {
-      conditions.push(`(name ILIKE $${idx} OR subdomain ILIKE $${idx} OR admin_email ILIKE $${idx} OR gstin ILIKE $${idx})`);
-      params.push(`%${search}%`);
-      idx++;
-    }
-    if (cursor) {
-      conditions.push(`created_at < (SELECT created_at FROM tenants WHERE id = $${idx++}::uuid)`);
-      params.push(cursor);
-    }
-
-    const where = conditions.join(' AND ');
-
-    const rows = await c.$queryRawUnsafe(
-      `SELECT id, name, subdomain, custom_domain, plan, plan_expires_at,
-              is_active, is_setup_complete, admin_name, admin_email, admin_phone,
-              gstin, state, city, db_mode, created_at, updated_at
-       FROM tenants
-       WHERE ${where}
-       ORDER BY created_at DESC
-       LIMIT ${take + 1}`,
-      ...params
-    );
+    const query = buildTenantListQuery(req.query);
+    const rows = await c.$queryRawUnsafe(query.sql, ...query.params);
+    const take = query.take;
 
     const hasMore = rows.length > take;
     const data    = hasMore ? rows.slice(0, take) : rows;
