@@ -18,6 +18,9 @@ const ACTIONS = new Set([
   'company_document.reviewed',
   'provisioning.retry',
   'tenant.operational_company.mapped',
+  'tenant.notifications.updated',
+  'tenant.notifications.smtp_test_sent',
+  'platform.smtp_test_sent',
 ]);
 
 async function recordPlatformAdminAudit(tx, req, event) {
