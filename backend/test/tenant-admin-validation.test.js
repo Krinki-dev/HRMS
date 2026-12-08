@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateTenantAdminUpdate } = require('../modules/platform/tenantAdminValidation');
+const { validateTenantAdminUpdate, isValidTenantId } = require('../modules/platform/tenantAdminValidation');
 
 test('tenant profile updates reject direct plan and expiry overrides', () => {
   const plan = validateTenantAdminUpdate({ plan: 'enterprise' });
@@ -38,4 +38,11 @@ test('tenant profile updates reject invalid employee limits and contact data', (
   assert.match(result.errors.join(' '), /Employee limit/);
   assert.match(result.errors.join(' '), /administrator email/);
   assert.match(result.errors.join(' '), /hexadecimal color/);
+});
+
+test('tenant lifecycle ID validation accepts canonical UUIDs and rejects malformed values', () => {
+  assert.equal(isValidTenantId('11111111-1111-4111-8111-111111111111'), true);
+  for (const value of ['', null, undefined, 123, 'not-a-uuid', '11111111-1111-0111-8111-111111111111', '11111111-1111-4111-7111-111111111111']) {
+    assert.equal(isValidTenantId(value), false);
+  }
 });
