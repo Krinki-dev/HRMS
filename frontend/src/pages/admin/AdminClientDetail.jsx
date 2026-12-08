@@ -54,6 +54,9 @@ export default function AdminClientDetail() {
     enabled:  !!id,
   });
   const t = tenantRes?.data ?? tenantRes;
+  const canManuallyActivate = !!t && !t.isActive
+    && ['shared', 'dedicated_schema', 'dedicated_database'].includes(t.storageTier)
+    && t.storageStatus === 'ready' && t.isSetupComplete === true;
 
   const { data: modsRes } = useQuery({
     queryKey: ['admin-tenant-modules', id],
@@ -224,11 +227,19 @@ export default function AdminClientDetail() {
                 {suspendM.isPending ? '…' : 'Suspend'}
               </button>
             ) : (
-              <button className="btn-sm" style={{ color: 'var(--admin-success)', borderColor: 'rgba(22,163,74,0.24)' }}
-                onClick={() => activateM.mutate()}
-                disabled={activateM.isPending}>
-                {activateM.isPending ? '…' : 'Activate'}
-              </button>
+              <>
+                <button className="btn-sm" style={{ color: 'var(--admin-success)', borderColor: 'rgba(22,163,74,0.24)' }}
+                  onClick={() => activateM.mutate()}
+                  disabled={activateM.isPending || !canManuallyActivate}
+                  title={canManuallyActivate ? 'Reactivate this setup-complete tenant' : 'Manual activation is blocked until storage is classified and ready and setup is complete.'}>
+                  {activateM.isPending ? '…' : canManuallyActivate ? 'Activate' : 'Activation blocked'}
+                </button>
+                {!canManuallyActivate && (
+                  <span style={{ fontSize: 10, color: 'var(--admin-warning)' }}>
+                    Use guarded provisioning or storage recovery; do not force activation
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
