@@ -63,10 +63,9 @@ function makeDeps({ tenantRow = tenant(), companies = [company()], companyToMap 
       const sql = strings.join(' ');
       if (sql.includes('FROM public.tenants') && sql.includes('LIMIT 1')) return [tenantRow];
       if (sql.includes('FOR UPDATE')) return [{
+        ...tenantRow,
         id: TENANT_ID,
         operational_company_id: tenantRow.operational_company_id,
-        storage_tier: tenantRow.storage_tier,
-        storage_status: tenantRow.storage_status,
       }];
       if (sql.includes('UPDATE public.tenants')) {
         calls.updates += 1;
