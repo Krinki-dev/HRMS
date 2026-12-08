@@ -1,6 +1,6 @@
 # P0-C4 — Secure Tenant Administrator Bootstrap Recovery
 
-Status: Design decision recorded; implementation not yet enabled.
+Status: Implemented on `feature/platform-provisioning-recovery` and validated by GitHub Actions on 2026-12-08. This document is the original design record; use `P0-C4_SECURE_ADMIN_BOOTSTRAP_RECOVERY_RUNBOOK.md` for the current implementation, migrations, operational workflow, and deployment safety instructions. The PR remains unmerged and production migrations have not been applied.
 
 ## Findings from the current authentication flow
 
