@@ -14,7 +14,7 @@ function buildOperationalCompanyMappingQueueQuery({ status = 'all', limit = 20, 
   if (normalizedStatus === 'ready') {
     conditions.push("storage_tier IS NOT NULL AND storage_tier <> 'legacy_unclassified' AND storage_status = 'ready' AND storage_lease_token IS NULL AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW())");
   } else if (normalizedStatus === 'blocked') {
-    conditions.push("(storage_tier IS NULL OR storage_tier = 'legacy_unclassified' OR storage_status <> 'ready' OR storage_lease_token IS NOT NULL OR storage_lease_expires_at > NOW())");
+    conditions.push("(storage_tier IS NULL OR storage_tier = 'legacy_unclassified' OR storage_status IS DISTINCT FROM 'ready' OR storage_lease_token IS NOT NULL OR storage_lease_expires_at > NOW())");
   }
 
   if (cursor) {
