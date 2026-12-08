@@ -176,7 +176,7 @@ async function completeAdminBootstrapRecovery(req, res) {
     `);
     const candidate = candidates[0];
     if (!candidate || !UUID_RE.test(String(candidate.user_id))) {
-      return res.status(400).json({ success: false, message: 'Invalid or expired recovery link.' });
+      return res.status(400).json({ success: false, message: 'Invalid or expired recovery link.', ...(process.env.NODE_ENV === 'test' ? { reason: 'CANDIDATE_NOT_FOUND' } : {}) });
     }
 
     const databaseUrl = buildRecoveryDatabaseUrl(candidate);
@@ -193,14 +193,14 @@ async function completeAdminBootstrapRecovery(req, res) {
       include: { role: { select: { name: true, company_id: true } } },
     });
     if (!admin || admin.role?.name !== 'Super Admin' || admin.role?.company_id !== candidate.operational_company_id) {
-      return res.status(400).json({ success: false, message: 'Administrator account could not be verified.' });
+      return res.status(400).json({ success: false, message: 'Administrator account could not be verified.', ...(process.env.NODE_ENV === 'test' ? { reason: 'ADMIN_IDENTITY_MISMATCH' } : {}) });
     }
 
     const operationalCompany = await tenantDb.companies.findFirst({
       where: { id: candidate.operational_company_id, is_active: true },
       select: { id: true },
     });
-    if (!operationalCompany) return res.status(400).json({ success: false, message: 'Administrator account could not be verified.' });
+    if (!operationalCompany) return res.status(400).json({ success: false, message: 'Administrator account could not be verified.', ...(process.env.NODE_ENV === 'test' ? { reason: 'COMPANY_NOT_FOUND' } : {}) });
 
     const passwordHash = await bcrypt.hash(password, 12);
     // The token row is locked while the tenant password is updated. A repeated
@@ -269,7 +269,7 @@ async function completeAdminBootstrapRecovery(req, res) {
     return res.status(200).json({ success: true, message: 'Administrator password set successfully. You can now sign in.' });
   } catch (error) {
     logger.error('[admin-bootstrap] Recovery completion failed', { code: error.code, message: error.message });
-    return res.status(400).json({ success: false, message: 'Invalid or expired recovery link, or the workspace is not eligible for recovery.' });
+    return res.status(400).json({ success: false, message: 'Invalid or expired recovery link, or the workspace is not eligible for recovery.', ...(process.env.NODE_ENV === 'test' ? { reason: error.message } : {}) });
   } finally {
     if (tenantDb) await tenantDb.$disconnect().catch(() => {});
   }
