@@ -21,6 +21,9 @@ const ACTION_OPTIONS = [
   { value: 'plan.promo.deleted', label: 'Promo code deleted' },
   { value: 'company_document.reviewed', label: 'Company document reviewed' },
   { value: 'tenant.operational_company.mapped', label: 'Tenant operational company mapped' },
+  { value: 'tenant.notifications.updated', label: 'Tenant notification settings updated' },
+  { value: 'tenant.notifications.smtp_test_sent', label: 'Tenant SMTP test sent' },
+  { value: 'platform.smtp_test_sent', label: 'Platform SMTP test sent' },
 ];
 
 export default function AdminAuditLogs() {
@@ -117,7 +120,7 @@ export default function AdminAuditLogs() {
                     </td>
                     <td style={{ maxWidth: 220, fontSize: 11, whiteSpace: 'normal' }}>{entry.reason || '—'}</td>
                     <td style={{ fontSize: 10, color: 'var(--admin-text-secondary)' }}>
-                      {[...(entry.metadata?.changedFields || []), ...(entry.metadata?.changedModules || []).map((item) => `${item.name}: ${item.isActive ? 'on' : 'off'}`), ...(entry.metadata?.fromStatus ? [`${entry.metadata.fromStatus} → ${entry.metadata.toStatus}`] : []), ...(entry.metadata?.operationalCompanyId ? [`operational company: ${entry.metadata.operationalCompanyId}`] : []), ...(entry.metadata?.taxIdentityVerified ? ['tax identity verified'] : [])].join(', ') || '—'}
+                      {[...(entry.metadata?.changedFields || []), ...(entry.metadata?.changedModules || []).map((item) => `${item.name}: ${item.isActive ? 'on' : 'off'}`), ...(entry.metadata?.fromStatus ? [`${entry.metadata.fromStatus} → ${entry.metadata.toStatus}`] : []), ...(entry.metadata?.operationalCompanyId ? [`operational company: ${entry.metadata.operationalCompanyId}`] : []), ...(entry.metadata?.taxIdentityVerified ? ['tax identity verified'] : []), ...(entry.metadata?.emailSecretUpdated ? ['email secret updated'] : []), ...(entry.metadata?.smsSecretUpdated ? ['SMS secret updated'] : []), ...(entry.metadata?.whatsappSecretUpdated ? ['WhatsApp secret updated'] : []), ...(entry.metadata?.deliveryVerified ? ['SMTP delivery verified'] : [])].join(', ') || '—'}
                     </td>
                     <td style={{ fontSize: 10, fontFamily: 'monospace' }}>{entry.ip_address || '—'}</td>
                   </tr>
