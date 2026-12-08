@@ -172,6 +172,9 @@ const registerTenant = async (req, res) => {
     }
 
     const tenantId = uuidv4();
+    // Generate the operational company identity before the Central tenant row is inserted.
+    // This immutable mapping is the only safe anchor for later bootstrap recovery.
+    const operationalCompanyId = uuidv4();
     const adminUserId = uuidv4();
     let dbUrl = selectedDbMode === 'external_cloud' ? String(externalDbUrl).trim() : null;
     let localDbHost = null, localDbPort = null, localDbName = null;
@@ -278,7 +281,7 @@ const registerTenant = async (req, res) => {
       
       await tx.$executeRaw`
         INSERT INTO tenants (
-          id, name, legal_name, subdomain, custom_domain, plan, db_mode,
+          id, operational_company_id, name, legal_name, subdomain, custom_domain, plan, db_mode,
           db_url, schema_name, storage_tier, storage_status,
           storage_lease_token, storage_lease_expires_at, provisioning_attempts,
           storage_provisioned_at,
@@ -288,7 +291,7 @@ const registerTenant = async (req, res) => {
           gstin, pan, city, state, primary_color, background_color, background_url, sitemap_url,
           is_active, is_setup_complete, created_at, updated_at
         ) VALUES (
-          ${tenantId}::uuid, ${company.name.trim()}, ${company.legalName || null},
+          ${tenantId}::uuid, ${operationalCompanyId}::uuid, ${company.name.trim()}, ${company.legalName || null},
           ${cleanSubdomain}, ${cleanCustomDomain}, 'free', ${dbMode || 'cloud'},
           ${dbUrl ? encrypt(dbUrl) : null}, ${schemaName}, ${storageDescriptor.storageTier}, 'provisioning',
           ${storageLeaseToken}::uuid, NOW() + INTERVAL '30 minutes', 1,
@@ -356,7 +359,7 @@ const registerTenant = async (req, res) => {
     if (targetDbUrl) {
       const tenantPrisma = new PrismaClient({ datasources: { db: { url: targetDbUrl } } });
       try {
-        const companyId = uuidv4();
+        const companyId = operationalCompanyId;
         const roleId = uuidv4();
         const passwordHash = await bcrypt.hash(admin.password, 12);
         const permissions = JSON.stringify({
