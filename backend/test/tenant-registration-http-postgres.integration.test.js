@@ -87,7 +87,7 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   assert.equal(body.data.setupReady, true);
 
   const tenantRows = await central.query(
-    `SELECT id, storage_tier, storage_status, is_active, is_setup_complete,
+    `SELECT id, operational_company_id, storage_tier, storage_status, is_active, is_setup_complete,
             storage_lease_token, storage_lease_expires_at
        FROM public.tenants WHERE subdomain = $1`,
     [subdomain]
@@ -115,6 +115,8 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   });
   assert.ok(user);
   assert.equal(user.company.name, companyName);
+  assert.equal(user.company.id, tenant.operational_company_id);
+  assert.ok(tenant.operational_company_id);
   assert.equal(user.role.name, 'Super Admin');
   assert.equal(user.is_active, true);
 });
