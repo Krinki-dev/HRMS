@@ -29,6 +29,10 @@ const {
   getDeletionReadiness,
   permanentlyDeleteTenant,
 } = require('./tenantDeletion.service');
+const {
+  listOperationalCompanyCandidates,
+  mapTenantOperationalCompany,
+} = require('./operationalCompanyMapping.service');
 
 const getCentral = () => ({
   $queryRaw: (strings, ...values) =>
@@ -264,6 +268,76 @@ router.post('/provisioning-queue/:id/retry', async (req, res) => {
       code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED',
       message: 'Tenant could not be safely recovered. It remains inactive and requires the indicated support workflow.',
     });
+  }
+});
+
+/**
+ * GET /tenants/:id/operational-company-candidates
+ * Lists verified active companies from a classified, ready tenant database.
+ * This is a read-only lookup; it never chooses or writes a mapping.
+ */
+router.get('/tenants/:id/operational-company-candidates', async (req, res) => {
+  try {
+    const result = await listOperationalCompanyCandidates({
+      tenantId: req.params.id,
+      centralPrisma,
+      withPlatformAdminRLS,
+      PrismaClient,
+      resolveTenantStorageTarget,
+      decrypt,
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL
+        || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+    });
+    return sendSuccess(res, result);
+  } catch (err) {
+    if (err.code === 'INVALID_TENANT_ID') return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    if (err.code === 'TENANT_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, err.message, 404);
+    if (['OPERATIONAL_COMPANY_ALREADY_MAPPED', 'TENANT_STORAGE_NOT_READY', 'TENANT_STORAGE_UNCLASSIFIED'].includes(err.code)) {
+      return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    }
+    logger.warn('[Admin/operational-company-candidates] Lookup failed', { tenantId: req.params.id, code: err.code || 'LOOKUP_FAILED' });
+    return sendError(res, ERROR_CODES.SERVER, 'Unable to inspect operational company records. Verify tenant storage connectivity and classification.', 503);
+  }
+});
+
+/**
+ * POST /tenants/:id/operational-company-mapping
+ * Permanently assigns the exact tenant-side companies.id to Central.
+ */
+router.post('/tenants/:id/operational-company-mapping', async (req, res) => {
+  try {
+    const result = await mapTenantOperationalCompany({
+      tenantId: req.params.id,
+      companyId: req.body?.companyId,
+      reason: req.body?.reason,
+      confirmation: req.body?.confirmation,
+      auditRequest: req,
+      centralPrisma,
+      withPlatformAdminRLS,
+      PrismaClient,
+      resolveTenantStorageTarget,
+      decrypt,
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL
+        || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+      recordPlatformAdminAudit,
+    });
+    return sendSuccess(res, result, 'Operational company identity mapped.');
+  } catch (err) {
+    if (['INVALID_TENANT_ID', 'INVALID_COMPANY_ID', 'INVALID_MAPPING_REASON', 'MAPPING_CONFIRMATION_REQUIRED'].includes(err.code)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    if (err.code === 'TENANT_NOT_FOUND' || err.code === 'COMPANY_NOT_FOUND') {
+      return sendError(res, ERROR_CODES.NOT_FOUND, err.message, 404);
+    }
+    if ([
+      'OPERATIONAL_COMPANY_ALREADY_MAPPED', 'TENANT_STORAGE_NOT_READY',
+      'COMPANY_TAX_ID_MISMATCH', 'COMPANY_TAX_ID_UNVERIFIED',
+      'OPERATIONAL_COMPANY_MAPPING_CONFLICT',
+    ].includes(err.code)) {
+      return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    }
+    logger.warn('[Admin/operational-company-mapping] Mapping failed', { tenantId: req.params.id, code: err.code || 'MAPPING_FAILED' });
+    return sendError(res, ERROR_CODES.SERVER, 'Identity mapping was not completed. No Central mapping was saved.', 503);
   }
 });
 
