@@ -66,9 +66,9 @@ test('failed provisioning administrator can recover once with a short-lived emai
   await central.query(
     `INSERT INTO public.tenants
       (id, operational_company_id, name, subdomain, admin_name, admin_email,
-       db_mode, schema_name, storage_tier, storage_status, is_active, is_setup_complete)
+       db_mode, schema_name, storage_tier, storage_status, storage_error_code, is_active, is_setup_complete)
      VALUES ($1::uuid, $2::uuid, $3, $4, 'Recovery Admin', $5,
-             'cloud', 'public', 'shared', 'failed', false, false)`,
+             'cloud', 'public', 'shared', 'failed', 'TENANT_SEED_FAILED', false, false)`,
     [tenantId, companyId, `Recovery Tenant ${suffix}`, subdomain, email]
   );
 
