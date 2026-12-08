@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS tenants (
 
   -- Identity
   id                  UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  operational_company_id UUID,
   name                TEXT          NOT NULL,                          -- "Pro Caryingway Enterprise Pvt Ltd"
   legal_name          TEXT,                                            -- as per MCA/GST
   subdomain           TEXT          NOT NULL UNIQUE,                   -- "pcepl" → pcepl.syntern.in
