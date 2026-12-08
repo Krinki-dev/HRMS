@@ -1,5 +1,5 @@
 ﻿﻿import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { adminApi } from '../../services/adminApi';
@@ -39,8 +39,9 @@ function Row({ label, value }) {
 
 export default function AdminClientDetail() {
   const { id }  = useParams();
+  const location = useLocation();
   const qc      = useQueryClient();
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(location.state?.initialTab || 'overview');
   const [migrationPreviewRequested, setMigrationPreviewRequested] = useState(false);
   const [identityLookupRequested, setIdentityLookupRequested] = useState(false);
   const [identityCompanyId, setIdentityCompanyId] = useState('');
