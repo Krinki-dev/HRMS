@@ -11,6 +11,7 @@ datasource db {
 
 model tenants {
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operational_company_id String? @db.Uuid
   name              String
   legal_name        String?
   subdomain         String    @unique
