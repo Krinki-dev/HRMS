@@ -44,6 +44,21 @@ function buildRenewalInvoiceNumber(subdomain, periodStart) {
   return 'REN-' + slug + '-' + ymd;
 }
 
+function getSubscriptionExpiry(currentExpiry, months, now = new Date()) {
+  const current = new Date(now);
+  if (!Number.isFinite(current.getTime()) || !Number.isInteger(Number(months)) ||
+      Number(months) < 1 || Number(months) > 24) {
+    throw new TypeError('A valid current date and subscription duration from 1 to 24 months are required.');
+  }
+  const paidThrough = currentExpiry === null || currentExpiry === undefined || currentExpiry === ''
+    ? current
+    : new Date(currentExpiry);
+  const base = Number.isFinite(paidThrough.getTime()) && paidThrough.getTime() > current.getTime()
+    ? paidThrough
+    : current;
+  return addCalendarMonthsClamped(base, Number(months));
+}
+
 function getLaterExpiry(currentExpiry, requestedExpiry) {
   const requested = new Date(requestedExpiry);
   if (!Number.isFinite(requested.getTime())) throw new TypeError('Renewal expiry snapshot is invalid.');
