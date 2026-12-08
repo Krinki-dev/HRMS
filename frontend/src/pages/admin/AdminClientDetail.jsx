@@ -55,6 +55,7 @@ export default function AdminClientDetail() {
   });
   const t = tenantRes?.data ?? tenantRes;
   const canManuallyActivate = !!t && !t.isActive
+    && ['cloud', 'external_cloud', 'local'].includes(t.dbMode)
     && ['shared', 'dedicated_schema', 'dedicated_database'].includes(t.storageTier)
     && t.storageStatus === 'ready' && t.isSetupComplete === true;
 
