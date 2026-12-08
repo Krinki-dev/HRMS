@@ -41,6 +41,7 @@ async function requestAdminBootstrapRecovery(req, res) {
   }
 
   let tenantDb;
+  let tenantIdForCleanup = null;
   try {
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id, operational_company_id, name, subdomain, custom_domain,
@@ -119,6 +120,7 @@ async function requestAdminBootstrapRecovery(req, res) {
          ${admin.id}::uuid, ${tokenHash}, ${expiresAt}, NOW())
       `;
     });
+    tenantIdForCleanup = tenant.id;
 
     const portal = tenant.custom_domain
       ? `https://${tenant.custom_domain}`
@@ -132,6 +134,23 @@ async function requestAdminBootstrapRecovery(req, res) {
     });
     return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
   } catch (error) {
+    // If delivery fails after a token was persisted, revoke it immediately.
+    // This prevents an undelivered credential-reset token from remaining usable.
+    if (tenantIdForCleanup) {
+      try {
+        await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+          UPDATE platform_admin_bootstrap_tokens
+             SET consumed_at = NOW()
+           WHERE tenant_id = ${tenantIdForCleanup}::uuid
+             AND consumed_at IS NULL
+        `);
+      } catch (cleanupError) {
+        logger.error('[admin-bootstrap] Failed to revoke undelivered recovery token', {
+          code: cleanupError.code,
+          message: cleanupError.message,
+        });
+      }
+    }
     logger.error('[admin-bootstrap] Recovery request failed', { code: error.code, message: error.message });
     // Never expose tenant existence, storage details, or database errors.
     return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
