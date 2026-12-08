@@ -20,6 +20,7 @@ const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
 const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
+const { buildOperationalCompanyMappingQueueQuery } = require('./operationalCompanyMappingQueue');
 const { retryTenantProvisioning } = require('./provisioningRecovery.service');
 const { maskSensitiveSettings } = require('./adminSettingsSecurity');
 const { validatePlatformSettingsUpdate } = require('./platformSettingsValidation');
@@ -338,6 +339,35 @@ router.post('/tenants/:id/operational-company-mapping', async (req, res) => {
     }
     logger.warn('[Admin/operational-company-mapping] Mapping failed', { tenantId: req.params.id, code: err.code || 'MAPPING_FAILED' });
     return sendError(res, ERROR_CODES.SERVER, 'Identity mapping was not completed. No Central mapping was saved.', 503);
+  }
+});
+
+/**
+ * GET /identity-mapping-queue
+ * Read-only inventory of tenants without an immutable operational company identity.
+ */
+router.get('/identity-mapping-queue', async (req, res) => {
+  try {
+    const query = buildOperationalCompanyMappingQueueQuery({
+      status: req.query.status || 'all',
+      limit: req.query.limit || 50,
+      cursor: req.query.cursor || null,
+    });
+    const rows = await getCentral().$queryRawUnsafe(query.sql, ...query.params);
+    const hasMore = rows.length > query.take;
+    const items = hasMore ? rows.slice(0, query.take) : rows;
+    return sendSuccess(res, {
+      items,
+      hasMore,
+      cursor: hasMore && items.length ? items[items.length - 1].id : null,
+      mappingNotice: 'Identity mapping is a one-time audited action. Storage must be classified and ready before inspecting tenant companies.',
+    });
+  } catch (err) {
+    if (/Invalid identity mapping queue/.test(err.message)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    logger.error('[Admin/identity-mapping-queue] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load operational identity review queue', 500);
   }
 });
 
