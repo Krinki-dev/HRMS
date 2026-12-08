@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import api from '../../services/api';
@@ -12,6 +12,10 @@ export default function AdminBootstrapRecoveryPage() {
   const [loading, setLoading] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (token) window.history.replaceState(null, document.title, window.location.pathname);
+  }, [token]);
 
   async function handleSubmit(event) {
     event.preventDefault();
