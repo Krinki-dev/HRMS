@@ -1,0 +1,126 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
+const { Client } = require('pg');
+
+const CENTRAL_URL = process.env.AUTH_TEST_CENTRAL_DATABASE_URL;
+const TENANT_URL = process.env.DEV_TENANT_DATABASE_URL;
+
+test('failed provisioning administrator can recover once with a short-lived email token', {
+  skip: (!CENTRAL_URL || !TENANT_URL) && 'Disposable Central and tenant PostgreSQL URLs are required',
+}, async (t) => {
+  process.env.CENTRAL_DATABASE_URL = CENTRAL_URL;
+  process.env.CLOUD_TENANT_DATABASE_URL = TENANT_URL;
+  process.env.NODE_ENV = 'test';
+
+  const express = require('express');
+  const { PrismaClient } = require('@prisma/client');
+  const emailService = require('../shared/utils/emailService');
+  const platformRoutes = require('../modules/platform/platform.routes');
+
+  const centralUrl = new URL(CENTRAL_URL);
+  centralUrl.searchParams.delete('schema');
+  const central = new Client({ connectionString: centralUrl.toString() });
+  const tenantDb = new PrismaClient({ datasources: { db: { url: TENANT_URL } } });
+  await central.connect();
+  await tenantDb.$connect();
+
+  const tenantId = crypto.randomUUID();
+  const companyId = crypto.randomUUID();
+  const roleId = crypto.randomUUID();
+  const userId = crypto.randomUUID();
+  const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  const subdomain = `recovery-${suffix}`;
+  const email = `recovery-admin-${suffix}@example.test`;
+  const originalSend = emailService.sendPasswordReset;
+  let recoveryLink = null;
+  emailService.sendPasswordReset = async (_db, _companyId, payload) => {
+    recoveryLink = payload.resetLink;
+    assert.equal(payload.expiryMinutes, 20);
+    return { success: true };
+  };
+
+  const app = express();
+  app.use(express.json());
+  app.use('/platform', platformRoutes);
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}/platform/admin-bootstrap`;
+
+  t.after(async () => {
+    emailService.sendPasswordReset = originalSend;
+    await new Promise((resolve) => server.close(resolve));
+    try {
+      await central.query('DELETE FROM public.tenants WHERE id = $1::uuid', [tenantId]);
+      await tenantDb.users.deleteMany({ where: { id: userId } });
+      await tenantDb.roles.deleteMany({ where: { id: roleId } });
+      await tenantDb.companies.deleteMany({ where: { id: companyId } });
+    } finally {
+      await tenantDb.$disconnect();
+      await central.end();
+    }
+  });
+
+  await central.query(
+    `INSERT INTO public.tenants
+      (id, operational_company_id, name, subdomain, admin_name, admin_email,
+       db_mode, schema_name, storage_tier, storage_status, is_active, is_setup_complete)
+     VALUES ($1::uuid, $2::uuid, $3, $4, 'Recovery Admin', $5,
+             'cloud', 'public', 'shared', 'failed', false, false)`,
+    [tenantId, companyId, `Recovery Tenant ${suffix}`, subdomain, email]
+  );
+
+  await tenantDb.$executeRaw`
+    INSERT INTO companies (id, name, email, is_active, created_at, updated_at)
+    VALUES (${companyId}::uuid, ${'Recovery Company ' + suffix}, ${email}, true, NOW(), NOW())
+  `;
+  await tenantDb.$executeRaw`
+    INSERT INTO roles (id, company_id, name, description, permissions, is_system, created_at, updated_at)
+    VALUES (${roleId}::uuid, ${companyId}::uuid, 'Super Admin', 'Full access', '{}', true, NOW(), NOW())
+  `;
+  const initialHash = await bcrypt.hash('Initial-Password-123!', 12);
+  await tenantDb.$executeRaw`
+    INSERT INTO users (id, company_id, role_id, email, password_hash, is_active, is_first_login, created_at, updated_at)
+    VALUES (${userId}::uuid, ${companyId}::uuid, ${roleId}::uuid, ${email}, ${initialHash}, true, true, NOW(), NOW())
+  `;
+  await central.query(
+    `INSERT INTO public.central_user_index
+      (id, email, subdomain, company_id, user_id, is_platform_admin, is_active, created_at, updated_at)
+     VALUES (gen_random_uuid(), $1, $2, $3::uuid, $4::uuid, false, false, NOW(), NOW())`,
+    [email, subdomain, tenantId, userId]
+  );
+
+  const requested = await fetch(`${base}/request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, subdomain }),
+  });
+  assert.equal(requested.status, 200);
+  assert.ok(recoveryLink);
+  const token = new URL(recoveryLink).searchParams.get('token');
+  assert.ok(token);
+
+  const newPassword = 'New-Recovered-Password-2026!';
+  const completed = await fetch(`${base}/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token, password: newPassword }),
+  });
+  assert.equal(completed.status, 200);
+  const updatedUser = await tenantDb.users.findUnique({ where: { id: userId } });
+  assert.equal(await bcrypt.compare(newPassword, updatedUser.password_hash), true);
+  const tenantRows = await central.query(
+    'SELECT is_active, storage_status, is_setup_complete FROM public.tenants WHERE id = $1::uuid',
+    [tenantId]
+  );
+  assert.deepEqual(tenantRows.rows[0], { is_active: true, storage_status: 'ready', is_setup_complete: true });
+
+  const reused = await fetch(`${base}/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token, password: 'Another-Password-2026!' }),
+  });
+  assert.equal(reused.status, 400);
+});
