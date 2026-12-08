@@ -108,7 +108,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ token, password: newPassword }),
   });
-  assert.equal(completed.status, 200);
+  assert.equal(completed.status, 200, JSON.stringify(await completed.clone().json()));
   const updatedUser = await tenantDb.users.findUnique({ where: { id: userId } });
   assert.equal(await bcrypt.compare(newPassword, updatedUser.password_hash), true);
   const tenantRows = await central.query(
