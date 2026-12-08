@@ -64,7 +64,7 @@ router.use(auth, requirePlatformAdmin);
  */
 function tryDecrypt(val) {
   if (!val) return null;
-  try { return decrypt(val); } catch (e) { logger.debug(`${THEME.ICONS.LOCK} Decrypt failed for value: ${val.substring(0,10)}...`); return null; }
+  try { return decrypt(val); } catch (e) { logger.debug(`${THEME.ICONS.LOCK} Decrypt failed for a stored secret value.`); return null; }
 }
 
 /**
@@ -1263,7 +1263,7 @@ router.post('/test-smtp', async (req, res) => {
     return sendSuccess(res, { sentTo: toEmail }, 'Test email sent');
   } catch (err) {
     logger.error(`${THEME.ICONS.ERROR} [Admin/test-smtp] Failure:`, err);
-    return sendError(res, ERROR_CODES.SERVER, `${THEME.ICONS.ERROR} SMTP test failed: ${err.message}`, 500);
+    return sendError(res, ERROR_CODES.SERVER, 'SMTP test failed. Check the platform server logs for diagnostic details.', 500);
   }
 });
 
