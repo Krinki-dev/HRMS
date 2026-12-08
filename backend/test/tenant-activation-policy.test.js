@@ -8,6 +8,7 @@ const READY_SUSPENDED = {
   id: '11111111-1111-4111-8111-111111111111',
   deleted_at: null,
   is_active: false,
+  db_mode: 'cloud',
   storage_tier: 'shared',
   storage_status: 'ready',
   is_setup_complete: true,
@@ -30,6 +31,10 @@ test('manual activation rejects failed provisioning and legacy unclassified stor
   );
   assert.throws(
     () => assertManualTenantActivationAllowed({ ...READY_SUSPENDED, storage_tier: 'legacy_unclassified', storage_status: 'legacy_unclassified' }),
+    { code: 'TENANT_NOT_ACTIVATABLE' }
+  );
+  assert.throws(
+    () => assertManualTenantActivationAllowed({ ...READY_SUSPENDED, db_mode: 'hybrid' }),
     { code: 'TENANT_NOT_ACTIVATABLE' }
   );
 });
