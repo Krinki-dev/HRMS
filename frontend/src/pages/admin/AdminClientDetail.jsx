@@ -320,7 +320,7 @@ export default function AdminClientDetail() {
               )}
               {identityCandidatesLoading && <div className="admin-empty-state">Connecting to the tenant database and reading active companies…</div>}
               {identityCandidatesError && (
-                <div className="admin-alert admin-alert--danger" style={{ marginTop: 12 }}>
+                <div style={{ marginTop: 12, padding: 10, borderRadius: 6, background: "var(--admin-danger-soft)", color: "var(--admin-danger)", fontSize: 11 }}>
                   {identityCandidatesError.response?.data?.message || 'Unable to inspect operational companies. No mapping was made.'}
                   <button type="button" className="btn-sm" style={{ marginLeft: 8 }} onClick={() => qc.invalidateQueries({ queryKey: ['admin-tenant-operational-company-candidates', id] })}>Retry lookup</button>
                 </div>
@@ -343,11 +343,11 @@ export default function AdminClientDetail() {
                             <td>{company.pan || '—'}</td>
                             <td>
                               {company.taxIdentityConflict ? (
-                                <span className="admin-pill admin-pill--danger">Tax ID conflict</span>
+                                <span style={{ padding: "3px 7px", borderRadius: 5, background: "var(--admin-danger-soft)", color: "var(--admin-danger)", fontSize: 10 }}>Tax ID conflict</span>
                               ) : company.evidence?.taxIdentityVerified ? (
-                                <span className="admin-pill admin-pill--success">Exact tax ID match</span>
+                                <span style={{ padding: "3px 7px", borderRadius: 5, background: "var(--admin-success-soft)", color: "var(--admin-success)", fontSize: 10 }}>Exact tax ID match</span>
                               ) : (
-                                <span className="admin-pill admin-pill--warning">Manual evidence required</span>
+                                <span style={{ padding: "3px 7px", borderRadius: 5, background: "var(--admin-warning-soft)", color: "var(--admin-warning)", fontSize: 10 }}>Manual evidence required</span>
                               )}
                             </td>
                             <td>
@@ -408,7 +408,7 @@ export default function AdminClientDetail() {
                     />
                   </div>
                   {identityMappingM.isError && (
-                    <div className="admin-alert admin-alert--danger">
+                    <div style={{ padding: 10, borderRadius: 6, background: "var(--admin-danger-soft)", color: "var(--admin-danger)", fontSize: 11 }}>
                       {identityMappingM.error?.response?.data?.message || 'Mapping was not completed. The existing mapping remains unchanged.'}
                     </div>
                   )}
