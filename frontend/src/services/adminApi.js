@@ -11,6 +11,9 @@ export const adminApi = {
   listProvisioningQueue: (params = {}) =>
     api.get('/platform/admin/provisioning-queue', { params }).then(r => r.data),
 
+  listOperationalCompanyMappingQueue: (params = {}) =>
+    api.get('/platform/admin/identity-mapping-queue', { params }).then(r => r.data),
+
   retryProvisioning: (id, reason) =>
     api.post(`/platform/admin/provisioning-queue/${id}/retry`, { reason }).then(r => r.data),
 
