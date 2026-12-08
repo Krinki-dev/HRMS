@@ -190,7 +190,7 @@ async function completeAdminBootstrapRecovery(req, res) {
         is_active: true,
         deleted_at: null,
       },
-      include: { role: { select: { name: true } } },
+      include: { role: { select: { name: true, company_id: true } } },
     });
     if (!admin || admin.role?.name !== 'Super Admin' || admin.role?.company_id !== candidate.operational_company_id) {
       return res.status(400).json({ success: false, message: 'Administrator account could not be verified.' });
