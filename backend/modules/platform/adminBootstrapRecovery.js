@@ -80,22 +80,29 @@ async function requestAdminBootstrapRecovery(req, res) {
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = tokenDigest(rawToken);
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000);
-    await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await tx.$executeRaw`
+        UPDATE platform_admin_bootstrap_tokens SET consumed_at = NOW()
+         WHERE tenant_id = ${tenant.id}::uuid AND consumed_at IS NULL
+      `;
+      await tx.$executeRaw`
       INSERT INTO platform_admin_bootstrap_tokens
         (id, tenant_id, operational_company_id, user_id, token_hash, expires_at, created_at)
       VALUES
         (gen_random_uuid(), ${tenant.id}::uuid, ${tenant.operational_company_id}::uuid,
          ${admin.id}::uuid, ${tokenHash}, ${expiresAt}, NOW())
-    `);
+      `;
+    });
 
     const portal = tenant.custom_domain
       ? `https://${tenant.custom_domain}`
       : `https://${tenant.subdomain}.syntern.in`;
-    const resetLink = `${portal}/admin-bootstrap?token=${encodeURIComponent(rawToken)}`;
+    const resetLink = `${portal}/admin-bootstrap?token=${encodeURIComponent(rawToken)}&workspace=${encodeURIComponent(tenant.subdomain)}`;
     await emailService.sendPasswordReset(null, null, {
       email,
       name: tenant.admin_name || email,
       resetLink,
+      expiryMinutes: TOKEN_TTL_MINUTES,
     });
     return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
   } catch (error) {
@@ -203,13 +210,14 @@ async function completeAdminBootstrapRecovery(req, res) {
       `;
       if (activated.length !== 1) throw new Error('TENANT_RECOVERY_ACTIVATION_FAILED');
 
-      await tx.$executeRaw`
+      const indexUpdated = await tx.$executeRaw`
         UPDATE central_user_index
            SET is_active = true, updated_at = NOW()
          WHERE company_id = ${candidate.tenant_id}::uuid
            AND user_id = ${admin.id}::uuid
            AND LOWER(email) = ${admin.email}
       `;
+      if (indexUpdated !== 1) throw new Error('TENANT_ADMIN_INDEX_ACTIVATION_FAILED');
       await tx.$executeRaw`
         UPDATE platform_admin_bootstrap_tokens
            SET consumed_at = NOW()
