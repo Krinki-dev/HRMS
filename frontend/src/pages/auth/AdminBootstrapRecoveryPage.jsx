@@ -20,8 +20,10 @@ export default function AdminBootstrapRecoveryPage() {
       setError('This recovery link is incomplete. Request a new recovery link.');
       return;
     }
-    if (password.length < 12 || password.length > 128) {
-      setError('Use a password between 12 and 128 characters.');
+    if (password.length < 12 || password.length > 128
+        || !/[a-z]/.test(password) || !/[A-Z]/.test(password)
+        || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      setError('Use 12–128 characters with uppercase, lowercase, a number and a special character.');
       return;
     }
     if (password !== confirmPassword) {
@@ -66,7 +68,7 @@ export default function AdminBootstrapRecoveryPage() {
                 onChange={(event) => setConfirmPassword(event.target.value)} required minLength={12} maxLength={128}
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm" />
             </div>
-            <p className="text-xs text-gray-500">The secure link expires after 20 minutes and can be used only once. Password must contain at least 12 characters.</p>
+            <p className="text-xs text-gray-500">The secure link expires after 20 minutes and can be used only once. Password must contain 12–128 characters, including uppercase, lowercase, a number and a special character.</p>
             {error && <div role="alert" className="text-sm text-red-600">{error}</div>}
             <button type="submit" disabled={loading || !token || !workspace}
               className="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg disabled:opacity-60">
