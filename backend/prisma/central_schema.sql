@@ -164,6 +164,10 @@ CREATE INDEX IF NOT EXISTS idx_platform_admin_bootstrap_tokens_expiry
 CREATE INDEX IF NOT EXISTS idx_platform_admin_bootstrap_tokens_tenant
   ON public.platform_admin_bootstrap_tokens (tenant_id, created_at DESC);
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_platform_admin_bootstrap_tokens_one_pending_per_tenant
+  ON public.platform_admin_bootstrap_tokens (tenant_id)
+  WHERE consumed_at IS NULL;
+
 
 -- Indexes for hot-path queries (tenant middleware runs on every request)
 CREATE INDEX IF NOT EXISTS idx_tenants_subdomain      ON tenants (subdomain)    WHERE deleted_at IS NULL;
