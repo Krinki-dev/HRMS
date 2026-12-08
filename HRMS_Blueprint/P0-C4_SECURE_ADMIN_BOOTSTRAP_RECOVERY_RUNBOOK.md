@@ -49,7 +49,7 @@ Both routes are IP rate-limited to five requests per 15 minutes. The request end
 - A tenant with a live lease, deleted tenant, legacy/unclassified storage, unsupported storage mode, or unreachable database is not eligible.
 - Customer-managed PostgreSQL targets remain subject to the existing outbound-network security gate.
 - The recovery path changes tenant status to ready only after the existing admin user has been verified and its password update succeeds.
-- The email link is valid for 20 minutes and once only. If SMTP is unavailable, the request endpoint remains generic; configure and verify platform SMTP before operational use.
+- The email link is valid for 20 minutes and once only. If SMTP delivery fails after token creation, the service immediately revokes the undelivered token; the request endpoint still returns a generic response. Configure and verify platform SMTP before operational use.
 
 ## Validation
 
