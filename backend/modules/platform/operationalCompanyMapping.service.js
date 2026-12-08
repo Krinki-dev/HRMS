@@ -167,7 +167,10 @@ async function mapTenantOperationalCompany(deps) {
 
     const mapped = await withPlatformAdminRLS(centralPrisma, async (tx) => {
       const locked = await tx.$queryRaw`
-        SELECT id, operational_company_id, storage_tier, storage_status
+        SELECT id, operational_company_id, storage_tier, storage_status,
+               storage_lease_token, storage_lease_expires_at, db_mode, db_url,
+               schema_name, local_db_type, local_db_host, local_db_port,
+               local_db_name, local_db_user, local_db_pass, gstin, pan
           FROM public.tenants
          WHERE id = ${tenantId}::uuid
            AND deleted_at IS NULL
@@ -178,8 +181,17 @@ async function mapTenantOperationalCompany(deps) {
         throw fail('OPERATIONAL_COMPANY_ALREADY_MAPPED', 'Another administrator has already mapped this tenant. Refresh the page.');
       }
       if (!locked[0].storage_tier || locked[0].storage_tier === 'legacy_unclassified'
-          || locked[0].storage_status !== 'ready') {
+          || locked[0].storage_status !== 'ready' || locked[0].storage_lease_token
+          || (locked[0].storage_lease_expires_at && new Date(locked[0].storage_lease_expires_at) > new Date())) {
         throw fail('TENANT_STORAGE_NOT_READY', 'Tenant storage changed during review. Refresh and verify the storage state.');
+      }
+      const routingFields = [
+        'db_mode', 'db_url', 'schema_name', 'local_db_type', 'local_db_host',
+        'local_db_port', 'local_db_name', 'local_db_user', 'local_db_pass',
+        'gstin', 'pan',
+      ];
+      if (routingFields.some((field) => String(locked[0][field] ?? '') !== String(tenant[field] ?? ''))) {
+        throw fail('OPERATIONAL_COMPANY_MAPPING_CONFLICT', 'Tenant storage or tax identity changed during review. Inspect the tenant again before mapping.');
       }
       const updated = await tx.$queryRaw`
         UPDATE public.tenants
