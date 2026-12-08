@@ -147,7 +147,7 @@ async function completeAdminBootstrapRecovery(req, res) {
       || password.length < 12 || password.length > 128
       || !/[a-z]/.test(password) || !/[A-Z]/.test(password)
       || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)
-      || /[\\u0000-\\u001F\\u007F]/.test(password)) {
+      || /[\x00-\x1F\x7F]/.test(password)) {
     return res.status(400).json({ success: false, message: 'Invalid or expired recovery link, or password does not meet the minimum requirements.' });
   }
 
