@@ -57,7 +57,7 @@ The queue and candidate lookup do not auto-select companies by name, GSTIN, PAN,
 
 ## Manual tenant reactivation boundary
 
-The ordinary Platform Admin **Activate** action is separate from failed-provisioning recovery. It now permits reactivation only for an already setup-complete tenant with a supported, classified storage tier, `storage_status = 'ready'`, and no active provisioning lease. Failed, pending, or legacy-unclassified tenants cannot be force-activated from Client Detail; use the provisioning recovery workflow or complete a separately reviewed storage classification first. The tenant row is locked while the eligibility check and activation are performed, and successful reactivation is audited.
+The ordinary Platform Admin **Activate** action is separate from failed-provisioning recovery. It now permits reactivation only for an already setup-complete tenant with a supported, classified storage tier, `storage_status = 'ready'`, and no active provisioning lease. Failed, pending, or legacy-unclassified tenants cannot be force-activated from Client Detail; use the provisioning recovery workflow or complete a separately reviewed storage classification first. The tenant row is locked while the eligibility check and activation are performed. The storage resolver also validates the configured PostgreSQL routing and deployment outbound-network policy before reactivation; successful reactivation is audited.
 
 ## Safety boundaries
 
