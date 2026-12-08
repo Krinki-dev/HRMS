@@ -424,14 +424,13 @@ router.get('/tenants', async (req, res) => {
  * Retrieves full details for a specific tenant.
  */
 router.get('/tenants/:id', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
+  }
   try {
     const c = getCentral();
 
-    // Fix: Prevent 500 error when ID is "new" or other non-UUID strings
     const id = req.params.id;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
-      return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
-    }
 
     const rows = await c.$queryRaw`
       SELECT * FROM tenants
@@ -806,6 +805,9 @@ router.delete('/tenants/:id', async (req, res) => {
  * Fetches current module access for a tenant.
  */
 router.get('/tenants/:id/modules', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const rows = await c.$queryRaw`
@@ -889,6 +891,9 @@ router.put('/tenants/:id/modules', async (req, res) => {
  * Retrieves notification (SMTP/SMS) config directly from the tenant's database.
  */
 router.get('/tenants/:id/notifications', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     
     const c = getCentral();
@@ -943,6 +948,9 @@ router.get('/tenants/:id/notifications', async (req, res) => {
  * Updates notification settings in the tenant's database.
  */
 router.put('/tenants/:id/notifications', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const tenantRows = await c.$queryRaw`
@@ -1024,6 +1032,9 @@ router.put('/tenants/:id/notifications', async (req, res) => {
  * Sends a test email using the tenant's SMTP configuration.
  */
 router.post('/tenants/:id/notifications/test', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const tenantRows = await c.$queryRaw`
