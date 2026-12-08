@@ -981,6 +981,19 @@ router.put('/tenants/:id/notifications', async (req, res) => {
         });
       }
 
+      const changedFields = Object.keys(req.body || {}).filter((field) => !['emailPass', 'smsApiKey', 'waApiKey'].includes(field));
+      await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.notifications.updated',
+        targetType: 'tenant',
+        targetId: req.params.id,
+        metadata: {
+          changedFields,
+          emailSecretUpdated: !!emailPass,
+          smsSecretUpdated: !!smsApiKey,
+          whatsappSecretUpdated: !!waApiKey,
+        },
+      }));
+
       return sendSuccess(res, null, 'Notification config saved');
     } finally {
       await tenantDb.$disconnect();
@@ -1051,6 +1064,13 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
     } finally {
       await tenantDb2.$disconnect();
     }
+
+    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+      action: 'tenant.notifications.smtp_test_sent',
+      targetType: 'tenant',
+      targetId: req.params.id,
+      metadata: { deliveryVerified: true },
+    }));
 
     return sendSuccess(res, { sentTo: toEmail }, 'Test email sent successfully');
   } catch (err) {
@@ -1259,6 +1279,12 @@ router.post('/test-smtp', async (req, res) => {
       subject: `${THEME.ICONS.SUCCESS} Platform SMTP Test`,
       text:    `${THEME.ICONS.INFO} If you are reading this, your platform-level SMTP configuration is working correctly.`,
     });
+
+    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+      action: 'platform.smtp_test_sent',
+      targetType: 'platform_settings',
+      metadata: { deliveryVerified: true },
+    }));
 
     return sendSuccess(res, { sentTo: toEmail }, 'Test email sent');
   } catch (err) {
