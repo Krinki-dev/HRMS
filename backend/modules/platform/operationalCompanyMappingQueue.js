@@ -29,7 +29,7 @@ function buildOperationalCompanyMappingQueueQuery({ status = 'all', limit = 20, 
                  created_at, updated_at,
                  CASE
                    WHEN storage_tier IS NULL OR storage_tier = 'legacy_unclassified' THEN 'storage_unclassified'
-                   WHEN storage_status <> 'ready' THEN 'storage_not_ready'
+                   WHEN storage_status IS DISTINCT FROM 'ready' THEN 'storage_not_ready'
                    WHEN storage_lease_token IS NOT NULL OR storage_lease_expires_at > NOW() THEN 'lease_active'
                    ELSE 'ready'
                  END AS mapping_state
