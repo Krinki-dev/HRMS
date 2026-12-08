@@ -12,7 +12,7 @@ END $$;
 ALTER TABLE public.tenants
   ADD COLUMN IF NOT EXISTS operational_company_id UUID;
 
-CREATE INDEX IF NOT EXISTS idx_tenants_operational_company_id
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_operational_company_id
   ON public.tenants (operational_company_id)
   WHERE operational_company_id IS NOT NULL;
 
