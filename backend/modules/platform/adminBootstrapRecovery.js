@@ -156,7 +156,7 @@ async function completeAdminBootstrapRecovery(req, res) {
     const digest = tokenDigest(token);
     const candidates = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT tok.id AS token_id, tok.tenant_id, tok.operational_company_id, tok.user_id,
-             t.name, t.subdomain, t.custom_domain, t.admin_email,
+             t.id AS id, t.name, t.subdomain, t.custom_domain, t.admin_email,
              t.db_mode, t.db_url, t.schema_name, t.storage_tier, t.storage_status,
              t.storage_lease_expires_at, t.local_db_type, t.local_db_host,
              t.local_db_port, t.local_db_name, t.local_db_user, t.local_db_pass,
