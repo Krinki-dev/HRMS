@@ -61,3 +61,76 @@ test('recovery refuses to create or guess missing bootstrap records', () => {
     centralAdminIndex: 0,
   }).code, 'CENTRAL_ADMIN_INDEX_UNSAFE');
 });
+
+
+test('recovery verifies the existing tenant administrator role before activation', async () => {
+  const { retryTenantProvisioning } = require('../modules/platform/provisioningRecovery.service');
+  const tenantId = '11111111-1111-4111-8111-111111111111';
+  const companyId = '22222222-2222-4222-8222-222222222222';
+  const adminId = '33333333-3333-4333-8333-333333333333';
+  const roleId = '44444444-4444-4444-8444-444444444444';
+  let roleLookupCount = 0;
+  const tenantRow = {
+    id: tenantId,
+    name: 'Recovery tenant',
+    plan: 'free',
+    admin_email: 'admin@example.test',
+    db_mode: 'cloud',
+    db_url: null,
+    schema_name: 'public',
+    storage_tier: 'shared',
+    local_db_type: null,
+    local_db_host: null,
+    local_db_port: null,
+    local_db_name: null,
+    local_db_user: null,
+    local_db_pass: null,
+  };
+  const centralPrisma = {};
+  const withPlatformAdminRLS = async (_client, callback) => callback({
+    $queryRaw: async (strings) => {
+      const sql = strings.join(' ');
+      if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id')) return [{ id: tenantId }];
+      if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id, name')) return [tenantRow];
+      if (sql.includes('FROM central_user_index')) return [{ user_id: adminId }];
+      throw new Error('Unexpected Central query: ' + sql);
+    },
+    $executeRaw: async () => 1,
+  });
+  class MockPrismaClient {
+    constructor() {
+      return {
+        $connect: async () => {},
+        $disconnect: async () => {},
+        $queryRaw: async (strings) => {
+          const sql = strings.join(' ');
+          if (sql.includes('to_regclass')) return [{ companies: 'companies', users: 'users', roles: 'roles' }];
+          if (sql.includes('SELECT id FROM companies')) return [{ id: companyId }];
+          if (sql.includes('FROM users')) return [{ id: adminId, company_id: companyId, role_id: roleId }];
+          if (sql.includes('FROM roles')) {
+            roleLookupCount += 1;
+            return [{ id: roleId }];
+          }
+          throw new Error('Unexpected tenant query: ' + sql);
+        },
+      };
+    }
+  }
+
+  const result = await retryTenantProvisioning({
+    tenantId,
+    reason: 'Recover verified tenant bootstrap',
+    actor: { id: '55555555-5555-4555-8555-555555555555', email: 'platform@example.test' },
+    centralPrisma,
+    withPlatformAdminRLS,
+    PrismaClient: MockPrismaClient,
+    resolveTenantStorageTarget: () => ({ databaseUrl: 'postgresql://tenant.test/hrms' }),
+    decrypt: (value) => value,
+    cloudDatabaseUrl: 'postgresql://cloud.test/hrms',
+    logger: { error() {}, warn() {} },
+  });
+
+  assert.equal(result.status, 'ready');
+  assert.equal(result.recovered, true);
+  assert.equal(roleLookupCount, 1);
+});
