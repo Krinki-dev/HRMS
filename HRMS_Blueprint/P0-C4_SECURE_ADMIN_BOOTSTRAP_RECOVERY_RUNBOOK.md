@@ -36,7 +36,7 @@ The identity migration is additive and re-runnable. It adds an immutable UUID ma
 2. `POST /api/v1/platform/admin-bootstrap/request` responds generically to avoid account enumeration.
 3. Eligibility is restricted to an undeleted, inactive tenant with `storage_status = 'failed'` and `storage_error_code = 'TENANT_SEED_FAILED'`, a non-legacy classified storage tier, a non-NULL immutable operational company ID, and no live provisioning lease.
 4. The service connects using the tenant's configured PostgreSQL storage target, verifies an active `Super Admin` user, active operational company, company-scoped Super Admin role, inactive Central user-index mapping, exact email and immutable company ID, then emails a cryptographically random 256-bit token.
-5. Only the SHA-256 digest is stored in Central PostgreSQL. The token expires after 20 minutes; a new request invalidates prior unconsumed tokens for that tenant.
+5. Only the SHA-256 digest is stored in Central PostgreSQL. The token expires after 20 minutes; a new request invalidates prior unconsumed tokens for that tenant. A partial unique index guarantees at most one pending token per tenant, including concurrent requests.
 6. `POST /api/v1/platform/admin-bootstrap/complete` verifies and locks the one-time token, resets the existing administrator password with bcrypt cost 12, activates the tenant and matching Central user-index entry, and consumes the token.
 
 Both routes are IP rate-limited to five requests per 15 minutes. The request endpoint intentionally uses the same success response for eligible and ineligible accounts.
@@ -64,7 +64,7 @@ The ordinary Platform Admin **Activate** action is separate from failed-provisio
 - Never apply these migrations to production without a verified backup and a reviewed change window.
 - Never auto-map legacy tenant identities. Manual mapping requires evidence from the tenant database and an audit trail.
 - A tenant without an existing active administrator user is not eligible. This workflow does not seed missing companies, roles, or users.
-- A tenant with a live lease, deleted tenant, legacy/unclassified storage, unsupported storage mode, or unreachable database is not eligible.
+- A tenant with any provisioning lease token (including a stale token with no expiry), a live lease expiry, deleted tenant, legacy/unclassified storage, unsupported storage mode, or unreachable database is not eligible.
 - Customer-managed PostgreSQL targets remain subject to the existing outbound-network security gate.
 - The recovery path changes tenant status to ready only after the existing admin user has been verified and its password update succeeds.
 - The email link is valid for 20 minutes and once only. If SMTP delivery fails after token creation, the service immediately revokes the undelivered token; the request endpoint still returns a generic response. Configure and verify platform SMTP before operational use.
