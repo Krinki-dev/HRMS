@@ -2,6 +2,11 @@
 
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TENANT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isValidTenantId(value) {
+  return typeof value === 'string' && TENANT_ID.test(value);
+}
 
 function validateTenantAdminUpdate(input = {}) {
   const errors = [];
@@ -51,4 +56,4 @@ function validateTenantAdminUpdate(input = {}) {
   return { valid: errors.length === 0, errors };
 }
 
-module.exports = { validateTenantAdminUpdate };
+module.exports = { validateTenantAdminUpdate, isValidTenantId };
