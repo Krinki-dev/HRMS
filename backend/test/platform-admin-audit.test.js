@@ -86,6 +86,9 @@ test('platform audit accepts the complete Platform Admin mutation catalog', asyn
     { action: 'plan.promo.saved', targetType: 'promo_code', metadata: { code: 'TEST10', type: 'percent', isActive: true } },
     { action: 'plan.promo.deleted', targetType: 'promo_code', metadata: { code: 'TEST10' } },
     { action: 'company_document.reviewed', targetType: 'company_document', targetId: '44444444-4444-4444-8444-444444444444', metadata: { fromStatus: 'submitted', toStatus: 'approved' } },
+    { action: 'tenant.notifications.updated', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { changedFields: ['email_host'], emailSecretUpdated: true } },
+    { action: 'tenant.notifications.smtp_test_sent', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { deliveryVerified: true } },
+    { action: 'platform.smtp_test_sent', targetType: 'platform_settings', metadata: { deliveryVerified: true } },
   ];
 
   for (const event of events) {
