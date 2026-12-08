@@ -120,6 +120,16 @@ async function retryTenantProvisioning({
         AND is_active = true
       LIMIT 2
     `;
+    const roleRows = adminRows.length === 1 && adminRows[0].role_id
+      ? await tenantClient.$queryRaw`
+          SELECT id
+          FROM roles
+          WHERE id = ${adminRows[0].role_id}::uuid
+            AND (company_id = ${companyRows[0].id}::uuid OR company_id IS NULL)
+            AND deleted_at IS NULL
+          LIMIT 2
+        `
+      : [];
 
     const centralIndexRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT user_id
