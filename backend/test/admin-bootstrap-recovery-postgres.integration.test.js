@@ -174,8 +174,30 @@ test('failed provisioning administrator can recover once with a short-lived emai
     body: JSON.stringify({ email, subdomain }),
   });
   assert.equal(requestedAgain.status, 200);
+  const firstIssuedToken = new URL(recoveryLink).searchParams.get('token');
+  assert.ok(firstIssuedToken);
+
+  // A later request revokes the earlier pending link; only one digest remains pending.
+  const firstIssuedDigest = crypto.createHash('sha256').update(firstIssuedToken).digest('hex');
+  const secondRequest = await fetch(`${base}/request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, subdomain }),
+  });
+  assert.equal(secondRequest.status, 200);
   const token = new URL(recoveryLink).searchParams.get('token');
   assert.ok(token);
+  assert.notEqual(token, firstIssuedToken);
+  const firstTokenState = await central.query(
+    'SELECT consumed_at FROM public.platform_admin_bootstrap_tokens WHERE token_hash = $1',
+    [firstIssuedDigest]
+  );
+  assert.ok(firstTokenState.rows[0].consumed_at, 'A newer recovery request must revoke the previous link');
+  const pendingTokens = await central.query(
+    'SELECT COUNT(*)::int AS count FROM public.platform_admin_bootstrap_tokens WHERE tenant_id = $1::uuid AND consumed_at IS NULL',
+    [tenantId]
+  );
+  assert.equal(pendingTokens.rows[0].count, 1);
 
   const newPassword = 'New-Recovered-Password-2026!';
   const completed = await fetch(`${base}/complete`, {
