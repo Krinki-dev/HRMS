@@ -59,7 +59,7 @@ export default function AdminIdentityMappingQueue() {
       </div>
 
       <div className="admin-toolbar">
-        <select className="form-input" value={status} onChange={(event) => changeStatus(event.target.value)}>
+        <select className="form-input" aria-label="Filter identity mapping queue" value={status} onChange={(event) => changeStatus(event.target.value)}>
           <option value="all">All unmapped tenants</option>
           <option value="ready">Storage ready for review</option>
           <option value="blocked">Blocked until storage is ready</option>
