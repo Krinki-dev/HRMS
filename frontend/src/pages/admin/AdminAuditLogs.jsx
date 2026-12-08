@@ -20,6 +20,7 @@ const ACTION_OPTIONS = [
   { value: 'plan.promo.saved', label: 'Promo code saved' },
   { value: 'plan.promo.deleted', label: 'Promo code deleted' },
   { value: 'company_document.reviewed', label: 'Company document reviewed' },
+  { value: 'tenant.operational_company.mapped', label: 'Tenant operational company mapped' },
 ];
 
 export default function AdminAuditLogs() {
@@ -116,7 +117,7 @@ export default function AdminAuditLogs() {
                     </td>
                     <td style={{ maxWidth: 220, fontSize: 11, whiteSpace: 'normal' }}>{entry.reason || '—'}</td>
                     <td style={{ fontSize: 10, color: 'var(--admin-text-secondary)' }}>
-                      {[...(entry.metadata?.changedFields || []), ...(entry.metadata?.changedModules || []).map((item) => `${item.name}: ${item.isActive ? 'on' : 'off'}`), ...(entry.metadata?.fromStatus ? [`${entry.metadata.fromStatus} → ${entry.metadata.toStatus}`] : [])].join(', ') || '—'}
+                      {[...(entry.metadata?.changedFields || []), ...(entry.metadata?.changedModules || []).map((item) => `${item.name}: ${item.isActive ? 'on' : 'off'}`), ...(entry.metadata?.fromStatus ? [`${entry.metadata.fromStatus} → ${entry.metadata.toStatus}`] : []), ...(entry.metadata?.operationalCompanyId ? [`operational company: ${entry.metadata.operationalCompanyId}`] : []), ...(entry.metadata?.taxIdentityVerified ? ['tax identity verified'] : [])].join(', ') || '—'}
                     </td>
                     <td style={{ fontSize: 10, fontFamily: 'monospace' }}>{entry.ip_address || '—'}</td>
                   </tr>
