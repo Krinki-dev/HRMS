@@ -16,7 +16,7 @@ const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorage
 const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { inspectTenantMigration } = require('./tenantMigrationInventory');
 const { getCentralKycRecordCount, getEmployeeCapacity } = require('./adminMetrics');
-const { validateTenantAdminUpdate } = require('./tenantAdminValidation');
+const { validateTenantAdminUpdate, isValidTenantId } = require('./tenantAdminValidation');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
 const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
@@ -575,6 +575,9 @@ router.put('/tenants/:id', async (req, res) => {
  * Suspends a tenant's access to the portal.
  */
 router.post('/tenants/:id/suspend', async (req, res) => {
+  if (!isValidTenantId(String(req.params.id || ''))) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const rawReason = req.body?.reason;
     if (rawReason !== undefined && typeof rawReason !== 'string') {
@@ -616,7 +619,7 @@ router.post('/tenants/:id/suspend', async (req, res) => {
  */
 router.post('/tenants/:id/activate', async (req, res) => {
   const tenantId = String(req.params.id || '');
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
+  if (!isValidTenantId(tenantId)) {
     return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
   }
   try {
