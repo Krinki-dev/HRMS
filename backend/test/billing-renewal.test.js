@@ -52,3 +52,27 @@ test('extends from the later of current paid-through date and invoice snapshot',
     '2026-12-25T00:00:00.000Z'
   );
 });
+
+test('extends a paid subscription from its future paid-through date', () => {
+  assert.equal(
+    getSubscriptionExpiry('2027-01-31T10:00:00.000Z', 1, '2026-12-08T10:00:00.000Z').toISOString(),
+    '2027-02-28T10:00:00.000Z'
+  );
+});
+
+test('starts a new or already-expired subscription from the current time', () => {
+  assert.equal(
+    getSubscriptionExpiry('2026-11-30T10:00:00.000Z', 1, '2026-12-08T10:00:00.000Z').toISOString(),
+    '2027-01-08T10:00:00.000Z'
+  );
+  assert.equal(
+    getSubscriptionExpiry(null, 12, '2026-12-08T10:00:00.000Z').toISOString(),
+    '2027-12-08T10:00:00.000Z'
+  );
+});
+
+test('rejects invalid subscription terms instead of silently calculating an expiry', () => {
+  for (const months of [0, -1, 1.5, 25, 'invalid']) {
+    assert.throws(() => getSubscriptionExpiry(null, months, '2026-12-08T10:00:00.000Z'));
+  }
+});
