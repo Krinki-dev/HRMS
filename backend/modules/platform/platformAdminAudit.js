@@ -17,6 +17,7 @@ const ACTIONS = new Set([
   'plan.promo.deleted',
   'company_document.reviewed',
   'provisioning.retry',
+  'tenant.operational_company.mapped',
 ]);
 
 async function recordPlatformAdminAudit(tx, req, event) {
