@@ -123,6 +123,48 @@ CREATE INDEX IF NOT EXISTS idx_tenants_storage_lifecycle
   ON public.tenants (storage_tier, storage_status)
   WHERE deleted_at IS NULL;
 
+-- Immutable identity between this Central tenant and its operational companies.id.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_operational_company_id
+  ON public.tenants (operational_company_id)
+  WHERE operational_company_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.reject_tenant_operational_company_id_change()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF OLD.operational_company_id IS NOT NULL
+     AND NEW.operational_company_id IS DISTINCT FROM OLD.operational_company_id THEN
+    RAISE EXCEPTION 'tenants.operational_company_id is immutable once assigned';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS tenants_operational_company_id_immutable ON public.tenants;
+CREATE TRIGGER tenants_operational_company_id_immutable
+  BEFORE UPDATE OF operational_company_id ON public.tenants
+  FOR EACH ROW EXECUTE FUNCTION public.reject_tenant_operational_company_id_change();
+
+CREATE TABLE IF NOT EXISTS public.platform_admin_bootstrap_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  operational_company_id UUID NOT NULL,
+  user_id UUID NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_platform_admin_bootstrap_tokens_expiry
+  ON public.platform_admin_bootstrap_tokens (expires_at)
+  WHERE consumed_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_platform_admin_bootstrap_tokens_tenant
+  ON public.platform_admin_bootstrap_tokens (tenant_id, created_at DESC);
+
+
 -- Indexes for hot-path queries (tenant middleware runs on every request)
 CREATE INDEX IF NOT EXISTS idx_tenants_subdomain      ON tenants (subdomain)    WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_tenants_custom_domain  ON tenants (custom_domain) WHERE deleted_at IS NULL AND custom_domain IS NOT NULL;
