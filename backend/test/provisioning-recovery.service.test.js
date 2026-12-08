@@ -90,8 +90,8 @@ test('recovery verifies the existing tenant administrator role before activation
   const withPlatformAdminRLS = async (_client, callback) => callback({
     $queryRaw: async (strings) => {
       const sql = strings.join(' ');
-      if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id')) return [{ id: tenantId }];
       if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id, name')) return [tenantRow];
+      if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id')) return [{ id: tenantId }];
       if (sql.includes('FROM central_user_index')) return [{ user_id: adminId }];
       throw new Error('Unexpected Central query: ' + sql);
     },
