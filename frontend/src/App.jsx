@@ -31,6 +31,7 @@ import ForgotPasswordPage  from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage  from './pages/auth/ResetPasswordPage';
 import ChangePasswordPage  from './pages/auth/ChangePasswordPage';
 import AdminBootstrapRecoveryPage from './pages/auth/AdminBootstrapRecoveryPage';
+import AdminBootstrapRequestPage from './pages/auth/AdminBootstrapRequestPage';
 
 import OnboardingWizard from './pages/onboarding/OnboardingWizard';
 
@@ -225,6 +226,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password"  element={<ResetPasswordPage />} />
         <Route path="/admin-bootstrap" element={<AdminBootstrapRecoveryPage />} />
+        <Route path="/admin-bootstrap/request" element={<AdminBootstrapRequestPage />} />
         <Route path="/change-password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
         {!IS_PLATFORM_ROOT && <Route path="/register" element={<Navigate to="/login" replace />} />}
 
