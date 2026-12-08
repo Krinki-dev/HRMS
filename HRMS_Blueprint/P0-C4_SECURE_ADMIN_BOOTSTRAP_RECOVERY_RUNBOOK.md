@@ -55,6 +55,10 @@ For a storage-ready tenant:
 
 The queue and candidate lookup do not auto-select companies by name, GSTIN, PAN, or email. A tenant with unclassified storage, non-ready storage, or a live provisioning lease cannot be mapped from this screen. Resolve its storage classification through a separately reviewed storage process first. A mapping already assigned cannot be changed or overwritten; a unique index also prevents assigning the same operational company UUID to multiple Central tenants.
 
+## Manual tenant reactivation boundary
+
+The ordinary Platform Admin **Activate** action is separate from failed-provisioning recovery. It now permits reactivation only for an already setup-complete tenant with a supported, classified storage tier, `storage_status = 'ready'`, and no active provisioning lease. Failed, pending, or legacy-unclassified tenants cannot be force-activated from Client Detail; use the provisioning recovery workflow or complete a separately reviewed storage classification first. The tenant row is locked while the eligibility check and activation are performed, and successful reactivation is audited.
+
 ## Safety boundaries
 
 - Never apply these migrations to production without a verified backup and a reviewed change window.
