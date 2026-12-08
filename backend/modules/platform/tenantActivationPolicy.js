@@ -13,7 +13,8 @@ function assertManualTenantActivationAllowed(tenant, now = new Date()) {
     error.code = 'TENANT_NOT_ACTIVATABLE';
     throw error;
   }
-  if (!ALLOWED_STORAGE_TIERS.has(tenant.storage_tier)
+  if (!['cloud', 'external_cloud', 'local'].includes(tenant.db_mode)
+      || !ALLOWED_STORAGE_TIERS.has(tenant.storage_tier)
       || tenant.storage_status !== 'ready'
       || tenant.is_setup_complete !== true
       || tenant.storage_lease_token
