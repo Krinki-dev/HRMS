@@ -34,8 +34,8 @@ The identity migration is additive and re-runnable. It adds an immutable UUID ma
 
 1. The user opens `/admin-bootstrap/request` and submits the registered administrator email plus workspace subdomain.
 2. `POST /api/v1/platform/admin-bootstrap/request` responds generically to avoid account enumeration.
-3. Eligibility is restricted to an undeleted, inactive tenant with `storage_status = 'failed'`, a non-legacy classified storage tier, a non-NULL immutable operational company ID, and no live provisioning lease.
-4. The service connects using the tenant's configured PostgreSQL storage target, verifies an active administrator user with the exact email and immutable company ID, then emails a cryptographically random 256-bit token.
+3. Eligibility is restricted to an undeleted, inactive tenant with `storage_status = 'failed'` and `storage_error_code = 'TENANT_SEED_FAILED'`, a non-legacy classified storage tier, a non-NULL immutable operational company ID, and no live provisioning lease.
+4. The service connects using the tenant's configured PostgreSQL storage target, verifies an active `Super Admin` user, active operational company, company-scoped Super Admin role, inactive Central user-index mapping, exact email and immutable company ID, then emails a cryptographically random 256-bit token.
 5. Only the SHA-256 digest is stored in Central PostgreSQL. The token expires after 20 minutes; a new request invalidates prior unconsumed tokens for that tenant.
 6. `POST /api/v1/platform/admin-bootstrap/complete` verifies and locks the one-time token, resets the existing administrator password with bcrypt cost 12, activates the tenant and matching Central user-index entry, and consumes the token.
 
