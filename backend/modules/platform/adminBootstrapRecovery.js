@@ -72,10 +72,24 @@ async function requestAdminBootstrapRecovery(req, res) {
         email,
         company_id: tenant.operational_company_id,
         is_active: true,
+        deleted_at: null,
       },
-      select: { id: true, email: true, company_id: true },
+      include: { role: { select: { name: true } } },
     });
-    if (!admin) return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
+    if (!admin || admin.role?.name !== 'Super Admin') {
+      return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
+    }
+    const indexRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      SELECT id FROM central_user_index
+       WHERE company_id = ${tenant.id}::uuid
+         AND user_id = ${admin.id}::uuid
+         AND LOWER(email) = ${email}
+         AND is_active = false
+       LIMIT 1
+    `);
+    if (indexRows.length !== 1) {
+      return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
+    }
 
     await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
       DELETE FROM platform_admin_bootstrap_tokens
@@ -162,10 +176,13 @@ async function completeAdminBootstrapRecovery(req, res) {
         email: normalizeEmail(candidate.admin_email),
         company_id: candidate.operational_company_id,
         is_active: true,
+        deleted_at: null,
       },
-      select: { id: true, email: true, company_id: true },
+      include: { role: { select: { name: true } } },
     });
-    if (!admin) return res.status(400).json({ success: false, message: 'Administrator account could not be verified.' });
+    if (!admin || admin.role?.name !== 'Super Admin') {
+      return res.status(400).json({ success: false, message: 'Administrator account could not be verified.' });
+    }
 
     const passwordHash = await bcrypt.hash(password, 12);
     // The token row is locked while the tenant password is updated. A repeated
