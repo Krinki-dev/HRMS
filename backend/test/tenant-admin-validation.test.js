@@ -46,3 +46,47 @@ test('tenant lifecycle ID validation accepts canonical UUIDs and rejects malform
     assert.equal(isValidTenantId(value), false);
   }
 });
+
+
+test('all tenant-targeted Platform Admin routes reject malformed tenant IDs before database work', async () => {
+  process.env.CENTRAL_DATABASE_URL ||= 'postgresql://test:test@127.0.0.1:5432/hrms_test?schema=public';
+  const router = require('../modules/platform/admin.routes');
+  const routes = [
+    ['post', '/provisioning-queue/:id/retry', 400],
+    ['get', '/tenants/:id/operational-company-candidates', 400],
+    ['post', '/tenants/:id/operational-company-mapping', 400],
+    ['get', '/tenants/:id', 404],
+    ['put', '/tenants/:id', 400],
+    ['post', '/tenants/:id/suspend', 400],
+    ['post', '/tenants/:id/activate', 400],
+    ['get', '/tenants/:id/deletion-readiness', 400],
+    ['post', '/tenants/:id/delete-permanent', 400],
+    ['delete', '/tenants/:id', 400],
+    ['get', '/tenants/:id/modules', 400],
+    ['put', '/tenants/:id/modules', 400],
+    ['get', '/tenants/:id/notifications', 400],
+    ['put', '/tenants/:id/notifications', 400],
+    ['post', '/tenants/:id/notifications/test', 400],
+    ['get', '/tenants/:id/migration-history', 404],
+    ['get', '/tenants/:id/migration-preview', 404],
+  ];
+
+  for (const [method, path, expectedStatus] of routes) {
+    const layer = router.stack.find((entry) => entry.route?.path === path && entry.route.methods[method]);
+    assert.ok(layer, `missing ${method.toUpperCase()} ${path}`);
+    const handler = layer.route.stack[layer.route.stack.length - 1].handle;
+    const res = {
+      statusCode: 200,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; },
+    };
+    await handler({
+      params: { id: 'not-a-uuid' },
+      body: { reason: 'Malformed tenant ID route test' },
+      query: {},
+      user: { id: '55555555-5555-4555-8555-555555555555', email: 'platform@example.test' },
+    }, res);
+    assert.equal(res.statusCode, expectedStatus, `${method.toUpperCase()} ${path} should reject malformed tenant IDs`);
+  }
+});
