@@ -92,6 +92,28 @@ test('failed provisioning administrator can recover once with a short-lived emai
     [email, subdomain, tenantId, userId]
   );
 
+  // A stale lease token blocks recovery even if its expiry timestamp is absent.
+  await central.query(
+    'UPDATE public.tenants SET storage_lease_token = $2::uuid, storage_lease_expires_at = NULL WHERE id = $1::uuid',
+    [tenantId, crypto.randomUUID()]
+  );
+  const leasedRequest = await fetch(`${base}/request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, subdomain }),
+  });
+  assert.equal(leasedRequest.status, 200);
+  assert.equal(recoveryLink, null, 'a tenant with any lease token must not receive a recovery link');
+  const noLeaseTokens = await central.query(
+    'SELECT COUNT(*)::int AS count FROM public.platform_admin_bootstrap_tokens WHERE tenant_id = $1::uuid',
+    [tenantId]
+  );
+  assert.equal(noLeaseTokens.rows[0].count, 0);
+  await central.query(
+    'UPDATE public.tenants SET storage_lease_token = NULL WHERE id = $1::uuid',
+    [tenantId]
+  );
+
   // Simulate SMTP failure after token persistence. The endpoint stays generic,
   // but the undelivered token must be revoked in Central PostgreSQL.
   emailService.sendPasswordReset = async (_db, _companyId, payload) => {
