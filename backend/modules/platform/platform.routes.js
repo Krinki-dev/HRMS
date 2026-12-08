@@ -7,6 +7,8 @@ const router  = express.Router();
 const axios   = require('axios');
 
 const { registerTenant, requestBranchLink } = require('./platform.service');
+const { requestAdminBootstrapRecovery, completeAdminBootstrapRecovery } = require('./adminBootstrapRecovery');
+const rateLimit = require('express-rate-limit');
 const { scrapeGSTPortal } = require('../../shared/utils/gstScraper');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
@@ -56,6 +58,18 @@ const CONSTITUTION_MAP = {
  * Route Handlers
  */
 router.post('/register', registerTenant);
+
+// Public bootstrap recovery is deliberately rate-limited and returns a generic
+// response so callers cannot enumerate registered tenant administrators.
+const adminBootstrapLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+});
+router.post('/admin-bootstrap/request', adminBootstrapLimiter, requestAdminBootstrapRecovery);
+router.post('/admin-bootstrap/complete', adminBootstrapLimiter, completeAdminBootstrapRecovery);
+
 
 router.post('/link-branch', async (req, res) => {
   const { gstin, targetTenantId, branchNo, branchName, city, state, pincode } = req.body || {};
