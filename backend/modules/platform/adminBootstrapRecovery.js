@@ -143,7 +143,11 @@ async function requestAdminBootstrapRecovery(req, res) {
 async function completeAdminBootstrapRecovery(req, res) {
   const token = String(req.body?.token || '');
   const password = String(req.body?.password || '');
-  if (!/^[A-Za-z0-9_-]{40,64}$/.test(token) || password.length < 12 || password.length > 128) {
+  if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)
+      || password.length < 12 || password.length > 128
+      || !/[a-z]/.test(password) || !/[A-Z]/.test(password)
+      || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)
+      || /[\\u0000-\\u001F\\u007F]/.test(password)) {
     return res.status(400).json({ success: false, message: 'Invalid or expired recovery link, or password does not meet the minimum requirements.' });
   }
 
