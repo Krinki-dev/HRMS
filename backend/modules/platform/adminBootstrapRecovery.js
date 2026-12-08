@@ -46,7 +46,7 @@ async function requestAdminBootstrapRecovery(req, res) {
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id, operational_company_id, name, subdomain, custom_domain,
              admin_email, admin_name, db_mode, db_url, schema_name,
-             storage_tier, storage_status, storage_lease_expires_at,
+             storage_tier, storage_status, storage_lease_token, storage_lease_expires_at,
              local_db_type, local_db_host, local_db_port, local_db_name,
              local_db_user, local_db_pass, plan, is_active, deleted_at
         FROM tenants
@@ -58,6 +58,7 @@ async function requestAdminBootstrapRecovery(req, res) {
          AND storage_error_code = 'TENANT_SEED_FAILED'
          AND operational_company_id IS NOT NULL
          AND storage_tier <> 'legacy_unclassified'
+         AND storage_lease_token IS NULL
          AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW())
        LIMIT 1
     `);
@@ -177,7 +178,7 @@ async function completeAdminBootstrapRecovery(req, res) {
       SELECT tok.id AS token_id, tok.tenant_id, tok.operational_company_id, tok.user_id,
              t.id AS id, t.name, t.subdomain, t.custom_domain, t.admin_email,
              t.db_mode, t.db_url, t.schema_name, t.storage_tier, t.storage_status,
-             t.storage_lease_expires_at, t.local_db_type, t.local_db_host,
+             t.storage_lease_token, t.storage_lease_expires_at, t.local_db_type, t.local_db_host,
              t.local_db_port, t.local_db_name, t.local_db_user, t.local_db_pass,
              t.plan, t.is_active, t.deleted_at
         FROM platform_admin_bootstrap_tokens tok
@@ -190,6 +191,7 @@ async function completeAdminBootstrapRecovery(req, res) {
          AND t.storage_error_code = 'TENANT_SEED_FAILED'
          AND t.deleted_at IS NULL
          AND t.operational_company_id = tok.operational_company_id
+         AND t.storage_lease_token IS NULL
          AND (t.storage_lease_expires_at IS NULL OR t.storage_lease_expires_at <= NOW())
        LIMIT 1
     `);
@@ -241,6 +243,7 @@ async function completeAdminBootstrapRecovery(req, res) {
            AND operational_company_id = ${candidate.operational_company_id}::uuid
            AND is_active = false AND storage_status = 'failed'
            AND deleted_at IS NULL
+           AND storage_lease_token IS NULL
            AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW())
          FOR UPDATE
       `;
