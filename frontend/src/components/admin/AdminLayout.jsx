@@ -15,6 +15,7 @@ import {
   FileCheck,
   ScrollText,
   Activity,
+  Fingerprint,
   Building2,
   LogOut,
   PlusCircle,
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { path: '/admin/documents',  icon: FileCheck,         label: 'Document Review'    },
   { path: '/admin/audit-logs', icon: ScrollText,        label: 'Audit Log'           },
   { path: '/admin/provisioning', icon: Activity,          label: 'Provisioning Queue'  },
+  { path: '/admin/identity-mapping', icon: Fingerprint, label: 'Identity Mapping' },
   { path: '/admin/settings',   icon: Settings,          label: 'Settings'           },
 ];
 
