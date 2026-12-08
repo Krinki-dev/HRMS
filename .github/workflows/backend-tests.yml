@@ -86,5 +86,9 @@ jobs:
 
       - name: Apply Central platform audit migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261207_platform_admin_audit_logs.sql && npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261207_platform_admin_audit_logs.sql
+      - name: Apply operational company identity migration
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_tenant_operational_company_identity.sql
+      - name: Apply administrator bootstrap recovery token migration
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_platform_admin_bootstrap_tokens.sql
       - name: Run backend tests
         run: npm test
