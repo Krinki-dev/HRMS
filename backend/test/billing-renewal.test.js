@@ -7,6 +7,7 @@ const {
   getMonthlyRenewalPeriod,
   buildRenewalInvoiceNumber,
   getLaterExpiry,
+  getSubscriptionExpiry,
 } = require('../modules/platform/billingRenewal');
 
 test('does not create a renewal invoice before paid-through time', () => {
