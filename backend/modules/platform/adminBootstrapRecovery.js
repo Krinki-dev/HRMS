@@ -54,6 +54,7 @@ async function requestAdminBootstrapRecovery(req, res) {
          AND deleted_at IS NULL
          AND is_active = false
          AND storage_status = 'failed'
+         AND storage_error_code = 'TENANT_SEED_FAILED'
          AND operational_company_id IS NOT NULL
          AND storage_tier <> 'legacy_unclassified'
          AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW())
@@ -74,11 +75,17 @@ async function requestAdminBootstrapRecovery(req, res) {
         is_active: true,
         deleted_at: null,
       },
-      include: { role: { select: { name: true } } },
+      include: { role: { select: { name: true, company_id: true } } },
     });
-    if (!admin || admin.role?.name !== 'Super Admin') {
+    if (!admin || admin.role?.name !== 'Super Admin' || admin.role?.company_id !== tenant.operational_company_id) {
       return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
     }
+    const operationalCompany = await tenantDb.companies.findFirst({
+      where: { id: tenant.operational_company_id, is_active: true },
+      select: { id: true },
+    });
+    if (!operationalCompany) return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
+
     const indexRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id FROM central_user_index
        WHERE company_id = ${tenant.id}::uuid
@@ -157,6 +164,7 @@ async function completeAdminBootstrapRecovery(req, res) {
          AND tok.expires_at > NOW()
          AND t.is_active = false
          AND t.storage_status = 'failed'
+         AND t.storage_error_code = 'TENANT_SEED_FAILED'
          AND t.deleted_at IS NULL
          AND t.operational_company_id = tok.operational_company_id
          AND (t.storage_lease_expires_at IS NULL OR t.storage_lease_expires_at <= NOW())
@@ -180,9 +188,15 @@ async function completeAdminBootstrapRecovery(req, res) {
       },
       include: { role: { select: { name: true } } },
     });
-    if (!admin || admin.role?.name !== 'Super Admin') {
+    if (!admin || admin.role?.name !== 'Super Admin' || admin.role?.company_id !== candidate.operational_company_id) {
       return res.status(400).json({ success: false, message: 'Administrator account could not be verified.' });
     }
+
+    const operationalCompany = await tenantDb.companies.findFirst({
+      where: { id: candidate.operational_company_id, is_active: true },
+      select: { id: true },
+    });
+    if (!operationalCompany) return res.status(400).json({ success: false, message: 'Administrator account could not be verified.' });
 
     const passwordHash = await bcrypt.hash(password, 12);
     // The token row is locked while the tenant password is updated. A repeated
