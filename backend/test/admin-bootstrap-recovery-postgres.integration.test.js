@@ -44,6 +44,8 @@ test('failed provisioning administrator can recover once with a short-lived emai
   };
 
   const app = express();
+  // Use separate test client IPs for the two rate-limited recovery endpoints.
+  app.set('trust proxy', 'loopback');
   app.use(express.json());
   app.use('/platform', platformRoutes);
   const server = app.listen(0);
@@ -99,7 +101,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   );
   const leasedRequest = await fetch(`${base}/request`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.10' },
     body: JSON.stringify({ email, subdomain }),
   });
   assert.equal(leasedRequest.status, 200);
@@ -123,7 +125,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   };
   const failedDelivery = await fetch(`${base}/request`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.10' },
     body: JSON.stringify({ email, subdomain }),
   });
   assert.equal(failedDelivery.status, 200);
@@ -143,7 +145,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   };
   const requested = await fetch(`${base}/request`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.10' },
     body: JSON.stringify({ email, subdomain }),
   });
   assert.equal(requested.status, 200);
@@ -157,7 +159,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
 
   const expiredCompletion = await fetch(`${base}/complete`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.11' },
     body: JSON.stringify({ token: expiredToken, password: 'New-Recovered-Password-2026!' }),
   });
   assert.equal(expiredCompletion.status, 400);
@@ -170,7 +172,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   recoveryLink = null;
   const requestedAgain = await fetch(`${base}/request`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.10' },
     body: JSON.stringify({ email, subdomain }),
   });
   assert.equal(requestedAgain.status, 200);
@@ -181,7 +183,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   const firstIssuedDigest = crypto.createHash('sha256').update(firstIssuedToken).digest('hex');
   const secondRequest = await fetch(`${base}/request`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.10' },
     body: JSON.stringify({ email, subdomain }),
   });
   assert.equal(secondRequest.status, 200);
@@ -206,7 +208,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   );
   const blockedCompletion = await fetch(`${base}/complete`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.11' },
     body: JSON.stringify({ token, password: 'New-Recovered-Password-2026!' }),
   });
   assert.equal(blockedCompletion.status, 400);
@@ -223,7 +225,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   const newPassword = 'New-Recovered-Password-2026!';
   const completed = await fetch(`${base}/complete`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.11' },
     body: JSON.stringify({ token, password: newPassword }),
   });
   assert.equal(completed.status, 200, JSON.stringify(await completed.clone().json()));
