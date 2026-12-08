@@ -73,4 +73,5 @@ module.exports = {
   getMonthlyRenewalPeriod,
   buildRenewalInvoiceNumber,
   getLaterExpiry,
+  getSubscriptionExpiry,
 };
