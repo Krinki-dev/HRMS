@@ -622,9 +622,11 @@ router.post('/tenants/:id/activate', async (req, res) => {
   try {
     const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
       const candidates = await tx.$queryRaw`
-        SELECT id, name, is_active, storage_tier, storage_status,
-               is_setup_complete, storage_lease_token, storage_lease_expires_at,
-               deleted_at
+        SELECT id, name, is_active, db_mode, db_url, schema_name, plan,
+               storage_tier, storage_status, is_setup_complete,
+               storage_lease_token, storage_lease_expires_at,
+               local_db_type, local_db_host, local_db_port, local_db_name,
+               local_db_user, local_db_pass, deleted_at
           FROM public.tenants
          WHERE id = ${tenantId}::uuid
            AND deleted_at IS NULL
@@ -636,6 +638,17 @@ router.post('/tenants/:id/activate', async (req, res) => {
         throw error;
       }
       assertManualTenantActivationAllowed(candidates[0]);
+      try {
+        resolveTenantStorageTarget(candidates[0], {
+          cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL
+            || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+          decryptValue: (value) => decrypt(value) || value,
+        });
+      } catch (storageError) {
+        const error = new Error('Tenant storage configuration is not eligible for activation. Verify the PostgreSQL target and deployment network policy first.');
+        error.code = 'TENANT_STORAGE_CONFIGURATION_INVALID';
+        throw error;
+      }
       const updated = await tx.$queryRaw`
         UPDATE public.tenants
            SET is_active = true,
@@ -662,6 +675,7 @@ router.post('/tenants/:id/activate', async (req, res) => {
   } catch (err) {
     if (err.code === 'TENANT_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, err.message, 404);
     if (err.code === 'TENANT_NOT_ACTIVATABLE') return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    if (err.code === 'TENANT_STORAGE_CONFIGURATION_INVALID') return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
     logger.error('[Admin/activate] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to activate', 500);
   }
