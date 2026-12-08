@@ -19,7 +19,7 @@ export default function AdminBootstrapRequestPage() {
     }
     setLoading(true);
     try {
-      await api.post('/v1/platform/admin-bootstrap/request', {
+      await api.post('/platform/admin-bootstrap/request', {
         email: email.trim().toLowerCase(),
         subdomain: workspace.trim().toLowerCase(),
       });
