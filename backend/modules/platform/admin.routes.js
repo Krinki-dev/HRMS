@@ -22,6 +22,7 @@ const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
 const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
 const { buildOperationalCompanyMappingQueueQuery } = require('./operationalCompanyMappingQueue');
 const { retryTenantProvisioning } = require('./provisioningRecovery.service');
+const { assertManualTenantActivationAllowed } = require('./tenantActivationPolicy');
 const { maskSensitiveSettings } = require('./adminSettingsSecurity');
 const { validatePlatformSettingsUpdate } = require('./platformSettingsValidation');
 const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
@@ -614,15 +615,36 @@ router.post('/tenants/:id/suspend', async (req, res) => {
  * Re-activates a suspended tenant.
  */
 router.post('/tenants/:id/activate', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const candidates = await tx.$queryRaw`
+        SELECT id, name, is_active, storage_tier, storage_status,
+               is_setup_complete, storage_lease_token, storage_lease_expires_at,
+               deleted_at
+          FROM public.tenants
+         WHERE id = ${tenantId}::uuid
+           AND deleted_at IS NULL
+         FOR UPDATE
+      `;
+      if (!candidates.length) {
+        const error = new Error('Tenant not found.');
+        error.code = 'TENANT_NOT_FOUND';
+        throw error;
+      }
+      assertManualTenantActivationAllowed(candidates[0]);
       const updated = await tx.$queryRaw`
-        UPDATE tenants
-        SET is_active = true,
-            suspended_at = NULL,
-            suspension_reason = NULL,
-            updated_at = NOW()
-        WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+        UPDATE public.tenants
+           SET is_active = true,
+               suspended_at = NULL,
+               suspension_reason = NULL,
+               updated_at = NOW()
+         WHERE id = ${tenantId}::uuid
+           AND is_active = false
+           AND deleted_at IS NULL
         RETURNING id, name, is_active
       `;
       if (updated.length) {
@@ -635,9 +657,11 @@ router.post('/tenants/:id/activate', async (req, res) => {
       }
       return updated;
     });
-    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    if (!rows.length) return sendError(res, ERROR_CODES.CONFLICT, 'Tenant could not be activated.', 409);
     return sendSuccess(res, rows[0], 'Tenant activated');
   } catch (err) {
+    if (err.code === 'TENANT_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, err.message, 404);
+    if (err.code === 'TENANT_NOT_ACTIVATABLE') return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
     logger.error('[Admin/activate] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to activate', 500);
   }
