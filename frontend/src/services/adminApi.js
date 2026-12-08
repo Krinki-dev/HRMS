@@ -23,6 +23,12 @@ export const adminApi = {
   getTenant: (id) =>
     api.get(`/platform/admin/tenants/${id}`).then(r => r.data),
 
+  listOperationalCompanyCandidates: (id) =>
+    api.get(`/platform/admin/tenants/${id}/operational-company-candidates`).then(r => r.data),
+
+  mapOperationalCompany: (id, data) =>
+    api.post(`/platform/admin/tenants/${id}/operational-company-mapping`, data).then(r => r.data),
+
   getTenantMigrationPreview: (id) =>
     api.get(`/platform/admin/tenants/${id}/migration-preview`).then(r => r.data),
 
