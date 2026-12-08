@@ -23,7 +23,7 @@ test('ready filter requires classified ready storage and no live lease', () => {
 test('blocked filter includes unclassified, non-ready, or leased tenants', () => {
   const query = buildOperationalCompanyMappingQueueQuery({ status: 'blocked' });
   assert.match(query.sql, /storage_tier = 'legacy_unclassified'/);
-  assert.match(query.sql, /storage_status <> 'ready'/);
+  assert.match(query.sql, /storage_status IS DISTINCT FROM 'ready'/);
   assert.match(query.sql, /storage_lease_token IS NOT NULL/);
 });
 
