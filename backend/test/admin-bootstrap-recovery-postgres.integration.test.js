@@ -199,6 +199,27 @@ test('failed provisioning administrator can recover once with a short-lived emai
   );
   assert.equal(pendingTokens.rows[0].count, 1);
 
+  // Completion must also re-check the lease, not just the request endpoint.
+  await central.query(
+    'UPDATE public.tenants SET storage_lease_token = $2::uuid, storage_lease_expires_at = NULL WHERE id = $1::uuid',
+    [tenantId, crypto.randomUUID()]
+  );
+  const blockedCompletion = await fetch(`${base}/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token, password: 'New-Recovered-Password-2026!' }),
+  });
+  assert.equal(blockedCompletion.status, 400);
+  const blockedTenant = await central.query(
+    'SELECT is_active, storage_status FROM public.tenants WHERE id = $1::uuid',
+    [tenantId]
+  );
+  assert.deepEqual(blockedTenant.rows[0], { is_active: false, storage_status: 'failed' });
+  await central.query(
+    'UPDATE public.tenants SET storage_lease_token = NULL WHERE id = $1::uuid',
+    [tenantId]
+  );
+
   const newPassword = 'New-Recovered-Password-2026!';
   const completed = await fetch(`${base}/complete`, {
     method: 'POST',
