@@ -36,7 +36,7 @@ export default function AdminBootstrapRecoveryPage() {
     }
     setLoading(true);
     try {
-      await api.post('/v1/platform/admin-bootstrap/complete', { token, password });
+      await api.post('/platform/admin-bootstrap/complete', { token, password });
       setCompleted(true);
       toast.success('Administrator password set successfully.');
     } catch (requestError) {
