@@ -195,18 +195,7 @@ export default function AdminClients() {
                       <button
                         className="btn-sm"
                         style={{ color: 'var(--admin-danger)', borderColor: 'rgba(220,38,38,0.24)', marginLeft: 4 }}
-                        onClick={() => {
-                          setDeleteModal(t);
-                          setDeletePassword('');
-                          setDeleteConfirmExternal(false);
-                          setBackupProvider('');
-                          setBackupClientId('');
-                          setBackupClientSecret('');
-                          setBackupRefreshToken('');
-                          setBackupFolderId('root');
-                          setBackupTenantId('common');
-                          setBackupFolderPath('/HRMS_Backups');
-                        }}
+                        onClick={() => setDeleteModal(t)}
                       >
                         🗑 Delete
                       </button>
