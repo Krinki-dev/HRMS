@@ -92,6 +92,33 @@ test('failed provisioning administrator can recover once with a short-lived emai
     [email, subdomain, tenantId, userId]
   );
 
+  // Simulate SMTP failure after token persistence. The endpoint stays generic,
+  // but the undelivered token must be revoked in Central PostgreSQL.
+  emailService.sendPasswordReset = async (_db, _companyId, payload) => {
+    recoveryLink = payload.resetLink;
+    assert.equal(payload.expiryMinutes, 20);
+    throw new Error('Simulated SMTP outage');
+  };
+  const failedDelivery = await fetch(`${base}/request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, subdomain }),
+  });
+  assert.equal(failedDelivery.status, 200);
+  const undeliveredToken = new URL(recoveryLink).searchParams.get('token');
+  const undeliveredDigest = crypto.createHash('sha256').update(undeliveredToken).digest('hex');
+  const revokedRows = await central.query(
+    'SELECT consumed_at FROM public.platform_admin_bootstrap_tokens WHERE token_hash = $1',
+    [undeliveredDigest]
+  );
+  assert.equal(revokedRows.rows.length, 1);
+  assert.ok(revokedRows.rows[0].consumed_at, 'SMTP failure must revoke the undelivered token');
+
+  emailService.sendPasswordReset = async (_db, _companyId, payload) => {
+    recoveryLink = payload.resetLink;
+    assert.equal(payload.expiryMinutes, 20);
+    return { success: true };
+  };
   const requested = await fetch(`${base}/request`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -99,6 +126,32 @@ test('failed provisioning administrator can recover once with a short-lived emai
   });
   assert.equal(requested.status, 200);
   assert.ok(recoveryLink);
+  const expiredToken = new URL(recoveryLink).searchParams.get('token');
+  const expiredDigest = crypto.createHash('sha256').update(expiredToken).digest('hex');
+  await central.query(
+    'UPDATE public.platform_admin_bootstrap_tokens SET expires_at = NOW() - INTERVAL \'1 minute\' WHERE token_hash = $1',
+    [expiredDigest]
+  );
+
+  const expiredCompletion = await fetch(`${base}/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: expiredToken, password: 'New-Recovered-Password-2026!' }),
+  });
+  assert.equal(expiredCompletion.status, 400);
+  const stillInactive = await central.query(
+    'SELECT is_active, storage_status FROM public.tenants WHERE id = $1::uuid',
+    [tenantId]
+  );
+  assert.deepEqual(stillInactive.rows[0], { is_active: false, storage_status: 'failed' });
+
+  recoveryLink = null;
+  const requestedAgain = await fetch(`${base}/request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, subdomain }),
+  });
+  assert.equal(requestedAgain.status, 200);
   const token = new URL(recoveryLink).searchParams.get('token');
   assert.ok(token);
 
@@ -117,10 +170,11 @@ test('failed provisioning administrator can recover once with a short-lived emai
   );
   assert.deepEqual(tenantRows.rows[0], { is_active: true, storage_status: 'ready', is_setup_complete: true });
 
-  const reused = await fetch(`${base}/complete`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, password: 'Another-Password-2026!' }),
-  });
-  assert.equal(reused.status, 400);
+  const consumedDigest = crypto.createHash('sha256').update(token).digest('hex');
+  const consumedRows = await central.query(
+    'SELECT consumed_at FROM public.platform_admin_bootstrap_tokens WHERE token_hash = $1',
+    [consumedDigest]
+  );
+  assert.equal(consumedRows.rows.length, 1);
+  assert.ok(consumedRows.rows[0].consumed_at, 'Successful completion must consume the token');
 });
