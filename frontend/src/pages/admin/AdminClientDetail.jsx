@@ -42,6 +42,10 @@ export default function AdminClientDetail() {
   const qc      = useQueryClient();
   const [tab, setTab] = useState('overview');
   const [migrationPreviewRequested, setMigrationPreviewRequested] = useState(false);
+  const [identityLookupRequested, setIdentityLookupRequested] = useState(false);
+  const [identityCompanyId, setIdentityCompanyId] = useState('');
+  const [identityReason, setIdentityReason] = useState('');
+  const [identityConfirmation, setIdentityConfirmation] = useState('');
 
   const { data: tenantRes, isLoading, error: tenantError, refetch: refetchTenant } = useQuery({
     queryKey: ['admin-tenant', id],
@@ -72,6 +76,19 @@ export default function AdminClientDetail() {
   });
   const migrationHistory = migrationHistoryRes?.data?.data || migrationHistoryRes?.data || migrationHistoryRes || [];
 
+  const {
+    data: identityCandidatesRes,
+    isLoading: identityCandidatesLoading,
+    error: identityCandidatesError,
+  } = useQuery({
+    queryKey: ['admin-tenant-operational-company-candidates', id],
+    queryFn: () => adminApi.listOperationalCompanyCandidates(id),
+    enabled: !!id && tab === 'identity' && identityLookupRequested && !t?.operationalCompanyId,
+    retry: false,
+  });
+  const identityPayload = identityCandidatesRes?.data?.data || identityCandidatesRes?.data || identityCandidatesRes;
+  const identityCandidates = identityPayload?.candidates || [];
+
   const { data: notifRes } = useQuery({
     queryKey: ['admin-tenant-notif', id],
     queryFn:  () => adminApi.getNotifications(id),
@@ -88,6 +105,22 @@ export default function AdminClientDetail() {
     mutationFn: () => adminApi.activateTenant(id),
     onSuccess:  () => { toast.success('Activated'); qc.invalidateQueries({ queryKey: ['admin-tenant', id] }); qc.invalidateQueries({ queryKey: ['admin-tenants'] }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'Failed'),
+  });
+
+  const identityMappingM = useMutation({
+    mutationFn: (data) => adminApi.mapOperationalCompany(id, data),
+    onSuccess: async () => {
+      toast.success('Operational company identity mapped permanently');
+      setIdentityCompanyId('');
+      setIdentityReason('');
+      setIdentityConfirmation('');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin-tenant', id] }),
+        qc.invalidateQueries({ queryKey: ['admin-tenant-operational-company-candidates', id] }),
+        qc.invalidateQueries({ queryKey: ['platform-audit-logs'] }),
+      ]);
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Identity mapping was not completed'),
   });
 
   const modM = useMutation({
@@ -135,6 +168,7 @@ export default function AdminClientDetail() {
     { key: 'modules',  label: 'Modules'  },
     { key: 'billing',  label: 'Billing & Pricing' },
     { key: 'storage',  label: 'Storage migration' },
+    { key: 'identity', label: 'Company identity' },
     { key: 'email',    label: 'Email config' },
   ];
 
@@ -252,6 +286,150 @@ export default function AdminClientDetail() {
       )}
 
       {}
+
+
+      {tab === 'identity' && (
+        <div className="card" style={{ padding: '16px 18px' }}>
+          <div className="card-title">Operational company identity</div>
+          <div className="card-sub" style={{ marginTop: 5, lineHeight: 1.6 }}>
+            This links the Central tenant record to the exact <code>companies.id</code> in its operational PostgreSQL database.
+            The mapping is immutable. It does not activate the tenant, alter storage, or change any tenant-side records.
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <Row label="Storage tier" value={t.storageTier} />
+            <Row label="Storage status" value={t.storageStatus} />
+            <Row label="Central GSTIN" value={t.gstin} />
+            <Row label="Central PAN" value={t.pan} />
+            <Row label="Operational company ID" value={t.operationalCompanyId || 'Not mapped'} />
+          </div>
+          {t.operationalCompanyId ? (
+            <div style={{ marginTop: 14, padding: 12, borderRadius: 7, background: 'var(--admin-success-soft)', color: 'var(--admin-success)', fontSize: 12 }}>
+              <strong>Identity mapping is assigned and immutable.</strong>
+              <div style={{ marginTop: 4, fontFamily: 'monospace', wordBreak: 'break-all' }}>{t.operationalCompanyId}</div>
+            </div>
+          ) : (
+            <>
+              <div style={{ marginTop: 14, padding: 12, borderRadius: 7, background: 'var(--admin-warning-soft)', color: 'var(--admin-warning)', fontSize: 11, lineHeight: 1.6 }}>
+                <strong>Manual verification required.</strong>
+                The lookup is available only when storage is classified, ready, and has no active provisioning lease. GSTIN/PAN are used only as exact verification evidence; the system never auto-selects a company by name or tax ID.
+              </div>
+              {!identityLookupRequested && (
+                <button type="button" className="btn-sm" style={{ marginTop: 12 }} onClick={() => setIdentityLookupRequested(true)}>
+                  Inspect operational companies
+                </button>
+              )}
+              {identityCandidatesLoading && <div className="admin-empty-state">Connecting to the tenant database and reading active companies…</div>}
+              {identityCandidatesError && (
+                <div className="admin-alert admin-alert--danger" style={{ marginTop: 12 }}>
+                  {identityCandidatesError.response?.data?.message || 'Unable to inspect operational companies. No mapping was made.'}
+                  <button type="button" className="btn-sm" style={{ marginLeft: 8 }} onClick={() => qc.invalidateQueries({ queryKey: ['admin-tenant-operational-company-candidates', id] })}>Retry lookup</button>
+                </div>
+              )}
+              {!!identityCandidates.length && (
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Active companies found in the tenant database</div>
+                  <div className="admin-table-scroll">
+                    <table className="data-table">
+                      <thead><tr><th>Company</th><th>GSTIN</th><th>PAN</th><th>Verification</th><th>Action</th></tr></thead>
+                      <tbody>
+                        {identityCandidates.map((company) => (
+                          <tr key={company.id}>
+                            <td>
+                              <div style={{ fontWeight: 600 }}>{company.legal_name || company.name}</div>
+                              <div style={{ fontSize: 10, color: 'var(--admin-text-muted)' }}>{company.city || '—'}{company.state ? ', ' + company.state : ''}</div>
+                              <div style={{ fontSize: 9, color: 'var(--admin-text-muted)', fontFamily: 'monospace' }}>{company.id}</div>
+                            </td>
+                            <td>{company.gstin || '—'}</td>
+                            <td>{company.pan || '—'}</td>
+                            <td>
+                              {company.taxIdentityConflict ? (
+                                <span className="admin-pill admin-pill--danger">Tax ID conflict</span>
+                              ) : company.evidence?.taxIdentityVerified ? (
+                                <span className="admin-pill admin-pill--success">Exact tax ID match</span>
+                              ) : (
+                                <span className="admin-pill admin-pill--warning">Manual evidence required</span>
+                              )}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-sm"
+                                disabled={company.taxIdentityConflict}
+                                onClick={() => { setIdentityCompanyId(company.id); setIdentityReason(''); setIdentityConfirmation(''); identityMappingM.reset(); }}
+                              >
+                                {identityCompanyId === company.id ? 'Selected' : 'Select'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {identityPayload?.truncated && <div className="card-sub" style={{ marginTop: 8 }}>Showing the first 100 active companies. If the correct record is not shown, mapping must wait for a paged lookup rather than guessing.</div>}
+                </div>
+              )}
+              {identityCompanyId && (
+                <form
+                  className="card"
+                  style={{ marginTop: 14, padding: 14 }}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    identityMappingM.mutate({
+                      companyId: identityCompanyId,
+                      reason: identityReason.trim(),
+                      confirmation: identityConfirmation.trim(),
+                    });
+                  }}
+                >
+                  <div className="card-title">Confirm permanent mapping</div>
+                  <div className="card-sub" style={{ marginTop: 5 }}>Selected company ID: <code>{identityCompanyId}</code></div>
+                  <div className="form-group" style={{ marginTop: 12 }}>
+                    <label className="form-label" htmlFor="identity-mapping-reason">Verification notes (20–500 characters)</label>
+                    <textarea
+                      id="identity-mapping-reason"
+                      className="form-input"
+                      rows={3}
+                      minLength={20}
+                      maxLength={500}
+                      required
+                      value={identityReason}
+                      onChange={(event) => setIdentityReason(event.target.value)}
+                      placeholder="Record the evidence checked, such as original registration records and company database details…"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="identity-mapping-confirmation">Type MAP COMPANY to confirm this irreversible action</label>
+                    <input
+                      id="identity-mapping-confirmation"
+                      className="form-input"
+                      value={identityConfirmation}
+                      onChange={(event) => setIdentityConfirmation(event.target.value)}
+                      autoComplete="off"
+                    />
+                  </div>
+                  {identityMappingM.isError && (
+                    <div className="admin-alert admin-alert--danger">
+                      {identityMappingM.error?.response?.data?.message || 'Mapping was not completed. The existing mapping remains unchanged.'}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                    <button
+                      type="submit"
+                      className="btn-sm"
+                      disabled={identityReason.trim().length < 20 || identityReason.trim().length > 500 || identityConfirmation.trim() !== 'MAP COMPANY' || identityMappingM.isPending}
+                    >
+                      {identityMappingM.isPending ? 'Verifying and saving…' : 'Confirm permanent mapping'}
+                    </button>
+                    <button type="button" className="btn-sm" onClick={() => { setIdentityCompanyId(''); setIdentityReason(''); setIdentityConfirmation(''); }}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {tab === 'storage' && (
         <div className="card" style={{ padding: '16px 18px' }}>
