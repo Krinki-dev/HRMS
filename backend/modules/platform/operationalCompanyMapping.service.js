@@ -90,8 +90,13 @@ async function openTenantClient(tenant, { PrismaClient, resolveTenantStorageTarg
     decryptValue: (value) => decrypt(value) || value,
   });
   const client = new PrismaClient({ datasources: { db: { url: target.databaseUrl } } });
-  await client.$connect();
-  return client;
+  try {
+    await client.$connect();
+    return client;
+  } catch (error) {
+    await client.$disconnect().catch(() => {});
+    throw error;
+  }
 }
 
 async function listOperationalCompanyCandidates(deps) {
@@ -139,13 +144,13 @@ async function listOperationalCompanyCandidates(deps) {
 
 async function mapTenantOperationalCompany(deps) {
   const {
-    tenantId, companyId, reason, confirmation, actor,
+    tenantId, companyId, reason, confirmation, auditRequest,
     centralPrisma, withPlatformAdminRLS, PrismaClient,
     resolveTenantStorageTarget, decrypt, cloudDatabaseUrl,
     recordPlatformAdminAudit,
   } = deps;
   const normalizedReason = validateMappingInput({ tenantId, companyId, reason, confirmation });
-  if (!actor?.id || !String(actor.email || '').trim()) {
+  if (!auditRequest?.user?.id || !String(auditRequest.user.email || '').trim()) {
     throw fail('PLATFORM_ADMIN_IDENTITY_REQUIRED', 'Authenticated Platform Admin identity is required.');
   }
 
@@ -186,7 +191,7 @@ async function mapTenantOperationalCompany(deps) {
          RETURNING id, operational_company_id
       `;
       if (updated.length !== 1) throw fail('OPERATIONAL_COMPANY_MAPPING_CONFLICT', 'The identity mapping was changed by another operation.');
-      await recordPlatformAdminAudit(tx, { user: actor, ip: null, headers: {} }, {
+      await recordPlatformAdminAudit(tx, auditRequest, {
         action: 'tenant.operational_company.mapped',
         targetType: 'tenant',
         targetId: tenantId,
