@@ -223,7 +223,7 @@ const emailService = {
     });
   },
 
-  async sendPasswordReset(db, companyId, { email, name, resetLink }) {
+  async sendPasswordReset(db, companyId, { email, name, resetLink, expiryMinutes = 60 }) {
     const html = baseTemplate(`
       <div class="header">
         <h1>Password reset request</h1>
@@ -231,7 +231,7 @@ const emailService = {
       </div>
       <div class="body">
         <p>Hi <strong>${name || email}</strong>,</p>
-        <p>We received a request to reset your password. This link expires in <strong>1 hour</strong>.</p>
+        <p>We received a request to reset your password. This link expires in <strong>${Number(expiryMinutes) || 60} minutes</strong>.</p>
         <a href="${resetLink}" class="btn">Reset password</a>
         <p style="word-break:break-all;font-size:12px;color:#6B7280;margin-top:12px">
           Or copy: ${resetLink}
