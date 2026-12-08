@@ -34,6 +34,23 @@ CREATE INDEX IF NOT EXISTS idx_platform_admin_bootstrap_tokens_expiry
 CREATE INDEX IF NOT EXISTS idx_platform_admin_bootstrap_tokens_tenant
   ON public.platform_admin_bootstrap_tokens (tenant_id, created_at DESC);
 
+-- A tenant may have only one outstanding recovery link at a time.
+-- Collapse any legacy/concurrent pending rows before enforcing the invariant.
+WITH ranked AS (
+  SELECT id, ROW_NUMBER() OVER (PARTITION BY tenant_id ORDER BY created_at DESC, id DESC) AS position
+    FROM public.platform_admin_bootstrap_tokens
+   WHERE consumed_at IS NULL
+)
+UPDATE public.platform_admin_bootstrap_tokens AS token
+   SET consumed_at = NOW()
+  FROM ranked
+ WHERE token.id = ranked.id
+   AND ranked.position > 1;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_platform_admin_bootstrap_tokens_one_pending_per_tenant
+  ON public.platform_admin_bootstrap_tokens (tenant_id)
+  WHERE consumed_at IS NULL;
+
 COMMENT ON TABLE public.platform_admin_bootstrap_tokens IS
   'One-time short-lived token digests for recovering an existing administrator on an inactive failed-provisioning tenant.';
 
