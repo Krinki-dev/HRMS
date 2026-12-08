@@ -489,6 +489,9 @@ router.get('/tenants/:id', async (req, res) => {
  * Updates tenant subscription and admin contact details.
  */
 router.put('/tenants/:id', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const {
@@ -689,6 +692,9 @@ router.post('/tenants/:id/activate', async (req, res) => {
 // Returns whether backup credentials are configured before hard-delete.
 // ================================================================
 router.get('/tenants/:id/deletion-readiness', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const data = await withPlatformAdminRLS(centralPrisma, (tx) => getDeletionReadiness(tx, req.params.id));
     return sendSuccess(res, data);
@@ -710,6 +716,9 @@ router.get('/tenants/:id/deletion-readiness', async (req, res) => {
  * Completely wipes a tenant, their schema, and their files. Highly destructive.
  */
 router.post('/tenants/:id/delete-permanent', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const {
@@ -763,6 +772,9 @@ router.post('/tenants/:id/delete-permanent', async (req, res) => {
  * Soft-deletes a tenant by setting deleted_at.
  */
 router.delete('/tenants/:id', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
       const updated = await tx.$queryRaw`
