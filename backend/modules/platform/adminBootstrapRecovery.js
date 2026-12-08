@@ -77,6 +77,11 @@ async function requestAdminBootstrapRecovery(req, res) {
     });
     if (!admin) return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
 
+    await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+      DELETE FROM platform_admin_bootstrap_tokens
+       WHERE expires_at < NOW() - INTERVAL '7 days'
+    `);
+
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = tokenDigest(rawToken);
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000);
@@ -100,7 +105,7 @@ async function requestAdminBootstrapRecovery(req, res) {
     const resetLink = `${portal}/admin-bootstrap?token=${encodeURIComponent(rawToken)}&workspace=${encodeURIComponent(tenant.subdomain)}`;
     await emailService.sendPasswordReset(null, null, {
       email,
-      name: tenant.admin_name || email,
+      name: email,
       resetLink,
       expiryMinutes: TOKEN_TTL_MINUTES,
     });
