@@ -41,6 +41,20 @@ The identity migration is additive and re-runnable. It adds an immutable UUID ma
 
 Both routes are IP rate-limited to five requests per 15 minutes. The request endpoint intentionally uses the same success response for eligible and ineligible accounts.
 
+## Legacy operational company identity review
+
+The Platform Admin sidebar now includes **Identity Mapping** at `/admin/identity-mapping`. It lists tenants whose immutable `operational_company_id` is still NULL and separates storage-ready tenants from cases blocked by storage classification, readiness, or an active lease.
+
+For a storage-ready tenant:
+
+1. Open **Identity Mapping → Review identity**. The tenant detail opens on its **Company identity** tab.
+2. Inspect the active company records read from that tenant's own PostgreSQL database. The lookup is read-only and returns at most 100 active companies.
+3. Select the exact operational company only after checking its original business records. Where Central GSTIN/PAN exists, the selected company must contain the exact corresponding tax identity; mismatches and missing Central tax identity evidence are blocked.
+4. Enter a 20–500 character verification note and type `MAP COMPANY`.
+5. The server re-checks the selected active company, locks the Central tenant row, verifies the tenant storage routing and tax identity did not change during review, writes the immutable UUID mapping, and appends a `tenant.operational_company.mapped` Platform Admin audit event in the same Central transaction.
+
+The queue and candidate lookup do not auto-select companies by name, GSTIN, PAN, or email. A tenant with unclassified storage, non-ready storage, or a live provisioning lease cannot be mapped from this screen. Resolve its storage classification through a separately reviewed storage process first. A mapping already assigned cannot be changed or overwritten; a unique index also prevents assigning the same operational company UUID to multiple Central tenants.
+
 ## Safety boundaries
 
 - Never apply these migrations to production without a verified backup and a reviewed change window.
