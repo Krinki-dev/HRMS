@@ -1,4 +1,4 @@
-﻿﻿﻿'use strict';
+﻿﻿'use strict';
 
 const express     = require('express');
 const router      = express.Router();
@@ -838,11 +838,10 @@ router.get('/tenants/:id/modules', async (req, res) => {
  * Updates which modules a tenant has enabled.
  */
 router.put('/tenants/:id/modules', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
-
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Invalid tenant ID', 400);
-    }
     const { modules } = req.body;
     if (!Array.isArray(modules) || modules.length > ALL_MODULES.length) {
       return sendError(res, ERROR_CODES.VALIDATION, 'modules must be a bounded array', 400);
@@ -1325,11 +1324,11 @@ router.post('/test-smtp', async (req, res) => {
 // Returns the latest read-only inventory audit snapshots for one tenant.
 // ================================================================
 router.get('/tenants/:id/migration-history', async (req, res) => {
+  const tenantId = req.params.id;
+  if (!isValidTenantId(tenantId)) {
+    return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
+  }
   try {
-    const tenantId = req.params.id;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
-      return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
-    }
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id, status, source_schema, destination_schema,
              source_storage_tier, target_storage_tier, blockers,
@@ -1352,12 +1351,11 @@ router.get('/tenants/:id/migration-history', async (req, res) => {
 // No schema creation, data copy, or tenant activation is performed.
 // ================================================================
 router.get('/tenants/:id/migration-preview', async (req, res) => {
+  const tenantId = req.params.id;
+  if (!isValidTenantId(tenantId)) {
+    return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
+  }
   try {
-    const tenantId = req.params.id;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
-      return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
-    }
-
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id, plan, gstin, pan, db_mode, db_url, schema_name, storage_tier, storage_status,
              local_db_type, local_db_host, local_db_port, local_db_name, local_db_user, local_db_pass
