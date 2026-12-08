@@ -13,7 +13,7 @@ const billingLogger = require('../../shared/services/billingLogger');
 const { isPaidStorageReady } = require('./paidStorageGuard');
 const { verifyRazorpaySignature, isRazorpayPaymentForInvoice, verifyRazorpayWebhookSignature } = require('../../shared/utils/razorpayPaymentVerification');
 const { matchesSubscriptionOrderSnapshot } = require('../../shared/utils/subscriptionPaymentVerification');
-const { getLaterExpiry } = require('./billingRenewal');
+const { getLaterExpiry, getSubscriptionExpiry } = require('./billingRenewal');
 const { createPhonePePayment, getPhonePeOrderStatus, isPhonePeOrderPaid } = require('../../shared/utils/phonepeStandardCheckout');
 const { withTenantRLS, withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
@@ -617,7 +617,7 @@ exports.verifySubscription = async (req, res) => {
     if (!plan || !plan.is_active) return sendError(res, ERROR_CODES.VALIDATION, 'The selected plan is no longer available.', 409);
     const tenantStorage = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({
       where: { id: tenantId },
-      select: { id: true, db_mode: true, schema_name: true, storage_tier: true, storage_status: true },
+      select: { id: true, db_mode: true, schema_name: true, storage_tier: true, storage_status: true, plan_expires_at: true },
     }));
     if (!isPaidStorageReady(tenantStorage, plan.slug)) {
       return sendError(res, ERROR_CODES.VALIDATION,
@@ -625,8 +625,14 @@ exports.verifySubscription = async (req, res) => {
         409, { code: 'TENANT_STORAGE_MIGRATION_REQUIRED', paymentCapturedAtGateway: true });
     }
 
-    const expiry = new Date();
-    expiry.setMonth(expiry.getMonth() + Number(snapshot.billingMonths));
+    // Renewals purchased before expiry must extend the existing paid-through
+    // date; new/expired subscriptions start from the current time. Calendar
+    // month arithmetic is clamped (e.g. Jan 31 + 1 month = Feb 28/29).
+    const expiry = getSubscriptionExpiry(
+      tenantStorage.plan_expires_at,
+      Number(snapshot.billingMonths),
+      new Date()
+    );
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
       await tx.$queryRaw`SELECT set_config('app.current_tenant', ${tenantId}, true)`;
       const claimed = await tx.payment_orders.updateMany({
