@@ -155,6 +155,7 @@ export default function ForgotPasswordPage() {
               <Link to="/login" className="text-sm text-gray-500 hover:text-primary">
                 ← Back to Login
               </Link>
+              <Link to="/admin-bootstrap/request" className="block text-sm text-primary hover:underline mt-3">Recover an inactive workspace administrator account</Link>
             </div>
           </form>
         )}
