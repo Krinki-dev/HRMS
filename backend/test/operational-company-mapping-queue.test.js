@@ -16,6 +16,7 @@ test('ready filter requires classified ready storage and no live lease', () => {
   const query = buildOperationalCompanyMappingQueueQuery({ status: 'ready' });
   assert.match(query.sql, /storage_tier IS NOT NULL/);
   assert.match(query.sql, /storage_status = 'ready'/);
+  assert.match(query.sql, /db_mode IN \('cloud', 'external_cloud', 'local'\)/);
   assert.match(query.sql, /storage_lease_token IS NULL/);
   assert.match(query.sql, /storage_lease_expires_at <= NOW/);
 });
@@ -25,6 +26,7 @@ test('blocked filter includes unclassified, non-ready, or leased tenants', () =>
   assert.match(query.sql, /storage_tier = 'legacy_unclassified'/);
   assert.match(query.sql, /storage_status IS DISTINCT FROM 'ready'/);
   assert.match(query.sql, /storage_lease_token IS NOT NULL/);
+  assert.match(query.sql, /db_mode NOT IN \('cloud', 'external_cloud', 'local'\)/);
 });
 
 test('identity queue validates filters, cursor and clamps page size', () => {
