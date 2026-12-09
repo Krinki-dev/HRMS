@@ -122,10 +122,11 @@ async function retryTenantProvisioning({
     `;
     const roleRows = adminRows.length === 1 && adminRows[0].role_id
       ? await tenantClient.$queryRaw`
-          SELECT id
+          SELECT id, name, company_id
           FROM roles
           WHERE id = ${adminRows[0].role_id}::uuid
-            AND (company_id = ${companyRows[0].id}::uuid OR company_id IS NULL)
+            AND name = 'Super Admin'
+            AND company_id = ${companyRows[0].id}::uuid
             AND deleted_at IS NULL
           LIMIT 2
         `
