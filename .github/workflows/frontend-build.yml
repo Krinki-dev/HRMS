@@ -31,7 +31,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Run frontend unit tests
+      - name: Install browser test runtime
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Run frontend and Platform Admin browser tests
         run: npm test
       - name: Build production frontend
         run: npm run build
