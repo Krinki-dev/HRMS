@@ -2,7 +2,7 @@
 -- Target: the database referenced by CENTRAL_DATABASE_URL only.
 -- Do NOT run against DEV_TENANT_DATABASE_URL or a customer's tenant database.
 -- Safe to re-run; preserves existing tenant and billing records.
--- Take a verified Supabase backup before applying.
+-- Take a verified, restorable PostgreSQL backup before applying (including self-hosted production).
 
 BEGIN;
 
