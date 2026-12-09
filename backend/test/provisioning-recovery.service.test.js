@@ -70,6 +70,8 @@ test('recovery verifies the existing tenant administrator role before activation
   const adminId = '33333333-3333-4333-8333-333333333333';
   const roleId = '44444444-4444-4444-8444-444444444444';
   let roleLookupCount = 0;
+  let activationCount = 0;
+  let roleName = 'Employee';
   const tenantRow = {
     id: tenantId,
     name: 'Recovery tenant',
@@ -91,7 +93,10 @@ test('recovery verifies the existing tenant administrator role before activation
     $queryRaw: async (strings) => {
       const sql = strings.join(' ');
       if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id, name')) return [tenantRow];
-      if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id')) return [{ id: tenantId }];
+      if (sql.includes('UPDATE public.tenants') && sql.includes('RETURNING id')) {
+        activationCount += 1;
+        return [{ id: tenantId }];
+      }
       if (sql.includes('FROM central_user_index')) return [{ user_id: adminId }];
       throw new Error('Unexpected Central query: ' + sql);
     },
@@ -111,7 +116,9 @@ test('recovery verifies the existing tenant administrator role before activation
             roleLookupCount += 1;
             assert.match(sql, /name = 'Super Admin'/);
             assert.match(sql, /company_id =/);
-            return [{ id: roleId, name: 'Super Admin', company_id: companyId }];
+            return roleName === 'Super Admin'
+              ? [{ id: roleId, name: roleName, company_id: companyId }]
+              : [];
           }
           throw new Error('Unexpected tenant query: ' + sql);
         },
@@ -119,7 +126,7 @@ test('recovery verifies the existing tenant administrator role before activation
     }
   }
 
-  const result = await retryTenantProvisioning({
+  const recoveryArgs = {
     tenantId,
     reason: 'Recover verified tenant bootstrap',
     actor: { id: '55555555-5555-4555-8555-555555555555', email: 'platform@example.test' },
@@ -130,9 +137,18 @@ test('recovery verifies the existing tenant administrator role before activation
     decrypt: (value) => value,
     cloudDatabaseUrl: 'postgresql://cloud.test/hrms',
     logger: { error() {}, warn() {} },
+  };
+
+  await assert.rejects(retryTenantProvisioning(recoveryArgs), {
+    code: 'TENANT_ADMIN_RELATIONSHIP_UNSAFE',
   });
+  assert.equal(activationCount, 0, 'An Employee role must never activate a tenant as its bootstrap administrator');
+
+  roleName = 'Super Admin';
+  const result = await retryTenantProvisioning(recoveryArgs);
 
   assert.equal(result.status, 'ready');
   assert.equal(result.recovered, true);
-  assert.equal(roleLookupCount, 1);
+  assert.equal(roleLookupCount, 2);
+  assert.equal(activationCount, 1);
 });
