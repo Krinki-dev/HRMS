@@ -156,13 +156,25 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
     'UPDATE public.central_user_index SET is_platform_admin = true WHERE email = $1 AND company_id = $2::uuid',
     [email, tenant.id]
   );
+  const platformLoginResponse = await fetch(`http://127.0.0.1:${server.address().port}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: adminPassword, tenantId: tenant.id }),
+  });
+  assert.equal(platformLoginResponse.status, 200);
+  const platformLoginBody = await platformLoginResponse.json();
+  assert.equal(platformLoginBody.success, true);
+  assert.equal(platformLoginBody.data.user.is_platform_admin, true);
+  const platformAccessToken = platformLoginBody.data.accessToken;
+  assert.ok(platformAccessToken);
+
   await central.query(
     'UPDATE public.tenants SET is_active = false WHERE id = $1::uuid',
     [tenant.id]
   );
   const activationResponse = await fetch(activationUrl, {
     method: 'POST',
-    headers: { authorization: `Bearer ${accessToken}` },
+    headers: { authorization: `Bearer ${platformAccessToken}` },
   });
   assert.equal(activationResponse.status, 200, 'Central-indexed Platform Admin must activate a setup-complete tenant through the guarded HTTP route');
   const activationBody = await activationResponse.json();
