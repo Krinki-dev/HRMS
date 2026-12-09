@@ -75,7 +75,7 @@ async function retryTenantProvisioning({
               AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW()))
         )
         AND provisioning_attempts < 5
-      RETURNING id, name, plan, admin_email, db_mode, db_url, schema_name, storage_tier,
+      RETURNING id, name, plan, admin_email, operational_company_id, db_mode, db_url, schema_name, storage_tier,
                 storage_status, local_db_type, local_db_host, local_db_port,
                 local_db_name, local_db_user, local_db_pass
     `;
@@ -112,7 +112,12 @@ async function retryTenantProvisioning({
       throw error;
     }
 
-    const companyRows = await tenantClient.$queryRaw`SELECT id FROM companies LIMIT 2`;
+    const companyRows = await tenantClient.$queryRaw`
+      SELECT id FROM companies
+      WHERE id = ${tenantRows.operational_company_id}::uuid
+        AND is_active = true
+      LIMIT 2
+    `;
     const adminRows = await tenantClient.$queryRaw`
       SELECT id, company_id, role_id
       FROM users
@@ -120,7 +125,7 @@ async function retryTenantProvisioning({
         AND is_active = true
       LIMIT 2
     `;
-    const roleRows = adminRows.length === 1 && adminRows[0].role_id
+    const roleRows = companyRows.length === 1 && adminRows.length === 1 && adminRows[0].role_id
       ? await tenantClient.$queryRaw`
           SELECT id, name, company_id
           FROM roles
