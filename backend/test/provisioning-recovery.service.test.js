@@ -109,7 +109,9 @@ test('recovery verifies the existing tenant administrator role before activation
           if (sql.includes('FROM users')) return [{ id: adminId, company_id: companyId, role_id: roleId }];
           if (sql.includes('FROM roles')) {
             roleLookupCount += 1;
-            return [{ id: roleId }];
+            assert.match(sql, /name = 'Super Admin'/);
+            assert.match(sql, /company_id =/);
+            return [{ id: roleId, name: 'Super Admin', company_id: companyId }];
           }
           throw new Error('Unexpected tenant query: ' + sql);
         },
