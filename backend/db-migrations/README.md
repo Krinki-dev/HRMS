@@ -20,18 +20,21 @@ It additively ensures:
 
 It does **not** create or alter employee, attendance, leave or payroll tables. It does not move tenant data or provision databases.
 
-### Before running
+### Before running (Supabase trial or self-hosted PostgreSQL production)
 
-1. Confirm the selected Supabase project is the **central/platform** project (the one whose database contains `public.tenants`).
-2. Take a Supabase backup / point-in-time recovery checkpoint and confirm it is available.
-3. Open Supabase SQL Editor in that project and run the complete file once.
+1. Confirm the target is the **Central / Platform PostgreSQL database** (the database whose schema contains `public.tenants` and `public.invoices`). Do not point this file at a tenant operational database.
+2. Confirm the PostgreSQL major version and required extensions are supported, and verify that a recent backup can actually be restored. For self-hosted production, take a `pg_dump` backup and test restore into a separate database; do not rely only on a backup job's success status.
+3. Run the complete file once using a controlled migration connection with DDL privileges. Supabase SQL Editor is suitable for a trial project; self-hosted production should use the secured `CENTRAL_DATABASE_URL` and `psql` from the deployment/migration host.
 4. Check that the final verification query returns all six table flags and all six column flags as `true`.
 5. Regenerate the central Prisma client from `backend/`: `npx prisma generate --schema=prisma/central.prisma`.
 
-For PowerShell / psql from the repository root, with the central URL already configured securely in the environment:
+For PowerShell / psql from the repository root:
 `psql "$env:CENTRAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/db-migrations/20261125_central_platform_schema_upgrade.sql`
 
-Do not paste database URLs or passwords into chat, source control, or screenshots.
+For Linux / self-hosted production:
+`psql "$CENTRAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/db-migrations/20261125_central_platform_schema_upgrade.sql`
+
+Keep database URLs and passwords in the server's secret manager or protected environment variables. Never paste credentials into chat, source control, logs, or screenshots.
 
 ## Important: diagnostic file is not a migration
 
@@ -52,7 +55,7 @@ Before creating tenant PostgreSQL migration SQL, establish the current tenant da
 ## Security notes
 
 - The application must set `app.current_tenant` inside the same transaction as tenant-scoped central queries; platform-admin operations must use the platform-admin RLS context.
-- PostgreSQL table owners and Supabase service-role connections can bypass RLS. Keep database credentials server-side and use least-privilege roles where practical.
+- PostgreSQL table owners, superusers, BYPASSRLS roles, and privileged managed-service roles can bypass ordinary RLS. Keep database credentials server-side and use least-privilege roles where practical.
 - Company document bytes belong in private object storage, not in PostgreSQL. Uploads should remain disabled until private storage and malware scanning are configured.
 
 
@@ -119,4 +122,16 @@ New migration artifact: `20261128_central_rls_policy_completion.sql`.
 - Review legacy Settings DB-config routes before applying the policy. Those old endpoints currently create a direct Prisma client and do not set tenant RLS context; they must be migrated to the approved tenant context or disabled first.
 - Verify `payment_webhook_events` and `billing_events` retention/operations and ensure only the platform service uses the platform-admin context.
 - CI applies the 2026-11-25 KYC tenant-policy migration followed by this completion migration to a disposable PostgreSQL database and exercises tenant A/B isolation, tenant CRUD, legacy NULL-tenant visibility and platform-admin access.
-- These migrations have **not** been executed against Supabase or any customer database. Do not run them until a verified backup, catalog preflight, application-role review and explicit owner approval are complete.
+- These migrations have **not** been executed against any live Supabase, self-hosted production, or customer database. Do not run them until a verified backup, catalog preflight, application-role review and explicit owner approval are complete.
+
+
+## Self-hosted PostgreSQL production baseline
+
+The intended production database engine is standard PostgreSQL on the customer's or operator's self-hosted server. Supabase is an optional trial/integration environment, not a production runtime dependency.
+
+- Keep the Central database and tenant operational databases logically separate. Use separate database roles and credentials; never reuse a superuser credential in the application.
+- Use TLS for remote connections, a least-privilege runtime role, a separate migration role, firewall allowlists, and a private network/VPN where practical.
+- Configure connection pooling deliberately (for example, PgBouncer) and size pool limits across all Node.js processes. Do not assume Supabase pooler behavior or environment variables exist on self-hosted PostgreSQL.
+- Configure automated encrypted backups, off-server retention, restore drills, disk/connection monitoring, PostgreSQL log rotation, patching, and a documented recovery objective before production launch.
+- Keep all tenant routing fail-closed. Do not classify legacy rows or mark a tenant `ready` until its actual database/schema and data ownership have been verified.
+- Standard PostgreSQL compatibility is the application target. Supabase Auth, Storage, Edge Functions, or other Supabase-only services must not be required by the production HRMS runtime unless separately approved and replaced/planned for self-hosting.
