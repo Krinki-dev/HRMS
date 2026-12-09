@@ -77,6 +77,7 @@ test('recovery verifies the existing tenant administrator role before activation
     name: 'Recovery tenant',
     plan: 'free',
     admin_email: 'admin@example.test',
+    operational_company_id: companyId,
     db_mode: 'cloud',
     db_url: null,
     schema_name: 'public',
@@ -110,7 +111,10 @@ test('recovery verifies the existing tenant administrator role before activation
         $queryRaw: async (strings) => {
           const sql = strings.join(' ');
           if (sql.includes('to_regclass')) return [{ companies: 'companies', users: 'users', roles: 'roles' }];
-          if (sql.includes('SELECT id FROM companies')) return [{ id: companyId }];
+          if (sql.includes('FROM companies')) {
+            assert.match(sql, /WHERE id =/);
+            return tenantRow.operational_company_id === companyId ? [{ id: companyId }] : [];
+          }
           if (sql.includes('FROM users')) return [{ id: adminId, company_id: companyId, role_id: roleId }];
           if (sql.includes('FROM roles')) {
             roleLookupCount += 1;
@@ -139,6 +143,13 @@ test('recovery verifies the existing tenant administrator role before activation
     logger: { error() {}, warn() {} },
   };
 
+  tenantRow.operational_company_id = '66666666-6666-4666-8666-666666666666';
+  await assert.rejects(retryTenantProvisioning(recoveryArgs), {
+    code: 'TENANT_COMPANY_STATE_UNSAFE',
+  });
+  assert.equal(activationCount, 0, 'A tenant must not recover against a company other than its immutable operational company ID');
+
+  tenantRow.operational_company_id = companyId;
   await assert.rejects(retryTenantProvisioning(recoveryArgs), {
     code: 'TENANT_ADMIN_RELATIONSHIP_UNSAFE',
   });
