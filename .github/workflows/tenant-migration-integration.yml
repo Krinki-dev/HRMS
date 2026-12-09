@@ -47,3 +47,5 @@ jobs:
         run: node --test test/tenant-migration-inventory.integration.test.js
       - name: Run Platform Admin audit RLS integration test
         run: node --test test/platform-admin-audit.integration.test.js
+      - name: Run Platform Admin provisioning queue PostgreSQL integration test
+        run: node --test test/platform-admin-provisioning-query.integration.test.js
