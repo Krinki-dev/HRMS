@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - architecture/postgres-tenant-isolation
+      - feature/platform-provisioning-recovery
   pull_request:
     branches:
       - main
