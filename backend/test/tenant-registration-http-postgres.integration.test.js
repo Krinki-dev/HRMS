@@ -21,7 +21,7 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   const cookieParser = require('cookie-parser');
   const authRoutes = require('../modules/auth/auth.routes');
   const auth = require('../shared/middleware/auth');
-  const requirePlatformAdmin = require('../shared/middleware/platformAdmin');
+  const adminRoutes = require('../modules/platform/admin.routes');
   const { PrismaClient } = require('@prisma/client');
   const emailService = require('../shared/utils/emailService');
   const platformRoutes = require('../modules/platform/platform.routes');
@@ -48,7 +48,7 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   app.use(cookieParser());
   app.use('/platform', platformRoutes);
   app.use('/auth', authRoutes);
-  app.get('/platform-admin-check', auth, requirePlatformAdmin, (_req, res) => res.json({ success: true }));
+  app.use('/platform/admin', adminRoutes);
   const server = app.listen(0);
   const baseUrl = `http://127.0.0.1:${server.address().port}/platform/register`;
 
@@ -144,23 +144,50 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   const accessToken = loginBody.data.accessToken;
   assert.ok(accessToken);
 
-  const tenantAdminDenied = await fetch(`http://127.0.0.1:${server.address().port}/platform-admin-check`, {
+  const activationUrl = `http://127.0.0.1:${server.address().port}/platform/admin/tenants/${tenant.id}/activate`;
+  const tenantAdminDenied = await fetch(activationUrl, {
+    method: 'POST',
     headers: { authorization: `Bearer ${accessToken}` },
   });
-  assert.equal(tenantAdminDenied.status, 403, 'tenant Super Admin must not enter Platform Admin routes');
+  assert.equal(tenantAdminDenied.status, 403, 'tenant Super Admin must not invoke Platform Admin activation');
 
   // Platform privilege is sourced from the Central identity index, not JWT role.
   await central.query(
     'UPDATE public.central_user_index SET is_platform_admin = true WHERE email = $1 AND company_id = $2::uuid',
     [email, tenant.id]
   );
-  const platformAdminAllowed = await fetch(`http://127.0.0.1:${server.address().port}/platform-admin-check`, {
+  await central.query(
+    'UPDATE public.tenants SET is_active = false WHERE id = $1::uuid',
+    [tenant.id]
+  );
+  const activationResponse = await fetch(activationUrl, {
+    method: 'POST',
     headers: { authorization: `Bearer ${accessToken}` },
   });
-  assert.equal(platformAdminAllowed.status, 200, 'Central-indexed Platform Admin must pass the protected HTTP route');
-  assert.deepEqual(await platformAdminAllowed.json(), { success: true });
+  assert.equal(activationResponse.status, 200, 'Central-indexed Platform Admin must activate a setup-complete tenant through the guarded HTTP route');
+  const activationBody = await activationResponse.json();
+  assert.equal(activationBody.success, true);
+  assert.equal(activationBody.data.is_active, true);
+
+  const reactivatedRows = await central.query(
+    'SELECT is_active FROM public.tenants WHERE id = $1::uuid',
+    [tenant.id]
+  );
+  assert.equal(reactivatedRows.rows[0].is_active, true);
+
+  // Remove the temporary test privilege and verify the tenant admin can log in again.
   await central.query(
     'UPDATE public.central_user_index SET is_platform_admin = false WHERE email = $1 AND company_id = $2::uuid',
     [email, tenant.id]
   );
+  const tenantLoginAfterActivation = await fetch(`http://127.0.0.1:${server.address().port}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: adminPassword, tenantId: tenant.id }),
+  });
+  assert.equal(tenantLoginAfterActivation.status, 200);
+  const tenantLoginBody = await tenantLoginAfterActivation.json();
+  assert.equal(tenantLoginBody.success, true);
+  assert.equal(tenantLoginBody.data.user.is_platform_admin, false);
+  assert.equal(tenantLoginBody.data.user.tenantId, tenant.id);
 });
