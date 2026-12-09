@@ -187,6 +187,26 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   );
   assert.equal(reactivatedRows.rows[0].is_active, true);
 
+  // A real Platform Admin must still be blocked from activating an incomplete tenant.
+  await central.query(
+    'UPDATE public.tenants SET is_active = false, is_setup_complete = false WHERE id = $1::uuid',
+    [tenant.id]
+  );
+  const incompleteActivation = await fetch(activationUrl, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${platformAccessToken}` },
+  });
+  assert.equal(incompleteActivation.status, 409, 'incomplete tenant setup must block activation');
+  const stillInactive = await central.query(
+    'SELECT is_active FROM public.tenants WHERE id = $1::uuid',
+    [tenant.id]
+  );
+  assert.equal(stillInactive.rows[0].is_active, false);
+
+  await central.query(
+    'UPDATE public.tenants SET is_setup_complete = true, is_active = true WHERE id = $1::uuid',
+    [tenant.id]
+  );
   // Remove the temporary test privilege and verify the tenant admin can log in again.
   await central.query(
     'UPDATE public.central_user_index SET is_platform_admin = false WHERE email = $1 AND company_id = $2::uuid',
