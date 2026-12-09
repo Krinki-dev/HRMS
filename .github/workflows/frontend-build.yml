@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - architecture/postgres-tenant-isolation
+      - feature/platform-provisioning-recovery
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-build.yml'
