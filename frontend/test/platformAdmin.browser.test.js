@@ -44,6 +44,71 @@ test('Platform Admin browser routes render for Central admins and reject tenant 
   await waitForServer(server);
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 
+  // Exercise the actual two-step login UI with deterministic API fixtures.
+  const loginContext = await browser.newContext();
+  const loginPage = await loginContext.newPage();
+  const tenantId = '00000000-0000-4000-8000-000000000003';
+  const companyId = '00000000-0000-4000-8000-000000000004';
+  await loginPage.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() : {};
+    if (url.pathname.endsWith('/auth/lookup')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { found: true, choices: [{ tenantId, companyName: 'CI Workspace', subdomain: 'dev' }] } }),
+      });
+    }
+    if (url.pathname.endsWith('/auth/lookup-companies')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { choices: [{ companyId, name: 'CI Operating Company' }] } }),
+      });
+    }
+    if (url.pathname.endsWith('/auth/login')) {
+      assert.equal(body.email, 'platform-admin@example.test');
+      assert.equal(body.password, 'Browser-Test-Password-123!');
+      assert.equal(body.tenantId, tenantId);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            accessToken: 'ci-browser-access-token',
+            user: {
+              id: '00000000-0000-4000-8000-000000000001',
+              name: 'CI Platform Admin',
+              email: 'platform-admin@example.test',
+              role: 'Super Admin',
+              is_platform_admin: true,
+              isSetupComplete: true,
+              isFirstLogin: false,
+              tenantId,
+              subdomain: 'dev',
+            },
+          },
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: {} }),
+    });
+  });
+
+  await loginPage.goto(`${BASE_URL}/login`);
+  await loginPage.getByPlaceholder('you@yourcompany.com').fill('platform-admin@example.test');
+  await loginPage.getByRole('button', { name: 'Continue →' }).click();
+  await loginPage.locator('input[type="password"]').waitFor({ state: 'visible' });
+  await loginPage.locator('input[type="password"]').fill('Browser-Test-Password-123!');
+  await loginPage.getByRole('button', { name: 'Sign in →' }).click();
+  await loginPage.waitForURL('**/admin/dashboard');
+  await loginPage.locator('.admin-sidebar').waitFor({ state: 'visible' });
+  await loginContext.close();
+
   const adminContext = await browser.newContext();
   await adminContext.addInitScript(() => {
     localStorage.setItem('hrms-auth', JSON.stringify({
