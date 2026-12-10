@@ -131,7 +131,7 @@ module.exports = {
   },
   withdrawCandidateVerificationConsent: async (req, res) => {
     try {
-      if (!req.tenant?.id || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      if (!req.tenant?.id || !hasIdentityVerificationModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
       res.set('Cache-Control', 'no-store');
       res.set('Referrer-Policy', 'no-referrer');
       const result = await candidateVerification.withdrawCandidateVerificationConsent({
@@ -148,7 +148,7 @@ module.exports = {
   },
   recordCandidateVerificationChoice: async (req, res) => {
     try {
-      if (!req.tenant?.id || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      if (!req.tenant?.id || !hasIdentityVerificationModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
       res.set('Cache-Control', 'no-store');
       res.set('Referrer-Policy', 'no-referrer');
       const result = await candidateVerification.recordCandidateVerificationChoice({
