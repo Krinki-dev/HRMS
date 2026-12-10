@@ -416,50 +416,11 @@ function TaskPanel({ taskId, urlMode, returnTo, onDone, onReset, onViewLogs }) {
         <p className="mt-2 text-sm text-gray-700">{liveMessage}</p>
       </div>
 
-      {s==='captcha_required' && (
-        <div className="border-2 border-yellow-300 rounded-xl p-4 bg-yellow-50 space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-yellow-800">🖼 Enter Captcha</p>
-            <button onClick={()=>A.refreshCaptcha(live.id).then(()=>setLive(l=>({...l,captchaImage:null})))}
-              className="text-xs border border-yellow-400 px-2 py-1 rounded-lg text-yellow-700 hover:bg-yellow-100">↻ Refresh</button>
-          </div>
-          {live.captchaImage
-            ?<img src={live.captchaImage} alt="Captcha" className="w-full max-h-20 object-contain rounded border border-yellow-200 bg-white p-2" style={{imageRendering:'pixelated'}}/>
-            :<div className="h-20 bg-white rounded border border-yellow-200 flex items-center justify-center"><span className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin"/></div>
-          }
-          <div className="flex gap-2">
-            <input autoFocus type="text" value={captcha} onChange={e=>setCaptcha(e.target.value)}
-              onKeyDown={e=>e.key==='Enter'&&submitCaptcha()}
-              placeholder="Case-sensitive — type exactly as shown"
-              className="flex-1 border-2 border-yellow-300 focus:border-yellow-500 rounded-xl px-4 py-3 text-sm outline-none bg-white"/>
-            <button onClick={submitCaptcha} disabled={acting||!captcha.trim()}
-              className="px-4 bg-yellow-500 hover:bg-yellow-600 text-white text-sm font-bold rounded-xl disabled:opacity-50 flex items-center gap-1.5">
-              {acting&&<span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"/>}Submit
-            </button>
-          </div>
-        </div>
-      )}
-
-      {s==='otp_required' && (
-        <div className="border-2 border-purple-300 rounded-xl p-4 bg-purple-50 space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-purple-800">📱 Enter OTP</p>
-            <OtpTimer/>
-          </div>
-          <p className="text-xs text-purple-700 bg-white rounded-lg px-3 py-2 border border-purple-200">
-            Ask the employee for the 6-digit code sent to their Aadhaar-registered mobile.
-          </p>
-          <div className="flex gap-2">
-            <input autoFocus type="text" inputMode="numeric" maxLength={6}
-              value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,'').slice(0,6))}
-              onKeyDown={e=>e.key==='Enter'&&submitOtp()}
-              placeholder="• • • • • •"
-              className="flex-1 border-2 border-purple-300 focus:border-purple-500 rounded-xl px-4 py-3 text-2xl font-mono tracking-[0.5em] text-center outline-none bg-white"/>
-            <button onClick={submitOtp} disabled={acting||otp.length!==6}
-              className="px-4 bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold rounded-xl disabled:opacity-50 flex items-center gap-1.5">
-              {acting&&<span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"/>}Verify →
-            </button>
-          </div>
+      {['captcha_required','otp_required'].includes(s) && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-2">
+          <p className="text-sm font-semibold text-amber-900">Candidate-controlled verification required</p>
+          <p className="text-xs text-amber-800">This older HR-operated portal session is retired. Do not ask the candidate to send OTP or CAPTCHA to HR. Cancel this task and use the candidate-led verification route instead.</p>
+          <button onClick={doCancel} className="text-xs font-semibold text-amber-900 underline">Cancel legacy session</button>
         </div>
       )}
 
@@ -808,69 +769,25 @@ export default function AutomationPage() {
                 </div>
               )}
 
-              {step === 'aadhaar' && (
-                <form onSubmit={handleAadhaarSubmit} className="space-y-4">
-                  <p className="text-sm font-bold text-gray-800">Enter Aadhaar Number</p>
-                  <div className="relative">
-                    <input type="text"
-                      value={aadhaar}
-                      onChange={handleAadhaarChange}
-                      disabled={isLocked}
-                      placeholder="1234 5678 9012" maxLength={14}
-                      className={`w-full border-2 border-gray-300 focus:border-blue-500 rounded-xl px-4 py-3 text-xl font-mono tracking-widest text-center outline-none ${isLocked ? 'bg-gray-100 text-gray-500' : ''}`}/>
-                    {isLocked && (
-                      <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none">
-                        <span className="text-gray-400 text-sm">🔒</span>
-                      </div>
-                    )}
-                  </div>
-                  {aadhaarLastDigit && (
-                    <p className="text-xs text-center text-gray-400">
-                      Last digit: <span className="font-mono font-bold text-gray-600">{aadhaarLastDigit}</span>
-                      <span className="text-gray-300 ml-1">(used for hash iterations)</span>
-                    </p>
-                  )}
-                  <p className="text-xs text-gray-500 flex items-center gap-1.5"><span>🔒</span>Hash only stored — number never saved</p>
-                  {dupInfo?.isDuplicate && (
-                    <div className="bg-amber-50 border-2 border-amber-400 rounded-xl p-4 space-y-2">
-                      <p className="text-sm font-semibold text-amber-800">⚠ KYC already exists</p>
-                      <p className="text-xs text-amber-700">Done on {new Date(dupInfo.createdAt).toLocaleDateString('en-IN')} via {dupInfo.method?.replace(/_/g,' ')}.</p>
-                      <div className="flex gap-2">
-                        <button type="button" onClick={()=>setStep('method')} className="text-xs px-3 py-1.5 bg-amber-500 text-white rounded-lg">Redo</button>
-                        <button type="button" onClick={()=>setDupInfo(null)} className="text-xs px-3 py-1.5 border border-amber-400 text-amber-700 rounded-lg">Cancel</button>
-                      </div>
-                    </div>
-                  )}
-                  <label className="flex items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
-                    <input type="checkbox" checked={consentAccepted} onChange={e=>setConsentAccepted(e.target.checked)} className="mt-0.5" />
-                    <span>I am the Aadhaar holder and voluntarily consent to offline e-KYC for employee onboarding. I understand the purpose and that I may use an alternative identity document instead.</span>
-                  </label>
-                  <button type="submit" disabled={dupChecking||clean.length!==12||!consentAccepted}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2">
-                    {dupChecking&&<span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>}
-                    {dupChecking?'Checking…':'Continue →'}
-                  </button>
-                </form>
-              )}
-
-              {step === 'method' && (
+              {(step === 'aadhaar' || step === 'method') && (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <button onClick={()=>setStep('aadhaar')} className="text-xs text-gray-400 hover:text-gray-600">← Back</button>
-                    <span className="text-xs font-mono text-gray-500">{aadhaar.slice(0,5)}•••• ••••</span>
+                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
+                    <p className="text-sm font-bold text-blue-900">Aadhaar verification is candidate-led</p>
+                    <p className="text-xs text-blue-800">Do not enter a candidate's Aadhaar number here and do not ask them to share OTP, CAPTCHA or share phrase with HR. The candidate must use their own device and interact directly with UIDAI.</p>
+                    <a href="https://myaadhaar.uidai.gov.in/offline-ekyc" target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800">
+                      Open official UIDAI Offline e-KYC portal ↗
+                    </a>
                   </div>
-                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-                    The Aadhaar holder must personally enter each UIDAI CAPTCHA and OTP. HRMS will not solve or bypass these checks. Aadhaar is voluntary; an alternative identity document may be used.
+                  <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
+                    <p className="text-sm font-semibold text-gray-800">Candidate options</p>
+                    <ol className="list-decimal pl-5 text-xs text-gray-600 space-y-1">
+                      <li>Send the candidate a secure HRMS verification link so they can choose UIDAI-assisted download or upload an existing file.</li>
+                      <li>The candidate personally completes CAPTCHA/OTP on UIDAI and keeps the share phrase private until the approved upload flow requests it.</li>
+                      <li>If Aadhaar is declined or unavailable, continue with the employer-approved alternative identity review.</li>
+                    </ol>
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">Aadhaar ZIP verification is enabled only for an employer with the required OVSE status and a trusted UIDAI signature-verification configuration. This does not block the rest of recruitment or onboarding.</p>
                   </div>
-                  <button onClick={()=>startOtp.mutate({aadhaarNumber:clean,mode:urlMode,consentAccepted:true,consentVersion:'aadhaar-offline-ekyc-v1'})} disabled={startOtp.isPending}
-                    className="w-full flex items-start gap-3 p-4 rounded-2xl border-2 border-blue-200 bg-blue-50 hover:border-blue-500 text-left disabled:opacity-60">
-                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white text-lg flex items-center justify-center flex-shrink-0">🔐</div>
-                    <div>
-                      <p className="text-sm font-bold text-blue-900">Start UIDAI verification</p>
-                      <p className="text-xs text-blue-700">The holder enters CAPTCHA and OTP in the live portal session.</p>
-                      {startOtp.isPending&&<p className="text-xs text-blue-500 mt-1">Starting…</p>}
-                    </div>
-                  </button>
                 </div>
               )}
 
