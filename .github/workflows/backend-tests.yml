@@ -72,10 +72,10 @@ jobs:
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_central_kyc_tenant_isolation.sql
       - name: Apply Central tenant-migration-jobs DDL (upgrade-path fixture)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_tenant_migration_jobs.sql
-      - name: Apply Central RLS policies
-        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261128_central_rls_policy_completion.sql
       - name: Apply candidate verification session and consent ledger migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261210_candidate_verification_sessions.sql && npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261210_candidate_verification_sessions.sql
+      - name: Apply Central RLS policies
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261128_central_rls_policy_completion.sql
       - name: Seed Central auth and RLS fixtures
         run: npx prisma db execute --schema=prisma/central.prisma --file=test/ci/central-rls-seed.sql
       - name: Seed fresh Central bootstrap fixtures
