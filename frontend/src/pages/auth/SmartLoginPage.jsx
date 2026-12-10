@@ -166,7 +166,7 @@ const PRODUCT_HIGHLIGHTS = [
   { icon: '🤖', text: 'Auto-files PF & ESI every month' },
   { icon: '⚡', text: 'Aadhaar KYC fills forms instantly' },
   { icon: '∞',  text: 'Unlimited employees, flat pricing' },
-  { icon: '🔒', text: 'Cloud, on-premise, or hybrid' },
+  { icon: '🔒', text: 'Managed cloud or customer-hosted PostgreSQL' },
 ];
 
 export default function SmartLoginPage() {
@@ -182,6 +182,11 @@ export default function SmartLoginPage() {
   const [password,    setPassword]    = useState('');
   const [showPass,    setShowPass]    = useState(false);
   const [company,     setCompany]     = useState(null);
+  const [tenantChoices, setTenantChoices] = useState([]);
+  const [selectedTenantId, setSelectedTenantId] = useState('');
+  const [companyChoices, setCompanyChoices] = useState([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const [companyLookupLoading, setCompanyLookupLoading] = useState(false);
   const [error,       setError]       = useState('');
   const [tenantError, setTenantError] = useState('');
 
@@ -303,41 +308,32 @@ export default function SmartLoginPage() {
     },
     onSuccess: (lookupData) => {
       if (!lookupData?.found) {
+        setTenantChoices([]);
+        setSelectedTenantId('');
         setError('Account not found for this email on this portal. Check the email or contact your administrator.');
         return;
       }
 
-      const sub = lookupData.subdomain;
-      if (sub && sub !== 'dev') {
-        api.get(`/platform/brand?subdomain=${sub}`)
-          .then(res => {
-            const brand = res.data?.data || {};
-            setCompany({
-              companyName:     lookupData.companyName || brand.companyName || 'Your Company',
-              subdomain:       sub,
-              logoUrl:         lookupData.logoUrl || brand.logoUrl || null,
-              primaryColor:    brand.primaryColor || '#2563EB',
-              backgroundColor: brand.backgroundColor || '#040C1A',
-              backgroundUrl:   brand.backgroundUrl || null,
-            });
-          })
-          .catch(() => {
-            setCompany({
-              companyName: lookupData.companyName,
-              subdomain:   sub,
-              logoUrl:     lookupData.logoUrl,
-            });
-          });
-      } else {
-        setCompany({
-          companyName: lookupData.companyName,
-          subdomain:   lookupData.subdomain,
-          logoUrl:     lookupData.logoUrl,
-        });
+      const choices = Array.isArray(lookupData.choices) && lookupData.choices.length
+        ? lookupData.choices
+        : (lookupData.subdomain ? [lookupData] : []);
+
+      if (choices.length > 1) {
+        setTenantChoices(choices);
+        setSelectedTenantId('');
+        setError('This email belongs to more than one company workspace. Select the correct workspace to continue.');
+        return;
       }
 
-      setStep(2);
-      setError('');
+      const choice = choices[0];
+      if (!choice) {
+        setError('No active company workspace is available for this account.');
+        return;
+      }
+
+      setTenantChoices([]);
+      setSelectedTenantId('');
+      continueWithCompanySelection(choice);
     },
     onError: (err) => {
       const msg = err.response?.data?.message;
@@ -353,7 +349,7 @@ export default function SmartLoginPage() {
 
       const res = await api.post(
         '/auth/login',
-        { email: normalizedEmail, password },
+        { email: normalizedEmail, password, tenantId: company?.tenantId || null, companyId: selectedCompanyId || company?.companyId || null },
         { headers }
       );
 
@@ -389,6 +385,8 @@ export default function SmartLoginPage() {
       const msg = err.response?.data?.message;
       if (msg === 'INVALID_CREDENTIALS') {
         setError('Email or password is incorrect. Please try again.');
+      } else if (msg === 'COMPANY_SELECTION_REQUIRED') {
+        setError('Select the legal company for this account before signing in.');
       } else if (msg === 'ACCOUNT_INACTIVE') {
         setError('Your account is disabled. Please contact your HR administrator.');
       } else {
@@ -396,6 +394,69 @@ export default function SmartLoginPage() {
       }
     },
   });
+
+  async function continueWithCompanySelection(choice) {
+    setCompanyLookupLoading(true);
+    setError('');
+    try {
+      const headers = choice.subdomain ? { 'X-Tenant-Subdomain': choice.subdomain } : {};
+      const response = await api.post('/auth/lookup-companies', {
+        email: normalizeEmail(email),
+        tenantId: choice.tenantId || null,
+      }, { headers });
+      const result = response.data?.data ?? response.data;
+      const companies = Array.isArray(result?.choices) ? result.choices : [];
+      if (!companies.length) {
+        setError('No active company account was found in this workspace.');
+        return;
+      }
+
+      let brand = {};
+      if (choice.subdomain && choice.subdomain !== 'dev') {
+        try {
+          const brandResponse = await api.get(`/platform/brand?subdomain=${choice.subdomain}`);
+          brand = brandResponse.data?.data || {};
+        } catch { /* Brand metadata is optional for authentication. */ }
+      }
+
+      setCompany({
+        companyName: choice.companyName || brand.companyName || 'Your Workspace',
+        subdomain: choice.subdomain,
+        tenantId: choice.tenantId || null,
+        logoUrl: choice.logoUrl || brand.logoUrl || null,
+        primaryColor: brand.primaryColor || '#2563EB',
+        backgroundColor: brand.backgroundColor || '#040C1A',
+        backgroundUrl: brand.backgroundUrl || null,
+        companyId: companies.length === 1 ? companies[0].companyId : null,
+      });
+      if (companies.length > 1) {
+        setCompanyChoices(companies);
+        setSelectedCompanyId('');
+        setStep(2);
+        setError('This email is registered in more than one company in this workspace. Select the correct company.');
+      } else {
+        setCompanyChoices([]);
+        setSelectedCompanyId(companies[0].companyId);
+        setStep(2);
+        setError('');
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not load company choices. Please try again.');
+    } finally {
+      setCompanyLookupLoading(false);
+    }
+  }
+
+  function continueWithSelectedTenant() {
+    const choice = tenantChoices.find((item) => item.tenantId === selectedTenantId);
+    if (!choice) {
+      setError('Select a company workspace to continue.');
+      return;
+    }
+    setTenantChoices([]);
+    setSelectedTenantId('');
+    continueWithCompanySelection(choice);
+  }
 
   function fireLookup(emailVal = email) {
     setTenantError('');
@@ -416,6 +477,10 @@ export default function SmartLoginPage() {
       setStep(1);
       return;
     }
+    if (companyChoices.length > 1 && !selectedCompanyId) {
+      setError('Select the legal company for this account.');
+      return;
+    }
     if (!password) {
       setError('Enter your password.');
       return;
@@ -427,11 +492,13 @@ export default function SmartLoginPage() {
     setStep(1);
     setPassword('');
     setCompany(null);
+    setCompanyChoices([]);
+    setSelectedCompanyId('');
     setError('');
     lookupFiredRef.current = false;
   }
 
-  const isLoading = lookupMutation.isPending || loginMutation.isPending;
+  const isLoading = lookupMutation.isPending || loginMutation.isPending || companyLookupLoading;
   const isTenant  = domain.isSubdomain || domain.isCustomDomain;
 
   const isUnregisteredPortal = isTenant && brandLoaded && tenantError === 'not_found';
@@ -685,7 +752,7 @@ export default function SmartLoginPage() {
                   name="email"
                   autoComplete="email"
                   value={email}
-                  onChange={e => { setEmail(e.target.value); setError(''); }}
+                  onChange={e => { setEmail(e.target.value); setError(''); setTenantChoices([]); setSelectedTenantId(''); setCompanyChoices([]); setSelectedCompanyId(''); setCompany(null); }}
                   onKeyDown={e => e.key === 'Enter' && fireLookup()}
                   placeholder="you@yourcompany.com"
                   style={S.input(primaryColor)}
@@ -695,14 +762,32 @@ export default function SmartLoginPage() {
                 />
               </div>
 
+              {tenantChoices.length > 1 && (
+                <div style={{ marginBottom: 18 }}>
+                  <label style={S.label}>Choose your company workspace</label>
+                  <select
+                    value={selectedTenantId}
+                    onChange={e => { setSelectedTenantId(e.target.value); setError(''); }}
+                    style={{ ...S.input(primaryColor), background: '#0D1A30' }}
+                  >
+                    <option value="">Select a workspace…</option>
+                    {tenantChoices.map(choice => (
+                      <option key={choice.tenantId} value={choice.tenantId}>
+                        {choice.companyName || choice.subdomain} · {choice.subdomain}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <button
                 style={{ ...S.btnPrimary(primaryColor), opacity: isLoading ? 0.7 : 1 }}
-                onClick={() => fireLookup()}
-                disabled={isLoading}
+                onClick={() => tenantChoices.length > 1 ? continueWithSelectedTenant() : fireLookup()}
+                disabled={isLoading || (tenantChoices.length > 1 && !selectedTenantId)}
                 onMouseEnter={e => !isLoading && (e.target.style.background = `${primaryColor}DD`)}
                 onMouseLeave={e => (e.target.style.background = primaryColor)}
               >
-                {lookupMutation.isPending ? 'Looking up…' : 'Continue →'}
+                {lookupMutation.isPending ? 'Looking up…' : tenantChoices.length > 1 ? 'Continue to selected workspace →' : 'Continue →'}
               </button>
 
               {domain.isPlatformRoot && (
@@ -767,6 +852,25 @@ export default function SmartLoginPage() {
               </p>
 
               {error && <div style={S.errorBox}>{error}</div>}
+
+              {companyChoices.length > 1 && (
+                <div style={{ marginBottom: 20 }}>
+                  <label style={S.label}>Choose your legal company</label>
+                  <select
+                    value={selectedCompanyId}
+                    onChange={e => { setSelectedCompanyId(e.target.value); setError(''); }}
+                    style={{ ...S.input(primaryColor), background: '#0D1A30' }}
+                    required
+                  >
+                    <option value="">Select a company…</option>
+                    {companyChoices.map(choice => (
+                      <option key={choice.companyId} value={choice.companyId}>
+                        {choice.companyName || 'Company'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div style={{ marginBottom: 24 }}>
                 <label style={S.label}>Password</label>

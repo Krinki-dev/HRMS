@@ -6,6 +6,7 @@
  * FROZEN: uses stable slugs + fixed UUIDs so IDs never drift between restarts.
  */
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const { v4: uuidv4 }    = require('uuid');
 const logger            = require('../../shared/utils/logger');
 
@@ -116,26 +117,40 @@ const DEFAULT_DISCOUNTS = {
 
 // ── Generic DB helpers ────────────────────────────────────────────────────────
 async function _read(key) {
-  try {
-    const rows = await centralPrisma.$queryRaw`
-      SELECT values FROM platform_settings WHERE id = ${key} LIMIT 1
-    `;
-    return rows[0]?.values || null;
-  } catch (e) {
-    logger.warn(`[plans.service] DB read "${key}" failed — using defaults:`, e.message);
-    return null;
-  }
+  const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+    SELECT values FROM platform_settings WHERE id = ${key} LIMIT 1
+  `);
+  // A missing row is a first-run state and may use defaults. A database
+  // failure must propagate; silently returning defaults can mislead admins
+  // into editing or quoting prices against a catalogue that was not loaded.
+  return rows[0]?.values || null;
 }
 
-async function _write(key, payload) {
+/**
+ * Read-modify-write operations must not fall back to defaults when the database
+ * is unavailable. Doing so could replace a live catalog with defaults.
+ */
+async function _readForWrite(key, transaction = null) {
+  const read = (tx) => tx.$queryRaw`
+    SELECT values FROM platform_settings WHERE id = ${key} LIMIT 1
+  `;
+  const rows = transaction
+    ? await read(transaction)
+    : await withPlatformAdminRLS(centralPrisma, read);
+  return rows[0]?.values || null;
+}
+
+async function _write(key, payload, transaction = null) {
   const json = JSON.stringify(payload);
-  await centralPrisma.$executeRaw`
+  const write = (tx) => tx.$executeRaw`
     INSERT INTO platform_settings (id, values, updated_at)
     VALUES (${key}, ${json}::jsonb, NOW())
     ON CONFLICT (id) DO UPDATE
-      SET values     = ${json}::jsonb,
+      SET values = ${json}::jsonb,
           updated_at = NOW()
   `;
+  if (transaction) return write(transaction);
+  return withPlatformAdminRLS(centralPrisma, write);
 }
 
 // ── Plans ─────────────────────────────────────────────────────────────────────
@@ -146,27 +161,64 @@ async function getPlans({ includeInactive = false } = {}) {
   return plans.sort((a, b) => (a.sort_order ?? 99) - (b.sort_order ?? 99));
 }
 
-async function savePlan(planData) {
-  const data  = await _read(KEY.PLANS);
-  let plans   = data?.plans || DEFAULT_PLANS;
+async function savePlan(planData, transaction = null) {
+  const data = await _readForWrite(KEY.PLANS, transaction);
+  const plans = data?.plans || DEFAULT_PLANS;
   const isNew = !planData.id;
+  const existingIndex = isNew ? -1 : plans.findIndex((plan) => plan.id === planData.id);
+  if (!isNew && existingIndex === -1) throw new Error('Plan not found');
 
-  if (isNew) {
-    planData.id = uuidv4();
-    plans.push(planData);
-  } else {
-    const idx = plans.findIndex(p => p.id === planData.id || p.slug === planData.slug);
-    if (idx === -1) throw new Error('Plan not found');
-    plans[idx] = { ...plans[idx], ...planData, id: plans[idx].id };
+  const candidate = isNew
+    ? { ...planData, id: uuidv4() }
+    : { ...plans[existingIndex], ...planData, id: plans[existingIndex].id };
+
+  candidate.name = String(candidate.name || '').trim();
+  candidate.slug = String(candidate.slug || '').trim().toLowerCase();
+  if (!candidate.name || candidate.name.length > 80) throw new Error('Plan name must be 1–80 characters');
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(candidate.slug)) throw new Error('Plan slug must contain only lowercase letters, numbers, and hyphens');
+  if (plans.some((plan) => plan.slug === candidate.slug && plan.id !== candidate.id)) throw new Error('Plan slug already exists');
+
+  const integerField = (value, label, { nullable = false, min = 0, max = Number.MAX_SAFE_INTEGER } = {}) => {
+    if (nullable && (value === null || value === '')) return null;
+    const number = Number(value);
+    if (!Number.isSafeInteger(number) || number < min || number > max) throw new Error(`${label} must be a whole number between ${min} and ${max}`);
+    return number;
+  };
+  candidate.base_price_paise = integerField(candidate.base_price_paise, 'Base price', { nullable: true });
+  candidate.employee_cap = integerField(candidate.employee_cap, 'Employee cap', { nullable: true, min: 1, max: 10000000 });
+  candidate.per_employee_excess_paise = integerField(candidate.per_employee_excess_paise ?? 5000, 'Employee overage price');
+  candidate.trial_days = integerField(candidate.trial_days ?? 0, 'Trial days', { min: 0, max: 365 });
+  candidate.sort_order = integerField(candidate.sort_order ?? 99, 'Sort order', { min: 0, max: 100000 });
+  const allowedModules = new Set(['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training','expenses','assets','fieldforce','ai','notifications','settings','documents']);
+  for (const field of ['included_modules', 'addon_modules']) {
+    if (!Array.isArray(candidate[field]) || candidate[field].some((module) => typeof module !== 'string' || !allowedModules.has(module))) {
+      throw new Error(`${field} contains an unsupported module`);
+    }
+    candidate[field] = [...new Set(candidate[field])];
   }
-  await _write(KEY.PLANS, { plans });
-  return planData;
+  if (candidate.included_modules.some((module) => candidate.addon_modules.includes(module))) {
+    throw new Error('A module cannot be both included and an add-on');
+  }
+  candidate.is_active = candidate.is_active !== false;
+  candidate.is_popular = candidate.is_popular === true;
+  candidate.is_trial_eligible = candidate.is_trial_eligible === true;
+
+  const nextPlans = [...plans];
+  if (isNew) nextPlans.push(candidate);
+  else nextPlans[existingIndex] = candidate;
+  await _write(KEY.PLANS, { plans: nextPlans }, transaction);
+  return candidate;
 }
 
-async function deletePlan(id) {
-  const data  = await _read(KEY.PLANS);
-  const plans = (data?.plans || DEFAULT_PLANS).filter(p => p.id !== id);
-  await _write(KEY.PLANS, { plans });
+async function deletePlan(id, transaction = null) {
+  const data = await _readForWrite(KEY.PLANS, transaction);
+  const plans = [...(data?.plans || DEFAULT_PLANS)];
+  const index = plans.findIndex((plan) => plan.id === id);
+  if (index === -1) throw new Error('Plan not found');
+  if (plans[index].slug === 'free') throw new Error('The free baseline plan cannot be removed; deactivate or edit other plans instead.');
+  // Retain the catalog record for historical subscription references and auditability.
+  plans[index] = { ...plans[index], is_active: false };
+  await _write(KEY.PLANS, { plans }, transaction);
 }
 
 // ── Module Pricing ────────────────────────────────────────────────────────────
@@ -175,8 +227,8 @@ async function getModulePricing() {
   return { ...DEFAULT_MODULE_PRICING, ...(data?.pricing || {}) };
 }
 
-async function saveModulePricing(pricing) {
-  await _write(KEY.PRICING, { pricing });
+async function saveModulePricing(pricing, transaction = null) {
+  await _write(KEY.PRICING, { pricing }, transaction);
   return pricing;
 }
 
@@ -186,8 +238,8 @@ async function getDiscounts() {
   return data?.discounts || DEFAULT_DISCOUNTS;
 }
 
-async function saveDiscounts(discounts) {
-  await _write(KEY.DISCOUNTS, { discounts });
+async function saveDiscounts(discounts, transaction = null) {
+  await _write(KEY.DISCOUNTS, { discounts }, transaction);
   return discounts;
 }
 
@@ -197,20 +249,20 @@ async function getPromoCodes() {
   return data?.codes || [];
 }
 
-async function savePromoCode(code) {
-  const data  = await _read(KEY.PROMOS);
+async function savePromoCode(code, transaction = null) {
+  const data  = await _readForWrite(KEY.PROMOS, transaction);
   let codes   = data?.codes || [];
   const isNew = !codes.find(c => c.code === code.code);
   if (isNew) { code.created_at = new Date().toISOString(); codes.push(code); }
   else codes = codes.map(c => (c.code === code.code ? { ...c, ...code } : c));
-  await _write(KEY.PROMOS, { codes });
+  await _write(KEY.PROMOS, { codes }, transaction);
   return code;
 }
 
-async function deletePromoCode(code) {
-  const data  = await _read(KEY.PROMOS);
+async function deletePromoCode(code, transaction = null) {
+  const data  = await _readForWrite(KEY.PROMOS, transaction);
   const codes = (data?.codes || []).filter(c => c.code !== code);
-  await _write(KEY.PROMOS, { codes });
+  await _write(KEY.PROMOS, { codes }, transaction);
 }
 
 async function validatePromoCode(code) {
@@ -235,97 +287,142 @@ async function validatePromoCode(code) {
  * @param {string}   [opts.promoCode]     optional promo code
  * @returns {object} Full price breakdown + total_paise
  */
+function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0 } = {}) {
+  if (!Array.isArray(plans) || !modulePricing || !discounts) throw new Error('Plan pricing catalog is unavailable');
+  if (typeof planSlug !== 'string' || !planSlug.trim()) throw new Error('A valid plan is required');
+  if (![1, 6, 12, 24].includes(Number(billingMonths))) throw new Error('Billing period must be 1, 6, 12 or 24 months');
+  billingMonths = Number(billingMonths);
+  if (!Number.isSafeInteger(employeeCount) || employeeCount < 0 || employeeCount > 1000000) {
+    throw new Error('Employee count must be a whole number between 0 and 1,000,000');
+  }
+  if (!Array.isArray(selectedAddons) || selectedAddons.length > 20 ||
+      selectedAddons.some((module) => typeof module !== 'string' || !module.trim())) {
+    throw new Error('Selected add-ons must be a list of supported module names');
+  }
+  const requestedAddonCount = selectedAddons.length;
+  selectedAddons = [...new Set(selectedAddons)];
+  if (selectedAddons.length !== requestedAddonCount) {
+    throw new Error('Duplicate add-ons are not allowed');
+  }
+
+  const plan = plans.find((item) => item.slug === planSlug || item.id === planSlug);
+  if (!plan || plan.is_active === false) throw new Error('Selected plan is unavailable');
+  if (plan.base_price_paise === null || plan.base_price_paise === undefined) {
+    return { isCustomQuote: true, plan: plan.name };
+  }
+  if (!Number.isSafeInteger(plan.base_price_paise) || plan.base_price_paise < 0) {
+    throw new Error('Selected plan has an invalid base price');
+  }
+
+  const included = new Set(Array.isArray(plan.included_modules) ? plan.included_modules : []);
+  const allowedAddons = new Set(Array.isArray(plan.addon_modules) ? plan.addon_modules : []);
+  for (const module of selectedAddons) {
+    if (included.has(module)) throw new Error(`Module "${module}" is already included in this plan`);
+    if (!allowedAddons.has(module)) throw new Error(`Module "${module}" is not available as an add-on for this plan`);
+    const price = modulePricing[module];
+    if (!price || !Number.isSafeInteger(price.price_paise) || price.price_paise < 0 ||
+        !['flat', 'per_employee'].includes(price.type)) {
+      throw new Error(`Pricing is not configured correctly for add-on "${module}"`);
+    }
+  }
+
+  const baseUnit = plan.base_price_paise;
+  let excessPaise = 0;
+  if (plan.employee_cap != null && employeeCount > plan.employee_cap) {
+    if (!Number.isSafeInteger(plan.employee_cap) || plan.employee_cap < 1) throw new Error('Selected plan has an invalid employee cap');
+    const overageRate = plan.per_employee_excess_paise ?? 5000;
+    if (!Number.isSafeInteger(overageRate) || overageRate < 0) throw new Error('Selected plan has an invalid employee overage price');
+    excessPaise = (employeeCount - plan.employee_cap) * overageRate;
+  }
+
+  let addonTotalMonthly = 0;
+  const addonDetails = [];
+  for (const module of selectedAddons) {
+    const item = modulePricing[module];
+    const monthlyCost = item.type === 'per_employee'
+      ? item.price_paise * Math.max(employeeCount, 1)
+      : item.price_paise;
+    if (!Number.isSafeInteger(monthlyCost)) throw new Error(`Add-on "${module}" price exceeds the supported amount`);
+    addonDetails.push({ module, label: item.label || module, type: item.type, unit_paise: item.price_paise, monthly_paise: monthlyCost });
+    addonTotalMonthly += monthlyCost;
+  }
+
+  const monthlySubtotal = baseUnit + excessPaise + addonTotalMonthly;
+  if (!Number.isSafeInteger(monthlySubtotal)) throw new Error('Calculated monthly price exceeds the supported amount');
+
+  const tenureRow = discounts.tenure?.find((item) => Number(item.months) === billingMonths);
+  const tenurePct = Number(tenureRow?.pct || 0);
+  const bundleConfig = discounts.bundle || {};
+  const triggerCount = Number(bundleConfig.trigger_count || 3);
+  const bundlePct = selectedAddons.length >= triggerCount ? Number(bundleConfig.pct || 0) : 0;
+  if (![tenurePct, bundlePct].every((pct) => Number.isFinite(pct) && pct >= 0 && pct <= 100) ||
+      !Number.isSafeInteger(triggerCount) || triggerCount < 1) {
+    throw new Error('Discount configuration is invalid');
+  }
+  const totalDiscPct = bundleConfig.is_stackable ? Math.min(100, tenurePct + bundlePct) : Math.max(tenurePct, bundlePct);
+  const gross = monthlySubtotal * billingMonths;
+  if (!Number.isSafeInteger(gross)) throw new Error('Calculated subscription price exceeds the supported amount');
+  const discountAmount = Math.round(gross * totalDiscPct / 100);
+  const afterDiscount = gross - discountAmount;
+
+  let promoInfo = null;
+  let promoDeduction = 0;
+  if (promo) {
+    if (promo.is_active !== true || (promo.expiry && !Number.isFinite(Date.parse(promo.expiry))) ||
+        (promo.expiry && new Date(promo.expiry) <= new Date())) {
+      throw new Error('Promo code is invalid or expired');
+    }
+    if (promo.type === 'flat' && Number.isSafeInteger(promo.value_paise) && promo.value_paise > 0) {
+      promoDeduction = Math.min(afterDiscount, promo.value_paise);
+    } else if (promo.type === 'percent' && Number.isFinite(promo.value_pct) && promo.value_pct > 0 && promo.value_pct <= 100) {
+      promoDeduction = Math.round(afterDiscount * promo.value_pct / 100);
+    } else {
+      throw new Error('Promo code has an invalid discount configuration');
+    }
+    promoInfo = promo;
+  }
+
+  const amountBeforeTax = Math.max(0, afterDiscount - promoDeduction);
+  const gstAmount = Math.round(amountBeforeTax * 0.18);
+  const totalPaise = amountBeforeTax + gstAmount;
+  return {
+    plan: { id: plan.id, slug: plan.slug, name: plan.name },
+    billingMonths,
+    employeeCount,
+    breakdown: {
+      base_monthly_paise: baseUnit,
+      excess_paise: excessPaise,
+      addons: addonDetails,
+      addon_total_monthly: addonTotalMonthly,
+      monthly_subtotal: monthlySubtotal,
+      gross_paise: gross,
+      tenure_discount_pct: tenurePct,
+      bundle_discount_pct: bundlePct,
+      total_discount_pct: totalDiscPct,
+      discount_paise: discountAmount,
+      after_discount_paise: afterDiscount,
+      promo: promoInfo,
+      promo_deduction_paise: promoDeduction,
+      amount_before_tax: amountBeforeTax,
+      gst_rate: 18,
+      gst_paise: gstAmount,
+    },
+    total_paise: totalPaise,
+    total_inr: (totalPaise / 100).toFixed(2),
+  };
+}
+
 async function calculatePrice({ planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0, promoCode } = {}) {
   const [plans, modulePricing, discounts] = await Promise.all([
     getPlans({ includeInactive: true }),
     getModulePricing(),
     getDiscounts(),
   ]);
-
-  const plan = plans.find(p => p.slug === planSlug || p.id === planSlug);
-  if (!plan)               throw new Error(`Plan "${planSlug}" not found`);
-  if (!plan.base_price_paise) return { isCustomQuote: true, plan: plan.name };
-
-  // 1. Base price (monthly unit cost)
-  const baseUnit = plan.base_price_paise;
-
-  // 2. Excess employee charges
-  let excessPaise = 0;
-  if (plan.employee_cap && employeeCount > plan.employee_cap) {
-    excessPaise = (employeeCount - plan.employee_cap) * (plan.per_employee_excess_paise || 5000);
-  }
-
-  // 3. Addon module costs (monthly)
-  let addonTotalMonthly = 0;
-  const addonDetails = [];
-  for (const mod of selectedAddons) {
-    const mp = modulePricing[mod];
-    if (!mp) continue;
-    const monthlyCost = mp.type === 'per_employee'
-      ? mp.price_paise * Math.max(employeeCount, 1)
-      : mp.price_paise;
-    addonDetails.push({ module: mod, label: mp.label, type: mp.type, unit_paise: mp.price_paise, monthly_paise: monthlyCost });
-    addonTotalMonthly += monthlyCost;
-  }
-
-  const monthlySubtotal = baseUnit + excessPaise + addonTotalMonthly;
-
-  // 4. Tenure discount
-  const tenureRow   = discounts.tenure?.find(t => t.months === billingMonths);
-  const tenurePct   = tenureRow?.pct || 0;
-
-  // 5. Bundle discount
-  const bundlePct   = (selectedAddons.length >= (discounts.bundle?.trigger_count || 3))
-    ? (discounts.bundle?.pct || 0) : 0;
-  const isStackable = discounts.bundle?.is_stackable || false;
-  const totalDiscPct = isStackable ? tenurePct + bundlePct : Math.max(tenurePct, bundlePct);
-
-  // 6. Gross (all months before discounts)
-  const gross          = monthlySubtotal * billingMonths;
-  const discountAmount = Math.round(gross * totalDiscPct / 100);
-  const afterDiscount  = gross - discountAmount;
-
-  // 7. Promo code
-  let promoInfo = null, promoDeduction = 0;
-  if (promoCode) {
-    const promo = await validatePromoCode(promoCode);
-    if (promo) {
-      promoInfo = promo;
-      promoDeduction = promo.type === 'flat'
-        ? promo.value_paise
-        : Math.round(afterDiscount * promo.value_pct / 100);
-    }
-  }
-
-  const amountBeforeTax = Math.max(0, afterDiscount - promoDeduction);
-  const gstAmount       = Math.round(amountBeforeTax * 0.18);
-  const totalPaise      = amountBeforeTax + gstAmount;
-
-  return {
-    plan:              { id: plan.id, slug: plan.slug, name: plan.name },
-    billingMonths,
-    employeeCount,
-    breakdown: {
-      base_monthly_paise:    baseUnit,
-      excess_paise:          excessPaise,
-      addons:                addonDetails,
-      addon_total_monthly:   addonTotalMonthly,
-      monthly_subtotal:      monthlySubtotal,
-      gross_paise:           gross,
-      tenure_discount_pct:   tenurePct,
-      bundle_discount_pct:   bundlePct,
-      total_discount_pct:    totalDiscPct,
-      discount_paise:        discountAmount,
-      after_discount_paise:  afterDiscount,
-      promo:                 promoInfo,
-      promo_deduction_paise: promoDeduction,
-      amount_before_tax:     amountBeforeTax,
-      gst_rate:              18,
-      gst_paise:             gstAmount,
-    },
-    total_paise: totalPaise,
-    total_inr:   (totalPaise / 100).toFixed(2),
-  };
+  const promo = promoCode ? await validatePromoCode(promoCode) : null;
+  if (promoCode && !promo) throw new Error('Promo code is invalid or expired');
+  return calculatePriceFromCatalog({
+    plans, modulePricing, discounts, promo, planSlug, selectedAddons, billingMonths, employeeCount,
+  });
 }
 
 /**
@@ -341,7 +438,7 @@ async function calculatePrice({ planSlug, selectedAddons = [], billingMonths = 1
  * @param {'auto'|'manual'} [meta.renewalMode]
  * @param {string} [meta.paymentMethod]
  */
-async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}) {
+async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}, db = centralPrisma) {
   if (!tenantId || !priceResult || priceResult.isCustomQuote) return;
   const { breakdown, plan, billingMonths } = priceResult;
 
@@ -364,11 +461,11 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}) {
     discount_tenure_pct:        tenurePct,
     tenure_months:              billingMonths,
     is_stackable:               false,
-    offer_flat_paise:           breakdown.promo_deduction_paise || 0,
+    offer_flat_paise:           0,
     billing_cycle:              billingMonths === 1 ? 'monthly' : `${billingMonths}_months`,
   });
 
-  await centralPrisma.$executeRaw`
+  await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
     INSERT INTO tenant_pricing_configs (
       tenant_id,
       base_price_paise, per_employee_excess_paise,
@@ -384,7 +481,7 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}) {
       0, ${JSON.stringify(moduleDiscountMeta)}::jsonb,
       ${breakdown.bundle_discount_pct || 0}, 3,
       ${tenurePct}, ${billingMonths},
-      false, ${breakdown.promo_deduction_paise || 0},
+      false, 0,
       ${billingMonths === 1 ? 'monthly' : `${billingMonths}_months`},
       NOW()
     )
@@ -393,11 +490,11 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}) {
           discount_bundle_pct       = ${breakdown.bundle_discount_pct || 0},
           discount_tenure_pct       = ${tenurePct},
           tenure_months             = ${billingMonths},
-          offer_flat_paise          = ${breakdown.promo_deduction_paise || 0},
+          offer_flat_paise          = 0,
           billing_cycle             = ${billingMonths === 1 ? 'monthly' : `${billingMonths}_months`},
             discount_module_pct       = ${JSON.stringify(moduleDiscountMeta)}::jsonb,
             updated_at                = NOW()
-  `;
+  `);
 
   logger.info(`[plans.service] Saved pricing config for tenant ${tenantId} → plan "${plan.slug}", ${billingMonths}mo, total ₹${priceResult.total_inr}`);
 }
@@ -408,6 +505,7 @@ module.exports = {
   getDiscounts, saveDiscounts,
   getPromoCodes, savePromoCode, deletePromoCode, validatePromoCode,
   calculatePrice,
+  calculatePriceFromCatalog,
   saveSelectionToTenantConfig,
   DEFAULT_MODULE_PRICING,
 };

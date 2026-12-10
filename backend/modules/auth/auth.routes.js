@@ -16,9 +16,10 @@ const authService = require('./auth.service');
 const logger   = require('../../shared/utils/logger');
 const eventNotifier = require('../notifications/event-notifier.service');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
-const { resolveTenantDbUrl } = require('../platform/platform.service');
+
 const { issueTicket } = require('../../shared/utils/wsTicket');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
+const { selectPasswordResetWorkspace } = require('../../shared/utils/passwordResetWorkspace');
 
 const router       = express.Router();
 const lookupRouter = express.Router();
@@ -66,13 +67,15 @@ const safeParseJSON = (str, fallback = {}) => {
   try { return JSON.parse(str); } catch { return fallback; }
 };
 
-function signAccessToken(user, permissions) {
+function signAccessToken(user, permissions, centralTenantId = null) {
   if (!process.env.JWT_ACCESS_SECRET) throw new Error('SERVER_CONFIG_ERROR: JWT_ACCESS_SECRET is not set');
   return jwt.sign(
     {
       id:         user.id,
       employeeId: user.employee_id,
-      tenantId:   user.company_id,
+      companyId:  user.company_id,
+      centralTenantId: centralTenantId || null,
+      tenantId:   centralTenantId || null,
       role:       user.role?.name || 'employee',
       permissions,
       email:      user.email,
@@ -82,10 +85,10 @@ function signAccessToken(user, permissions) {
   );
 }
 
-function signRefreshToken(userId) {
+function signRefreshToken(userId, centralTenantId = null, companyId = null) {
   if (!process.env.JWT_REFRESH_SECRET) throw new Error('SERVER_CONFIG_ERROR: JWT_REFRESH_SECRET is not set');
   return jwt.sign(
-    { id: userId },
+    { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null },
     process.env.JWT_REFRESH_SECRET,
     { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
   );
@@ -135,20 +138,18 @@ async function handleAuthLookup(req, res) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    const result = await authService.lookupEmail(normalizedEmail);
+    const result = await authService.lookupEmail(normalizedEmail, req.tenant?.id || null);
     const isDev = process.env.NODE_ENV === 'development';
 
     if (result.found) {
-      if (!result.is_active) {
+      if (result.is_active === false) {
         return sendError(res, ERROR_CODES.LICENCE,
           'This account is suspended. Contact support@syntern.in', 403);
       }
       return sendSuccess(res, {
         found: true,
-        subdomain: result.subdomain,
-        companyName: result.company_name,
-        logoUrl: result.logo_url || null,
-        plan: result.plan,
+        choices: result.choices || [],
+        ...(result.choices?.length === 1 ? result.choices[0] : {}),
       });
     }
 
@@ -176,6 +177,43 @@ async function handleAuthLookup(req, res) {
 
 // Apply lookupLimiter to all lookup variants
 router.post('/lookup',             lookupLimiter, handleAuthLookup);
+
+router.post('/lookup-companies', lookupLimiter, async (req, res) => {
+  let activeDb = req.db || null;
+  let isTemporary = false;
+  try {
+    const { email, tenantId: requestedTenantId = null } = req.body || {};
+    if (!email?.trim()) return sendSuccess(res, { found: false, choices: [] });
+    const normalizedEmail = email.toLowerCase().trim();
+    const requestTenantId = req.tenant?.id || null;
+    if (requestedTenantId && requestTenantId && requestedTenantId !== requestTenantId) {
+      return sendSuccess(res, { found: false, choices: [] });
+    }
+    const tenantId = requestTenantId || requestedTenantId;
+    if (!activeDb) {
+      if (!tenantId) return sendSuccess(res, { found: false, choices: [] });
+      const membership = await authService.lookupEmail(normalizedEmail, tenantId);
+      if (!membership.found) return sendSuccess(res, { found: false, choices: [] });
+      const tenantContext = await authService.resolveTenantDbById(tenantId);
+      if (!tenantContext?.url) return sendSuccess(res, { found: false, choices: [] });
+      const { PrismaClient } = require('@prisma/client');
+      activeDb = new PrismaClient({ datasources: { db: { url: tenantContext.url } } });
+      isTemporary = true;
+    }
+    const choices = await authService.lookupCompanies(activeDb, normalizedEmail, tenantId);
+    return sendSuccess(res, { found: choices.length > 0, choices });
+  } catch (err) {
+    logger.error('[Auth/LookupCompanies] Failure:', { message: err.message });
+    return sendSuccess(res, { found: false, choices: [] });
+  } finally {
+    if (isTemporary && activeDb) {
+      try { await activeDb.$disconnect(); } catch (err) {
+        logger.warn('[Auth/LookupCompanies] Temporary client disconnect failed', { error: err.message });
+      }
+    }
+  }
+});
+
 lookupRouter.post('/',             lookupLimiter, handleAuthLookup);
 router.post('/lookup-phone',       lookupLimiter, async (req, res) => {
   try {
@@ -187,11 +225,8 @@ router.post('/lookup-phone',       lookupLimiter, async (req, res) => {
     if (!result.found) return sendSuccess(res, { found: false });
     return sendSuccess(res, {
       found: true,
-      subdomain: result.subdomain,
-      is_platform_admin: result.is_platform_admin,
-      companyName: result.companyName,
-      logoUrl: result.logoUrl,
-      plan: result.plan,
+      choices: result.choices || [],
+      ...(result.choices?.length === 1 ? result.choices[0] : {}),
     });
   } catch (err) {
     logger.error('[Auth/LookupPhone] Failure:', err);
@@ -209,12 +244,8 @@ router.post('/lookup-employeeid', lookupLimiter, async (req, res) => {
     if (!result.found) return sendSuccess(res, { found: false });
     return sendSuccess(res, {
       found: true,
-      subdomain: result.subdomain,
-      is_platform_admin: result.is_platform_admin,
-      companyName: result.companyName,
-      logoUrl: result.logoUrl,
-      plan: result.plan,
-      email: result.email,
+      choices: result.choices || [],
+      ...(result.choices?.length === 1 ? result.choices[0] : {}),
     });
   } catch (err) {
     logger.error('[Auth/LookupEmployeeId] Failure:', err);
@@ -232,11 +263,8 @@ router.post('/lookup-phone-email', lookupLimiter, async (req, res) => {
     if (!result.found) return sendSuccess(res, { found: false });
     return sendSuccess(res, {
       found: true,
-      subdomain: result.subdomain,
-      is_platform_admin: result.is_platform_admin,
-      companyName: result.companyName,
-      logoUrl: result.logoUrl,
-      plan: result.plan,
+      choices: result.choices || [],
+      ...(result.choices?.length === 1 ? result.choices[0] : {}),
     });
   } catch (err) {
     logger.error('[Auth/LookupPhoneEmail] Failure:', err);
@@ -258,17 +286,29 @@ const ALLOWED_OTP_PURPOSES = new Set(['login', 'reset', 'verify', 'aadhaar']);
 
 async function getActiveContext(req, email) {
   const normalizedEmail = email.toLowerCase().trim();
-  if (req.db) return { activeDb: req.db, tenantId: req.tenant?.id, isTemporary: false };
-  const ctx = await authService.resolveTenantDb(normalizedEmail);
+  if (req.db) {
+    const requestTenantId = req.body?.tenantId || null;
+    const resolvedTenantId = req.tenant?.id || null;
+    if (requestTenantId && requestTenantId !== resolvedTenantId) {
+      return { activeDb: null, tenantId: null, isTemporary: false };
+    }
+    return { activeDb: req.db, tenantId: resolvedTenantId, isTemporary: false };
+  }
+  const selectedTenantId = req.body?.tenantId || null;
+  const ctx = await authService.resolveTenantDb(normalizedEmail, selectedTenantId);
   if (!ctx) return { activeDb: null, isTemporary: false };
   const { PrismaClient } = require('@prisma/client');
   const client = new PrismaClient({ datasources: { db: { url: ctx.url } } });
   return { activeDb: client, tenantId: ctx.tenantId, isTemporary: true };
 }
 
+async function resolveCompanyForEmail(activeDb, tenantId, email, requestedCompanyId = null) {
+  return authService.resolveUserIdentity(activeDb, tenantId, email, requestedCompanyId);
+}
+
 router.post('/send-otp', otpLimiter, async (req, res) => {
   try {
-    const { email, purpose = 'login' } = req.body;
+    const { email, companyId: requestedCompanyId = null, purpose = 'login' } = req.body;
     if (!email || !email.trim()) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Email is required', 400);
     }
@@ -279,7 +319,12 @@ router.post('/send-otp', otpLimiter, async (req, res) => {
     const { activeDb, tenantId, isTemporary } = await getActiveContext(req, normalizedEmail);
     if (!activeDb) return sendSuccess(res, null, 'Process completed');
     try {
-      await authService.sendOtp(activeDb, tenantId, normalizedEmail, purpose);
+      const companyResolution = await resolveCompanyForEmail(activeDb, tenantId, normalizedEmail, requestedCompanyId);
+      if (companyResolution.status === 'selection_required') {
+        return sendSuccess(res, { requiresCompanySelection: true, choices: companyResolution.choices }, 'Select a company to continue.');
+      }
+      if (companyResolution.status !== 'selected') return sendSuccess(res, null, 'If that email is registered, an OTP has been sent.');
+      await authService.sendOtp(activeDb, tenantId, companyResolution.companyId, normalizedEmail, purpose);
     } catch (err) {
       logger.error('[Auth/SendOTP] Error:', err);
     } finally {
@@ -294,7 +339,7 @@ router.post('/send-otp', otpLimiter, async (req, res) => {
 
 router.post('/verify-otp', otpLimiter, async (req, res) => {
   try {
-    const { email, otp, purpose = 'login' } = req.body;
+    const { email, otp, companyId: requestedCompanyId = null, purpose = 'login' } = req.body;
     if (!email || !otp || !email.trim() || !otp.trim()) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Email and OTP are required', 400);
     }
@@ -306,26 +351,37 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
     if (!activeDb) {
       return sendError(res, ERROR_CODES.SERVER, 'Unable to verify OTP at this time.', 500);
     }
-    const verify = await authService.verifyOtp(activeDb, normalizedEmail, otp, purpose);
+    const companyResolution = await resolveCompanyForEmail(activeDb, tenantId, normalizedEmail, requestedCompanyId);
+    if (companyResolution.status === 'selection_required') {
+      if (isTemporary) await activeDb.$disconnect();
+      return sendError(res, ERROR_CODES.VALIDATION, 'COMPANY_SELECTION_REQUIRED', 409, { choices: companyResolution.choices });
+    }
+    if (companyResolution.status !== 'selected') {
+      if (isTemporary) await activeDb.$disconnect();
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Invalid or expired OTP', 401);
+    }
+    const companyId = companyResolution.companyId;
+    const verify = await authService.verifyOtp(activeDb, tenantId, companyId, normalizedEmail, otp, purpose);
     if (!verify.valid) {
       if (isTemporary) setTimeout(() => activeDb.$disconnect(), 5000);
       return sendError(res, ERROR_CODES.UNAUTHORIZED, verify.message, 401);
     }
     if (purpose === 'login') {
       const user = await activeDb.users.findFirst({
-        where: { email: normalizedEmail, is_active: true },
+        where: { id: companyResolution.userId, email: normalizedEmail, company_id: companyResolution.companyId, is_active: true },
         include: { role: true, employee: true },
       });
       const permissions = safeParseJSON(user.role?.permissions);
-      const accessToken = authService.signAccessToken(user, permissions);
-      const refreshToken = authService.signRefreshToken(user.id);
+      const accessToken = authService.signAccessToken(user, permissions, tenantId || null);
+      const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null);
       setRefreshCookie(res, refreshToken);
-      const tenantInfo = await authService.getTenantInfo(tenantId || user.company_id);
+      const tenantInfo = await authService.getTenantInfo(tenantId || null);
       const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
       const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
       eventNotifier.notifyLogin({
         db: activeDb,
-        companyId: tenantId || user.company_id,
+        tenantId,
+        companyId: user.company_id,
         user,
         ipAddress: req.ip,
       }).catch((err) => {
@@ -344,7 +400,7 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
 
 router.post('/login', loginLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, companyId = null } = req.body;
     if (!email || !password) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Email and password are required', 400);
     }
@@ -353,22 +409,23 @@ router.post('/login', loginLimiter, async (req, res) => {
     if (!activeDb) {
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'INVALID_CREDENTIALS', 401);
     }
-    const result = await authService.validateUserLogin(activeDb, normalizedEmail, password);
+    const result = await authService.validateUserLogin(activeDb, tenantId, normalizedEmail, password, companyId);
     if (!result.success) {
       if (isTemporary) setTimeout(() => activeDb.$disconnect(), 5000);
       return sendError(res, ERROR_CODES.UNAUTHORIZED, result.code, 401);
     }
     const { user } = result;
     const permissions = safeParseJSON(user.role?.permissions);
-    const accessToken = authService.signAccessToken(user, permissions);
-    const refreshToken = authService.signRefreshToken(user.id);
+    const accessToken = authService.signAccessToken(user, permissions, tenantId || null);
+    const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null);
     setRefreshCookie(res, refreshToken);
-    const tenantInfo = await authService.getTenantInfo(tenantId || user.company_id);
+    const tenantInfo = await authService.getTenantInfo(tenantId || null);
     const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
     eventNotifier.notifyLogin({
       db: activeDb,
-      companyId: tenantId || user.company_id,
+      tenantId,
+      companyId: user.company_id,
       user,
       ipAddress: req.ip,
     }).catch((err) => {
@@ -394,27 +451,46 @@ router.post('/refresh', async (req, res) => {
     }
     let activeDb = req.db;
     let isTemporary = false;
-    if (!activeDb) {
-      // No tenant is known yet at this point, so this lookup runs with the
-      // platform-admin RLS predicate (SET LOCAL scoped to this transaction —
-      // see shared/utils/rlsContext.js) rather than an unprotected bare query.
-      const userIndex = await withPlatformAdminRLS(centralPrisma, (tx) => tx.central_user_index.findFirst({
-        where: { user_id: decoded.id, is_active: true }
-      }));
-      if (userIndex?.is_platform_admin) {
-        activeDb = centralPrisma;
-      } else if (userIndex?.company_id) {
-        const ctx = await authService.resolveTenantDbById(userIndex.company_id);
-        if (ctx) {
-          const { PrismaClient } = require('@prisma/client');
-          activeDb = new PrismaClient({ datasources: { db: { url: ctx.url } } });
-          isTemporary = true;
-        }
-      }
+    if (decoded.centralTenantId && req.tenant?.id && decoded.centralTenantId !== req.tenant.id) {
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token belongs to a different workspace.', 401);
     }
+    let resolvedCentralTenantId = decoded.centralTenantId || req.tenant?.id || null;
+
+    if (!activeDb) {
+      // A signed tenant claim is already an explicit workspace selection.
+      // Resolve that tenant directly; do not depend on a possibly incomplete
+      // central_user_index user_id backfill for normal refreshes.
+      if (!resolvedCentralTenantId) {
+        // Legacy tokens without a tenant claim may only resolve when there is
+        // exactly one active membership. Never choose the first of many.
+        const memberships = await withPlatformAdminRLS(centralPrisma, (tx) => tx.central_user_index.findMany({
+          where: { user_id: decoded.id, is_active: true },
+          select: { company_id: true },
+          take: 2,
+        }));
+        if (memberships.length !== 1) {
+          res.clearCookie('refreshToken');
+          return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Workspace selection is required to refresh this session.', 401);
+        }
+        resolvedCentralTenantId = memberships[0].company_id;
+      }
+
+      const ctx = await authService.resolveTenantDbById(resolvedCentralTenantId);
+      if (!ctx) {
+        res.clearCookie('refreshToken');
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Workspace is no longer available for this session.', 401);
+      }
+      const { PrismaClient } = require('@prisma/client');
+      activeDb = new PrismaClient({ datasources: { db: { url: ctx.url } } });
+      isTemporary = true;
+    }
+
     if (!activeDb) return sendError(res, ERROR_CODES.SERVER, 'Configuration error.', 500);
+    const userWhere = { id: decoded.id, is_active: true };
+    if (decoded.companyId && activeDb !== centralPrisma) userWhere.company_id = decoded.companyId;
     const user = await activeDb.users.findFirst({
-      where:   { id: decoded.id, is_active: true },
+      where: userWhere,
       include: { role: true, employee: true },
     });
     if (!user) {
@@ -422,9 +498,51 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'User not found.', 401);
     }
+    if (decoded.companyId && user.company_id && decoded.companyId !== user.company_id) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token company identity does not match the user.', 401);
+    }
+
+    // Atomically claim the presented refresh token before issuing its successor.
+    // The unique token_hash index makes concurrent replay attempts single-winner.
+    const presentedTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    try {
+      await activeDb.$transaction(async (tx) => {
+        // Serialize concurrent claims for the same token even before the
+        // unique-index migration has reached every tenant database.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${presentedTokenHash}, 0))::text AS lock_acquired`;
+        const alreadyUsed = await tx.token_blacklist.findFirst({
+          where: { token_hash: presentedTokenHash },
+          select: { id: true },
+        });
+        if (alreadyUsed) {
+          const replayError = new Error('REFRESH_TOKEN_ALREADY_USED');
+          replayError.code = 'REFRESH_TOKEN_ALREADY_USED';
+          throw replayError;
+        }
+        await tx.token_blacklist.create({
+          data: {
+            token_hash: presentedTokenHash,
+            user_id: decoded.id,
+            expires_at: decoded.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
+        });
+      });
+    } catch (revocationError) {
+      if (['REFRESH_TOKEN_ALREADY_USED', 'P2002', '23505'].includes(revocationError.code)) {
+        if (isTemporary) await activeDb.$disconnect();
+        res.clearCookie('refreshToken');
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token has already been used. Please log in again.', 401);
+      }
+      throw revocationError;
+    }
+
     const permissions = safeParseJSON(user.role?.permissions);
-    const accessToken = authService.signAccessToken(user, permissions);
-    const tenantInfo = await authService.getTenantInfo(req.tenant?.id || user.company_id);
+    const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId);
+    const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null);
+    setRefreshCookie(res, rotatedRefreshToken);
+    const tenantInfo = await authService.getTenantInfo(resolvedCentralTenantId);
     const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
     if (isTemporary) await activeDb.$disconnect();
@@ -485,7 +603,7 @@ router.get('/me', auth, async (req, res) => {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'User not found.', 404);
     }
     const permissions = safeParseJSON(user.role?.permissions);
-    const tenantInfo  = await authService.getTenantInfo(req.tenant?.id || req.user?.tenantId);
+    const tenantInfo  = await authService.getTenantInfo(req.tenant?.id || req.user?.centralTenantId || null);
     const payload = buildUserPayload(user, permissions, tenantInfo);
     payload.is_platform_admin = req.user.is_platform_admin;
     return sendSuccess(res, payload);
@@ -496,92 +614,100 @@ router.get('/me', auth, async (req, res) => {
 });
 
 router.post('/forgot-password', async (req, res) => {
+  let activeDb = null;
+  let isTemporaryClient = false;
   try {
-    const { email } = req.body;
-    if (!email) return sendError(res, ERROR_CODES.VALIDATION, 'Email is required', 400);
-    if (!req.db) return sendError(res, ERROR_CODES.SERVER, 'Server configuration error.', 500);
+    const { email, tenantId: requestedTenantId = null, companyId: requestedCompanyId = null } = req.body;
+    if (!email?.trim()) return sendError(res, ERROR_CODES.VALIDATION, 'Email is required', 400);
+
     const normalizedEmail = email.toLowerCase().trim();
-    const user = await req.db.users.findFirst({
-      where:   { email: normalizedEmail },
+    const requestTenantId = req.tenant?.id || null;
+    if (requestedTenantId && requestTenantId && requestedTenantId !== requestTenantId) {
+      return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
+    }
+
+    // lookupEmail validates that the selected Central tenant is an eligible
+    // workspace for this address. Multiple memberships require an explicit
+    // selection; never fall back to the first Central index row.
+    const lookup = await authService.lookupEmail(normalizedEmail, requestedTenantId || requestTenantId);
+    const resolution = selectPasswordResetWorkspace(
+      lookup.choices || [],
+      requestedTenantId,
+      requestTenantId
+    );
+    if (resolution.status !== 'selected') {
+      return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
+    }
+
+    const tenantId = resolution.tenant.tenantId;
+    const tenantContext = await authService.resolveTenantDbById(tenantId);
+    if (!tenantContext?.url) {
+      return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
+    }
+
+    if (req.db && requestTenantId === tenantId) {
+      activeDb = req.db;
+    } else {
+      const { PrismaClient } = require('@prisma/client');
+      activeDb = new PrismaClient({ datasources: { db: { url: tenantContext.url } } });
+      isTemporaryClient = true;
+    }
+
+    const companyResolution = await resolveCompanyForEmail(activeDb, tenantId, normalizedEmail, requestedCompanyId);
+    if (companyResolution.status !== 'selected') {
+      return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
+    }
+    const companyId = companyResolution.companyId;
+    const user = await activeDb.users.findFirst({
+      where: { id: companyResolution.userId, email: normalizedEmail, company_id: companyResolution.companyId, is_active: true },
       include: { employee: true },
     });
-    if (!user) return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
-    await req.db.password_resets.deleteMany({ where: { user_id: user.id } });
-    let subdomain = 'app';
-    let tenantId = null;
-    let activeDb = req.db;
-    let isTemporaryClient = false;
-    if (req.tenant?.subdomain) {
-      subdomain = req.tenant.subdomain;
-      tenantId = req.tenant.id;
-    } else {
-      try {
-        const indexRows = await centralPrisma.$queryRaw`
-          SELECT * FROM central_user_index WHERE email = ${normalizedEmail} AND is_active = true LIMIT 1
-        `;
-        const idx = indexRows[0];
-        if (idx?.company_id) {
-          const ctx = await authService.resolveTenantDbById(idx.company_id);
-          if (ctx) {
-            const { PrismaClient } = require('@prisma/client');
-            activeDb = new PrismaClient({ datasources: { db: { url: ctx.url } } });
-            isTemporaryClient = true;
-            subdomain = ctx.subdomain || subdomain;
-            tenantId = ctx.tenantId || tenantId;
-          }
-        } else {
-          const tenantRows = await centralPrisma.$queryRaw`
-            SELECT id, subdomain, db_mode, db_url, schema_name, local_db_type,
-                   local_db_host, local_db_port, local_db_name, local_db_user, local_db_pass
-            FROM tenants
-            WHERE LOWER(admin_email) = LOWER(${normalizedEmail})
-              AND deleted_at IS NULL AND is_active = true
-            LIMIT 1
-          `;
-          const tenantRecord = tenantRows[0];
-          if (tenantRecord) {
-            subdomain = tenantRecord.subdomain || subdomain;
-            tenantId = tenantRecord.id || tenantId;
-            try {
-              const tenantUrl = resolveTenantDbUrl(tenantRecord.db_mode, tenantRecord);
-              if (tenantUrl) {
-                const { PrismaClient: TenantClient } = require('@prisma/client');
-                activeDb = new TenantClient({ datasources: { db: { url: tenantUrl } } });
-                isTemporaryClient = true;
-              }
-            } catch (dbErr) {
-              logger.warn('[Auth/ForgotPwd] Tenant DB resolution fallback failed', { error: dbErr.message });
-            }
-          }
-        }
-      } catch (e) {
-        logger.warn('[Auth/ForgotPwd] central lookup failed', { error: e.message });
-      }
+    if (!user) {
+      return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
     }
+
+    // Keep reset-token creation and email delivery in the same selected
+    // tenant database. This prevents cross-workspace token/database mismatch.
+    await activeDb.password_resets.deleteMany({ where: { user_id: user.id } });
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    await req.db.password_resets.create({
-      data: { user_id: user.id, token_hash: tokenHash, type: 'reset', expires_at: new Date(Date.now() + 60 * 60 * 1000) },
+    await activeDb.password_resets.create({
+      data: {
+        user_id: user.id,
+        token_hash: tokenHash,
+        type: 'reset',
+        expires_at: new Date(Date.now() + 60 * 60 * 1000),
+      },
     });
-    const isDev = process.env.NODE_ENV === 'development';
-    const resetLink = isDev
+
+    const subdomain = tenantContext.subdomain || resolution.tenant.subdomain || 'app';
+    const resetLink = process.env.NODE_ENV === 'development'
       ? `http://${subdomain}.syntern.in:5173/reset-password?token=${token}`
       : `https://${subdomain}.syntern.in/reset-password?token=${token}`;
+
     try {
       await emailSvc.sendPasswordReset(activeDb, tenantId, {
         email: normalizedEmail,
-        name: user.employee ? `${user.employee.first_name} ${user.employee.last_name}` : normalizedEmail,
+        name: user.employee
+          ? `${user.employee.first_name} ${user.employee.last_name}`
+          : normalizedEmail,
         resetLink,
       });
     } catch (err) {
       logger.error('[Auth/ForgotPwd] Email send failed', { error: err.message });
     }
-    if (isDev) console.log(`[DEV] Reset link: ${resetLink}`);
-    if (isTemporaryClient) setTimeout(() => activeDb.$disconnect(), 5000);
+
+    if (process.env.NODE_ENV === 'development') console.log(`[DEV] Reset link: ${resetLink}`);
     return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
   } catch (err) {
-    console.error('[Auth/ForgotPwd] Error:', err.message);
+    logger.error('[Auth/ForgotPwd] Error:', { message: err.message });
     return sendError(res, ERROR_CODES.SERVER, 'Reset request failed. Please try again.', 500);
+  } finally {
+    if (isTemporaryClient && activeDb) {
+      try { await activeDb.$disconnect(); } catch (err) {
+        logger.warn('[Auth/ForgotPwd] Temporary tenant client disconnect failed', { error: err.message });
+      }
+    }
   }
 });
 
@@ -603,6 +729,7 @@ router.post('/reset-password', async (req, res) => {
     await req.db.password_resets.update({ where: { id: resetRecord.id }, data: { used: true } });
     eventNotifier.notifyPasswordChanged({
       db: req.db,
+      tenantId: req.tenant?.id || null,
       companyId: updatedByReset.company_id,
       userId: updatedByReset.id,
     }).catch((err) => {
@@ -645,6 +772,7 @@ router.post('/change-password', auth, async (req, res) => {
     }
     eventNotifier.notifyPasswordChanged({
       db: req.db,
+      tenantId: req.tenant?.id || null,
       companyId: changedUser.company_id,
       userId: changedUser.id,
     }).catch((err) => {
@@ -700,10 +828,10 @@ router.post('/ott/exchange', async (req, res) => {
       });
       if (user) {
         const permissions  = safeParseJSON(user.role?.permissions);
-        const accessToken  = signAccessToken(user, permissions);
-        const refreshToken = signRefreshToken(user.id);
+        const accessToken  = signAccessToken(user, permissions, req.tenant?.id || null);
+        const refreshToken = signRefreshToken(user.id, req.tenant?.id || null, user.company_id || null);
         setRefreshCookie(res, refreshToken);
-        const tenantInfo = await authService.getTenantInfo(req.tenant?.id || user.company_id);
+        const tenantInfo = await authService.getTenantInfo(req.tenant?.id || null);
         const payload = buildUserPayload(user, permissions, tenantInfo);
         payload.is_platform_admin = req.user?.is_platform_admin || false;
         return sendSuccess(res, { accessToken, user: payload });
@@ -719,9 +847,27 @@ router.post('/ott/exchange', async (req, res) => {
 // ── Phase-0: WS Ticket endpoint ──────────────────────────────────────────────
 // Replaces raw JWT in WebSocket upgrade URL (which leaks into server access logs)
 // Client calls POST /auth/ws-ticket → gets { ticket } → opens ws://host/ws?ticket=...
-router.post('/ws-ticket', auth, (req, res) => {
+router.post('/ws-ticket', auth, async (req, res) => {
   try {
-    const ticket = issueTicket(req.user.id);
+    const tenantId = req.tenant?.id;
+    const companyId = req.user?.companyId;
+    if (!req.db || !tenantId || !companyId || req.user?.centralTenantId !== tenantId) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'A verified tenant workspace is required for real-time notifications.', 403);
+    }
+
+    const membership = await req.db.users.findFirst({
+      where: { id: req.user.id, company_id: companyId, is_active: true },
+      select: { id: true, company_id: true },
+    });
+    if (!membership || membership.company_id !== companyId) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Active company membership is required for real-time notifications.', 403);
+    }
+
+    const ticket = issueTicket({
+      userId: membership.id,
+      tenantId,
+      companyId: membership.company_id,
+    });
     return sendSuccess(res, { ticket }, 'WS ticket issued');
   } catch (err) {
     logger.error('[Auth/WsTicket] Error:', err);

@@ -297,7 +297,7 @@ model token_blacklist {
 
   user users @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-  @@index([token_hash])
+  @@unique([token_hash])
 }
 
 model otp_store {

@@ -15,60 +15,6 @@ const ALL_MODULES = [
   'recruitment','performance','training','expenses','assets','fieldforce','ai',
 ];
 
-const FALLBACK_PLANS = [
-  {
-    id: 'a1b2c3d4-0001-4000-8000-000000000001',
-    slug: 'free',
-    name: 'Basic / Free',
-    tagline: 'Free forever for small teams',
-    badge: null,
-    is_active: true,
-    is_popular: false,
-    base_price_paise: 0,
-    employee_cap: 200,
-    per_employee_excess_paise: 5000,
-    included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation'],
-    addon_modules: ['recruitment','performance','training','expenses','assets','fieldforce','ai'],
-    highlights: ['Core HR foundation', 'Attendance & leave', 'Payroll & compliance essentials'],
-    is_trial_eligible: true,
-    trial_days: 14,
-  },
-  {
-    id: 'a1b2c3d4-0002-4000-8000-000000000002',
-    slug: 'custom',
-    name: 'Custom / Add-on',
-    tagline: 'Pick add-ons and modules as you grow',
-    badge: 'Custom',
-    is_active: true,
-    is_popular: false,
-    base_price_paise: null,
-    employee_cap: null,
-    per_employee_excess_paise: 0,
-    included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation'],
-    addon_modules: ['recruitment','performance','training','expenses','assets','fieldforce','ai'],
-    highlights: ['Choose add-ons on demand', 'Tailored implementation and support'],
-    is_trial_eligible: false,
-    trial_days: 0,
-  },
-  {
-    id: 'a1b2c3d4-0003-4000-8000-000000000003',
-    slug: 'pro',
-    name: 'Pro',
-    tagline: 'Full HRMS access with automation and support',
-    badge: 'Most Popular',
-    is_active: true,
-    is_popular: true,
-    base_price_paise: 349900,
-    employee_cap: null,
-    per_employee_excess_paise: 4000,
-    included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training','expenses','assets'],
-    addon_modules: ['fieldforce','ai'],
-    highlights: ['Unlimited employee access', 'Automation & compliance workflows', 'Priority support and onboarding'],
-    is_trial_eligible: true,
-    trial_days: 30,
-  },
-];
-
 // ── Atoms ─────────────────────────────────────────────────────────────────────
 const Input = ({ label, value, onChange, type = 'text', placeholder, small }) => (
   <div>
@@ -123,7 +69,7 @@ function PlanModal({ plan, onSave, onClose }) {
     base_price_paise:'', employee_cap:'', per_employee_excess_paise:5000,
     included_modules:['employees','attendance','leave','payroll','compliance','reports','automation','notifications','settings','documents'],
     addon_modules:['recruitment','performance','training','expenses','assets','fieldforce','ai'],
-    is_trial_eligible:true, trial_days:90, sort_order:99,
+    is_trial_eligible:true, trial_days:14, sort_order:99,
     ...plan, highlights: plan.highlights?.length ? plan.highlights : [''],
   });
   const [saving, setSaving] = useState(false);
@@ -243,9 +189,9 @@ function PlansTab({ data, reload }) {
     await reload();
   };
   const del = async (id, name) => {
-    if (!confirm(`Delete plan "${name}"?`)) return;
+    if (!confirm(`Deactivate plan "${name}"? It will be hidden from new signups but retained for existing subscription records.`)) return;
     await api.delete(`/platform/admin/plans/${id}`);
-    toast.success('Plan deleted'); await reload();
+    toast.success('Plan deactivated'); await reload();
   };
   return (
     <div className="space-y-4">
@@ -288,7 +234,7 @@ function PlansTab({ data, reload }) {
             )}
             <div className="flex gap-2 mt-4">
               <Btn small variant="secondary" onClick={() => setModal(plan)}>Edit</Btn>
-              <Btn small variant="danger" onClick={() => del(plan.id, plan.name)}>Delete</Btn>
+              <Btn small variant="danger" onClick={() => del(plan.id, plan.name)} disabled={plan.slug === 'free' || !plan.is_active}>{plan.is_active ? 'Deactivate' : 'Inactive'}</Btn>
             </div>
           </div>
         ))}
@@ -495,12 +441,15 @@ export default function PricingManager() {
   const [tab,     setTab]     = useState('plans');
   const [data,    setData]    = useState({ plans:[], modulePricing:{}, discounts:{}, promoCodes:[] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const res = await api.get('/platform/admin/plans');
       const payload = res.data?.data || res.data || {};
-      const plans = Array.isArray(payload.plans) && payload.plans.length ? payload.plans : FALLBACK_PLANS;
+      const plans = Array.isArray(payload.plans) ? payload.plans : [];
       setData({ 
         plans, 
         modulePricing: payload.modulePricing || {}, 
@@ -508,8 +457,11 @@ export default function PricingManager() {
         promoCodes: payload.promoCodes || [],
         gstRate: payload.gstRate || 18
       });
-    } catch { toast.error('Failed to load pricing data'); }
-    finally { setLoading(false); }
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to load pricing data. Retry when the platform API is available.';
+      setLoadError(message);
+      toast.error(message);
+    } finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -538,13 +490,20 @@ export default function PricingManager() {
         </div>
         {loading
           ? <div className="flex justify-center py-24"><div className="w-8 h-8 border-2 border-[var(--admin-accent)] border-t-transparent rounded-full animate-spin" /></div>
-          : (
-            <>
-              {tab==='plans'     && <PlansTab data={data} reload={load} />}
-              {tab==='pricing'   && <PricingTab data={data} reload={load} />}
-              {tab==='discounts' && <DiscountsTab data={data} reload={load} />}
-            </>
-          )}
+          : loadError
+            ? (
+              <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-5 text-sm text-[var(--color-danger)]">
+                {loadError}
+                <button type="button" onClick={load} className="ml-3 px-3 py-1.5 rounded-lg border border-[var(--admin-border)]">Retry</button>
+              </div>
+            )
+            : (
+              <>
+                {tab==='plans'     && <PlansTab data={data} reload={load} />}
+                {tab==='pricing'   && <PricingTab data={data} reload={load} />}
+                {tab==='discounts' && <DiscountsTab data={data} reload={load} />}
+              </>
+            )}
       </div>
     </div>
   );

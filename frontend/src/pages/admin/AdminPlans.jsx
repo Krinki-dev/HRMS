@@ -20,7 +20,7 @@ export default function AdminPlans() {
   const [editPlan, setEditPlan] = useState(null);
 
 
-  const { data: statsRes, isLoading } = useQuery({
+  const { data: statsRes, isLoading: statsLoading, error: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['admin-stats'],
     queryFn:  adminApi.getStats,
     staleTime: 60_000,
@@ -29,22 +29,23 @@ export default function AdminPlans() {
   const bp    = stats.byPlan || {};
 
 
-  const { data: plansRes } = useQuery({
+  const { data: plansRes, isLoading: plansLoading, error: plansError, refetch: refetchPlans } = useQuery({
     queryKey: ['plans'],
     queryFn:  () => import('../../services/api').then(m => m.default.get('/platform/admin/plans').then(r => r.data)),
     staleTime: 3600_000,
   });
-  const catalogPlans = plansRes?.plans || [];
-  const gstRate = plansRes?.gstRate || 0;
+  const catalogPlans = plansRes?.data?.plans || plansRes?.plans || [];
+  const gstRate = plansRes?.data?.gstRate || plansRes?.gstRate || 0;
 
 
-  const MRR = {
-    free:       0,
-    trial:      0,
-    starter:    (bp.starter || 0) * (catalogPlans.find(p => p.id === 'starter')?.price || 1499),
-    pro:        (bp.pro     || 0) * (catalogPlans.find(p => p.id === 'pro')?.price || 4999),
-    enterprise: (bp.enterprise || 0) * 15000,
-  };
+  const MRR = Object.fromEntries(catalogPlans.map((plan) => {
+    const key = plan.slug || plan.id;
+    const count = Number(bp[key] || 0);
+    const monthlyPriceRupees = plan.base_price_paise != null
+      ? Number(plan.base_price_paise) / 100
+      : Number(plan.price || 0);
+    return [key, count * monthlyPriceRupees];
+  }));
   const totalMRR = Object.values(MRR).reduce((s, v) => s + v, 0);
   const ARR      = totalMRR * 12;
 
@@ -55,6 +56,19 @@ export default function AdminPlans() {
     return `₹${n.toLocaleString('en-IN')}`;
   }
 
+  if (statsLoading || plansLoading) {
+    return <div className="admin-empty-state">Loading plans and pricing analytics…</div>;
+  }
+
+  if (statsError || plansError) {
+    const message = statsError?.response?.data?.message || plansError?.response?.data?.message || 'Unable to load plan data.';
+    return (
+      <div className="card admin-panel-body" style={{ color: 'var(--admin-danger)', fontSize: 12 }}>
+        {message}
+        <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => { refetchStats(); refetchPlans(); }}>Retry</button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -64,13 +78,13 @@ export default function AdminPlans() {
         {/* ARR */}
         <div className="stat-card">
           <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--admin-success)', letterSpacing: '-0.02em' }}>{fmt(ARR)}</div>
-          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Annualised revenue</div>
+          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Estimated annualised value</div>
         </div>
 
         {/* MRR */}
         <div className="stat-card">
           <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--admin-accent)', letterSpacing: '-0.02em' }}>{fmt(totalMRR)}</div>
-          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Monthly recurring revenue</div>
+          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Estimated monthly recurring value</div>
         </div>
 
         {/* Paid clients */}
@@ -140,14 +154,15 @@ export default function AdminPlans() {
 
       {/* ── Plan cards ── */}
       <div className="plans-grid">
-        {catalogPlans.filter(p => p.id !== 'trial').map(plan => {
-          const count = bp[plan.id] || 0;
-          const rev   = MRR[plan.id] || 0;
-          const color = PLAN_COLORS[plan.id] || 'var(--admin-text-soft)';
-          const isEdit = editPlan === plan.id;
+        {catalogPlans.filter(p => (p.slug || p.id) !== 'trial').map(plan => {
+          const planKey = plan.slug || plan.id;
+          const count = bp[planKey] || 0;
+          const rev   = MRR[planKey] || 0;
+          const color = PLAN_COLORS[planKey] || 'var(--admin-text-soft)';
+          const isEdit = editPlan === planKey;
 
           return (
-            <div key={plan.id} className={`plan-card${plan.highlight ? ' featured' : ''}`}>
+            <div key={plan.id} className={`plan-card${plan.is_popular || plan.highlight ? ' featured' : ''}`}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{plan.name}</div>
@@ -182,8 +197,8 @@ export default function AdminPlans() {
                   {plan.maxEmployees ? `Up to ${plan.maxEmployees} employees` : 'Unlimited employees'}
                 </span>
                 <button className="btn-sm"
-                  onClick={() => setEditPlan(isEdit ? null : plan.id)}>
-                  {isEdit ? 'Cancel' : 'Edit plan'}
+                  onClick={() => setEditPlan(isEdit ? null : planKey)}>
+                  {isEdit ? 'Close details' : 'Plan details'}
                 </button>
               </div>
 
@@ -192,8 +207,7 @@ export default function AdminPlans() {
                 <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--admin-accent-soft)', borderRadius: 8, border: '0.5px solid rgba(37,99,235,0.24)' }}>
                   <div style={{ fontSize: 11, color: 'var(--admin-accent)', fontWeight: 600, marginBottom: 8 }}>Edit plan config</div>
                   <div style={{ fontSize: 11, color: 'var(--admin-text-soft)', lineHeight: 1.7 }}>
-                    Global plan pricing and features are now managed dynamically. 
-                    To modify the standard catalog, go to <strong>Platform Settings → Subscription Plans</strong>.
+                    This screen is for plan performance and client distribution. To change the live pricing configuration, open the <strong>Pricing &amp; Plans</strong> menu.
                     <br /><br />
                     To manage custom discounts or enterprise overrides for a specific client, use the <strong>Billing & Pricing</strong> tab in the Client Details page.
                   </div>

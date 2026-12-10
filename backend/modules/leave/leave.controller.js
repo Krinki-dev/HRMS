@@ -9,6 +9,9 @@ const ADMIN_ROLES = ['super_admin','admin','hr_admin'];
 const wrap = (fn) => async (req, res) => {
   try { await fn(req, res); }
   catch (e) {
+    if (e.message === 'NOT_FOUND') {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Leave record or employee not found.', 404);
+    }
     console.error('[Leave]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
@@ -17,33 +20,37 @@ const wrap = (fn) => async (req, res) => {
 const ctrl = {
   dashboard: wrap(async (req, res) => {
     const isHR = ADMIN_ROLES.includes(req.user.role);
-    const empId = req.user.employeeId || req.query.employeeId;
+    // Employees always see their own dashboard. Only HR/admin may request
+    // another employee's dashboard, and the service verifies company ownership.
+    const empId = req.user.employeeId || (isHR ? req.query.employeeId : null);
     if (!empId) return sendSuccess(res, {
       balances: [], myPending: [], myUpcoming: [],
-      pendingApprovals: await svc.list(req.db, req.user.tenantId, { status: 'pending', limit: 1 }).then(r => r.length),
+      pendingApprovals: isHR
+        ? await svc.list(req.db, req.user.companyId, { status: 'pending', limit: 1 }).then(r => r.length)
+        : 0,
       teamOnLeave: [],
     });
-    sendSuccess(res, await svc.dashboard(req.db, empId, req.user.tenantId, isHR));
+    sendSuccess(res, await svc.dashboard(req.db, empId, req.user.companyId, isHR));
   }),
 
   calendar: wrap(async (req, res) => {
-    sendSuccess(res, await svc.calendar(req.db, req.user.tenantId, req.query.month, req.query.year));
+    sendSuccess(res, await svc.calendar(req.db, req.user.companyId, req.query.month, req.query.year));
   }),
 
   list: wrap(async (req, res) => {
-    sendSuccess(res, await svc.list(req.db, req.user.tenantId, req.query));
+    sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query));
   }),
 
   myApplications: wrap(async (req, res) => {
     const empId = req.user.employeeId;
     if (!empId) return sendSuccess(res, []);
-    sendSuccess(res, await svc.myApplications(empId, req.query));
+    sendSuccess(res, await svc.myApplications(req.db, empId, req.user.companyId, req.query));
   }),
 
   calculateDays: wrap(async (req, res) => {
     const { fromDate, toDate } = req.body;
     if (!fromDate) return sendError(res, ERROR_CODES.VALIDATION, 'fromDate required.');
-    sendSuccess(res, await svc.calculateDays(req.db, req.user.tenantId, req.user.employeeId, req.body));
+    sendSuccess(res, await svc.calculateDays(req.db, req.user.companyId, req.user.employeeId, req.body));
   }),
 
   apply: wrap(async (req, res) => {
@@ -52,7 +59,7 @@ const ctrl = {
     const { leaveTypeId, fromDate } = req.body;
     if (!leaveTypeId || !fromDate) return sendError(res, ERROR_CODES.VALIDATION, 'leaveTypeId and fromDate required.');
     try {
-      sendSuccess(res, await svc.apply(req.db, empId, req.user.tenantId, req.body), 'Leave applied. Pending approval.', 201);
+      sendSuccess(res, await svc.apply(req.db, empId, req.user.companyId, req.body), 'Leave applied. Pending approval.', 201);
     } catch (e) {
       const map = {
         INVALID_DATES:        'End date must be after start date.',
@@ -61,7 +68,7 @@ const ctrl = {
         INSUFFICIENT_BALANCE: 'Insufficient leave balance.',
         INVALID_LEAVE_TYPE:   'Invalid leave type.',
       };
-      if (map[e.message]) return sendError(res, ERROR_CODES.VALIDATION, map[e.message]);
+      if (map[e.message]) return sendError(res, e.message === 'NOT_FOUND' ? ERROR_CODES.NOT_FOUND : ERROR_CODES.VALIDATION, map[e.message], e.message === 'NOT_FOUND' ? 404 : 400);
       throw e;
     }
   }),
@@ -69,12 +76,13 @@ const ctrl = {
   getPendingApprovals: wrap(async (req, res) => {
     const isHR      = ADMIN_ROLES.includes(req.user.role);
     const managerId = req.user.employeeId;
-    sendSuccess(res, await svc.getPendingApprovals(req.db, req.user.tenantId, isHR, managerId));
+    sendSuccess(res, await svc.getPendingApprovals(req.db, req.user.companyId, isHR, managerId));
   }),
 
   approveLeave: wrap(async (req, res) => {
     try {
-      await svc.approveLeave(req.db, req.params.id, req.user.tenantId, req.user.id);
+      const isHR = ADMIN_ROLES.includes(req.user.role);
+      await svc.approveLeave(req.db, req.params.id, req.user.companyId, req.user.id, req.user.employeeId, isHR);
 
       try {
         const application = await req.db.leave_applications.findUnique({
@@ -87,7 +95,7 @@ const ctrl = {
         if (application) {
           const email = application.employee?.work_email || application.employee?.personal_email;
           if (email) {
-            await emailSvc.sendLeaveUpdate(req.db, req.user.tenantId, {
+            await emailSvc.sendLeaveUpdate(req.db, req.user.companyId, {
               email,
               name: `${application.employee.first_name || ''} ${application.employee.last_name || ''}`.trim(),
               status: 'approved',
@@ -99,7 +107,8 @@ const ctrl = {
           }
           eventNotifier.notifyLeaveDecision({
             db: req.db,
-            companyId: req.user.tenantId,
+            tenantId: req.user.centralTenantId,
+            companyId: req.user.companyId,
             application,
             decision: 'approved',
           }).catch(() => {});
@@ -119,7 +128,8 @@ const ctrl = {
     const { reason } = req.body;
     if (!reason?.trim()) return sendError(res, ERROR_CODES.VALIDATION, 'Rejection reason required.');
     try {
-      await svc.rejectLeave(req.db, req.params.id, req.user.tenantId, req.user.id, reason);
+      const isHR = ADMIN_ROLES.includes(req.user.role);
+      await svc.rejectLeave(req.db, req.params.id, req.user.companyId, req.user.id, reason, req.user.employeeId, isHR);
 
       try {
         const application = await req.db.leave_applications.findUnique({
@@ -132,7 +142,7 @@ const ctrl = {
         if (application) {
           const email = application.employee?.work_email || application.employee?.personal_email;
           if (email) {
-            await emailSvc.sendLeaveUpdate(req.db, req.user.tenantId, {
+            await emailSvc.sendLeaveUpdate(req.db, req.user.companyId, {
               email,
               name: `${application.employee.first_name || ''} ${application.employee.last_name || ''}`.trim(),
               status: 'rejected',
@@ -145,7 +155,8 @@ const ctrl = {
           }
           eventNotifier.notifyLeaveDecision({
             db: req.db,
-            companyId: req.user.tenantId,
+            tenantId: req.user.centralTenantId,
+            companyId: req.user.companyId,
             application,
             decision: 'rejected',
             reason,
@@ -165,7 +176,7 @@ const ctrl = {
 
   cancelLeave: wrap(async (req, res) => {
     try {
-      await svc.cancelLeave(req.params.id, req.user.employeeId);
+      await svc.cancelLeave(req.db, req.params.id, req.user.employeeId, req.user.companyId);
 
       try {
         const application = await req.db.leave_applications.findUnique({
@@ -178,7 +189,7 @@ const ctrl = {
         if (application) {
           const email = application.employee?.work_email || application.employee?.personal_email;
           if (email) {
-            await emailSvc.sendLeaveUpdate(req.db, req.user.tenantId, {
+            await emailSvc.sendLeaveUpdate(req.db, req.user.companyId, {
               email,
               name: `${application.employee.first_name || ''} ${application.employee.last_name || ''}`.trim(),
               status: 'cancelled',
@@ -202,40 +213,41 @@ const ctrl = {
   }),
 
   getBalances: wrap(async (req, res) => {
-    const empId = req.query.employeeId || req.user.employeeId;
+    const canViewAll = ADMIN_ROLES.includes(req.user.role);
+    const empId = canViewAll && req.query.employeeId ? req.query.employeeId : req.user.employeeId;
     if (!empId) return sendSuccess(res, []);
-    sendSuccess(res, await svc.getBalances(empId, req.query.year));
+    sendSuccess(res, await svc.getBalances(req.db, empId, req.user.companyId, req.query.year));
   }),
 
   getAllBalances: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getAllBalances(req.db, req.user.tenantId, req.query.year));
+    sendSuccess(res, await svc.getAllBalances(req.db, req.user.companyId, req.query.year));
   }),
 
   getLeaveTypes: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getLeaveTypes(req.db, req.user.tenantId));
+    sendSuccess(res, await svc.getLeaveTypes(req.db, req.user.companyId));
   }),
 
   createLeaveType: wrap(async (req, res) => {
     const { name, code } = req.body;
     if (!name || !code) return sendError(res, ERROR_CODES.VALIDATION, 'Name and code required.');
-    sendSuccess(res, await svc.createLeaveType(req.db, req.user.tenantId, req.body), 'Leave type created.', 201);
+    sendSuccess(res, await svc.createLeaveType(req.db, req.user.companyId, req.body), 'Leave type created.', 201);
   }),
 
   updateLeaveType: wrap(async (req, res) => {
-    sendSuccess(res, await svc.updateLeaveType(req.db, req.params.id, req.user.tenantId, req.body));
+    sendSuccess(res, await svc.updateLeaveType(req.db, req.params.id, req.user.companyId, req.body));
   }),
 
   deleteLeaveType: wrap(async (req, res) => {
-    await svc.deleteLeaveType(req.db, req.params.id, req.user.tenantId);
+    await svc.deleteLeaveType(req.db, req.params.id, req.user.companyId);
     sendSuccess(res, null, 'Leave type deleted.');
   }),
 
   manualAccrue: wrap(async (req, res) => {
-    sendSuccess(res, await svc.manualAccrue(req.db, req.user.tenantId), 'Accrual processed.');
+    sendSuccess(res, await svc.manualAccrue(req.db, req.user.companyId, req.user.id), 'Accrual processed.');
   }),
 
   accrualLog: wrap(async (req, res) => {
-    sendSuccess(res, await svc.accrualLog(req.db, req.user.tenantId, req.query));
+    sendSuccess(res, await svc.accrualLog(req.db, req.user.companyId, req.query));
   }),
 
   encashLeave: wrap(async (req, res) => {
@@ -243,11 +255,18 @@ const ctrl = {
     if (!empId) return sendError(res, ERROR_CODES.VALIDATION, 'No employee record for this account.');
     const { leaveTypeId, days, reason } = req.body;
     if (!leaveTypeId || !days) return sendError(res, ERROR_CODES.VALIDATION, 'leaveTypeId and days required.');
-    sendSuccess(res, await svc.encashLeave(req.db, empId, req.user.tenantId, req.body), 'Encashment request submitted.', 201);
+    try {
+      sendSuccess(res, await svc.encashLeave(req.db, empId, req.user.companyId, req.body), 'Encashment request submitted.', 201);
+    } catch (e) {
+      if (e.message === 'ENCASHMENT_POLICY_REQUIRED') {
+        return sendError(res, ERROR_CODES.VALIDATION, 'Leave encashment is not enabled until the company payroll valuation policy is configured.', 409);
+      }
+      throw e;
+    }
   }),
 
   report: wrap(async (req, res) => {
-    sendSuccess(res, await svc.report(req.db, req.user.tenantId, req.query));
+    sendSuccess(res, await svc.report(req.db, req.user.companyId, req.query));
   }),
 };
 

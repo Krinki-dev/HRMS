@@ -1,116 +1,35 @@
-﻿﻿﻿﻿/**
+﻿﻿/**
  * @file platform.service.js
  * @description Handles tenant lifecycle operations, database resolution, and multi-tenancy setup.
  */
 const { PrismaClient } = require('@prisma/client');
 const { v4: uuidv4 }   = require('uuid');
 const bcrypt           = require('bcryptjs');
-const { encrypt, decrypt, mask } = require('../../shared/utils/encryption');
-const { cloneSchema, appendSchemaToUrl } = require('../../shared/utils/dbSchema');
+const { encrypt, decrypt } = require('../../shared/utils/encryption');
+const { buildStorageDescriptor, customerDatabaseConnectionsEnabled } = require('../../shared/utils/tenantStorageConfig');
+const { buildLocalPostgresUrl, resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const emailService = require('../../shared/utils/emailService');
 const logger = require('../../shared/utils/logger');
+const { normalizeTenantSubdomain, normalizeCustomDomain } = require('../../shared/utils/domainValidation');
 
 /**
- * Constructs a database connection string for on-premise/local databases.
- * @param {Object} localDb - Database connection parameters
- * @returns {string} The constructed URL.
- */
-function buildLocalUrl(localDb) {
-  const type = localDb.type || 'postgres';
-  const host = localDb.host || 'localhost';
-  const port = localDb.port || 5432;
-  const name = localDb.name || 'hrms';
-  const user = localDb.user || 'postgres';
-  // Only encode if it hasn't been encoded yet (heuristic: doesn't contain %)
-  const pass = (localDb.pass && !localDb.pass.includes('%')) ? encodeURIComponent(localDb.pass) : (localDb.pass || '');
-  
-  switch (type) {
-    case 'mysql':  return `mysql://${user}:${pass}@${host}:${port}/${name}`;
-    case 'mssql':  return `sqlserver://${host}:${port};database=${name};user=${user};password=${localDb.pass || ''};trustServerCertificate=true`;
-    default:       return `postgresql://${user}:${pass}@${host}:${port}/${name}`;
-  }
-}
-
-/**
- * @description Centralized resolver for tenant database *base* connection strings.
- * Handles environment-specific fallbacks and AES decryption.
- * This function returns the raw connection string without any `?schema=` parameter.
- * The caller is responsible for appending the schema if needed (e.g., for Prisma client instantiation).
- * @param {string} dbMode - Deployment mode ('cloud', 'local', etc.)
- * @param {Object} tenantData - Tenant metadata from central database or request body
- * @param {string} [optionalUrl] - Explicit override URL
- * @returns {string|null} Base connection string
+ * Compatibility wrapper for older callers. All tenant DB routing must use the
+ * audited storage lifecycle; this deliberately rejects legacy/unclassified
+ * records and unsupported database modes instead of silently falling back.
  */
 function resolveTenantDbUrl(dbMode, tenantData, optionalUrl) {
-  const isDev = process.env.NODE_ENV === 'development';
-  
-  /**
-   * Safe decryption helper.
-   */
-  const d = (val) => {
-    if (!val || typeof val !== 'string' || !val.includes(':') || val.length < 32) return val;
-    try { return decrypt(val); } catch { return val; }
+  const tenant = {
+    ...tenantData,
+    db_mode: dbMode || tenantData?.db_mode,
+    db_url: tenantData?.db_url || optionalUrl || null,
   };
-
-  let resolvedUrl = null;
-  const schema = tenantData?.schema_name || null;
-
-  switch (dbMode) {
-    case 'cloud':
-      // For 'cloud' mode, if a specific db_url is provided (e.g., for legacy tenants), use it.
-      // Otherwise, fall back to the platform's shared cloud database URL from environment variables.
-      if (tenantData?.db_url) {
-        resolvedUrl = d(tenantData.db_url);
-      } else {
-        const fallbackUrl = process.env.CLOUD_TENANT_DATABASE_URL || process.env.DEV_TENANT_DATABASE_URL;
-        if (!fallbackUrl) {
-          // Log a warning but don't throw here, let the global fallback handle it if in dev.
-          logger.warn(`[resolveTenantDbUrl] CLOUD_TENANT_DATABASE_URL or DEV_TENANT_DATABASE_URL not set for cloud mode.`);
-        }
-        resolvedUrl = fallbackUrl;
-      }
-      break;
-    case 'external_cloud':
-      // For 'external_cloud' mode, a db_url is expected.
-      // Log a warning if it's missing but don't throw, allowing for potential dev fallbacks.
-      resolvedUrl = d(tenantData?.db_url || optionalUrl);
-      if (!resolvedUrl) logger.warn(`[resolveTenantDbUrl] External DB URL missing or invalid for external_cloud mode.`);
-      break;
-    case 'local':
-    case 'hybrid':
-      // Merge nested localDb (from reg) and flat row (from login)
-      const raw = tenantData?.localDb || tenantData; 
-      if (!raw) { logger.warn(`[resolveTenantDbUrl] Local DB config missing for ${dbMode} mode.`); break; }
-      
-      // Map DB column names or Request property names to standard internal keys
-      const decryptedConfig = {
-        type: raw.local_db_type || raw.type || 'postgres',
-        host: d(raw.local_db_host || raw.host || 'localhost'),
-        port: raw.local_db_port || raw.port || 5432,
-        name: raw.local_db_name || raw.name || 'hrms',
-        user: d(raw.local_db_user || raw.user || 'postgres'),
-        pass: d(raw.local_db_pass || raw.pass || ''),
-      };
-      resolvedUrl = buildLocalUrl(decryptedConfig);
-      break;
-  }
-
-  // Global fallback for development: if resolution failed and we are in dev mode, use the DEV_TENANT_DATABASE_URL.
-  if (!resolvedUrl && isDev && process.env.DEV_TENANT_DATABASE_URL) {
-    resolvedUrl = process.env.DEV_TENANT_DATABASE_URL;
-    if (resolvedUrl) logger.info(`[DB-Resolver] Resolution failed for ${dbMode}, falling back to DEV_TENANT_DATABASE_URL`);
-  }
-  if (!resolvedUrl) return null; // Final check: if no URL could be resolved, return null.
-  // If a specific schema is defined (Standard for Multi-tenancy), append it
-  if (schema && (dbMode === 'cloud' || dbMode === 'external_cloud')) {
-    resolvedUrl = appendSchemaToUrl(resolvedUrl, schema);
-  }
-
-  logger.debug(`[DB-Resolver] Resolved URL: ${mask(resolvedUrl)}`);
-
-  return resolvedUrl;
+  return resolveTenantStorageTarget(tenant, {
+    cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+    decryptValue: (value) => decrypt(value) || value,
+  }).databaseUrl;
 }
 
 /**
@@ -132,7 +51,8 @@ async function provisionDefaultModules(tx, tenantId) {
  */
 const registerTenant = async (req, res) => {
   try {
-    const { company, subdomain, customDomain, dbMode, localDb, externalDbUrl, cloudBackupUrl, admin, consent } = req.body;
+    const { company, subdomain, customDomain, dbMode: requestedDbMode, localDb, externalDbUrl, admin, consent } = req.body;
+    const dbMode = requestedDbMode || 'cloud';
     
     // 1. Validation
     const missing = [];
@@ -149,11 +69,14 @@ const registerTenant = async (req, res) => {
     if (admin.password.length < 8)
       return sendError(res, ERROR_CODES.VALIDATION, 'Password must be at least 8 characters', 400);
 
-    if (!/^[a-z0-9-]+$/.test(subdomain.toLowerCase().trim()))
-      return sendError(res, ERROR_CODES.VALIDATION, 'Subdomain: lowercase letters, numbers, hyphens only', 400);
+    const cleanSubdomain = normalizeTenantSubdomain(subdomain);
+    if (!cleanSubdomain) {
+      return sendError(res, ERROR_CODES.VALIDATION,
+        'Subdomain must be 1–63 characters, use lowercase letters, numbers and internal hyphens, and start/end with a letter or number.',
+        400, { field: 'subdomain' });
+    }
 
     const reserved = ['api', 'admin', 'platform', 'app', 'www', 'mail', 'syntern'];
-    const cleanSubdomain = subdomain.toLowerCase().trim();
     if (reserved.includes(cleanSubdomain)) {
       return sendError(res, ERROR_CODES.VALIDATION, `Subdomain "${cleanSubdomain}" is reserved.`, 400);
     }
@@ -162,122 +85,222 @@ const registerTenant = async (req, res) => {
     const cleanPan         = company?.pan?.trim().toUpperCase() || null;
     const cleanEmail       = admin.email.toLowerCase().trim();
     const cleanPhone       = admin.phone?.replace(/\s/g, '') || null;
-    const cleanCustomDomain = customDomain?.trim().toLowerCase() || null;
+    const cleanCustomDomain = customDomain ? normalizeCustomDomain(customDomain) : null;
+    if (customDomain && !cleanCustomDomain) {
+      return sendError(res, ERROR_CODES.VALIDATION,
+        'Custom domain must contain valid DNS labels (1–63 characters each) and be no longer than 253 characters.',
+        400, { field: 'customDomain' });
+    }
 
-    if (cleanCustomDomain && !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(cleanCustomDomain)) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Custom domain must be a valid hostname', 400);
+    const selectedDbMode = dbMode;
+    if (['local', 'external_cloud'].includes(selectedDbMode) && !customerDatabaseConnectionsEnabled()) {
+      return sendError(res, ERROR_CODES.VALIDATION,
+        'Customer-managed PostgreSQL connections are temporarily disabled until the server deployment has an approved outbound network security policy. Please use managed cloud registration or contact the platform administrator.',
+        503, { code: 'CUSTOMER_DATABASE_CONNECTIONS_DISABLED' });
+    }
+    if (!['cloud', 'local', 'external_cloud'].includes(selectedDbMode)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Choose a supported PostgreSQL deployment mode: managed cloud, own server, or own cloud database.', 400, { field: 'dbMode' });
+    }
+    if (selectedDbMode === 'local' && localDb?.type && !['postgres', 'postgresql'].includes(String(localDb.type).toLowerCase())) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Only PostgreSQL is supported for new registrations.', 400, { field: 'localDb.type' });
+    }
+    if (selectedDbMode === 'external_cloud' && !/^postgres(?:ql)?:\/\//i.test(String(externalDbUrl || '').trim())) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Your cloud database URL must use PostgreSQL (postgres:// or postgresql://).', 400, { field: 'externalDbUrl' });
+    }
+    if (cleanGstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(cleanGstin)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Enter a valid 15-character GSTIN.', 400, { field: 'gstin' });
+    }
+    if (cleanPan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanPan)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Enter a valid 10-character PAN.', 400, { field: 'pan' });
+    }
+    if (cleanGstin && cleanPan && cleanGstin.substring(2, 12) !== cleanPan) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'The PAN must match the PAN contained in the GSTIN.', 400, { field: 'pan' });
+    }
+    if (!cleanGstin && !cleanPan) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Enter your GSTIN or PAN to identify your business.', 400, { field: 'gstin' });
     }
 
     if (cleanGstin) {
-      const existingGstin = await centralPrisma.$queryRaw`
+      const existingGstin = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
         SELECT id, name, legal_name, subdomain FROM tenants
         WHERE gstin = ${cleanGstin} AND deleted_at IS NULL
         LIMIT 1
-      `;
+      `);
       if (existingGstin.length > 0) {
         return sendError(res, ERROR_CODES.CONFLICT, `This GSTIN is already registered with ${existingGstin[0].name} (${existingGstin[0].subdomain}).`, 409, { field: 'gstin' });
       }
     }
 
-    if ((dbMode === 'local' || dbMode === 'hybrid') && !localDb?.host)
+    if ((selectedDbMode === 'local') && !localDb?.host)
       return sendError(res, ERROR_CODES.VALIDATION, 'Local database host is required', 400);
-    if (dbMode === 'external_cloud' && !externalDbUrl)
+    if (selectedDbMode === 'external_cloud' && !externalDbUrl)
       return sendError(res, ERROR_CODES.VALIDATION, 'Database connection URL is required', 400);
-    if (dbMode === 'hybrid' && !cloudBackupUrl)
-      return sendError(res, ERROR_CODES.VALIDATION, 'Cloud backup URL is required for hybrid mode', 400);
 
-    const existingSubdomain = await centralPrisma.$queryRaw`
+    const existingSubdomain = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id FROM tenants WHERE subdomain = ${cleanSubdomain} AND deleted_at IS NULL LIMIT 1
-    `;
+    `);
     if (existingSubdomain.length > 0)
       return sendError(res, ERROR_CODES.CONFLICT, `Subdomain "${cleanSubdomain}" is already taken.`, 409, { field: 'subdomain' });
 
     if (cleanCustomDomain) {
-      const existingCustomDomain = await centralPrisma.$queryRaw`
+      const existingCustomDomain = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
         SELECT id FROM tenants WHERE LOWER(custom_domain) = LOWER(${cleanCustomDomain}) AND deleted_at IS NULL LIMIT 1
-      `;
+      `);
       if (existingCustomDomain.length > 0) {
         return sendError(res, ERROR_CODES.CONFLICT, `The custom domain "${cleanCustomDomain}" is already registered.`, 409, { field: 'customDomain' });
       }
     }
 
-    const existingEmail = await centralPrisma.$queryRaw`
+    const existingEmail = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id FROM tenants WHERE admin_email = ${cleanEmail} AND deleted_at IS NULL LIMIT 1
-    `;
+    `);
     if (existingEmail.length > 0)
       return sendError(res, ERROR_CODES.CONFLICT, 'An account is already registered with this email.', 409, { field: 'email' });
 
-    const existingIndex = await centralPrisma.$queryRaw`
+    const existingIndex = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id FROM central_user_index WHERE email = ${cleanEmail} AND is_active = true LIMIT 1
-    `;
+    `);
     if (existingIndex.length > 0)
       return sendError(res, ERROR_CODES.CONFLICT, 'This email is already linked to an account.', 409, { field: 'email' });
 
     if (cleanPhone) {
-      const existingPhone = await centralPrisma.$queryRaw`
+      const existingPhone = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
         SELECT id FROM tenants WHERE admin_phone = ${cleanPhone} AND deleted_at IS NULL LIMIT 1
-      `;
+      `);
       if (existingPhone.length > 0)
         return sendError(res, ERROR_CODES.CONFLICT, 'Mobile number already registered.', 409, { field: 'phone' });
     }
 
     const tenantId = uuidv4();
+    // Generate the operational company identity before the Central tenant row is inserted.
+    // This immutable mapping is the only safe anchor for later bootstrap recovery.
+    const operationalCompanyId = uuidv4();
     const adminUserId = uuidv4();
-    let dbUrl = null;
+    let dbUrl = selectedDbMode === 'external_cloud' ? String(externalDbUrl).trim() : null;
     let localDbHost = null, localDbPort = null, localDbName = null;
     let localDbUser = null, localDbPass = null, localDbType = null;
 
-    switch (dbMode) {
-      case 'cloud': break;
-      case 'external_cloud': dbUrl = externalDbUrl; break;
-      case 'local':
-        localDbHost = encrypt(localDb.host || 'localhost'); localDbPort = localDb.port ? parseInt(localDb.port) : 5432;
-        localDbName = localDb.name || 'hrms'; localDbUser = encrypt(localDb.user || 'postgres');
-        localDbPass = localDb.pass || null;   localDbType = localDb.type || 'postgres';
-        break;
-      case 'hybrid':
-        localDbHost = encrypt(localDb.host || 'localhost'); localDbPort = localDb.port ? parseInt(localDb.port) : 5432;
-        localDbName = localDb.name || 'hrms'; localDbUser = encrypt(localDb.user || 'postgres');
-        localDbPass = localDb.pass || null;   localDbType = localDb.type || 'postgres';
-        dbUrl = cloudBackupUrl;
-        break;
-    }
-
-    const tenantDbUrl = resolveTenantDbUrl(dbMode, localDb, externalDbUrl);
-    const schemaName = tenantDbUrl && (dbMode === 'cloud' || dbMode === 'external_cloud')
-      ? `tenant_${cleanSubdomain}`
-      : null;
-
-    if (tenantDbUrl) {
-      const testClient = new PrismaClient({ datasources: { db: { url: tenantDbUrl } } });
-      try {
-        await testClient.$connect();
-      } catch (e) {
-        return sendError(res, ERROR_CODES.VALIDATION, `DB connection failed: ${e.message}`, 400);
-      } finally {
-        await testClient.$disconnect();
+    let localDbUrl = null;
+    if (selectedDbMode === 'local') {
+      localDbType = String(localDb.type || 'postgres').toLowerCase();
+      if (!['postgres', 'postgresql'].includes(localDbType)) {
+        return sendError(res, ERROR_CODES.VALIDATION, 'Only PostgreSQL is supported for customer-hosted databases.', 400, { field: 'localDb.type' });
       }
+      if (!localDb.host || !localDb.name || !localDb.user) {
+        return sendError(res, ERROR_CODES.VALIDATION, 'Local PostgreSQL requires host, database name and username.', 400, { field: 'localDb' });
+      }
+      localDbHost = encrypt(String(localDb.host).trim());
+      localDbPort = localDb.port ? Number(localDb.port) : 5432;
+      localDbName = String(localDb.name).trim();
+      localDbUser = encrypt(String(localDb.user).trim());
+      localDbPass = localDb.pass ? encrypt(String(localDb.pass)) : null;
+      localDbUrl = buildLocalPostgresUrl({
+        local_db_type: localDbType,
+        local_db_host: localDb.host,
+        local_db_port: localDbPort,
+        local_db_name: localDbName,
+        local_db_user: localDb.user,
+        local_db_pass: localDb.pass || '',
+      }, (value) => value);
     }
 
-    await centralPrisma.$transaction(async (tx) => {
+    const storageDescriptor = buildStorageDescriptor({
+      tenantId,
+      plan: 'trial',
+      dbMode: selectedDbMode,
+      dbUrl: selectedDbMode === 'local' ? localDbUrl : dbUrl,
+    });
+    const storageTenant = {
+      id: tenantId,
+      plan: 'trial',
+      db_mode: selectedDbMode,
+      db_url: dbUrl,
+      schema_name: storageDescriptor.schemaName,
+      storage_tier: storageDescriptor.storageTier,
+      storage_status: 'ready',
+      local_db_type: localDbType,
+      local_db_host: localDb?.host || null,
+      local_db_port: localDbPort,
+      local_db_name: localDbName,
+      local_db_user: localDb?.user || null,
+      local_db_pass: localDb?.pass || null,
+    };
+    const storageTarget = resolveTenantStorageTarget(storageTenant, {
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+      decryptValue: (value) => decrypt(value) || value,
+    });
+    const tenantDbUrl = storageTarget.databaseUrl;
+    const schemaName = storageDescriptor.schemaName;
+
+    const testClient = new PrismaClient({ datasources: { db: { url: tenantDbUrl } } });
+    try {
+      await testClient.$connect();
+      const requiredTables = await testClient.$queryRaw`
+        SELECT
+          to_regclass('public.companies')::text AS companies,
+          to_regclass('public.roles')::text AS roles,
+          to_regclass('public.users')::text AS users,
+          to_regclass('public.employees')::text AS employees,
+          to_regclass('public.departments')::text AS departments,
+          to_regclass('public.designations')::text AS designations,
+          to_regclass('public.attendance')::text AS attendance,
+          to_regclass('public.leave_types')::text AS leave_types,
+          to_regclass('public.leave_balances')::text AS leave_balances,
+          to_regclass('public.leave_applications')::text AS leave_applications,
+          to_regclass('public.otp_store')::text AS otp_store,
+          to_regclass('public.audit_logs')::text AS audit_logs
+      `;
+      const missingTables = Object.entries(requiredTables[0] || {})
+        .filter(([, tableName]) => !tableName)
+        .map(([tableName]) => tableName);
+      if (missingTables.length > 0) {
+        logger.warn(`[registerTenant] HRMS schema preflight missing required tables for ${cleanSubdomain}`, { missingTables });
+        return sendError(res, ERROR_CODES.VALIDATION,
+          'The PostgreSQL database is reachable but the minimum HRMS launch schema is incomplete. Initialize the database with the supported PostgreSQL installation package before registering this workspace.',
+          400, { code: 'TENANT_SCHEMA_NOT_INSTALLED' });
+      }
+    } catch (e) {
+      logger.error(`[registerTenant] PostgreSQL preflight failed for ${cleanSubdomain}:`, { error: e.message });
+      return sendError(
+        res,
+        ERROR_CODES.VALIDATION,
+        'Unable to connect to PostgreSQL or verify the required HRMS tables. Check the database settings and installation.',
+        400,
+        { code: 'TENANT_DATABASE_PREFLIGHT_FAILED' }
+      );
+    } finally {
+      await testClient.$disconnect();
+    }
+
+    // The initial registration owns a bounded provisioning lease. Any future
+    // recovery worker must claim only after this lease expires and must present
+    // its own token for every lifecycle transition.
+    const storageLeaseToken = uuidv4();
+
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
       
       await tx.$executeRaw`
         INSERT INTO tenants (
-          id, name, legal_name, subdomain, custom_domain, plan, db_mode,
-          db_url, schema_name, local_db_host, local_db_port, local_db_name,
+          id, operational_company_id, name, legal_name, subdomain, custom_domain, plan, db_mode,
+          db_url, schema_name, storage_tier, storage_status,
+          storage_lease_token, storage_lease_expires_at, provisioning_attempts,
+          storage_provisioned_at,
+          storage_verified_at, local_db_host, local_db_port, local_db_name,
           local_db_user, local_db_pass, local_db_type, 
           admin_name, admin_email, admin_phone, 
           gstin, pan, city, state, primary_color, background_color, background_url, sitemap_url,
           is_active, is_setup_complete, created_at, updated_at
         ) VALUES (
-          ${tenantId}::uuid, ${company.name.trim()}, ${company.legalName || null},
+          ${tenantId}::uuid, ${operationalCompanyId}::uuid, ${company.name.trim()}, ${company.legalName || null},
           ${cleanSubdomain}, ${cleanCustomDomain}, 'free', ${dbMode || 'cloud'},
-          ${dbUrl ? encrypt(dbUrl) : null}, NULL, ${localDbHost}, ${localDbPort}, ${localDbName},
-          ${localDbUser}, ${localDbPass ? encrypt(localDbPass) : null}, ${localDbType}, 
+          ${dbUrl ? encrypt(dbUrl) : null}, ${schemaName}, ${storageDescriptor.storageTier}, 'provisioning',
+          ${storageLeaseToken}::uuid, NOW() + INTERVAL '30 minutes', 1,
+          NULL, NULL, ${localDbHost}, ${localDbPort}, ${localDbName},
+          ${localDbUser}, ${localDbPass}, ${localDbType}, 
           ${admin.name.trim()}, ${cleanEmail}, ${cleanPhone},
-          ${company.gstin || null}, ${company.pan || null},
+          ${cleanGstin}, ${cleanPan},
           ${company.city || null}, ${company.state || null}, '#2563eb', '#f8fafc', NULL, NULL,
-          true, false, NOW(), NOW()
+          false, false, NOW(), NOW()
         )
       `;
 
@@ -288,7 +311,7 @@ const registerTenant = async (req, res) => {
           (id, email, subdomain, company_id, user_id, is_platform_admin, is_active, created_at)
         VALUES
           (${uuidv4()}::uuid, ${cleanEmail}, ${cleanSubdomain},
-           ${tenantId}::uuid, ${adminUserId}::uuid, false, true, NOW())
+           ${tenantId}::uuid, ${adminUserId}::uuid, false, false, NOW())
       `;
 
       // NEW: Initialize Pricing Config based on Dynamic Settings
@@ -300,7 +323,7 @@ const registerTenant = async (req, res) => {
       let initialBasePaise = (defaultPlan.price || 1499) * 100;
       let initialEmpCap = defaultPlan.baseEmployees || 25;
 
-      if (dbMode === 'local' || dbMode === 'hybrid' || dbMode === 'external_cloud') {
+      if (dbMode === 'local' || dbMode === 'external_cloud') {
         initialBasePaise = 250000; // Higher software fee for unlimited
         initialEmpCap = null;      // Unlimited employees
       }
@@ -324,50 +347,21 @@ const registerTenant = async (req, res) => {
       `;
     });
 
-    // After central DB entry, handle schema creation for managed databases.
-    // If we have a managed database (cloud mode), we create a schema
-    const baseTenantDbUrl = resolveTenantDbUrl(dbMode, localDb, externalDbUrl); // Get base URL
-    const actualSchemaName = `tenant_${cleanSubdomain}`; // Always derive schema name consistently
-
-    if (dbMode === 'cloud' || dbMode === 'external_cloud') {
-      if (baseTenantDbUrl) {
-        try {
-          const sourceSchema = process.env.TENANT_TEMPLATE_SCHEMA || 'public';
-          await cloneSchema(baseTenantDbUrl, sourceSchema, actualSchemaName); // Pass base URL
-        } catch (cloneErr) {
-          logger.error(`[registerTenant] Schema cloning failed for ${cleanSubdomain}:`, cloneErr);
-        }
-      }
-    }
-
-    // Update the tenant record with the actual schema name.
-    await centralPrisma.$executeRaw`
-      UPDATE tenants SET schema_name = ${actualSchemaName} WHERE id = ${tenantId}::uuid
-    `;
+    // Storage was connection- and schema-checked before the Central tenant record
+    // was created. Free/Trial managed-cloud tenants share public; customer-owned
+    // PostgreSQL instances are dedicated databases and do not get schema overrides.
+    const schemaProvisioned = true;
 
     // Seed the tenant's database with initial company, roles, and admin user data.
     const targetDbUrl = tenantDbUrl;
     let seedSucceeded = false;
 
     if (targetDbUrl) {
-      const tenantPrisma = new PrismaClient({ datasources: { db: { url: appendSchemaToUrl(baseTenantDbUrl, actualSchemaName) } } }); // Use base URL + schema
+      const tenantPrisma = new PrismaClient({ datasources: { db: { url: targetDbUrl } } });
       try {
-        const companyId = uuidv4();
-
-        await tenantPrisma.$executeRaw`
-          INSERT INTO companies (
-            id, name, legal_name, gstin, pan, city, state, email, phone, is_active, created_at, updated_at
-          ) VALUES (
-            ${companyId}::uuid, ${company.name.trim()}, ${company.legalName || null},
-            ${company.gstin || null}, ${company.pan || null},
-            ${company.city || null}, ${company.state || null},
-            ${company.email || cleanEmail}, ${company.phone || cleanPhone},
-            true, NOW(), NOW()
-          )
-        `;
-
-        // Create a default 'Super Admin' role for the new tenant.
+        const companyId = operationalCompanyId;
         const roleId = uuidv4();
+        const passwordHash = await bcrypt.hash(admin.password, 12);
         const permissions = JSON.stringify({
           employees:   { view: true, create: true, edit: true, delete: true, export: true, unmask: true },
           attendance:  { view: true, create: true, edit: true, delete: true, export: true, approve: true },
@@ -384,29 +378,104 @@ const registerTenant = async (req, res) => {
           audit:       { view: true },
         });
 
-        await tenantPrisma.$executeRaw`
-          INSERT INTO roles (id, company_id, name, description, permissions, is_system, created_at, updated_at)
-          VALUES (${roleId}::uuid, ${companyId}::uuid, 'Super Admin', 'Full access', ${permissions}::jsonb, true, NOW(), NOW())
-        `;
+        // Keep company, role and admin creation atomic. A failed insert must not
+        // leave partial operational records that make a retry create duplicates.
+        await tenantPrisma.$transaction(async (tx) => {
+          await tx.$executeRaw`
+            INSERT INTO companies (
+              id, name, legal_name, gstin, pan, city, state, email, phone, is_active, created_at, updated_at
+            ) VALUES (
+              ${companyId}::uuid, ${company.name.trim()}, ${company.legalName || null},
+              ${cleanGstin}, ${cleanPan},
+              ${company.city || null}, ${company.state || null},
+              ${company.email || cleanEmail}, ${company.phone || cleanPhone},
+              true, NOW(), NOW()
+            )
+          `;
 
-        // Create the initial admin user for the tenant.
-        const passwordHash = await bcrypt.hash(admin.password, 12);
-        await tenantPrisma.$executeRaw`
-          INSERT INTO users (id, company_id, role_id, email, phone, password_hash, is_active, is_first_login, created_at, updated_at)
-          VALUES (
-            ${adminUserId}::uuid, ${companyId}::uuid, ${roleId}::uuid,
-            ${cleanEmail}, ${cleanPhone}, ${passwordHash}, true, true, NOW(), NOW()
-          )
-        `;
+          await tx.$executeRaw`
+            INSERT INTO roles (id, company_id, name, description, permissions, is_system, created_at, updated_at)
+            VALUES (${roleId}::uuid, ${companyId}::uuid, 'Super Admin', 'Full access', ${permissions}, true, NOW(), NOW())
+          `;
+
+          await tx.$executeRaw`
+            INSERT INTO users (id, company_id, role_id, email, phone, password_hash, is_active, is_first_login, created_at, updated_at)
+            VALUES (
+              ${adminUserId}::uuid, ${companyId}::uuid, ${roleId}::uuid,
+              ${cleanEmail}, ${cleanPhone}, ${passwordHash}, true, true, NOW(), NOW()
+            )
+          `;
+        });
 
         seedSucceeded = true;
-        logger.info(`✅ Tenant DB seeded: ${cleanSubdomain} | admin: ${cleanEmail}`);
+        logger.info(`Tenant DB seeded atomically: ${cleanSubdomain} | admin: ${cleanEmail}`);
       } catch (seedErr) {
         logger.error(`[registerTenant] Tenant DB seed FAILED for ${cleanSubdomain}:`, seedErr);
       } finally {
         await tenantPrisma.$disconnect();
       }
     }
+
+    if (!schemaProvisioned || !seedSucceeded) {
+      logger.error(`[registerTenant] Provisioning incomplete for ${cleanSubdomain}; tenant remains inactive.`);
+      try {
+        await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+          UPDATE tenants
+          SET storage_status = 'failed',
+              storage_error_code = 'TENANT_SEED_FAILED',
+              storage_lease_token = NULL,
+              storage_lease_expires_at = NULL,
+              updated_at = NOW()
+          WHERE id = ${tenantId}::uuid
+            AND storage_lease_token = ${storageLeaseToken}::uuid
+            AND is_active = false
+            AND storage_status = 'provisioning'
+        `);
+      } catch (stateErr) {
+        logger.error(`[registerTenant] Could not record failed provisioning state for ${cleanSubdomain}:`, { error: stateErr.message });
+      }
+      return sendError(
+        res,
+        ERROR_CODES.SERVER,
+        'Tenant workspace provisioning failed. The account is inactive and requires a safe provisioning retry or support recovery.',
+        503,
+        { code: 'TENANT_PROVISIONING_FAILED' }
+      );
+    }
+
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const activated = await tx.$queryRaw`
+        UPDATE tenants
+        SET storage_status = 'ready',
+            storage_provisioned_at = NOW(),
+            storage_verified_at = NOW(),
+            storage_lease_token = NULL,
+            storage_lease_expires_at = NULL,
+            storage_error_code = NULL,
+            is_active = true,
+            is_setup_complete = true,
+            updated_at = NOW()
+        WHERE id = ${tenantId}::uuid
+          AND storage_status = 'provisioning'
+          AND storage_lease_token = ${storageLeaseToken}::uuid
+          AND storage_lease_expires_at > NOW()
+          AND is_active = false
+        RETURNING id
+      `;
+      if (activated.length !== 1) {
+        throw new Error('TENANT_PROVISIONING_LEASE_LOST');
+      }
+      const indexed = await tx.$executeRaw`
+        UPDATE central_user_index
+        SET is_active = true, updated_at = NOW()
+        WHERE company_id = ${tenantId}::uuid
+          AND user_id = ${adminUserId}::uuid
+          AND is_active = false
+      `;
+      if (indexed !== 1) {
+        throw new Error('TENANT_ADMIN_INDEX_ACTIVATION_FAILED');
+      }
+    });
 
     const portalUrl = cleanCustomDomain ? `https://${cleanCustomDomain}` : `https://${cleanSubdomain}.syntern.in`;
     const loginUrl = `${portalUrl}/login`;
@@ -482,12 +551,12 @@ async function requestBranchLink(gstin, targetTenantId, metadata = {}) {
   }
 
   const pan = gstinUpper.substring(2, 12);
-  const targetRows = await centralPrisma.$queryRaw`
+  const targetRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
     SELECT id, name, legal_name, gstin, pan
     FROM tenants
     WHERE id = ${targetTenantId}::uuid AND deleted_at IS NULL
     LIMIT 1
-  `;
+  `);
   const target = targetRows[0];
   if (!target) {
     throw new Error('Target tenant not found');
@@ -496,21 +565,21 @@ async function requestBranchLink(gstin, targetTenantId, metadata = {}) {
     throw new Error('Target tenant PAN does not match the GSTIN PAN');
   }
 
-  const existingGstin = await centralPrisma.$queryRaw`
+  const existingGstin = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
     SELECT id FROM tenants WHERE gstin = ${gstinUpper} AND deleted_at IS NULL LIMIT 1
-  `;
+  `);
   if (existingGstin.length > 0) {
     throw new Error('This GSTIN is already registered as a tenant.');
   }
 
-  const existingLink = await centralPrisma.$queryRaw`
+  const existingLink = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
     SELECT id FROM tenant_branch_links WHERE gstin = ${gstinUpper} LIMIT 1
-  `;
+  `);
   if (existingLink.length > 0) {
     throw new Error('A branch link request already exists for this GSTIN.');
   }
 
-  await centralPrisma.$executeRaw`
+  await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
     INSERT INTO tenant_branch_links (
       tenant_id, gstin, pan, branch_name, branch_no,
       city, state, pincode, address, status, requested_at
@@ -519,7 +588,7 @@ async function requestBranchLink(gstin, targetTenantId, metadata = {}) {
       ${metadata.city || null}, ${metadata.state || null}, ${metadata.pincode || null}, ${metadata.address || null},
       'pending', NOW()
     )
-  `;
+  `);
 
   return { success: true, message: 'Branch link request created successfully.' };
 }

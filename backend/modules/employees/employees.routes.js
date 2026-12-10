@@ -9,7 +9,7 @@ const extCtrl = require('./employees.extended.controller');
 const reqCtrl = require('./employees.update-request');
 const auth    = require('../../shared/middleware/auth');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
-const { checkPermission } = require('../../shared/middleware/permission');
+const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const { sendError }       = require('../../shared/utils/response');
 
 const UPLOAD_DIR = path.join(__dirname, '../../../uploads/employees');
@@ -41,6 +41,7 @@ const photoUpload = multer({
 });
 
 router.use(auth);
+router.use(checkModuleEnabled('employees'));
 
 let extLoaded = true;
 try {
@@ -112,6 +113,7 @@ router.post(
   '/bulk-import',
   requireSetupComplete,
   checkPermission('employees', 'create'),
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.bulkImport
 );
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
@@ -145,7 +147,7 @@ router.delete(
   checkPermission('employees', 'delete'),
   ctrl.softDelete
 );
-router.get('/:id/unmask', checkPermission('employees', 'view'), ctrl.unmask);
+router.get('/:id/unmask', checkSensitivePermission('employees', 'view_sensitive'), ctrl.unmask);
 
 router.post(
   '/:id/restore',
@@ -168,7 +170,7 @@ router.put(
 
 router.post('/:id/update-request', reqCtrl.submit);
 
-router.get('/:id/bank', checkPermission('employees', 'view'), ctrl.getBankAccounts);
+router.get('/:id/bank', checkSensitivePermission('employees', 'view_sensitive'), ctrl.getBankAccounts);
 router.post(
   '/:id/bank',
   requireSetupComplete,

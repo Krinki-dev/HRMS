@@ -1,5 +1,5 @@
-﻿const nodemailer = require('nodemailer');
-const logger = require('./logger');
+﻿const logger = require('./logger');
+const emailService = require('./emailService');
 const { THEME } = require('./uiConstants');
 
 /**
@@ -7,13 +7,6 @@ const { THEME } = require('./uiConstants');
  */
 async function sendBillingEmail(to, subject, content) {
   try {
-    const transporter = nodemailer.createTransport({
-      host:   process.env.SMTP_HOST,
-      port:   process.env.SMTP_PORT || 587,
-      secure: process.env.SMTP_SECURE === 'true',
-      auth:   { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-    });
-
     const html = `
       <div style="font-family: sans-serif; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px;">
         <h2 style="color: #2563eb;">Syntern HRMS</h2>
@@ -28,16 +21,16 @@ async function sendBillingEmail(to, subject, content) {
       </div>
     `;
 
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to,
-      subject,
-      html,
-    });
-
+    const result = await emailService.sendCustom(null, null, { to, subject, html });
+    if (result?.skipped) {
+      logger.warn(`[BillingEmailer] Email not sent: ${result.reason}`);
+      return result;
+    }
     logger.info(`${THEME.ICONS.SUCCESS} Billing email sent to ${to}: ${subject}`);
+    return result;
   } catch (err) {
     logger.error(`${THEME.ICONS.ERROR} Failed to send billing email: ${err.message}`);
+    return { success: false, error: err.message };
   }
 }
 

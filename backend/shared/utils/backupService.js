@@ -1,18 +1,24 @@
-﻿﻿const { execSync, exec } = require('child_process');
-const { promisify }      = require('util');
-const execAsync          = promisify(exec);
+const { spawn }          = require('child_process');
+const { pipeline }       = require('stream/promises');
 const fs                 = require('fs');
 const path               = require('path');
 const crypto             = require('crypto');
 const logger             = require('./logger');
-const zlib               = require('zlib');
+const { createGzip }    = require('zlib');
+const { createWriteStream } = require('fs');
 const { decrypt, encrypt } = require('./encryption');
 const emailService       = require('./emailService');
 const { centralPrisma }  = require('./centralPrisma');
+const { withPlatformAdminRLS } = require('./rlsContext');
+const { resolveTenantStorageTarget } = require('./tenantStorageResolver');
 
 function tryDecrypt(val) {
   if (!val) return val;
   try { return decrypt(val); } catch { return val; }
+}
+
+function withBackupRLS(db, callback) {
+  return db === centralPrisma ? withPlatformAdminRLS(db, callback) : callback(db);
 }
 
 function tmpPath(filename) {
@@ -21,62 +27,87 @@ function tmpPath(filename) {
 
 function parseDbUrl(url) {
   try {
-    const u = new URL(url.replace('postgresql://', 'http://').replace('postgres://', 'http://'));
+    const parsed = new URL(url);
+    if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+      throw new Error('Only PostgreSQL backups are supported.');
+    }
+    if (!parsed.hostname || !parsed.pathname || parsed.pathname === '/') {
+      throw new Error('Database URL must include a host and database name.');
+    }
     return {
-      protocol: url.split(':')[0],
-      host: u.hostname,
-      port: u.port || '5432',
-      user: u.username,
-      pass: decodeURIComponent(u.password),
-      name: u.pathname.replace('/', ''),
-      fullUrl: url
+      host: parsed.hostname,
+      port: parsed.port || '5432',
+      user: decodeURIComponent(parsed.username),
+      pass: decodeURIComponent(parsed.password),
+      name: decodeURIComponent(parsed.pathname.slice(1)),
+      schema: parsed.searchParams.get('schema'),
     };
-  } catch {
-    return null;
+  } catch (error) {
+    if (error.message.includes('Only PostgreSQL') || error.message.includes('must include')) throw error;
+    throw new Error('Cannot parse PostgreSQL database URL for backup.');
   }
 }
 
 async function createDump(dbUrl, companyId, dbType = 'postgres') {
-  const timestamp  = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const filename   = `backup_${companyId.slice(0, 8)}_${timestamp}.sql.gz`;
-  const filePath   = tmpPath(filename);
-  const parsed     = parseDbUrl(dbUrl);
+  if (dbType !== 'postgres' && dbType !== 'postgresql') {
+    throw new Error('Only PostgreSQL backups are supported by the tenant storage architecture.');
+  }
 
-  if (!parsed) throw new Error('Cannot parse database URL for backup');
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const filename = `backup_${companyId.slice(0, 8)}_${timestamp}.sql.gz`;
+  const filePath = tmpPath(filename);
+  const parsed = parseDbUrl(dbUrl);
+  const args = [
+    '--no-password',
+    '--format=plain',
+    '--host', parsed.host,
+    '--port', parsed.port,
+    '--username', parsed.user,
+    '--dbname', parsed.name,
+  ];
+  if (parsed.schema) args.push('--schema', parsed.schema);
+
+  const child = spawn('pg_dump', args, {
+    env: { ...process.env, PGPASSWORD: parsed.pass },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+
+  let stderr = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+
+  const exitPromise = new Promise((resolve, reject) => {
+    child.once('error', (error) => reject(new Error(`pg_dump could not start: ${error.message}`)));
+    child.once('close', (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error(`pg_dump failed (code=${code}, signal=${signal || 'none'}): ${stderr.trim()}`));
+    });
+  });
 
   try {
-    if (dbType === 'mysql' || parsed.protocol.includes('mysql')) {
-      // MySQL Adapter
-      await execAsync(
-        `mysqldump -h ${parsed.host} -P ${parsed.port} -u ${parsed.user} -p"${parsed.pass}" ${parsed.name} | gzip > "${filePath}"`
-      );
-    } else {
-      // PostgreSQL Adapter (Default)
-      const env = { ...process.env, PGPASSWORD: parsed.pass };
-      await execAsync(
-        `pg_dump -h ${parsed.host} -p ${parsed.port} -U ${parsed.user} -d ${parsed.name} | gzip > "${filePath}"`,
-        { env }
-      );
+    const streamPromise = pipeline(child.stdout, createGzip(), createWriteStream(filePath, { flags: 'wx' }));
+    const outcomes = await Promise.allSettled([streamPromise, exitPromise]);
+    const failed = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failed) {
+      if (!child.killed) child.kill();
+      await streamPromise.catch(() => {});
+      throw failed.reason;
     }
 
     const stats = fs.statSync(filePath);
+    if (!stats.size) throw new Error('pg_dump produced an empty backup artifact.');
+    const header = Buffer.alloc(2);
+    const fd = fs.openSync(filePath, 'r');
+    try { fs.readSync(fd, header, 0, 2, 0); } finally { fs.closeSync(fd); }
+    if (header[0] !== 0x1f || header[1] !== 0x8b) {
+      throw new Error('Backup artifact failed gzip format validation.');
+    }
     return { filePath, filename, sizeBytes: stats.size };
-  } catch (pgDumpErr) {
-    logger.warn(`[Backup] Native dump tools not found for ${dbType}, using Node fallback:`, pgDumpErr.message);
-    
-    // Cross-platform Fallback (using zlib instead of gzip command)
-    const jsonFile = filePath.replace('.sql.gz', '.json.gz');
-    const rawData = JSON.stringify({
-      note: 'pg_dump not available — install postgresql-client for full backups',
-      timestamp: new Date().toISOString(),
-      company_id: companyId,
-    });
-
-    const compressed = zlib.gzipSync(Buffer.from(rawData));
-    fs.writeFileSync(jsonFile, compressed);
-
-    const stats = fs.statSync(jsonFile);
-    return { filePath: jsonFile, filename: filename.replace('.sql.gz', '.json.gz'), sizeBytes: stats.size };
+  } catch (error) {
+    if (!child.killed) child.kill();
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    throw error;
   }
 }
 
@@ -248,24 +279,32 @@ async function cleanOldBackups(config, provider) {
 async function runBackup(db, companyId) {
   const startTime = Date.now();
 
-  const config = await db.backup_config.findUnique({ where: { company_id: companyId } });
+  const config = await withBackupRLS(db, (tx) => tx.backup_config.findUnique({ where: { company_id: companyId } }));
   if (!config || !config.enabled || config.provider === 'none') {
     logger.info(`[Backup] Backup not configured or disabled for company ${companyId}`);
     return { skipped: true };
   }
 
-  const tenantCfg = await db.tenant_db_config.findUnique({ where: { company_id: companyId } });
-  const dbUrl = tenantCfg?.cloud_db_url
-    ? tryDecrypt(tenantCfg.cloud_db_url)
-    : process.env.DEV_TENANT_DATABASE_URL;
+  // Never dump an entire multi-tenant database as a tenant-specific backup.
+  // Legacy and shared storage need their own audited backup/restore implementation.
+  const tenant = await withBackupRLS(db, (tx) => tx.tenants.findUnique({
+    where: { id: companyId },
+    select: { id: true, plan: true, db_mode: true, db_url: true, schema_name: true, storage_tier: true, storage_status: true, local_db_type: true, local_db_host: true, local_db_port: true, local_db_name: true, local_db_user: true, local_db_pass: true },
+  }));
+  const { getSafeBackupTarget } = require('./tenantBackupTarget');
+  getSafeBackupTarget(tenant);
+  const storageTarget = resolveTenantStorageTarget(tenant, {
+    cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+    decryptValue: (value) => decrypt(value) || value,
+  });
+  const dbUrl = storageTarget.databaseUrl;
 
-  // Determine DB type from config or URL
-  const dbType = tenantCfg?.db_type || (dbUrl.includes('mysql') ? 'mysql' : 'postgres');
+  const dbType = 'postgres';
 
-  await db.backup_config.update({
+  await withBackupRLS(db, (tx) => tx.backup_config.update({
     where: { company_id: companyId },
     data:  { last_backup_status: 'running' },
-  });
+  }));
 
   let filePath, filename, sizeBytes, uploadResult;
 
@@ -290,7 +329,7 @@ async function runBackup(db, companyId) {
 
     const duration = Math.round((Date.now() - startTime) / 1000);
 
-    await db.backup_config.update({
+    await withBackupRLS(db, (tx) => tx.backup_config.update({
       where: { company_id: companyId },
       data: {
         last_backup_at:       new Date(),
@@ -299,13 +338,13 @@ async function runBackup(db, companyId) {
         last_backup_file_url: uploadResult?.fileUrl || null,
         last_error:           null,
       },
-    });
+    }));
 
-    const company = db.companies
-      ? await db.companies.findFirst({ where: { id: companyId } })
-      : db.tenants
-        ? await db.tenants.findUnique({ where: { id: companyId }, select: { admin_email: true } })
-        : null;
+    const company = await withBackupRLS(db, (tx) => tx.companies
+      ? tx.companies.findFirst({ where: { id: companyId } })
+      : tx.tenants
+        ? tx.tenants.findUnique({ where: { id: companyId }, select: { admin_email: true } })
+        : null);
     const companyEmail = company?.email || company?.admin_email;
     if (companyEmail) {
       await emailService.sendBackupNotification(db, companyId, {
@@ -323,16 +362,16 @@ async function runBackup(db, companyId) {
   } catch (err) {
     logger.error(`[Backup] ✗ Failed for ${companyId}:`, err.message);
 
-    await db.backup_config.update({
+    await withBackupRLS(db, (tx) => tx.backup_config.update({
       where: { company_id: companyId },
       data: {
         last_backup_at:     new Date(),
         last_backup_status: 'failed',
         last_error:         err.message,
       },
-    }).catch(() => {});
+    }).catch(() => {}));
 
-    const company = await db.companies.findFirst({ where: { id: companyId } }).catch(() => null);
+    const company = await withBackupRLS(db, (tx) => tx.companies.findFirst({ where: { id: companyId } }).catch(() => null));
     if (company?.email) {
       await emailService.sendBackupNotification(db, companyId, {
         email:    company.email,
@@ -371,9 +410,9 @@ function scheduleAll() {
     logger.debug(`[Backup] Scheduler tick at ${currentTime} IST`);
 
     try {
-      const configs = await centralPrisma.backup_config.findMany({
+      const configs = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_config.findMany({
         where: { enabled: true },
-      });
+      }));
 
       for (const config of configs) {
         if (config.backup_time === currentTime) {

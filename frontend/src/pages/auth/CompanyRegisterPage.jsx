@@ -70,10 +70,9 @@ const INDIA_STATES = [
 ];
 
 const DB_MODES = [
-  { id:'cloud',          title:'Syntern Cloud (recommended)', desc:'We host your database. Zero setup, always accessible.',      badge:'Easiest',      badgeColor:C.green,   creds:null },
-  { id:'local',          title:'On-premise / local server',   desc:'Your own PostgreSQL, MySQL or SQL Server on-site.',          badge:'Full control', badgeColor:C.amber,   creds:'local' },
-  { id:'hybrid',         title:'Hybrid (local + cloud sync)', desc:'Local primary; cloud auto-syncs every 5 min as backup.',     badge:'Best of both', badgeColor:'#A78BFA', creds:'both' },
-  { id:'external_cloud', title:'Bring your own cloud DB',     desc:'Supabase, Neon, PlanetScale, Railway, or any Postgres URL.', badge:'Advanced',     badgeColor:'#60A5FA', creds:'url' },
+  { id:'cloud', title:'Syntern Cloud (recommended)', desc:'We host and manage PostgreSQL. Fastest way to start your trial.', badge:'Easiest', badgeColor:C.green, creds:null },
+  { id:'local', title:'Your own server (online or offline)', desc:'Use PostgreSQL on your own server or local network. Installation may require assistance.', badge:'Self-hosted', badgeColor:C.amber, creds:'local' },
+  { id:'external_cloud', title:'Your own cloud database', desc:'Connect a PostgreSQL database in your cloud account. Assisted setup may be required.', badge:'Bring your cloud', badgeColor:'#60A5FA', creds:'url' },
 ];
 
 function Field({ label, required, hint, locked, editable, children }) {
@@ -151,13 +150,8 @@ function LocalDbFields({ localDb, setLocalDb }) {
     <div style={S.credBox}>
       <div style={{fontSize:12,fontWeight:700,color:'#94A3CE',marginBottom:12,textTransform:'uppercase',letterSpacing:'0.4px'}}>Local database connection</div>
       <div style={{...S.row2,marginBottom:14}}>
-        <Field label="Database type">
-          <select value={localDb.type} onChange={e=>setLocalDb(d=>({...d,type:e.target.value,port:e.target.value==='mysql'?'3306':e.target.value==='mssql'?'1433':'5432'}))} style={S.select}>
-            <option value="postgres">PostgreSQL</option>
-            <option value="mysql">MySQL / MariaDB</option>
-            <option value="mssql">SQL Server (MSSQL)</option>
-            <option value="sqlite">SQLite (dev only)</option>
-          </select>
+        <Field label="Database engine">
+          <div style={{...S.inputRO,cursor:'default'}}>PostgreSQL only</div>
         </Field>
         <Field label="Port"><Input value={localDb.port} onChange={v=>setLocalDb(d=>({...d,port:v.replace(/\D/g,'')}))} placeholder="5432" maxLength={5}/></Field>
       </div>
@@ -175,7 +169,7 @@ function CloudUrlField({ value, onChange, label='Cloud database URL', placeholde
   return (
     <div style={S.credBox}>
       <div style={{fontSize:12,fontWeight:700,color:'#94A3CE',marginBottom:12,textTransform:'uppercase',letterSpacing:'0.4px'}}>{label}</div>
-      <Field label="Connection URL" required hint="Works with Supabase, Neon, PlanetScale, Railway, or any PostgreSQL / MySQL URL.">
+      <Field label="Connection URL" required hint="PostgreSQL connection URL only. Credentials are handled by the server.">
         <Input value={value} onChange={onChange} placeholder={placeholder}/>
       </Field>
     </div>
@@ -554,17 +548,19 @@ export default function CompanyRegisterPage() {
     setError('');
     if (step===1) {
       if (!company.name.trim())  { setError('Company name is required.');  return false; }
-      if (!company.email.trim()) { setError('Company email is required.'); return false; }
+      if (company.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(company.gstin)) { setError('Enter a valid 15-character GSTIN.'); return false; }
+      if (!company.pan && !company.gstin) { setError('Enter your GSTIN or PAN to identify your business.'); return false; }
+      if (company.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(company.pan)) { setError('Enter a valid 10-character PAN.'); return false; }
+      if (company.gstin && company.pan && company.gstin.substring(2, 12) !== company.pan) { setError('PAN must match the PAN contained in your GSTIN.'); return false; }
       return true;
     }
     if (step===2) {
       const mode = DB_MODES.find(m=>m.id===dbMode);
-      if (mode.creds==='local'||mode.creds==='both') {
+      if (mode.creds==='local') {
         if (!localDb.host) { setError('Database host is required.'); return false; }
         if (!localDb.name) { setError('Database name is required.'); return false; }
         if (!localDb.user) { setError('Database username is required.'); return false; }
       }
-      if (mode.creds==='both'&&!cloudUrl.trim()) { setError('Cloud sync URL is required for hybrid mode.'); return false; }
       if (mode.creds==='url' &&!cloudUrl.trim()) { setError('Database connection URL is required.'); return false; }
       return true;
     }
@@ -606,11 +602,10 @@ export default function CompanyRegisterPage() {
         subdomain,
         customDomain: domainType === 'custom' ? customDomain.trim().toLowerCase() : null,
         dbMode,
-        localDb:        dbMode==='local'||dbMode==='hybrid' ? localDb : undefined,
+        localDb:        dbMode==='local' ? {...localDb,type:'postgres'} : undefined,
         externalDbUrl:  dbMode==='external_cloud' ? cloudUrl : undefined,
-        cloudBackupUrl: dbMode==='hybrid' ? cloudUrl : undefined,
         admin:{name:admin.name,email:admin.email,phone:admin.phone,password:admin.password},
-        consent:true,
+        consent,
       };
       const res = await api.post('/platform/register', payload);
       return res.data;
@@ -810,7 +805,7 @@ export default function CompanyRegisterPage() {
 
                 <div style={S.secHead}>📧 Contact Details</div>
                 <div style={S.row2}>
-                  <Field label="Company email" required>
+                  <Field label="Company email" hint="Optional — admin email will be used if left blank">
                     <SI iref={emailRef} value={company.email} onChange={v=>setCompany(c=>({...c,email:fmt.email(v)}))} type="email" placeholder="hr@company.com"/>
                   </Field>
                   <Field label="Phone">
@@ -850,8 +845,7 @@ export default function CompanyRegisterPage() {
                 ))}
                 {DB_MODES.find(m=>m.id===dbMode)?.creds===null && <div style={S.info}>✓ Syntern provisions a dedicated database automatically. Nothing to configure here.</div>}
                 {(DB_MODES.find(m=>m.id===dbMode)?.creds==='local'||DB_MODES.find(m=>m.id===dbMode)?.creds==='both') && <LocalDbFields localDb={localDb} setLocalDb={setLocalDb}/>}
-                {DB_MODES.find(m=>m.id===dbMode)?.creds==='both' && <CloudUrlField value={cloudUrl} onChange={v=>setCloudUrl(v.trim())} label="Cloud sync URL (backup)" placeholder="postgresql://user:pass@db.supabase.co:5432/postgres"/>}
-                {DB_MODES.find(m=>m.id===dbMode)?.creds==='url' && <CloudUrlField value={cloudUrl} onChange={v=>setCloudUrl(v.trim())}/>}
+                        {DB_MODES.find(m=>m.id===dbMode)?.creds==='url' && <CloudUrlField value={cloudUrl} onChange={v=>setCloudUrl(v.trim())}/>}
                 <div style={{display:'flex',gap:12,marginTop:8}}>
                   <button style={S.btnOut} onClick={back}>← Back</button>
                   <button style={{...S.btn,flex:1}} onClick={next} onMouseEnter={e=>e.target.style.background=C.blueHi} onMouseLeave={e=>e.target.style.background=C.blue}>Continue →</button>

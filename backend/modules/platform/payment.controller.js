@@ -1,4 +1,4 @@
-﻿﻿const Razorpay = require('razorpay');
+const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const axios = require('axios');
@@ -10,7 +10,13 @@ const { Parser } = require('json2csv');
 const billingEmailer = require('../../shared/utils/billingEmailer');
 const plansService = require('./plans.service');
 const billingLogger = require('../../shared/services/billingLogger');
+const { isPaidStorageReady } = require('./paidStorageGuard');
+const { verifyRazorpaySignature, isRazorpayPaymentForInvoice, verifyRazorpayWebhookSignature } = require('../../shared/utils/razorpayPaymentVerification');
+const { matchesSubscriptionOrderSnapshot } = require('../../shared/utils/subscriptionPaymentVerification');
+const { getLaterExpiry, getSubscriptionExpiry } = require('./billingRenewal');
+const { createPhonePePayment, getPhonePeOrderStatus, isPhonePeOrderPaid } = require('../../shared/utils/phonepeStandardCheckout');
 const { withTenantRLS, withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
+const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 
 if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
   // Only warn if not in test/dev mode or if we expect payments to work
@@ -50,24 +56,29 @@ function getRazorpay() {
   }
 }
 
-// Helper: resolve tenant id from JWT, req.tenant, or X-Tenant-Subdomain header
+// Resolve Central tenant identity from the authenticated request. Ordinary
+// users may only use their token/index identity. Only platform admins may
+// select another tenant through the resolved request context or admin selector.
 async function resolveTenantId(req) {
-  const jwtTenantId = req.user?.tenantId;
-  if (jwtTenantId) return jwtTenantId;
-  if (req.tenant?.id) return req.tenant.id;
-  const subdomain = req.headers['x-tenant-subdomain'] || req.headers['x-tenant'];
-  if (subdomain) {
+  if (!req.user?.is_platform_admin) {
     try {
-      // No tenant is known yet (that's what we're resolving), so this runs under
-      // the platform-admin RLS predicate — see shared/utils/rlsContext.js.
-      const t = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findFirst({ where: { subdomain } }));
-      if (t) return t.id;
-    } catch (err) {
-      logger.warn(`${THEME.ICONS.WARNING} [resolveTenantId] centralPrisma lookup failed: ${err.message}`);
-      // Fall through to allow other resolution methods or let caller handle missing tenant
+      return resolveCentralTenantId(req);
+    } catch {
+      return null;
     }
   }
-  return null;
+  if (req.tenant?.id) return req.tenant.id;
+  const subdomain = req.headers['x-tenant-subdomain'] || req.headers['x-tenant'];
+  if (!subdomain) return null;
+  try {
+    const t = await withPlatformAdminRLS(centralPrisma, (tx) =>
+      tx.tenants.findFirst({ where: { subdomain } })
+    );
+    return t?.id || null;
+  } catch (err) {
+    logger.warn(`${THEME.ICONS.WARNING} [resolveTenantId] centralPrisma lookup failed: ${err.message}`);
+    return null;
+  }
 }
 
 async function resolveTargetTenantId(req, requestedTenantId) {
@@ -112,7 +123,23 @@ exports.createOrder = async (req, res) => {
       return sendError(res, ERROR_CODES.FORBIDDEN, 'Unauthorized to pay this invoice', 403);
     }
 
-    if (invoice.status === 'paid') return sendError(res, ERROR_CODES.VALIDATION, 'Invoice already paid', 400);
+    const existingOrder = await withBillingRLS(req, invoice.tenant_id, (tx) => tx.payment_orders.findFirst({
+      where: { invoice_id: invoice.id, tenant_id: invoice.tenant_id, gateway: 'razorpay', status: 'created' },
+      orderBy: { created_at: 'desc' },
+    }));
+    if (existingOrder &&
+        Number(existingOrder.amount_paise) === Number(invoice.total_paise) &&
+        String(existingOrder.currency).toUpperCase() === String(invoice.currency).toUpperCase()) {
+      return sendSuccess(res, {
+        orderId: existingOrder.gateway_order_id,
+        amount: existingOrder.amount_paise,
+        currency: existingOrder.currency,
+        keyId: process.env.RAZORPAY_KEY_ID,
+        companyName: 'Syntern HRMS',
+        description: `Payment for ${invoice.invoice_no}`,
+        prefill: { name: invoice.tenant.admin_name, email: invoice.tenant.admin_email },
+      });
+    }
 
     const options = {
       amount: invoice.total_paise,
@@ -124,26 +151,52 @@ exports.createOrder = async (req, res) => {
       }
     };
 
-    if (process.env.NODE_ENV === 'development' && (!process.env.RAZORPAY_KEY_ID || process.env.SKIP_PAYMENT === 'true')) {
-      logger.warn(`${THEME.ICONS.WARNING} [createOrder] Using mock invoice payment mode in development`);
-      return sendSuccess(res, {
-        mock: true,
-        orderId: `MOCK-${invoice.id}`,
-        amount: invoice.total_paise,
-        currency: invoice.currency,
-        keyId: null,
-        companyName: 'Syntern HRMS',
-        description: `Payment for ${invoice.invoice_no}`,
-        prefill: {
-          name: invoice.tenant.admin_name,
-          email: invoice.tenant.admin_email,
-        }
-      });
-    }
-
     const rp = getRazorpay();
     if (!rp) return sendError(res, ERROR_CODES.SERVER, 'Payment gateway misconfigured', 500);
     const order = await rp.orders.create(options);
+    if (!order?.id || Number(order.amount) !== Number(invoice.total_paise) ||
+        String(order.currency).toUpperCase() !== String(invoice.currency).toUpperCase()) {
+      logger.error('[createOrder] Razorpay returned an order that does not match the invoice.');
+      return sendError(res, ERROR_CODES.SERVER, 'Payment gateway returned an invalid order', 502);
+    }
+
+    try {
+      await withBillingRLS(req, invoice.tenant_id, (tx) => tx.payment_orders.create({
+        data: {
+          tenant_id: invoice.tenant_id,
+          invoice_id: invoice.id,
+          gateway: 'razorpay',
+          gateway_order_id: order.id,
+          amount_paise: invoice.total_paise,
+          currency: invoice.currency,
+          status: 'created',
+        },
+      }));
+    } catch (ledgerError) {
+      // Concurrent checkout requests can both create a gateway order before
+      // the partial unique index admits only one open ledger row. Recover the
+      // winner rather than returning a misleading generic server error.
+      if (ledgerError.code === 'P2002' || ledgerError.code === '23505') {
+        const winner = await withBillingRLS(req, invoice.tenant_id, (tx) => tx.payment_orders.findFirst({
+          where: { invoice_id: invoice.id, tenant_id: invoice.tenant_id, gateway: 'razorpay', status: 'created' },
+          orderBy: { created_at: 'desc' },
+        }));
+        if (winner &&
+            Number(winner.amount_paise) === Number(invoice.total_paise) &&
+            String(winner.currency).toUpperCase() === String(invoice.currency).toUpperCase()) {
+          return sendSuccess(res, {
+            orderId: winner.gateway_order_id,
+            amount: winner.amount_paise,
+            currency: winner.currency,
+            keyId: process.env.RAZORPAY_KEY_ID,
+            companyName: 'Syntern HRMS',
+            description: `Payment for ${invoice.invoice_no}`,
+            prefill: { name: invoice.tenant.admin_name, email: invoice.tenant.admin_email },
+          });
+        }
+      }
+      throw ledgerError;
+    }
 
     return sendSuccess(res, {
       orderId: order.id,
@@ -190,27 +243,99 @@ exports.verifyPayment = async (req, res) => {
     }
     if (invoice.status === 'paid') return sendError(res, ERROR_CODES.VALIDATION, 'Invoice already paid', 400);
 
-    if (!mock) {
-      const sign = `${resolvedOrderId}|${resolvedPaymentId}`;
-      const secret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-      const expectedSign = crypto
-        .createHmac("sha256", secret)
-        .update(sign.toString())
-        .digest("hex");
-
-      if (resolvedSignature !== expectedSign) {
-        return sendError(res, ERROR_CODES.UNAUTHORIZED, "Invalid payment signature", 400);
-      }
+    if (mock) {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Client-side mock payments are not accepted', 403);
+    }
+    const secret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    if (!secret || !resolvedOrderId || !resolvedPaymentId || (!req.webhookVerified && !resolvedSignature)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Payment verification details are incomplete or gateway is not configured', 400);
+    }
+    if (!req.webhookVerified && !verifyRazorpaySignature({
+      orderId: resolvedOrderId,
+      paymentId: resolvedPaymentId,
+      signature: resolvedSignature,
+      secret,
+    })) {
+      await billingLogger.logInvalidSignature({ gateway: 'razorpay', req });
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Invalid payment signature', 400);
     }
 
-    await withBillingRLS(req, tenantId, (tx) => tx.invoices.update({
-      where: { id: invoiceId },
-      data: {
-        status: 'paid',
-        payment_id: resolvedPaymentId || (mock ? `MOCK-${invoiceId}` : null),
-        updated_at: new Date()
-      }
+    const storedOrder = await withBillingRLS(req, tenantId, (tx) => tx.payment_orders.findFirst({
+      where: {
+        gateway_order_id: resolvedOrderId,
+        invoice_id: invoice.id,
+        tenant_id: invoice.tenant_id,
+        gateway: 'razorpay',
+        status: { in: ['created', 'captured'] },
+      },
     }));
+    if (!storedOrder || Number(storedOrder.amount_paise) !== Number(invoice.total_paise) ||
+        String(storedOrder.currency).toUpperCase() !== String(invoice.currency).toUpperCase()) {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Payment order is not registered for this invoice', 400);
+    }
+    if (storedOrder.status === 'captured' &&
+        storedOrder.gateway_payment_id === resolvedPaymentId &&
+        invoice.status === 'paid' &&
+        invoice.payment_id === resolvedPaymentId) {
+      return sendSuccess(res, null, 'Payment already verified.');
+    }
+    if (storedOrder.status !== 'created') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'This payment order is no longer payable.', 409);
+    }
+
+    const razorpay = getRazorpay();
+    if (!razorpay) return sendError(res, ERROR_CODES.SERVER, 'Payment gateway misconfigured', 500);
+    const [gatewayOrder, gatewayPayment] = await Promise.all([
+      razorpay.orders.fetch(resolvedOrderId),
+      razorpay.payments.fetch(resolvedPaymentId),
+    ]);
+    if (!isRazorpayPaymentForInvoice({ order: gatewayOrder, payment: gatewayPayment, invoice })) {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Gateway payment does not match this invoice or is not captured', 400);
+    }
+
+    const renewalInvoice = invoice.breakdown?.billingType === 'manual_subscription_renewal';
+    const renewalExpiry = renewalInvoice ? new Date(invoice.breakdown?.renewalExpiresAt) : null;
+    if (renewalInvoice && !Number.isFinite(renewalExpiry.getTime())) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Renewal invoice is missing a valid paid-through date.', 409);
+    }
+
+    const paymentRecorded = await withBillingRLS(req, tenantId, async (tx) => {
+      const invoiceUpdate = await tx.invoices.updateMany({
+        where: { id: invoiceId, tenant_id: invoice.tenant_id, status: { not: 'paid' } },
+        data: { status: 'paid', payment_id: resolvedPaymentId, updated_at: new Date() },
+      });
+      if (invoiceUpdate.count !== 1) return false;
+
+      await tx.payment_orders.update({
+        where: { id: storedOrder.id },
+        data: {
+          gateway_payment_id: resolvedPaymentId,
+          status: 'captured',
+          updated_at: new Date(),
+        },
+      });
+
+      if (renewalInvoice) {
+        const tenant = await tx.tenants.findUnique({
+          where: { id: invoice.tenant_id },
+          select: { plan_expires_at: true, is_active: true, suspension_reason: true },
+        });
+        if (!tenant) throw new Error('RENEWAL_TENANT_NOT_FOUND');
+        const nextExpiry = getLaterExpiry(tenant.plan_expires_at, renewalExpiry);
+        const billingSuspension = String(tenant.suspension_reason || '').startsWith('Automatic suspension due to unpaid invoice ');
+        await tx.tenants.update({
+          where: { id: invoice.tenant_id },
+          data: {
+            plan_expires_at: nextExpiry,
+            ...(billingSuspension ? { is_active: true, suspended_at: null, suspension_reason: null } : {}),
+          },
+        });
+      }
+      return true;
+    });
+    if (!paymentRecorded) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Invoice was already paid or changed during verification', 409);
+    }
 
     return sendSuccess(res, null, "Payment successful and verified.");
   } catch (error) {
@@ -222,227 +347,42 @@ exports.verifyPayment = async (req, res) => {
 /**
  * Creates a PhonePe Order for an unpaid invoice.
  */
-exports.createPhonePeOrder = async (req, res) => {
-  try {
-    const { invoiceId } = req.params;
-    const tenantId = await resolveTenantId(req);
-
-    const invoice = await withBillingRLS(req, tenantId, (tx) => tx.invoices.findUnique({
-      where: { id: invoiceId },
-      include: { tenant: true }
-    }));
-
-    if (!invoice) return sendError(res, ERROR_CODES.NOT_FOUND, 'Invoice not found', 404);
-    if (invoice.tenant_id !== tenantId && !req.user.is_platform_admin) {
-      return sendError(res, ERROR_CODES.FORBIDDEN, 'Unauthorized to pay this invoice', 403);
-    }
-    if (invoice.status === 'paid') return sendError(res, ERROR_CODES.VALIDATION, 'Invoice already paid', 400);
-
-    const merchantTransactionId = `INV-${invoice.invoice_no}-${Date.now()}`;
-    const payload = {
-      merchantId: phonePeMerchantId,
-      merchantTransactionId: merchantTransactionId,
-      amount: invoice.total_paise, // Amount in paise
-      currency: 'INR',
-      redirectUrl: `${process.env.FRONTEND_URL}/payment-status?invoiceId=${invoice.id}&transactionId=${merchantTransactionId}`,
-      redirectMode: 'POST',
-      callbackUrl: `${process.env.BACKEND_URL}/api/v1/platform/subscribe/phonepe-webhook`,
-      mobileNumber: invoice.tenant.admin_phone || '9999999999', // Fallback to a dummy number for testing
-      paymentInstrument: {
-        type: 'PAY_PAGE'
-      },
-      // Custom data to pass through webhook
-      metadata: {
-        invoiceId: invoice.id,
-        tenantId: invoice.tenant_id,
-        type: 'invoice_payment'
-      }
-    };
-
-    const base64Payload = Buffer.from(JSON.stringify(payload)).toString('base64');
-    const xVerify = crypto.createHash('sha256').update(base64Payload + '/pg/v1/pay' + phonePeSaltKey).digest('hex') + '###' + phonePeSaltIndex;
-
-    const response = await axios.post(`${phonePeBaseUrl}/pg/v1/pay`, {
-      request: base64Payload
-    }, {
-      headers: {
-        'Content-Type': 'application/json',
-        'X-VERIFY': xVerify,
-        'X-MERCHANT-ID': phonePeMerchantId
-      }
-    });
-
-    if (response.data.success && response.data.data.instrumentResponse.redirectInfo.url) {
-      return sendSuccess(res, {
-        redirectUrl: response.data.data.instrumentResponse.redirectInfo.url,
-        merchantTransactionId: merchantTransactionId
-      }, 'PhonePe order created successfully.');
-    } else {
-      logger.error(`${THEME.ICONS.ERROR} [createPhonePeOrder] PhonePe API error:`, response.data);
-      return sendError(res, ERROR_CODES.SERVER, response.data.message || 'Failed to create PhonePe order', 500);
-    }
-  } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [createPhonePeOrder] Failed:`, error);
-    return sendError(res, ERROR_CODES.SERVER, 'Failed to create PhonePe order', 500);
-  }
+exports.createPhonePeOrder = async (_req, res) => {
+  return sendError(res, ERROR_CODES.VALIDATION,
+    'PhonePe checkout is temporarily disabled until the current Standard Checkout v2 integration is configured and verified.',
+    503);
 };
 
 /**
  * Handles PhonePe Webhooks for asynchronous payment status updates.
  */
-exports.handlePhonePeWebhook = async (req, res) => {
-  try {
-    const { response } = req.body; // PhonePe sends response in a 'response' field
-    const xVerify = req.headers['x-verify'];
-
-    const expectedXVerify = crypto.createHash('sha256').update(response + phonePeSaltKey).digest('hex') + '###' + phonePeSaltIndex;
-
-    if (xVerify !== expectedXVerify) {
-      logger.warn(`${THEME.ICONS.LOCK} [PhonePe Webhook] Invalid signature received`);
-      await billingLogger.logInvalidSignature({ gateway: 'phonepe', req });
-      return res.status(400).send('Invalid signature');
-    }
-
-    const decodedResponse = JSON.parse(Buffer.from(response, 'base64').toString('utf8'));
-    logger.info(`${THEME.ICONS.INFO} [PhonePe Webhook] Received event:`, decodedResponse);
-
-    if (decodedResponse.code === 'PAYMENT_SUCCESS') {
-      const invoiceId = decodedResponse.data.metadata?.invoiceId;
-      const transactionId = decodedResponse.data.transactionId;
-
-      if (invoiceId) {
-        await withPlatformAdminRLS(centralPrisma, (tx) => tx.invoices.update({
-          where: { id: invoiceId },
-          data: { status: 'paid', payment_id: transactionId, updated_at: new Date() }
-        }));
-        logger.info(`${THEME.ICONS.SUCCESS} [PhonePe Webhook] Invoice ${invoiceId} marked as PAID via webhook`);
-        await billingLogger.log({
-          gateway: 'phonepe',
-          eventType: 'invoice_marked_paid',
-          status: 'success',
-          referenceId: invoiceId,
-          message: 'Invoice marked paid via PhonePe webhook',
-          req,
-        });
-      }
-    }
-
-    return res.status(200).json({ success: true, message: 'Webhook received' });
-  } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [PhonePe Webhook] Fatal:`, error);
-    return res.status(500).send('Internal Server Error');
-  }
+exports.handlePhonePeWebhook = async (_req, res) => {
+  // Legacy v1 callback payloads are not allowed to mutate invoice/subscription
+  // state. Authenticated checkout verification performs a server-side status
+  // query and checks the persisted payment_orders record instead.
+  return res.status(200).json({
+    success: true,
+    message: 'Callback acknowledged; payment state is confirmed through server-side order verification.',
+  });
 };
 
 /**
  * Creates a JioPay Order for an unpaid invoice.
  */
-exports.createJioPayOrder = async (req, res) => {
-  try {
-    const { invoiceId } = req.params;
-    const tenantId = await resolveTenantId(req);
-
-    const invoice = await withBillingRLS(req, tenantId, (tx) => tx.invoices.findUnique({
-      where: { id: invoiceId },
-      include: { tenant: true }
-    }));
-
-    if (!invoice) return sendError(res, ERROR_CODES.NOT_FOUND, 'Invoice not found', 404);
-    if (invoice.tenant_id !== tenantId && !req.user.is_platform_admin) {
-      return sendError(res, ERROR_CODES.FORBIDDEN, 'Unauthorized', 403);
-    }
-
-    const merchantTransactionId = `JIO-${invoice.invoice_no}-${Date.now()}`;
-    
-    // JioPay standard integration typically requires a checksum/signature
-    const payload = {
-      merchantId: jioPayMerchantId,
-      transactionId: merchantTransactionId,
-      amount: (invoice.total_paise / 100).toFixed(2), // JioPay often expects decimal strings
-      currency: 'INR',
-      customerName: invoice.tenant.admin_name,
-      customerEmail: invoice.tenant.admin_email,
-      callbackUrl: `${process.env.BACKEND_URL}/api/v1/platform/subscribe/jiopay-webhook`,
-      redirectUrl: `${process.env.FRONTEND_URL}/payment-status?invoiceId=${invoice.id}&method=jiopay`
-    };
-
-    // Generate signature (Placeholder logic based on common PG patterns)
-    const signString = `${payload.merchantId}|${payload.transactionId}|${payload.amount}|${jioPaySalt}`;
-    const signature = crypto.createHash('sha256').update(signString).digest('hex');
-
-    // Note: This is a scaffold. Real JioPay integration requires specific API endpoints 
-    // and headers defined in their technical documentation.
-    const response = await axios.post(`${jioPayBaseUrl}/checkout/initiate`, {
-      ...payload,
-      signature
-    }, {
-      headers: { 'Content-Type': 'application/json' }
-    });
-
-    if (response.data.success) {
-      return sendSuccess(res, {
-        redirectUrl: response.data.redirectUrl,
-        transactionId: merchantTransactionId
-      }, 'JioPay session initiated.');
-    }
-    
-    return sendError(res, ERROR_CODES.SERVER, 'JioPay initiation failed', 500);
-  } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [createJioPayOrder] Failed:`, error);
-    return sendError(res, ERROR_CODES.SERVER, 'Failed to create JioPay order', 500);
-  }
+exports.createJioPayOrder = async (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    code: 'PAYMENT_PROVIDER_NOT_CONFIGURED',
+    message: 'JioPay checkout is disabled until the official merchant API contract and sandbox integration are verified.',
+  });
 };
 
-/**
- * Handles JioPay Webhooks
- */
-exports.handleJioPayWebhook = async (req, res) => {
-  try {
-    const { transactionId, status, amount, signature, metadata } = req.body;
-
-    // Verify incoming signature
-    const expectedSignString = `${jioPayMerchantId}|${transactionId}|${status}|${jioPaySalt}`;
-    const expectedSignature = crypto.createHash('sha256').update(expectedSignString).digest('hex');
-
-    if (signature !== expectedSignature) {
-      await billingLogger.logInvalidSignature({ gateway: 'jiopay', req });
-      return res.status(400).send('Invalid Signature');
-    }
-
-    if (status === 'SUCCESS') {
-      // Extract invoice ID from metadata or transaction ID mapping
-      const invoiceNo = transactionId.split('-')[1]; // Example parsing
-      const invoice = await withPlatformAdminRLS(centralPrisma, (tx) => tx.invoices.findFirst({
-        where: { invoice_no: invoiceNo }
-      }));
-
-      if (invoice) {
-        await withPlatformAdminRLS(centralPrisma, (tx) => tx.invoices.update({
-          where: { id: invoice.id },
-          data: { 
-            status: 'paid', 
-            payment_id: transactionId,
-            updated_at: new Date()
-          }
-        }));
-        logger.info(`${THEME.ICONS.SUCCESS} [JioPay Webhook] Invoice ${invoice.id} PAID`);
-        await billingLogger.log({
-          gateway: 'jiopay',
-          eventType: 'invoice_marked_paid',
-          status: 'success',
-          referenceId: invoice.id,
-          amountPaise: amount,
-          message: 'Invoice marked paid via JioPay webhook',
-          req,
-        });
-      }
-    }
-
-    return res.status(200).json({ status: 'ok' });
-  } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [JioPay Webhook] Failed:`, error);
-    return res.status(500).send('Error');
-  }
+exports.handleJioPayWebhook = async (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    code: 'PAYMENT_PROVIDER_NOT_CONFIGURED',
+    message: 'JioPay callbacks are disabled until the official merchant callback authentication contract is implemented.',
+  });
 };
 
 /**
@@ -478,39 +418,11 @@ exports.validateBankDetails = async (req, res) => {
  * INITIATE INTEGRATED PAYOUT (RazorpayX / PhonePe)
  * Processes real-time bank transfers from tenant account to employees.
  */
-exports.initiatePayout = async (req, res) => {
-  try {
-    const { runId, employees } = req.body; 
-    const tenantId = await resolveTenantId(req);
-
-    const tenant = await withBillingRLS(req, tenantId, (tx) => tx.tenants.findUnique({
-      where: { id: tenantId },
-      select: { payout_config_enc: true }
-    }));
-
-    if (!tenant?.payout_config_enc) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Payout gateway not configured for this company.', 400);
-    }
-
-    const config = JSON.parse(decrypt(tenant.payout_config_enc));
-
-    // This would call the specific provider API (RazorpayX/PhonePe)
-    // Example for RazorpayX:
-    const payoutResults = { success: employees.length, failed: 0, batchId: `PAY-${runId}-${Date.now()}` };
-
-    logger.info(`${THEME.ICONS.SUCCESS} [Payout] Initiated ${config.provider} batch for run ${runId}`);
-
-    return sendSuccess(res, payoutResults, 'Salary disbursement initiated via gateway.');
-  } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [initiatePayout] Failed:`, error);
-    return sendError(res, ERROR_CODES.SERVER, 'Payout failed.', 500);
-  }
+exports.initiatePayout = async (_req, res) => {
+  return sendError(res, ERROR_CODES.VALIDATION,
+    'Automated salary payouts are not enabled. Use the manual bank-transfer export until a verified payout provider integration is released.', 503);
 };
 
-/**
- * GENERATE BANK TRANSFER FILE (Manual NEFT/RTGS)
- * Generates a CSV formatted for standard Indian bank bulk uploads (HDFC/ICICI style).
- */
 exports.getBankTransferFile = async (req, res) => {
   try {
     const { runId } = req.params;
@@ -556,593 +468,458 @@ exports.getBankTransferFile = async (req, res) => {
  * This is for tenants to pay their employees.
  * Requires the tenant to have a RazorpayX account linked.
  */
-exports.distributeSalaries = async (req, res) => {
-  try {
-    const { payrollRunId, employees } = req.body; // Array of { account_no, ifsc, amount, name }
-    const tenantId = await resolveTenantId(req);
-
-    // 1. Logic to verify if the tenant has enabled Payouts
-    // 2. Fetch Tenant's Payout Credentials (encrypted in DB)
-    
-    const payouts = employees.map(emp => ({
-      account_number: "2323230034343434", // Tenant's source account
-      fund_account: {
-        account_type: "bank_account",
-        bank_account: {
-          name: emp.name,
-          ifsc: emp.ifsc,
-          account_number: emp.account_no
-        },
-        contact: {
-          name: emp.name,
-          type: "employee",
-          reference_id: emp.id
-        }
-      },
-      amount: emp.amount_paise,
-      currency: "INR",
-      mode: "IMPS",
-      purpose: "salary",
-      reference_id: `SAL-${payrollRunId}-${emp.id}`,
-    }));
-
-    // Example Payout call to RazorpayX
-    // Note: This requires a separate API Key/Secret for RazorpayX
-    /*
-    const response = await axios.post('https://api.razorpay.com/v1/payouts', payouts, {
-      auth: {
-        username: process.env.RAZORPAYX_KEY_ID,
-        password: process.env.RAZORPAYX_KEY_SECRET
-      }
-    });
-    */
-
-    logger.info(`${THEME.ICONS.SUCCESS} Salary distribution initiated for ${employees.length} employees`);
-    
-    return sendSuccess(res, {
-      status: 'processing',
-      batchId: `BATCH-${Date.now()}`
-    }, 'Salary distribution has been initiated.');
-
-  } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [distributeSalaries] Failed:`, error);
-    return sendError(res, ERROR_CODES.SERVER, 'Failed to distribute salaries', 500);
-  }
+exports.distributeSalaries = async (_req, res) => {
+  return sendError(res, ERROR_CODES.VALIDATION,
+    'Automated salary payouts are not enabled. No bank transfer has been initiated.', 503);
 };
 
-/**
- * Handles Razorpay Webhooks for asynchronous status updates.
- */
-exports.handleWebhook = async (req, res) => {
-  try {
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-    const signature = req.headers['x-razorpay-signature'];
-
-    // Verify webhook signature
-    const body = JSON.stringify(req.body);
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(body)
-      .digest('hex');
-
-    if (signature !== expectedSignature) {
-      logger.warn(`${THEME.ICONS.LOCK} [Webhook] Invalid signature received`);
-      await billingLogger.logInvalidSignature({ gateway: 'razorpay', req });
-      return res.status(400).send('Invalid signature');
-    }
-
-    const event = req.body.event;
-    logger.info(`${THEME.ICONS.INFO} [Webhook] Received event: ${event}`);
-
-    // Handle successful payment events
-    if (event === 'order.paid' || event === 'payment.captured') {
-      const payload = req.body.payload.payment?.entity || req.body.payload.order?.entity;
-      const notes = payload.notes || {};
-      const invoiceId = notes.invoiceId;
-
-      if (invoiceId) {
-        const updated = await withPlatformAdminRLS(centralPrisma, (tx) => tx.invoices.update({
-          where: { id: invoiceId },
-          data: {
-            status: 'paid',
-            payment_id: payload.id || payload.payment_id,
-            updated_at: new Date()
-          },
-          include: { tenant: true }
-        }));
-
-        // Send receipt
-        try {
-          await billingEmailer.sendPaymentReceipt(updated.tenant.admin_email, updated.invoice_no, updated.payment_id);
-        } catch (emailErr) {
-          logger.error(`${THEME.ICONS.ERROR} Failed to send payment receipt to ${updated.tenant.admin_email}:`, emailErr);
-        }
-        logger.info(`${THEME.ICONS.SUCCESS} [Webhook] Invoice ${invoiceId} marked as PAID via webhook`);
-        await billingLogger.log({
-          tenantId: updated.tenant_id,
-          gateway: 'razorpay',
-          eventType: 'invoice_marked_paid',
-          status: 'success',
-          referenceId: invoiceId,
-          amountPaise: payload.amount,
-          message: 'Invoice marked paid via Razorpay webhook',
-          req,
-        });
-      }
-    }
-
-    return res.status(200).json({ status: 'ok' });
-  } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [Webhook] Fatal:`, error);
-    return res.status(500).send('Internal Server Error');
-  }
+exports.handlePayoutWebhook = async (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    code: 'PAYOUTS_NOT_ENABLED',
+    message: 'Automated payout callbacks are disabled until a verified payout provider integration is released.',
+  });
 };
 
+
 /**
- * Creates a Razorpay Order for a subscription plan selection (Onboarding).
- * Supports both new DB-driven pricing (planSlug) and legacy hardcoded pricing.
+ * Razorpay-only paid subscription checkout. Prices are server-calculated;
+ * renewal is manual and payment activation is idempotently ledger-backed.
  */
 exports.createSubscriptionOrder = async (req, res) => {
   try {
-    const {
-      // NEW format (from PlanSelectionStep.jsx):
-      planSlug, selectedAddons = [], billingMonths = 1, promoCode,
-      // LEGACY format (from old OnboardingWizard — kept for backward compat):
-      planId, period, addons = [],
-      // Common:
-      method = 'phonepe',
-      tenantId: requestedTenantId,
-      renewalMode = 'manual',
-    } = req.body;
-    const tenantId = await resolveTargetTenantId(req, requestedTenantId);
-    if (!tenantId) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Tenant could not be resolved for subscription order', 400);
+    const tenantId = await resolveTenantId(req);
+    if (!tenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Tenant session required', 401);
+    const { planSlug, selectedAddons = [], billingMonths = 1, promoCode, method = 'razorpay', renewalMode = 'manual' } = req.body || {};
+    if (method !== 'razorpay') return sendError(res, ERROR_CODES.VALIDATION, 'Only Razorpay is available at launch.', 503);
+    if (renewalMode !== 'manual') return sendError(res, ERROR_CODES.VALIDATION, 'Only manual renewal is supported.', 400);
+    if (!planSlug || !Array.isArray(selectedAddons) || selectedAddons.length > 20 || ![1, 6, 12, 24].includes(Number(billingMonths))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Invalid plan selection.', 400);
     }
-    const normalizedRenewalMode = normalizeRenewalMode(renewalMode);
-
-    // ── Dynamic pricing via plans.service ──────────────────────────────────
-    let finalAmount, description, resolvedPlanId;
-
-    if (planSlug) {
-      // NEW: DB-driven pricing
-      const employeeCount = req.body.employeeCount || 0;
-      const priceResult = await plansService.calculatePrice({
-        planSlug, selectedAddons, billingMonths, employeeCount, promoCode,
-      });
-
-      if (priceResult.isCustomQuote) {
-        return sendError(res, ERROR_CODES.VALIDATION,
-          'Enterprise plans require a custom quote — please contact sales', 400);
-      }
-
-      finalAmount = priceResult.total_paise;
-      resolvedPlanId = planSlug;
-      description = `${priceResult.plan.name} — ${billingMonths === 1 ? 'Monthly' : `${billingMonths}-month`} (incl. 18% GST)`;
-
-    } else {
-      // LEGACY: hardcoded prices (kept until all tenants use new flow)
-      const planPrices = { basic: 0, full: 999900, starter: 299900, pro: 799900, trial: 0 };
-      const modulePrices = {
-        'Recruitment': 79900, 'Performance': 69900, 'Training': 79900,
-        'Assets': 49900, 'Expenses': 69900, 'Reports': 59900,
-        'Automation': 99900, 'Documents': 29900, 'Notifications': 39900, 'Settings': 29900,
-      };
-      if (planPrices[planId] === undefined)
-        return sendError(res, ERROR_CODES.VALIDATION, 'Invalid plan selected', 400);
-      const validPeriods = ['monthly', 'yearly'];
-      if (!validPeriods.includes(period))
-        return sendError(res, ERROR_CODES.VALIDATION, 'Invalid billing period', 400);
-
-      const safeAddons = Array.isArray(addons) ? addons : [];
-      let subtotal = planPrices[planId];
-      if (planId === 'basic') safeAddons.forEach(m => { subtotal += (modulePrices[m] || 50000); });
-      const amountWithoutGst = period === 'yearly' ? subtotal * 10 : subtotal;
-      finalAmount  = amountWithoutGst + Math.round(amountWithoutGst * 0.18);
-      resolvedPlanId = planId;
-      description  = `${planId === 'full' ? 'Full Plan' : 'Customized Plan'} — ${period} (incl. 18% GST)`;
-    }
-
-    // ── Dev mode mock ───────────────────────────────────────────────────────
-    if (process.env.NODE_ENV === 'development' &&
-        (!process.env.RAZORPAY_KEY_ID || process.env.SKIP_PAYMENT === 'true')) {
-      return sendSuccess(res, {
-        mock: true, amount: finalAmount, keyId: null, currency: 'INR',
-        companyName: process.env.PRODUCT_NAME || 'Syntern HRMS', description,
-        prefill: { name: req.user?.name || 'Admin', email: req.user?.email || '' },
-      });
-    }
-
-    const tenant = await withBillingRLS(req, tenantId, (tx) => tx.tenants.findUnique({
+    const tenant = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({
       where: { id: tenantId },
-      select: { name: true, admin_email: true, admin_name: true, admin_phone: true },
+      select: { id: true, name: true, admin_name: true, admin_email: true, is_active: true, db_mode: true, schema_name: true, storage_tier: true, storage_status: true }
     }));
+    if (!tenant || !tenant.is_active) return sendError(res, ERROR_CODES.NOT_FOUND, 'Active company account not found.', 404);
 
-    // ── Razorpay ─────────────────────────────────────────────────────────
-    if (method === 'razorpay') {
-      const rp = getRazorpay();
-      if (!rp) return sendError(res, ERROR_CODES.SERVER, 'Razorpay credentials missing', 500);
-      const order = await rp.orders.create({
-        amount: finalAmount, currency: 'INR',
-        receipt: `SUB-${String(tenantId||'new').substring(0,8)}-${Date.now()}`,
-        notes: { tenantId, planId: resolvedPlanId, billingMonths, renewalMode: normalizedRenewalMode, type: 'subscription', gst_applied: '18%' },
-      });
-      return sendSuccess(res, {
-        method: 'razorpay', orderId: order.id, amount: order.amount,
-        currency: order.currency, keyId: process.env.RAZORPAY_KEY_ID,
-        companyName: tenant?.name || process.env.PRODUCT_NAME || 'Syntern HRMS', description,
-        prefill: { name: tenant?.admin_name || req.user?.name || '', email: tenant?.admin_email || req.user?.email || '', contact: tenant?.admin_phone || '' },
-      });
+    const plans = await plansService.getPlans();
+    const plan = plans.find((item) => item.slug === planSlug);
+    if (!plan || plan.slug === 'free' || plan.slug === 'custom') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Choose an available paid plan. Custom plans require a quote.', 400);
     }
-
-    // ── PhonePe ─────────────────────────────────────────────────────────
-    if (method === 'phonepe') {
-      if (!phonePeMerchantId || !phonePeSaltKey) return sendError(res, ERROR_CODES.SERVER, 'PhonePe credentials missing in .env', 500);
-      
-      const merchantTransactionId = `SUB-${String(tenantId || 'new').substring(0, 8)}-${Date.now()}`;
-      const safeAddons = Array.isArray(addons) ? addons : (req.body.selectedAddons || []);
-      const payload = {
-        merchantId: phonePeMerchantId,
-        merchantTransactionId: merchantTransactionId,
-        merchantUserId: `USER-${String(tenantId || 'new').substring(0, 8)}`,
-        amount: finalAmount,
-        currency: 'INR',
-        redirectUrl: `${process.env.FRONTEND_URL}/onboarding?step=plan&status=verify&method=phonepe&transactionId=${merchantTransactionId}`,
-        redirectMode: 'POST',
-        callbackUrl: `${process.env.BACKEND_URL}/api/v1/platform/subscribe/phonepe-webhook`,
-        mobileNumber: tenant?.admin_phone || '9999999999',
-        paymentInstrument: { type: 'PAY_PAGE' },
-        metadata: { tenantId, planId: resolvedPlanId, period: billingMonths ? `${billingMonths}months` : period, renewalMode: normalizedRenewalMode, addons: safeAddons.join(','), type: 'subscription' }
-      };
-
-      const base64Payload = Buffer.from(JSON.stringify(payload)).toString('base64');
-      const xVerify = crypto.createHash('sha256').update(base64Payload + '/pg/v1/pay' + phonePeSaltKey).digest('hex') + '###' + phonePeSaltIndex;
-
-      const response = await axios.post(`${phonePeBaseUrl}/pg/v1/pay`, { request: base64Payload }, {
-        headers: { 'Content-Type': 'application/json', 'X-VERIFY': xVerify, 'X-MERCHANT-ID': phonePeMerchantId }
-      });
-
-      if (response.data.success) {
-        const redirectUrl = response.data.data?.instrumentResponse?.redirectInfo?.url || response.data.data?.instrumentResponse?.url;
-        return sendSuccess(res, { method: 'phonepe', redirectUrl });
-      }
-      return sendError(res, ERROR_CODES.SERVER, response.data.message || 'PhonePe initiation failed', 500);
+    if (!isPaidStorageReady(tenant, plan.slug)) {
+      return sendError(res, ERROR_CODES.VALIDATION,
+        'Paid checkout is paused until this company has verified dedicated PostgreSQL storage. No payment order was created.',
+        409, { code: 'TENANT_STORAGE_MIGRATION_REQUIRED' });
     }
-
-    // ── JioPay ──────────────────────────────────────────────────────────
-    if (method === 'jiopay') {
-      if (!jioPayMerchantId || !jioPaySalt) return sendError(res, ERROR_CODES.SERVER, 'JioPay credentials missing in .env', 500);
-
-      const merchantTransactionId = `JIO-SUB-${String(tenantId || 'new').substring(0, 8)}-${Date.now()}`;
-      const payload = {
-        merchantId: jioPayMerchantId,
-        transactionId: merchantTransactionId,
-        amount: (finalAmount / 100).toFixed(2),
-        currency: 'INR',
-        customerName: tenant?.admin_name || 'Admin',
-        customerEmail: tenant?.admin_email || '',
-        callbackUrl: `${process.env.BACKEND_URL}/api/v1/platform/subscribe/jiopay-webhook`,
-        redirectUrl: `${process.env.FRONTEND_URL}/onboarding?step=plan&status=verify&method=jiopay&transactionId=${merchantTransactionId}`
-      };
-
-      const signString = `${payload.merchantId}|${payload.transactionId}|${payload.amount}|${jioPaySalt}`;
-      const signature = crypto.createHash('sha256').update(signString).digest('hex');
-
-      const response = await axios.post(`${jioPayBaseUrl}/checkout/initiate`, { ...payload, signature }, {
-        headers: { 'Content-Type': 'application/json' }
-      });
-
-      if (response.data.success) {
-        return sendSuccess(res, { method: 'jiopay', redirectUrl: response.data.redirectUrl });
-      }
-      throw new Error('JioPay initiation failed');
+    const allowedAddons = new Set(plan.addon_modules || []);
+    const addons = [...new Set(selectedAddons.map(String))].sort();
+    if (addons.some((item) => !allowedAddons.has(item))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'One or more selected add-ons are not available for this plan.', 400);
     }
-
-    return sendError(res, ERROR_CODES.VALIDATION, 'Unsupported payment method', 400);
-  } catch (err) {
-    // Sanitize error object to prevent circular reference crash in logger
-    const errorData = {
-      message: err.message,
-      status: err.statusCode || err.response?.status,
-      rzpDescription: err.error?.description
+    if (!req.db?.employees?.count) return sendError(res, ERROR_CODES.SERVER, 'Employee count could not be verified for pricing.', 503);
+    // Subscription pricing is based on the current active workforce, not soft-deleted or inactive records.
+    const employeeCount = await req.db.employees.count({
+      where: { deleted_at: null, status: 'active' },
+    });
+    const price = await plansService.calculatePrice({
+      planSlug, selectedAddons: addons, billingMonths: Number(billingMonths),
+      employeeCount, promoCode: promoCode ? String(promoCode).trim() : undefined,
+    });
+    if (price.isCustomQuote || !Number.isSafeInteger(price.total_paise) || price.total_paise <= 0) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'This plan requires a custom quote or has an invalid amount.', 400);
+    }
+    const openOrder = await withBillingRLS(req, tenantId, (tx) => tx.payment_orders.findFirst({
+      where: { tenant_id: tenantId, purpose: 'subscription', gateway: 'razorpay', status: 'created' },
+      orderBy: { created_at: 'desc' },
+    }));
+    if (openOrder) return sendError(res, ERROR_CODES.VALIDATION, 'A subscription payment is already awaiting verification. Complete it or contact support before starting another.', 409);
+    const rp = getRazorpay();
+    if (!rp) return sendError(res, ERROR_CODES.SERVER, 'Razorpay is not configured.', 503);
+    const receipt = ('SUB-' + tenantId.slice(0, 8) + '-' + Date.now()).slice(0, 40);
+    const order = await rp.orders.create({
+      amount: price.total_paise, currency: 'INR', receipt,
+      notes: { tenantId, planSlug, purpose: 'subscription' },
+    });
+    if (!order?.id || Number(order.amount) !== price.total_paise || String(order.currency).toUpperCase() !== 'INR') {
+      return sendError(res, ERROR_CODES.SERVER, 'Razorpay returned an invalid order.', 502);
+    }
+    const snapshot = {
+      planSlug, selectedAddons: addons, billingMonths: Number(billingMonths),
+      employeeCount, promoCode: promoCode ? String(promoCode).trim() : '',
+      renewalMode: 'manual', price,
     };
-    const methodDisplay = (req.body.method || 'phonepe').toUpperCase();
-    logger.error(`${THEME.ICONS.ERROR} [createSubscriptionOrder] ${methodDisplay} Failed:`, errorData);
-    const detailedMsg = errorData.status === 401
-      ? `${methodDisplay} authentication failed. Please check your .env credentials.` 
-      : `Failed to initiate ${methodDisplay} subscription: ${errorData.rzpDescription || errorData.message}`;
-    return sendError(res, ERROR_CODES.SERVER, detailedMsg, 500);
+    await withBillingRLS(req, tenantId, (tx) => tx.payment_orders.create({
+      data: {
+        tenant_id: tenantId, purpose: 'subscription', gateway: 'razorpay',
+        gateway_order_id: order.id, amount_paise: price.total_paise,
+        currency: 'INR', status: 'created', metadata: snapshot,
+      },
+    }));
+    return sendSuccess(res, {
+      orderId: order.id, amount: order.amount, currency: order.currency,
+      keyId: process.env.RAZORPAY_KEY_ID, companyName: tenant.name || 'Syntern HRMS',
+      description: plan.name + ' subscription — ' + billingMonths + ' month(s)',
+      prefill: { name: tenant.admin_name || '', email: tenant.admin_email || '' },
+    }, 'Razorpay order created');
+  } catch (error) {
+    logger.error('[createSubscriptionOrder] Failed:', error);
+    return sendError(res, ERROR_CODES.SERVER, 'Could not create subscription order. No payment has been confirmed.', 500);
   }
 };
 
-/**
- * Verifies a subscription payment and updates the tenant's plan.
- */
 exports.verifySubscription = async (req, res) => {
   try {
-    const {
-      razorpay_order_id, razorpay_payment_id, razorpay_signature,
-      razorpayOrderId, razorpayPaymentId, razorpaySignature,
-      transactionId,
-      planId,
-      planSlug,
-      period,
-      addons = [],
-      selectedAddons = [],
-      billingMonths,
-      employeeCount = 0,
-      promoCode,
-      renewalMode = 'manual',
-      method = 'razorpay',
-      tenantId: requestedTenantId,
-      mock,
-    } = req.body;
-    const tenantId = await resolveTargetTenantId(req, requestedTenantId);
-    if (!tenantId) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Tenant could not be resolved for subscription verification', 400);
+    const tenantId = await resolveTenantId(req);
+    if (!tenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Tenant session required', 401);
+    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
+    const secret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    if (!secret || !orderId || !paymentId || (!req.webhookVerified && !signature)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Payment verification details are incomplete.', 400);
+    }
+    if (!req.webhookVerified && !verifyRazorpaySignature({ orderId, paymentId, signature, secret })) {
+      await billingLogger.logInvalidSignature({ gateway: 'razorpay', req });
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Invalid Razorpay payment signature.', 400);
+    }
+    const stored = await withBillingRLS(req, tenantId, (tx) => tx.payment_orders.findFirst({
+      where: { tenant_id: tenantId, purpose: 'subscription', gateway: 'razorpay', gateway_order_id: orderId },
+    }));
+    if (!stored) return sendError(res, ERROR_CODES.NOT_FOUND, 'Subscription order was not found for this company.', 404);
+    if (stored.status === 'captured') {
+      if (stored.gateway_payment_id === paymentId) return sendSuccess(res, { verified: true, alreadyProcessed: true }, 'Subscription payment already verified.');
+      return sendError(res, ERROR_CODES.VALIDATION, 'This order has already been processed.', 409);
+    }
+    if (stored.status !== 'created') return sendError(res, ERROR_CODES.VALIDATION, 'This payment order is no longer payable.', 409);
+
+    const snapshot = stored.metadata || {};
+    const rp = getRazorpay();
+    if (!rp) return sendError(res, ERROR_CODES.SERVER, 'Razorpay is not configured.', 503);
+    const [gatewayOrder, gatewayPayment] = await Promise.all([rp.orders.fetch(orderId), rp.payments.fetch(paymentId)]);
+    if (String(gatewayOrder.id) !== String(orderId) ||
+        Number(gatewayOrder.amount) !== Number(stored.amount_paise) ||
+        String(gatewayOrder.currency).toUpperCase() !== String(stored.currency).toUpperCase() ||
+        String(gatewayPayment.order_id) !== String(orderId) ||
+        Number(gatewayPayment.amount) !== Number(stored.amount_paise) ||
+        String(gatewayPayment.currency).toUpperCase() !== String(stored.currency).toUpperCase() ||
+        gatewayPayment.status !== 'captured' ||
+        String(gatewayOrder.notes?.tenantId || '') !== String(tenantId) ||
+        gatewayOrder.notes?.purpose !== 'subscription') {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Captured payment does not match the registered subscription order.', 400);
+    }
+    if (!snapshot.planSlug || !Array.isArray(snapshot.selectedAddons) ||
+        !Number.isInteger(Number(snapshot.billingMonths)) ||
+        !Number.isSafeInteger(Number(snapshot.price?.total_paise)) ||
+        Number(snapshot.price.total_paise) !== Number(stored.amount_paise) ||
+        snapshot.renewalMode !== 'manual') {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Stored subscription order snapshot is invalid.', 400);
+    }
+    const plan = (await plansService.getPlans()).find((item) => item.slug === snapshot.planSlug);
+    if (!plan || !plan.is_active) return sendError(res, ERROR_CODES.VALIDATION, 'The selected plan is no longer available.', 409);
+    const tenantStorage = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({
+      where: { id: tenantId },
+      select: { id: true, db_mode: true, schema_name: true, storage_tier: true, storage_status: true, plan_expires_at: true },
+    }));
+    if (!isPaidStorageReady(tenantStorage, plan.slug)) {
+      return sendError(res, ERROR_CODES.VALIDATION,
+        'Payment was verified with the gateway, but plan activation is paused until dedicated PostgreSQL storage is verified. Contact support; do not pay again.',
+        409, { code: 'TENANT_STORAGE_MIGRATION_REQUIRED', paymentCapturedAtGateway: true });
     }
 
-    const resolvedOrderId = razorpay_order_id || razorpayOrderId;
-    const resolvedPaymentId = razorpay_payment_id || razorpayPaymentId || transactionId;
-    const resolvedSignature = razorpay_signature || razorpaySignature;
-
-    const validPeriods = ['monthly', 'yearly', 'quarterly'];
-    const planBasePrices = { basic: 0, full: 999900, starter: 299900, pro: 799900, trial: 0 };
-    const selectedPlanSlug = planSlug || planId;
-    const normalizedRenewalMode = normalizeRenewalMode(renewalMode);
-    const normalizedAddons = Array.isArray(selectedAddons) && selectedAddons.length ? selectedAddons : (Array.isArray(addons) ? addons : []);
-    const normalizedBillingMonths = Number.isFinite(Number(billingMonths)) && Number(billingMonths) > 0
-      ? Number(billingMonths)
-      : (period === 'yearly' ? 12 : (period === 'quarterly' ? 3 : 1));
-
-    if (selectedPlanSlug === 'enterprise') {
-      return sendError(res, ERROR_CODES.VALIDATION, 'Enterprise plan requires sales consultation', 400);
-    }
-
-    if (!selectedPlanSlug) return sendError(res, ERROR_CODES.VALIDATION, 'Invalid plan selected', 400);
-    if (period && !validPeriods.includes(period)) return sendError(res, ERROR_CODES.VALIDATION, 'Invalid billing period', 400);
-
-    if (!mock) {
-      // 1. RAZORPAY SIGNATURE VERIFICATION
-      if (method === 'razorpay') {
-        const sign = `${resolvedOrderId}|${resolvedPaymentId}`;
-        const secret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-        const expectedSign = crypto.createHmac("sha256", secret).update(sign.toString()).digest("hex");
-        if (resolvedSignature !== expectedSign) return sendError(res, ERROR_CODES.UNAUTHORIZED, "Invalid signature", 400);
-      } 
-      
-      // 2. PHONEPE STATUS CHECK (Server-to-Server)
-      else if (method === 'phonepe') {
-        const xVerify = crypto.createHash('sha256').update(`/pg/v1/status/${phonePeMerchantId}/${transactionId}` + phonePeSaltKey).digest('hex') + '###' + phonePeSaltIndex;
-        const response = await axios.get(`${phonePeBaseUrl}/pg/v1/status/${phonePeMerchantId}/${transactionId}`, {
-          headers: { 'Content-Type': 'application/json', 'X-VERIFY': xVerify, 'X-MERCHANT-ID': phonePeMerchantId }
-        });
-        
-        if (!response.data.success || response.data.code !== 'PAYMENT_SUCCESS') {
-          return sendError(res, ERROR_CODES.VALIDATION, `PhonePe Status: ${response.data.message || 'Payment not successful'}`, 400);
-        }
-      }
-
-      // 3. JIOPAY STATUS CHECK (Server-to-Server)
-      else if (method === 'jiopay') {
-        if (!jioPayMerchantId || !jioPaySalt) return sendError(res, ERROR_CODES.SERVER, 'JioPay misconfigured', 500);
-        
-        // JioPay Status logic based on docs.jiopay.in
-        const statusPayload = {
-          merchantId: jioPayMerchantId,
-          transactionId: transactionId
-        };
-        const signString = `${statusPayload.merchantId}|${statusPayload.transactionId}|${jioPaySalt}`;
-        const signature = crypto.createHash('sha256').update(signString).digest('hex');
-
-        try {
-          const response = await axios.post(`${jioPayBaseUrl}/checkout/status`, { ...statusPayload, signature }, {
-            headers: { 'Content-Type': 'application/json' }
-          });
-          
-          if (!response.data.success || response.data.status !== 'SUCCESS') {
-            return sendError(res, ERROR_CODES.VALIDATION, 'JioPay payment verification failed or pending.', 400);
-          }
-        } catch (err) {
-          logger.error(`[JioPay Status Query] Failed for TID ${transactionId}:`, err.message);
-          // If the status API is unreachable, we fallback to checking if a webhook already updated it
-          const alreadyPaid = await withBillingRLS(req, tenantId, (tx) => tx.tenants.findUnique({ where: { id: tenantId }, select: { plan: true } }));
-          if (alreadyPaid.plan === 'starter' || alreadyPaid.plan === 'pro') {
-            return sendSuccess(res, null, "Subscription already activated via webhook.");
-          }
-          return sendError(res, ERROR_CODES.SERVER, 'Could not reach JioPay to verify status.', 500);
-        }
-      }
-    }
-
-    const expiryDate = new Date();
-    expiryDate.setMonth(expiryDate.getMonth() + normalizedBillingMonths);
-
-    let calculatedPrice = null;
-    if (selectedPlanSlug && !['basic', 'full', 'trial'].includes(selectedPlanSlug)) {
-      calculatedPrice = await plansService.calculatePrice({
-        planSlug: selectedPlanSlug,
-        selectedAddons: normalizedAddons,
-        billingMonths: normalizedBillingMonths,
-        employeeCount: Number(employeeCount) || 0,
-        promoCode,
-      });
-      if (calculatedPrice?.isCustomQuote) {
-        return sendError(res, ERROR_CODES.VALIDATION, 'Custom quote plans cannot be auto-verified', 400);
-      }
-    }
-
-    const normalizedPlan = selectedPlanSlug === 'full' ? 'pro' : (selectedPlanSlug === 'basic' ? 'starter' : selectedPlanSlug);
-    const planCatalog = await plansService.getPlans({ includeInactive: true });
-    const planDef = planCatalog.find((p) => p.slug === normalizedPlan || p.id === normalizedPlan);
-
-    const maxEmployees = planDef?.employee_cap ?? (
-      normalizedPlan === 'free' ? 200 :
-      normalizedPlan === 'pro' ? 999999 :
-      100
+    // Renewals purchased before expiry must extend the existing paid-through
+    // date; new/expired subscriptions start from the current time. Calendar
+    // month arithmetic is clamped (e.g. Jan 31 + 1 month = Feb 28/29).
+    const expiry = getSubscriptionExpiry(
+      tenantStorage.plan_expires_at,
+      Number(snapshot.billingMonths),
+      new Date()
     );
-
-    const existingConfig = await withBillingRLS(req, tenantId, (tx) => tx.tenant_pricing_configs.findUnique({ where: { tenant_id: tenantId } }));
-    const existingModuleDiscounts = (existingConfig?.discount_module_pct && typeof existingConfig.discount_module_pct === 'object')
-      ? existingConfig.discount_module_pct
-      : {};
-    const discountModuleMeta = {
-      ...existingModuleDiscounts,
-      __renewalMode: normalizedRenewalMode,
-      __lastPaymentMethod: method,
-    };
-
-    const basePricePaise = calculatedPrice?.breakdown?.base_monthly_paise
-      ?? planDef?.base_price_paise
-      ?? planBasePrices[selectedPlanSlug]
-      ?? 0;
-
-    const offerExpiry = expiryDate;
-    const billingCycle = toBillingCycleLabel(normalizedBillingMonths);
-
-    await withBillingRLS(req, tenantId, async (tx) => {
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.current_tenant', ${tenantId}, true)`;
+      const claimed = await tx.payment_orders.updateMany({
+        where: { id: stored.id, tenant_id: tenantId, status: 'created', gateway_payment_id: null },
+        data: { gateway_payment_id: paymentId, status: 'captured', updated_at: new Date() },
+      });
+      if (claimed.count !== 1) throw new Error('SUBSCRIPTION_ORDER_ALREADY_PROCESSED');
       await tx.tenants.update({
         where: { id: tenantId },
-        data: {
-          plan: normalizedPlan,
-          plan_expires_at: expiryDate,
-          max_employees: maxEmployees
-        }
+        data: { plan: plan.slug, plan_expires_at: expiry },
       });
+      const modules = [...new Set([...(plan.included_modules || []), ...(snapshot.selectedAddons || [])])];
+      for (const moduleName of modules) {
+        await tx.tenant_modules.upsert({
+          where: { uq_tenant_module: { tenant_id: tenantId, module_name: moduleName } },
+          update: { is_active: true, disabled_at: null, enabled_at: new Date() },
+          create: { tenant_id: tenantId, module_name: moduleName, is_active: true },
+        });
+      }
+      await tx.tenant_modules.updateMany({
+        where: { tenant_id: tenantId, module_name: { notIn: modules } },
+        data: { is_active: false, disabled_at: new Date() },
+      });
+      const breakdown = snapshot.price.breakdown || {};
+      const renewalMeta = { __renewalMode: 'manual', __paymentMethod: 'razorpay' };
       await tx.tenant_pricing_configs.upsert({
         where: { tenant_id: tenantId },
         update: {
-          billing_cycle: billingCycle,
-          offer_expiry_date: offerExpiry,
-          base_price_paise: basePricePaise,
-          employee_cap: maxEmployees === 999999 ? null : maxEmployees,
-          tenure_months: normalizedBillingMonths,
-          discount_module_pct: discountModuleMeta,
+          base_price_paise: breakdown.base_monthly_paise || 0,
+          employee_cap: plan.employee_cap,
+          per_employee_excess_paise: plan.per_employee_excess_paise || 0,
+          discount_bundle_pct: breakdown.bundle_discount_pct || 0,
+          discount_tenure_pct: breakdown.tenure_discount_pct || 0,
+          tenure_months: snapshot.billingMonths,
+          offer_flat_paise: 0,
+          offer_expiry_date: null,
+          discount_module_pct: renewalMeta,
+          billing_cycle: snapshot.billingMonths === 1 ? 'monthly' : snapshot.billingMonths + '_months',
+          updated_at: new Date(),
         },
         create: {
           tenant_id: tenantId,
-          billing_cycle: billingCycle,
-          offer_expiry_date: offerExpiry,
-          base_price_paise: basePricePaise,
-          employee_cap: maxEmployees === 999999 ? null : maxEmployees,
-          tenure_months: normalizedBillingMonths,
-          discount_module_pct: discountModuleMeta,
-        }
-      });
-      // Update enabled modules based on selection
-      for (const mod of normalizedAddons) {
-        await tx.tenant_modules.upsert({
-          where: { tenant_id_module_name: { tenant_id: tenantId, module_name: String(mod).toLowerCase() } },
-          update: { is_active: true, enabled_at: new Date() },
-          create: { tenant_id: tenantId, module_name: String(mod).toLowerCase(), is_active: true, enabled_at: new Date() }
-        });
-      }
-    });
-
-    // Save plan selection to tenant_pricing_configs (feeds billing cron)
-    if (calculatedPrice) {
-      await plansService.saveSelectionToTenantConfig(tenantId, calculatedPrice, {
-        renewalMode: normalizedRenewalMode,
-        paymentMethod: method,
-      });
-      logger.info(`[verifySubscription] Pricing config saved for tenant ${tenantId}`);
-    }
-
-    // Create a paid invoice snapshot for this successful subscription purchase.
-    const tenant = await withBillingRLS(req, tenantId, (tx) => tx.tenants.findUnique({ where: { id: tenantId }, select: { subdomain: true } }));
-    const now = new Date();
-    const invNo = `SUB-${String((tenant?.subdomain || 'TENANT')).toUpperCase()}-${now.getTime()}`;
-
-    const breakdown = calculatedPrice?.breakdown || {
-      base_monthly_paise: basePricePaise,
-      excess_paise: 0,
-      addons: [],
-      discount_paise: 0,
-      gst_paise: 0,
-      amount_before_tax: basePricePaise * normalizedBillingMonths,
-    };
-
-    const grossBeforeTax = breakdown.amount_before_tax ?? (basePricePaise * normalizedBillingMonths);
-    const gstPaise = breakdown.gst_paise ?? Math.round(grossBeforeTax * 0.18);
-    const totalPaise = calculatedPrice?.total_paise ?? (grossBeforeTax + gstPaise);
-
-    await withBillingRLS(req, tenantId, (tx) => tx.invoices.create({
-      data: {
-        tenant_id: tenantId,
-        invoice_no: invNo,
-        period_start: now,
-        period_end: expiryDate,
-        due_date: now,
-        base_amount_paise: (breakdown.base_monthly_paise || basePricePaise) * normalizedBillingMonths,
-        module_amount_paise: (breakdown.addon_total_monthly || 0) * normalizedBillingMonths,
-        excess_amount_paise: (breakdown.excess_paise || 0) * normalizedBillingMonths,
-        discount_amount_paise: (breakdown.discount_paise || 0) + (breakdown.promo_deduction_paise || 0),
-        tax_amount_paise: gstPaise,
-        total_paise: totalPaise,
-        status: 'paid',
-        payment_id: resolvedPaymentId || transactionId || (mock ? `MOCK-SUB-${tenantId}` : null),
-        breakdown: {
-          ...(calculatedPrice || {}),
-          renewalMode: normalizedRenewalMode,
-          paymentMethod: method,
-          purchaseType: 'subscription_activation',
+          base_price_paise: breakdown.base_monthly_paise || 0,
+          employee_cap: plan.employee_cap,
+          per_employee_excess_paise: plan.per_employee_excess_paise || 0,
+          discount_bundle_pct: breakdown.bundle_discount_pct || 0,
+          discount_tenure_pct: breakdown.tenure_discount_pct || 0,
+          tenure_months: snapshot.billingMonths,
+          offer_flat_paise: 0,
+          offer_expiry_date: null,
+          discount_module_pct: renewalMeta,
+          billing_cycle: snapshot.billingMonths === 1 ? 'monthly' : snapshot.billingMonths + '_months',
         },
-      },
-    }));
+      });
 
-    return sendSuccess(res, null, "Subscription activated successfully.");
+      // Record the exact payment as a paid subscription invoice in the same
+      // transaction as entitlement activation. A failed invoice insert rolls
+      // back activation and the captured ledger claim together.
+      const addonLines = (breakdown.addons || []).map((addon) => ({
+        name: String(addon.module || addon.label || 'module'),
+        final: Number(addon.monthly_paise || 0) * Number(snapshot.billingMonths),
+      }));
+      const baseAmount = Number(breakdown.base_monthly_paise || 0) * Number(snapshot.billingMonths);
+      const moduleAmount = Number(breakdown.addon_total_monthly || 0) * Number(snapshot.billingMonths);
+      const excessAmount = Number(breakdown.excess_paise || 0) * Number(snapshot.billingMonths);
+      const discountAmount = Number(breakdown.discount_paise || 0) + Number(breakdown.promo_deduction_paise || 0);
+      const invoiceNo = `SUB-${tenantId.slice(0, 8).toUpperCase()}-${Date.now()}`;
+      const invoice = await tx.invoices.create({
+        data: {
+          tenant_id: tenantId,
+          invoice_no: invoiceNo,
+          period_start: new Date(),
+          period_end: expiry,
+          due_date: new Date(),
+          base_amount_paise: baseAmount,
+          module_amount_paise: moduleAmount,
+          excess_amount_paise: excessAmount,
+          discount_amount_paise: discountAmount,
+          tax_amount_paise: Number(breakdown.gst_paise || 0),
+          total_paise: Number(snapshot.price.total_paise),
+          currency: 'INR',
+          status: 'paid',
+          payment_id: paymentId,
+          breakdown: {
+            plan: snapshot.planSlug,
+            billingMonths: snapshot.billingMonths,
+            employeeCount: snapshot.employeeCount,
+            modules: { list: addonLines, total: moduleAmount },
+            discounts: {
+              percentage: Number(breakdown.total_discount_pct || 0),
+              amount: Number(breakdown.discount_paise || 0),
+              flat: Number(breakdown.promo_deduction_paise || 0),
+            },
+            tax: { rate: Number(breakdown.gst_rate || 18), amount: Number(breakdown.gst_paise || 0) },
+            renewalMode: 'manual',
+            paymentMethod: 'razorpay',
+          },
+        },
+      });
+      await tx.payment_orders.update({
+        where: { id: stored.id },
+        data: { invoice_id: invoice.id, updated_at: new Date() },
+      });
+    });
+    return sendSuccess(res, { verified: true, plan: plan.slug, expiresAt: expiry }, 'Subscription payment verified and plan activated.');
   } catch (error) {
-    const sanitizedError = { message: error.message, stack: error.stack, code: error.code };
-    logger.error(`${THEME.ICONS.ERROR} [verifySubscription] Failed:`, sanitizedError);
-    return sendError(res, ERROR_CODES.SERVER, `Verification failed: ${error.message}`, 500);
+    if (error.message === 'SUBSCRIPTION_ORDER_ALREADY_PROCESSED') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'This subscription payment is already being processed.', 409);
+    }
+    logger.error('[verifySubscription] Failed:', error);
+    return sendError(res, ERROR_CODES.SERVER, 'Payment could not be verified or activated. Contact support before retrying.', 500);
   }
 };
 
 /**
- * Handles Payout-specific Webhooks (e.g., RazorpayX)
- * Updates individual employee transfer status in the tenant DB.
+ * Razorpay webhook endpoint.
+ *
+ * The provider signature is checked against the exact raw request bytes.
+ * The durable event inbox makes retries safe; payment settlement is delegated
+ * to the same invoice/subscription verification handlers used by the browser.
+ * Those handlers still fetch the order/payment from Razorpay and validate the
+ * server-created order snapshot before changing entitlements or invoices.
  */
-exports.handlePayoutWebhook = async (req, res) => {
+exports.handleWebhook = async (req, res) => {
+  const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  if (!webhookSecret) {
+    return res.status(503).json({ success: false, message: 'Razorpay webhook is not configured.' });
+  }
+
+  const signature = req.headers?.['x-razorpay-signature'];
+  const eventId = req.headers?.['x-razorpay-event-id'];
+  const rawBody = req.rawBody;
+  if (!eventId || typeof eventId !== 'string') {
+    return res.status(400).json({ success: false, message: 'Razorpay event ID is required.' });
+  }
+  if (!verifyRazorpayWebhookSignature({ rawBody, signature, secret: webhookSecret })) {
+    logger.warn('[RazorpayWebhook] Rejected invalid webhook signature.');
+    return res.status(400).json({ success: false, message: 'Invalid webhook signature.' });
+  }
+
+  let payload;
   try {
-    const event = req.body.event; // e.g., 'payout.processed' or 'payout.failed'
-    const payload = req.body.payload.payout.entity;
-    
-    // We find the tenant using metadata/notes sent during initiatePayout
-    const tenantId = payload.notes?.tenantId;
-    const employeeId = payload.notes?.employeeId;
+    payload = JSON.parse(rawBody.toString('utf8'));
+  } catch {
+    return res.status(400).json({ success: false, message: 'Invalid webhook payload.' });
+  }
+  if (!payload || typeof payload.event !== 'string') {
+    return res.status(400).json({ success: false, message: 'Webhook event type is required.' });
+  }
 
-    if (!tenantId || !employeeId) return res.status(200).json({ status: 'ignored' });
-
-    // Resolve the specific tenant database connection
-    const tenant = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({ where: { id: tenantId } }));
-    const dbUrl = decrypt(tenant.db_url); // Simplified resolution
-    const { PrismaClient: TenantClient } = require('@prisma/client');
-    const tenantDb = new TenantClient({ datasources: { db: { url: dbUrl } } });
-
-    try {
-      let newStatus = 'pending';
-      if (event === 'payout.processed') newStatus = 'processed';
-      if (event === 'payout.failed') newStatus = 'failed';
-      if (event === 'payout.reversed') newStatus = 'reversed';
-
-      await tenantDb.$executeRaw`
-        UPDATE payout_logs 
-        SET status = ${newStatus}, 
-            payout_id = ${payload.id}, 
-            utr = ${payload.utr || null},
-            failure_reason = ${payload.failure_reason || null},
-            updated_at = NOW()
-        WHERE employee_id = ${employeeId}::uuid 
-          AND status != 'processed'
-      `;
-
-      logger.info(`${THEME.ICONS.SUCCESS} [Payout Webhook] Updated employee ${employeeId} to ${newStatus}`);
-    } finally {
-      await tenantDb.$disconnect();
+  const payloadSha = crypto.createHash('sha256').update(rawBody).digest('hex');
+  let eventRow;
+  try {
+    eventRow = await withPlatformAdminRLS(centralPrisma, (tx) =>
+      tx.payment_webhook_events.findFirst({
+        where: { gateway: 'razorpay', gateway_event_id: eventId },
+      })
+    );
+    if (!eventRow) {
+      try {
+        eventRow = await withPlatformAdminRLS(centralPrisma, (tx) =>
+          tx.payment_webhook_events.create({
+            data: {
+              gateway: 'razorpay',
+              gateway_event_id: eventId,
+              event_type: payload.event,
+              payload_sha256: payloadSha,
+              status: 'received',
+            },
+          })
+        );
+      } catch (createError) {
+        if (createError.code !== 'P2002') throw createError;
+        eventRow = await withPlatformAdminRLS(centralPrisma, (tx) =>
+          tx.payment_webhook_events.findFirst({
+            where: { gateway: 'razorpay', gateway_event_id: eventId },
+          })
+        );
+      }
+    }
+    if (!eventRow) throw new Error('WEBHOOK_EVENT_INBOX_WRITE_FAILED');
+    if (eventRow.payload_sha256 !== payloadSha) {
+      return res.status(400).json({ success: false, message: 'Razorpay event ID payload mismatch.' });
     }
 
-    return res.status(200).json({ status: 'ok' });
+    const updateEvent = (data) => withPlatformAdminRLS(centralPrisma, (tx) =>
+      tx.payment_webhook_events.update({ where: { id: eventRow.id }, data })
+    );
+
+    if (eventRow.status === 'processed' || eventRow.status === 'ignored') {
+      return res.status(200).json({ success: true, received: true, duplicate: true });
+    }
+
+    const eventType = payload.event;
+    const payment = payload.payload?.payment?.entity || null;
+    if (eventType !== 'payment.captured' && eventType !== 'order.paid' && eventType !== 'payment.failed') {
+      await updateEvent({ status: 'ignored', processed_at: new Date(), last_error: null });
+      return res.status(200).json({ success: true, received: true, ignored: true });
+    }
+    if (!payment?.order_id || !payment?.id) {
+      await updateEvent({ status: 'ignored', processed_at: new Date(), last_error: 'Payment entity missing order_id or id.' });
+      return res.status(200).json({ success: true, received: true, ignored: true });
+    }
+
+    const storedOrder = await withPlatformAdminRLS(centralPrisma, (tx) =>
+      tx.payment_orders.findFirst({
+        where: { gateway: 'razorpay', gateway_order_id: String(payment.order_id) },
+      })
+    );
+    if (!storedOrder) {
+      await updateEvent({ status: 'ignored', processed_at: new Date(), last_error: 'No matching server-created payment order.' });
+      return res.status(200).json({ success: true, received: true, ignored: true });
+    }
+
+    if (eventType === 'payment.failed') {
+      // A Razorpay order can have multiple payment attempts. Do not mark the
+      // order terminally failed here; a later attempt on the same order may
+      // still be captured successfully.
+      await updateEvent({ status: 'processed', processed_at: new Date(), last_error: null });
+      return res.status(200).json({ success: true, received: true });
+    }
+
+    if (payment.status !== 'captured') {
+      await updateEvent({ status: 'ignored', processed_at: new Date(), last_error: 'Payment event is not captured.' });
+      return res.status(200).json({ success: true, received: true, ignored: true });
+    }
+
+    if (storedOrder.status === 'captured' && storedOrder.gateway_payment_id === String(payment.id)) {
+      await updateEvent({ status: 'processed', processed_at: new Date(), last_error: null });
+      return res.status(200).json({ success: true, received: true, duplicate: true });
+    }
+    if (storedOrder.status !== 'created') {
+      throw new Error('PAYMENT_ORDER_NOT_IN_CREATED_STATE');
+    }
+
+    const internalReq = {
+      body: {
+        razorpay_order_id: String(payment.order_id),
+        razorpay_payment_id: String(payment.id),
+        invoiceId: storedOrder.invoice_id || undefined,
+      },
+      headers: {},
+      user: { is_platform_admin: false, centralTenantId: storedOrder.tenant_id },
+      webhookVerified: true,
+    };
+    let statusCode = 200;
+    let responseBody = null;
+    const internalRes = {
+      status(code) { statusCode = code; return this; },
+      json(body) { responseBody = body; return this; },
+    };
+
+    const settlementHandler = storedOrder.purpose === 'subscription'
+      ? exports.verifySubscription
+      : exports.verifyPayment;
+    if (storedOrder.purpose !== 'subscription' && !storedOrder.invoice_id) {
+      throw new Error('INVOICE_PAYMENT_ORDER_MISSING_INVOICE_ID');
+    }
+    await settlementHandler(internalReq, internalRes);
+
+    if (statusCode >= 200 && statusCode < 300) {
+      await updateEvent({ status: 'processed', processed_at: new Date(), last_error: null });
+      return res.status(200).json({ success: true, received: true, processed: true });
+    }
+
+    const latestOrder = await withPlatformAdminRLS(centralPrisma, (tx) =>
+      tx.payment_orders.findUnique({ where: { id: storedOrder.id } })
+    );
+    if (latestOrder?.status === 'captured' && latestOrder.gateway_payment_id === String(payment.id)) {
+      await updateEvent({ status: 'processed', processed_at: new Date(), last_error: null });
+      return res.status(200).json({ success: true, received: true, duplicate: true });
+    }
+
+    throw new Error(`PAYMENT_SETTLEMENT_FAILED_${statusCode}_${String(responseBody?.message || 'unknown').slice(0, 160)}`);
   } catch (error) {
-    logger.error(`${THEME.ICONS.ERROR} [Payout Webhook] Error:`, error);
-    return res.status(500).send('Internal Error');
+    logger.error('[RazorpayWebhook] Processing failed:', { message: error.message });
+    try {
+      await withPlatformAdminRLS(centralPrisma, (tx) =>
+        tx.payment_webhook_events.updateMany({
+          where: { gateway: 'razorpay', gateway_event_id: eventId },
+          data: { status: 'failed', last_error: String(error.message).slice(0, 500) },
+        })
+      );
+    } catch (recordError) {
+      logger.error('[RazorpayWebhook] Could not record failure:', { message: recordError.message });
+    }
+    return res.status(500).json({ success: false, message: 'Webhook processing failed; provider retry is safe.' });
   }
 };
+

@@ -1,5 +1,6 @@
 ﻿import '../admin/AdminLayout.css';
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -19,18 +20,18 @@ const FORM_SCHEMA = {
   'Theme': [
     { key: 'primaryColor',             label: 'Primary color',                 type: 'text', placeholder: '#2563EB', envKey: 'THEME_PRIMARY_COLOR' },
     { key: 'primaryColorHover',        label: 'Primary hover color',           type: 'text', placeholder: '#1D4ED8', envKey: 'THEME_PRIMARY_HOVER' },
-    { key: 'backgroundColor',          label: 'Background color',              type: 'text', placeholder: '#0f1117', envKey: 'THEME_BG_PRIMARY' },
-    { key: 'secondaryBackgroundColor', label: 'Secondary background color',    type: 'text', placeholder: '#161b22', envKey: 'THEME_BG_SECONDARY' },
-    { key: 'surfaceColor',             label: 'Card / surface color',          type: 'text', placeholder: '#1c2128', envKey: 'THEME_BG_CARD' },
-    { key: 'textColor',                label: 'Primary text color',            type: 'text', placeholder: '#e6edf3', envKey: 'THEME_TEXT_PRIMARY' },
-    { key: 'textSecondaryColor',       label: 'Secondary text color',          type: 'text', placeholder: '#8b949e', envKey: 'THEME_TEXT_SECONDARY' },
-    { key: 'borderColor',              label: 'Border color',                  type: 'text', placeholder: '#30363d', envKey: 'THEME_BORDER' },
-    { key: 'sidebarColor',             label: 'Admin sidebar color',           type: 'text', placeholder: '#161b22', envKey: 'THEME_SIDEBAR' },
-    { key: 'topbarColor',              label: 'Admin topbar color',            type: 'text', placeholder: '#161b22', envKey: 'THEME_TOPBAR' },
-    { key: 'accentSoft',               label: 'Accent soft background',        type: 'text', placeholder: '#388bfd1a', envKey: 'THEME_ACCENT_SOFT' },
-    { key: 'successColor',             label: 'Success color',                 type: 'text', placeholder: '#3fb950', envKey: 'THEME_SUCCESS' },
-    { key: 'warningColor',             label: 'Warning color',                 type: 'text', placeholder: '#d29922', envKey: 'THEME_WARNING' },
-    { key: 'dangerColor',              label: 'Danger color',                  type: 'text', placeholder: '#f85149', envKey: 'THEME_DANGER' },
+    { key: 'backgroundColor',          label: 'Background color',              type: 'text', placeholder: '#f5f6f8', envKey: 'THEME_BG_PRIMARY' },
+    { key: 'secondaryBackgroundColor', label: 'Secondary background color',    type: 'text', placeholder: '#ffffff', envKey: 'THEME_BG_SECONDARY' },
+    { key: 'surfaceColor',             label: 'Card / surface color',          type: 'text', placeholder: '#ffffff', envKey: 'THEME_BG_CARD' },
+    { key: 'textColor',                label: 'Primary text color',            type: 'text', placeholder: '#20242c', envKey: 'THEME_TEXT_PRIMARY' },
+    { key: 'textSecondaryColor',       label: 'Secondary text color',          type: 'text', placeholder: '#555e6d', envKey: 'THEME_TEXT_SECONDARY' },
+    { key: 'borderColor',              label: 'Border color',                  type: 'text', placeholder: '#dfe3e9', envKey: 'THEME_BORDER' },
+    { key: 'sidebarColor',             label: 'Admin sidebar color',           type: 'text', placeholder: '#fbfbfc', envKey: 'THEME_SIDEBAR' },
+    { key: 'topbarColor',              label: 'Admin topbar color',            type: 'text', placeholder: '#ffffff', envKey: 'THEME_TOPBAR' },
+    { key: 'accentSoft',               label: 'Accent soft background',        type: 'text', placeholder: '#e7efff', envKey: 'THEME_ACCENT_SOFT' },
+    { key: 'successColor',             label: 'Success color',                 type: 'text', placeholder: '#18794e', envKey: 'THEME_SUCCESS' },
+    { key: 'warningColor',             label: 'Warning color',                 type: 'text', placeholder: '#946200', envKey: 'THEME_WARNING' },
+    { key: 'dangerColor',              label: 'Danger color',                  type: 'text', placeholder: '#c43d43', envKey: 'THEME_DANGER' },
   ],
   'Email / SMTP': [
     { key: 'smtpHost',   label: 'SMTP host',       type: 'text',     placeholder: 'smtp.gmail.com',       envKey: 'SMTP_HOST' },
@@ -47,11 +48,11 @@ const FORM_SCHEMA = {
       options: [{ v:'fast2sms', l:'Fast2SMS' }, { v:'msg91', l:'MSG91' }, { v:'none', l:'Disabled' }],
       envKey: 'SMS_PROVIDER' },
     { key: 'smsApiKey',   label: 'API key (platform fallback)', type: 'password', placeholder: '(leave blank to keep)', envKey: 'SMS_API_KEY' },
-    { key: 'smsSender',   label: 'Default sender ID',           type: 'text',     placeholder: 'SYNTRN',               envKey: 'SMS_SENDER' },
+    { key: 'smsSenderId', label: 'Default sender ID', type: 'text', placeholder: 'SYNTRN', envKey: 'SMS_SENDER_ID' },
   ],
   'GST settings': [
     { key: 'gstScrapeMode', label: 'Fetch method', type: 'select', placeholder: 'playwright',
-      options: [{ v:'playwright', l:'Playwright automation (free)' }, { v:'gsp', l:'GSP API (paid key required)' }],
+      options: [{ v:'playwright', l:'Official GST portal (assisted browser flow)' }],
       envKey: 'GST_SCRAPE_MODE' },
     { key: 'gstCacheDays',  label: 'Cache TTL (days)', type: 'text', placeholder: '30', envKey: 'GST_CACHE_DAYS' },
   ],
@@ -67,19 +68,20 @@ const FORM_SCHEMA = {
 };
 
 export default function AdminSettings() {
+  const qc = useQueryClient();
   const [active, setActive] = useState('Platform');
   const [values, setValues] = useState({});
   const [testEmail, setTestEmail] = useState('');
 
   // 1. Fetch settings from DB (Live Override) or .env (Fallback)
-  const { data: serverData, isLoading } = useQuery({
+  const { data: serverData, isLoading, isError, refetch } = useQuery({
     queryKey: ['platform-settings'],
     queryFn: () => api.get('/platform/admin/settings').then(res => res.data),
   });
 
   const saveM = useMutation({
     mutationFn: (data) => api.put('/platform/admin/settings', data),
-    onSuccess:  () => toast.success('Settings saved'),
+    onSuccess:  () => { toast.success('Settings saved'); setValues({}); qc.invalidateQueries({ queryKey: ['platform-settings'] }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'Failed to save'),
   });
 
@@ -97,9 +99,11 @@ export default function AdminSettings() {
     onError:    (e) => toast.error(e.response?.data?.message || 'SMTP test failed'),
   });
 
+  useEffect(() => { setValues({}); }, [active]);
+
   const fields = FORM_SCHEMA[active] || [];
 
-  const currentValues = serverData?.[active] || {};
+  const currentValues = serverData?.data?.[active] || serverData?.[active] || {};
 
   function set(key, val) {
     setValues(v => ({ ...v, [key]: val }));
@@ -107,10 +111,11 @@ export default function AdminSettings() {
 
   function handleSave(e) {
     e.preventDefault();
-    saveM.mutate({ section: active, values: { ...currentValues, ...values } });
+    saveM.mutate({ section: active, values });
   }
 
-  if (isLoading) return <div className="p-10 text-center text-gray-400">Loading configurations...</div>;
+  if (isLoading) return <div className="admin-empty-state">Loading configurations…</div>;
+  if (isError) return <div className="admin-alert admin-alert--warning">Could not load saved platform settings. Saving is disabled until the settings can be loaded. <button className="btn-sm" type="button" onClick={() => refetch()}>Retry</button></div>;
 
   return (
     <div className="hr-settings-layout">
@@ -135,11 +140,11 @@ export default function AdminSettings() {
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--admin-text)' }}>{active}</div>
             <div style={{ fontSize: 11, color: 'var(--admin-text-muted)', marginTop: 2 }}>
               {active === 'Platform' && 'Global platform identity and operational defaults.'}
-              {active === 'Theme' && 'Visual tokens for the Mac-style UI. Stored centrally for cleanup and staged rollout.'}
+              {active === 'Theme' && 'Saved as configuration values for a future rollout. The live application appearance is currently controlled by the shared frontend/src/styles/theme.css tokens.'}
               {active === 'Email / SMTP' && 'Platform-level SMTP for system emails (new company welcome, billing). Tenant-specific SMTP is set per client.'}
               {active === 'SMS gateway' && 'Platform fallback SMS provider. Individual clients configure their own in their settings.'}
               {active === 'GST settings' && 'How GST numbers are verified during company registration.'}
-              {active === 'Security' && 'Global auth and security policies applied to all tenants.'}
+              {active === 'Security' && 'Saved configuration values only. Runtime authentication and rate-limit enforcement remain controlled by the deployed backend configuration until the runtime settings integration is completed.'}
             </div>
           </div>
 
@@ -153,7 +158,7 @@ export default function AdminSettings() {
                 {f.type === 'select' ? (
                   <select
                     className="form-input"
-                    defaultValue={currentValues[f.key] || f.placeholder}
+                    value={values[f.key] ?? String(currentValues[f.key] ?? f.placeholder)}
                     onChange={e => set(f.key, e.target.value)}
                   >
                     {f.options.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
@@ -163,7 +168,7 @@ export default function AdminSettings() {
                     className="form-input"
                     type={f.type}
                     placeholder={f.placeholder}
-                    defaultValue={currentValues[f.key]}
+                    value={values[f.key] ?? (f.type === 'password' ? '' : String(currentValues[f.key] ?? ''))}
                     onChange={e => set(f.key, e.target.value)}
                   />
                 )}
@@ -208,7 +213,7 @@ export default function AdminSettings() {
           </div>
 
           <div className="admin-alert admin-alert--warning" style={{ marginTop: 14 }}>
-            <strong>Note:</strong> Platform settings that map to .env variables (JWT secret, SMTP credentials) require a server restart to take effect after saving. Settings are stored in the central DB and applied on next startup.
+            <strong>Note:</strong> These values are stored in the central settings table. Saving them does not automatically change the running server environment; apply and verify operational changes through the deployment process. Secrets remain masked and must never be pasted into support chats.
           </div>
         </form>
       </div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import { employeeApi } from '../../services/employeeApi';
+import { parseCsvRecords } from '../../utils/csvParser';
 import { Button, Alert } from '../../components/ui/Common';
 
 const COLUMNS = [
@@ -88,14 +89,12 @@ const COLUMNS = [
     label:'Probation End Date',
     validate: v => v && !/^\d{4}-\d{2}-\d{2}$/.test(v) ? 'Use YYYY-MM-DD' : null },
 
-  { name:'department',            key:'departmentName',        req:false, group:'Organisation',
+  { name:'departmentName',        key:'departmentName',        req:false, group:'Organisation',
     label:'Department (exact name)' },
-  { name:'designation',           key:'designationName',       req:false, group:'Organisation',
+  { name:'designationName',       key:'designationName',       req:false, group:'Organisation',
     label:'Designation (exact name)' },
-  { name:'branch',                key:'branchName',            req:false, group:'Organisation',
+  { name:'branchName',            key:'branchName',            req:false, group:'Organisation',
     label:'Branch (exact name)' },
-  { name:'managerCode',           key:'managerCode',           req:false, group:'Organisation',
-    label:'Manager (Employee Code)' },
 ];
 
 const REQUIRED_NAMES = COLUMNS.filter(c => c.req).map(c => c.name);
@@ -103,38 +102,19 @@ const GROUPS = [...new Set(COLUMNS.map(c => c.group))];
 const PREVIEW_KEYS = ['firstName','lastName','phone','dateOfJoining','employmentType','status','departmentName','branchName'];
 
 function parseCSV(text) {
-  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (lines.length < 2) return { error: 'File is empty or has no data rows.' };
+  const parsed = parseCsvRecords(text);
+  if (parsed.error) return parsed;
+  const [headerRow, ...dataRows] = parsed.records;
+  const headers = headerRow.map((h) => h.replace(/\*/g, '').trim());
+  const missing = REQUIRED_NAMES.filter((name) => !headers.includes(name));
+  if (missing.length) return { error: `Missing required columns: ${missing.join(', ')}` };
 
-  const parseLine = (line) => {
-    const out = []; let cur = ''; let inQ = false;
-    for (let i = 0; i < line.length; i++) {
-      if (line[i] === '"' && !inQ)  { inQ = true;  continue; }
-      if (line[i] === '"' && inQ)   { inQ = false; continue; }
-      if (line[i] === ',' && !inQ)  { out.push(cur.trim()); cur = ''; continue; }
-      cur += line[i];
-    }
-    out.push(cur.trim());
-    return out;
-  };
-
-  const headers = parseLine(lines[0]).map(h => h.replace(/\*/g,'').trim());
-  const missing = REQUIRED_NAMES.filter(n => !headers.includes(n));
-  if (missing.length)
-    return { error: `Missing required columns: ${missing.join(', ')}` };
-
-  const rows = lines.slice(1).map((line, idx) => {
-    const vals = parseLine(line);
-    const raw  = {};
-    headers.forEach((h, i) => { raw[h] = vals[i]?.trim() || ''; });
-
-    const mapped = { _rowNum: idx + 2 };
-    COLUMNS.forEach(col => {
-      mapped[col.key] = raw[col.name] || '';
-    });
+  const rows = dataRows.map((values, index) => {
+    const raw = Object.fromEntries(headers.map((header, i) => [header, values[i] ?? '']));
+    const mapped = { _rowNum: index + 2 };
+    COLUMNS.forEach((column) => { mapped[column.key] = raw[column.name] ?? ''; });
     return mapped;
-  }).filter(row => Object.values(row).some((v, i) => i > 0 && v)); 
-
+  }).filter((row) => Object.entries(row).some(([key, value]) => key !== '_rowNum' && value !== ''));
   return { headers, rows };
 }
 

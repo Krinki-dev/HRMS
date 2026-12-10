@@ -7,8 +7,11 @@ const router  = express.Router();
 const axios   = require('axios');
 
 const { registerTenant, requestBranchLink } = require('./platform.service');
+const { requestAdminBootstrapRecovery, completeAdminBootstrapRecovery } = require('./adminBootstrapRecovery');
+const rateLimit = require('express-rate-limit');
 const { scrapeGSTPortal } = require('../../shared/utils/gstScraper');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const logger = require('../../shared/utils/logger');
 
@@ -56,6 +59,18 @@ const CONSTITUTION_MAP = {
  */
 router.post('/register', registerTenant);
 
+// Public bootstrap recovery is deliberately rate-limited and returns a generic
+// response so callers cannot enumerate registered tenant administrators.
+const adminBootstrapLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+});
+router.post('/admin-bootstrap/request', adminBootstrapLimiter, requestAdminBootstrapRecovery);
+router.post('/admin-bootstrap/complete', adminBootstrapLimiter, completeAdminBootstrapRecovery);
+
+
 router.post('/link-branch', async (req, res) => {
   const { gstin, targetTenantId, branchNo, branchName, city, state, pincode } = req.body || {};
   if (!gstin || !targetTenantId) {
@@ -93,9 +108,9 @@ router.get('/gstin-lookup/:gstin', async (req, res) => {
 
   // 1. CACHE CHECK: Query central database before running Scraper/API to save resources
   try {
-    const cached = await centralPrisma.central_gst_records.findUnique({
+    const cached = await withPlatformAdminRLS(centralPrisma, (tx) => tx.central_gst_records.findUnique({
       where: { gstin: gstinUpper }
-    });
+    }));
     if (cached) {
       logger.info(`[gstin-lookup] Cache hit for ${gstinUpper}`);
       return sendSuccess(res, {
@@ -153,7 +168,7 @@ router.get('/gstin-lookup/:gstin', async (req, res) => {
           .filter(Boolean);
 
         // 2. CACHE SAVE: Persist new lookup results for future visitors
-        centralPrisma.central_gst_records.upsert({
+        withPlatformAdminRLS(centralPrisma, (tx) => tx.central_gst_records.upsert({
           where: { gstin: gstinUpper },
           update: { raw: raw, updated_at: new Date() },
           create: {
@@ -168,7 +183,7 @@ router.get('/gstin-lookup/:gstin', async (req, res) => {
             raw: raw,
             data_source: 'gst-api'
           }
-        }).catch(e => logger.error(`[gstin-lookup] Cache save failed: ${e.message}`));
+        })).catch(e => logger.error(`[gstin-lookup] Cache save failed: ${e.message}`));
 
         logger.info(`[gstin-lookup] ✅ API success: ${gstinUpper} → ${info.lgnm || info.tradeNam}`);
         return sendSuccess(res, {
@@ -228,11 +243,11 @@ router.get('/gstin-lookup/:gstin', async (req, res) => {
 router.get('/sitemap.xml', async (req, res) => {
   try {
     // 1. Fetch all cached GST records to create dynamic SEO-friendly links
-    const gstRecords = await centralPrisma.central_gst_records.findMany({
+    const gstRecords = await withPlatformAdminRLS(centralPrisma, (tx) => tx.central_gst_records.findMany({
       select: { gstin: true, updated_at: true },
       orderBy: { updated_at: 'desc' },
       take: 5000 // Limit to prevent massive XML files
-    });
+    }));
 
     const host = req.get('host') || 'syntern.in';
     const protocol = req.protocol || 'https';
@@ -280,18 +295,18 @@ router.get('/gstin-check/:gstin', async (req, res) => {
 
   const pan = gstinUpper.substring(2, 12);
   try {
-    const exactRows = await centralPrisma.$queryRaw`
+    const exactRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id, name, legal_name, subdomain, gstin, pan, state, city
       FROM tenants
       WHERE gstin = ${gstinUpper} AND deleted_at IS NULL
       LIMIT 1
-    `;
+    `);
 
-    const samePanRows = await centralPrisma.$queryRaw`
+    const samePanRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
       SELECT id, name, legal_name, subdomain, gstin, pan, state, city
       FROM tenants
       WHERE pan = ${pan} AND gstin != ${gstinUpper} AND deleted_at IS NULL
-    `;
+    `);
 
     return sendSuccess(res, {
       exists: exactRows.length > 0,

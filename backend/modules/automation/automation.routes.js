@@ -17,6 +17,7 @@ const {
 } = require('../../shared/utils/centralDb');
 
 const auth    = require('../../shared/middleware/auth');
+const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
 router.use(auth);
@@ -99,7 +100,7 @@ router.post('/kyc/check-duplicate', async (req, res) => {
     if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
-    const existing = await findKycByHash(hashAadhaar(clean));
+    const existing = await findKycByHash(resolveCentralTenantId(req), hashAadhaar(clean));
     if (existing) {
       return sendSuccess(res, {
         isDuplicate:  true,
@@ -119,7 +120,7 @@ router.get('/kyc/:kycId', async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    const rec = await findKycById(req.params.kycId);
+    const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
     if (!rec)
       return sendError(res, ERROR_CODES.NOT_FOUND, 'KYC record not found', 404);
 
@@ -170,7 +171,7 @@ router.get('/kyc/:kycId', async (req, res) => {
       district: d(rec.dist),
     };
 
-    await audit(req.db, req.user.tenantId, req.user.id, 'kyc_record_accessed',
+    await audit(req.db, req.user.companyId, req.user.id, 'kyc_record_accessed',
       { kycId: rec.id, method: rec.method }, req.ip);
 
     return sendSuccess(res, safe);
@@ -182,7 +183,7 @@ router.get('/kyc/:kycId', async (req, res) => {
 router.post('/kyc/:kycId/verify-contact', async (req, res) => {
   try {
     const { mobile, email } = req.body;
-    const rec = await findKycById(req.params.kycId);
+    const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
     if (!rec) return sendError(res, ERROR_CODES.NOT_FOUND, 'KYC not found', 404);
     const mobileVerified = mobile ? verifyHash(mobile, rec.m) : null;
     const emailVerified  = email  ? verifyHash(email,  rec.e) : null;
@@ -203,10 +204,10 @@ router.post('/kyc/:kycId/link', async (req, res) => {
     const { employeeId } = req.body;
     if (!employeeId)
       return sendError(res, ERROR_CODES.VALIDATION, 'employeeId required', 400);
-    const rec = await findKycById(req.params.kycId);
+    const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
     if (!rec) return sendError(res, ERROR_CODES.NOT_FOUND, 'KYC record not found', 404);
-    await linkKycToEmployee(rec.id, employeeId);
-    await audit(req.db, req.user.tenantId, req.user.id, 'kyc_linked_to_employee',
+    await linkKycToEmployee(resolveCentralTenantId(req), rec.id, employeeId);
+    await audit(req.db, req.user.companyId, req.user.id, 'kyc_linked_to_employee',
       { kycId: rec.id, employeeId }, req.ip);
     return sendSuccess(res, null, 'KYC linked to employee');
   } catch (e) {
@@ -223,7 +224,7 @@ router.post('/kyc/start-otp', async (req, res) => {
     if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
-    const companyId = req.user.tenantId;
+    const companyId = req.user.companyId;
 
     const running = await req.db.automation_tasks.findFirst({
       where: {
@@ -251,6 +252,7 @@ router.post('/kyc/start-otp', async (req, res) => {
     await enqueue('aadhaar_kyc', task.id, {
       aadhaarNumber: clean,
       companyId,
+      centralTenantId: resolveCentralTenantId(req),
       mode,
       createdBy: req.user.id,
       dbUrl, 
@@ -279,7 +281,7 @@ router.post('/kyc/upload-xml',
     try {
       const { shareCode: userCode, mode = 'direct', aadhaarNumber = '' } = req.body;
       const cleanAadhaar = (aadhaarNumber || '').replace(/\s/g, '');
-      const companyId = req.user.tenantId;
+      const companyId = req.user.companyId;
       const now       = new Date();
       const shareCode = userCode?.trim() ||
         String(now.getDate()).padStart(2,'0') + String(now.getMonth()+1).padStart(2,'0');
@@ -347,7 +349,7 @@ router.post('/kyc/save-after-review', async (req, res) => {
     if (!kycData || !aadhaarHash)
       return sendError(res, ERROR_CODES.VALIDATION, 'kycData and aadhaarHash required', 400);
     const { encrypt } = require('../../shared/utils/encryption');
-    const kycRec = await upsertKycRecord(aadhaarHash, {
+    const kycRec = await upsertKycRecord(resolveCentralTenantId(req), aadhaarHash, {
       method,
       kycTimestamp: kycData.kycTimestamp || null,
       name:    kycData.name    ? encrypt(kycData.name)    : null,
@@ -369,7 +371,7 @@ router.post('/kyc/save-after-review', async (req, res) => {
       pht:     kycData.photo    || kycData.photoUrl || null,
       taskId:  null,
     });
-    await audit(req.db, req.user.tenantId, req.user.id, `kyc_${method}_confirmed`,
+    await audit(req.db, req.user.companyId, req.user.id, `kyc_${method}_confirmed`,
       { kycId: kycRec?.id, method, mode }, req.ip);
     return sendSuccess(res, { kycId: kycRec?.id, mode }, 'KYC saved to central database');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
@@ -378,7 +380,7 @@ router.post('/kyc/save-after-review', async (req, res) => {
 router.get('/tasks', async (req, res) => {
   try {
     const { status } = req.query;
-    const where = { company_id: req.user.tenantId };
+    const where = { company_id: req.user.companyId };
     if (status) where.status = status;
     const tasks = await req.db.automation_tasks.findMany({
       where, orderBy: { created_at: 'desc' }, take: 100,
@@ -391,7 +393,7 @@ router.get('/tasks', async (req, res) => {
 router.get('/task/:taskId', async (req, res) => {
   try {
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.tenantId },
+      where: { id: req.params.taskId, company_id: req.user.companyId },
       include: { logs: { orderBy: { step_number: 'asc' } } },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
@@ -405,7 +407,7 @@ router.post('/task/:taskId/captcha', async (req, res) => {
     if (!captcha?.trim())
       return sendError(res, ERROR_CODES.VALIDATION, 'captcha required', 400);
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.tenantId },
+      where: { id: req.params.taskId, company_id: req.user.companyId },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
     if (task.status !== 'captcha_required')
@@ -425,7 +427,7 @@ router.post('/task/:taskId/otp', async (req, res) => {
     if (!otp?.trim() || !/^\d{6}$/.test(otp.trim()))
       return sendError(res, ERROR_CODES.VALIDATION, 'OTP must be 6 digits', 400);
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.tenantId },
+      where: { id: req.params.taskId, company_id: req.user.companyId },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
     if (task.status !== 'otp_required')
@@ -446,7 +448,7 @@ router.post('/task/:taskId/confirm', async (req, res) => {
     if (!mobile || !email) return sendError(res, ERROR_CODES.VALIDATION, 'Mobile and email required', 400);
     
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.tenantId },
+      where: { id: req.params.taskId, company_id: req.user.companyId },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
     if (task.status !== 'review_required') return sendError(res, ERROR_CODES.VALIDATION, `Status is "${task.status}", expected "review_required"`, 400);
@@ -469,7 +471,7 @@ router.post('/task/:taskId/confirm', async (req, res) => {
 router.post('/task/:taskId/refresh-captcha', async (req, res) => {
   try {
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.tenantId },
+      where: { id: req.params.taskId, company_id: req.user.companyId },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
     if (task.status !== 'captcha_required')

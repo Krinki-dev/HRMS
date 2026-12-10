@@ -1,5 +1,6 @@
 ﻿const { PrismaClient } = require('@prisma/client');
 const logger = require('../utils/logger');
+const { withPlatformAdminRLS } = require('../utils/rlsContext');
 const { THEME } = require('../utils/uiConstants');
 
 let _centralPrisma = null;
@@ -17,19 +18,19 @@ function getCentralPrisma() {
 }
 
 module.exports = async function requireSetupComplete(req, res, next) {
-  const tenantId = req.tenant?.id || req.user?.tenantId;
+  const tenantId = req.tenant?.id || req.user?.centralTenantId || null;
 
   if (!tenantId) return next();
 
   try {
     const central = getCentralPrisma();
-    const rows = await central.$queryRaw`
+    const rows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
       SELECT is_setup_complete
       FROM   tenants
       WHERE  id = ${tenantId}::uuid
         AND  deleted_at IS NULL
       LIMIT  1
-    `;
+    `);
 
     if (!rows.length) {
       return res.status(403).json({

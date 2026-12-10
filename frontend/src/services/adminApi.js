@@ -5,11 +5,38 @@ export const adminApi = {
   getStats: () =>
     api.get('/platform/admin/stats').then(r => r.data),
 
+  listPlatformAuditLogs: (params = {}) =>
+    api.get('/platform/admin/audit-logs', { params }).then(r => r.data),
+
+  listProvisioningQueue: (params = {}) =>
+    api.get('/platform/admin/provisioning-queue', { params }).then(r => r.data),
+
+  listOperationalCompanyMappingQueue: (params = {}) =>
+    api.get('/platform/admin/identity-mapping-queue', { params }).then(r => r.data),
+
+  retryProvisioning: (id, reason) =>
+    api.post(`/platform/admin/provisioning-queue/${id}/retry`, { reason }).then(r => r.data),
+
+  getPlanCatalog: () =>
+    api.get('/platform/admin/plans').then(r => r.data),
+
   listTenants: (params = {}) =>
     api.get('/platform/admin/tenants', { params }).then(r => r.data),
 
   getTenant: (id) =>
     api.get(`/platform/admin/tenants/${id}`).then(r => r.data),
+
+  listOperationalCompanyCandidates: (id) =>
+    api.get(`/platform/admin/tenants/${id}/operational-company-candidates`).then(r => r.data),
+
+  mapOperationalCompany: (id, data) =>
+    api.post(`/platform/admin/tenants/${id}/operational-company-mapping`, data).then(r => r.data),
+
+  getTenantMigrationPreview: (id) =>
+    api.get(`/platform/admin/tenants/${id}/migration-preview`).then(r => r.data),
+
+  getTenantMigrationHistory: (id) =>
+    api.get(`/platform/admin/tenants/${id}/migration-history`).then(r => r.data),
 
   updateTenant: (id, data) =>
     api.put(`/platform/admin/tenants/${id}`, data).then(r => r.data),
@@ -43,6 +70,18 @@ export const adminApi = {
 
   testEmail: (id, toEmail) =>
     api.post(`/platform/admin/tenants/${id}/notifications/test`, { type: 'email', toEmail }).then(r => r.data),
+
+  getCompanyDocumentReviewQueue: () =>
+    api.get('/platform/company-documents/review-queue').then(r => r.data),
+
+  getCompanyDocumentReviewDownload: (id) =>
+    api.get(`/platform/company-documents/${id}/review-download`).then(r => r.data),
+
+  getCompanyDocumentReviews: (id) =>
+    api.get(`/platform/company-documents/${id}/reviews`).then(r => r.data),
+
+  reviewCompanyDocument: (id, data) =>
+    api.patch(`/platform/company-documents/${id}/review`, data).then(r => r.data),
 
 };
 

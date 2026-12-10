@@ -24,14 +24,21 @@
 const express = require('express');
 const router  = express.Router();
 const auth    = require('../../shared/middleware/auth');
+const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const logger  = require('../../shared/utils/logger');
+const { centralPrisma } = require('../../shared/utils/centralPrisma');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
+const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const svc     = require('./plans.service');
 
-function superAdmin(req, res, next) {
-  if (!req.user?.is_platform_admin && req.user?.role !== 'super_admin')
-    return sendError(res, ERROR_CODES.FORBIDDEN, 'Super admin access required', 403);
-  next();
+
+function sendPlanMutationError(res, err, fallback) {
+  const message = String(err?.message || '');
+  if (message === 'Plan not found') return sendError(res, ERROR_CODES.NOT_FOUND, message, 404);
+  const validation = /^(Plan name|Plan slug|Base price|Employee cap|Employee overage price|Trial days|Sort order|included_modules|addon_modules|A module cannot|The free baseline)/.test(message);
+  return sendError(res, validation ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER,
+    validation ? message : fallback, validation ? 400 : 500);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -82,7 +89,10 @@ router.post('/plans/calculate', async (req, res) => {
     const result = await svc.calculatePrice({ planSlug, selectedAddons, billingMonths, employeeCount, promoCode });
     return sendSuccess(res, result);
   } catch (err) {
-    return sendError(res, ERROR_CODES.SERVER, err.message || 'Calculation failed', 500);
+    const message = String(err?.message || 'Calculation failed');
+    const validation = /^(A valid plan|Billing period|Employee count|Selected add-ons|Duplicate add-ons|Selected plan|Module |Pricing is not configured|Discount configuration|Promo code|Calculated )/.test(message);
+    return sendError(res, validation ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER,
+      validation ? message : 'Calculation failed', validation ? 400 : 500);
   }
 });
 
@@ -104,7 +114,7 @@ router.post('/plans/validate-promo', async (req, res) => {
 //       router is mounted at /api/v1/platform — NOT inside admin.routes.js
 // ══════════════════════════════════════════════════════════════════════════════
 
-router.get('/admin/plans', auth, superAdmin, async (req, res) => {
+router.get('/admin/plans', auth, requirePlatformAdmin, async (req, res) => {
   try {
     const [plans, modulePricing, discounts, promoCodes] = await Promise.all([
       svc.getPlans({ includeInactive: true }),
@@ -118,19 +128,37 @@ router.get('/admin/plans', auth, superAdmin, async (req, res) => {
   }
 });
 
-router.post('/admin/plans', auth, superAdmin, async (req, res) => {
+router.post('/admin/plans', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const plan = await svc.savePlan({ ...req.body });
+    const plan = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.savePlan({ ...req.body }, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.created',
+        targetType: 'plan',
+        targetId: saved.id,
+        metadata: { changedFields: Object.keys(req.body || {}).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)) },
+      });
+      return saved;
+    });
     logger.info(`[Admin] Plan created: ${plan.name} by ${req.user?.email}`);
     return sendSuccess(res, plan, 'Plan created');
   } catch (err) {
-    return sendError(res, ERROR_CODES.SERVER, err.message || 'Create failed', 500);
+    logger.error('[Admin/plans/create]', err);
+    return sendPlanMutationError(res, err, 'Create failed');
   }
 });
 
-router.put('/admin/plans/pricing', auth, superAdmin, async (req, res) => {
+router.put('/admin/plans/pricing', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const pricing = await svc.saveModulePricing(req.body);
+    const pricing = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.saveModulePricing(req.body, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.pricing.updated',
+        targetType: 'module_pricing',
+        metadata: { modules: Object.keys(req.body || {}).slice(0, 50) },
+      });
+      return saved;
+    });
     logger.info(`[Admin] Module pricing updated by ${req.user?.email}`);
     return sendSuccess(res, pricing, 'Module pricing saved');
   } catch (err) {
@@ -138,44 +166,92 @@ router.put('/admin/plans/pricing', auth, superAdmin, async (req, res) => {
   }
 });
 
-router.get('/admin/plans/pricing', auth, superAdmin, async (req, res) => {
+router.get('/admin/plans/pricing', auth, requirePlatformAdmin, async (req, res) => {
   try { return sendSuccess(res, await svc.getModulePricing()); }
   catch (err) { return sendError(res, ERROR_CODES.SERVER, 'Failed', 500); }
 });
 
-router.put('/admin/plans/discounts', auth, superAdmin, async (req, res) => {
+router.put('/admin/plans/discounts', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const d = await svc.saveDiscounts(req.body);
+    const d = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.saveDiscounts(req.body, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.discounts.updated',
+        targetType: 'discount_config',
+        metadata: { changedFields: Object.keys(req.body || {}).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)) },
+      });
+      return saved;
+    });
     return sendSuccess(res, d, 'Discounts saved');
   } catch (err) {
     return sendError(res, ERROR_CODES.SERVER, 'Save failed', 500);
   }
 });
 
-router.get('/admin/plans/discounts', auth, superAdmin, async (req, res) => {
+router.get('/admin/plans/discounts', auth, requirePlatformAdmin, async (req, res) => {
   try { return sendSuccess(res, await svc.getDiscounts()); }
   catch (err) { return sendError(res, ERROR_CODES.SERVER, 'Failed', 500); }
 });
 
-router.get('/admin/plans/promos', auth, superAdmin, async (req, res) => {
+router.get('/admin/plans/promos', auth, requirePlatformAdmin, async (req, res) => {
   try { return sendSuccess(res, await svc.getPromoCodes()); }
   catch (err) { return sendError(res, ERROR_CODES.SERVER, 'Failed', 500); }
 });
 
-router.post('/admin/plans/promos', auth, superAdmin, async (req, res) => {
+router.post('/admin/plans/promos', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const { code, type, value_paise, value_pct, expiry, is_active = true, description } = req.body;
-    if (!code || !type) return sendError(res, ERROR_CODES.VALIDATION, 'code and type required', 400);
-    const promo = await svc.savePromoCode({ code: code.toUpperCase(), type, value_paise, value_pct, expiry, is_active, description });
+    const { code, type, value_paise, value_pct, expiry, is_active = true, description } = req.body || {};
+    const normalizedCode = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(normalizedCode)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Promo code must be 2–32 letters, numbers, hyphens or underscores.', 400);
+    }
+    if (!['flat', 'percent'].includes(type)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Promo type must be flat or percent.', 400);
+    }
+    const flatValue = type === 'flat' ? Number(value_paise) : null;
+    const percentValue = type === 'percent' ? Number(value_pct) : null;
+    if (type === 'flat' && (!Number.isSafeInteger(flatValue) || flatValue <= 0)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Flat promo value must be a positive amount in paise.', 400);
+    }
+    if (type === 'percent' && (!Number.isFinite(percentValue) || percentValue <= 0 || percentValue > 100)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Percentage promo must be greater than 0 and no more than 100.', 400);
+    }
+    if (expiry && !Number.isFinite(Date.parse(expiry))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Promo expiry must be a valid date.', 400);
+    }
+    if (typeof is_active !== 'boolean' || (description != null && String(description).length > 240)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Invalid promo status or description.', 400);
+    }
+    const promo = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.savePromoCode({
+        code: normalizedCode, type, value_paise: flatValue, value_pct: percentValue,
+        expiry: expiry || null, is_active, description: String(description || '').trim(),
+      }, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.promo.saved',
+        targetType: 'promo_code',
+        metadata: { code: normalizedCode, type, isActive: is_active },
+      });
+      return saved;
+    });
     return sendSuccess(res, promo, 'Promo code saved');
   } catch (err) {
+    logger.error('[Admin/plans/promos]', err);
     return sendError(res, ERROR_CODES.SERVER, 'Save failed', 500);
   }
 });
 
-router.delete('/admin/plans/promos/:code', auth, superAdmin, async (req, res) => {
+router.delete('/admin/plans/promos/:code', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    await svc.deletePromoCode(req.params.code);
+    const code = String(req.params.code || '').trim().toUpperCase();
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await svc.deletePromoCode(code, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.promo.deleted',
+        targetType: 'promo_code',
+        metadata: { code },
+      });
+    });
     return sendSuccess(res, null, 'Deleted');
   } catch (err) {
     return sendError(res, ERROR_CODES.SERVER, 'Failed', 500);
@@ -184,21 +260,40 @@ router.delete('/admin/plans/promos/:code', auth, superAdmin, async (req, res) =>
 
 // ─── PUT and DELETE for plans come AFTER /pricing and /discounts to avoid
 //     Express matching ":id" as "pricing" or "discounts"
-router.put('/admin/plans/:id', auth, superAdmin, async (req, res) => {
+router.put('/admin/plans/:id', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    const plan = await svc.savePlan({ ...req.body, id: req.params.id });
+    const plan = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const saved = await svc.savePlan({ ...req.body, id: req.params.id }, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.updated',
+        targetType: 'plan',
+        targetId: saved.id,
+        metadata: { changedFields: Object.keys(req.body || {}).filter((key) => /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)) },
+      });
+      return saved;
+    });
     return sendSuccess(res, plan, 'Plan updated');
   } catch (err) {
-    return sendError(res, ERROR_CODES.SERVER, err.message || 'Update failed', 500);
+    logger.error('[Admin/plans/update]', err);
+    return sendPlanMutationError(res, err, 'Update failed');
   }
 });
 
-router.delete('/admin/plans/:id', auth, superAdmin, async (req, res) => {
+router.delete('/admin/plans/:id', auth, requirePlatformAdmin, async (req, res) => {
   try {
-    await svc.deletePlan(req.params.id);
-    return sendSuccess(res, null, 'Plan deleted');
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await svc.deletePlan(req.params.id, tx);
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'plan.deactivated',
+        targetType: 'plan',
+        targetId: req.params.id,
+        metadata: { changedFields: ['is_active'] },
+      });
+    });
+    return sendSuccess(res, null, 'Plan deactivated');
   } catch (err) {
-    return sendError(res, ERROR_CODES.SERVER, 'Delete failed', 500);
+    logger.error('[Admin/plans/deactivate]', err);
+    return sendPlanMutationError(res, err, 'Could not deactivate plan');
   }
 });
 

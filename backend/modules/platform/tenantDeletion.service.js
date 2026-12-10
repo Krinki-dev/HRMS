@@ -1,9 +1,9 @@
 'use strict';
 
-const { PrismaClient } = require('@prisma/client');
 const { encrypt } = require('../../shared/utils/encryption');
 const { runBackup } = require('../../shared/utils/backupService');
 const { resolveTenantDbUrl } = require('./platform.service');
+const { getSafeDeletionTarget } = require('./tenantDeletionGuard');
 
 function appError(code, message, status = 400) {
   const err = new Error(message);
@@ -155,19 +155,14 @@ async function runMandatoryBackup(centralDb, tenantId, backupConfigInput) {
   return { provider, fileUrl: result.fileUrl || null };
 }
 
-async function wipeTenantDatabase(dbUrl, schemaName) {
-  if (!dbUrl) return;
-
-  const tenantDb = new PrismaClient({ datasources: { db: { url: dbUrl } } });
-  try {
-    if (schemaName) {
-      await tenantDb.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-    } else {
-      await tenantDb.$executeRawUnsafe('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public');
-    }
-  } finally {
-    await tenantDb.$disconnect();
-  }
+// Physical schema deletion is disabled until a verified restore drill and
+// tenant-ownership audit can be enforced by the service.
+async function wipeTenantDatabase() {
+  throw appError(
+    'RESTORE_VALIDATION_REQUIRED',
+    'Permanent deletion is disabled until a verified restore and schema-ownership audit are implemented.',
+    409
+  );
 }
 
 async function permanentlyDeleteTenant({
@@ -189,6 +184,11 @@ async function permanentlyDeleteTenant({
   }
 
   const tenant = tenantRows[0];
+  const deletionTarget = getSafeDeletionTarget(tenant);
+  // No automated restore test or independent approval workflow exists yet.
+  // Fail closed before connecting to the tenant DB or running a backup.
+  throw appError('RESTORE_VERIFICATION_REQUIRED',
+    'Permanent deletion is disabled until an independently verified restore and approval workflow is implemented.', 409);
   const dbUrl = resolveTenantDbUrl(tenant.db_mode, tenant);
   if (!dbUrl) {
     throw appError('DB_URL_UNRESOLVED', 'Tenant database URL could not be resolved. Deletion cannot proceed.', 500);
@@ -202,8 +202,9 @@ async function permanentlyDeleteTenant({
     );
   }
 
-  const backup = await runMandatoryBackup(centralDb, tenant.id, backupConfig);
-  await wipeTenantDatabase(dbUrl, tenant.schema_name);
+  // A completed backup is not proof that it can be restored. Block before
+  // deleting tenant data or central metadata until a restore-validation gate exists.
+  await wipeTenantDatabase(dbUrl, deletionTarget.schemaName);
 
   await centralDb.$executeRaw`DELETE FROM tenant_modules WHERE tenant_id = ${tenant.id}::uuid`;
   await centralDb.$executeRaw`DELETE FROM central_user_index WHERE company_id = ${tenant.id}::uuid`;
@@ -215,8 +216,8 @@ async function permanentlyDeleteTenant({
   return {
     tenantName: tenant.name,
     subdomain: tenant.subdomain,
-    backupProvider: backup.provider,
-    backupUrl: backup.fileUrl,
+    backupProvider: null,
+    backupUrl: null,
     reason,
     deletedBy: actorEmail || null,
   };

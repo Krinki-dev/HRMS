@@ -1,9 +1,46 @@
 # 07 — FROZEN DECISIONS
 > Part of HRMS Blueprint | [← Back to Index](./00_INDEX.md)
 > ⚠️ PASTE THIS AT THE START OF EVERY NEW AI CHAT ⚠️
-> Last Updated: June 2026 | Version: 4.0 FINAL
+> Last Updated: 2026-11-25 | Version: 5.0 — latest override section is authoritative
 
 ---
+
+
+## AUTHORITATIVE DECISION OVERRIDES — 2026-11-25
+
+The decisions below supersede contradictory older lines later in this document and older June 2026 blueprint files.
+
+### Database and tenant storage
+- Database engine: PostgreSQL ONLY. MySQL, MSSQL/SQL Server and SQLite are not supported target engines.
+- Storage modes: managed cloud, external_cloud and local PostgreSQL only. Hybrid sync/failover is rejected and is not promised.
+- Managed-cloud Free/Trial: shared `public` schema with mandatory company-level isolation. Managed-cloud paid plans: UUID-derived dedicated schema after a verified data migration. Customer-managed local/external PostgreSQL: dedicated customer-owned database regardless of subscription tier. Platform-managed dedicated database: Enterprise-only.
+- Free and Trial customers share the tenant operational public schema.
+- Every Paid customer receives an individually isolated schema derived from immutable Central tenants.id; optional Enterprise dedicated PostgreSQL database/instance requires separate approval.
+- Client-hosted/offline PostgreSQL remains a product requirement.
+- Public signup for customer-managed `local` / `external_cloud` PostgreSQL is disabled by default until the server deployment has a verified outbound network policy blocking loopback, link-local, cloud metadata and unauthorized private infrastructure destinations. Enable only with `CUSTOMER_DATABASE_CONNECTIONS_ENABLED=true` after infrastructure verification; URL syntax checks or one-time DNS resolution are not sufficient SSRF protection.
+- Central tenants.id and operational companies.id are different UUIDs. Application context and JWTs must carry tenantId and companyId separately.
+- The existing tenant Prisma migration directory declares MSSQL and must NOT be run against PostgreSQL. Build a new reviewed PostgreSQL baseline first.
+
+### Payments and activation
+- Razorpay only at launch; manual renewal. PhonePe, JioPay, automated payouts and any unverified callback path remain disabled.
+- Paid entitlements must not activate until captured payment is verified AND dedicated PostgreSQL schema provisioning/migration/data validation has completed.
+- No client-side mock payment success.
+
+### Shared schema security
+- Central RLS transaction helper remains required for Central tables.
+- Shared operational public schema must receive a complete tenant/company isolation design and verification before Free/Trial tenants are placed in it.
+- Explicit company_id filters remain mandatory; app DB role must not bypass RLS.
+
+### Product and data policy conflicts that require owner decision
+- Employee count: older plan text says 25 included plus overage; another older rule says unlimited employees. Do not treat either as final until owner resolves 34_OWNER_DECISIONS_AND_RECOMMENDATIONS.md.
+- Trial: older 90-day auto-trial language conflicts with Free signup/explicit activation. Use the owner decision record.
+- Normal deletion remains soft-delete. Permanent account erasure is a separate governed workflow, not a blanket ban; record-class retention and legal hold must be verified.
+- Do not claim one blanket seven-year retention period is legally applicable to every HR, identity, recruitment and operational record without record-specific legal verification.
+
+### Verification and safety
+- Central schema upgrade and Central KYC tenant-isolation migration have NOT been applied by this development work. Prior schema inspection found `storage_tier` absent; re-check the live Central schema and apply reviewed migrations only after backup/approval. Tenant operational migrations remain unapplied.
+- No tenant schema cleanup, production migration, live payment or deployment is authorized by this document.
+- Never use commit messages alone to assert a feature exists; verify code, callers, tests and runtime behavior.
 
 ## THIS IS AN HRMS SAAS PRODUCT
 
@@ -62,8 +99,9 @@ Mobile:         React Native — Phase 2 only
 
 ```
 Pattern:          Modular Monolith
-Multi-tenant:     Yes — every client has own separate database (or schema)
-DB Modes:         cloud | external_cloud | local | hybrid
+Multi-tenant:     Free/Trial customers share the tenant operational public schema; every Paid customer gets a dedicated PostgreSQL schema. A dedicated PostgreSQL database/instance is an optional separately approved Enterprise tier.
+DB Modes:         cloud | external_cloud | local (PostgreSQL only)
+Hybrid sync/failover: Rejected — no local/cloud data synchronization mode
 Schema isolation: tenant.schema_name → appends ?schema=<name> to DB URL
 Conflict rule:    Primary DB always wins on sync conflict — no exceptions
 Pagination:       Cursor-based ONLY — never offset, never
@@ -357,7 +395,7 @@ Phase 19:  Mobile App (React Native)    ❌ Phase 2 — not started
 ❌ GraphQL                       → REST only, decided
 ❌ MongoDB or any NoSQL          → relational DBs only
 ❌ Any paid service              → verify free alternative first
-❌ Mixing tenant databases       → every client has own DB, always
+❌ Cross-tenant data mixing       → Free/Trial share public only with strict tenant/company scoping; every Paid customer has a dedicated PostgreSQL schema; never cross-route records.
 ❌ Full accounting module        → export only approach, decided
 ❌ Employee count limits         → unlimited on all plans, decided
 ❌ Hardcoded product name        → always use PRODUCT_NAME env var
@@ -369,3 +407,42 @@ Phase 19:  Mobile App (React Native)    ❌ Phase 2 — not started
 ❌ Direct file paths for uploads → signed MinIO URLs only
 ❌ Storing tokens in localStorage → httpOnly cookie for refresh, Bearer for access
 ```
+
+
+### Security implementation check — required correction
+- Access JWTs must be memory-only in the browser. Do not persist them to localStorage, sessionStorage or persisted Zustand state.
+- Refresh JWTs remain httpOnly secure cookies; refresh endpoint and CSRF controls must be verified together.
+- Current frontend authStore.js and services/api.js still persist accessToken in localStorage; this is a P0 deviation that must be corrected before security sign-off.
+- Central user lookup must not resolve a multi-tenant email by arbitrary LIMIT 1 where Central index only guarantees unique (email, company_id). Resolve tenant explicitly or ask the user to select one.
+
+### Encryption and schema readiness hardening
+- No static fallback encryption key is permitted in any process. Existing server startup requires ENCRYPTION_KEY; helper-only scripts/workers must validate it too.
+- Only one canonical PII encryption codec/key contract should be supported for new writes. Legacy decoding is allowed only as a controlled compatibility layer with test coverage.
+- Do NOT run backend/scripts/migrate-pii-encryption.js: it writes the separate ENC: format, while live Employee services currently use the colon-separated shared encryption codec. Replace with a tested compatible migration first.
+- A deployment may not be marked schema-ready if any required migration failed. A server that starts after a swallowed migration failure is not a green release.
+- Operator database sweep/migration scripts must never run automatically.
+
+---
+
+## 2026-11-28 source revalidation — authentication token and encryption rules
+
+- **Access token persistence correction:** current `frontend/src/store/authStore.js` persists only login/profile/branding fields through Zustand `partialize`; it does not persist `accessToken`. The token is held in memory, while legacy standalone/persisted token values are cleared during logout/rehydration. Keep the frozen memory-only rule. Add regression tests so future edits cannot reintroduce token persistence.
+- **Encryption helper remains non-compliant:** `backend/shared/utils/encryption.js` still defines a literal fallback when `ENCRYPTION_KEY` is missing. Main server startup has a production environment check, but direct scripts/workers can import the helper outside that gate. Remove the fallback and fail closed in every process entrypoint before security sign-off.
+- **Login/workspace selection correction:** Phase 24 added explicit workspace selection for login and binds refresh tokens to the selected immutable tenant ID. Keep the memory-only access-token and tenant-bound refresh rules.
+- **Phase 29 password-reset source correction:** forgot-password no longer uses an unordered Central membership `LIMIT 1`; ambiguous memberships require an eligible explicit workspace, request-host/body tenant mismatch is rejected, and reset-token persistence plus email delivery use the same selected tenant DB. Keep HRMS-D-003 In Progress until exact-head CI and authenticated login/OTP/refresh/password-reset E2E pass. The source correction is not production-readiness evidence.
+- Evidence report: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-21.md`.
+
+
+### Phase 30 identity-isolation implementation note (2026-11-28)
+
+- In shared public operational storage, OTP records must be namespaced by immutable Central tenant UUID as well as normalized email. Raw email + purpose is not a sufficient OTP identity.
+- Phase 30 applies this rule inside the existing `otp_store.identifier` field for both OTP creation and verification; missing tenant context fails closed.
+- This is a source correction, not a schema migration or a change to the frozen tenant/company identity model. Keep GAP-0067 Fixed — Awaiting Verification until tests and exact-head CI pass.
+
+
+### Phase 31 operational user identity mapping constraint (2026-11-28)
+
+- Authentication must not search shared public operational `users` by email alone. Resolve the selected Central tenant's `central_user_index.user_id`, then load that exact operational user and bind its operational `company_id`.
+- OTP records must be keyed by Central tenant UUID + operational company UUID + normalized email.
+- Current `central_user_index` uniqueness `(email, Central tenant UUID)` supports one operational userId for an email/tenant. Multiple operational company accounts with the same email require a future explicit Central tenant-user-company membership mapping and legacy backfill. Do not enumerate shared-public users to simulate that mapping.
+- This mapping is a migration-baseline dependency; no DDL is authorized by this note.

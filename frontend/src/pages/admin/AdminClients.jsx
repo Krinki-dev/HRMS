@@ -24,38 +24,28 @@ export default function AdminClients() {
   const [suspendModal, setSuspendModal] = useState(null);
   const [suspendReason, setSuspendReason] = useState('');
   const [deleteModal, setDeleteModal] = useState(null);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteConfirmExternal, setDeleteConfirmExternal] = useState(false);
-  const [backupProvider, setBackupProvider] = useState('');
-  const [backupClientId, setBackupClientId] = useState('');
-  const [backupClientSecret, setBackupClientSecret] = useState('');
-  const [backupRefreshToken, setBackupRefreshToken] = useState('');
-  const [backupFolderId, setBackupFolderId] = useState('root');
-  const [backupTenantId, setBackupTenantId] = useState('common');
-  const [backupFolderPath, setBackupFolderPath] = useState('/HRMS_Backups');
 
   const reset = useCallback(() => { setCursor(null); setHistory([null]); }, []);
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['admin-tenants', { search, planF, statusF, cursor }],
     queryFn: () => adminApi.listTenants({ search, plan: planF, status: statusF, cursor, limit: 20 }),
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });
 
-  const tenants = data?.tenants || [];
-  const hasMore = data?.hasMore || false;
-  const nextCursor = data?.cursor || null;
+  const tenantPayload = data?.data ?? data;
+  const tenants = tenantPayload?.tenants || [];
+  const hasMore = tenantPayload?.hasMore || false;
+  const nextCursor = tenantPayload?.cursor || null;
 
-  const { data: deleteReadinessRes } = useQuery({
-    queryKey: ['admin-delete-readiness', deleteModal?.id],
-    queryFn: () => adminApi.getDeleteReadiness(deleteModal.id),
-    enabled: !!deleteModal?.id,
-    staleTime: 15_000,
+  const { data: planCatalogRes } = useQuery({
+    queryKey: ['platform-plan-catalog'],
+    queryFn: adminApi.getPlanCatalog,
+    staleTime: 60_000,
   });
-
-  const deleteReadiness = deleteReadinessRes?.data;
-  const backupNeedsSetup = !!deleteReadiness?.backup?.needsSetup;
+  const planCatalog = planCatalogRes?.data?.plans || planCatalogRes?.plans || [];
+  const planOptions = [...new Set([...planCatalog.map((item) => item.slug).filter(Boolean), 'trial', planF].filter(Boolean))];
 
   const suspendM = useMutation({
     mutationFn: ({ id, reason }) => adminApi.suspendTenant(id, reason),
@@ -77,18 +67,6 @@ export default function AdminClients() {
       qc.invalidateQueries({ queryKey: ['admin-stats'] });
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed to activate'),
-  });
-
-  const deleteM = useMutation({
-    mutationFn: ({ id, password, reason, confirmExternalDelete, backupConfig }) =>
-      adminApi.deleteTenantPermanent(id, { password, reason, confirmExternalDelete, backupConfig }),
-    onSuccess: () => {
-      toast.success('Company permanently deleted');
-      setDeleteModal(null);
-      qc.invalidateQueries({ queryKey: ['admin-tenants'] });
-      qc.invalidateQueries({ queryKey: ['admin-stats'] });
-    },
-    onError: (e) => toast.error(e.response?.data?.message || 'Deletion failed'),
   });
 
   function handleSearch(e) {
@@ -121,10 +99,11 @@ export default function AdminClients() {
         />
         <select className="form-input" style={{ width: 140 }} value={planF} onChange={e => { setPlanF(e.target.value); reset(); }}>
           <option value="">All plans</option>
-          <option value="free">Free</option>
-          <option value="starter">Starter</option>
-          <option value="pro">Pro</option>
-          <option value="enterprise">Enterprise</option>
+          {planOptions.map((slug) => (
+            <option key={slug} value={slug}>
+              {planCatalog.find((item) => item.slug === slug)?.name || slug.charAt(0).toUpperCase() + slug.slice(1)}
+            </option>
+          ))}
         </select>
         <select className="form-input" style={{ width: 140 }} value={statusF} onChange={e => { setStatusF(e.target.value); reset(); }}>
           <option value="all">All status</option>
@@ -153,7 +132,15 @@ export default function AdminClients() {
               {isLoading && (
                 <tr><td colSpan={8} className="admin-empty-state">Loading…</td></tr>
               )}
-              {!isLoading && tenants.length === 0 && (
+              {error && !isLoading && (
+                <tr>
+                  <td colSpan={8} className="admin-empty-state" style={{ color: 'var(--admin-danger)' }}>
+                    {error.response?.data?.message || 'Unable to load companies. Check your connection and retry.'}
+                    <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => refetch()}>Retry</button>
+                  </td>
+                </tr>
+              )}
+              {!isLoading && !error && tenants.length === 0 && (
                 <tr><td colSpan={8} className="admin-empty-state">No companies found</td></tr>
               )}
               {tenants.map(t => (
@@ -208,18 +195,7 @@ export default function AdminClients() {
                       <button
                         className="btn-sm"
                         style={{ color: 'var(--admin-danger)', borderColor: 'rgba(220,38,38,0.24)', marginLeft: 4 }}
-                        onClick={() => {
-                          setDeleteModal(t);
-                          setDeletePassword('');
-                          setDeleteConfirmExternal(false);
-                          setBackupProvider('');
-                          setBackupClientId('');
-                          setBackupClientSecret('');
-                          setBackupRefreshToken('');
-                          setBackupFolderId('root');
-                          setBackupTenantId('common');
-                          setBackupFolderPath('/HRMS_Backups');
-                        }}
+                        onClick={() => setDeleteModal(t)}
                       >
                         🗑 Delete
                       </button>
@@ -275,123 +251,14 @@ export default function AdminClients() {
       {deleteModal && (
         <div className="admin-modal-backdrop" style={{ zIndex: 60 }}>
           <div className="admin-modal-card" style={{ width: 420 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--admin-danger)', marginBottom: 8 }}>
-              ⚠ Permanently delete {deleteModal.name}?
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--admin-warning)', marginBottom: 8 }}>
+              Permanent deletion is currently disabled
             </div>
             <div style={{ fontSize: 12, color: 'var(--admin-text-soft)', marginBottom: 16 }}>
-              This will delete all employee data, payroll history, and documents. <br/>
-              <strong>This action cannot be undone.</strong> 
-              {' A successful cloud backup is mandatory before deletion.'}
+              {deleteModal.name} will not be deleted. The backend blocks permanent deletion until an independently verified restore process, tenant-ownership audit and approval workflow are available.
             </div>
-            <div className="form-group" style={{ marginBottom: 12 }}>
-              <label className="form-label">Super Admin delete password</label>
-              <input
-                type="password"
-                className="form-input"
-                placeholder="Enter password to confirm"
-                value={deletePassword}
-                onChange={e => setDeletePassword(e.target.value)}
-                autoFocus
-              />
-            </div>
-            <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--admin-text)' }}>
-              Backup status: {deleteReadiness?.backup?.configured ? `Configured (${deleteReadiness.backup.provider})` : 'Not configured'}
-            </div>
-            {backupNeedsSetup && (
-              <div style={{ border: '1px solid rgba(245,158,11,0.35)', borderRadius: 8, padding: 10, marginBottom: 14 }}>
-                <div style={{ fontSize: 12, color: 'var(--admin-text)', marginBottom: 8 }}>
-                  Backup credentials were not set during onboarding. Configure now to continue deletion.
-                </div>
-                <div className="form-group" style={{ marginBottom: 8 }}>
-                  <label className="form-label">Backup provider</label>
-                  <select className="form-input" value={backupProvider} onChange={e => setBackupProvider(e.target.value)}>
-                    <option value="">Select provider</option>
-                    <option value="gdrive">Google Drive</option>
-                    <option value="onedrive">OneDrive</option>
-                  </select>
-                </div>
-                {backupProvider && (
-                  <>
-                    <div className="form-group" style={{ marginBottom: 8 }}>
-                      <label className="form-label">Client ID</label>
-                      <input className="form-input" value={backupClientId} onChange={e => setBackupClientId(e.target.value)} />
-                    </div>
-                    <div className="form-group" style={{ marginBottom: 8 }}>
-                      <label className="form-label">Client Secret</label>
-                      <input type="password" className="form-input" value={backupClientSecret} onChange={e => setBackupClientSecret(e.target.value)} />
-                    </div>
-                    {backupProvider === 'gdrive' && (
-                      <>
-                        <div className="form-group" style={{ marginBottom: 8 }}>
-                          <label className="form-label">Refresh Token</label>
-                          <input type="password" className="form-input" value={backupRefreshToken} onChange={e => setBackupRefreshToken(e.target.value)} />
-                        </div>
-                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label className="form-label">Folder ID (optional)</label>
-                          <input className="form-input" value={backupFolderId} onChange={e => setBackupFolderId(e.target.value)} placeholder="root" />
-                        </div>
-                      </>
-                    )}
-                    {backupProvider === 'onedrive' && (
-                      <>
-                        <div className="form-group" style={{ marginBottom: 8 }}>
-                          <label className="form-label">Tenant ID (optional)</label>
-                          <input className="form-input" value={backupTenantId} onChange={e => setBackupTenantId(e.target.value)} placeholder="common" />
-                        </div>
-                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label className="form-label">Folder Path (optional)</label>
-                          <input className="form-input" value={backupFolderPath} onChange={e => setBackupFolderPath(e.target.value)} placeholder="/HRMS_Backups" />
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-            {['external_cloud', 'local', 'hybrid'].includes(deleteModal?.dbMode) && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 16 }}>
-                <input
-                  type="checkbox"
-                  checked={deleteConfirmExternal}
-                  onChange={e => setDeleteConfirmExternal(e.target.checked)}
-                />
-                I confirm this tenant uses a dedicated or external database and I want to permanently delete it.
-              </label>
-            )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button className="btn-sm" onClick={() => setDeleteModal(null)}>Cancel</button>
-              <button
-                className="btn-sm"
-                style={{ background: 'var(--admin-danger-soft)', color: 'var(--admin-danger)', borderColor: 'rgba(220,38,38,0.24)' }}
-                disabled={
-                  !deletePassword ||
-                  deleteM.isPending ||
-                  (backupNeedsSetup && (
-                    !backupProvider ||
-                    !backupClientId ||
-                    !backupClientSecret ||
-                    (backupProvider === 'gdrive' && !backupRefreshToken)
-                  )) ||
-                  (['external_cloud', 'local', 'hybrid'].includes(deleteModal?.dbMode) && !deleteConfirmExternal)
-                }
-                onClick={() => deleteM.mutate({
-                  id: deleteModal.id,
-                  password: deletePassword,
-                  reason: '',
-                  confirmExternalDelete: deleteConfirmExternal,
-                  backupConfig: backupNeedsSetup ? {
-                    provider: backupProvider,
-                    clientId: backupClientId,
-                    clientSecret: backupClientSecret,
-                    refreshToken: backupProvider === 'gdrive' ? backupRefreshToken : undefined,
-                    folderId: backupProvider === 'gdrive' ? backupFolderId : undefined,
-                    tenantId: backupProvider === 'onedrive' ? backupTenantId : undefined,
-                    folderPath: backupProvider === 'onedrive' ? backupFolderPath : undefined,
-                  } : null,
-                })}
-              >
-                {deleteM.isPending ? 'Deleting…' : 'Delete Forever'}
-              </button>
+              <button type="button" className="btn-sm" onClick={() => setDeleteModal(null)}>Close</button>
             </div>
           </div>
         </div>
