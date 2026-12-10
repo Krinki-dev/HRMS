@@ -365,8 +365,17 @@ async function run(taskId, payload, helpers) {
     const xmlContent = xmlBuffer.toString('utf-8');
     const kyc = parseKycXml(xmlContent, clean);
     const photoDataUrl = encodePhoto(kyc.photoBase64);
-    const reviewData = { ...kyc, photo: photoDataUrl, method: 'otp_based' };
-    await updateTask(taskId, { status: 'review_required', result_data: JSON.stringify(reviewData) });
+    const reviewData = {
+      name: kyc.name, fullName: kyc.fullName, firstName: kyc.firstName,
+      middleName: kyc.middleName, lastName: kyc.lastName, dob: kyc.dob,
+      dateOfBirth: kyc.dateOfBirth, yearOfBirth: kyc.yearOfBirth,
+      gender: kyc.gender, careof: kyc.careof, fatherName: null,
+      house: kyc.house, street: kyc.street, loc: kyc.loc, vtc: kyc.vtc,
+      po: kyc.po, subdist: kyc.subdist, dist: kyc.dist, state: kyc.state,
+      country: kyc.country, pc: kyc.pc, pincode: kyc.pincode,
+      photo: photoDataUrl, method: 'otp_based',
+    };
+    await updateTask(taskId, { status: 'review_required', result_data: encrypt(JSON.stringify(reviewData)) });
     const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT);
     if (confirmation.confirm !== 'YES') throw new Error('Review not confirmed');
     const kycRecord = await upsertKycRecord(centralTenantId, kyc.aadhaarHash, {
@@ -374,16 +383,25 @@ async function run(taskId, payload, helpers) {
       name: kyc.name ? encrypt(kyc.name) : null,
       dob: kyc.dob ? encrypt(kyc.dob) : null,
       gender: kyc.gender ? encrypt(kyc.gender) : null,
+      careof: kyc.careof ? encrypt(kyc.careof) : null,
       house: kyc.house ? encrypt(kyc.house) : null,
+      street: kyc.street ? encrypt(kyc.street) : null,
+      loc: kyc.loc ? encrypt(kyc.loc) : null,
+      vtc: kyc.vtc ? encrypt(kyc.vtc) : null,
+      po: kyc.po ? encrypt(kyc.po) : null,
+      subdist: kyc.subdist ? encrypt(kyc.subdist) : null,
+      dist: kyc.dist ? encrypt(kyc.dist) : null,
+      state: kyc.state ? encrypt(kyc.state) : null,
+      country: kyc.country || 'India',
       pc: kyc.pincode ? encrypt(kyc.pincode) : null,
-      pht: photoDataUrl,
+      pht: photoDataUrl ? encrypt(photoDataUrl) : null,
       taskId,
     });
     await log(`${THEME.ICONS.SUCCESS} KYC completed and saved.`);
     await updateTask(taskId, {
       status: 'completed',
       completed_at: new Date(),
-      result_data: JSON.stringify({ kycId: kycRecord?.id, name: kyc.name, photo: photoDataUrl, mode }),
+      result_data: encrypt(JSON.stringify({ kycId: kycRecord?.id, name: kyc.name, photo: photoDataUrl, mode })),
     });
     return { kycId: kycRecord?.id, mode };
   } catch (err) {
