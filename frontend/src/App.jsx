@@ -75,6 +75,7 @@ import RecruitmentDashboard     from './pages/recruitment/RecruitmentDashboard';
 import RequisitionsPage         from './pages/recruitment/RequisitionsPage';
 import CandidatePipelinePage    from './pages/recruitment/CandidatePipelinePage';
 import CandidateDetailPage      from './pages/recruitment/CandidateDetailPage';
+import CandidateVerificationPage from './pages/recruitment/CandidateVerificationPage';
 import { JobOpeningsPage, InterviewsPage } from './pages/recruitment/JobsInterviewsPages';
 import PerformancePage          from './pages/performance/PerformancePage';
 import TrainingPage             from './pages/training/TrainingPage';
@@ -239,6 +240,7 @@ export default function App() {
         {}
         {IS_TENANT_DOMAIN && (
           <>
+            <Route path="/candidate-verification" element={<CandidateVerificationPage />} />
             <Route element={<HRAppLayout />}>
               <Route path="/dashboard"          element={<HRDashboard />} />
               <Route path="/employees"          element={<HREmployees />} />
