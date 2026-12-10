@@ -38,6 +38,7 @@ function conversionDb(candidateRow) {
       findFirst: async () => candidateRow,
       update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
     },
+    offers: { findFirst: async () => null },
     employees: {
       findFirst: async () => ({ employee_code: 'EMP0004' }),
       create: async ({ data }) => { calls.employeeCreate++; return { id: 'employee-1', ...data }; },
@@ -133,4 +134,21 @@ test('candidate creation rejects a job posting outside the authenticated company
     { message: 'JOB_NOT_FOUND_OR_NOT_IN_COMPANY' },
   );
   assert.equal(candidateCreated, false);
+});
+
+
+test('candidate conversion waits for an existing offer to be accepted', async () => {
+  const row = candidate();
+  let employeeCreated = false;
+  const tx = {
+    candidates: { findFirst: async () => row },
+    offers: { findFirst: async () => ({ status: 'generated' }) },
+    employees: { findFirst: async () => ({ employee_code: 'EMP0004' }), create: async () => { employeeCreated = true; } },
+  };
+  const db = { $transaction: async callback => callback(tx) };
+  await assert.rejects(
+    recruitmentService.convertToEmployee(db, 'company-1', 'candidate-1', {}),
+    { message: 'OFFER_NOT_ACCEPTED' },
+  );
+  assert.equal(employeeCreated, false);
 });
