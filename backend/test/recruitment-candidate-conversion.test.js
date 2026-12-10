@@ -32,13 +32,14 @@ function candidate(overrides = {}) {
 }
 
 function conversionDb(candidateRow) {
-  const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0 };
+  const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0, candidateDocumentLink: 0 };
   const tx = {
     candidates: {
       findFirst: async () => candidateRow,
       update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
     },
     offers: { findFirst: async () => null },
+    candidate_documents: { updateMany: async ({ where, data }) => { calls.candidateDocumentLink++; calls.documentLinkWhere = where; calls.documentLinkData = data; return { count: 2 }; } },
     employees: {
       findFirst: async () => ({ employee_code: 'EMP0004' }),
       create: async ({ data }) => { calls.employeeCreate++; return { id: 'employee-1', ...data }; },
@@ -81,6 +82,9 @@ test('candidate conversion atomically creates Employee Master and onboarding dra
   assert.equal(calls.candidateUpdate, 1);
   assert.equal(calls.historyCreate, 1);
   assert.equal(calls.requisitionUpdate, 1);
+  assert.equal(calls.candidateDocumentLink, 1);
+  assert.equal(calls.documentLinkWhere.candidate_id, 'candidate-1');
+  assert.equal(calls.documentLinkData.employee_id, 'employee-1');
   assert.equal(calls.transactionOptions.isolationLevel, 'Serializable');
 });
 
