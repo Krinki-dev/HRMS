@@ -13,7 +13,8 @@ test('sample XLSX template round-trips all relational sheets and validates', () 
   const parsed = parseEmployeeWorkbook(buffer, EMPLOYEE_WORKBOOK_SCHEMA);
   assert.equal(parsed.rowCount, 6);
   assert.deepEqual(Object.keys(parsed.sheets), [
-    'Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment',
+    'Employees', 'IdentityVerification', 'ContactDetails', 'Addresses', 'Family',
+    'Education', 'EmploymentLifecycle', 'DocumentsIndex', 'ReferenceData', 'PreviousEmployment',
   ]);
   const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode: 'create-only' });
   assert.equal(validation.valid, true, JSON.stringify(validation.errors));
