@@ -155,6 +155,18 @@ router.post(
   checkPermission('employees', 'edit'),
   exitCtrl.finalizeFnF
 );
+router.post(
+  '/:id/exit/fnf/approve',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  exitCtrl.approveFnF
+);
+router.post(
+  '/:id/exit/fnf/payment',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  exitCtrl.recordFnFPayment
+);
 
 router.get('/:id',    checkPermission('employees', 'view'),   ctrl.getOne);
 router.put(
