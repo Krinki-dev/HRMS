@@ -221,6 +221,103 @@ module.exports = {
     }
   }),
 
+  downloadWorkbookExport: wrap(async (req, res) => {
+    const where = { company_id: req.user.companyId, deleted_at: null };
+    if (req.query.status) where.status = req.query.status;
+    if (req.query.type) where.employment_type = req.query.type;
+    if (req.query.search) {
+      where.OR = [
+        { first_name: { contains: req.query.search, mode: 'insensitive' } },
+        { last_name: { contains: req.query.search, mode: 'insensitive' } },
+        { employee_code: { contains: req.query.search, mode: 'insensitive' } },
+        { personal_email: { contains: req.query.search, mode: 'insensitive' } },
+        { work_email: { contains: req.query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const employees = await req.db.employees.findMany({
+      where,
+      orderBy: { employee_code: 'asc' },
+      take: 2000,
+      include: {
+        department: { select: { name: true } },
+        designation: { select: { name: true } },
+        branch: { select: { name: true } },
+        manager: { select: { employee_code: true } },
+        addresses: {
+          where: { deleted_at: null },
+          select: { id: true, address_type: true, house_no: true, street: true, village_city: true, district: true, state: true, country: true, pincode: true },
+        },
+        family_members: {
+          where: { deleted_at: null },
+          select: { id: true, name: true, relationship: true, date_of_birth: true, age: true, gender: true, is_dependent: true, is_nominee: true, nominee_percentage: true, nominee_for: true, is_minor: true, guardian_name: true, guardian_relation: true, disability_status: true },
+        },
+        education: {
+          where: { deleted_at: null },
+          select: { id: true, edu_level: true, course_type: true, stream_subject: true, course_name: true, institution_name: true, board_university: true, passing_year: true, percentage: true, grade: true, roll_number: true, is_current: true },
+        },
+        prev_employment: {
+          where: { deleted_at: null },
+          select: { id: true, is_fresher: true, organization_name: true, designation: true, department: true, joining_date: true, leaving_date: true, last_ctc: true, reason_for_leaving: true, reference_name: true, reference_phone: true },
+        },
+      },
+    });
+
+    const dateOnly = (value) => value ? new Date(value).toISOString().slice(0, 10) : '';
+    const sheets = {
+      Employees: employees.map((e) => ({
+        employeeCode: e.employee_code, firstName: e.first_name, lastName: e.last_name,
+        middleName: e.middle_name, fatherName: e.father_name, motherName: e.mother_name,
+        spouseName: e.spouse_name, dateOfBirth: dateOnly(e.date_of_birth),
+        dateOfJoining: dateOnly(e.date_of_joining), dateOfLeaving: dateOnly(e.date_of_leaving),
+        probationEndDate: dateOnly(e.probation_end_date), confirmationDate: dateOnly(e.confirmation_date),
+        gender: e.gender, maritalStatus: e.marital_status, bloodGroup: e.blood_group,
+        employmentType: e.employment_type, status: e.status,
+        departmentName: e.department?.name || '', designationName: e.designation?.name || '',
+        branchName: e.branch?.name || '', managerEmployeeCode: e.manager?.employee_code || '',
+      })),
+      ContactDetails: employees.map((e) => ({
+        employeeCode: e.employee_code, phone: e.phone, personalEmail: e.personal_email,
+        workEmail: e.work_email, emergencyContactName: e.emergency_contact_name,
+        emergencyContactPhone: e.emergency_contact_phone, emergencyContactRel: e.emergency_contact_rel,
+      })),
+      Addresses: employees.flatMap((e) => e.addresses.map((a) => ({
+        recordId: a.id, employeeCode: e.employee_code, addressType: a.address_type,
+        houseNo: a.house_no, street: a.street, villageCity: a.village_city,
+        district: a.district, state: a.state, country: a.country, pincode: a.pincode,
+      }))),
+      Family: employees.flatMap((e) => e.family_members.map((m) => ({
+        recordId: m.id, employeeCode: e.employee_code, name: m.name,
+        relationship: m.relationship, dateOfBirth: dateOnly(m.date_of_birth), age: m.age,
+        gender: m.gender, isDependent: m.is_dependent, isNominee: m.is_nominee,
+        nomineePercentage: m.nominee_percentage, nomineeFor: m.nominee_for,
+        isMinor: m.is_minor, guardianName: m.guardian_name, guardianRelation: m.guardian_relation,
+        disabilityStatus: m.disability_status,
+      }))),
+      Education: employees.flatMap((e) => e.education.map((ed) => ({
+        recordId: ed.id, employeeCode: e.employee_code, eduLevel: ed.edu_level,
+        courseType: ed.course_type, streamSubject: ed.stream_subject, courseName: ed.course_name,
+        institutionName: ed.institution_name, boardUniversity: ed.board_university,
+        passingYear: ed.passing_year, percentage: ed.percentage, grade: ed.grade,
+        rollNumber: ed.roll_number, isCurrent: ed.is_current,
+      }))),
+      PreviousEmployment: employees.flatMap((e) => e.prev_employment.map((p) => ({
+        recordId: p.id, employeeCode: e.employee_code, isFresher: p.is_fresher,
+        organizationName: p.organization_name, designation: p.designation,
+        department: p.department, joiningDate: dateOnly(p.joining_date),
+        leavingDate: dateOnly(p.leaving_date), lastCtc: p.last_ctc == null ? '' : String(p.last_ctc),
+        reasonForLeaving: p.reason_for_leaving, referenceName: p.reference_name,
+        referencePhone: p.reference_phone,
+      }))),
+    };
+    const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA, sheets);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="employees_export.xlsx"');
+    res.setHeader('Content-Length', workbook.length);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(workbook);
+  }),
+
   downloadWorkbookTemplate: (req, res) => {
     const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
