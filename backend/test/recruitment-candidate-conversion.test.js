@@ -119,3 +119,18 @@ test('candidate conversion retry returns the existing linked employee', async ()
   assert.equal(calls.employeeCreate, 0);
   assert.equal(calls.draftCreate, 0);
 });
+
+
+test('candidate creation rejects a job posting outside the authenticated company', async () => {
+  let candidateCreated = false;
+  const tx = {
+    job_postings: { findFirst: async () => null },
+    candidates: { create: async () => { candidateCreated = true; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    recruitmentService.addCandidate(db, 'company-1', { firstName: 'Asha', jobId: 'foreign-job' }),
+    { message: 'JOB_NOT_FOUND_OR_NOT_IN_COMPANY' },
+  );
+  assert.equal(candidateCreated, false);
+});
