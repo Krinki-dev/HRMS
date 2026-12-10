@@ -147,7 +147,9 @@ module.exports = {
   },
   recordCandidateVerificationChoice: async (req, res) => {
     try {
-      if (!req.tenant?.id) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      if (!req.tenant?.id || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      res.set('Cache-Control', 'no-store');
+      res.set('Referrer-Policy', 'no-referrer');
       const result = await candidateVerification.recordCandidateVerificationChoice({
         centralTenantId: req.tenant.id,
         token: req.get('x-candidate-session'),
