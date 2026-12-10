@@ -26,6 +26,7 @@ export default function CandidateDetailPage() {
   const [offerModal,     setOfferModal]     = useState(false);
   const [convertModal,   setConvertModal]   = useState(false);
   const [rejectModal,    setRejectModal]    = useState(false);
+  const [candidateInviteUrl, setCandidateInviteUrl] = useState('');
 
   const [iForm, setIForm] = useState({
     roundNumber: 1, interviewType: 'in_person',
@@ -74,6 +75,21 @@ export default function CandidateDetailPage() {
     onError: (e) => toast.error(e.response?.data?.message || 'Failed.'),
   });
 
+  const inviteMutation = useMutation({
+    mutationFn: () => recruitmentApi.createCandidateOnboardingInvite(id),
+    onSuccess: async (result) => {
+      const link = window.location.origin + result.candidatePortalPath;
+      setCandidateInviteUrl(link);
+      try {
+        await navigator.clipboard.writeText(link);
+        toast.success('Candidate onboarding link copied. Share it securely.');
+      } catch {
+        toast.success('Candidate onboarding link created. Copy it from the link shown below.');
+      }
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not create onboarding link.'),
+  });
+
   const moveMutation = useMutation({
     mutationFn: ({ toStage }) => recruitmentApi.moveStage(id, { toStage }),
     onSuccess: () => { toast.success('Stage updated.'); queryClient.invalidateQueries(['candidate', id]); setRejectModal(false); },
@@ -106,11 +122,24 @@ export default function CandidateDetailPage() {
               <Button variant="outline" onClick={() => setOfferModal(true)}>📨 Generate Offer</Button>
             )}
             {c.stage === 'offer' && offer?.status === 'accepted' && (
-              <Button onClick={() => setConvertModal(true)}>✅ Convert to Employee</Button>
+              <>
+                <Button variant="outline" disabled={inviteMutation.isPending} onClick={() => inviteMutation.mutate()}>
+                  {inviteMutation.isPending ? 'Creating link…' : 'Send onboarding link'}
+                </Button>
+                <Button onClick={() => setConvertModal(true)}>✅ Convert to Employee</Button>
+              </>
             )}
           </div>
         }
       />
+
+      {candidateInviteUrl && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <p className="text-sm font-semibold text-blue-900">Candidate onboarding link created</p>
+          <p className="mt-1 break-all text-xs text-blue-800">{candidateInviteUrl}</p>
+          <p className="mt-2 text-xs text-blue-800">This is a personal bearer link. Share it only with the candidate. Creating a new link revokes the previous active link.</p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {}
