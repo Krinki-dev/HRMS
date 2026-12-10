@@ -25,6 +25,7 @@ export const recruitmentApi = {
   moveStage:        (id, data)        => api.put(`${BASE}/candidates/${id}/stage`, data).then(r => r.data),
   convertToEmployee:(id, data)        => api.post(`${BASE}/candidates/${id}/convert`, data).then(r => r.data),
   createCandidateOnboardingInvite:(id) => api.post(`${BASE}/candidates/${id}/onboarding-invite`).then(r => r.data),
+  listCandidateOnboardingDocuments:(id) => api.get(`${BASE}/candidates/${id}/onboarding-documents`).then(r => r.data),
   deleteCandidate:  (id)              => api.delete(`${BASE}/candidates/${id}`).then(r => r.data),
 
   listInterviews:   (params)          => api.get(`${BASE}/interviews`, { params }).then(r => r.data),
