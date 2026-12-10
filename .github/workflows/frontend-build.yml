@@ -36,4 +36,5 @@ jobs:
       - name: Run frontend and Platform Admin browser tests
         run: npm test
       - name: Build production frontend
+        if: always()
         run: npm run build
