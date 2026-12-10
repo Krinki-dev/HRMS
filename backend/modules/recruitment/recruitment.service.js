@@ -551,6 +551,21 @@ const recruitmentService = {
       }
       if (c.job.requisition.deleted_at) throw new Error('REQUISITION_CLOSED');
 
+      const organizationReferences = [
+        ['department_id', 'departments'],
+        ['designation_id', 'designations'],
+        ['branch_id', 'branches'],
+      ];
+      for (const [field, model] of organizationReferences) {
+        const referenceId = c.job.requisition[field];
+        if (!referenceId) continue;
+        const reference = await tx[model].findFirst({
+          where: { id: referenceId, company_id: companyId, is_active: true, deleted_at: null },
+          select: { id: true },
+        });
+        if (!reference) throw new Error('REQUISITION_ORG_ASSIGNMENT_INVALID');
+      }
+
       const lastEmployee = await tx.employees.findFirst({
         where: { company_id: companyId },
         orderBy: { employee_code: 'desc' },
