@@ -3,6 +3,8 @@ const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
 const logger = require('../../shared/utils/logger');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { EMPLOYEE_WORKBOOK_SCHEMA } = require('./employee-workbook.schema');
+const { buildEmployeeWorkbook } = require('./employeeWorkbookXlsx');
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -193,6 +195,14 @@ module.exports = {
     const result = await svc.bulkImport(req.db, req.user.companyId, rows, actor(req));
     sendSuccess(res, result, `Imported ${result.success} employees successfully.`, 201);
   }),
+
+  downloadWorkbookTemplate: (req, res) => {
+    const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="employees_import_template.xlsx"');
+    res.setHeader('Content-Length', workbook.length);
+    res.send(workbook);
+  },
 
   downloadTemplate: (req, res) => {
     const headers = [
