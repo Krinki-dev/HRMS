@@ -61,38 +61,6 @@ exports.completeDraft = async (req, res) => {
   }
 };
 
-exports.checkAadhaar = async (req, res) => {
-  try {
-    const { aadhaarNumber } = req.body || {};
-    if (!aadhaarNumber || !/^\d{12}$/.test(String(aadhaarNumber).replace(/\s/g, ''))) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'A valid 12-digit Aadhaar number is required.', 400);
-    }
-
-    const centralTenantId = resolveCentralTenantId(req);
-    if (!centralTenantId) {
-      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar/KYC checks.', 401);
-    }
-
-    const result = await checkAadhaar(
-      req.db,
-      req.user.companyId,
-      req.user.id,
-      centralTenantId,
-      { aadhaarNumber }
-    );
-
-    return sendSuccess(res, result);
-  } catch (e) {
-    console.error('[checkAadhaar] ERROR:', e.message);
-    return sendError(
-      res,
-      ERROR_CODES.SERVER,
-      e.message || 'Aadhaar/KYC check failed',
-      500
-    );
-  }
-};
-
 exports.getAddresses = async (req, res) => {
   try {
     return sendSuccess(res, await addressService.getAll(req.db, req.params.id));
