@@ -183,6 +183,7 @@ function ReviewCard({ data: d, taskId, onConfirmed, onCancel }) {
           <button onClick={onCancel} className="px-4 py-3 border border-gray-300 text-gray-600 rounded-2xl text-sm hover:bg-gray-50">✗ Cancel</button>
         </div>
       </div>
+      </div>
     </div>
   );
 }
