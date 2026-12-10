@@ -223,14 +223,13 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
   const status = (xmlString.match(/Status="(\d+)"/i) || [])[1];
   if (status && status !== '1') throw new Error(`UIDAI Status=${status} — KYC verification failed`);
   const referenceId = a('OfflinePaperlessKyc', 'referenceId') || a('OfflinePaperlessKycVer2', 'referenceId') || a('KycRes', 'referenceId') || a('UidData', 'referenceId') || any('referenceId') || null;
-  const uid = a('UidData', 'uid') || any('uid') || null;
   const kycTimestamp = any('ts') || null;
-  const aadhaarHash = (() => {
-    if (aadhaarNumber) return crypto.createHash('sha256').update(String(aadhaarNumber).replace(/\s/g, '')).digest('hex');
-    if (referenceId) return crypto.createHash('sha256').update(referenceId).digest('hex');
-    if (uid) return crypto.createHash('sha256').update(uid+(kycTimestamp||Date.now())).digest('hex');
-    return crypto.createHash('sha256').update(xmlString.slice(0,500)).digest('hex');
-  })();
+  // The XML referenceId is not an Aadhaar number. Do not extract or retain a
+  // full UID from legacy XML variants; a keyed tenant-scoped identifier still
+  // needs to replace the legacy SHA-256 lookup in the dedicated migration.
+  const aadhaarHash = aadhaarNumber
+    ? crypto.createHash('sha256').update(String(aadhaarNumber).replace(/\s/g, '')).digest('hex')
+    : (referenceId ? crypto.createHash('sha256').update(referenceId).digest('hex') : null);
   const name = a('Poi', 'name') || null;
   const gender = a('Poi', 'gender') || null;
   const careof = a('Poi', 'co') || null;
@@ -238,22 +237,25 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
   const e = a('Poi', 'e') || null;
   const dobRaw = a('Poi', 'dob') || null;
   const yob = a('Poi', 'yob') || null; 
-  const dob = dobRaw || (yob ? `01-01-${yob}` : null);
+  const dob = dobRaw || null;
   const house = a('Poa', 'house') || null;
   const street = a('Poa', 'street') || null;
   const loc = a('Poa', 'lm') || null;
   const vtc = a('Poa', 'vtc') || null;
   const pc = a('Poa', 'pc') || null;
+  const po = a('Poa', 'po') || null;
+  const subdist = a('Poa', 'subdist') || null;
+  const dist = a('Poa', 'dist') || null;
+  const state = a('Poa', 'state') || null;
+  const country = a('Poa', 'country') || 'India';
   const photoBase64 = t('Pht') || null;
   const parts = (name||'').trim().split(/\s+/);
   const firstName = parts[0] || '';
   const lastName = parts.length > 1 ? parts[parts.length-1] : '';
   const middleName = parts.length > 2  ? parts.slice(1,-1).join(' ') : '';
-  let fatherName = null;
-  if (careof) {
-    const fm = careof.match(/(?:S\/O|D\/O|C\/O|W\/O)[\s:]+(.+)/i);
-    fatherName = fm?.[1]?.trim() || null;
-  }
+  // Care-of is an ambiguous source field. Preserve it verbatim and never
+  // infer a father/husband relationship from the text.
+  const fatherName = null;
   let dobIso = null;
   if (dob) {
     const p = dob.split('-');
@@ -261,13 +263,13 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
   }
   const gMap = { M:'male', F:'female', T:'other' };
   return {
-    aadhaarHash, referenceId, kycTimestamp, uid, name, dob, gender, careof, m, e,
-    house, street, loc, vtc, pc, photoBase64,
+    aadhaarHash, referenceId, kycTimestamp, name, dob, yearOfBirth: yob, gender, careof, m, e,
+    house, street, loc, vtc, po, subdist, dist, state, country, pc, photoBase64,
     photoDataUrl: photoBase64 ? `data:image/jpeg;base64,${photoBase64}` : null,
     fullName: name, firstName, lastName, middleName, fatherName,
     dateOfBirth: dobIso, gender: gender ? (gMap[gender.toUpperCase()]||gender.toLowerCase()) : null,
-    address: [house, street, loc, vtc].filter(Boolean).join(', ')||null,
-    city: vtc, pincode: pc,
+    address: [house, street, loc, vtc, po, subdist, dist, state, pc, country].filter(Boolean).join(', ')||null,
+    city: vtc, district: dist, state, country, pincode: pc,
   };
 }
 
@@ -353,7 +355,7 @@ async function run(taskId, payload, helpers) {
     await sleep(5000);
     await log(`${THEME.ICONS.SUCCESS} Dashboard reached`);
     await page.goto('https://myaadhaar.uidai.gov.in/offline-ekyc', { waitUntil: 'domcontentloaded' });
-    await log(`${THEME.ICONS.PROCESS} Entering share code: ${shareCode}`);
+    await log(`${THEME.ICONS.PROCESS} Entering the generated share phrase`);
     const pinInputs = await page.$$('section.sharecode input, [class*="sharecode"] input');
     if (pinInputs.length >= 1) {
       await pinInputs[0].fill(shareCode);
@@ -363,14 +365,26 @@ async function run(taskId, payload, helpers) {
     const dlPromise = page.waitForEvent('download', { timeout: 60000 });
     await tryClick(log, 'Download button', page, ["button:has-text('Download')"]);
     const download = await dlPromise;
-    const zipPath = path.join(tmpDir, download.suggestedFilename());
+    const zipPath = path.join(tmpDir, path.basename(download.suggestedFilename()));
     await download.saveAs(zipPath);
     await browser.close(); browser = null;
     const zip = new AdmZip(zipPath);
-    const xmlContent = zip.readFile(zip.getEntries()[0], shareCode).toString('utf-8');
+    const entries = zip.getEntries();
+    if (!entries.length || entries.length > 20) throw new Error('Invalid UIDAI ZIP entry count');
+    const xmlEntry = entries.find(entry => !entry.isDirectory && /\.xml$/i.test(entry.entryName));
+    if (!xmlEntry) throw new Error('UIDAI ZIP does not contain an XML file');
+    const expandedSize = Number(xmlEntry.header?.size || 0);
+    const compressedSize = Number(xmlEntry.header?.compressedSize || 0);
+    if (expandedSize <= 0 || expandedSize > 10 * 1024 * 1024 ||
+        (compressedSize > 0 && expandedSize / compressedSize > 100)) {
+      throw new Error('UIDAI XML archive exceeds safe size limits');
+    }
+    const xmlBuffer = zip.readFile(xmlEntry, shareCode);
+    if (!xmlBuffer || xmlBuffer.length !== expandedSize) throw new Error('UIDAI XML extraction failed');
+    const xmlContent = xmlBuffer.toString('utf-8');
     const kyc = parseKycXml(xmlContent, clean);
     const photoDataUrl = encodePhoto(kyc.photoBase64);
-    const reviewData = { ...kyc, photo: photoDataUrl, shareCode, method: 'otp_based' };
+    const reviewData = { ...kyc, photo: photoDataUrl, method: 'otp_based' };
     await updateTask(taskId, { status: 'review_required', result_data: JSON.stringify(reviewData) });
     const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT);
     if (confirmation.confirm !== 'YES') throw new Error('Review not confirmed');
