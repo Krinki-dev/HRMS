@@ -4,6 +4,7 @@
  */
 const logger = require('../../shared/utils/logger');
 const crypto = require('crypto');
+const minio = require('../../shared/utils/minio');
 const { THEME } = require('../../shared/utils/uiConstants');
 
 const STAGES = ['applied', 'screening', 'interview', 'offer', 'joined', 'rejected'];
@@ -24,6 +25,52 @@ const parseJSON = (str, fallback = []) => {
 };
 
 const recruitmentService = {
+
+  listCandidateOnboardingDocuments: async (db, companyId, candidateId, { userId, ip } = {}) => {
+    const candidate = await db.candidates.findFirst({
+      where: { id: candidateId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!candidate) throw new Error('NOT_FOUND');
+
+    const rows = await db.candidate_documents.findMany({
+      where: { company_id: companyId, candidate_id: candidateId },
+      orderBy: { created_at: 'desc' },
+    });
+
+    // Only sign objects in the exact private prefix owned by this company.
+    const documents = await Promise.all(rows.map(async (row) => {
+      const expectedPrefix = `${companyId}/candidate-documents/`;
+      if (!row.object_key.startsWith(expectedPrefix)) throw new Error('DOCUMENT_STORAGE_OWNERSHIP_INVALID');
+      return {
+        id: row.id,
+        fileName: row.original_name,
+        mimeType: row.mime_type,
+        sizeBytes: row.size_bytes,
+        uploadedAt: row.created_at,
+        downloadUrl: await minio.getPresignedUrl(row.object_key, 300),
+      };
+    }));
+
+    try {
+      await db.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: userId || null,
+          module: 'recruitment',
+          action: 'view_sensitive',
+          record_id: candidateId,
+          record_type: 'candidate_documents',
+          new_values: JSON.stringify({ documentCount: documents.length }),
+          ip_address: ip || null,
+        },
+      });
+    } catch (error) {
+      logger.error('[Recruitment] Failed to audit candidate document access:', { message: error.message });
+      throw new Error('DOCUMENT_ACCESS_AUDIT_FAILED');
+    }
+    return documents;
+  },
 
   createCandidateOnboardingInvite: async (db, companyId, candidateId, createdBy) => {
     return db.$transaction(async (tx) => {
