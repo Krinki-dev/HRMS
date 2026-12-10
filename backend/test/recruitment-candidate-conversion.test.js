@@ -52,6 +52,9 @@ function conversionDb(candidateRow) {
     job_requisitions: {
       update: async () => { calls.requisitionUpdate++; return {}; },
     },
+    departments: { findFirst: async () => ({ id: 'department-1' }) },
+    designations: { findFirst: async () => ({ id: 'designation-1' }) },
+    branches: { findFirst: async () => ({ id: 'branch-1' }) },
     audit_logs: { create: async () => ({ id: 'audit-1' }) },
   };
   const db = {
@@ -152,4 +155,20 @@ test('candidate conversion waits for an existing offer to be accepted', async ()
     { message: 'OFFER_NOT_ACCEPTED' },
   );
   assert.equal(employeeCreated, false);
+});
+
+
+test('candidate conversion rejects foreign or inactive requisition organization references', async () => {
+  const { db } = conversionDb(candidate());
+  const tx = {
+    candidates: { findFirst: async () => candidate() },
+    offers: { findFirst: async () => null },
+    departments: { findFirst: async () => null },
+    employees: { findFirst: async () => ({ employee_code: 'EMP0004' }), create: async () => { throw new Error('must not create employee'); } },
+  };
+  db.$transaction = async callback => callback(tx);
+  await assert.rejects(
+    recruitmentService.convertToEmployee(db, 'company-1', 'candidate-1', {}),
+    { message: 'REQUISITION_ORG_ASSIGNMENT_INVALID' },
+  );
 });
