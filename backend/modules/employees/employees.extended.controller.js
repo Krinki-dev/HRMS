@@ -7,6 +7,7 @@
   checkAadhaar,
 } = require('./employees.extended.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 
 exports.checkDuplicate = async (req, res) => {
   try {
@@ -18,7 +19,9 @@ exports.checkDuplicate = async (req, res) => {
     if (clean.length !== 12)
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
 
-    const result = await draftService.checkDuplicate(req.db, req.user.companyId, clean);
+    const centralTenantId = resolveCentralTenantId(req);
+    if (!centralTenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar checks.', 401);
+    const result = await draftService.checkDuplicate(req.db, req.user.companyId, clean, centralTenantId);
     return sendSuccess(res, result);
   } catch (e) {
     console.error('[checkDuplicate] ERROR:', e.message);
@@ -43,7 +46,9 @@ exports.createDraft = async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required', 400);
 
     const clean  = String(aadhaarNumber).replace(/\s/g, '');
-    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean);
+    const centralTenantId = resolveCentralTenantId(req);
+    if (!centralTenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar checks.', 401);
+    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean, centralTenantId);
     return sendSuccess(res, result, 'Draft created');
   } catch (e) {
     console.error('[createDraft] ERROR:', e.message);
@@ -97,18 +102,12 @@ exports.completeDraft = async (req, res) => {
 
 exports.checkAadhaar = async (req, res) => {
   try {
-    const { aadhaarNumber, aadhaarHash } = req.body || {};
-
-    if ((!aadhaarNumber || !String(aadhaarNumber).trim()) && !aadhaarHash) {
-      return sendError(
-        res,
-        ERROR_CODES.VALIDATION,
-        'Either aadhaarNumber or aadhaarHash is required',
-        400
-      );
+    const { aadhaarNumber } = req.body || {};
+    if (!aadhaarNumber || !/^\d{12}$/.test(String(aadhaarNumber).replace(/\s/g, ''))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'A valid 12-digit Aadhaar number is required.', 400);
     }
 
-    const centralTenantId = req.user.centralTenantId;
+    const centralTenantId = resolveCentralTenantId(req);
     if (!centralTenantId) {
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar/KYC checks.', 401);
     }
@@ -118,7 +117,7 @@ exports.checkAadhaar = async (req, res) => {
       req.user.companyId,
       req.user.id,
       centralTenantId,
-      { aadhaarNumber, aadhaarHash }
+      { aadhaarNumber }
     );
 
     return sendSuccess(res, result);
