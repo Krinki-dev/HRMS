@@ -184,6 +184,7 @@ model employees {
   source_candidate   candidates? @relation("CandidateEmployee")
 
   @@unique([company_id, employee_code])
+  @@unique([company_id, id])
   @@index([company_id])
   @@index([status])
 }
@@ -889,7 +890,7 @@ model candidates {
   deleted_at       DateTime?
 
   job                job_postings            @relation(fields: [job_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  converted_employee employees?               @relation("CandidateEmployee", fields: [converted_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  converted_employee employees?               @relation("CandidateEmployee", fields: [company_id, converted_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   stage_history      candidate_stage_history[]
   interviews         interviews[]
   offers             offers[]
