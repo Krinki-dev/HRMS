@@ -194,7 +194,7 @@ router.put(
   ctrl.uploadPhoto
 );
 
-router.post('/:id/update-request', reqCtrl.submit);
+router.post('/:id/update-request', rejectAadhaarNumberInput, reqCtrl.submit);
 
 router.get('/:id/bank', checkSensitivePermission('employees', 'view_sensitive'), ctrl.getBankAccounts);
 router.post(
