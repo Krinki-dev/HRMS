@@ -461,7 +461,7 @@ const recruitmentService = {
         orderBy: { employee_code: 'desc' },
         select: { employee_code: true },
       });
-      const lastNumber = Number(String(lastEmployee?.employee_code || '').match(/(\\d+)$/)?.[1] || 0);
+      const lastNumber = Number(String(lastEmployee?.employee_code || '').match(/(\d+)$/)?.[1] || 0);
       const code = `EMP${String(lastNumber + 1).padStart(4, '0')}`;
       const joiningDate = data.joiningDate ? new Date(data.joiningDate) : new Date();
       if (Number.isNaN(joiningDate.getTime())) throw new Error('INVALID_JOINING_DATE');
