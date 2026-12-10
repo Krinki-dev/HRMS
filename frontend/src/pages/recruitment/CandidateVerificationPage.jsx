@@ -31,6 +31,7 @@ export default function CandidateVerificationPage() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -47,6 +48,20 @@ export default function CandidateVerificationPage() {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [token]);
+
+  const withdrawConsent = async () => {
+    setWithdrawing(true);
+    setError('');
+    try {
+      await requestCandidateSession('withdraw', token, {});
+      setSession((current) => current ? { ...current, status: 'consent_withdrawn', consentWithdrawnAt: new Date().toISOString() } : current);
+      setResult(null);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   const submitChoice = async () => {
     if (!selectedMethod) return;
@@ -104,7 +119,8 @@ export default function CandidateVerificationPage() {
         {alreadySubmitted ? (
           <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <p className="font-semibold text-emerald-900">Your preference has already been recorded.</p>
-            <p className="mt-1 text-sm text-emerald-800">{session.selectedMethod === 'alternative_id' ? 'You requested an alternative identity verification method. The employer will follow up.' : 'Your consent preference is recorded, but this does not mean your identity has been verified.'}</p>
+            <p className="mt-1 text-sm text-emerald-800">{session.status === 'consent_withdrawn' ? 'You withdrew your Aadhaar consent. No Aadhaar file was uploaded or verified through this link.' : session.selectedMethod === 'alternative_id' ? 'You requested an alternative identity verification method. The employer will follow up.' : 'Your consent preference is recorded, but this does not mean your identity has been verified.'}</p>
+            {session.status === 'consented' && <button type="button" onClick={withdrawConsent} disabled={withdrawing} className="mt-3 rounded-lg border border-emerald-300 px-3 py-2 text-sm font-semibold text-emerald-900 disabled:opacity-50">{withdrawing ? 'Withdrawing…' : 'Withdraw Aadhaar consent'}</button>}
           </div>
         ) : (
           <>
