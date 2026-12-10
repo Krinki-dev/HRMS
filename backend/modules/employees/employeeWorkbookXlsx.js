@@ -164,8 +164,14 @@ function readZipEntry(zip, name, required = true) {
 function richText(value) {
   if (value === undefined || value === null) return '';
   if (typeof value === 'string') return value;
-  if (value.t !== undefined) return String(value.t);
-  return asArray(value.r).map((run) => run?.t || '').join('');
+  const textValue = (part) => {
+    if (part === undefined || part === null) return '';
+    if (typeof part === 'string' || typeof part === 'number') return String(part);
+    if (typeof part === 'object') return String(part['#text'] ?? part['#cdata'] ?? '');
+    return '';
+  };
+  if (value.t !== undefined) return textValue(value.t);
+  return asArray(value.r).map((run) => textValue(run?.t)).join('');
 }
 
 function parseSharedStrings(xml) {
