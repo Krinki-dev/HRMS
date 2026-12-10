@@ -22,8 +22,6 @@ const A = {
   cancel:         id     => api.post(`/automation/task/${id}/cancel`).then(r => r.data),
   checkDup:       d      => api.post('/automation/kyc/check-duplicate',        d).then(r => r.data),
   startOtp:       d      => api.post('/automation/kyc/start-otp',              d).then(r => r.data),
-  uploadXml:      fd     => api.post('/automation/kyc/upload-xml', fd, { headers:{ 'Content-Type':'multipart/form-data' } }).then(r => r.data),
-  saveReview:     d      => api.post('/automation/kyc/save-after-review',      d).then(r => r.data),
   // GST endpoints — mirroring CompanyRegisterPage
   centralGst:     gstin  => api.get(`/gst/central/${gstin}`).then(r => r.data),
   triggerAuto:    gstin  => api.post(`/gst/automation/trigger/${gstin}`).then(r => r.data),
@@ -678,16 +676,10 @@ export default function AutomationPage() {
   // ── eKYC state (unchanged) ──
   const [step,         setStep]         = useState('aadhaar');
   const [aadhaar,      setAadhaar]      = useState(urlAadhaar);
-  const [shareCode,    setShareCode]    = useState('');
   const [dupInfo,      setDupInfo]      = useState(null);
   const [dupChecking,  setDupChecking]  = useState(false);
-  const [file,         setFile]         = useState(null);
-  const [dragging,     setDragging]     = useState(false);
-  const [xmlReview,    setXmlReview]    = useState(null);
-  const [xmlValidationError, setXmlValidationError] = useState(null);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [logTask,      setLogTask]      = useState(null);
-  const fileRef       = useRef(null);
   const rightPanelRef = useRef(null);
 
   // ── GST state (enhanced) ──
@@ -708,10 +700,7 @@ export default function AutomationPage() {
   const allTasks = tasksRes?.data || [];
   const fmt = d => d ? new Date(d).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '—';
 
-  const defaultSC = String(new Date().getDate()).padStart(2,'0') + String(new Date().getMonth()+1).padStart(2,'0');
   const clean = aadhaar.replace(/\s/g,'');
-  const aadhaarLastDigit = clean.length >= 12 ? clean[11] : '';
-  const aadhaarFirst4    = clean.slice(0,4);
   const cleanGstin       = gstin.trim().replace(/\s/g,'').toUpperCase();
 
   // ── tab switch — resets GST state when switching to GST tab ──
@@ -757,52 +746,9 @@ export default function AutomationPage() {
     onError:    e => toast.error(e.response?.data?.message||'Failed'),
   });
 
-  const uploadXml = useMutation({
-    mutationFn: fd => A.uploadXml(fd),
-    onSuccess:  r  => {
-      if(r?.data?.requiresReview){
-        const xmlFirst4 = r.data?.kycData?.aadhaarFirst4 || r.data?.aadhaarFirst4;
-        if (xmlFirst4 && aadhaarFirst4 && xmlFirst4 !== aadhaarFirst4) {
-          setXmlValidationError(`XML's Aadhaar starts with ${xmlFirst4}, but entered Aadhaar starts with ${aadhaarFirst4}. Please use the correct XML.`);
-          toast.error('Aadhaar mismatch with uploaded XML');
-          return;
-        }
-        setXmlValidationError(null);
-        setXmlReview(r.data);
-        setStep('xml-review');
-      }
-    },
-    onError: e => toast.error(e.response?.data?.message||'XML parsing failed'),
-  });
-
-  const saveReview = useMutation({
-    mutationFn: d => A.saveReview(d),
-    onSuccess:  (r) => {
-      const kycId = r?.data?.kycId || r?.kycId;
-      if (urlMode === 'referred' && returnTo && kycId) {
-        navigate(`${returnTo}${returnTo.includes('?') ? '&' : '?'}kycId=${kycId}`);
-      } else {
-        setStep('done');
-      }
-    },
-    onError: e => toast.error(e.response?.data?.message||'Save failed'),
-  });
-
-  function submitXml(e) {
-    e.preventDefault();
-    if (!file) { toast.error('Select a ZIP or XML file'); return; }
-    const fd = new FormData();
-    fd.append('kycFile', file);
-    fd.append('mode', urlMode);
-    fd.append('shareCode', shareCode.trim() || defaultSC);
-    fd.append('aadhaarLastDigit', aadhaarLastDigit);
-    fd.append('aadhaarFirst4', aadhaarFirst4);
-    uploadXml.mutate(fd);
-  }
-
   function reset() {
-    setStep('aadhaar'); setAadhaar(urlMode === 'referred' ? urlAadhaar : ''); setShareCode('');
-    setDupInfo(null); setFile(null); setXmlReview(null); setActiveTaskId(null); setXmlValidationError(null);
+    setStep('aadhaar'); setAadhaar(urlMode === 'referred' ? urlAadhaar : '');
+    setDupInfo(null); setActiveTaskId(null);
   }
 
   useEffect(() => {
@@ -1061,95 +1007,22 @@ export default function AutomationPage() {
                     <button onClick={()=>setStep('aadhaar')} className="text-xs text-gray-400 hover:text-gray-600">← Back</button>
                     <span className="text-xs font-mono text-gray-500">{aadhaar.slice(0,5)}•••• ••••</span>
                   </div>
-                  <p className="text-sm font-semibold text-gray-800">Choose Method</p>
-                  <div className="space-y-3">
-                    <button onClick={()=>startOtp.mutate({aadhaarNumber:clean,mode:urlMode})} disabled={startOtp.isPending}
-                      className="w-full flex items-start gap-3 p-4 rounded-2xl border-2 border-blue-200 bg-blue-50 hover:border-blue-500 text-left disabled:opacity-60">
-                      <div className="w-10 h-10 rounded-xl bg-blue-600 text-white text-lg flex items-center justify-center flex-shrink-0">🔐</div>
-                      <div>
-                        <div className="flex items-center gap-2 mb-0.5">
-                          <p className="text-sm font-bold text-blue-900">OTP-Based</p>
-                          <span className="text-xs bg-blue-600 text-white px-1.5 py-0.5 rounded-full">Recommended</span>
-                        </div>
-                        <p className="text-xs text-blue-700">Browser automates UIDAI. Captcha + OTP. Full data + photo.</p>
-                        {startOtp.isPending&&<p className="text-xs text-blue-500 mt-1 flex items-center gap-1"><span className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin inline-block"/>Starting…</p>}
-                      </div>
-                    </button>
-                    <button onClick={()=>setStep('xml-form')}
-                      className="w-full flex items-start gap-3 p-4 rounded-2xl border-2 border-gray-200 bg-white hover:border-gray-400 text-left">
-                      <div className="w-10 h-10 rounded-xl bg-gray-100 text-lg flex items-center justify-center flex-shrink-0">📁</div>
-                      <div>
-                        <p className="text-sm font-bold text-gray-800 mb-0.5">Upload Offline XML</p>
-                        <p className="text-xs text-gray-500">Employee has ZIP from UIDAI.</p>
-                      </div>
-                    </button>
+                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
+                    The Aadhaar holder must personally enter each UIDAI CAPTCHA and OTP. HRMS will not solve or bypass these checks. Aadhaar is voluntary; an alternative identity document may be used.
                   </div>
-                </div>
-              )}
-
-              {step === 'xml-form' && (
-                <form onSubmit={submitXml} className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <button type="button" onClick={()=>setStep('method')} className="text-xs text-gray-400 hover:text-gray-600">← Back</button>
-                    <p className="text-sm font-bold text-gray-800">📁 Upload XML / ZIP</p>
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-gray-600 block mb-1">
-                      Share Code (Reference Code) <span className="text-gray-400 font-normal">(default: {defaultSC})</span>
-                    </label>
-                    <input type="password" value={shareCode} onChange={e=>setShareCode(e.target.value.replace(/\D/g,'').slice(0,4))}
-                      placeholder="••••" maxLength={4}
-                      className="w-28 border border-gray-300 rounded-xl px-3 py-2 text-sm font-mono text-center outline-none focus:ring-2 focus:ring-blue-400"/>
-                    <p className="text-xs text-gray-400 mt-1">The 4-digit code you set when downloading the XML from UIDAI.</p>
-                  </div>
-                  <div onClick={()=>fileRef.current?.click()}
-                    onDragOver={e=>{e.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)}
-                    onDrop={e=>{e.preventDefault();setDragging(false);setFile(e.dataTransfer.files[0]);setXmlValidationError(null);}}
-                    className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${dragging?'border-blue-500 bg-blue-50':file?'border-green-400 bg-green-50':'border-gray-300 hover:border-blue-400'}`}>
-                    {file
-                      ?<div><p className="text-sm font-semibold text-green-700">📄 {file.name}</p><p className="text-xs text-gray-400">{(file.size/1024).toFixed(1)} KB</p></div>
-                      :<div><p className="text-2xl mb-2">📁</p><p className="text-sm text-gray-600">Click or drag .zip / .xml</p><p className="text-xs text-gray-400 mt-1">From UIDAI → myAadhaar → Offline eKYC</p></div>
-                    }
-                    <input ref={fileRef} type="file" accept=".zip,.xml" className="hidden" onChange={e=>{setFile(e.target.files[0]);setXmlValidationError(null);}}/>
-                  </div>
-                  {xmlValidationError && (
-                    <div className="bg-red-50 border border-red-300 rounded-xl p-3 text-xs text-red-700">
-                      {xmlValidationError}
+                  <button onClick={()=>startOtp.mutate({aadhaarNumber:clean,mode:urlMode,consentAccepted:true,consentVersion:'aadhaar-offline-ekyc-v1'})} disabled={startOtp.isPending}
+                    className="w-full flex items-start gap-3 p-4 rounded-2xl border-2 border-blue-200 bg-blue-50 hover:border-blue-500 text-left disabled:opacity-60">
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white text-lg flex items-center justify-center flex-shrink-0">🔐</div>
+                    <div>
+                      <p className="text-sm font-bold text-blue-900">Start UIDAI verification</p>
+                      <p className="text-xs text-blue-700">The holder enters CAPTCHA and OTP in the live portal session.</p>
+                      {startOtp.isPending&&<p className="text-xs text-blue-500 mt-1">Starting…</p>}
                     </div>
-                  )}
-                  <button type="submit" disabled={uploadXml.isPending||!file}
-                    className="w-full bg-gray-800 hover:bg-gray-900 text-white py-3 rounded-xl text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2">
-                    {uploadXml.isPending&&<span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>}
-                    {uploadXml.isPending?'Parsing…':'Extract & Review →'}
                   </button>
-                </form>
-              )}
-
-              {step === 'xml-review' && xmlReview && (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <button onClick={()=>setStep('xml-form')} className="text-xs text-gray-400 hover:text-gray-600">← Back</button>
-                    <p className="text-sm font-bold text-gray-800">Review XML Data</p>
-                  </div>
-                  <ReviewCard data={xmlReview.kycData} taskId={null}
-                    onConfirmed={({ mobile, email }) => saveReview.mutate({
-                      kycData: {
-                        ...xmlReview.kycData,
-                        mobile_encrypted: mobile || null,
-                        email_encrypted:  email  || null,
-                      },
-                      aadhaarHash: xmlReview.kycHash || xmlReview.aadhaarHash,
-                      method: 'xml_upload',
-                      mode:   urlMode,
-                      mobile,
-                      email,
-                    })}
-                    onCancel={()=>setStep('xml-form')}/>
-                  {saveReview.isPending&&<div className="flex items-center gap-2 text-xs text-indigo-600"><span className="w-3 h-3 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"/>Encrypting and saving…</div>}
                 </div>
               )}
 
-              {allTasks.length > 0 && !['xml-review','done'].includes(step) && (
+              {allTasks.length > 0 && !['done'].includes(step) && (
                 <div className="mt-4 pt-4 border-t border-gray-100">
                   <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Recent</p>
                   <div className="space-y-1 max-h-48 overflow-y-auto">
