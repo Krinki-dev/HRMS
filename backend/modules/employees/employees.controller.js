@@ -116,6 +116,11 @@ module.exports = {
   getDocuments: wrap(async (req, res) => {
     sendSuccess(res, await svc.getDocuments(req.db, req.user.companyId, req.params.id));
   }),
+  getCandidateOnboardingDocuments: wrap(async (req, res) => {
+    sendSuccess(res, await svc.getCandidateOnboardingDocuments(
+      req.db, req.user.companyId, req.params.id, actor(req)
+    ));
+  }),
   addDocument: wrap(async (req, res) => {
     if (!req.body.documentType || !req.body.documentName)
       return sendError(res, ERROR_CODES.VALIDATION, 'Document type and name are required.', 400);
