@@ -94,6 +94,8 @@ module.exports = {
     const host = req.get('host');
     if (!host) return sendError(res, ERROR_CODES.VALIDATION, 'Tenant host is required.', 400);
     const scheme = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
     const result = await candidateVerification.issueCandidateVerificationLink({
       db: req.db, companyId, centralTenantId, candidateId: req.params.id,
       issuedBy: req.user.id, baseUrl: `${scheme}://${host}`,
