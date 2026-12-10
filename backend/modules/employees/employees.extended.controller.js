@@ -16,7 +16,7 @@ exports.checkDuplicate = async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required in request body', 400);
 
     const clean = String(aadhaarNumber).replace(/\s/g, '');
-    if (clean.length !== 12)
+    if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
 
     const centralTenantId = resolveCentralTenantId(req);
@@ -46,6 +46,7 @@ exports.createDraft = async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required', 400);
 
     const clean  = String(aadhaarNumber).replace(/\s/g, '');
+    if (!/^\d{12}$/.test(clean)) return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
     const centralTenantId = resolveCentralTenantId(req);
     if (!centralTenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar checks.', 401);
     const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean, centralTenantId);
