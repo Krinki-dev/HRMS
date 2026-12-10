@@ -80,7 +80,7 @@ async function getCandidateVerificationSession({ db, centralTenantId, token }) {
   const tokenHash = hashCandidateToken(token);
   const rows = await withTenantRLS(centralPrisma, centralTenantId, (tx) => tx.$queryRaw`
     SELECT id, company_id, candidate_id, status, purpose, consent_version,
-           consent_accepted, selected_method, expires_at, revoked_at
+           consent_accepted, selected_method, expires_at, revoked_at, consent_withdrawn_at
     FROM candidate_verification_sessions
     WHERE tenant_id = ${centralTenantId}::uuid AND token_hash = ${tokenHash}
     LIMIT 1
@@ -119,6 +119,7 @@ async function getCandidateVerificationSession({ db, centralTenantId, token }) {
     status: session.status,
     selectedMethod: session.selected_method,
     consentAccepted: session.consent_accepted,
+    consentWithdrawnAt: session.consent_withdrawn_at,
     expiresAt: session.expires_at,
     uidaiPortalUrl: UIDAI_PORTAL_URL,
   };
@@ -176,6 +177,37 @@ async function recordCandidateVerificationChoice({
   });
 }
 
+
+async function withdrawCandidateVerificationConsent({ centralTenantId, token }) {
+  if (!centralTenantId) throw new Error('TENANT_REQUIRED');
+  const tokenHash = hashCandidateToken(token);
+  return withTenantRLS(centralPrisma, centralTenantId, async (tx) => {
+    const rows = await tx.$queryRaw`
+      UPDATE candidate_verification_sessions
+      SET status = 'consent_withdrawn', consent_withdrawn_at = NOW(), updated_at = NOW()
+      WHERE tenant_id = ${centralTenantId}::uuid
+        AND token_hash = ${tokenHash}
+        AND status = 'consented'
+        AND consent_accepted = TRUE
+        AND revoked_at IS NULL
+      RETURNING id, candidate_id, purpose, selected_method
+    `;
+    const session = rows[0];
+    if (!session) throw new Error('CANDIDATE_SESSION_UNAVAILABLE');
+    await tx.$executeRaw`
+      INSERT INTO candidate_verification_consent_events (
+        tenant_id, session_id, candidate_id, event_type, purpose,
+        consent_version, selected_method, accepted
+      ) VALUES (
+        ${centralTenantId}::uuid, ${session.id}::uuid, ${session.candidate_id}::uuid,
+        'consent_withdrawn', ${session.purpose}, ${CONSENT_VERSION},
+        ${session.selected_method}, FALSE
+      )
+    `;
+    return { status: 'consent_withdrawn', withdrawnAt: new Date().toISOString() };
+  });
+}
+
 async function revokeCandidateVerificationLink({ db, companyId, centralTenantId, candidateId }) {
   const candidate = await db.candidates.findFirst({
     where: { id: candidateId, company_id: companyId, deleted_at: null },
@@ -203,5 +235,6 @@ module.exports = {
   issueCandidateVerificationLink,
   getCandidateVerificationSession,
   recordCandidateVerificationChoice,
+  withdrawCandidateVerificationConsent,
   revokeCandidateVerificationLink,
 };
