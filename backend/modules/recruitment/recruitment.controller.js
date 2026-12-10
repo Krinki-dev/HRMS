@@ -110,6 +110,8 @@ module.exports = {
   getCandidateVerificationSession: async (req, res) => {
     try {
       if (!req.tenant?.id || !req.db || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      res.set('Cache-Control', 'no-store');
+      res.set('Referrer-Policy', 'no-referrer');
       const token = req.get('x-candidate-session');
       const result = await candidateVerification.getCandidateVerificationSession({
         db: req.db, centralTenantId: req.tenant.id, token,
@@ -127,6 +129,8 @@ module.exports = {
   withdrawCandidateVerificationConsent: async (req, res) => {
     try {
       if (!req.tenant?.id || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      res.set('Cache-Control', 'no-store');
+      res.set('Referrer-Policy', 'no-referrer');
       const result = await candidateVerification.withdrawCandidateVerificationConsent({
         centralTenantId: req.tenant.id,
         token: req.get('x-candidate-session'),
