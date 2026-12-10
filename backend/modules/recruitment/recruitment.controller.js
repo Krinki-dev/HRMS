@@ -2,7 +2,8 @@
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { resolveCompanyId, resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const candidateVerification = require('./candidateVerification.service');
-const hasRecruitmentModule = (req) => Array.isArray(req.tenant?.enabledModules) && req.tenant.enabledModules.includes('recruitment');
+const hasIdentityVerificationModule = (req) => Array.isArray(req.tenant?.enabledModules)
+  && (req.tenant.enabledModules.includes('recruitment') || req.tenant.enabledModules.includes('employees'));
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -111,7 +112,7 @@ module.exports = {
   }),
   getCandidateVerificationSession: async (req, res) => {
     try {
-      if (!req.tenant?.id || !req.db || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      if (!req.tenant?.id || !req.db || !hasIdentityVerificationModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
       res.set('Cache-Control', 'no-store');
       res.set('Referrer-Policy', 'no-referrer');
       const token = req.get('x-candidate-session');
