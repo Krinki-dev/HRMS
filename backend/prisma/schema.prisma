@@ -891,8 +891,10 @@ model candidates {
   job                job_postings            @relation(fields: [job_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   converted_employee employees?               @relation("CandidateEmployee", fields: [converted_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   stage_history      candidate_stage_history[]
-  interviews    interviews[]
-  offers        offers[]
+  interviews         interviews[]
+  offers             offers[]
+  onboarding_invites candidate_onboarding_invites[]
+  documents          candidate_documents[]
 
   @@index([company_id])
 }
@@ -954,6 +956,66 @@ model offers {
 
   candidate candidates @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 }
+
+// Candidate self-service onboarding links store only a one-way token hash.
+// The raw bearer token is returned once to the authorized HR caller.
+model candidate_onboarding_invites {
+  id                String    @id @default(uuid())
+  company_id        String
+  candidate_id      String
+  token_hash        String    @unique
+  expires_at        DateTime
+  revoked_at        DateTime?
+  last_accessed_at  DateTime?
+  created_by        String
+  created_at        DateTime  @default(now())
+
+  candidate candidates @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  consents  candidate_onboarding_consents[]
+  documents candidate_documents[]
+
+  @@index([company_id, candidate_id])
+  @@index([expires_at])
+}
+
+model candidate_onboarding_consents {
+  id             String    @id @default(uuid())
+  company_id     String
+  candidate_id   String
+  invite_id      String
+  method         String
+  notice_version String
+  consented_at   DateTime  @default(now())
+  withdrawn_at   DateTime?
+  ip_address     String?
+  user_agent     String?
+  created_at     DateTime  @default(now())
+
+  candidate candidates                   @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  invite    candidate_onboarding_invites @relation(fields: [invite_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, candidate_id, consented_at])
+  @@index([invite_id, method])
+}
+
+model candidate_documents {
+  id            String    @id @default(uuid())
+  company_id    String
+  candidate_id  String
+  invite_id     String
+  original_name String
+  object_key    String    @unique
+  mime_type     String
+  size_bytes    Int
+  created_at    DateTime  @default(now())
+
+  candidate candidates                   @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  invite    candidate_onboarding_invites @relation(fields: [invite_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, candidate_id])
+  @@index([invite_id])
+}
+
 
 
 
