@@ -17,6 +17,11 @@ router.use(auth);
 
 const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
 
+// Release safety gate: the current worker is HR-operated, not a candidate-controlled
+// browser session. Keep portal automation unavailable until a compliant candidate
+// session, written UIDAI clarification and reviewed release approval exist.
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
+
 function fmtTask(t, full = false) {
   return {
     id:           t.id,
@@ -171,8 +176,8 @@ router.post('/kyc/start-otp', async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
     if (consentAccepted !== true || consentVersion !== 'aadhaar-offline-ekyc-v1')
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar holder consent is required before verification.', 400);
-    if (process.env.UIDAI_AUTOMATION_ENABLED !== 'true')
-      return sendError(res, ERROR_CODES.SERVER, 'UIDAI portal automation is disabled pending confirmation of permitted access and compliance approval.', 503);
+    if (!UIDAI_PORTAL_AUTOMATION_RELEASED)
+      return sendError(res, ERROR_CODES.SERVER, 'Aadhaar portal automation is not released. Use the approved candidate-led alternative verification process until UIDAI permission and candidate-controlled session requirements are confirmed.', 503);
 
     const companyId = req.user.companyId;
 
