@@ -20,6 +20,17 @@ function normalizeEmail(value) {
 function tokenDigest(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
+
+// Recovery links must stay on a platform-controlled hostname. Custom domains
+// are only syntax-validated at registration; DNS ownership and TLS readiness
+// are not implemented yet, so they must never receive password-reset tokens.
+function buildRecoveryPortalUrl(tenant) {
+  const subdomain = String(tenant?.subdomain || '').trim().toLowerCase();
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
+    throw new Error('A valid tenant subdomain is required for administrator recovery.');
+  }
+  return `https://${subdomain}.syntern.in`;
+}
 function buildRecoveryDatabaseUrl(tenant) {
   // Recovery may access only a failed, expired provisioning record. The normal
   // resolver intentionally rejects failed state; clone it as ready only after
@@ -123,9 +134,7 @@ async function requestAdminBootstrapRecovery(req, res) {
     });
     tenantIdForCleanup = tenant.id;
 
-    const portal = tenant.custom_domain
-      ? `https://${tenant.custom_domain}`
-      : `https://${tenant.subdomain}.syntern.in`;
+    const portal = buildRecoveryPortalUrl(tenant);
     const resetLink = `${portal}/admin-bootstrap?token=${encodeURIComponent(rawToken)}&workspace=${encodeURIComponent(tenant.subdomain)}`;
     await emailService.sendPasswordReset(null, null, {
       email,
@@ -297,4 +306,4 @@ async function completeAdminBootstrapRecovery(req, res) {
   }
 }
 
-module.exports = { requestAdminBootstrapRecovery, completeAdminBootstrapRecovery };
+module.exports = { requestAdminBootstrapRecovery, completeAdminBootstrapRecovery, buildRecoveryPortalUrl };
