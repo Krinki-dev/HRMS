@@ -11,7 +11,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 2, parts: 3 },
   fileFilter: (_req, file, callback) => {
-    const allowed = ['application/zip', 'application/x-zip-compressed'];
+    const allowed = ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'];
     callback(allowed.includes(file.mimetype) ? null : new Error('Only ZIP archives are accepted.'), allowed.includes(file.mimetype));
   },
 });
