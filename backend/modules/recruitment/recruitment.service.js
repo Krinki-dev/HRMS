@@ -538,6 +538,14 @@ const recruitmentService = {
         return { employee: existingEmployee, employeeCode: existingEmployee.employee_code, alreadyConverted: true };
       }
       if (c.stage === 'rejected') throw new Error('CANDIDATE_REJECTED');
+      const latestOffer = await tx.offers.findFirst({
+        where: { candidate_id: candidateId },
+        orderBy: { created_at: 'desc' },
+        select: { status: true },
+      });
+      // If an offer exists, it must be accepted. HR can still create a direct
+      // joining record when no formal offer workflow is used.
+      if (latestOffer && latestOffer.status !== 'accepted') throw new Error('OFFER_NOT_ACCEPTED');
       if (!c.job || c.job.company_id !== companyId || c.job.requisition?.company_id !== companyId) {
         throw new Error('JOB_NOT_FOUND_OR_NOT_IN_COMPANY');
       }
