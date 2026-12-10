@@ -23,8 +23,8 @@ test('candidate verification links use random bearer tokens and persist only tok
 
 test('candidate sessions are tenant-scoped, expire and can be revoked', () => {
   assert.match(service, /withTenantRLS\(centralPrisma, centralTenantId/);
-  assert.match(service, /company_id = \\$\\{companyId\\}::uuid/);
-  assert.match(service, /candidate_id = \\$\\{candidateId\\}::uuid/);
+  assert.ok(service.includes('company_id = ' + '$' + '{companyId}::uuid'));
+  assert.ok(service.includes('candidate_id = ' + '$' + '{candidateId}::uuid'));
   assert.match(service, /expires_at > NOW\(\)/);
   assert.match(service, /status = 'revoked'/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
