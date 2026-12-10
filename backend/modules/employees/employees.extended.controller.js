@@ -10,12 +10,11 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 
 exports.checkDuplicate = async (req, res) => {
   try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required in request body', 400);
-
-    const clean = String(aadhaarNumber).replace(/\s/g, '');
-    if (clean.length !== 12)
+    const { aadhaarNumber, aadhaarConsent } = req.body || {};
+    const clean = String(aadhaarNumber || '').replace(/\s/g, '');
+    if (clean && aadhaarConsent !== true)
+      return sendError(res, ERROR_CODES.VALIDATION, 'Explicit Aadhaar verification consent is required; you may skip this check.', 400);
+    if (clean && !/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
 
     const result = await draftService.checkDuplicate(req.db, req.user.companyId, clean);
@@ -38,12 +37,14 @@ exports.listDrafts = async (req, res) => {
 
 exports.createDraft = async (req, res) => {
   try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required', 400);
+    const { aadhaarNumber, aadhaarConsent } = req.body || {};
+    const clean = String(aadhaarNumber || '').replace(/\s/g, '');
+    if (clean && aadhaarConsent !== true)
+      return sendError(res, ERROR_CODES.VALIDATION, 'Explicit Aadhaar verification consent is required; Aadhaar may be omitted.', 400);
+    if (clean && !/^\d{12}$/.test(clean))
+      return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
 
-    const clean  = String(aadhaarNumber).replace(/\s/g, '');
-    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean);
+    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean || null);
     return sendSuccess(res, result, 'Draft created');
   } catch (e) {
     console.error('[createDraft] ERROR:', e.message);
@@ -88,7 +89,7 @@ exports.saveDraftStep = async (req, res) => {
 exports.completeDraft = async (req, res) => {
   try {
     const result = await draftService.completeDraft(req.db, req.user.companyId, req.params.draftId);
-    return sendSuccess(res, result, 'Onboarding complete');
+    return sendSuccess(res, result, 'Employee linked; onboarding marked complete');
   } catch (e) {
     console.error('[completeDraft] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to complete draft', 500);
