@@ -440,6 +440,8 @@ async function run(taskId, payload, helpers) {
       country: kyc.country || 'India',
       pc: kyc.pincode ? encrypt(kyc.pincode) : null,
       pht: photoDataUrl ? encrypt(photoDataUrl) : null,
+      signatureVerifiedAt: new Date(signature.verifiedAt),
+      signatureCertificateFingerprint: signature.certificateFingerprint,
       taskId,
     });
     await log(`${THEME.ICONS.SUCCESS} KYC completed and saved.`);
