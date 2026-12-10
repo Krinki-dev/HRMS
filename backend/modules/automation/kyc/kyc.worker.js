@@ -154,7 +154,7 @@ async function extractCaptcha(log, page) {
   return null;
 }
 
-async function pollForInput(log, prisma, taskId, key, timeoutMs) {
+async function pollForInput(log, prisma, taskId, key, timeoutMs, takeUserInput) {
   const deadline    = Date.now() + timeoutMs;
   let   lastBeat    = Date.now();
   await log(`${THEME.ICONS.WAIT} Waiting for HR input: "${key}" (${timeoutMs/60000} min max)`);
@@ -163,6 +163,15 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
       const rem = Math.round((deadline - Date.now()) / 60000);
       await log(`Still waiting for "${key}"... ${rem} min remaining`);
       lastBeat = Date.now();
+    }
+    // OTP and CAPTCHA are passed only through the process-local, one-time
+    // handoff. Never persist either value in automation_tasks.input_data.
+    if (['otp', 'captcha'].includes(key) && typeof takeUserInput === 'function') {
+      const ephemeralValue = takeUserInput(taskId, key);
+      if (ephemeralValue !== undefined) {
+        await log(`Received "${key}" from the user-assisted portal session`);
+        return ephemeralValue;
+      }
     }
     const task = await prisma.automation_tasks.findUnique({
       where:  { id: taskId },
@@ -178,8 +187,8 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
         await prisma.automation_tasks.update({ where:{id:taskId}, data:{input_data:null} });
         return { __refresh: true }; 
       }
-      if (d[key]) {
-        const result = key === 'confirm' ? d : d[key];
+      if (key === 'confirm' && d[key]) {
+        const result = d;
         await prisma.automation_tasks.update({ where:{id:taskId}, data:{input_data:null} });
         await log(`${THEME.ICONS.SUCCESS} Received "${key}" from HR`);
         return result;
@@ -347,7 +356,7 @@ async function run(taskId, payload, helpers) {
     captchaLoop: while (true) {
       const captchaImg = await extractCaptcha(log, page);
       await updateTask(taskId, { status: 'captcha_required', captcha_image: captchaImg });
-      const result = await pollForInput(log, prisma, taskId, 'captcha', T.CAPTCHA_TIMEOUT);
+      const result = await pollForInput(log, prisma, taskId, 'captcha', T.CAPTCHA_TIMEOUT, helpers.takeUserInput);
       if (result?.__refresh) {
         await page.reload();
         await page.waitForSelector("input[name='uid']");
@@ -363,7 +372,7 @@ async function run(taskId, payload, helpers) {
     await page.waitForSelector("input[name='otp']", { timeout: T.OTP_TIMEOUT });
     await log(`${THEME.ICONS.SUCCESS} OTP sent to employee mobile`);
     await updateTask(taskId, { status: 'otp_required' });
-    const otpText = await pollForInput(log, prisma, taskId, 'otp', T.OTP_TIMEOUT);
+    const otpText = await pollForInput(log, prisma, taskId, 'otp', T.OTP_TIMEOUT, helpers.takeUserInput);
     await updateTask(taskId, { status: 'running' });
     await tryFill(log, 'OTP field', page, ["input[name='otp']"], otpText);
     await tryClick(log, 'Login OTP submit', page, ["button:has-text('Login')", "button[type='submit']"]);
@@ -420,7 +429,7 @@ async function run(taskId, payload, helpers) {
       signatureCertificateFingerprint: signature.certificateFingerprint,
     };
     await updateTask(taskId, { status: 'review_required', result_data: encrypt(JSON.stringify(reviewData)) });
-    const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT);
+    const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT, helpers.takeUserInput);
     if (confirmation.confirm !== 'YES') throw new Error('Review not confirmed');
     const kycRecord = await upsertKycRecord(centralTenantId, aadhaarHash, {
       legacyAadhaarHash: legacyHashAadhaar(clean),
