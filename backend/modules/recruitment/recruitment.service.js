@@ -413,16 +413,18 @@ const recruitmentService = {
   convertToEmployee: async (db, companyId, candidateId, data = {}) => {
     logger.info(`${THEME.ICONS.SUCCESS} Converting candidate ${candidateId} to employee status`);
 
-    // Candidate -> employee is one atomic, tenant-scoped operation. The previous
-    // implementation wrote a non-existent employees.candidate_id field and could
-    // leave a candidate joined without an employee (or increment a requisition twice).
-    return db.$transaction(async (tx) => {
+    // Candidate -> employee is one atomic, tenant-scoped operation. Retry only
+    // serializable/unique-code races; all other failures are returned immediately.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await db.$transaction(async (tx) => {
       const candidate = await tx.candidates.findFirst({
         where: { id: candidateId, company_id: companyId, deleted_at: null },
         include: { job: { include: { requisition: true } } },
       });
       if (!candidate) throw new Error('NOT_FOUND');
       if (candidate.stage === 'joined') throw new Error('ALREADY_CONVERTED');
+      if (data.joiningDate && Number.isNaN(new Date(data.joiningDate).getTime())) throw new Error('INVALID_JOINING_DATE');
       if (!candidate.job || candidate.job.company_id !== companyId) throw new Error('INVALID_CANDIDATE_JOB');
 
       const last = await tx.employees.findFirst({
@@ -476,7 +478,12 @@ const recruitmentService = {
       }
 
       return { employee, employeeCode };
-    }, { isolationLevel: 'Serializable' });
+        }, { isolationLevel: 'Serializable' });
+      } catch (error) {
+        if (!['P2002', 'P2034'].includes(error?.code) || attempt === 2) throw error;
+      }
+    }
+    throw new Error('EMPLOYEE_CODE_ALLOCATION_FAILED');
   },
 
   deleteCandidate: async (db, companyId, id) => {
