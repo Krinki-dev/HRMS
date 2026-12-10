@@ -686,7 +686,7 @@ const employeeService = {
           emergencyContactPhone:  row.emergencyContactPhone || null,
           emergencyContactRel:    row.emergencyContactRel   || null,
           aadhaarNumber:          row.aadhaarNumber         || null,
-          aadhaarVerificationRequested: row.aadhaarVerificationRequested === true,
+          aadhaarVerificationRequested: row.aadhaarVerificationRequested === true || ['true', '1', 'yes', 'y'].includes(String(row.aadhaarVerificationRequested || '').trim().toLowerCase()),
           panNumber:              row.panNumber             || null,
           uanNumber:              row.uanNumber             || null,
           esiIpNumber:            row.esiIpNumber           || null,
