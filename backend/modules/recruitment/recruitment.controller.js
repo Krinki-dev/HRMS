@@ -10,6 +10,9 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'CANNOT_EDIT')            return sendError(res, ERROR_CODES.VALIDATION, 'Cannot edit in current status.');
     if (e.message === 'INVALID_STAGE')          return sendError(res, ERROR_CODES.VALIDATION, 'Invalid pipeline stage.');
     if (e.message === 'REQUISITION_NOT_APPROVED') return sendError(res, ERROR_CODES.VALIDATION, 'Requisition must be approved before posting.');
+    if (e.message === 'ALREADY_CONVERTED') return sendError(res, ERROR_CODES.VALIDATION, 'This candidate has already been converted to an employee.', 409);
+    if (e.message === 'INVALID_CANDIDATE_JOB') return sendError(res, ERROR_CODES.VALIDATION, 'Candidate job does not belong to this tenant.', 400);
+    if (e.message === 'INVALID_JOINING_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Joining date is invalid.', 400);
     console.error('[Recruitment]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
