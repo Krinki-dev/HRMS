@@ -88,7 +88,7 @@ ALTER TABLE candidate_documents
   ADD COLUMN IF NOT EXISTS employee_id TEXT;
 CREATE INDEX IF NOT EXISTS candidate_documents_employee_idx
   ON candidate_documents(employee_id);
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -100,6 +100,6 @@ BEGIN
       FOREIGN KEY (company_id, employee_id) REFERENCES employees(company_id, id)
       ON DELETE RESTRICT ON UPDATE CASCADE;
   END IF;
-END $;
+END $$;
 
 COMMIT;
