@@ -181,7 +181,7 @@ const employeeExitService = {
           loan_recovery: money(settlementData.loanRecovery, 'loanRecovery'),
           total_payable: totalPayable,
           status: 'draft',
-          processed_by: actorId,
+          created_by: actorId,
         },
       });
       logger.info('[EmployeeExit] FnF draft created', { employeeId, companyId, exitId: exit.id, settlementId: settlement.id });
