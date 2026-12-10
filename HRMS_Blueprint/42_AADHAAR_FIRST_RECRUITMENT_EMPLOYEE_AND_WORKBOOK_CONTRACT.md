@@ -186,3 +186,17 @@ Official references reviewed:
 - https://uidai.gov.in/images/DosandDon_ts_for_Offline_Verification_Seeking_entities.pdf
 
 This is a release gate, not a claim that automated portal access has been approved by UIDAI.
+
+
+## Implementation checkpoint — 10 Dec 2026
+
+The development branch now contains these incremental implementation changes:
+- Candidate-to-employee conversion no longer writes a non-existent Employee `candidate_id` field. Employee creation, candidate stage transition, stage history and requisition fill-count update are grouped in a tenant-scoped Serializable transaction; already-joined candidates are rejected.
+- The UIDAI worker is fail-closed: portal automation requires an explicit environment gate, and data persistence requires a server-injected trusted XML signature verifier result. The queue currently does not inject that verifier, so the worker cannot complete Aadhaar acceptance in this state. This is intentional until a real UIDAI XMLDSig verifier/certificate trust chain is integrated; do not turn the environment flag on as a workaround.
+- The canonical automation router does not expose candidate ZIP upload or client-supplied parsed-data save endpoints. The legacy duplicate KYC router is not mounted.
+- The existing HMAC utility uses a versioned, tenant-scoped keyed HMAC and upgrades legacy plain-hash records only when the original Aadhaar is present in a tenant-scoped request. Production rollout still requires securely provisioning `AADHAAR_HMAC_KEY` and a reviewed migration/rotation procedure.
+- Relational XLSX template/parser/preview/export are present. The schema includes employee identity fields and an opaque KYC-reference worksheet; unknown columns are rejected; sample workbook round-trip and schema tests are added. No Aadhaar number, OTP, share phrase or raw XML is allowed in workbook fields.
+- XLSX import is not yet complete: there is no atomic confirm/commit operation that writes Employees plus child sheets, binds preview to a server-held token, enforces create/update/upsert semantics, or returns a downloadable error workbook.
+- Candidate self-service onboarding and complete HR UI integration remain open. Existing candidate conversion UI does not yet require the verified identity workflow.
+
+Do not mark the module complete, enable portal automation, or merge to `main` until the verifier, UIDAI-permission gate, atomic workbook import, candidate/employee UI flow, and acceptance tests are completed.
