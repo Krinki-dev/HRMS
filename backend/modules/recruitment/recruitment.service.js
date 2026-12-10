@@ -432,7 +432,7 @@ const recruitmentService = {
         orderBy: { employee_code: 'desc' },
         select: { employee_code: true },
       });
-      const match = last?.employee_code?.match(/(\\d+)$/);
+      const match = last?.employee_code?.match(/(\d+)$/);
       const nextNumber = match ? Number(match[1]) + 1 : 1;
       const employeeCode = `EMP${String(nextNumber).padStart(4, '0')}`;
 
