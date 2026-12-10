@@ -1,25 +1,9 @@
 ﻿/**
- * @file AddEmployeePage.jsx — Definitive Onboarding Wizard v10
- * @description 9-step employee onboarding. Merged best features from all archive variants.
- *
- * Improvements over previous version (v9 merge):
- *  - parseFullName() splits KYC full name into first/middle/last automatically
- *  - Pincode auto-lookup → fills state, district, city on blur
- *  - 5 Aadhaar states: ok / dup_draft / dup_emp / no_kyc / kyc_old — each with contextual action buttons
- *  - Employee DB record created at Step 3 (Employment) — not Step 1
- *  - Skippable steps (Education, Family, Experience, Bank, Documents)
- *  - skipLogin() — HR can add login credentials later
- *  - Emergency contact section
- *  - WhatsApp flag on mobile number
- *  - Bank verification status (pending / verified / manual)
- *  - Document expiry date + label
- *  - Statutory IDs (PAN, UAN, ESI) grouped in Bank step
- *  - validateAll() safety check at final submission
- *  - Live EPF nominee % counter
- *  - nomineeFor (all / epf / esi) per family member
- *  - Full address auto-fill from KYC (houseNo, street, district, pincode, state)
- *  - THEME.ICONS integrated throughout
- *  - sessionStorage guard prevents double-applying KYC on refresh
+ * @file AddEmployeePage.jsx — Employee Onboarding Wizard
+ * @description Nine-step employee onboarding. Aadhaar is not collected on the HR screen.
+ * - Manual personal, contact and address details with pincode lookup
+ * - Optional education, family, experience, bank and document steps
+ * - Draft saving is optional and must never block employee creation
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams }        from 'react-router-dom';
@@ -27,15 +11,10 @@ import { useQuery, useQueryClient }            from '@tanstack/react-query';
 import { toast }                               from 'react-hot-toast';
 import { employeeApi }                         from '../../services/employeeApi';
 import api                                     from '../../services/api';
-import { validators, formatAadhaar }           from '../../utils/validators';
+import { validators }                       from '../../utils/validators';
 import { THEME }                               from '../../utils/uiConstants';
 
 // ─── Utilities ──────────────────────────────────────────────────────────────
-
-async function computeSha256Hex(value) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
 
 function extractArray(data) {
   if (Array.isArray(data)) return data;
@@ -43,25 +22,10 @@ function extractArray(data) {
   return [];
 }
 
-/** Splits "Rajan Kumar Sharma" → { firstName, middleName, lastName } */
-function parseFullName(fullName = '') {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { firstName: '', middleName: '', lastName: '' };
-  if (parts.length === 1) return { firstName: '', middleName: '', lastName: parts[0] };
-  if (parts.length === 2) return { firstName: parts[0], middleName: '', lastName: parts[1] };
-  return { firstName: parts[0], middleName: parts.slice(1, -1).join(' '), lastName: parts[parts.length - 1] };
-}
-
-function isOlderThanOneYear(dateValue) {
-  if (!dateValue) return false;
-  const d = new Date(dateValue);
-  return !isNaN(d) && Date.now() - d.getTime() > 365 * 24 * 60 * 60 * 1000;
-}
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STEPS = [
-  { num: 1, label: 'Identity',    icon: '🪪',  color: 'indigo', desc: 'Aadhaar & Name'         },
+  { num: 1, label: 'Identity',    icon: '🪪',  color: 'indigo', desc: 'Personal Details'         },
   { num: 2, label: 'Address',     icon: '🏠',  color: 'green',  desc: 'Location & Contact'      },
   { num: 3, label: 'Employment',  icon: '💼',  color: 'amber',  desc: 'Role & Dates'            },
   { num: 4, label: 'Education',   icon: '🎓',  color: 'violet', desc: 'Qualifications'          },
@@ -99,7 +63,6 @@ const STATUS_OPTS   = [{ value:'active',label:'Active ✓' },{ value:'probation'
 const LANGUAGE_OPTS = ['Hindi','English','Bengali','Telugu','Marathi','Tamil','Gujarati','Kannada','Odia','Punjabi','Other'].map(v => ({ value:v.toLowerCase(),label:v }));
 const NAT_OPTS      = [{ value:'indian',label:'Indian 🇮🇳' },{ value:'nri',label:'NRI' },{ value:'other',label:'Other' }];
 const DOC_TYPE_OPTS = [
-  { value:'aadhaar',           label:'📛 Aadhaar Card'         },
   { value:'pan',               label:'🃏 PAN Card'             },
   { value:'passport',          label:'🛂 Passport'             },
   { value:'driving_license',   label:'🚗 Driving License'     },
@@ -206,29 +169,6 @@ function Section({ title, emoji, badge, children, action, compact = false }) {
   );
 }
 
-const KYC_BADGE_STYLES = {
-  ok:        'bg-green-50 border-green-200 text-green-800',
-  checking:  'bg-blue-50 border-blue-200 text-blue-800',
-  dup_emp:   'bg-amber-50 border-amber-200 text-amber-800',
-  dup_draft: 'bg-orange-50 border-orange-200 text-orange-800',
-  kyc_old:   'bg-yellow-50 border-yellow-200 text-yellow-800',
-  no_kyc:    'bg-purple-50 border-purple-200 text-purple-800',
-  error:     'bg-red-50 border-red-200 text-red-800',
-};
-
-function KycBadge({ state, msg }) {
-  if (!msg && state === 'idle') return null;
-  return (
-    <p className={`text-xs px-2.5 py-1.5 ${THEME.RADIUS.INPUT} border inline-flex items-center gap-1.5 mt-2
-      ${KYC_BADGE_STYLES[state] || 'bg-gray-50 border-gray-200 text-gray-700'}`}>
-      {state === 'checking' && (
-        <span className="animate-spin inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full" />
-      )}
-      {msg}
-    </p>
-  );
-}
-
 function StepRail({ step, completed }) {
   return (
     <div className="flex items-center border-b border-gray-100 bg-white px-2 overflow-x-auto flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
@@ -306,8 +246,6 @@ export default function AddEmployeePage() {
   const [sp]         = useSearchParams();
   const qc           = useQueryClient();
   const autoSaveRef  = useRef(null);
-  const kycLinkedRef = useRef(false);
-  const kycIdFromUrl = sp.get('kycId') || null;
 
   // ── Wizard state ────────────────────────────────────────────────
   const [step,      setStep]      = useState(1);
@@ -317,19 +255,6 @@ export default function AddEmployeePage() {
   const [saving,    setSaving]    = useState(false);
   const [errors,    setErrors]    = useState({});
   const [tempModal, setTempModal] = useState({ open: false, password: '', email: '' });
-
-  // ── Aadhaar / KYC state ─────────────────────────────────────────
-  const [aadhaar,            setAadhaar]            = useState('');
-  const [aadhaarState,       setAadhaarState]       = useState('idle');
-  const [aadhaarMsg,         setAadhaarMsg]         = useState('');
-  const [dupInfo,            setDupInfo]            = useState(null);
-  const [kycStaleInfo,       setKycStaleInfo]       = useState(null);
-  const [kycId,              setKycId]              = useState(kycIdFromUrl || null);
-  const [kycPhoto,           setKycPhoto]           = useState(null);
-  const [kycApplied,         setKycApplied]         = useState(() => {
-    try { return sessionStorage.getItem(`kycApplied_${kycIdFromUrl}`) === 'yes'; } catch { return false; }
-  });
-  const [kycPrefilledFields, setKycPrefilledFields] = useState({ personal: {}, address: {} });
 
   // ── Address pincode lookup ───────────────────────────────────────
   const [pincodeLookupStatus, setPincodeLookupStatus] = useState('idle');
@@ -374,14 +299,6 @@ export default function AddEmployeePage() {
   const bOpts  = extractArray(bRes).map(b  => ({ value: b.id,  label: b.name }));
   const mOpts  = extractArray(mRes).map(m  => ({ value: m.id,  label: `${m.firstName} ${m.lastName} (${m.employeeCode})` }));
 
-  // ── KYC from URL on mount ────────────────────────────────────────
-  useEffect(() => {
-    if (!kycIdFromUrl || kycApplied) return;
-    api.get(`/automation/kyc/${kycIdFromUrl}`)
-      .then(res => { const d = res.data?.data; if (d) applyKycRecord(kycIdFromUrl, d); })
-      .catch(() => {});
-  }, [kycIdFromUrl]); // eslint-disable-line
-
   // ── Draft resume on mount ────────────────────────────────────────
   useEffect(() => {
     const id = sp.get('draftId');
@@ -395,164 +312,14 @@ export default function AddEmployeePage() {
     return () => clearInterval(autoSaveRef.current);
   }, [draftId, step, p1, p1b, localAddr, permAddr, edu, family, prev, bank]); // eslint-disable-line
 
-  // ── Auto pre-fill doc slots from Aadhaar + PAN ──────────────────
+  // ── Auto pre-fill PAN document slot only; Aadhaar is never collected by HR here ──
   useEffect(() => {
-    if (!p1.panNumber && !aadhaar) return;
+    if (!p1.panNumber) return;
     setDocs(prevDocs => {
       if (prevDocs.some(d => d.documentType)) return prevDocs;
-      const pre = [];
-      if (aadhaar)      pre.push({ ...emptyDoc(), documentType: 'aadhaar', documentNumber: aadhaar.replace(/\s/g, '') });
-      if (p1.panNumber) pre.push({ ...emptyDoc(), documentType: 'pan',     documentNumber: p1.panNumber });
-      return pre.length ? [...pre, emptyDoc()] : prevDocs;
+      return [{ ...emptyDoc(), documentType: 'pan', documentNumber: p1.panNumber }, emptyDoc()];
     });
-  }, [p1.panNumber, aadhaar]); // eslint-disable-line
-
-  // ─── KYC Application ──────────────────────────────────────────────
-
-  async function applyKycRecord(resolvedKycId, record = null) {
-    try {
-      const d = record || (await api.get(`/automation/kyc/${resolvedKycId}`)).data?.data;
-      if (!d) throw new Error('KYC record unavailable');
-
-      const fullName               = d.fullName || d.name || '';
-      const { firstName, middleName, lastName } = parseFullName(fullName);
-
-      const prefilled = { personal: {}, address: {} };
-      if (firstName || fullName) prefilled.personal.firstName = true;
-      if (lastName  || fullName) prefilled.personal.lastName  = true;
-      if (middleName)            prefilled.personal.middleName = true;
-      if (d.dateOfBirth)         prefilled.personal.dateOfBirth = true;
-      if (d.gender)              prefilled.personal.gender = true;
-      if (d.panNumber || d.pan)  prefilled.personal.panNumber = true;
-
-      setP1(prev => ({
-        ...prev,
-        firstName:     firstName     || prev.firstName,
-        middleName:    middleName    || prev.middleName,
-        lastName:      lastName      || prev.lastName,
-        fatherName:    d.fatherName  || prev.fatherName,
-        motherName:    d.motherName  || prev.motherName,
-        spouseName:    d.spouseName  || prev.spouseName,
-        dateOfBirth:   d.dateOfBirth || prev.dateOfBirth,
-        gender:        d.gender      || prev.gender,
-        maritalStatus: d.maritalStatus || prev.maritalStatus,
-        phone:         d.mobile || d.phone || prev.phone,
-        personalEmail: d.personalEmail || d.email || prev.personalEmail,
-        workEmail:     d.workEmail || prev.workEmail,
-        panNumber:     d.panNumber || d.pan || prev.panNumber,
-      }));
-
-      const pincodeVal = d.pincode || d.pc || '';
-      const stateVal   = d.state   || '';
-      const distVal    = d.district || d.dist || '';
-      const cityVal    = d.villageCity || d.city || d.vtc || '';
-      const houseVal   = d.houseNo || d.house || d.addressLine1 || '';
-      const streetVal  = d.street  || d.loc   || '';
-
-      if (pincodeVal || stateVal || distVal || cityVal || houseVal || streetVal) {
-        if (pincodeVal) prefilled.address.pincode     = true;
-        if (stateVal)   prefilled.address.state       = true;
-        if (distVal)    prefilled.address.district    = true;
-        if (cityVal)    prefilled.address.villageCity = true;
-        if (houseVal)   prefilled.address.houseNo     = true;
-        if (streetVal)  prefilled.address.street      = true;
-        setLocalAddr(prev => ({
-          ...prev,
-          houseNo:     houseVal   || prev.houseNo,
-          street:      streetVal  || prev.street,
-          villageCity: cityVal    || prev.villageCity,
-          district:    distVal    || prev.district,
-          state:       stateVal   || prev.state,
-          country:     d.country  || prev.country,
-          pincode:     pincodeVal || prev.pincode,
-        }));
-      }
-
-      setKycPrefilledFields(prefilled);
-      setKycId(resolvedKycId);
-      setKycApplied(true);
-      setKycStaleInfo(null);
-      setAadhaarState('ok');
-      setAadhaarMsg('✓ Auto-filled from KYC — locked fields shown with 🔒');
-      if (d.photo) setKycPhoto(d.photo);
-      try { sessionStorage.setItem(`kycApplied_${resolvedKycId}`, 'yes'); } catch {}
-      if (!draftId) {
-        try {
-          const dr = await employeeApi.createDraft(aadhaar.replace(/\s/g, ''));
-          const id = dr?.data?.draftId || dr?.draftId;
-          if (id) setDraftId(id);
-        } catch {}
-      }
-      toast.success('Form pre-filled from KYC ✓');
-    } catch (e) {
-      console.warn('[KYC] apply failed', e);
-      toast.error('Could not load KYC data — please fill manually');
-    }
-  }
-
-  function handleUseExistingKyc() {
-    const id = kycStaleInfo?.kycId || kycStaleInfo?.id;
-    if (id) applyKycRecord(id);
-  }
-
-  function handleRedoKyc() {
-    const params = new URLSearchParams();
-    if (draftId) params.set('draftId', draftId);
-    if (kycId)   params.set('kycId', kycId);
-    navigate(`/automation?tab=ekyc&mode=referred&aadhaar=${encodeURIComponent(aadhaar.replace(/\s/g, ''))}&returnTo=${encodeURIComponent(`/employees/add?${params.toString()}`)}`);
-  }
-
-  // ─── Aadhaar Check ────────────────────────────────────────────────
-
-  async function checkAadhaar() {
-    const raw = aadhaar.replace(/\s/g, '');
-    if (raw.length !== 12 || !/^\d{12}$/.test(raw)) {
-      setErrors(e => ({ ...e, aadhaar: 'Enter a valid 12-digit Aadhaar number' }));
-      return;
-    }
-    setErrors(e => { const n = { ...e }; delete n.aadhaar; return n; });
-    setAadhaarState('checking');
-    setAadhaarMsg('Checking Aadhaar…');
-    try {
-      const hash = await computeSha256Hex(raw);
-      const res  = await api.post('/employees/check-aadhaar', { aadhaarHash: hash });
-      const d    = res.data;
-
-      if (d.status === 'exists') {
-        setAadhaarState('dup_emp');
-        setDupInfo(d);
-        setAadhaarMsg(`${THEME.ICONS.WARNING} Already registered — ${d.existing?.employeeCode || 'Employee exists'}`);
-        return;
-      }
-      if (d.status === 'draft') {
-        setAadhaarState('dup_draft');
-        setDupInfo(d);
-        setAadhaarMsg('Incomplete draft found — resume it?');
-        return;
-      }
-      if (d.status === 'kyc_available') {
-        if (isOlderThanOneYear(d.kycRecord?.createdAt)) {
-          setAadhaarState('kyc_old');
-          setKycStaleInfo(d.kycRecord);
-          setAadhaarMsg('KYC data is over a year old — use existing or run a fresh eKYC?');
-        } else {
-          await applyKycRecord(d.kycRecord.id, d.kycRecord);
-        }
-        return;
-      }
-      if (d.status === 'no_kyc') {
-        setAadhaarState('no_kyc');
-        setAadhaarMsg('No KYC record — start eKYC to auto-fill, or fill manually');
-        if (d.draftId) setDraftId(d.draftId);
-        return;
-      }
-      setAadhaarState('ok');
-      setAadhaarMsg(`${THEME.ICONS.SUCCESS} Aadhaar verified — no duplicates found`);
-    } catch (err) {
-      setAadhaarState('error');
-      setAadhaarMsg(err.response?.data?.message || 'Verification failed — check connection');
-    }
-  }
+  }, [p1.panNumber]); // eslint-disable-line
 
   // ─── Pincode Auto-Lookup ──────────────────────────────────────────
 
@@ -594,7 +361,6 @@ export default function AddEmployeePage() {
       setStep(d.currentStep || 1);
       setErrors({});
       if (d.step1) {
-        if (d.step1.aadhaarRaw) { setAadhaar(d.step1.aadhaarRaw); setAadhaarState('ok'); setAadhaarMsg('✓ Restored from draft'); }
         if (d.step1.personal) setP1(d.step1.personal);
       }
       const professional = d.step3?.professional || d.step1?.professional || {};
@@ -615,7 +381,7 @@ export default function AddEmployeePage() {
 
   function getStepPayload(s) {
     switch (s) {
-      case 1: return { aadhaarRaw: aadhaar, personal: p1 };
+      case 1: return { personal: p1 };
       case 2: return { local: localAddr, permanent: sameLocal ? localAddr : permAddr, sameLocal, personal: p1 };
       case 3: return { professional: p1b };
       case 4: return edu;
@@ -641,7 +407,6 @@ export default function AddEmployeePage() {
   function validate() {
     const e = {};
     if (step === 1) {
-      if (aadhaarState !== 'ok' && aadhaarState !== 'dup_draft') e.aadhaar = 'Verify Aadhaar before continuing';
       if (!p1.firstName.trim() && !p1.lastName.trim()) e.firstName = 'At least first or last name required';
     }
     if (step === 2) {
@@ -669,7 +434,6 @@ export default function AddEmployeePage() {
 
   function validateAll() {
     const e = {};
-    if (aadhaarState !== 'ok' && aadhaarState !== 'dup_draft') e.aadhaar = 'Verify Aadhaar';
     if (!p1.firstName.trim() && !p1.lastName.trim()) e.firstName = 'Name required';
     if (!p1.dateOfBirth)    e.dateOfBirth   = 'Date of birth required';
     if (!p1.gender)         e.gender        = 'Gender required';
@@ -690,17 +454,10 @@ export default function AddEmployeePage() {
       if (step === 3 && !empId) {
         const res = await employeeApi.create({
           ...p1, ...p1b,
-          aadhaarNumber: aadhaar.replace(/\s/g, ''),
-          kycId:    kycId    || undefined,
-          kycPhoto: kycPhoto || undefined,
         });
         id = res?.id;
         if (!id) throw new Error('Server did not return employee ID');
         setEmpId(id);
-        if (kycId && !kycLinkedRef.current) {
-          kycLinkedRef.current = true;
-          try { await api.post(`/automation/kyc/${kycId}/link`, { employeeId: id }); } catch {}
-        }
       }
 
       if (step === 2 && id) {
@@ -712,7 +469,15 @@ export default function AddEmployeePage() {
       if (step === 6 && id) await employeeApi.bulkPrevEmp(id, prev);
       if (step === 7 && id && bank.bankName) await employeeApi.addBankAccount(id, bank);
 
-      if (draftId) await employeeApi.saveDraftStep(draftId, step, getStepPayload(step), id);
+      let activeDraftId = draftId;
+      if (!activeDraftId) {
+        try {
+          const draft = await employeeApi.createDraft();
+          activeDraftId = draft?.data?.draftId || draft?.draftId || null;
+          if (activeDraftId) setDraftId(activeDraftId);
+        } catch { /* Draft saving is optional; employee creation must remain available. */ }
+      }
+      if (activeDraftId) await employeeApi.saveDraftStep(activeDraftId, step, getStepPayload(step), id).catch(() => {});
       setCompleted(c => c.includes(step) ? c : [...c, step].sort((a, b) => a - b));
       setStep(s => s + 1);
       setErrors({});
@@ -760,8 +525,8 @@ export default function AddEmployeePage() {
   // ─── Derived values ───────────────────────────────────────────────
   const nomineeTotal  = Math.round(family.filter(f => f.isNominee).reduce((s, f) => s + parseFloat(f.nomineePercentage || 0), 0) * 100) / 100;
   const currentStep   = STEPS[step - 1];
-  const kycLockPerson = kycPrefilledFields.personal || {};
-  const kycLockAddr   = kycPrefilledFields.address  || {};
+  const prefilledPersonFields = {};
+  const prefilledAddressFields = {};
 
   // ─── Render ───────────────────────────────────────────────────────
 
@@ -808,73 +573,23 @@ export default function AddEmployeePage() {
         {/* ── STEP 1: Identity ─────────────────────────────────── */}
         {step === 1 && (
           <div>
-            <StepHero icon="🪪" color="indigo" title="Aadhaar & Identity" subtitle="Verify Aadhaar — the form auto-fills from central KYC when available" />
-
-            <Section title="Aadhaar Verification" emoji={THEME.ICONS.SEARCH} badge="KYC Entry Point" compact>
-              <div className="flex flex-wrap items-end gap-2 mb-2">
-                <div className="flex-1 min-w-[180px] max-w-[260px]">
-                  <F label="Aadhaar Number" req error={errors.aadhaar}>
-                    <TI placeholder="XXXX XXXX XXXX" value={aadhaar}
-                      onChange={e => setAadhaar(formatAadhaar(e.target.value))} maxLength={14}
-                      disabled={aadhaarState === 'checking' || aadhaarState === 'ok'} />
-                  </F>
-                </div>
-                <button onClick={checkAadhaar} disabled={aadhaarState === 'checking' || aadhaarState === 'ok'}
-                  className={`bg-indigo-600 text-white px-3 py-1.5 ${THEME.RADIUS.INPUT} text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 h-[34px]`}>
-                  {aadhaarState === 'checking' ? 'Checking…' : aadhaarState === 'ok' ? `${THEME.ICONS.SUCCESS} Verified` : 'Verify Aadhaar'}
-                </button>
-                {aadhaarState === 'ok' && (
-                  <button onClick={() => { setAadhaarState('idle'); setAadhaarMsg(''); }}
-                    className={`text-xs border border-gray-200 px-2 py-1.5 ${THEME.RADIUS.INPUT} h-[34px]`}>
-                    Change
-                  </button>
-                )}
-                {aadhaarState === 'dup_draft' && dupInfo && (
-                  <button onClick={() => navigate(`/employees/add?draftId=${dupInfo.draftId}`)}
-                    className={`bg-orange-600 text-white px-3 py-1.5 ${THEME.RADIUS.INPUT} text-xs h-[34px]`}>
-                    📋 Resume Draft
-                  </button>
-                )}
-                {aadhaarState === 'dup_emp' && dupInfo && (
-                  <button onClick={() => navigate(`/employees/${dupInfo.existing?.id}`)}
-                    className={`bg-green-600 text-white px-3 py-1.5 ${THEME.RADIUS.INPUT} text-xs h-[34px]`}>
-                    👁 View Employee
-                  </button>
-                )}
-                {aadhaarState === 'no_kyc' && (
-                  <button onClick={handleRedoKyc}
-                    className={`bg-purple-600 text-white px-3 py-1.5 ${THEME.RADIUS.INPUT} text-xs h-[34px]`}>
-                    🔄 Start eKYC
-                  </button>
-                )}
-                {aadhaarState === 'kyc_old' && (
-                  <>
-                    <button onClick={handleUseExistingKyc}
-                      className={`bg-yellow-600 text-white px-3 py-1.5 ${THEME.RADIUS.INPUT} text-xs h-[34px]`}>
-                      Use Existing
-                    </button>
-                    <button onClick={handleRedoKyc}
-                      className={`bg-indigo-600 text-white px-3 py-1.5 ${THEME.RADIUS.INPUT} text-xs h-[34px]`}>
-                      Refresh KYC
-                    </button>
-                  </>
-                )}
-              </div>
-              <KycBadge state={aadhaarState} msg={aadhaarMsg} />
+            <StepHero icon="🪪" color="indigo" title="Identity & Personal Details" subtitle="Enter employee details. Aadhaar is optional and is not collected on this HR screen." />
+            <Section title="Identity verification" emoji={THEME.ICONS.INFO} compact>
+              <p className="text-sm text-gray-700">You can create this employee record without Aadhaar verification. Do not enter an Aadhaar number, OTP, CAPTCHA answer or share phrase here. Use the available alternative identity documents in the Documents step. Candidate/employee-led Aadhaar verification will be offered separately only after employer eligibility and secure verification release checks are complete.</p>
             </Section>
 
             <Section title="Full Legal Name" emoji="📝" compact>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <F label="First Name" error={errors.firstName} hint={kycLockPerson.firstName ? '🔒 From KYC' : ''}>
-                  <TI placeholder="First name" value={p1.firstName} onChange={e => setP1(p => ({ ...p, firstName: e.target.value }))} disabled={kycLockPerson.firstName} />
+                <F label="First Name" error={errors.firstName} hint={prefilledPersonFields.firstName ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="First name" value={p1.firstName} onChange={e => setP1(p => ({ ...p, firstName: e.target.value }))} disabled={prefilledPersonFields.firstName} />
                 </F>
-                <F label="Middle Name" hint={kycLockPerson.middleName ? '🔒 From KYC' : ''}>
-                  <TI placeholder="Middle name (optional)" value={p1.middleName} onChange={e => setP1(p => ({ ...p, middleName: e.target.value }))} disabled={kycLockPerson.middleName} />
+                <F label="Middle Name" hint={prefilledPersonFields.middleName ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="Middle name (optional)" value={p1.middleName} onChange={e => setP1(p => ({ ...p, middleName: e.target.value }))} disabled={prefilledPersonFields.middleName} />
                 </F>
-                <F label="Last Name" hint={kycLockPerson.lastName ? '🔒 From KYC' : ''}>
-                  <TI placeholder="Last name" value={p1.lastName} onChange={e => setP1(p => ({ ...p, lastName: e.target.value }))} disabled={kycLockPerson.lastName} />
+                <F label="Last Name" hint={prefilledPersonFields.lastName ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="Last name" value={p1.lastName} onChange={e => setP1(p => ({ ...p, lastName: e.target.value }))} disabled={prefilledPersonFields.lastName} />
                 </F>
-                <F label="Father's Name" hint="Editable even if from KYC">
+                <F label="Father's Name" hint="Optional">
                   <TI placeholder="Father's full name" value={p1.fatherName} onChange={e => setP1(p => ({ ...p, fatherName: e.target.value }))} />
                 </F>
                 <F label="Mother's Name">
@@ -889,39 +604,32 @@ export default function AddEmployeePage() {
                   </F>
                 )}
               </div>
-            </Section>
-
-            {aadhaarState === 'no_kyc' && (
-              <div className={`p-3 bg-purple-50 border border-purple-200 ${THEME.RADIUS.CARD} text-xs text-purple-800`}>
-                {THEME.ICONS.INFO} <strong>No KYC found</strong> — You can start eKYC to auto-fill, or continue filling manually. All fields remain editable.
-              </div>
-            )}
-          </div>
+            </Section></div>
         )}
 
         {/* ── STEP 2: Address & Contact ────────────────────────── */}
         {step === 2 && (
           <div>
-            <StepHero icon="🏠" color="green" title="Address & Contact" subtitle="Addresses auto-filled from KYC — pincode lookup fills state and district" />
+            <StepHero icon="🏠" color="green" title="Address & Contact" subtitle="Enter the address manually; pincode lookup can fill state and district." />
 
             <Section title="Local / Current Address" emoji="📍" compact>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                 {[
-                  ['House / Flat No', 'houseNo',     kycLockAddr.houseNo,     'Flat / House no.'],
-                  ['Street / Area',   'street',      kycLockAddr.street,      'Street / area'],
-                  ['Village / City',  'villageCity', kycLockAddr.villageCity, 'City / village'],
-                  ['District',        'district',    kycLockAddr.district,    'District'],
-                  ['State',           'state',       kycLockAddr.state,       'State'],
+                  ['House / Flat No', 'houseNo',     prefilledAddressFields.houseNo,     'Flat / House no.'],
+                  ['Street / Area',   'street',      prefilledAddressFields.street,      'Street / area'],
+                  ['Village / City',  'villageCity', prefilledAddressFields.villageCity, 'City / village'],
+                  ['District',        'district',    prefilledAddressFields.district,    'District'],
+                  ['State',           'state',       prefilledAddressFields.state,       'State'],
                   ['Country',         'country',     false,                   'Country'],
                 ].map(([lbl, key, locked, ph]) => (
-                  <F key={key} label={lbl} hint={locked ? '🔒 From KYC' : ''}>
+                  <F key={key} label={lbl} hint={locked ? '🔒 Prefilled' : ''}>
                     <TI placeholder={ph} value={localAddr[key]} disabled={locked}
                       onChange={e => setLocalAddr(p => ({ ...p, [key]: e.target.value }))} />
                   </F>
                 ))}
-                <F label="Pincode" error={errors.localPincode} hint={kycLockAddr.pincode ? '🔒 From KYC' : ''}>
+                <F label="Pincode" error={errors.localPincode} hint={prefilledAddressFields.pincode ? '🔒 Prefilled' : ''}>
                   <TI placeholder="6-digit pincode" value={localAddr.pincode} maxLength={6}
-                    disabled={kycLockAddr.pincode}
+                    disabled={prefilledAddressFields.pincode}
                     onChange={e => setLocalAddr(p => ({ ...p, pincode: e.target.value }))}
                     onBlur={handleLocalPincodeBlur} />
                   {pincodeLookupStatus === 'loading' && <p className="text-xs text-blue-600 mt-0.5">{THEME.ICONS.SEARCH} Looking up…</p>}
@@ -975,11 +683,11 @@ export default function AddEmployeePage() {
                 <F label="Work Email" req={!p1.personalEmail} error={errors.workEmail}>
                   <TI type="email" placeholder="name@company.com" value={p1.workEmail} onChange={e => setP1(p => ({ ...p, workEmail: e.target.value }))} />
                 </F>
-                <F label="Date of Birth" req error={errors.dateOfBirth} hint={kycLockPerson.dateOfBirth ? '🔒 From KYC' : ''}>
-                  <TI type="date" value={p1.dateOfBirth} disabled={kycLockPerson.dateOfBirth} onChange={e => setP1(p => ({ ...p, dateOfBirth: e.target.value }))} />
+                <F label="Date of Birth" req error={errors.dateOfBirth} hint={prefilledPersonFields.dateOfBirth ? '🔒 Prefilled' : ''}>
+                  <TI type="date" value={p1.dateOfBirth} disabled={prefilledPersonFields.dateOfBirth} onChange={e => setP1(p => ({ ...p, dateOfBirth: e.target.value }))} />
                 </F>
-                <F label="Gender" req error={errors.gender} hint={kycLockPerson.gender ? '🔒 From KYC' : ''}>
-                  <SI value={p1.gender} onChange={e => setP1(p => ({ ...p, gender: e.target.value }))} options={GENDER_OPTS} placeholder="Select gender" disabled={kycLockPerson.gender} />
+                <F label="Gender" req error={errors.gender} hint={prefilledPersonFields.gender ? '🔒 Prefilled' : ''}>
+                  <SI value={p1.gender} onChange={e => setP1(p => ({ ...p, gender: e.target.value }))} options={GENDER_OPTS} placeholder="Select gender" disabled={prefilledPersonFields.gender} />
                 </F>
                 <F label="Blood Group"><SI value={p1.bloodGroup} onChange={e => setP1(p => ({ ...p, bloodGroup: e.target.value }))} options={BLOOD_OPTS} placeholder="Select" /></F>
                 <F label="Nationality"><SI value={p1.nationality} onChange={e => setP1(p => ({ ...p, nationality: e.target.value }))} options={NAT_OPTS} /></F>
@@ -1176,8 +884,8 @@ export default function AddEmployeePage() {
             </Section>
             <Section title="Statutory IDs" emoji="🪪" compact>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <F label="PAN Number" hint={kycLockPerson.panNumber ? '🔒 From KYC' : ''}>
-                  <TI placeholder="ABCDE1234F" value={p1.panNumber} maxLength={10} disabled={kycLockPerson.panNumber}
+                <F label="PAN Number" hint={prefilledPersonFields.panNumber ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="ABCDE1234F" value={p1.panNumber} maxLength={10} disabled={prefilledPersonFields.panNumber}
                     onChange={e => setP1(p => ({ ...p, panNumber: e.target.value.toUpperCase() }))} />
                 </F>
                 <F label="UAN Number"><TI placeholder="12-digit UAN" value={p1.uanNumber} onChange={e => setP1(p => ({ ...p, uanNumber: e.target.value }))} /></F>
@@ -1190,7 +898,7 @@ export default function AddEmployeePage() {
         {/* ── STEP 8: Documents ─────────────────────────────────── */}
         {step === 8 && (
           <div>
-            <StepHero icon="📄" color="slate" title="Documents" subtitle="Identity proofs, certificates, compliance docs — Aadhaar & PAN pre-filled if verified" />
+            <StepHero icon="📄" color="slate" title="Documents" subtitle="Alternative identity proofs, certificates and employment documents. Do not upload Aadhaar scans here." />
             <div className="flex justify-between items-center mb-3">
               <p className="text-xs text-gray-500">All uploads are optional at this stage</p>
               <button onClick={() => setDocs(p => [...p, emptyDoc()])}

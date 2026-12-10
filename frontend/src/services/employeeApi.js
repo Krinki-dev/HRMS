@@ -5,6 +5,8 @@ export const employeeApi = {
   getEmployees: (params) => api.get('/employees', { params }).then(r => r.data),
   listDeleted: (params) => api.get('/employees/deleted', { params }).then(r => r.data),
   getOne: (id) => api.get(`/employees/${id}`).then(r => r.data),
+  createVerificationLink: (id) => api.post(`/employees/${id}/verification-link`).then(r => r.data),
+  revokeVerificationLink: (id) => api.post(`/employees/${id}/verification-link/revoke`).then(r => r.data),
   create: (data) => api.post('/employees', data).then(r => r.data),
   update: (id, data) => api.put(`/employees/${id}`, data).then(r => r.data),
   updateEmployee: (id, data) => api.put(`/employees/${id}`, data).then(r => r.data),
@@ -31,8 +33,7 @@ export const employeeApi = {
 
   getPincode: (pincode) => api.get(`/platform/pincode/${pincode}`).then(r => r.data),
 
-  createDraft: (aadhaarNumber) => api.post('/employees/drafts', { aadhaarNumber }).then(r => r.data),
-  checkDuplicate: (aadhaarNumber) => api.post('/employees/drafts/check-duplicate', { aadhaarNumber }).then(r => r.data),
+  createDraft: () => api.post('/employees/drafts', {}).then(r => r.data),
   getDraft: (draftId) => api.get(`/employees/drafts/${draftId}`).then(r => r.data),
   saveDraftStep: (draftId, step, data, employeeId = null) => api.put(`/employees/drafts/${draftId}/step/${step}`, { data, employeeId }).then(r => r.data),
   completeDraft: (draftId) => api.post(`/employees/drafts/${draftId}/complete`).then(r => r.data),

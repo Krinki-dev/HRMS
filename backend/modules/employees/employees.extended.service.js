@@ -1,6 +1,4 @@
-﻿const crypto = require('crypto');
-const { encrypt, decrypt } = require('../../shared/utils/encryption');
-const { findKycByHash, hashAadhaar } = require('../../shared/utils/centralDb');
+﻿const { encrypt, decrypt } = require('../../shared/utils/encryption');
 
 function safeJson(str, fallback = null) {
   try { return str ? JSON.parse(str) : fallback; } catch { return fallback; }
@@ -8,64 +6,19 @@ function safeJson(str, fallback = null) {
 
 const draftService = {
 
-  async checkDuplicate(db, companyId, aadhaarRaw) {
-    const clean = (aadhaarRaw || '').replace(/\s/g, '');
-    const hash = hashAadhaar(clean);
-
-    const encAadhaar = encrypt(clean);
-    const emp = await db.employees.findFirst({
-      where: { company_id: companyId, aadhaar_number: encAadhaar, deleted_at: null },
-      select: { id: true, first_name: true, last_name: true, employee_code: true, status: true },
-    });
-    if (emp) {
-      return {
-        isDuplicate: true,
-        source: 'employee',
-        existing: {
-          id: emp.id,
-          name: `${emp.first_name} ${emp.last_name}`.trim(),
-          code: emp.employee_code,
-          status: emp.status,
-        },
-      };
-    }
-
-    const draft = await db.employee_onboarding_draft.findFirst({
-      where: {
-        company_id: companyId,
-        aadhaar_hash: hash,
-        is_complete: false,
-        expires_at: { gt: new Date() },
-      },
-      select: { id: true, employee_id: true, current_step: true },
-    });
-
-    if (draft) {
-      if (draft.current_step > 1) {
-        return {
-          isDuplicate: true,
-          source: 'draft',
-          draftId: draft.id,
-          currentStep: draft.current_step,
-        };
-      }
-      return { isDuplicate: false, existingDraftId: draft.id };
-    }
-
-    return { isDuplicate: false };
-  },
-
   async getDraft(db, companyId, draftId) {
     const d = await db.employee_onboarding_draft.findFirst({
       where: { id: draftId, company_id: companyId, is_complete: false },
     });
     if (!d) return null;
+    const step1 = safeJson(d.step1_data);
+    if (step1 && typeof step1 === 'object') delete step1.aadhaarRaw;
     return {
       id: d.id,
       employeeId: d.employee_id,
       currentStep: d.current_step,
       completedSteps: safeJson(d.completed_steps, []),
-      step1: safeJson(d.step1_data),
+      step1,
       step2: safeJson(d.step2_data),
       step3: safeJson(d.step3_data, []),
       step4: safeJson(d.step4_data, []),
@@ -77,36 +30,14 @@ const draftService = {
     };
   },
 
-  async createDraft(db, companyId, createdBy, aadhaarRaw) {
-    const clean = (aadhaarRaw || '').replace(/\s/g, '');
-    const hash = hashAadhaar(clean);
+  async createDraft(db, companyId, createdBy) {
     const expires = new Date();
     expires.setDate(expires.getDate() + 30);
-
-    const existing = await db.employee_onboarding_draft.findFirst({
-      where: {
-        company_id: companyId,
-        aadhaar_hash: hash,
-        is_complete: false,
-        current_step: 1,
-        expires_at: { gt: new Date() },
-      },
-      select: { id: true },
-    });
-
-    if (existing) {
-      await db.employee_onboarding_draft.update({
-        where: { id: existing.id },
-        data: { expires_at: expires, last_saved_at: new Date() },
-      });
-      return { draftId: existing.id };
-    }
-
     const draft = await db.employee_onboarding_draft.create({
       data: {
         company_id: companyId,
         created_by: createdBy,
-        aadhaar_hash: hash,
+        aadhaar_hash: null,
         completed_steps: '[]',
         expires_at: expires,
       },
@@ -115,6 +46,10 @@ const draftService = {
   },
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
+    if (stepNumber === 1 && data && typeof data === 'object' && !Array.isArray(data)) {
+      const { aadhaarRaw, ...safeStepData } = data;
+      data = safeStepData;
+    }
     const existing = await db.employee_onboarding_draft.findFirst({
       where: { id: draftId, company_id: companyId },
       select: { completed_steps: true },
@@ -542,100 +477,11 @@ const prevEmploymentService = {
   },
 };
 
-async function checkAadhaar(db, companyId, userId, centralTenantId, { aadhaarNumber, aadhaarHash }) {
-  
-  let hash = aadhaarHash;
-  if (!hash && aadhaarNumber) {
-    hash = hashAadhaar(aadhaarNumber);
-  }
-  if (!hash) {
-    throw new Error('Unable to compute Aadhaar hash');
-  }
-
-  const encAadhaar = aadhaarNumber ? encrypt(aadhaarNumber.replace(/\s/g, '')) : null;
-  let existingEmployee = null;
-  if (encAadhaar) {
-    existingEmployee = await db.employees.findFirst({
-      where: {
-        company_id: companyId,
-        aadhaar_number: encAadhaar,
-        deleted_at: null,
-      },
-      select: {
-        id: true,
-        employee_code: true,
-        first_name: true,
-        last_name: true,
-      },
-    });
-  }
-
-  if (existingEmployee) {
-    return {
-      status: 'exists',
-      existing: {
-        id: existingEmployee.id,
-        employeeCode: existingEmployee.employee_code,
-        name: `${existingEmployee.first_name} ${existingEmployee.last_name}`.trim(),
-      },
-    };
-  }
-
-  const draft = await db.employee_onboarding_draft.findFirst({
-    where: {
-      company_id: companyId,
-      aadhaar_hash: hash,
-      is_complete: false,
-      expires_at: { gt: new Date() },
-    },
-    select: {
-      id: true,
-      current_step: true,
-      employee_id: true,
-    },
-  });
-
-  if (draft) {
-    return {
-      status: 'draft',
-      draftId: draft.id,
-      currentStep: draft.current_step,
-      employeeId: draft.employee_id,
-    };
-  }
-
-  const centralKyc = await findKycByHash(centralTenantId, hash);
-  if (centralKyc) {
-    return {
-      status: 'kyc_available',
-      kycRecord: {
-        id: centralKyc.id,
-        createdAt: centralKyc.created_at,
-        method: centralKyc.method,
-        hasEmployee: !!centralKyc.employee_id,
-      },
-    };
-  }
-
-  let newDraftId = null;
-  if (aadhaarNumber) {
-    
-    const draftResult = await draftService.createDraft(db, companyId, userId, aadhaarNumber);
-    newDraftId = draftResult.draftId;
-  }
-
-  return {
-    status: 'no_kyc',
-    draftId: newDraftId,
-  };
-}
-
 module.exports = {
   draftService,
   addressService,
   educationService,
   familyService,
   prevEmploymentService,
-  checkAadhaar,   
 };
 

@@ -75,6 +75,7 @@ import RecruitmentDashboard     from './pages/recruitment/RecruitmentDashboard';
 import RequisitionsPage         from './pages/recruitment/RequisitionsPage';
 import CandidatePipelinePage    from './pages/recruitment/CandidatePipelinePage';
 import CandidateDetailPage      from './pages/recruitment/CandidateDetailPage';
+import CandidateVerificationPage from './pages/recruitment/CandidateVerificationPage';
 import { JobOpeningsPage, InterviewsPage } from './pages/recruitment/JobsInterviewsPages';
 import PerformancePage          from './pages/performance/PerformancePage';
 import TrainingPage             from './pages/training/TrainingPage';
@@ -224,6 +225,7 @@ export default function App() {
 
         {}
         <Route path="/gst"          element={<GstPublicPage />} />
+        <Route path="/candidate-verification" element={<CandidateVerificationPage />} />
         <Route path="/login"           element={<SmartLoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password"  element={<ResetPasswordPage />} />
@@ -260,6 +262,7 @@ export default function App() {
               <Route path="/compliance/calendar"    element={<ComplianceCalendarPage />} />
               <Route path="/recruitment"            element={<RecruitmentDashboard />} />
               <Route path="/recruitment/pipeline"   element={<CandidatePipelinePage />} />
+              <Route path="/recruitment/candidates/:id" element={<CandidateDetailPage />} />
               <Route path="/performance"            element={<PerformancePage />} />
               <Route path="/automation"             element={<AutomationPage />} />
               <Route path="/settings/roles"         element={<RolesPage />} />

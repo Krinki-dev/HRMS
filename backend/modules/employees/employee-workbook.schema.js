@@ -4,7 +4,7 @@
 // independent of the XLSX library so every module can reuse the import engine.
 const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
   module: 'employees',
-  version: 1,
+  version: 2,
   filename: 'employees_import_template.xlsx',
   sheets: Object.freeze([
     {
@@ -17,9 +17,14 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
         firstName: { type: 'string', required: true, maxLength: 100 },
         lastName: { type: 'string', required: true, maxLength: 100 },
         middleName: { type: 'string', maxLength: 100 },
+        fatherName: { type: 'string', maxLength: 150 },
+        motherName: { type: 'string', maxLength: 150 },
+        spouseName: { type: 'string', maxLength: 150 },
         dateOfBirth: { type: 'date' },
         dateOfJoining: { type: 'date' },
         dateOfLeaving: { type: 'date' },
+        probationEndDate: { type: 'date' },
+        confirmationDate: { type: 'date' },
         gender: { type: 'string', enum: ['male', 'female', 'other'] },
         maritalStatus: { type: 'string', enum: ['single', 'married', 'divorced', 'widowed'] },
         bloodGroup: { type: 'string', enum: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] },
@@ -29,6 +34,20 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
         designationName: { type: 'string', maxLength: 120 },
         branchName: { type: 'string', maxLength: 120 },
         managerEmployeeCode: { type: 'string', maxLength: 50, reference: 'Employees.employeeCode' },
+      },
+    },
+    {
+      name: 'IdentityVerification',
+      entity: 'employeeIdentityVerification',
+      key: 'employeeCode',
+      parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
+      fields: {
+        employeeCode: { type: 'string', required: true, maxLength: 50, reference: 'Employees.employeeCode' },
+        // Opaque server-issued KYC reference only. Never import Aadhaar number,
+        // OTP, share phrase, raw XML, UID hash or a client-declared verified flag.
+        kycReferenceId: { type: 'uuid', required: false },
+        // This is a request flag, not a verified-status assertion.
+        aadhaarVerificationRequested: { type: 'boolean', required: false, default: false },
       },
     },
     {
@@ -106,6 +125,65 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
         grade: { type: 'string', maxLength: 30 },
         rollNumber: { type: 'string', maxLength: 80 },
         isCurrent: { type: 'boolean' },
+      },
+    },
+    {
+      name: 'EmploymentLifecycle',
+      entity: 'employeeLifecycle',
+      key: 'recordId',
+      parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
+      fields: {
+        recordId: { type: 'uuid', optional: true },
+        employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode' },
+        eventType: { type: 'string', required: true, enum: ['transfer', 'exit', 'rehire'] },
+        effectiveDate: { type: 'date', required: true },
+        fromDepartmentName: { type: 'string', maxLength: 120 },
+        toDepartmentName: { type: 'string', maxLength: 120 },
+        fromDesignationName: { type: 'string', maxLength: 120 },
+        toDesignationName: { type: 'string', maxLength: 120 },
+        reason: { type: 'string', maxLength: 1000 },
+      },
+    },
+    {
+      name: 'DocumentsIndex',
+      entity: 'employeeDocumentIndex',
+      key: 'recordId',
+      parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
+      fields: {
+        recordId: { type: 'uuid', optional: true, readOnly: true },
+        employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode', readOnly: true },
+        documentType: { type: 'string', readOnly: true },
+        documentName: { type: 'string', readOnly: true },
+        expiryDate: { type: 'date', readOnly: true },
+        isVerified: { type: 'boolean', readOnly: true },
+        fileName: { type: 'string', readOnly: true },
+      },
+    },
+    {
+      name: 'BankDetails',
+      entity: 'employeeBankDetails',
+      key: 'recordId',
+      parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
+      fields: {
+        recordId: { type: 'uuid', optional: true },
+        employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode' },
+        bankName: { type: 'string', maxLength: 150 },
+        accountHolder: { type: 'string', maxLength: 150 },
+        accountNumber: { type: 'string', maxLength: 40 },
+        ifscCode: { type: 'string', maxLength: 20 },
+        accountType: { type: 'string', maxLength: 50 },
+        branchName: { type: 'string', maxLength: 150 },
+        isPrimary: { type: 'boolean' },
+      },
+    },
+    {
+      name: 'ReferenceData',
+      entity: 'referenceData',
+      key: 'listName',
+      fields: {
+        listName: { type: 'string', readOnly: true },
+        value: { type: 'string', readOnly: true },
+        description: { type: 'string', readOnly: true },
       },
     },
     {

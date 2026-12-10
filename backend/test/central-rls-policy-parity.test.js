@@ -30,11 +30,13 @@ const centralTables = [
   'company_documents',
   'company_document_reviews',
   'tenant_migration_jobs',
+  'candidate_verification_sessions',
+  'candidate_verification_consent_events',
 ];
 
-test('Central Prisma models include the 17-table RLS inventory plus the platform audit log', () => {
+test('Central Prisma models include the 19-table RLS inventory plus the platform audit log', () => {
   const models = [...centralPrisma.matchAll(/model\s+(\w+)\s*\{/g)].map((match) => match[1]);
-  assert.equal(models.length, 18);
+  assert.equal(models.length, 20);
   for (const table of centralTables) assert.ok(models.includes(table), `missing Prisma model ${table}`);
   assert.ok(models.includes('platform_admin_audit_logs'), 'missing Prisma model platform_admin_audit_logs');
 });

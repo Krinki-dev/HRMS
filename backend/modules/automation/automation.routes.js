@@ -1,19 +1,12 @@
 ﻿const express  = require('express');
-const multer   = require('multer');
-const path     = require('path');
-const fs       = require('fs');
 const router   = express.Router();
 
-const { enqueue }        = require('./automation.queue');
-const { encrypt }        = require('../../shared/utils/encryption');
+const { enqueue, submitUserInput } = require('./automation.queue');
+const { decrypt } = require('../../shared/utils/encryption');
 const {
-  findKycByHash,
+  findKycByAadhaar,
   findKycById,
-  createKycRecord,
-  upsertKycRecord,
   linkKycToEmployee,
-  verifyHash,
-  hashAadhaar,
 } = require('../../shared/utils/centralDb');
 
 const auth    = require('../../shared/middleware/auth');
@@ -24,39 +17,22 @@ router.use(auth);
 
 const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
 
-const uploadDir = path.join(__dirname, '../../../uploads/kyc_temp');
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-
-const multerStore = multer.diskStorage({
-  destination: (_q, _f, cb) => cb(null, uploadDir),
-  filename:    (_q,  f, cb) => {
-    const ext  = path.extname(f.originalname).toLowerCase();
-    const name = Date.now() + '_' + require('crypto').randomBytes(6).toString('hex') + ext;
-    cb(null, name);
-  },
-});
-const upload = multer({
-  storage:    multerStore,
-  limits:     { fileSize: 20 * 1024 * 1024 },
-  fileFilter: (_q, f, cb) => {
-    const ok = ['.zip','.xml','.jpg','.jpeg','.png'].includes(
-      path.extname(f.originalname).toLowerCase()
-    );
-    cb(null, ok);
-  },
-});
+// Release safety gate: the current worker is HR-operated, not a candidate-controlled
+// browser session. Keep portal automation unavailable until a compliant candidate
+// session, written UIDAI clarification and reviewed release approval exist.
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
 
 function fmtTask(t, full = false) {
   return {
     id:           t.id,
     taskType:     t.task_type,
     status:       t.status,
-    reviewData:   t.status === 'review_required' && t.result_data ? safeJson(t.result_data) : undefined,
+    reviewData:   t.status === 'review_required' && t.result_data ? taskResult(t.result_data) : undefined,
     startedAt:    t.started_at,
     completedAt:  t.completed_at,
     errorMessage: t.error_message,
     captchaImage: full ? (t.captcha_image || null) : undefined,
-    resultData:   t.result_data ? safeJson(t.result_data) : null,
+    resultData:   t.result_data ? taskResult(t.result_data) : null,
     retryCount:   t.retry_count,
     logs: (t.logs || []).map(l => ({
       step: l.step_number, description: l.step_description,
@@ -65,12 +41,7 @@ function fmtTask(t, full = false) {
   };
 }
 const safeJson = s => { try { return JSON.parse(s); } catch { return s; } };
-
-function encodePhoto(base64Data) {
-  if (!base64Data) return null;
-  if (String(base64Data).startsWith('data:')) return base64Data;
-  return `data:image/jpeg;base64,${base64Data}`;
-}
+const taskResult = (stored) => safeJson(decrypt(stored) || stored);
 
 async function audit(db, companyId, userId, action, meta, ip) {
   try {
@@ -100,7 +71,7 @@ router.post('/kyc/check-duplicate', async (req, res) => {
     if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
-    const existing = await findKycByHash(resolveCentralTenantId(req), hashAadhaar(clean));
+    const existing = await findKycByAadhaar(resolveCentralTenantId(req), clean);
     if (existing) {
       return sendSuccess(res, {
         isDuplicate:  true,
@@ -130,14 +101,19 @@ router.get('/kyc/:kycId', async (req, res) => {
     const street  = d(rec.street);
     const loc     = d(rec.loc);
     const vtc     = d(rec.vtc);
-    const address = [house, street, loc, vtc].filter(Boolean).join(', ') || null;
+    const po      = d(rec.po);
+    const subdist = d(rec.subdist);
+    const dist    = d(rec.dist);
+    const state   = d(rec.state);
+    const pc      = d(rec.pc);
+    const address = [house, street, loc, vtc, po, subdist, dist, state, pc, rec.country || 'India'].filter(Boolean).join(', ') || null;
 
     const safe = {
       id:           rec.id,
       method:       rec.method,
       createdAt:    rec.created_at,
       kycTimestamp: rec.kyc_timestamp,
-      photo:        rec.pht,
+      photo:        d(rec.pht),
       name:     d(rec.name),
       dob:      d(rec.dob),
       gender:   d(rec.gender),
@@ -145,12 +121,9 @@ router.get('/kyc/:kycId', async (req, res) => {
       mobile:   d(rec.mobile_encrypted),
       email:    d(rec.email_encrypted),
       address, house, street, loc, vtc,
-      po:       d(rec.po),
-      subdist:  d(rec.subdist),
-      dist:     d(rec.dist),
-      state:    d(rec.state),
+      po, subdist, dist, state,
       country:  rec.country || 'India',
-      pc:       d(rec.pc),
+      pc,
       fullName:    d(rec.name),
       dateOfBirth: (() => {
         const raw = d(rec.dob);
@@ -158,12 +131,7 @@ router.get('/kyc/:kycId', async (req, res) => {
         const p = raw.split('-');
         return p.length === 3 ? p[2]+'-'+p[1]+'-'+p[0] : raw;
       })(),
-      fatherName:  (() => {
-        const co = d(rec.careof);
-        if (!co) return null;
-        const m = co.match(/(?:S\/O|D\/O|C\/O|W\/O)[:\s]+(.+)/i);
-        return m ? m[1].trim() : null;
-      })(),
+      fatherName: null,
       phone:       d(rec.mobile_encrypted),
       personalEmail: d(rec.email_encrypted),
       city:    d(rec.vtc),
@@ -175,23 +143,6 @@ router.get('/kyc/:kycId', async (req, res) => {
       { kycId: rec.id, method: rec.method }, req.ip);
 
     return sendSuccess(res, safe);
-  } catch (e) {
-    return sendError(res, ERROR_CODES.SERVER, e.message, 500);
-  }
-});
-
-router.post('/kyc/:kycId/verify-contact', async (req, res) => {
-  try {
-    const { mobile, email } = req.body;
-    const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
-    if (!rec) return sendError(res, ERROR_CODES.NOT_FOUND, 'KYC not found', 404);
-    const mobileVerified = mobile ? verifyHash(mobile, rec.m) : null;
-    const emailVerified  = email  ? verifyHash(email,  rec.e) : null;
-    return sendSuccess(res, {
-      mobileVerified, emailVerified,
-      hasMobileHash: !!rec.mobile_hash,
-      hasEmailHash:  !!rec.email_hash,
-    });
   } catch (e) {
     return sendError(res, ERROR_CODES.SERVER, e.message, 500);
   }
@@ -219,10 +170,14 @@ router.post('/kyc/start-otp', async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    const { aadhaarNumber, mode = 'direct' } = req.body;
+    const { aadhaarNumber, mode = 'direct', consentAccepted, consentVersion } = req.body;
     const clean = (aadhaarNumber || '').replace(/\s/g, '');
     if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
+    if (consentAccepted !== true || consentVersion !== 'aadhaar-offline-ekyc-v1')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar holder consent is required before verification.', 400);
+    if (!UIDAI_PORTAL_AUTOMATION_RELEASED)
+      return sendError(res, ERROR_CODES.SERVER, 'Aadhaar portal automation is not released. Use the approved candidate-led alternative verification process until UIDAI permission and candidate-controlled session requirements are confirmed.', 503);
 
     const companyId = req.user.companyId;
 
@@ -243,7 +198,7 @@ router.post('/kyc/start-otp', async (req, res) => {
         task_type:    'aadhaar_kyc',
         status:       'running',
         triggered_by: req.user.id,
-        input_data:   JSON.stringify({ mode }),
+        input_data:   JSON.stringify({ mode, consentVersion, consentAccepted: true }),
       },
     });
 
@@ -258,8 +213,10 @@ router.post('/kyc/start-otp', async (req, res) => {
       dbUrl, 
     });
 
+    await audit(req.db, companyId, req.user.id, 'kyc_consent_recorded',
+      { consentVersion, purpose: 'employee_onboarding', taskId: task.id }, req.ip);
     await audit(req.db, companyId, req.user.id, 'kyc_otp_started',
-      { mode, aadhaarHash: hashAadhaar(clean), taskId: task.id }, req.ip);
+      { mode, consentVersion, taskId: task.id }, req.ip);
 
     return sendSuccess(res, { taskId: task.id, mode }, 'KYC started');
   } catch (e) {
@@ -267,115 +224,9 @@ router.post('/kyc/start-otp', async (req, res) => {
   }
 });
 
-router.post('/kyc/upload-xml',
-  (req, res, next) => upload.single('kycFile')(req, res, err => {
-    if (err) return sendError(res, 'UPLOAD_ERROR', err.message, 400);
-    next();
-  }),
-  async (req, res) => {
-    if (!HR.includes(req.user.role))
-      return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
-    if (!req.file)
-      return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded', 400);
-
-    try {
-      const { shareCode: userCode, mode = 'direct', aadhaarNumber = '' } = req.body;
-      const cleanAadhaar = (aadhaarNumber || '').replace(/\s/g, '');
-      const companyId = req.user.companyId;
-      const now       = new Date();
-      const shareCode = userCode?.trim() ||
-        String(now.getDate()).padStart(2,'0') + String(now.getMonth()+1).padStart(2,'0');
-
-      const AdmZip = require('adm-zip');
-      const { parseKycXml } = require('./kyc/kyc.worker');
-      const ext = path.extname(req.file.originalname).toLowerCase();
-      let xmlContent;
-
-      if (ext === '.xml') {
-        xmlContent = fs.readFileSync(req.file.path, 'utf-8');
-      } else if (ext === '.zip') {
-        const zip   = new AdmZip(req.file.path);
-        const entry = zip.getEntries().find(e => e.name.toLowerCase().endsWith('.xml'))
-                   || zip.getEntries()[0];
-        if (!entry)
-          return sendError(res, ERROR_CODES.VALIDATION, 'No XML inside ZIP', 400);
-        const buf = zip.readFile(entry, shareCode);
-        if (!buf)
-          return sendError(res, ERROR_CODES.VALIDATION,
-            `Cannot decrypt ZIP — share code "${shareCode}" may be wrong`, 400);
-        xmlContent = buf.toString('utf-8');
-      } else {
-        return sendError(res, ERROR_CODES.VALIDATION, 'File must be .zip or .xml', 400);
-      }
-
-      const kycData = parseKycXml(xmlContent, cleanAadhaar);
-      const photoUrl = encodePhoto(kycData.photoBase64);
-      const aadhaarHash = kycData.aadhaarHash || hashAadhaar(kycData.uid || '');
-
-      await audit(req.db, companyId, req.user.id, 'kyc_xml_parsed',
-        { method: 'xml_upload', mode, aadhaarHash }, req.ip);
-
-      try { fs.unlinkSync(req.file.path); } catch {}
-
-      return sendSuccess(res, {
-        requiresReview: true,
-        kycData: {
-          ...kycData,
-          photoBase64:  undefined,
-          photoDataUrl: undefined,
-          photo:        photoUrl,
-          hasMobileHash:  !!kycData.m,
-          hasEmailHash:   !!kycData.e,
-          shareCode,
-          aadhaarDigit9:    req.body.aadhaarDigit9 || '',
-          aadhaarLastDigit: req.body.aadhaarLastDigit || '',
-        },
-        aadhaarHash,
-        method: 'xml_upload',
-        mode,
-      });
-    } catch (e) {
-      try { fs.unlinkSync(req.file?.path); } catch {}
-      return sendError(res, ERROR_CODES.SERVER, e.message, 500);
-    }
-  }
-);
-
-router.post('/kyc/save-after-review', async (req, res) => {
-  if (!HR.includes(req.user.role))
-    return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
-  try {
-    const { kycData, aadhaarHash, method = 'xml_upload', mode = 'direct' } = req.body;
-    if (!kycData || !aadhaarHash)
-      return sendError(res, ERROR_CODES.VALIDATION, 'kycData and aadhaarHash required', 400);
-    const { encrypt } = require('../../shared/utils/encryption');
-    const kycRec = await upsertKycRecord(resolveCentralTenantId(req), aadhaarHash, {
-      method,
-      kycTimestamp: kycData.kycTimestamp || null,
-      name:    kycData.name    ? encrypt(kycData.name)    : null,
-      dob:     kycData.dob     ? encrypt(kycData.dob)     : null,
-      gender:  kycData.gender  ? encrypt(kycData.gender)  : null,
-      careof:  kycData.careof  ? encrypt(kycData.careof)  : null,
-      mobile_encrypted: kycData.mobile_encrypted || null,
-      email_encrypted:  kycData.email_encrypted  || null,
-      house:   kycData.house   ? encrypt(kycData.house)   : null,
-      street:  kycData.street  ? encrypt(kycData.street)  : null,
-      loc:     kycData.loc     ? encrypt(kycData.loc)     : null,
-      vtc:     kycData.vtc     ? encrypt(kycData.vtc)     : null,
-      po:      kycData.po      ? encrypt(kycData.po)      : null,
-      subdist: kycData.subdist ? encrypt(kycData.subdist) : null,
-      dist:    kycData.dist    ? encrypt(kycData.dist)    : null,
-      state:   kycData.state   ? encrypt(kycData.state)   : null,
-      country: kycData.country || 'India',
-      pc:      kycData.pc      ? encrypt(kycData.pc)      : null,
-      pht:     kycData.photo    || kycData.photoUrl || null,
-      taskId:  null,
-    });
-    await audit(req.db, req.user.companyId, req.user.id, `kyc_${method}_confirmed`,
-      { kycId: kycRec?.id, method, mode }, req.ip);
-    return sendSuccess(res, { kycId: kycRec?.id, mode }, 'KYC saved to central database');
-  } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
-});
+// Candidate ZIP/XML upload and client-supplied save-after-review endpoints are
+// intentionally not exposed. The only supported route is the user-assisted
+// portal worker, gated by UIDAI_AUTOMATION_ENABLED and server-side verification.
 
 router.get('/tasks', async (req, res) => {
   try {
@@ -402,6 +253,8 @@ router.get('/task/:taskId', async (req, res) => {
 });
 
 router.post('/task/:taskId/captcha', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) return sendError(res, ERROR_CODES.SERVER, 'UIDAI portal session is not released; do not submit CAPTCHA through HRMS.', 503);
   try {
     const { captcha } = req.body;
     if (!captcha?.trim())
@@ -413,15 +266,14 @@ router.post('/task/:taskId/captcha', async (req, res) => {
     if (task.status !== 'captcha_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "captcha_required"`, 400);
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ captcha: captcha.trim() }) },
-    });
-    return sendSuccess(res, null, 'Captcha submitted');
+    submitUserInput(req.params.taskId, 'captcha', captcha.trim());
+    return sendSuccess(res, null, 'Captcha submitted for this live session');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
 router.post('/task/:taskId/otp', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) return sendError(res, ERROR_CODES.SERVER, 'UIDAI portal session is not released; do not submit OTP through HRMS.', 503);
   try {
     const { otp } = req.body;
     if (!otp?.trim() || !/^\d{6}$/.test(otp.trim()))
@@ -433,11 +285,8 @@ router.post('/task/:taskId/otp', async (req, res) => {
     if (task.status !== 'otp_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "otp_required"`, 400);
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ otp: otp.trim() }) },
-    });
-    return sendSuccess(res, null, 'OTP submitted');
+    submitUserInput(req.params.taskId, 'otp', otp.trim());
+    return sendSuccess(res, null, 'OTP submitted for this live session');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 

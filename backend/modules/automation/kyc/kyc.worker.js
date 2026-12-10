@@ -2,11 +2,16 @@
 const fs   = require('fs');
 const os   = require('os');
 const crypto = require('crypto');
+const { XMLParser, XMLValidator } = require('fast-xml-parser');
 const { PrismaClient } = require('@prisma/client');
-const { upsertKycRecord } = require('../../../shared/utils/centralDb');
+const { upsertKycRecord, hashAadhaar, legacyHashAadhaar } = require('../../../shared/utils/centralDb');
 const { encrypt }         = require('../../../shared/utils/encryption');
 const logger = require('../../../shared/utils/logger');
 const { THEME } = require('../../../shared/utils/uiConstants');
+
+// Hard release gate: environment variables alone must never enable portal automation.
+// Re-enable only after candidate-controlled browser operation and UIDAI permission review.
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
 
 const T = {
   CHAR_MIN:        80,   
@@ -27,8 +32,6 @@ const T = {
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const jitter = (base, spread = 200) =>
-  sleep(base + Math.floor(Math.random() * spread));
 
 function makeLogger(taskId, addTaskLog) {
   let n = 0;
@@ -43,6 +46,9 @@ function makeLogger(taskId, addTaskLog) {
 function friendlyErrorMessage(err) {
   const message = String(err?.message || err || 'Automation failed').toLowerCase();
   if (message.includes('review not confirmed')) return `${THEME.ICONS.WARNING} Review was not confirmed. Please verify the data.`;
+  if (message.includes('uidai_signature_verifier_not_configured')) return 'UIDAI XML signature verification is not configured. No Aadhaar data was accepted or saved.';
+  if (message.includes('uidai_signature_not_verified')) return 'UIDAI XML signature could not be trusted. No Aadhaar data was accepted or saved.';
+  if (message.includes('uidai portal automation is disabled')) return 'UIDAI portal automation is disabled pending compliance approval.';
   if (message.includes('otp not confirmed')) return `${THEME.ICONS.ERROR} OTP verification failed. Please retry with the correct 6-digit code.`;
   if (message.includes('too many captcha attempts')) return `${THEME.ICONS.LOCK} Too many captcha attempts. Task aborted for security.`;
   if (message.includes('dashboard not reached')) return `${THEME.ICONS.BROWSER} UIDAI dashboard unreachable. Portal might be down.`;
@@ -54,32 +60,13 @@ function friendlyErrorMessage(err) {
 }
 
 async function humanType(page, selector, text) {
-  await page.click(selector);
-  await jitter(300, 200);
-  await page.evaluate(sel => {
-    const el = document.querySelector(sel);
-    if (el) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
-  }, selector);
-  await jitter(200, 100);
-  for (const char of text) {
-    await page.type(selector, char, { delay: T.CHAR_MIN + Math.floor(Math.random() * (T.CHAR_MAX - T.CHAR_MIN)) });
-  }
-  await jitter(T.AFTER_FILL, 200);
+  // Use ordinary browser automation only; never spoof a user or evade bot detection.
+  await page.locator(selector).first().fill(String(text));
 }
 
 async function humanClick(page, selector) {
-  const el = await page.$(selector);
-  if (!el) throw new Error(`Element not found: ${selector}`);
-  const box = await el.boundingBox();
-  if (box) {
-    const rx = box.x + box.width  * (0.3 + Math.random() * 0.4);
-    const ry = box.y + box.height * (0.3 + Math.random() * 0.4);
-    await page.mouse.move(rx + Math.random() * 10 - 5,
-                          ry + Math.random() * 10 - 5, { steps: 8 });
-    await jitter(150, 100);
-  }
-  await el.click();
-  await jitter(T.AFTER_CLICK, 300);
+  // Direct interaction only; no randomized mouse movement or stealth behavior.
+  await page.locator(selector).first().click();
 }
 
 async function tryFill(log, label, page, selectors, value) {
@@ -171,7 +158,7 @@ async function extractCaptcha(log, page) {
   return null;
 }
 
-async function pollForInput(log, prisma, taskId, key, timeoutMs) {
+async function pollForInput(log, prisma, taskId, key, timeoutMs, takeUserInput) {
   const deadline    = Date.now() + timeoutMs;
   let   lastBeat    = Date.now();
   await log(`${THEME.ICONS.WAIT} Waiting for HR input: "${key}" (${timeoutMs/60000} min max)`);
@@ -180,6 +167,15 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
       const rem = Math.round((deadline - Date.now()) / 60000);
       await log(`Still waiting for "${key}"... ${rem} min remaining`);
       lastBeat = Date.now();
+    }
+    // OTP and CAPTCHA are passed only through the process-local, one-time
+    // handoff. Never persist either value in automation_tasks.input_data.
+    if (['otp', 'captcha'].includes(key) && typeof takeUserInput === 'function') {
+      const ephemeralValue = takeUserInput(taskId, key);
+      if (ephemeralValue !== undefined) {
+        await log(`Received "${key}" from the user-assisted portal session`);
+        return ephemeralValue;
+      }
     }
     const task = await prisma.automation_tasks.findUnique({
       where:  { id: taskId },
@@ -195,8 +191,8 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
         await prisma.automation_tasks.update({ where:{id:taskId}, data:{input_data:null} });
         return { __refresh: true }; 
       }
-      if (d[key]) {
-        const result = key === 'confirm' ? d : d[key];
+      if (key === 'confirm' && d[key]) {
+        const result = d;
         await prisma.automation_tasks.update({ where:{id:taskId}, data:{input_data:null} });
         await log(`${THEME.ICONS.SUCCESS} Received "${key}" from HR`);
         return result;
@@ -207,74 +203,106 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
   throw new Error(`Timeout: "${key}" not submitted within ${timeoutMs/60000} min`);
 }
 
-function parseKycXml(xmlString, aadhaarNumber = null) {
-  const a = (tag, key) => {
-    const m = xmlString.match(new RegExp(`<${tag}[^>]+\\s${key}="([^"]*)"`, 'i'));
-    return (m && m[1].trim()) ? m[1].trim() : null;
+function parseKycXml(xmlString) {
+  const validation = XMLValidator.validate(xmlString);
+  if (validation !== true) throw new Error('UIDAI XML is not well-formed');
+  const parsed = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '@_',
+    parseAttributeValue: false,
+    trimValues: true,
+  }).parse(xmlString);
+
+  const findNode = (node, key) => {
+    if (!node || typeof node !== 'object') return null;
+    if (node[key] !== undefined) return Array.isArray(node[key]) ? node[key][0] : node[key];
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          const found = findNode(item, key);
+          if (found) return found;
+        }
+      } else if (value && typeof value === 'object') {
+        const found = findNode(value, key);
+        if (found) return found;
+      }
+    }
+    return null;
   };
-  const t = (tag) => {
-    const m = xmlString.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-    return (m && m[1].trim()) ? m[1].trim() : null;
+  const root = findNode(parsed, 'OfflinePaperlessKyc') || findNode(parsed, 'OfflinePaperlessKycVer2');
+  if (!root || typeof root !== 'object') throw new Error('Unsupported UIDAI Offline e-KYC XML format');
+  const attr = (node, key) => {
+    const value = node?.[`@_${key}`] ?? node?.[`@${key}`] ?? node?.[key];
+    return value === undefined || value === null || typeof value === 'object' || String(value).trim() === '' ? null : String(value).trim();
   };
-  const any = (key) => {
-    const m = xmlString.match(new RegExp(`\\b${key}="([^"]+)"`, 'i'));
-    return m ? m[1].trim() : null;
-  };
-  const status = (xmlString.match(/Status="(\d+)"/i) || [])[1];
+  const status = attr(root, 'Status') || attr(root, 'status');
   if (status && status !== '1') throw new Error(`UIDAI Status=${status} — KYC verification failed`);
-  const referenceId = a('OfflinePaperlessKyc', 'referenceId') || a('OfflinePaperlessKycVer2', 'referenceId') || a('KycRes', 'referenceId') || a('UidData', 'referenceId') || any('referenceId') || null;
-  const uid = a('UidData', 'uid') || any('uid') || null;
-  const kycTimestamp = any('ts') || null;
-  const aadhaarHash = (() => {
-    if (aadhaarNumber) return crypto.createHash('sha256').update(String(aadhaarNumber).replace(/\s/g, '')).digest('hex');
-    if (referenceId) return crypto.createHash('sha256').update(referenceId).digest('hex');
-    if (uid) return crypto.createHash('sha256').update(uid+(kycTimestamp||Date.now())).digest('hex');
-    return crypto.createHash('sha256').update(xmlString.slice(0,500)).digest('hex');
-  })();
-  const name = a('Poi', 'name') || null;
-  const gender = a('Poi', 'gender') || null;
-  const careof = a('Poi', 'co') || null;
-  const m = a('Poi', 'm') || null;
-  const e = a('Poi', 'e') || null;
-  const dobRaw = a('Poi', 'dob') || null;
-  const yob = a('Poi', 'yob') || null; 
-  const dob = dobRaw || (yob ? `01-01-${yob}` : null);
-  const house = a('Poa', 'house') || null;
-  const street = a('Poa', 'street') || null;
-  const loc = a('Poa', 'lm') || null;
-  const vtc = a('Poa', 'vtc') || null;
-  const pc = a('Poa', 'pc') || null;
-  const photoBase64 = t('Pht') || null;
-  const parts = (name||'').trim().split(/\s+/);
+
+  const uidData = findNode(root, 'UidData') || root;
+  const poi = findNode(uidData, 'Poi') || findNode(root, 'Poi') || {};
+  const poa = findNode(uidData, 'Poa') || findNode(root, 'Poa') || {};
+
+  const referenceId = attr(root, 'referenceId');
+  const kycTimestamp = attr(root, 'ts') || attr(root, 'timestamp');
+  const name = attr(poi, 'name');
+  const gender = attr(poi, 'gender');
+  const careof = attr(poa, 'careof');
+  const m = attr(poi, 'm');
+  const e = attr(poi, 'e');
+  const dob = attr(poi, 'dob');
+  const yob = attr(poi, 'yob');
+  const house = attr(poa, 'house');
+  const street = attr(poa, 'street');
+  const loc = attr(poa, 'loc') || attr(poa, 'lm');
+  const vtc = attr(poa, 'vtc');
+  const pc = attr(poa, 'pc');
+  const po = attr(poa, 'po');
+  const subdist = attr(poa, 'subdist');
+  const dist = attr(poa, 'dist');
+  const state = attr(poa, 'state');
+  const country = attr(poa, 'country') || 'India';
+  const photoBase64 = typeof uidData.Pht === 'string' ? uidData.Pht.trim() : null;
+
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
   const firstName = parts[0] || '';
-  const lastName = parts.length > 1 ? parts[parts.length-1] : '';
-  const middleName = parts.length > 2  ? parts.slice(1,-1).join(' ') : '';
-  let fatherName = null;
-  if (careof) {
-    const fm = careof.match(/(?:S\/O|D\/O|C\/O|W\/O)[\s:]+(.+)/i);
-    fatherName = fm?.[1]?.trim() || null;
-  }
+  const lastName = parts.length > 1 ? parts[parts.length - 1] : '';
+  const middleName = parts.length > 2 ? parts.slice(1, -1).join(' ') : '';
+  // Care-of is an ambiguous source field. Preserve it verbatim and never
+  // infer a father/husband relationship from the text.
+  const fatherName = null;
   let dobIso = null;
   if (dob) {
     const p = dob.split('-');
-    if (p.length === 3) dobIso = p[2].length === 4 ? `${p[2]}-${p[1]}-${p[0]}` : `${p[0]}-${p[1]}-${p[2]}`;
+    if (p.length === 3) dobIso = p[0].length === 4 ? dob : (p[2].length === 4 ? `${p[2]}-${p[1]}-${p[0]}` : null);
   }
-  const gMap = { M:'male', F:'female', T:'other' };
+  const genderMap = { M: 'male', F: 'female', T: 'other' };
+
   return {
-    aadhaarHash, referenceId, kycTimestamp, uid, name, dob, gender, careof, m, e,
-    house, street, loc, vtc, pc, photoBase64,
-    photoDataUrl: photoBase64 ? `data:image/jpeg;base64,${photoBase64}` : null,
-    fullName: name, firstName, lastName, middleName, fatherName,
-    dateOfBirth: dobIso, gender: gender ? (gMap[gender.toUpperCase()]||gender.toLowerCase()) : null,
-    address: [house, street, loc, vtc].filter(Boolean).join(', ')||null,
-    city: vtc, pincode: pc,
+    referenceId, kycTimestamp, name, dob, yearOfBirth: yob,
+    gender: gender ? (genderMap[gender.toUpperCase()] || gender.toLowerCase()) : null,
+    careof, m, e, house, street, loc, vtc, po, subdist, dist, state, country, pc,
+    photoBase64, fullName: name, firstName, lastName, middleName, fatherName,
+    dateOfBirth: dobIso,
+    address: [house, street, loc, vtc, po, subdist, dist, state, pc, country].filter(Boolean).join(', ') || null,
+    city: vtc, district: dist, pincode: pc,
+  };
+}
+
+function requireTrustedUidaiSignature(result) {
+  if (!result || result.valid !== true || result.trusted !== true ||
+      typeof result.certificateFingerprint !== 'string' || !result.certificateFingerprint.trim()) {
+    throw new Error('UIDAI_SIGNATURE_NOT_VERIFIED');
+  }
+  return {
+    verifiedAt: result.verifiedAt || new Date().toISOString(),
+    certificateFingerprint: result.certificateFingerprint.trim(),
   };
 }
 
 function encodePhoto(photoBase64) {
   if (!photoBase64) return null;
   if (photoBase64.startsWith('data:')) return photoBase64;
-  return `data:image/jpeg;base64,${photoBase64}`;
+  return `data:image/jp2;base64,${photoBase64}`;
 }
 
 async function run(taskId, payload, helpers) {
@@ -296,11 +324,14 @@ async function run(taskId, payload, helpers) {
 
   const { aadhaarNumber, companyId, centralTenantId, mode = 'direct' } = payload;
   if (!centralTenantId) throw new Error('Central tenant context is required to persist KYC data.');
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
+    throw new Error('UIDAI portal automation is not released. Candidate-controlled browser session and UIDAI permission must be confirmed before activation.');
+  }
   const clean = (aadhaarNumber || '').replace(/\s/g, '');
-  await log(`${THEME.ICONS.AADHAAR} Initializing KYC for Aadhaar: ${clean.slice(0,4)}...${clean.slice(-4)}`);
+  await log(`${THEME.ICONS.AADHAAR} Initializing Aadhaar verification session`);
   if (!/^\d{12}$/.test(clean)) throw new Error('Aadhaar must be 12 digits');
   const now = new Date();
-  const shareCode = String(now.getDate()).padStart(2,'0') + String(now.getMonth()+1).padStart(2,'0');
+  const shareCode = String(crypto.randomInt(1000, 10000));
   const tmpDir = path.join(os.tmpdir(), `kyc_${taskId}`);
   fs.mkdirSync(tmpDir, { recursive: true });
   let browser = null;
@@ -310,10 +341,9 @@ async function run(taskId, payload, helpers) {
     await log(`${THEME.ICONS.BROWSER} Launching ${headless ? 'headless' : 'visible'} Chromium engine`);
     browser = await playwright.chromium.launch({
       headless,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled'],
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
     const context = await browser.newContext({
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0',
       locale: 'en-IN',
       timezoneId: 'Asia/Kolkata',
       acceptDownloads: true,
@@ -330,7 +360,7 @@ async function run(taskId, payload, helpers) {
     captchaLoop: while (true) {
       const captchaImg = await extractCaptcha(log, page);
       await updateTask(taskId, { status: 'captcha_required', captcha_image: captchaImg });
-      const result = await pollForInput(log, prisma, taskId, 'captcha', T.CAPTCHA_TIMEOUT);
+      const result = await pollForInput(log, prisma, taskId, 'captcha', T.CAPTCHA_TIMEOUT, helpers.takeUserInput);
       if (result?.__refresh) {
         await page.reload();
         await page.waitForSelector("input[name='uid']");
@@ -346,14 +376,14 @@ async function run(taskId, payload, helpers) {
     await page.waitForSelector("input[name='otp']", { timeout: T.OTP_TIMEOUT });
     await log(`${THEME.ICONS.SUCCESS} OTP sent to employee mobile`);
     await updateTask(taskId, { status: 'otp_required' });
-    const otpText = await pollForInput(log, prisma, taskId, 'otp', T.OTP_TIMEOUT);
+    const otpText = await pollForInput(log, prisma, taskId, 'otp', T.OTP_TIMEOUT, helpers.takeUserInput);
     await updateTask(taskId, { status: 'running' });
     await tryFill(log, 'OTP field', page, ["input[name='otp']"], otpText);
     await tryClick(log, 'Login OTP submit', page, ["button:has-text('Login')", "button[type='submit']"]);
     await sleep(5000);
     await log(`${THEME.ICONS.SUCCESS} Dashboard reached`);
     await page.goto('https://myaadhaar.uidai.gov.in/offline-ekyc', { waitUntil: 'domcontentloaded' });
-    await log(`${THEME.ICONS.PROCESS} Entering share code: ${shareCode}`);
+    await log(`${THEME.ICONS.PROCESS} Entering the generated share phrase`);
     const pinInputs = await page.$$('section.sharecode input, [class*="sharecode"] input');
     if (pinInputs.length >= 1) {
       await pinInputs[0].fill(shareCode);
@@ -363,32 +393,75 @@ async function run(taskId, payload, helpers) {
     const dlPromise = page.waitForEvent('download', { timeout: 60000 });
     await tryClick(log, 'Download button', page, ["button:has-text('Download')"]);
     const download = await dlPromise;
-    const zipPath = path.join(tmpDir, download.suggestedFilename());
+    const zipPath = path.join(tmpDir, path.basename(download.suggestedFilename()));
     await download.saveAs(zipPath);
     await browser.close(); browser = null;
     const zip = new AdmZip(zipPath);
-    const xmlContent = zip.readFile(zip.getEntries()[0], shareCode).toString('utf-8');
-    const kyc = parseKycXml(xmlContent, clean);
+    const entries = zip.getEntries();
+    if (!entries.length || entries.length > 20) throw new Error('Invalid UIDAI ZIP entry count');
+    const xmlEntry = entries.find(entry => !entry.isDirectory && /\.xml$/i.test(entry.entryName));
+    if (!xmlEntry) throw new Error('UIDAI ZIP does not contain an XML file');
+    const expandedSize = Number(xmlEntry.header?.size || 0);
+    const compressedSize = Number(xmlEntry.header?.compressedSize || 0);
+    if (expandedSize <= 0 || expandedSize > 10 * 1024 * 1024 ||
+        (compressedSize > 0 && expandedSize / compressedSize > 100)) {
+      throw new Error('UIDAI XML archive exceeds safe size limits');
+    }
+    const xmlBuffer = zip.readFile(xmlEntry, shareCode);
+    if (!xmlBuffer || xmlBuffer.length !== expandedSize) throw new Error('UIDAI XML extraction failed');
+    const xmlContent = xmlBuffer.toString('utf-8');
+    // Parsing is not verification. A trusted verifier must validate the full
+    // UIDAI XMLDSig against the current official offline e-KYC certificate.
+    // Until that adapter is configured, fail closed and do not accept/store data.
+    if (typeof helpers.verifyUidaiXmlSignature !== 'function') {
+      throw new Error('UIDAI_SIGNATURE_VERIFIER_NOT_CONFIGURED');
+    }
+    const signature = requireTrustedUidaiSignature(await helpers.verifyUidaiXmlSignature(xmlContent));
+    const kyc = parseKycXml(xmlContent);
+    const aadhaarHash = hashAadhaar(clean, centralTenantId);
     const photoDataUrl = encodePhoto(kyc.photoBase64);
-    const reviewData = { ...kyc, photo: photoDataUrl, shareCode, method: 'otp_based' };
-    await updateTask(taskId, { status: 'review_required', result_data: JSON.stringify(reviewData) });
-    const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT);
+    const reviewData = {
+      name: kyc.name, fullName: kyc.fullName, firstName: kyc.firstName,
+      middleName: kyc.middleName, lastName: kyc.lastName, dob: kyc.dob,
+      dateOfBirth: kyc.dateOfBirth, yearOfBirth: kyc.yearOfBirth,
+      gender: kyc.gender, careof: kyc.careof, fatherName: null,
+      house: kyc.house, street: kyc.street, loc: kyc.loc, vtc: kyc.vtc,
+      po: kyc.po, subdist: kyc.subdist, dist: kyc.dist, state: kyc.state,
+      country: kyc.country, pc: kyc.pc, pincode: kyc.pincode,
+      photo: photoDataUrl, method: 'otp_based',
+      signatureVerified: true, signatureVerifiedAt: signature.verifiedAt,
+      signatureCertificateFingerprint: signature.certificateFingerprint,
+    };
+    await updateTask(taskId, { status: 'review_required', result_data: encrypt(JSON.stringify(reviewData)) });
+    const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT, helpers.takeUserInput);
     if (confirmation.confirm !== 'YES') throw new Error('Review not confirmed');
-    const kycRecord = await upsertKycRecord(centralTenantId, kyc.aadhaarHash, {
+    const kycRecord = await upsertKycRecord(centralTenantId, aadhaarHash, {
+      legacyAadhaarHash: legacyHashAadhaar(clean),
       method: 'otp_based',
       name: kyc.name ? encrypt(kyc.name) : null,
       dob: kyc.dob ? encrypt(kyc.dob) : null,
       gender: kyc.gender ? encrypt(kyc.gender) : null,
+      careof: kyc.careof ? encrypt(kyc.careof) : null,
       house: kyc.house ? encrypt(kyc.house) : null,
+      street: kyc.street ? encrypt(kyc.street) : null,
+      loc: kyc.loc ? encrypt(kyc.loc) : null,
+      vtc: kyc.vtc ? encrypt(kyc.vtc) : null,
+      po: kyc.po ? encrypt(kyc.po) : null,
+      subdist: kyc.subdist ? encrypt(kyc.subdist) : null,
+      dist: kyc.dist ? encrypt(kyc.dist) : null,
+      state: kyc.state ? encrypt(kyc.state) : null,
+      country: kyc.country || 'India',
       pc: kyc.pincode ? encrypt(kyc.pincode) : null,
-      pht: photoDataUrl,
+      pht: photoDataUrl ? encrypt(photoDataUrl) : null,
+      signatureVerifiedAt: new Date(signature.verifiedAt),
+      signatureCertificateFingerprint: signature.certificateFingerprint,
       taskId,
     });
     await log(`${THEME.ICONS.SUCCESS} KYC completed and saved.`);
     await updateTask(taskId, {
       status: 'completed',
       completed_at: new Date(),
-      result_data: JSON.stringify({ kycId: kycRecord?.id, name: kyc.name, photo: photoDataUrl, mode }),
+      result_data: encrypt(JSON.stringify({ kycId: kycRecord?.id, name: kyc.name, photo: photoDataUrl, mode })),
     });
     return { kycId: kycRecord?.id, mode };
   } catch (err) {
@@ -403,5 +476,5 @@ async function run(taskId, payload, helpers) {
   }
 }
 
-module.exports = { run, parseKycXml };
+module.exports = { run, parseKycXml, requireTrustedUidaiSignature };
 

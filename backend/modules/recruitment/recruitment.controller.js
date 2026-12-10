@@ -1,6 +1,9 @@
 ﻿const svc  = require('./recruitment.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
-const { resolveCompanyId } = require('../../shared/utils/tenantResolver');
+const { resolveCompanyId, resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
+const candidateVerification = require('./candidateVerification.service');
+const hasIdentityVerificationModule = (req) => Array.isArray(req.tenant?.enabledModules)
+  && (req.tenant.enabledModules.includes('recruitment') || req.tenant.enabledModules.includes('employees'));
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -10,6 +13,11 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'CANNOT_EDIT')            return sendError(res, ERROR_CODES.VALIDATION, 'Cannot edit in current status.');
     if (e.message === 'INVALID_STAGE')          return sendError(res, ERROR_CODES.VALIDATION, 'Invalid pipeline stage.');
     if (e.message === 'REQUISITION_NOT_APPROVED') return sendError(res, ERROR_CODES.VALIDATION, 'Requisition must be approved before posting.');
+    if (e.message === 'ALREADY_CONVERTED') return sendError(res, ERROR_CODES.VALIDATION, 'This candidate has already been converted to an employee.', 409);
+    if (e.message === 'INVALID_CANDIDATE_JOB') return sendError(res, ERROR_CODES.VALIDATION, 'Candidate job does not belong to this tenant.', 400);
+    if (e.message === 'INVALID_JOINING_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Joining date is invalid.', 400);
+    if (e.message === 'CANDIDATE_SESSION_UNAVAILABLE' || e.message === 'CANDIDATE_SESSION_EXPIRED' || e.message === 'CANDIDATE_SESSION_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'This candidate verification link is invalid, expired or already used.', 410);
+    if (e.message === 'CANDIDATE_CONSENT_REQUIRED' || e.message === 'INVALID_CANDIDATE_METHOD' || e.message === 'INVALID_CANDIDATE_CONSENT' || e.message === 'INVALID_CANDIDATE_SESSION') return sendError(res, ERROR_CODES.VALIDATION, 'Please review the consent and choose a valid verification method.', 400);
     console.error('[Recruitment]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
@@ -81,6 +89,82 @@ module.exports = {
     const tenantId = await resolveCompanyId(req);
     sendSuccess(res, await svc.getCandidate(req.db, tenantId, req.params.id));
   }),
+  createCandidateVerificationLink: wrap(async (req, res) => {
+    const companyId = resolveCompanyId(req);
+    const centralTenantId = resolveCentralTenantId(req);
+    const host = req.get('host');
+    if (!host) return sendError(res, ERROR_CODES.VALIDATION, 'Tenant host is required.', 400);
+    const scheme = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const result = await candidateVerification.issueCandidateVerificationLink({
+      db: req.db, companyId, centralTenantId, candidateId: req.params.id,
+      issuedBy: req.user.id, baseUrl: `${scheme}://${host}`,
+    });
+    sendSuccess(res, result, 'Candidate verification link created. Share it directly with the candidate.', 201);
+  }),
+  revokeCandidateVerificationLink: wrap(async (req, res) => {
+    const result = await candidateVerification.revokeCandidateVerificationLink({
+      db: req.db, companyId: resolveCompanyId(req),
+      centralTenantId: resolveCentralTenantId(req), candidateId: req.params.id,
+    });
+    sendSuccess(res, { revoked: result }, 'Active candidate verification link revoked.');
+  }),
+  getCandidateVerificationSession: async (req, res) => {
+    try {
+      if (!req.tenant?.id || !req.db || !hasIdentityVerificationModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      res.set('Cache-Control', 'no-store');
+      res.set('Referrer-Policy', 'no-referrer');
+      const token = req.get('x-candidate-session');
+      const result = await candidateVerification.getCandidateVerificationSession({
+        db: req.db, centralTenantId: req.tenant.id, token,
+      });
+      sendSuccess(res, result);
+    } catch (e) {
+      if (['CANDIDATE_SESSION_NOT_FOUND', 'CANDIDATE_SESSION_EXPIRED', 'CANDIDATE_SESSION_UNAVAILABLE'].includes(e.message)) {
+        return sendError(res, ERROR_CODES.NOT_FOUND, 'This candidate verification link is invalid, expired or already used.', 410);
+      }
+      if (e.message === 'INVALID_CANDIDATE_SESSION') return sendError(res, ERROR_CODES.VALIDATION, 'Invalid candidate verification link.', 400);
+      console.error('[CandidateVerification] Session lookup failed:', e.message);
+      sendError(res, ERROR_CODES.SERVER, 'Unable to load candidate verification session.', 500);
+    }
+  },
+  withdrawCandidateVerificationConsent: async (req, res) => {
+    try {
+      if (!req.tenant?.id || !hasIdentityVerificationModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      res.set('Cache-Control', 'no-store');
+      res.set('Referrer-Policy', 'no-referrer');
+      const result = await candidateVerification.withdrawCandidateVerificationConsent({
+        centralTenantId: req.tenant.id,
+        token: req.get('x-candidate-session'),
+      });
+      sendSuccess(res, result, 'Your Aadhaar consent withdrawal has been recorded.');
+    } catch (e) {
+      if (e.message === 'CANDIDATE_SESSION_UNAVAILABLE') return sendError(res, ERROR_CODES.NOT_FOUND, 'This consent cannot be withdrawn from this link.', 410);
+      if (e.message === 'INVALID_CANDIDATE_SESSION') return sendError(res, ERROR_CODES.VALIDATION, 'Invalid candidate verification link.', 400);
+      console.error('[CandidateVerification] Consent withdrawal failed:', e.message);
+      sendError(res, ERROR_CODES.SERVER, 'Unable to record consent withdrawal. Please contact the employer.', 500);
+    }
+  },
+  recordCandidateVerificationChoice: async (req, res) => {
+    try {
+      if (!req.tenant?.id || !hasIdentityVerificationModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      res.set('Cache-Control', 'no-store');
+      res.set('Referrer-Policy', 'no-referrer');
+      const result = await candidateVerification.recordCandidateVerificationChoice({
+        centralTenantId: req.tenant.id,
+        token: req.get('x-candidate-session'),
+        selectedMethod: req.body?.selectedMethod,
+        aadhaarConsentAccepted: req.body?.aadhaarConsentAccepted,
+      });
+      sendSuccess(res, result, 'Your preference has been recorded.');
+    } catch (e) {
+      if (e.message === 'CANDIDATE_SESSION_UNAVAILABLE') return sendError(res, ERROR_CODES.NOT_FOUND, 'This candidate verification link is invalid, expired or already used.', 410);
+      if (['CANDIDATE_CONSENT_REQUIRED', 'INVALID_CANDIDATE_METHOD', 'INVALID_CANDIDATE_CONSENT', 'INVALID_CANDIDATE_SESSION'].includes(e.message)) return sendError(res, ERROR_CODES.VALIDATION, 'Please review the consent and choose a valid verification method.', 400);
+      console.error('[CandidateVerification] Consent capture failed:', e.message);
+      sendError(res, ERROR_CODES.SERVER, 'Unable to record your preference. Please contact the employer.', 500);
+    }
+  },
   addCandidate: wrap(async (req, res) => {
     if (!req.body.firstName || !req.body.jobId) return sendError(res, ERROR_CODES.VALIDATION, 'Name and job are required.');
     const tenantId = await resolveCompanyId(req);

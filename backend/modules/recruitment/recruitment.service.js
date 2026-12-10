@@ -410,45 +410,80 @@ const recruitmentService = {
     return updated;
   },
 
-  convertToEmployee: async (db, companyId, candidateId, data) => {
+  convertToEmployee: async (db, companyId, candidateId, data = {}) => {
     logger.info(`${THEME.ICONS.SUCCESS} Converting candidate ${candidateId} to employee status`);
-    const c = await db.candidates.findFirst({
-      where: { id: candidateId, company_id: companyId, deleted_at: null },
-      include: { job: { include: { requisition: true } } },
-    });
-    if (!c) throw new Error('NOT_FOUND');
 
-    const count = await db.employees.count({ where: { company_id: companyId } });
-    const code  = `EMP${String(count + 1).padStart(4, '0')}`;
+    // Candidate -> employee is one atomic, tenant-scoped operation. Retry only
+    // serializable/unique-code races; all other failures are returned immediately.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await db.$transaction(async (tx) => {
+      const candidate = await tx.candidates.findFirst({
+        where: { id: candidateId, company_id: companyId, deleted_at: null },
+        include: { job: { include: { requisition: true } } },
+      });
+      if (!candidate) throw new Error('NOT_FOUND');
+      if (candidate.stage === 'joined') throw new Error('ALREADY_CONVERTED');
+      if (data.joiningDate && Number.isNaN(new Date(data.joiningDate).getTime())) throw new Error('INVALID_JOINING_DATE');
+      if (!candidate.job || candidate.job.company_id !== companyId) throw new Error('INVALID_CANDIDATE_JOB');
 
-    const employee = await db.employees.create({
-      data: {
-        company_id:         companyId,
-        employee_code:      code,
-        first_name:         c.first_name,
-        last_name:          c.last_name        || '',
-        work_email:         c.email            || `${code.toLowerCase()}@company.com`,
-        phone:              c.phone            || null,
-        department_id:      c.job.requisition?.department_id || null,
-        designation_id:     c.job.requisition?.designation_id || null,
-        date_of_joining:    data.joiningDate ? new Date(data.joiningDate) : new Date(),
-        employment_type:    c.job.requisition?.employment_type || 'permanent',
-        status:             'active',
-        candidate_id:       candidateId,
-      },
-    });
+      const last = await tx.employees.findFirst({
+        where: { company_id: companyId },
+        orderBy: { employee_code: 'desc' },
+        select: { employee_code: true },
+      });
+      const match = last?.employee_code?.match(/(\d+)$/);
+      const nextNumber = match ? Number(match[1]) + 1 : 1;
+      const employeeCode = `EMP${String(nextNumber).padStart(4, '0')}`;
 
-    await db.candidates.update({ where: { id: candidateId }, data: { stage: 'joined' } });
-    await db.candidate_stage_history.create({
-      data: { candidate_id: candidateId, from_stage: c.stage, to_stage: 'joined', notes: `Converted to employee ${code}` },
-    });
+      const employee = await tx.employees.create({
+        data: {
+          company_id: companyId,
+          employee_code: employeeCode,
+          first_name: candidate.first_name,
+          last_name: candidate.last_name || '',
+          personal_email: candidate.email || null,
+          work_email: data.workEmail || null,
+          phone: candidate.phone || null,
+          department_id: candidate.job.requisition?.department_id || null,
+          designation_id: candidate.job.requisition?.designation_id || null,
+          branch_id: candidate.job.requisition?.branch_id || null,
+          date_of_joining: data.joiningDate ? new Date(data.joiningDate) : new Date(),
+          employment_type: candidate.job.requisition?.employment_type || 'full_time',
+          status: 'active',
+        },
+      });
 
-    await db.job_requisitions.update({
-      where: { id: c.job.requisition_id },
-      data:  { filled_count: { increment: 1 } },
-    });
+      const changed = await tx.candidates.updateMany({
+        where: { id: candidateId, company_id: companyId, stage: candidate.stage, deleted_at: null },
+        data: { stage: 'joined' },
+      });
+      if (changed.count !== 1) throw new Error('ALREADY_CONVERTED');
 
-    return { employee, employeeCode: code };
+      await tx.candidate_stage_history.create({
+        data: {
+          candidate_id: candidateId,
+          from_stage: candidate.stage,
+          to_stage: 'joined',
+          changed_by: data.convertedBy || null,
+          notes: `Converted to employee ${employeeCode}`,
+        },
+      });
+
+      if (candidate.job.requisition_id) {
+        await tx.job_requisitions.updateMany({
+          where: { id: candidate.job.requisition_id, company_id: companyId },
+          data: { filled_count: { increment: 1 } },
+        });
+      }
+
+      return { employee, employeeCode };
+        }, { isolationLevel: 'Serializable' });
+      } catch (error) {
+        if (!['P2002', 'P2034'].includes(error?.code) || attempt === 2) throw error;
+      }
+    }
+    throw new Error('EMPLOYEE_CODE_ALLOCATION_FAILED');
   },
 
   deleteCandidate: async (db, companyId, id) => {

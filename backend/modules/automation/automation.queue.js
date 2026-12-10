@@ -1,6 +1,31 @@
 ﻿const MAX_CONCURRENT = parseInt(process.env.AADHAAR_MAX_CONCURRENT) || 2;
 let   activeWorkers  = 0;
 const taskQueue      = [];
+const pendingUserInputs = new Map();
+const USER_INPUT_TTL_MS = 10 * 60 * 1000;
+
+function submitUserInput(taskId, key, value) {
+  if (!taskId || !['otp', 'captcha'].includes(key) || typeof value !== 'string' || !value) {
+    throw new Error('Invalid ephemeral KYC input');
+  }
+  const inputs = pendingUserInputs.get(taskId) || new Map();
+  inputs.set(key, { value, expiresAt: Date.now() + USER_INPUT_TTL_MS });
+  pendingUserInputs.set(taskId, inputs);
+}
+
+function takeUserInput(taskId, key) {
+  const inputs = pendingUserInputs.get(taskId);
+  const item = inputs?.get(key);
+  if (!item) return undefined;
+  inputs.delete(key);
+  if (inputs.size === 0) pendingUserInputs.delete(taskId);
+  if (item.expiresAt <= Date.now()) return undefined;
+  return item.value;
+}
+
+function clearUserInputs(taskId) {
+  pendingUserInputs.delete(taskId);
+}
 
 function makeTenantClient(dbUrl) {
   const { PrismaClient } = require('@prisma/client');
@@ -58,6 +83,7 @@ async function runWorker(taskId, payload) {
     updateTask:     (tid, upd)              => db ? updateTask(db, tid, upd) : Promise.resolve(),
     addTaskLog:     (tid, step, desc, st, e) => db ? addTaskLog(db, tid, step, desc, st, e) : Promise.resolve(),
     saveScreenshot: (tid, page, purpose)    => db ? saveScreenshot(db, tid, page, purpose) : Promise.resolve(null),
+    takeUserInput,
     db,
   };
 
@@ -95,6 +121,7 @@ async function processQueue() {
       }
     })
     .finally(() => {
+      clearUserInputs(taskId);
       activeWorkers--;
       console.log(`[AutoQueue] Job finished | taskId: ${taskId} | active: ${activeWorkers}/${MAX_CONCURRENT}`);
       processQueue();
@@ -118,5 +145,5 @@ function startWorker() {
   return null;
 }
 
-module.exports = { enqueue, startWorker, updateTask, addTaskLog };
+module.exports = { enqueue, startWorker, updateTask, addTaskLog, submitUserInput, takeUserInput, clearUserInputs };
 
