@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.candidate_verification_sessions (
   candidate_id UUID NOT NULL,
   token_hash CHAR(64) NOT NULL UNIQUE,
   status TEXT NOT NULL DEFAULT 'issued'
-    CHECK (status IN ('issued', 'consented', 'alternative_requested', 'revoked', 'expired')),
+    CHECK (status IN ('issued', 'consented', 'alternative_requested', 'consent_withdrawn', 'revoked', 'expired')),
   purpose TEXT NOT NULL DEFAULT 'pre_employment_identity_verification',
   consent_version TEXT,
   consent_accepted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS public.candidate_verification_consent_events (
   tenant_id UUID NOT NULL,
   session_id UUID NOT NULL REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT,
   candidate_id UUID NOT NULL,
-  event_type TEXT NOT NULL CHECK (event_type IN ('consent_granted', 'alternative_requested')),
+  event_type TEXT NOT NULL CHECK (event_type IN ('consent_granted', 'alternative_requested', 'consent_withdrawn')),
   purpose TEXT NOT NULL,
   consent_version TEXT,
   selected_method TEXT NOT NULL
@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS public.candidate_verification_consent_events (
       AND consent_version IS NOT NULL)
     OR (event_type = 'alternative_requested' AND accepted = FALSE
       AND selected_method = 'alternative_id')
+    OR (event_type = 'consent_withdrawn' AND accepted = FALSE
+      AND selected_method IN ('uidai_portal_download', 'existing_zip'))
   )
 );
 
