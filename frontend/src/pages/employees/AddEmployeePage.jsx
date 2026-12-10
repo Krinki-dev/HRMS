@@ -3,9 +3,8 @@
  * @description 9-step employee onboarding. Merged best features from all archive variants.
  *
  * Improvements over previous version (v9 merge):
- *  - parseFullName() splits KYC full name into first/middle/last automatically
+ *  - Aadhaar is optional and is not collected through the HR onboarding screen
  *  - Pincode auto-lookup → fills state, district, city on blur
- *  - 5 Aadhaar states: ok / dup_draft / dup_emp / no_kyc / kyc_old — each with contextual action buttons
  *  - Employee DB record created at Step 3 (Employment) — not Step 1
  *  - Skippable steps (Education, Family, Experience, Bank, Documents)
  *  - skipLogin() — HR can add login credentials later
@@ -17,9 +16,8 @@
  *  - validateAll() safety check at final submission
  *  - Live EPF nominee % counter
  *  - nomineeFor (all / epf / esi) per family member
- *  - Full address auto-fill from KYC (houseNo, street, district, pincode, state)
+ *  - Pincode lookup fills state and district without identity-document automation
  *  - THEME.ICONS integrated throughout
- *  - sessionStorage guard prevents double-applying KYC on refresh
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams }        from 'react-router-dom';
@@ -541,8 +539,8 @@ export default function AddEmployeePage() {
   // ─── Derived values ───────────────────────────────────────────────
   const nomineeTotal  = Math.round(family.filter(f => f.isNominee).reduce((s, f) => s + parseFloat(f.nomineePercentage || 0), 0) * 100) / 100;
   const currentStep   = STEPS[step - 1];
-  const kycLockPerson = {};
-  const kycLockAddr   = {};
+  const prefilledPersonFields = {};
+  const prefilledAddressFields = {};
 
   // ─── Render ───────────────────────────────────────────────────────
 
@@ -596,16 +594,16 @@ export default function AddEmployeePage() {
 
             <Section title="Full Legal Name" emoji="📝" compact>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <F label="First Name" error={errors.firstName} hint={kycLockPerson.firstName ? '🔒 From KYC' : ''}>
-                  <TI placeholder="First name" value={p1.firstName} onChange={e => setP1(p => ({ ...p, firstName: e.target.value }))} disabled={kycLockPerson.firstName} />
+                <F label="First Name" error={errors.firstName} hint={prefilledPersonFields.firstName ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="First name" value={p1.firstName} onChange={e => setP1(p => ({ ...p, firstName: e.target.value }))} disabled={prefilledPersonFields.firstName} />
                 </F>
-                <F label="Middle Name" hint={kycLockPerson.middleName ? '🔒 From KYC' : ''}>
-                  <TI placeholder="Middle name (optional)" value={p1.middleName} onChange={e => setP1(p => ({ ...p, middleName: e.target.value }))} disabled={kycLockPerson.middleName} />
+                <F label="Middle Name" hint={prefilledPersonFields.middleName ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="Middle name (optional)" value={p1.middleName} onChange={e => setP1(p => ({ ...p, middleName: e.target.value }))} disabled={prefilledPersonFields.middleName} />
                 </F>
-                <F label="Last Name" hint={kycLockPerson.lastName ? '🔒 From KYC' : ''}>
-                  <TI placeholder="Last name" value={p1.lastName} onChange={e => setP1(p => ({ ...p, lastName: e.target.value }))} disabled={kycLockPerson.lastName} />
+                <F label="Last Name" hint={prefilledPersonFields.lastName ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="Last name" value={p1.lastName} onChange={e => setP1(p => ({ ...p, lastName: e.target.value }))} disabled={prefilledPersonFields.lastName} />
                 </F>
-                <F label="Father's Name" hint="Editable even if from KYC">
+                <F label="Father's Name" hint="Optional">
                   <TI placeholder="Father's full name" value={p1.fatherName} onChange={e => setP1(p => ({ ...p, fatherName: e.target.value }))} />
                 </F>
                 <F label="Mother's Name">
@@ -626,26 +624,26 @@ export default function AddEmployeePage() {
         {/* ── STEP 2: Address & Contact ────────────────────────── */}
         {step === 2 && (
           <div>
-            <StepHero icon="🏠" color="green" title="Address & Contact" subtitle="Addresses auto-filled from KYC — pincode lookup fills state and district" />
+            <StepHero icon="🏠" color="green" title="Address & Contact" subtitle="Enter the address manually; pincode lookup can fill state and district." />
 
             <Section title="Local / Current Address" emoji="📍" compact>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                 {[
-                  ['House / Flat No', 'houseNo',     kycLockAddr.houseNo,     'Flat / House no.'],
-                  ['Street / Area',   'street',      kycLockAddr.street,      'Street / area'],
-                  ['Village / City',  'villageCity', kycLockAddr.villageCity, 'City / village'],
-                  ['District',        'district',    kycLockAddr.district,    'District'],
-                  ['State',           'state',       kycLockAddr.state,       'State'],
+                  ['House / Flat No', 'houseNo',     prefilledAddressFields.houseNo,     'Flat / House no.'],
+                  ['Street / Area',   'street',      prefilledAddressFields.street,      'Street / area'],
+                  ['Village / City',  'villageCity', prefilledAddressFields.villageCity, 'City / village'],
+                  ['District',        'district',    prefilledAddressFields.district,    'District'],
+                  ['State',           'state',       prefilledAddressFields.state,       'State'],
                   ['Country',         'country',     false,                   'Country'],
                 ].map(([lbl, key, locked, ph]) => (
-                  <F key={key} label={lbl} hint={locked ? '🔒 From KYC' : ''}>
+                  <F key={key} label={lbl} hint={locked ? '🔒 Prefilled' : ''}>
                     <TI placeholder={ph} value={localAddr[key]} disabled={locked}
                       onChange={e => setLocalAddr(p => ({ ...p, [key]: e.target.value }))} />
                   </F>
                 ))}
-                <F label="Pincode" error={errors.localPincode} hint={kycLockAddr.pincode ? '🔒 From KYC' : ''}>
+                <F label="Pincode" error={errors.localPincode} hint={prefilledAddressFields.pincode ? '🔒 Prefilled' : ''}>
                   <TI placeholder="6-digit pincode" value={localAddr.pincode} maxLength={6}
-                    disabled={kycLockAddr.pincode}
+                    disabled={prefilledAddressFields.pincode}
                     onChange={e => setLocalAddr(p => ({ ...p, pincode: e.target.value }))}
                     onBlur={handleLocalPincodeBlur} />
                   {pincodeLookupStatus === 'loading' && <p className="text-xs text-blue-600 mt-0.5">{THEME.ICONS.SEARCH} Looking up…</p>}
@@ -699,11 +697,11 @@ export default function AddEmployeePage() {
                 <F label="Work Email" req={!p1.personalEmail} error={errors.workEmail}>
                   <TI type="email" placeholder="name@company.com" value={p1.workEmail} onChange={e => setP1(p => ({ ...p, workEmail: e.target.value }))} />
                 </F>
-                <F label="Date of Birth" req error={errors.dateOfBirth} hint={kycLockPerson.dateOfBirth ? '🔒 From KYC' : ''}>
-                  <TI type="date" value={p1.dateOfBirth} disabled={kycLockPerson.dateOfBirth} onChange={e => setP1(p => ({ ...p, dateOfBirth: e.target.value }))} />
+                <F label="Date of Birth" req error={errors.dateOfBirth} hint={prefilledPersonFields.dateOfBirth ? '🔒 Prefilled' : ''}>
+                  <TI type="date" value={p1.dateOfBirth} disabled={prefilledPersonFields.dateOfBirth} onChange={e => setP1(p => ({ ...p, dateOfBirth: e.target.value }))} />
                 </F>
-                <F label="Gender" req error={errors.gender} hint={kycLockPerson.gender ? '🔒 From KYC' : ''}>
-                  <SI value={p1.gender} onChange={e => setP1(p => ({ ...p, gender: e.target.value }))} options={GENDER_OPTS} placeholder="Select gender" disabled={kycLockPerson.gender} />
+                <F label="Gender" req error={errors.gender} hint={prefilledPersonFields.gender ? '🔒 Prefilled' : ''}>
+                  <SI value={p1.gender} onChange={e => setP1(p => ({ ...p, gender: e.target.value }))} options={GENDER_OPTS} placeholder="Select gender" disabled={prefilledPersonFields.gender} />
                 </F>
                 <F label="Blood Group"><SI value={p1.bloodGroup} onChange={e => setP1(p => ({ ...p, bloodGroup: e.target.value }))} options={BLOOD_OPTS} placeholder="Select" /></F>
                 <F label="Nationality"><SI value={p1.nationality} onChange={e => setP1(p => ({ ...p, nationality: e.target.value }))} options={NAT_OPTS} /></F>
@@ -900,8 +898,8 @@ export default function AddEmployeePage() {
             </Section>
             <Section title="Statutory IDs" emoji="🪪" compact>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <F label="PAN Number" hint={kycLockPerson.panNumber ? '🔒 From KYC' : ''}>
-                  <TI placeholder="ABCDE1234F" value={p1.panNumber} maxLength={10} disabled={kycLockPerson.panNumber}
+                <F label="PAN Number" hint={prefilledPersonFields.panNumber ? '🔒 Prefilled' : ''}>
+                  <TI placeholder="ABCDE1234F" value={p1.panNumber} maxLength={10} disabled={prefilledPersonFields.panNumber}
                     onChange={e => setP1(p => ({ ...p, panNumber: e.target.value.toUpperCase() }))} />
                 </F>
                 <F label="UAN Number"><TI placeholder="12-digit UAN" value={p1.uanNumber} onChange={e => setP1(p => ({ ...p, uanNumber: e.target.value }))} /></F>
