@@ -197,4 +197,4 @@ const employeeExitService = {
 };
 
 module.exports = employeeExitService;
-module.exports._test = { money, calculateTotal };
+module.exports._test = { money, calculateTotal, findCompanyEmployee, findCompanyExit };
