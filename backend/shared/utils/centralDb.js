@@ -43,7 +43,7 @@ async function findKycById(tenantId, id) {
     SELECT id, created_at, method, aadhaar_hash, kyc_timestamp,
            name, dob, gender, careof, mobile_encrypted, email_encrypted,
            house, street, loc, vtc, po, subdist, dist, state, country, pc, pht,
-           task_id
+           signature_verified_at, signature_certificate_fingerprint, task_id
     FROM   central_kyc_records
     WHERE  tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
   `);
