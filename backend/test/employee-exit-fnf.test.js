@@ -32,3 +32,20 @@ test('Full & Final prevents recoveries exceeding earnings', () => {
 test('Full & Final caps individual rupee components to a safe operational limit', () => {
   assert.throws(() => _test.calculateTotal({ salaryAmount: 1000000001 }), /INVALID_AMOUNT/);
 });
+
+test('employee lookup is constrained to the authenticated company and active records', async () => {
+  let captured;
+  const db = { employees: { findFirst: async args => { captured = args; return null; } } };
+  await assert.rejects(_test.findCompanyEmployee(db, 'company-A', 'employee-B'), /NOT_FOUND/);
+  assert.deepEqual(captured.where, { id: 'employee-B', company_id: 'company-A', deleted_at: null });
+});
+
+test('exit lookup is constrained through the employee company relation', async () => {
+  let captured;
+  const db = { employee_exits: { findFirst: async args => { captured = args; return null; } } };
+  await assert.rejects(_test.findCompanyExit(db, 'company-A', 'employee-B'), /EXIT_NOT_FOUND/);
+  assert.deepEqual(captured.where, {
+    employee_id: 'employee-B',
+    employee: { company_id: 'company-A', deleted_at: null },
+  });
+});
