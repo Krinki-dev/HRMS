@@ -110,6 +110,6 @@ test('identity workbook sheet accepts only opaque server-issued KYC references',
     IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarNumber: '123456789012', otp: '123456' }],
   };
   const rejected = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, unsafe, { mode: 'create-only' });
-  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && /Unknown field/.test(error.message)) === false);
-  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && /Required value/.test(error.message)));
+  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'aadhaarNumber' && /Unknown column/.test(error.message)));
+  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'otp' && /Unknown column/.test(error.message)));
 });
