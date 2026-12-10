@@ -676,6 +676,7 @@ export default function AutomationPage() {
   // ── eKYC state (unchanged) ──
   const [step,         setStep]         = useState('aadhaar');
   const [aadhaar,      setAadhaar]      = useState(urlAadhaar);
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [dupInfo,      setDupInfo]      = useState(null);
   const [dupChecking,  setDupChecking]  = useState(false);
   const [activeTaskId, setActiveTaskId] = useState(null);
@@ -728,6 +729,7 @@ export default function AutomationPage() {
   async function handleAadhaarSubmit(e) {
     e.preventDefault();
     if (clean.length !== 12) { toast.error('Enter full 12-digit Aadhaar'); return; }
+    if (!consentAccepted) { toast.error('The Aadhaar holder must provide consent before verification.'); return; }
     setDupChecking(true);
     try {
       const r = await A.checkDup({ aadhaarNumber: clean });
@@ -747,7 +749,7 @@ export default function AutomationPage() {
   });
 
   function reset() {
-    setStep('aadhaar'); setAadhaar(urlMode === 'referred' ? urlAadhaar : '');
+    setStep('aadhaar'); setAadhaar(urlMode === 'referred' ? urlAadhaar : ''); setConsentAccepted(false);
     setDupInfo(null); setActiveTaskId(null);
   }
 
@@ -993,7 +995,11 @@ export default function AutomationPage() {
                       </div>
                     </div>
                   )}
-                  <button type="submit" disabled={dupChecking||clean.length!==12}
+                  <label className="flex items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
+                    <input type="checkbox" checked={consentAccepted} onChange={e=>setConsentAccepted(e.target.checked)} className="mt-0.5" />
+                    <span>I am the Aadhaar holder and voluntarily consent to offline e-KYC for employee onboarding. I understand the purpose and that I may use an alternative identity document instead.</span>
+                  </label>
+                  <button type="submit" disabled={dupChecking||clean.length!==12||!consentAccepted}
                     className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2">
                     {dupChecking&&<span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>}
                     {dupChecking?'Checking…':'Continue →'}
