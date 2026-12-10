@@ -103,13 +103,13 @@ export default function CandidateVerificationPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8">
       <section className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Secure candidate self-service</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{session.subjectType === 'employee' ? 'Secure employee self-service' : 'Secure candidate self-service'}</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">Identity verification preference</h1>
         <p className="mt-2 text-sm text-slate-600">Hello {session.candidateName}. This request is from <strong>{session.employerName}</strong>{session.jobTitle ? ' for ' + session.jobTitle : ''}.</p>
 
         <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
           <p className="font-semibold text-slate-900">Purpose and your choice</p>
-          <p className="mt-2">The employer is asking for identity verification for recruitment and pre-employment onboarding. Aadhaar-based offline verification is voluntary. You may choose an alternative identity document instead, and declining Aadhaar will not by itself stop the recruitment process.</p>
+          <p className="mt-2">The employer is asking for identity verification for {session.subjectType === 'employee' ? 'employee onboarding / employment records' : 'recruitment and pre-employment onboarding'}. Aadhaar-based offline verification is voluntary. You may choose an alternative identity document instead, and declining Aadhaar will not by itself stop the recruitment process.</p>
           <p className="mt-2">If you later share an Offline e-KYC file, it may contain your name, address, date or year of birth, gender, photograph, a reference ID and masked contact hashes. The intended recipients are the employer’s authorised recruitment/HR personnel. HRMS will not accept or process a file until the employer’s OVSE status, the service-provider arrangement and signature-validation controls are cleared.</p>
           <p className="mt-2">No file is collected in this step. Before any future upload, the employer must show you the exact retention period, grievance contact and final recipient details, then ask for consent again. Refusing Aadhaar does not by itself stop recruitment; an alternative identity route is available.</p>
           {session.employerContact && <p className="mt-2">Employer contact: <a className="text-blue-700 underline" href={'mailto:' + session.employerContact}>{session.employerContact}</a></p>}
