@@ -132,7 +132,7 @@ export default function CandidateDetailPage() {
             {c.stage === 'offer' && offer?.status === 'accepted' && (
               <>
                 <Button variant="outline" disabled={inviteMutation.isPending} onClick={() => inviteMutation.mutate()}>
-                  {inviteMutation.isPending ? 'Creating link…' : 'Send onboarding link'}
+                  {inviteMutation.isPending ? 'Creating link…' : 'Create onboarding link'}
                 </Button>
                 <Button onClick={() => setConvertModal(true)}>✅ Convert to Employee</Button>
               </>
