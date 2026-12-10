@@ -123,6 +123,21 @@ module.exports = {
       sendError(res, ERROR_CODES.SERVER, 'Unable to load candidate verification session.', 500);
     }
   },
+  withdrawCandidateVerificationConsent: async (req, res) => {
+    try {
+      if (!req.tenant?.id) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      const result = await candidateVerification.withdrawCandidateVerificationConsent({
+        centralTenantId: req.tenant.id,
+        token: req.get('x-candidate-session'),
+      });
+      sendSuccess(res, result, 'Your Aadhaar consent withdrawal has been recorded.');
+    } catch (e) {
+      if (e.message === 'CANDIDATE_SESSION_UNAVAILABLE') return sendError(res, ERROR_CODES.NOT_FOUND, 'This consent cannot be withdrawn from this link.', 410);
+      if (e.message === 'INVALID_CANDIDATE_SESSION') return sendError(res, ERROR_CODES.VALIDATION, 'Invalid candidate verification link.', 400);
+      console.error('[CandidateVerification] Consent withdrawal failed:', e.message);
+      sendError(res, ERROR_CODES.SERVER, 'Unable to record consent withdrawal. Please contact the employer.', 500);
+    }
+  },
   recordCandidateVerificationChoice: async (req, res) => {
     try {
       if (!req.tenant?.id) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
