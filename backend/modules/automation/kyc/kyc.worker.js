@@ -200,18 +200,34 @@ function parseKycXml(xmlString) {
     trimValues: true,
   }).parse(xmlString);
 
-  const root = parsed.OfflinePaperlessKyc || parsed.OfflinePaperlessKycVer2;
+  const findNode = (node, key) => {
+    if (!node || typeof node !== 'object') return null;
+    if (node[key] !== undefined) return Array.isArray(node[key]) ? node[key][0] : node[key];
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          const found = findNode(item, key);
+          if (found) return found;
+        }
+      } else if (value && typeof value === 'object') {
+        const found = findNode(value, key);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  const root = findNode(parsed, 'OfflinePaperlessKyc') || findNode(parsed, 'OfflinePaperlessKycVer2');
   if (!root || typeof root !== 'object') throw new Error('Unsupported UIDAI Offline e-KYC XML format');
-  const status = root['@_Status'] || root['@_status'];
+  const attr = (node, key) => {
+    const value = node?.[`@_${key}`] ?? node?.[`@${key}`] ?? node?.[key];
+    return value === undefined || value === null || typeof value === 'object' || String(value).trim() === '' ? null : String(value).trim();
+  };
+  const status = attr(root, 'Status') || attr(root, 'status');
   if (status && status !== '1') throw new Error(`UIDAI Status=${status} — KYC verification failed`);
 
-  const uidData = root.UidData || {};
-  const poi = uidData.Poi || {};
-  const poa = uidData.Poa || {};
-  const attr = (node, key) => {
-    const value = node?.[`@_${key}`];
-    return value === undefined || value === null || String(value).trim() === '' ? null : String(value).trim();
-  };
+  const uidData = findNode(root, 'UidData') || root;
+  const poi = findNode(uidData, 'Poi') || findNode(root, 'Poi') || {};
+  const poa = findNode(uidData, 'Poa') || findNode(root, 'Poa') || {};
 
   const referenceId = attr(root, 'referenceId');
   const kycTimestamp = attr(root, 'ts') || attr(root, 'timestamp');
