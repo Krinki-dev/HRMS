@@ -252,6 +252,17 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
   };
 }
 
+function requireTrustedUidaiSignature(result) {
+  if (!result || result.valid !== true || result.trusted !== true ||
+      typeof result.certificateFingerprint !== 'string' || !result.certificateFingerprint.trim()) {
+    throw new Error('UIDAI_SIGNATURE_NOT_VERIFIED');
+  }
+  return {
+    verifiedAt: result.verifiedAt || new Date().toISOString(),
+    certificateFingerprint: result.certificateFingerprint.trim(),
+  };
+}
+
 function encodePhoto(photoBase64) {
   if (!photoBase64) return null;
   if (photoBase64.startsWith('data:')) return photoBase64;
@@ -363,6 +374,13 @@ async function run(taskId, payload, helpers) {
     const xmlBuffer = zip.readFile(xmlEntry, shareCode);
     if (!xmlBuffer || xmlBuffer.length !== expandedSize) throw new Error('UIDAI XML extraction failed');
     const xmlContent = xmlBuffer.toString('utf-8');
+    // Parsing is not verification. A trusted verifier must validate the full
+    // UIDAI XMLDSig against the current official offline e-KYC certificate.
+    // Until that adapter is configured, fail closed and do not accept/store data.
+    if (typeof helpers.verifyUidaiXmlSignature !== 'function') {
+      throw new Error('UIDAI_SIGNATURE_VERIFIER_NOT_CONFIGURED');
+    }
+    const signature = requireTrustedUidaiSignature(await helpers.verifyUidaiXmlSignature(xmlContent));
     const kyc = parseKycXml(xmlContent, clean);
     const photoDataUrl = encodePhoto(kyc.photoBase64);
     const reviewData = {
@@ -374,6 +392,8 @@ async function run(taskId, payload, helpers) {
       po: kyc.po, subdist: kyc.subdist, dist: kyc.dist, state: kyc.state,
       country: kyc.country, pc: kyc.pc, pincode: kyc.pincode,
       photo: photoDataUrl, method: 'otp_based',
+      signatureVerified: true, signatureVerifiedAt: signature.verifiedAt,
+      signatureCertificateFingerprint: signature.certificateFingerprint,
     };
     await updateTask(taskId, { status: 'review_required', result_data: encrypt(JSON.stringify(reviewData)) });
     const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT);
@@ -416,5 +436,5 @@ async function run(taskId, payload, helpers) {
   }
 }
 
-module.exports = { run, parseKycXml };
+module.exports = { run, parseKycXml, requireTrustedUidaiSignature };
 
