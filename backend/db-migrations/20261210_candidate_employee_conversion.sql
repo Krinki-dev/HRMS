@@ -22,6 +22,59 @@ BEGIN
       ON DELETE RESTRICT
       ON UPDATE CASCADE;
   END IF;
-END $$;
+END $;
+
+CREATE TABLE IF NOT EXISTS candidate_onboarding_invites (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL,
+  candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  last_accessed_at TIMESTAMPTZ,
+  selected_method TEXT,
+  method_selected_at TIMESTAMPTZ,
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS candidate_onboarding_invites_company_candidate_idx
+  ON candidate_onboarding_invites(company_id, candidate_id);
+CREATE INDEX IF NOT EXISTS candidate_onboarding_invites_expires_idx
+  ON candidate_onboarding_invites(expires_at);
+
+CREATE TABLE IF NOT EXISTS candidate_onboarding_consents (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL,
+  candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  invite_id TEXT NOT NULL REFERENCES candidate_onboarding_invites(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  method TEXT NOT NULL,
+  scope_summary TEXT,
+  notice_version TEXT NOT NULL,
+  consented_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  withdrawn_at TIMESTAMPTZ,
+  ip_address TEXT,
+  user_agent TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS candidate_onboarding_consents_company_candidate_idx
+  ON candidate_onboarding_consents(company_id, candidate_id, consented_at);
+CREATE INDEX IF NOT EXISTS candidate_onboarding_consents_invite_method_idx
+  ON candidate_onboarding_consents(invite_id, method);
+
+CREATE TABLE IF NOT EXISTS candidate_documents (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL,
+  candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  invite_id TEXT NOT NULL REFERENCES candidate_onboarding_invites(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  original_name TEXT NOT NULL,
+  object_key TEXT NOT NULL UNIQUE,
+  mime_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS candidate_documents_company_candidate_idx
+  ON candidate_documents(company_id, candidate_id);
+CREATE INDEX IF NOT EXISTS candidate_documents_invite_idx
+  ON candidate_documents(invite_id);
 
 COMMIT;
