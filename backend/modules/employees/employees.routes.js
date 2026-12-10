@@ -191,6 +191,7 @@ router.delete(
 );
 
 router.get('/:id/documents', checkPermission('employees', 'view'), ctrl.getDocuments);
+router.get('/:id/candidate-onboarding-documents', checkSensitivePermission('employees', 'view_sensitive'), ctrl.getCandidateOnboardingDocuments);
 router.post(
   '/:id/documents',
   requireSetupComplete,
