@@ -133,7 +133,7 @@ export default function CandidateDetailPage() {
           <div className="mt-3 flex flex-col sm:flex-row gap-2">
             <input readOnly value={verificationLink.linkUrl} className="min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs" />
             <Button size="sm" onClick={() => navigator.clipboard.writeText(verificationLink.linkUrl).then(() => toast.success('Link copied.')).catch(() => toast.error('Copy failed; select and copy the link manually.'))}>Copy link</Button>
-            <Button size="sm" variant="outline" onClick={() => recruitmentApi.revokeCandidateVerificationLink(id).then(() => { setVerificationLink(null); toast.success('Link revoked.'); }).catch(e => toast.error(e.response?.data?.message || 'Could not revoke link.'))}>Revoke</Button>
+            <Button size="sm" variant="outline" onClick={() => recruitmentApi.revokeCandidateVerificationLink(id).then((result) => { const payload = result?.data || result; if (Number(payload?.revoked || 0) > 0) { setVerificationLink(null); toast.success('Unused link revoked.'); } else { toast.success('This link has already been used. The candidate can still withdraw their consent from the same link.'); } }).catch(e => toast.error(e.response?.data?.message || 'Could not revoke link.'))}>Revoke</Button>
           </div>
         </div>
       )}
