@@ -16,7 +16,7 @@ const valid = {
 
 test('employee workbook defines relational child sheets with stable Employee Code references', () => {
   assert.deepEqual(EMPLOYEE_WORKBOOK_SCHEMA.sheets.map((sheet) => sheet.name), [
-    'Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment',
+    'Employees', 'IdentityVerification', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment',
   ]);
   for (const sheet of EMPLOYEE_WORKBOOK_SCHEMA.sheets.filter((item) => item.parent)) {
     assert.equal(sheet.parent.field, 'employeeCode');
@@ -96,4 +96,20 @@ test('requires Employee Code and accepts native Excel date values', () => {
   const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data);
   assert.ok(result.errors.some((error) => error.sheet === 'Employees' && error.field === 'employeeCode'));
   assert.ok(!result.errors.some((error) => error.field === 'dateOfJoining'));
+});
+
+test('identity workbook sheet accepts only opaque server-issued KYC references', () => {
+  const data = {
+    ...valid,
+    IdentityVerification: [{ employeeCode: 'EMP0001', kycReferenceId: 'opaque-kyc-reference-123' }],
+  };
+  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data, { mode: 'create-only' });
+  assert.equal(result.valid, true);
+  const unsafe = {
+    ...valid,
+    IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarNumber: '123456789012', otp: '123456' }],
+  };
+  const rejected = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, unsafe, { mode: 'create-only' });
+  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && /Unknown field/.test(error.message)) === false);
+  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && /Required value/.test(error.message)));
 });
