@@ -11,7 +11,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const service = read('modules/recruitment/candidateVerification.service.js');
 const routes = read('modules/recruitment/recruitment.routes.js');
 const migration = read('db-migrations/20261210_candidate_verification_sessions.sql');
-const page = fs.readFileSync(path.join(root, '../../frontend/src/pages/recruitment/CandidateVerificationPage.jsx'), 'utf8');
+const page = fs.readFileSync(path.join(root, '../frontend/src/pages/recruitment/CandidateVerificationPage.jsx'), 'utf8');
 
 test('candidate verification links use random bearer tokens and persist only token hashes', () => {
   assert.match(service, /crypto\.randomBytes\(32\)\.toString\('base64url'\)/);
@@ -23,7 +23,8 @@ test('candidate verification links use random bearer tokens and persist only tok
 
 test('candidate sessions are tenant-scoped, expire and can be revoked', () => {
   assert.match(service, /withTenantRLS\(centralPrisma, centralTenantId/);
-  assert.match(service, /company_id: companyId, candidate_id: candidateId/);
+  assert.match(service, /company_id = \\$\\{companyId\\}::uuid/);
+  assert.match(service, /candidate_id = \\$\\{candidateId\\}::uuid/);
   assert.match(service, /expires_at > NOW\(\)/);
   assert.match(service, /status = 'revoked'/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
