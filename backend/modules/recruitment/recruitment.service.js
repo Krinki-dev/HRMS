@@ -618,6 +618,17 @@ const recruitmentService = {
         where: { id: c.job.requisition.id },
         data: { filled_count: { increment: 1 } },
       });
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: data.convertedBy || null,
+          module: 'recruitment',
+          action: 'convert_candidate',
+          record_id: candidateId,
+          record_type: 'candidate_conversion',
+          new_values: JSON.stringify({ employeeId: employee.id, employeeCode: code, joiningDate }),
+        },
+      });
 
       return { employee, employeeCode: code, onboardingDraftCreated: true };
     }, { isolationLevel: 'Serializable' });
