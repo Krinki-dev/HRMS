@@ -84,7 +84,8 @@ exports.saveDraftStep = async (req, res) => {
     return sendSuccess(res, result, `Step ${step} saved`);
   } catch (e) {
     console.error('[saveDraftStep] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to save step', 500);
+    const status = e.message === 'EMPLOYEE_NOT_FOUND_OR_NOT_IN_COMPANY' ? 404 : 500;
+    return sendError(res, status === 404 ? ERROR_CODES.NOT_FOUND : ERROR_CODES.SERVER, e.message || 'Failed to save step', status);
   }
 };
 
