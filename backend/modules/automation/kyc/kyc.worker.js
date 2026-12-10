@@ -41,6 +41,9 @@ function makeLogger(taskId, addTaskLog) {
 function friendlyErrorMessage(err) {
   const message = String(err?.message || err || 'Automation failed').toLowerCase();
   if (message.includes('review not confirmed')) return `${THEME.ICONS.WARNING} Review was not confirmed. Please verify the data.`;
+  if (message.includes('uidai_signature_verifier_not_configured')) return 'UIDAI XML signature verification is not configured. No Aadhaar data was accepted or saved.';
+  if (message.includes('uidai_signature_not_verified')) return 'UIDAI XML signature could not be trusted. No Aadhaar data was accepted or saved.';
+  if (message.includes('uidai portal automation is disabled')) return 'UIDAI portal automation is disabled pending compliance approval.';
   if (message.includes('otp not confirmed')) return `${THEME.ICONS.ERROR} OTP verification failed. Please retry with the correct 6-digit code.`;
   if (message.includes('too many captcha attempts')) return `${THEME.ICONS.LOCK} Too many captcha attempts. Task aborted for security.`;
   if (message.includes('dashboard not reached')) return `${THEME.ICONS.BROWSER} UIDAI dashboard unreachable. Portal might be down.`;
