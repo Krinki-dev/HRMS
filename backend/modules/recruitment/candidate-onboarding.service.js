@@ -152,7 +152,7 @@ async function uploadZip(db, token, buffer, originalName, metadata = {}) {
   const entries = archive.getEntries().filter(entry => !entry.isDirectory);
   if (!entries.length || entries.length > MAX_FILES) throw new Error('ZIP_FILE_COUNT_INVALID');
   const existingDocuments = await db.candidate_documents.findMany({
-    where: { invite_id: invite.id },
+    where: { company_id: invite.company_id, candidate_id: candidate.id },
     select: { size_bytes: true },
   });
   const existingBytes = existingDocuments.reduce((sum, item) => sum + Number(item.size_bytes || 0), 0);
