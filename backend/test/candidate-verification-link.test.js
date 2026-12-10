@@ -60,7 +60,7 @@ test('alternative identity route does not require Aadhaar consent', () => {
 test('consent withdrawal column exists and public choice endpoint is tenant-module gated', () => {
   assert.match(migration, /consent_withdrawn_at TIMESTAMPTZ/);
   const controller = read('modules/recruitment/recruitment.controller.js');
-  assert.ok(controller.includes("if (!req.tenant?.id || !hasRecruitmentModule(req))"));
+  assert.ok(controller.includes("if (!req.tenant?.id || !hasIdentityVerificationModule(req))"));
   assert.ok(controller.includes("res.set('Cache-Control', 'no-store')"));
 });
 
