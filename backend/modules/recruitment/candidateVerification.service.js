@@ -278,6 +278,7 @@ async function revokeCandidateVerificationLink({ db, companyId, centralTenantId,
     WHERE tenant_id = ${centralTenantId}::uuid
       AND company_id = ${companyId}::uuid
       AND candidate_id = ${candidateId}::uuid
+      AND subject_type = 'candidate'
       AND status IN ('issued', 'alternative_requested')
       AND revoked_at IS NULL
   `);
