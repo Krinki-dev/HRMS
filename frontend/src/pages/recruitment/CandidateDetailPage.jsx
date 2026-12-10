@@ -75,9 +75,10 @@ export default function CandidateDetailPage() {
   const convertMutation = useMutation({
     mutationFn: ({ cId, joiningDate }) => recruitmentApi.convertToEmployee(cId, { joiningDate }),
     onSuccess: (res) => {
-      toast.success(`Employee ${res.data.employeeCode} created!`);
+      const payload = res?.data || res;
+      toast.success(`Employee ${payload.employeeCode} created!`);
       setConvertModal(false);
-      navigate(`/employees/${res.data.employee.id}`);
+      navigate(`/employees/${payload.employee.id}`);
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed.'),
   });
@@ -102,7 +103,7 @@ export default function CandidateDetailPage() {
     onSuccess: () => { toast.success('Stage updated.'); queryClient.invalidateQueries(['candidate', id]); setRejectModal(false); },
   });
 
-  const c = data?.data;
+  const c = data?.data || data;
   if (isLoading) return <div className="flex justify-center items-center h-64"><Spinner size="lg" /></div>;
   if (!c) return <div className="text-center py-20 text-gray-400">Candidate not found.</div>;
 
@@ -157,13 +158,13 @@ export default function CandidateDetailPage() {
             <div className="mt-3 space-y-2">
               {candidateDocsQuery.isLoading && <p className="text-sm text-gray-500">Loading documents…</p>}
               {candidateDocsQuery.isError && <p className="text-sm text-red-600">{candidateDocsQuery.error.response?.data?.message || 'Document access denied or unavailable.'}</p>}
-              {(candidateDocsQuery.data?.data || []).map(doc => (
+              {(Array.isArray(candidateDocsQuery.data) ? candidateDocsQuery.data : candidateDocsQuery.data?.data || []).map(doc => (
                 <div key={doc.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm">
                   <span className="min-w-0 truncate">{doc.fileName}</span>
                   <a href={doc.downloadUrl} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-blue-700 underline">Download</a>
                 </div>
               ))}
-              {!candidateDocsQuery.isLoading && !candidateDocsQuery.isError && (candidateDocsQuery.data?.data || []).length === 0 && (
+              {!candidateDocsQuery.isLoading && !candidateDocsQuery.isError && (Array.isArray(candidateDocsQuery.data) ? candidateDocsQuery.data : candidateDocsQuery.data?.data || []).length === 0 && (
                 <p className="text-sm text-gray-500">No candidate documents uploaded yet.</p>
               )}
             </div>
