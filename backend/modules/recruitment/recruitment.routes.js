@@ -26,6 +26,7 @@ router.put ('/jobs/:id/close',           can('edit'),   ctrl.closeJob);
 
 router.get ('/candidates',               can('view'),   ctrl.listCandidates);
 router.get ('/candidates/:id',           can('view'),   ctrl.getCandidate);
+router.get ('/candidates/:id/onboarding-documents', can('view'), perm.checkSensitivePermission('recruitment', 'view_sensitive'), ctrl.listCandidateOnboardingDocuments);
 router.post('/candidates',               can('create'), ctrl.addCandidate);
 router.put ('/candidates/:id',           can('edit'),   ctrl.updateCandidate);
 router.put ('/candidates/:id/stage',     can('edit'),   ctrl.moveStage);
