@@ -3,6 +3,7 @@
  * @description Recruitment module business logic with Mac-style enriched logging.
  */
 const logger = require('../../shared/utils/logger');
+const crypto = require('crypto');
 const { THEME } = require('../../shared/utils/uiConstants');
 
 const STAGES = ['applied', 'screening', 'interview', 'offer', 'joined', 'rejected'];
@@ -23,6 +24,34 @@ const parseJSON = (str, fallback = []) => {
 };
 
 const recruitmentService = {
+
+  createCandidateOnboardingInvite: async (db, companyId, candidateId, createdBy) => {
+    return db.$transaction(async (tx) => {
+      const candidate = await tx.candidates.findFirst({
+        where: { id: candidateId, company_id: companyId, deleted_at: null },
+        select: { id: true, first_name: true, last_name: true, email: true },
+      });
+      if (!candidate) throw new Error('NOT_FOUND');
+
+      await tx.candidate_onboarding_invites.updateMany({
+        where: { candidate_id: candidateId, company_id: companyId, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+
+      const token = crypto.randomBytes(32).toString('base64url');
+      const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+      await tx.candidate_onboarding_invites.create({
+        data: {
+          company_id: companyId,
+          candidate_id: candidateId,
+          token_hash: crypto.createHash('sha256').update(token).digest('hex'),
+          expires_at: expiresAt,
+          created_by: createdBy,
+        },
+      });
+      return { candidateId, candidateName: `${candidate.first_name} ${candidate.last_name || ''}`.trim(), candidateToken: token, expiresAt };
+    }, { isolationLevel: 'Serializable' });
+  },
 
   dashboard: async (db, companyId) => {
     logger.debug(`${THEME.ICONS.INFO} Fetching recruitment dashboard metrics for company: ${companyId}`);
