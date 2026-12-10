@@ -5,6 +5,9 @@ const logger = require('../../shared/utils/logger');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { EMPLOYEE_WORKBOOK_SCHEMA } = require('./employee-workbook.schema');
 const { buildEmployeeWorkbook } = require('./employeeWorkbookXlsx');
+const { parseEmployeeWorkbook } = require('./employeeWorkbookXlsx');
+const { validateWorkbookData } = require('../../shared/import-export/workbookSchema');
+const crypto = require('crypto');
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -194,6 +197,24 @@ module.exports = {
 
     const result = await svc.bulkImport(req.db, req.user.companyId, rows, actor(req));
     sendSuccess(res, result, `Imported ${result.success} employees successfully.`, 201);
+  }),
+
+  previewWorkbookImport: wrap(async (req, res) => {
+    if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'Select an .xlsx workbook to preview.', 400);
+    const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
+    const mode = String(req.body?.mode || 'create-only');
+    const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
+    const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+    const errors = validation.errors.slice(0, 500);
+    sendSuccess(res, {
+      valid: validation.valid,
+      mode,
+      rowCount: validation.rowCount,
+      sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
+      errorCount: validation.errors.length,
+      errors,
+      fileDigest,
+    }, validation.valid ? 'Workbook preview is valid. No records have been changed.' : 'Workbook contains validation errors. No records have been changed.');
   }),
 
   downloadWorkbookTemplate: (req, res) => {
