@@ -1011,6 +1011,35 @@ CREATE TABLE IF NOT EXISTS public.candidate_verification_sessions (
 );
 
 
+CREATE INDEX IF NOT EXISTS candidate_verification_sessions_tenant_candidate_idx
+  ON public.candidate_verification_sessions (tenant_id, company_id, candidate_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS candidate_verification_sessions_expiry_idx
+  ON public.candidate_verification_sessions (expires_at)
+  WHERE status = 'issued';
+
+CREATE TABLE IF NOT EXISTS public.candidate_verification_consent_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL,
+  session_id UUID NOT NULL REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT,
+  candidate_id UUID NOT NULL,
+  event_type TEXT NOT NULL CHECK (event_type IN ('consent_granted', 'alternative_requested', 'consent_withdrawn')),
+  purpose TEXT NOT NULL,
+  consent_version TEXT,
+  selected_method TEXT NOT NULL
+    CHECK (selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id')),
+  accepted BOOLEAN NOT NULL,
+  occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT candidate_verification_event_consent_consistency CHECK (
+    (event_type = 'consent_granted' AND accepted = TRUE
+      AND selected_method IN ('uidai_portal_download', 'existing_zip')
+      AND consent_version IS NOT NULL)
+    OR (event_type = 'alternative_requested' AND accepted = FALSE
+      AND selected_method = 'alternative_id')
+    OR (event_type = 'consent_withdrawn' AND accepted = FALSE
+      AND selected_method IN ('uidai_portal_download', 'existing_zip'))
+  )
+);
+
 -- Keep the migration correct when Prisma db push has already created the
 -- structural tables in CI or a controlled deployment. Prisma schema models do
 -- not express these CHECK constraints or the append-only event FK.
@@ -1063,35 +1092,6 @@ BEGIN
       FOREIGN KEY (session_id) REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT;
   END IF;
 END $candidate_verification$;
-
-CREATE INDEX IF NOT EXISTS candidate_verification_sessions_tenant_candidate_idx
-  ON public.candidate_verification_sessions (tenant_id, company_id, candidate_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS candidate_verification_sessions_expiry_idx
-  ON public.candidate_verification_sessions (expires_at)
-  WHERE status = 'issued';
-
-CREATE TABLE IF NOT EXISTS public.candidate_verification_consent_events (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id UUID NOT NULL,
-  session_id UUID NOT NULL REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT,
-  candidate_id UUID NOT NULL,
-  event_type TEXT NOT NULL CHECK (event_type IN ('consent_granted', 'alternative_requested', 'consent_withdrawn')),
-  purpose TEXT NOT NULL,
-  consent_version TEXT,
-  selected_method TEXT NOT NULL
-    CHECK (selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id')),
-  accepted BOOLEAN NOT NULL,
-  occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT candidate_verification_event_consent_consistency CHECK (
-    (event_type = 'consent_granted' AND accepted = TRUE
-      AND selected_method IN ('uidai_portal_download', 'existing_zip')
-      AND consent_version IS NOT NULL)
-    OR (event_type = 'alternative_requested' AND accepted = FALSE
-      AND selected_method = 'alternative_id')
-    OR (event_type = 'consent_withdrawn' AND accepted = FALSE
-      AND selected_method IN ('uidai_portal_download', 'existing_zip'))
-  )
-);
 
 CREATE INDEX IF NOT EXISTS candidate_verification_consent_events_tenant_session_idx
   ON public.candidate_verification_consent_events (tenant_id, session_id, occurred_at);
