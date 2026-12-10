@@ -80,4 +80,24 @@ CREATE INDEX IF NOT EXISTS candidate_documents_company_candidate_idx
 CREATE INDEX IF NOT EXISTS candidate_documents_invite_idx
   ON candidate_documents(invite_id);
 
+-- Preserve candidate provenance while making submitted documents visible from
+-- the linked Employee Master record after a successful conversion.
+ALTER TABLE candidate_documents
+  ADD COLUMN IF NOT EXISTS employee_id TEXT;
+CREATE INDEX IF NOT EXISTS candidate_documents_employee_idx
+  ON candidate_documents(employee_id);
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'candidate_documents_employee_id_fkey'
+      AND conrelid = 'candidate_documents'::regclass
+  ) THEN
+    ALTER TABLE candidate_documents
+      ADD CONSTRAINT candidate_documents_employee_id_fkey
+      FOREIGN KEY (employee_id) REFERENCES employees(id)
+      ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
+END $;
+
 COMMIT;
