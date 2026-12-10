@@ -1,7 +1,7 @@
 -- Employee Full & Final approval and payment lifecycle.
 -- Existing settlements are retained as draft until reviewed; processed_at is not treated as proof of payment.
 ALTER TABLE "fnf_settlements"
-  ADD COLUMN IF NOT EXISTS "status" TEXT NOT NULL DEFAULT 'draft',
+  ADD COLUMN IF NOT EXISTS "status" TEXT,
   ADD COLUMN IF NOT EXISTS "created_by" TEXT,
   ADD COLUMN IF NOT EXISTS "approved_by" TEXT,
   ADD COLUMN IF NOT EXISTS "approved_at" TIMESTAMP(3),
@@ -9,6 +9,11 @@ ALTER TABLE "fnf_settlements"
   ADD COLUMN IF NOT EXISTS "payment_date" TIMESTAMP(3),
   ADD COLUMN IF NOT EXISTS "payment_notes" TEXT,
   ADD COLUMN IF NOT EXISTS "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+-- Do not reinterpret historical processed rows as paid without payment evidence.
+UPDATE "fnf_settlements" SET "status" = 'legacy_review' WHERE "status" IS NULL;
+ALTER TABLE "fnf_settlements" ALTER COLUMN "status" SET DEFAULT 'draft';
+ALTER TABLE "fnf_settlements" ALTER COLUMN "status" SET NOT NULL;
 
 DO $$
 BEGIN
@@ -29,4 +34,4 @@ CREATE INDEX IF NOT EXISTS "fnf_settlements_status_idx"
 
 ALTER TABLE "fnf_settlements"
   ADD CONSTRAINT "fnf_settlements_status_check"
-  CHECK ("status" IN ('draft', 'approved', 'paid'));
+  CHECK ("status" IN ('draft', 'approved', 'paid', 'legacy_review'));
