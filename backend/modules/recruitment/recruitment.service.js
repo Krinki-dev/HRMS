@@ -535,6 +535,12 @@ const recruitmentService = {
           where: { id: c.converted_employee_id, company_id: companyId, deleted_at: null },
         });
         if (!existingEmployee) throw new Error('CONVERSION_LINK_INVALID');
+        // Keep previously uploaded candidate documents attached to the Employee Master
+        // on retries as well; this is safe and idempotent.
+        await tx.candidate_documents.updateMany({
+          where: { company_id: companyId, candidate_id: candidateId, employee_id: null },
+          data: { employee_id: existingEmployee.id },
+        });
         return { employee: existingEmployee, employeeCode: existingEmployee.employee_code, alreadyConverted: true };
       }
       if (c.stage === 'rejected') throw new Error('CANDIDATE_REJECTED');
@@ -592,6 +598,13 @@ const recruitmentService = {
           employment_type: c.job.requisition.employment_type || 'full_time',
           status: 'active',
         },
+      });
+
+      // Link all candidate-submitted documents to the new Employee Master
+      // in the same transaction as conversion; the original candidate link is retained.
+      await tx.candidate_documents.updateMany({
+        where: { company_id: companyId, candidate_id: candidateId, employee_id: null },
+        data: { employee_id: employee.id },
       });
 
       const expiresAt = new Date();
