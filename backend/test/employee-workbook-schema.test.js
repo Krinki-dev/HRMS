@@ -113,3 +113,19 @@ test('identity workbook sheet accepts only opaque server-issued KYC references',
   assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'aadhaarNumber' && /Unknown column/.test(error.message)));
   assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'otp' && /Unknown column/.test(error.message)));
 });
+
+test('sample XLSX template round-trips every relational worksheet and validates', () => {
+  const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('../modules/employees/employeeWorkbookXlsx');
+  const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA);
+  const parsed = parseEmployeeWorkbook(workbook, EMPLOYEE_WORKBOOK_SCHEMA);
+  assert.deepEqual(
+    Object.keys(parsed.sheets).sort(),
+    EMPLOYEE_WORKBOOK_SCHEMA.sheets.map((sheet) => sheet.name).sort(),
+  );
+  assert.equal(parsed.sheets.Employees[0].employeeCode, 'EMP-SAMPLE-001');
+  assert.equal(parsed.sheets.ContactDetails[0].employeeCode, 'EMP-SAMPLE-001');
+  assert.equal(parsed.sheets.Addresses[0].employeeCode, 'EMP-SAMPLE-001');
+  assert.equal(parsed.sheets.IdentityVerification.length, 0);
+  const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode: 'create-only' });
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors));
+});
