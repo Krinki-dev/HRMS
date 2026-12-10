@@ -2,6 +2,7 @@
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { resolveCompanyId, resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const candidateVerification = require('./candidateVerification.service');
+const hasRecruitmentModule = (req) => Array.isArray(req.tenant?.enabledModules) && req.tenant.enabledModules.includes('recruitment');
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -108,7 +109,7 @@ module.exports = {
   }),
   getCandidateVerificationSession: async (req, res) => {
     try {
-      if (!req.tenant?.id || !req.db) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      if (!req.tenant?.id || !req.db || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
       const token = req.get('x-candidate-session');
       const result = await candidateVerification.getCandidateVerificationSession({
         db: req.db, centralTenantId: req.tenant.id, token,
@@ -125,7 +126,7 @@ module.exports = {
   },
   withdrawCandidateVerificationConsent: async (req, res) => {
     try {
-      if (!req.tenant?.id) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
+      if (!req.tenant?.id || !hasRecruitmentModule(req)) return sendError(res, ERROR_CODES.NOT_FOUND, 'Candidate verification session not found.', 404);
       const result = await candidateVerification.withdrawCandidateVerificationConsent({
         centralTenantId: req.tenant.id,
         token: req.get('x-candidate-session'),
