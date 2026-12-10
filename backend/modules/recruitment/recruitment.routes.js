@@ -7,6 +7,11 @@ const auth   = require('../../shared/middleware/auth');
 const perm   = require('../../shared/middleware/permission');
 const ctrl   = require('./recruitment.controller');
 
+// Candidate self-service routes are token-authenticated and intentionally public;
+// they must be declared before the employee-authenticated router middleware.
+router.get('/candidate-verification/session', ctrl.getCandidateVerificationSession);
+router.post('/candidate-verification/choice', ctrl.recordCandidateVerificationChoice);
+
 router.use(auth);
 router.use(perm.checkModuleEnabled('recruitment'));
 const can = (action) => perm.checkPermission('recruitment', action);
@@ -26,6 +31,8 @@ router.put ('/jobs/:id/close',           can('edit'),   ctrl.closeJob);
 
 router.get ('/candidates',               can('view'),   ctrl.listCandidates);
 router.get ('/candidates/:id',           can('view'),   ctrl.getCandidate);
+router.post('/candidates/:id/verification-link', can('edit'), ctrl.createCandidateVerificationLink);
+router.post('/candidates/:id/verification-link/revoke', can('edit'), ctrl.revokeCandidateVerificationLink);
 router.post('/candidates',               can('create'), ctrl.addCandidate);
 router.put ('/candidates/:id',           can('edit'),   ctrl.updateCandidate);
 router.put ('/candidates/:id/stage',     can('edit'),   ctrl.moveStage);
