@@ -219,10 +219,14 @@ router.post('/kyc/start-otp', async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    const { aadhaarNumber, mode = 'direct' } = req.body;
+    const { aadhaarNumber, mode = 'direct', consentAccepted, consentVersion } = req.body;
     const clean = (aadhaarNumber || '').replace(/\s/g, '');
     if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
+    if (consentAccepted !== true || consentVersion !== 'aadhaar-offline-ekyc-v1')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar holder consent is required before verification.', 400);
+    if (process.env.UIDAI_AUTOMATION_ENABLED !== 'true')
+      return sendError(res, ERROR_CODES.SERVER, 'UIDAI portal automation is disabled pending confirmation of permitted access and compliance approval.', 503);
 
     const companyId = req.user.companyId;
 
@@ -243,7 +247,7 @@ router.post('/kyc/start-otp', async (req, res) => {
         task_type:    'aadhaar_kyc',
         status:       'running',
         triggered_by: req.user.id,
-        input_data:   JSON.stringify({ mode }),
+        input_data:   JSON.stringify({ mode, consentVersion, consentAccepted: true }),
       },
     });
 
@@ -258,8 +262,10 @@ router.post('/kyc/start-otp', async (req, res) => {
       dbUrl, 
     });
 
+    await audit(req.db, companyId, req.user.id, 'kyc_consent_recorded',
+      { consentVersion, purpose: 'employee_onboarding', taskId: task.id }, req.ip);
     await audit(req.db, companyId, req.user.id, 'kyc_otp_started',
-      { mode, aadhaarHash: hashAadhaar(clean), taskId: task.id }, req.ip);
+      { mode, consentVersion, taskId: task.id }, req.ip);
 
     return sendSuccess(res, { taskId: task.id, mode }, 'KYC started');
   } catch (e) {
