@@ -248,7 +248,7 @@ async function withdrawCandidateVerificationConsent({ centralTenantId, token }) 
         AND status = 'consented'
         AND consent_accepted = TRUE
         AND revoked_at IS NULL
-      RETURNING id, candidate_id, employee_id, subject_type, purpose, selected_method
+      RETURNING id, candidate_id, employee_id, subject_type, purpose, consent_version, selected_method
     `;
     const session = rows[0];
     if (!session) throw new Error('CANDIDATE_SESSION_UNAVAILABLE');
@@ -259,7 +259,7 @@ async function withdrawCandidateVerificationConsent({ centralTenantId, token }) 
       ) VALUES (
         ${centralTenantId}::uuid, ${session.id}::uuid, ${session.candidate_id}::uuid,
         ${session.employee_id}::uuid, ${session.subject_type},
-        'consent_withdrawn', ${session.purpose}, ${CONSENT_VERSION},
+        'consent_withdrawn', ${session.purpose}, ${session.consent_version || CONSENT_VERSION},
         ${session.selected_method}, FALSE
       )
     `;
