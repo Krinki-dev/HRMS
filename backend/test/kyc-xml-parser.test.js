@@ -35,3 +35,14 @@ test('offline XML parser rejects non-success status values', () => {
     /KYC verification failed/,
   );
 });
+
+
+test('KYC signature gate rejects missing, untrusted, or unverified XML signatures', () => {
+  const { requireTrustedUidaiSignature } = require('../modules/automation/kyc/kyc.worker');
+  assert.throws(() => requireTrustedUidaiSignature(null), /UIDAI_SIGNATURE_NOT_VERIFIED/);
+  assert.throws(() => requireTrustedUidaiSignature({ valid: true, trusted: false, certificateFingerprint: 'abc' }), /UIDAI_SIGNATURE_NOT_VERIFIED/);
+  assert.throws(() => requireTrustedUidaiSignature({ valid: false, trusted: true, certificateFingerprint: 'abc' }), /UIDAI_SIGNATURE_NOT_VERIFIED/);
+  const verified = requireTrustedUidaiSignature({ valid: true, trusted: true, certificateFingerprint: '  SHA256:abc  ' });
+  assert.equal(verified.certificateFingerprint, 'SHA256:abc');
+  assert.ok(verified.verifiedAt);
+});
