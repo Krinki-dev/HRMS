@@ -729,6 +729,7 @@ model fnf_settlements {
   total_payable    Int
   payslip_id       String?
   status           String    @default("draft")
+  created_by       String?
   processed_by     String?
   processed_at     DateTime?
   approved_by      String?
