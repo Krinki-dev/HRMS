@@ -8,6 +8,8 @@ const { buildEmployeeWorkbook } = require('./employeeWorkbookXlsx');
 const { parseEmployeeWorkbook } = require('./employeeWorkbookXlsx');
 const { validateWorkbookData } = require('../../shared/import-export/workbookSchema');
 const crypto = require('crypto');
+const { findKycById } = require('../../shared/utils/centralDb');
+const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -207,18 +209,46 @@ module.exports = {
       const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
       const requireAadhaarVerification = ['true', '1', 'yes'].includes(String(req.body?.requireAadhaarVerification || '').toLowerCase());
       const errors = [...validation.errors];
+      const identityRows = parsed.sheets.IdentityVerification || [];
+      const verifiedRefs = new Map(identityRows.map((row) => [
+        String(row.employeeCode || '').trim().toLowerCase(),
+        String(row.kycReferenceId || '').trim(),
+      ]));
       if (requireAadhaarVerification) {
-        const verifiedRefs = new Map((parsed.sheets.IdentityVerification || []).map((row) => [
-          String(row.employeeCode || '').trim().toLowerCase(),
-          String(row.kycReferenceId || '').trim(),
-        ]));
         for (const employee of parsed.sheets.Employees || []) {
           const code = String(employee.employeeCode || '').trim();
-          const reference = verifiedRefs.get(code.toLowerCase());
-          if (!reference) errors.push({
+          if (!verifiedRefs.get(code.toLowerCase())) errors.push({
             sheet: 'IdentityVerification', row: 0, field: 'kycReferenceId',
             message: `Server-side Aadhaar verification reference is required for employee ${code}`,
           });
+        }
+      }
+      if (identityRows.length) {
+        const centralTenantId = resolveCentralTenantId(req);
+        if (!centralTenantId) {
+          errors.push({ sheet: 'IdentityVerification', row: 0, field: 'kycReferenceId', message: 'Central tenant context is unavailable.' });
+        } else {
+          const seenKycRefs = new Set();
+          for (let index = 0; index < identityRows.length; index += 1) {
+            const row = identityRows[index];
+            const reference = String(row.kycReferenceId || '').trim();
+            if (!reference) continue;
+            if (seenKycRefs.has(reference.toLowerCase())) {
+              errors.push({ sheet: 'IdentityVerification', row: index + 2, field: 'kycReferenceId', message: 'A KYC reference cannot be assigned to multiple employees.' });
+              continue;
+            }
+            seenKycRefs.add(reference.toLowerCase());
+            try {
+              const record = await findKycById(centralTenantId, reference);
+              if (!record || !record.signature_verified_at || !record.signature_certificate_fingerprint) {
+                errors.push({ sheet: 'IdentityVerification', row: index + 2, field: 'kycReferenceId', message: 'KYC reference is missing or does not have trusted UIDAI signature verification evidence.' });
+              } else if (record.employee_id) {
+                errors.push({ sheet: 'IdentityVerification', row: index + 2, field: 'kycReferenceId', message: 'KYC reference is already linked to an employee.' });
+              }
+            } catch {
+              errors.push({ sheet: 'IdentityVerification', row: index + 2, field: 'kycReferenceId', message: 'KYC reference could not be verified for this tenant.' });
+            }
+          }
         }
       }
       const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
