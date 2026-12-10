@@ -1014,7 +1014,7 @@ CREATE TABLE IF NOT EXISTS public.candidate_verification_sessions (
 -- Keep the migration correct when Prisma db push has already created the
 -- structural tables in CI or a controlled deployment. Prisma schema models do
 -- not express these CHECK constraints or the append-only event FK.
-DO $
+DO $candidate_verification$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_sessions_status_check' AND conrelid = 'public.candidate_verification_sessions'::regclass) THEN
     ALTER TABLE public.candidate_verification_sessions
@@ -1062,7 +1062,7 @@ BEGIN
       ADD CONSTRAINT candidate_verification_consent_events_session_id_fkey
       FOREIGN KEY (session_id) REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT;
   END IF;
-END $;
+END $candidate_verification$;
 
 CREATE INDEX IF NOT EXISTS candidate_verification_sessions_tenant_candidate_idx
   ON public.candidate_verification_sessions (tenant_id, company_id, candidate_id, created_at DESC);
