@@ -1,0 +1,121 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const recruitmentService = require('../modules/recruitment/recruitment.service');
+
+function candidate(overrides = {}) {
+  return {
+    id: 'candidate-1',
+    company_id: 'company-1',
+    first_name: 'Asha',
+    last_name: 'Sharma',
+    email: 'asha@example.test',
+    phone: '9999999999',
+    stage: 'offer',
+    converted_employee_id: null,
+    job: {
+      company_id: 'company-1',
+      requisition_id: 'requisition-1',
+      requisition: {
+        id: 'requisition-1',
+        company_id: 'company-1',
+        deleted_at: null,
+        department_id: 'department-1',
+        designation_id: 'designation-1',
+        branch_id: 'branch-1',
+        employment_type: 'permanent',
+      },
+    },
+    ...overrides,
+  };
+}
+
+function conversionDb(candidateRow) {
+  const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0 };
+  const tx = {
+    candidates: {
+      findFirst: async () => candidateRow,
+      update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
+    },
+    employees: {
+      findFirst: async () => ({ employee_code: 'EMP0004' }),
+      create: async ({ data }) => { calls.employeeCreate++; return { id: 'employee-1', ...data }; },
+    },
+    employee_onboarding_draft: {
+      create: async ({ data }) => { calls.draftCreate++; return { id: 'draft-1', ...data }; },
+    },
+    candidate_stage_history: {
+      create: async () => { calls.historyCreate++; return { id: 'history-1' }; },
+    },
+    job_requisitions: {
+      update: async () => { calls.requisitionUpdate++; return {}; },
+    },
+  };
+  const db = {
+    $transaction: async (callback, options) => {
+      calls.transactionOptions = options;
+      return callback(tx);
+    },
+  };
+  return { db, calls };
+}
+
+test('candidate conversion atomically creates Employee Master and onboarding draft', async () => {
+  const { db, calls } = conversionDb(candidate());
+  const result = await recruitmentService.convertToEmployee(db, 'company-1', 'candidate-1', {
+    joiningDate: '2027-01-05T00:00:00.000Z',
+    convertedBy: 'hr-user-1',
+  });
+
+  assert.equal(result.employee.id, 'employee-1');
+  assert.equal(result.employeeCode, 'EMP0005');
+  assert.equal(result.onboardingDraftCreated, true);
+  assert.equal(calls.employeeCreate, 1);
+  assert.equal(calls.draftCreate, 1);
+  assert.equal(calls.candidateUpdate, 1);
+  assert.equal(calls.historyCreate, 1);
+  assert.equal(calls.requisitionUpdate, 1);
+  assert.equal(calls.transactionOptions.isolationLevel, 'Serializable');
+});
+
+test('candidate conversion rejects a job requisition owned by another company', async () => {
+  const row = candidate({
+    job: {
+      company_id: 'company-1',
+      requisition_id: 'foreign-requisition',
+      requisition: {
+        id: 'foreign-requisition',
+        company_id: 'company-2',
+        deleted_at: null,
+        department_id: null,
+        designation_id: null,
+        branch_id: null,
+        employment_type: 'permanent',
+      },
+    },
+  });
+  const { db, calls } = conversionDb(row);
+  await assert.rejects(
+    recruitmentService.convertToEmployee(db, 'company-1', 'candidate-1', {}),
+    { message: 'JOB_NOT_FOUND_OR_NOT_IN_COMPANY' },
+  );
+  assert.equal(calls.employeeCreate, 0);
+  assert.equal(calls.draftCreate, 0);
+});
+
+test('candidate conversion retry returns the existing linked employee', async () => {
+  const row = candidate({ converted_employee_id: 'employee-existing', stage: 'joined' });
+  const calls = { employeeCreate: 0, draftCreate: 0 };
+  const tx = {
+    candidates: { findFirst: async () => row },
+    employees: { findFirst: async () => ({ id: 'employee-existing', employee_code: 'EMP0008' }), create: async () => { calls.employeeCreate++; } },
+    employee_onboarding_draft: { create: async () => { calls.draftCreate++; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  const result = await recruitmentService.convertToEmployee(db, 'company-1', 'candidate-1', {});
+  assert.equal(result.alreadyConverted, true);
+  assert.equal(result.employeeCode, 'EMP0008');
+  assert.equal(calls.employeeCreate, 0);
+  assert.equal(calls.draftCreate, 0);
+});
