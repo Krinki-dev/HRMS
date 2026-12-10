@@ -1019,7 +1019,7 @@ model candidate_documents {
 
   candidate candidates                   @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   invite    candidate_onboarding_invites @relation(fields: [invite_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  employee  employees?                   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee  employees?                   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([company_id, candidate_id])
   @@index([employee_id])
