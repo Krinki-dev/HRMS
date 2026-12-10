@@ -119,6 +119,7 @@ test('candidate conversion retry returns the existing linked employee', async ()
   const tx = {
     candidates: { findFirst: async () => row },
     employees: { findFirst: async () => ({ id: 'employee-existing', employee_code: 'EMP0008' }), create: async () => { calls.employeeCreate++; } },
+    candidate_documents: { updateMany: async ({ where, data }) => { calls.documentLinkWhere = where; calls.documentLinkData = data; return { count: 1 }; } },
     employee_onboarding_draft: { create: async () => { calls.draftCreate++; } },
   };
   const db = { $transaction: async (callback) => callback(tx) };
@@ -127,6 +128,7 @@ test('candidate conversion retry returns the existing linked employee', async ()
   assert.equal(result.employeeCode, 'EMP0008');
   assert.equal(calls.employeeCreate, 0);
   assert.equal(calls.draftCreate, 0);
+  assert.equal(calls.documentLinkData.employee_id, 'employee-existing');
 });
 
 
