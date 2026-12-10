@@ -11,6 +11,7 @@ const ctrl   = require('./recruitment.controller');
 // they must be declared before the employee-authenticated router middleware.
 router.get('/candidate-verification/session', ctrl.getCandidateVerificationSession);
 router.post('/candidate-verification/choice', ctrl.recordCandidateVerificationChoice);
+router.post('/candidate-verification/withdraw', ctrl.withdrawCandidateVerificationConsent);
 
 router.use(auth);
 router.use(perm.checkModuleEnabled('recruitment'));
