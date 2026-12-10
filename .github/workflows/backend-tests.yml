@@ -3,12 +3,10 @@ name: Backend Tests
 on:
   push:
     branches:
-      - architecture/postgres-tenant-isolation
-      - feature/platform-provisioning-recovery
+      - main
   pull_request:
     branches:
       - main
-      - architecture/postgres-tenant-isolation
 
 jobs:
   backend-tests:
