@@ -320,8 +320,8 @@ async function run(taskId, payload, helpers) {
 
   const { aadhaarNumber, companyId, centralTenantId, mode = 'direct' } = payload;
   if (!centralTenantId) throw new Error('Central tenant context is required to persist KYC data.');
-  if (process.env.UIDAI_AUTOMATION_ENABLED !== 'true') {
-    throw new Error('UIDAI portal automation is disabled pending confirmation of permitted access and compliance approval.');
+  if (process.env.UIDAI_AUTOMATION_RELEASED !== 'true') {
+    throw new Error('UIDAI portal automation is not released. Candidate-controlled browser session and UIDAI permission must be confirmed before activation.');
   }
   const clean = (aadhaarNumber || '').replace(/\s/g, '');
   await log(`${THEME.ICONS.AADHAAR} Initializing Aadhaar verification session`);
