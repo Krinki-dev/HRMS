@@ -15,11 +15,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conname = 'candidates_converted_employee_id_fkey'
+    WHERE conname = 'candidates_company_id_converted_employee_id_fkey'
       AND conrelid = 'candidates'::regclass
   ) THEN
     ALTER TABLE candidates
-      ADD CONSTRAINT candidates_converted_employee_id_fkey
+      ADD CONSTRAINT candidates_company_id_converted_employee_id_fkey
       FOREIGN KEY (company_id, converted_employee_id)
       REFERENCES employees(company_id, id)
       ON DELETE RESTRICT
