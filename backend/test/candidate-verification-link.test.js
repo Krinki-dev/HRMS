@@ -1,0 +1,57 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+const service = read('modules/recruitment/candidateVerification.service.js');
+const routes = read('modules/recruitment/recruitment.routes.js');
+const migration = read('db-migrations/20261210_candidate_verification_sessions.sql');
+const page = fs.readFileSync(path.join(root, '../../frontend/src/pages/recruitment/CandidateVerificationPage.jsx'), 'utf8');
+
+test('candidate verification links use random bearer tokens and persist only token hashes', () => {
+  assert.match(service, /crypto\.randomBytes\(32\)\.toString\('base64url'\)/);
+  assert.match(service, /createHash\('sha256'\)/);
+  assert.match(service, /token_hash/);
+  assert.match(service, /linkUrl:.*candidate-verification#/);
+  assert.doesNotMatch(service, /console\.(log|info|warn).*token/i);
+});
+
+test('candidate sessions are tenant-scoped, expire and can be revoked', () => {
+  assert.match(service, /withTenantRLS\(centralPrisma, centralTenantId/);
+  assert.match(service, /company_id: companyId, candidate_id: candidateId/);
+  assert.match(service, /expires_at > NOW\(\)/);
+  assert.match(service, /status = 'revoked'/);
+  assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migration, /tenant_id::text = current_setting\('app\.current_tenant', true\)/);
+});
+
+test('public candidate routes are token-authenticated before HR authentication middleware', () => {
+  const publicRoute = routes.indexOf("router.get('/candidate-verification/session'");
+  const authMiddleware = routes.indexOf('router.use(auth)');
+  assert.ok(publicRoute >= 0 && authMiddleware > publicRoute);
+  assert.match(routes, /candidate-verification\/choice/);
+  assert.match(routes, /candidate-verification\/withdraw/);
+});
+
+test('candidate page keeps token in fragment/header and does not collect UIDAI secrets or files', () => {
+  assert.match(page, /window\.location\.hash/);
+  assert.match(page, /history\.replaceState/);
+  assert.match(page, /X-Candidate-Session/);
+  assert.match(page, /myaadhaar\.uidai\.gov\.in/);
+  assert.match(page, /zip_upload_pending_release/);
+  assert.match(page, /Withdraw Aadhaar consent/);
+  assert.doesNotMatch(page, /type="file"/);
+  assert.doesNotMatch(page, /name="(?:otp|captcha|sharePhrase|aadhaarNumber)"/i);
+});
+
+test('alternative identity route does not require Aadhaar consent', () => {
+  assert.match(service, /selectedMethod === 'alternative_id'/);
+  assert.match(service, /aadhaarConsentAccepted !== false/);
+  assert.match(service, /alternative_requested/);
+  assert.match(service, /consent_withdrawn/);
+});
