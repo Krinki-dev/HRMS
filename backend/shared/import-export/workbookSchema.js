@@ -8,6 +8,7 @@ function isBlank(value) {
 }
 
 function validateField(value, rule) {
+  if (rule.readOnly) return null;
   if (isBlank(value)) return rule.required ? 'Required value is missing' : null;
   // Excel formula cells are never accepted as authoritative import values.
   if (value && typeof value === 'object' && !(rule.type === 'date' && value instanceof Date)) return 'Formula or non-primitive cell values are not accepted';
