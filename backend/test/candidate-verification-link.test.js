@@ -63,3 +63,18 @@ test('consent withdrawal column exists and public choice endpoint is tenant-modu
   assert.ok(controller.includes("if (!req.tenant?.id || !hasRecruitmentModule(req))"));
   assert.ok(controller.includes("res.set('Cache-Control', 'no-store')"));
 });
+
+test('direct employee onboarding reuses the candidate-led token and consent workflow', () => {
+  assert.match(service, /async function issueEmployeeVerificationLink/);
+  assert.match(service, /async function revokeEmployeeVerificationLink/);
+  assert.match(service, /session\\.subject_type === 'employee'/);
+  assert.match(service, /employee_id/);
+  assert.match(migration, /subject_type TEXT NOT NULL DEFAULT 'candidate'/);
+  assert.match(migration, /candidate_id UUID,/);
+  const employeeRoutes = read('modules/employees/employees.routes.js');
+  const employeeController = read('modules/employees/employees.controller.js');
+  const employeeProfile = fs.readFileSync(path.join(root, '../frontend/src/pages/employees/EmployeeProfilePage.jsx'), 'utf8');
+  assert.match(employeeRoutes, /:id\\/verification-link/);
+  assert.match(employeeController, /issueEmployeeVerificationLink/);
+  assert.match(employeeProfile, /Request identity choice/);
+});
