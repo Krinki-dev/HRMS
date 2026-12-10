@@ -167,6 +167,7 @@ model employees {
   direct_reports employees[] @relation("ReportingHierarchy")
 
   documents          employee_documents[]
+  candidate_documents candidate_documents[]
   bank_accounts      employee_bank_accounts[]
   salaries           employee_salaries[]
   attendance         attendance[]
@@ -1008,6 +1009,7 @@ model candidate_documents {
   company_id    String
   candidate_id  String
   invite_id     String
+  employee_id   String?
   original_name String
   object_key    String    @unique
   mime_type     String
@@ -1016,8 +1018,10 @@ model candidate_documents {
 
   candidate candidates                   @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   invite    candidate_onboarding_invites @relation(fields: [invite_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee  employees?                   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([company_id, candidate_id])
+  @@index([employee_id])
   @@index([invite_id])
 }
 
