@@ -8,6 +8,8 @@ ALTER TABLE candidates
 
 CREATE UNIQUE INDEX IF NOT EXISTS candidates_converted_employee_id_key
   ON candidates (converted_employee_id);
+CREATE UNIQUE INDEX IF NOT EXISTS candidates_company_id_converted_employee_id_key
+  ON candidates (company_id, converted_employee_id);
 CREATE UNIQUE INDEX IF NOT EXISTS employees_company_id_id_key
   ON employees (company_id, id);
 
