@@ -52,6 +52,7 @@ function conversionDb(candidateRow) {
     job_requisitions: {
       update: async () => { calls.requisitionUpdate++; return {}; },
     },
+    audit_logs: { create: async () => ({ id: 'audit-1' }) },
   };
   const db = {
     $transaction: async (callback, options) => {
