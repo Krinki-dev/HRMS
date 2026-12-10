@@ -25,6 +25,8 @@ function mapError(res, error) {
     ZIP_SYMLINK_NOT_ALLOWED: [ERROR_CODES.VALIDATION, 400, 'ZIP contains an unsupported symbolic link.'],
     ZIP_ENTRY_SIZE_INVALID: [ERROR_CODES.VALIDATION, 400, 'ZIP contains an oversized or highly-compressed entry.'],
     ZIP_TOTAL_SIZE_INVALID: [ERROR_CODES.VALIDATION, 400, 'Extracted ZIP contents exceed the 20 MB limit.'],
+    INVITE_DOCUMENT_COUNT_LIMIT: [ERROR_CODES.VALIDATION, 400, 'This invitation has reached its 50-document limit.'],
+    INVITE_DOCUMENT_STORAGE_LIMIT: [ERROR_CODES.VALIDATION, 400, 'This invitation has reached its 50 MB document storage limit.'],
     ZIP_ENTRY_CORRUPT: [ERROR_CODES.VALIDATION, 400, 'ZIP contains a corrupt document.'],
     ZIP_CONTAINS_UNSUPPORTED_FILE: [ERROR_CODES.VALIDATION, 400, 'Only genuine PDF, JPEG, and PNG documents are accepted.'],
     PRIVATE_STORAGE_NOT_READY: [ERROR_CODES.SERVER, 503, 'Private document storage is not ready.'],
