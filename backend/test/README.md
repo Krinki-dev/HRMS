@@ -209,3 +209,18 @@ explicit platform-admin access to all fixtures. It also verifies that
 the application role is neither a table owner, superuser nor BYPASSRLS.
 
 The upgrade-path and fresh-bootstrap cases skip independently outside CI unless their respective `CENTRAL_RLS_*_POLICY_TEST_DATABASE_URL` variables are set. CI provisions both URLs against disposable PostgreSQL databases only.
+
+
+# Candidate onboarding migration integration
+
+`ci/candidate-onboarding-migration.integration.js` applies
+`db-migrations/20261210_candidate_employee_conversion.sql` twice inside a
+random disposable PostgreSQL schema. It verifies the candidate conversion and
+candidate-document employee foreign keys, accepts same-company references,
+and rejects cross-company references. It uses
+`DEV_TENANT_DATABASE_URL`, creates and drops only its own random schema, and
+runs in the Backend Tests workflow against the disposable PostgreSQL service.
+
+This test does not connect to production or certify the live tenant baseline.
+The migration still requires baseline reconciliation and review before any
+production use.
