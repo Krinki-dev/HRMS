@@ -56,3 +56,10 @@ test('alternative identity route does not require Aadhaar consent', () => {
   assert.match(service, /alternative_requested/);
   assert.match(service, /consent_withdrawn/);
 });
+
+test('consent withdrawal column exists and public choice endpoint is tenant-module gated', () => {
+  assert.match(migration, /consent_withdrawn_at TIMESTAMPTZ/);
+  const controller = read('modules/recruitment/recruitment.controller.js');
+  assert.match(controller, /recordCandidateVerificationChoice:[\\s\\S]*?hasRecruitmentModule\\(req\\)/);
+  assert.match(controller, /recordCandidateVerificationChoice:[\\s\\S]*?Cache-Control', 'no-store/);
+});
