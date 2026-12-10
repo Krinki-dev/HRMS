@@ -1,6 +1,6 @@
 ﻿const crypto = require('crypto');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
-const { findKycByHash, hashAadhaar } = require('../../shared/utils/centralDb');
+const { findKycByAadhaar, hashAadhaar, legacyHashAadhaar } = require('../../shared/utils/centralDb');
 
 function safeJson(str, fallback = null) {
   try { return str ? JSON.parse(str) : fallback; } catch { return fallback; }
@@ -8,9 +8,10 @@ function safeJson(str, fallback = null) {
 
 const draftService = {
 
-  async checkDuplicate(db, companyId, aadhaarRaw) {
+  async checkDuplicate(db, companyId, aadhaarRaw, centralTenantId) {
     const clean = (aadhaarRaw || '').replace(/\s/g, '');
-    const hash = hashAadhaar(clean);
+    const hash = hashAadhaar(clean, centralTenantId);
+    const legacyHash = legacyHashAadhaar(clean);
 
     const encAadhaar = encrypt(clean);
     const emp = await db.employees.findFirst({
@@ -33,7 +34,7 @@ const draftService = {
     const draft = await db.employee_onboarding_draft.findFirst({
       where: {
         company_id: companyId,
-        aadhaar_hash: hash,
+        aadhaar_hash: { in: [hash, legacyHash] },
         is_complete: false,
         expires_at: { gt: new Date() },
       },
@@ -77,16 +78,17 @@ const draftService = {
     };
   },
 
-  async createDraft(db, companyId, createdBy, aadhaarRaw) {
+  async createDraft(db, companyId, createdBy, aadhaarRaw, centralTenantId) {
     const clean = (aadhaarRaw || '').replace(/\s/g, '');
-    const hash = hashAadhaar(clean);
+    const hash = hashAadhaar(clean, centralTenantId);
+    const legacyHash = legacyHashAadhaar(clean);
     const expires = new Date();
     expires.setDate(expires.getDate() + 30);
 
     const existing = await db.employee_onboarding_draft.findFirst({
       where: {
         company_id: companyId,
-        aadhaar_hash: hash,
+        aadhaar_hash: { in: [hash, legacyHash] },
         is_complete: false,
         current_step: 1,
         expires_at: { gt: new Date() },
@@ -97,7 +99,7 @@ const draftService = {
     if (existing) {
       await db.employee_onboarding_draft.update({
         where: { id: existing.id },
-        data: { expires_at: expires, last_saved_at: new Date() },
+        data: { aadhaar_hash: hash, expires_at: expires, last_saved_at: new Date() },
       });
       return { draftId: existing.id };
     }
@@ -542,15 +544,11 @@ const prevEmploymentService = {
   },
 };
 
-async function checkAadhaar(db, companyId, userId, centralTenantId, { aadhaarNumber, aadhaarHash }) {
-  
-  let hash = aadhaarHash;
-  if (!hash && aadhaarNumber) {
-    hash = hashAadhaar(aadhaarNumber);
-  }
-  if (!hash) {
-    throw new Error('Unable to compute Aadhaar hash');
-  }
+async function checkAadhaar(db, companyId, userId, centralTenantId, { aadhaarNumber }) {
+  const clean = String(aadhaarNumber || '').replace(/\s/g, '');
+  if (!/^\d{12}$/.test(clean)) throw new Error('A valid 12-digit Aadhaar number is required.');
+  const hash = hashAadhaar(clean, centralTenantId);
+  const legacyHash = legacyHashAadhaar(clean);
 
   const encAadhaar = aadhaarNumber ? encrypt(aadhaarNumber.replace(/\s/g, '')) : null;
   let existingEmployee = null;
@@ -584,7 +582,7 @@ async function checkAadhaar(db, companyId, userId, centralTenantId, { aadhaarNum
   const draft = await db.employee_onboarding_draft.findFirst({
     where: {
       company_id: companyId,
-      aadhaar_hash: hash,
+      aadhaar_hash: { in: [hash, legacyHash] },
       is_complete: false,
       expires_at: { gt: new Date() },
     },
@@ -604,7 +602,7 @@ async function checkAadhaar(db, companyId, userId, centralTenantId, { aadhaarNum
     };
   }
 
-  const centralKyc = await findKycByHash(centralTenantId, hash);
+  const centralKyc = await findKycByAadhaar(centralTenantId, clean);
   if (centralKyc) {
     return {
       status: 'kyc_available',
@@ -620,7 +618,7 @@ async function checkAadhaar(db, companyId, userId, centralTenantId, { aadhaarNum
   let newDraftId = null;
   if (aadhaarNumber) {
     
-    const draftResult = await draftService.createDraft(db, companyId, userId, aadhaarNumber);
+    const draftResult = await draftService.createDraft(db, companyId, userId, clean, centralTenantId);
     newDraftId = draftResult.draftId;
   }
 
