@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const API_BASE = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\\/+$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/, '');
 const UIDAI_PORTAL_URL = 'https://myaadhaar.uidai.gov.in/en_IN';
 
 async function requestCandidateSession(path, token, body) {
