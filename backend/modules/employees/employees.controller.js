@@ -201,20 +201,24 @@ module.exports = {
 
   previewWorkbookImport: wrap(async (req, res) => {
     if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'Select an .xlsx workbook to preview.', 400);
-    const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
-    const mode = String(req.body?.mode || 'create-only');
-    const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
-    const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
-    const errors = validation.errors.slice(0, 500);
-    sendSuccess(res, {
-      valid: validation.valid,
-      mode,
-      rowCount: validation.rowCount,
-      sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
-      errorCount: validation.errors.length,
-      errors,
-      fileDigest,
-    }, validation.valid ? 'Workbook preview is valid. No records have been changed.' : 'Workbook contains validation errors. No records have been changed.');
+    try {
+      const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
+      const mode = String(req.body?.mode || 'create-only');
+      const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
+      const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+      const errors = validation.errors.slice(0, 500);
+      sendSuccess(res, {
+        valid: validation.valid,
+        mode,
+        rowCount: validation.rowCount,
+        sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
+        errorCount: validation.errors.length,
+        errors,
+        fileDigest,
+      }, validation.valid ? 'Workbook preview is valid. No records have been changed.' : 'Workbook contains validation errors. No records have been changed.');
+    } catch (error) {
+      return sendError(res, ERROR_CODES.VALIDATION, error.message || 'Invalid XLSX workbook.', 400);
+    }
   }),
 
   downloadWorkbookTemplate: (req, res) => {
