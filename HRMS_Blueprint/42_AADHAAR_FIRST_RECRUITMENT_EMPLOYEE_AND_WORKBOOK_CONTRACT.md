@@ -1,0 +1,167 @@
+# Aadhaar-First Recruitment, Employee Onboarding and Relational Workbook Contract
+
+Repository: Krinki-dev/HRMS  
+Development branch: gpt-edited/hrms-consolidated  
+Protected branch: main — do not modify directly  
+Status: Product requirement baseline; implementation and acceptance remain open.
+
+## 1. Product outcome
+
+Deliver one tenant-scoped identity and employee data lifecycle with:
+1. HR-assisted employee onboarding.
+2. Candidate self-service onboarding from a secure invitation link, for both recruitment/interview and direct hiring.
+3. Bulk employee creation/import with an explicit Aadhaar-verification control.
+4. Relational multi-sheet Excel import/export and a matching downloadable sample workbook.
+
+The channels must not create separate employee masters or duplicate identity records. Candidate-to-employee conversion must preserve candidate, interview, offer and onboarding history.
+
+## 2. Mandatory Aadhaar-first sequence
+
+No name, mobile number or email form field is requested before Aadhaar identity verification, except minimum consent and security steps required to begin verification.
+
+1. User opens HR-assisted flow or secure candidate invitation.
+2. Display purpose-specific notice, data use, retention and alternative-ID route.
+3. Record explicit consent and notice version.
+4. Complete the approved Aadhaar Offline Paperless e-KYC path:
+   - User supplies the UIDAI-generated ZIP and its share code; or
+   - Existing user-assisted UIDAI portal automation is used where policy and portal terms permit. CAPTCHA and OTP remain user-entered; no bypass.
+5. Validate ZIP structure, entry count, expanded size and compression ratio before extraction.
+6. Decrypt expected XML using share code in memory; do not persist the share code.
+7. Verify XML Digital Signature and signed payload using a current trusted UIDAI certificate before trusting any field.
+8. Parse only from the server-verified document. Preserve the source care-of value and relationship prefix; do not silently infer father versus husband.
+9. Auto-fill permitted fields: name, care-of/father-or-spouse text, DOB or year-only precision, gender, address components, PIN code, photo where permitted, and UIDAI-provided mobile/email hashes.
+10. Store only required encrypted identity attributes and keyed, tenant-scoped deduplication references. Do not use plain SHA-256 of a 12-digit Aadhaar number as a durable identifier; do not store Aadhaar number, OTP, biometric data, ZIP/XML or share code by default.
+11. After identity verification, collect and separately verify mobile/email contact details. UIDAI mobile/email hashes are matching signals, not proof that a current contact channel is reachable.
+12. Continue remaining candidate or employee forms.
+
+If Aadhaar is unavailable, declined or verification fails, use the documented alternative-ID/manual-review route. Do not label an alternative check as Aadhaar verified.
+
+## 3. Shared identity and audit rules
+
+- One canonical KYC verification service serves HR-assisted, candidate self-service and bulk-import workflows.
+- A verified result is server-held and bound to tenant, company, actor, consent, source file digest, verification method, certificate result, timestamp and expiry/reverification policy.
+- Review/save APIs must not accept client-authored demographic data or Aadhaar hashes as authoritative. They must load the server-held verified result.
+- Verified identity fields are locked against ordinary edits. Corrections use a request, reason, evidence, authorized approval and append-only before/after audit event.
+- Never copy raw Aadhaar, OTP, share code, full XML, photo base64 or unnecessary sensitive values into application logs or audit metadata.
+- Aadhaar identity references and candidate/employee matching are tenant-scoped. Never disclose whether another tenant has the same identity.
+- Mobile/email hash comparison is separate from Aadhaar XML signature verification.
+- KYC record linking validates that the target candidate/employee belongs to the same authenticated company and tenant.
+
+## 4. HR-assisted employee creation
+
+1. HR chooses Add Employee → HR-assisted.
+2. Aadhaar consent and verification are the first data step.
+3. Verified identity fields auto-fill and lock.
+4. HR completes contact verification, employment, organization, compensation, statutory, family, education and document information.
+5. System validates duplicate identity, employee code, organization references and required fields.
+6. HR reviews the complete profile and submits.
+7. Authorized approval activates the employee; identity and employment approval remain separate decisions.
+8. Every edit, correction, approval, rejection and activation is audited.
+
+## 5. Candidate and recruitment pipeline
+
+- HR creates a requisition, obtains approval and publishes a job posting.
+- Candidate enters from a public application path or receives a secure, scoped, expiring, revocable invitation.
+- Aadhaar-first verification runs before candidate demographic/contact form entry.
+- Candidate completes profile, education, experience, resume and declarations.
+- Recruitment stages include applied, screening, interview, offer, joined and rejected, with stage history.
+- Interview scheduling, interviewer assignment, feedback, offer issue, acceptance/decline and reminders are tenant-scoped and permission-checked.
+- Direct-hire invitation uses the same identity/onboarding service but may skip interview stages under an explicit HR-authorized direct-hire reason.
+- On selection/offer acceptance, convert candidate to employee without re-entering verified data.
+- Conversion is one atomic, idempotent state transition: one employee per candidate, candidate stage/history and requisition filled count update exactly once.
+- Employee code generation is concurrency-safe; no count-plus-one allocation.
+- Candidate and employee history remain linked and auditable.
+
+## 6. Bulk employee creation and Aadhaar control
+
+The import wizard exposes a batch-level checkbox: Verify Aadhaar for every imported employee. Each employee row also carries an explicit verification requirement/status so a batch can be resumed safely.
+
+- When enabled, every imported employee must complete successful Aadhaar verification before activation. Import can create a pending onboarding case, but must not mark identity verified or activate prematurely.
+- Each row is matched to its own verification session using a stable import key/employee code, never row order or name.
+- No Aadhaar number, OTP, share code or raw XML is placed in the workbook.
+- If disabled, the import records that Aadhaar verification was not required by this batch policy; it must not imply verification occurred.
+- Preview shows per-row verification readiness, duplicate conflicts and blocked activation rows.
+- Import retries are idempotent and must not create duplicate employees or repeat side effects.
+
+## 7. Relational Excel workbook contract
+
+Provide a downloadable XLSX template and use the same schema for import and export. Each worksheet represents one related entity; stable business keys and immutable child IDs establish relationships. Never use row number, name or worksheet position as a foreign key.
+
+Required workbook sheets (sensitive sheets are permission-gated):
+
+1. Instructions — template/schema version, import mode, field definitions, date formats and workflow.
+2. Employees — employee code, names, DOB, gender, employment dates/type/status and organization references.
+3. IdentityVerification — Aadhaar-required flag, verification status/method/date and opaque server reference only; no Aadhaar number or raw hashes.
+4. ContactDetails — personal/work email, phone, emergency contacts and contact verification status.
+5. Addresses — local/permanent and other address records, care-of, house/street/locality, city, district, state, country and PIN code.
+6. Family — dependants, nominees, relationships and guardian data.
+7. Education — qualifications, institution, board/university, year and marks.
+8. PreviousEmployment — employer, role, dates, compensation and reference details.
+9. EmploymentLifecycle — probation, confirmation, transfer, promotion, status and exit events with effective dates.
+10. DocumentsIndex — document type, metadata, status, expiry and private storage reference; never embed private document binaries by default.
+11. BankDetails — excluded by default; included only for explicitly authorized sensitive export/import.
+12. ReferenceData — tenant-valid departments, designations, branches, managers, employment types and allowed enumerations.
+
+Use Employee Code as the workbook parent key and immutable UUIDs for existing child records in authorized update/upsert modes. Organization and manager references resolve against tenant-owned codes/IDs, not display names alone. The sample workbook includes every supported field column, descriptions, required/optional markers, formats, allowed values and realistic blank example rows.
+
+## 8. Import/export execution contract
+
+### Import
+1. Upload bounded XLSX; reject macros, external links, formulas as imported values, malformed ZIPs, oversized sheets and unknown schema versions.
+2. Parse on the server using a maintained, security-reviewed XLSX library.
+3. Validate every sheet, column, type, date, enum, duplicate, parent/child reference, tenant-owned organization reference and permission.
+4. Return preview with sheet/row/column errors and warnings; no writes during preview.
+5. Create a short-lived server-side preview token bound to user, tenant, file digest, mode and validation result.
+6. On explicit confirmation, revalidate token, digest, permissions and current database references.
+7. Commit transactionally or in bounded per-employee transactions with explicit all-or-nothing semantics; never silently replace/delete omitted child rows.
+8. Return created/updated IDs and an error workbook retaining original sheet/row references.
+9. Record an import batch audit summary and idempotency key.
+
+Supported modes are explicit: create-only, update-only and upsert. No ambiguous implicit update behavior.
+
+### Export
+- Export is tenant/company scoped and requires export permission, not merely view permission.
+- Sensitive bank/identity fields are excluded unless separately authorized.
+- Produce multi-sheet relational XLSX and retain standard CSV for flat exchange.
+- Neutralize spreadsheet formula injection in CSV/XLSX text values.
+- Exported workbook must round-trip through preview/validation without relationship loss.
+
+## 9. Existing implementation discovered — reuse, do not duplicate
+
+Current source already contains:
+- Aadhaar UIDAI Playwright automation with user-entered CAPTCHA/OTP and ZIP download.
+- ZIP/XML extraction and demographic parsing in backend/modules/automation/kyc/kyc.worker.js.
+- KYC upload/review/save APIs and Aadhaar KYC UI components.
+- Nine-step HR employee onboarding wizard with Aadhaar identity step and duplicate states.
+- Recruitment requisitions, candidate pipeline, interviews, offers and candidate conversion UI/API.
+- Employee relational workbook schema and in-memory validator for six sheets.
+- JSON bulk employee import and CSV export.
+
+These are implementation starting points, not proof of a complete/safe workflow.
+
+## 10. Blocking source gaps to resolve before feature acceptance
+
+1. Aadhaar XML parser currently extracts fields with regular expressions but does not verify XML Digital Signature/certificate trust before treating them as verified.
+2. KYC save endpoints trust client-supplied kycData and aadhaarHash; they are not bound to a server-held verified file digest/result.
+3. Root and nested automation routers contain duplicate KYC handlers; mount order shadows one implementation.
+4. ZIP extraction needs entry-count, expanded-size and compression-ratio limits; upload authorization/temporary-file cleanup and durable worker recovery need verification.
+5. Aadhaar deduplication currently uses unsalted SHA-256 of the 12-digit value; replace with a keyed, versioned HMAC strategy and a reviewed migration plan.
+6. Candidate conversion writes candidate_id although the Employee Prisma model does not declare it; it also performs employee/candidate/history/requisition writes separately and generates employee code using count-plus-one.
+7. Recruitment invitation/self-service flow and complete candidate-to-employee path require route, token, permission, company-ownership and browser acceptance.
+8. Employee workbook schema/validator is not wired to actual XLSX parsing, template generation, preview, confirm, commit, error workbook or export routes.
+9. Current employee import is JSON/partial-success, not the required relational workbook pipeline; direct employee creation still needs same-company organization-reference validation.
+10. CSV export permission and formula-injection controls require correction.
+
+## 11. Acceptance gates
+
+- Valid UIDAI-signed offline XML passes; modified, unsigned, invalid-certificate, expired-certificate, malformed and signature-wrapping documents fail.
+- Client cannot change verified KYC data between upload, review and save.
+- No raw Aadhaar, OTP, share code, raw XML or biometric data leaks into logs, workbook exports or ordinary audit rows.
+- Cross-tenant and cross-company KYC/candidate/employee references are rejected.
+- Both HR-assisted and candidate flows begin with Aadhaar consent/verification and use the same server-side identity service.
+- Candidate invitation expiry/revocation/replay and contact verification are tested.
+- Candidate conversion passes schema validation, is atomic/idempotent under retries/concurrency and increments requisition fill count once.
+- Bulk Aadhaar-required flag is enforced per employee before activation.
+- XLSX sample, import preview, confirmation, error workbook and export round-trip pass PostgreSQL integration tests.
+- Every child record maintains correct employee/company ownership; no cross-tenant foreign keys.
+- main remains untouched; all implementation and tests stay on gpt-edited/hrms-consolidated until acceptance gates pass.
