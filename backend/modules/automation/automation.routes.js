@@ -1,7 +1,7 @@
 ﻿const express  = require('express');
 const router   = express.Router();
 
-const { enqueue }        = require('./automation.queue');
+const { enqueue, submitUserInput } = require('./automation.queue');
 const { decrypt } = require('../../shared/utils/encryption');
 const {
   findKycByAadhaar,
@@ -259,11 +259,8 @@ router.post('/task/:taskId/captcha', async (req, res) => {
     if (task.status !== 'captcha_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "captcha_required"`, 400);
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ captcha: captcha.trim() }) },
-    });
-    return sendSuccess(res, null, 'Captcha submitted');
+    submitUserInput(req.params.taskId, 'captcha', captcha.trim());
+    return sendSuccess(res, null, 'Captcha submitted for this live session');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
@@ -279,11 +276,8 @@ router.post('/task/:taskId/otp', async (req, res) => {
     if (task.status !== 'otp_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "otp_required"`, 400);
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ otp: otp.trim() }) },
-    });
-    return sendSuccess(res, null, 'OTP submitted');
+    submitUserInput(req.params.taskId, 'otp', otp.trim());
+    return sendSuccess(res, null, 'OTP submitted for this live session');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
