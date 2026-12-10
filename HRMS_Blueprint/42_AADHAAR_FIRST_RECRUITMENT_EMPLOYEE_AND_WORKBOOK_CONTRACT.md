@@ -17,24 +17,24 @@ The channels must not create separate employee masters or duplicate identity rec
 
 ## 2. Mandatory Aadhaar-first sequence
 
-No name, mobile number or email form field is requested before Aadhaar identity verification, except minimum consent and security steps required to begin verification.
+The candidate does **not** upload an Aadhaar ZIP. The HRMS browser automation obtains the UIDAI-generated offline e-KYC ZIP through the approved user-assisted UIDAI portal flow. The candidate's only interactive verification actions are entering the OTP and solving/entering the CAPTCHA when the portal requests them.
 
-1. User opens HR-assisted flow or secure candidate invitation.
-2. Display purpose-specific notice, data use, retention and alternative-ID route.
-3. Record explicit consent and notice version.
-4. Complete the approved Aadhaar Offline Paperless e-KYC path:
-   - User supplies the UIDAI-generated ZIP and its share code; or
-   - Existing user-assisted UIDAI portal automation is used where policy and portal terms permit. CAPTCHA and OTP remain user-entered; no bypass.
-5. Validate ZIP structure, entry count, expanded size and compression ratio before extraction.
-6. Decrypt expected XML using share code in memory; do not persist the share code.
-7. Verify XML Digital Signature and signed payload using a current trusted UIDAI certificate before trusting any field.
-8. Parse only from the server-verified document. Preserve the source care-of value and relationship prefix; do not silently infer father versus husband.
-9. Auto-fill permitted fields: name, care-of/father-or-spouse text, DOB or year-only precision, gender, address components, PIN code, photo where permitted, and UIDAI-provided mobile/email hashes.
-10. Store only required encrypted identity attributes and keyed, tenant-scoped deduplication references. Do not use plain SHA-256 of a 12-digit Aadhaar number as a durable identifier; do not store Aadhaar number, OTP, biometric data, ZIP/XML or share code by default.
-11. After identity verification, collect and separately verify mobile/email contact details. UIDAI mobile/email hashes are matching signals, not proof that a current contact channel is reachable.
-12. Continue remaining candidate or employee forms.
+1. Candidate opens a secure, scoped, expiring onboarding link.
+2. Display purpose-specific notice, data use, retention and alternative-ID route; record explicit consent and notice version before starting identity verification.
+3. HRMS starts the existing Playwright/browser automation for the approved UIDAI portal workflow.
+4. Candidate personally solves/enters each CAPTCHA and OTP in the live portal session. The system must not bypass, outsource, guess, replay or automatically solve these challenges. OTPs must not be logged or persisted.
+5. After successful UIDAI portal verification, the automation downloads the UIDAI-generated ZIP into a restricted temporary location. No ZIP upload is required from the candidate.
+6. Validate ZIP structure, entry count, expanded size and compression ratio before extraction.
+7. Decrypt the expected XML using the share code obtained through the permitted portal flow; keep the share code in memory only and never ask the candidate to upload a ZIP.
+8. Verify XML Digital Signature and signed payload using a current trusted UIDAI certificate before trusting any field.
+9. Parse only from the server-verified document. Preserve the source care-of value and relationship prefix; do not silently infer father versus husband.
+10. Auto-fill permitted fields: name, care-of/father-or-spouse text, DOB or year-only precision, gender, address components, PIN code, photo where permitted, and UIDAI-provided mobile/email hashes.
+11. Store only required encrypted identity attributes and keyed, tenant-scoped deduplication references. Do not use plain SHA-256 of a 12-digit Aadhaar number as a durable identifier; do not store Aadhaar number, OTP, biometric data, ZIP/XML or share code beyond the minimum restricted processing window.
+12. After identity verification, collect and separately verify mobile/email contact details. UIDAI mobile/email hashes are matching signals, not proof that a current contact channel is reachable.
+13. Continue remaining candidate or employee forms.
 
-If Aadhaar is unavailable, declined or verification fails, use the documented alternative-ID/manual-review route. Do not label an alternative check as Aadhaar verified.
+If Aadhaar is unavailable, declined, the portal is unavailable, or verification fails, use the documented alternative-ID/manual-review route. Do not label an alternative check as Aadhaar verified. If UIDAI portal rules, technical controls or terms do not permit the automated step, stop that automation and use the approved fallback; never work around access controls.
+
 
 ## 3. Shared identity and audit rules
 
