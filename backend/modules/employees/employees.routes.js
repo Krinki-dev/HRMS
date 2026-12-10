@@ -72,19 +72,6 @@ const ext = (fn) => (req, res, next) => {
   return extCtrl[fn](req, res, next);
 };
 
-router.post(
-  '/check-aadhaar',
-  requireSetupComplete,
-  checkPermission('employees', 'create'),
-  ext('checkAadhaar')
-);
-
-router.post(
-  '/drafts/check-duplicate',
-  requireSetupComplete,
-  checkPermission('employees', 'create'),
-  ext('checkDuplicate')
-);
 router.get('/drafts', checkPermission('employees', 'create'), ext('listDrafts'));
 router.post(
   '/drafts',
