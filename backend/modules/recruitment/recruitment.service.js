@@ -323,49 +323,59 @@ const recruitmentService = {
 
   addCandidate: async (db, companyId, data) => {
     logger.info(`${THEME.ICONS.USER} Adding new candidate: ${data.firstName} ${data.lastName} for job: ${data.jobId}`);
-    
-    const duplicate = await db.candidates.findFirst({
-      where: {
-        company_id: companyId,
-        deleted_at: null,
-        OR: [
-          data.email ? { email: data.email } : undefined,
-          data.phone ? { phone: data.phone } : undefined,
-        ].filter(Boolean),
-      },
-    });
 
-    const candidate = await db.candidates.create({
-      data: {
-        company_id:     companyId,
-        job_id:         data.jobId,
-        first_name:     data.firstName,
-        last_name:      data.lastName     || null,
-        email:          data.email        || null,
-        phone:          data.phone        || null,
-        resume_url:     data.resumeUrl    || null,
-        experience_years: data.experienceYears || null,
-        current_ctc:    data.currentCtc ? Math.round(data.currentCtc * 100) : null,
-        expected_ctc:   data.expectedCtc ? Math.round(data.expectedCtc * 100) : null,
-        notice_period:  data.noticePeriod || null,
-        source:         data.source       || 'other',
-        source_detail:  data.sourceDetail || null,
-        stage:          'applied',
-        is_duplicate:   !!duplicate,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      // The posting and its requisition must both belong to the authenticated company.
+      const job = await tx.job_postings.findFirst({
+        where: { id: data.jobId, company_id: companyId, status: 'active' },
+        include: { requisition: { select: { company_id: true, deleted_at: true } } },
+      });
+      if (!job || !job.requisition || job.requisition.company_id !== companyId || job.requisition.deleted_at) {
+        throw new Error('JOB_NOT_FOUND_OR_NOT_IN_COMPANY');
+      }
 
-    if (duplicate) logger.warn(`${THEME.ICONS.WARNING} Duplicate candidate detected for email/phone: ${data.email || data.phone}`);
+      const duplicate = await tx.candidates.findFirst({
+        where: {
+          company_id: companyId,
+          deleted_at: null,
+          OR: [
+            data.email ? { email: data.email } : undefined,
+            data.phone ? { phone: data.phone } : undefined,
+          ].filter(Boolean),
+        },
+      });
 
-    await db.candidate_stage_history.create({
-      data: {
-        candidate_id: candidate.id,
-        to_stage:     'applied',
-        notes:        'Candidate added',
-      },
-    });
+      const candidate = await tx.candidates.create({
+        data: {
+          company_id: companyId,
+          job_id: data.jobId,
+          first_name: data.firstName,
+          last_name: data.lastName || null,
+          email: data.email || null,
+          phone: data.phone || null,
+          resume_url: data.resumeUrl || null,
+          experience_years: data.experienceYears || null,
+          current_ctc: data.currentCtc ? Math.round(data.currentCtc * 100) : null,
+          expected_ctc: data.expectedCtc ? Math.round(data.expectedCtc * 100) : null,
+          notice_period: data.noticePeriod || null,
+          source: data.source || 'other',
+          source_detail: data.sourceDetail || null,
+          stage: 'applied',
+          is_duplicate: !!duplicate,
+        },
+      });
 
-    return { candidate, isDuplicate: !!duplicate };
+      await tx.candidate_stage_history.create({
+        data: {
+          candidate_id: candidate.id,
+          to_stage: 'applied',
+          notes: 'Candidate added',
+        },
+      });
+
+      if (duplicate) logger.warn(`${THEME.ICONS.WARNING} Duplicate candidate detected for email/phone: ${data.email || data.phone}`);
+      return { candidate, isDuplicate: !!duplicate };
+    }, { isolationLevel: 'Serializable' });
   },
 
   updateCandidate: async (db, companyId, id, data) => {
