@@ -132,7 +132,8 @@ test('sample XLSX template round-trips every relational worksheet and validates'
   assert.equal(parsed.sheets.Employees[0].employeeCode, 'EMP-SAMPLE-001');
   assert.equal(parsed.sheets.ContactDetails[0].employeeCode, 'EMP-SAMPLE-001');
   assert.equal(parsed.sheets.Addresses[0].employeeCode, 'EMP-SAMPLE-001');
-  assert.equal(parsed.sheets.IdentityVerification.length, 0);
+  assert.equal(parsed.sheets.IdentityVerification.length, 1);
+  assert.equal(parsed.sheets.IdentityVerification[0].aadhaarVerificationRequested, false);
   const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode: 'create-only' });
   assert.equal(validation.valid, true, JSON.stringify(validation.errors));
 });
