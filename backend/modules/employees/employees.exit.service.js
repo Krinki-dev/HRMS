@@ -164,7 +164,7 @@ const employeeExitService = {
     return db.$transaction(async (tx) => {
       const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
       const exit = await findCompanyExit(tx, companyId, employeeId, tx);
-      if (exit.status === 'completed' || exit.fnf_processed) throw new Error('SETTLEMENT_ALREADY_PROCESSED');
+      if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
       if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
       const prior = await tx.fnf_settlements.findFirst({ where: { exit_id: exit.id } });
       if (prior) throw new Error('SETTLEMENT_ALREADY_PROCESSED');
@@ -180,18 +180,71 @@ const employeeExitService = {
           notice_recovery: money(settlementData.noticeRecovery, 'noticeRecovery'),
           loan_recovery: money(settlementData.loanRecovery, 'loanRecovery'),
           total_payable: totalPayable,
+          status: 'draft',
+          processed_by: actorId,
+        },
+      });
+      logger.info('[EmployeeExit] FnF draft created', { employeeId, companyId, exitId: exit.id, settlementId: settlement.id });
+      return settlement;
+    }, { isolationLevel: 'Serializable' });
+  },
+
+  async approveSettlement(db, companyId, employeeId, actorId) {
+    return db.$transaction(async (tx) => {
+      await findCompanyEmployee(tx, companyId, employeeId, tx);
+      const exit = await findCompanyExit(tx, companyId, employeeId, tx);
+      const settlement = await tx.fnf_settlements.findFirst({ where: { exit_id: exit.id } });
+      if (!settlement) throw new Error('SETTLEMENT_NOT_FOUND');
+      if (settlement.status !== 'draft') throw new Error('SETTLEMENT_NOT_DRAFT');
+      if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
+      if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
+      return tx.fnf_settlements.update({
+        where: { id: settlement.id },
+        data: { status: 'approved', approved_by: actorId, approved_at: new Date() },
+      });
+    }, { isolationLevel: 'Serializable' });
+  },
+
+  async recordSettlementPayment(db, companyId, employeeId, paymentData, actorId) {
+    const reference = String(paymentData.paymentReference || '').trim();
+    if (!reference || reference.length > 120) throw new Error('INVALID_PAYMENT_REFERENCE');
+    const paymentDate = paymentData.paymentDate ? new Date(paymentData.paymentDate) : new Date();
+    if (Number.isNaN(paymentDate.getTime()) || paymentDate.getTime() > Date.now() + 86400000) throw new Error('INVALID_PAYMENT_DATE');
+    const notes = paymentData.notes == null ? null : String(paymentData.notes).slice(0, 1000);
+    return db.$transaction(async (tx) => {
+      const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
+      const exit = await findCompanyExit(tx, companyId, employeeId, tx);
+      const settlement = await tx.fnf_settlements.findFirst({ where: { exit_id: exit.id } });
+      if (!settlement) throw new Error('SETTLEMENT_NOT_FOUND');
+      if (settlement.status !== 'approved') throw new Error('SETTLEMENT_NOT_APPROVED');
+      if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
+      const paid = await tx.fnf_settlements.update({
+        where: { id: settlement.id },
+        data: {
+          status: 'paid',
+          payment_reference: reference,
+          payment_date: paymentDate,
+          payment_notes: notes,
           processed_by: actorId,
           processed_at: new Date(),
         },
       });
+      const terminalStatus = exit.separation_type === 'retirement' ? 'retired'
+        : exit.separation_type === 'resignation' ? 'resigned' : 'terminated';
       await tx.employees.update({
         where: { id: employee.id },
-        data: { status: exit.separation_type === 'retirement' ? 'retired' : exit.separation_type === 'resignation' ? 'resigned' : 'terminated', date_of_leaving: exit.last_working_date },
+        data: { status: terminalStatus, date_of_leaving: exit.last_working_date },
       });
-      await tx.users.updateMany({ where: { employee_id: employee.id, company_id: companyId }, data: { is_active: false } });
-      await tx.employee_exits.update({ where: { id: exit.id }, data: { status: 'completed', fnf_processed: true } });
-      logger.info('[EmployeeExit] FnF finalized', { employeeId, companyId, exitId: exit.id, settlementId: settlement.id });
-      return settlement;
+      await tx.users.updateMany({
+        where: { employee_id: employee.id, company_id: companyId },
+        data: { is_active: false },
+      });
+      await tx.employee_exits.update({
+        where: { id: exit.id },
+        data: { status: 'completed', fnf_processed: true },
+      });
+      logger.info('[EmployeeExit] FnF payment recorded', { employeeId, companyId, exitId: exit.id, settlementId: paid.id });
+      return paid;
     }, { isolationLevel: 'Serializable' });
   },
 };
