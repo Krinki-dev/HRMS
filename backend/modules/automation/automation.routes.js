@@ -4,10 +4,9 @@ const router   = express.Router();
 const { enqueue }        = require('./automation.queue');
 const { decrypt } = require('../../shared/utils/encryption');
 const {
-  findKycByHash,
+  findKycByAadhaar,
   findKycById,
   linkKycToEmployee,
-  hashAadhaar,
 } = require('../../shared/utils/centralDb');
 
 const auth    = require('../../shared/middleware/auth');
@@ -67,7 +66,7 @@ router.post('/kyc/check-duplicate', async (req, res) => {
     if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
-    const existing = await findKycByHash(resolveCentralTenantId(req), hashAadhaar(clean));
+    const existing = await findKycByAadhaar(resolveCentralTenantId(req), clean);
     if (existing) {
       return sendSuccess(res, {
         isDuplicate:  true,
