@@ -160,6 +160,8 @@ router.post(
 );
 
 router.get('/:id',    checkPermission('employees', 'view'),   ctrl.getOne);
+router.post('/:id/verification-link', checkPermission('employees', 'edit'), ctrl.createVerificationLink);
+router.post('/:id/verification-link/revoke', checkPermission('employees', 'edit'), ctrl.revokeVerificationLink);
 router.put(
   '/:id',
   requireSetupComplete,
