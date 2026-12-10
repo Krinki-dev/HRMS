@@ -1,23 +1,9 @@
 ﻿/**
- * @file AddEmployeePage.jsx — Definitive Onboarding Wizard v10
- * @description 9-step employee onboarding. Merged best features from all archive variants.
- *
- * Improvements over previous version (v9 merge):
- *  - Aadhaar is optional and is not collected through the HR onboarding screen
- *  - Pincode auto-lookup → fills state, district, city on blur
- *  - Employee DB record created at Step 3 (Employment) — not Step 1
- *  - Skippable steps (Education, Family, Experience, Bank, Documents)
- *  - skipLogin() — HR can add login credentials later
- *  - Emergency contact section
- *  - WhatsApp flag on mobile number
- *  - Bank verification status (pending / verified / manual)
- *  - Document expiry date + label
- *  - Statutory IDs (PAN, UAN, ESI) grouped in Bank step
- *  - validateAll() safety check at final submission
- *  - Live EPF nominee % counter
- *  - nomineeFor (all / epf / esi) per family member
- *  - Pincode lookup fills state and district without identity-document automation
- *  - THEME.ICONS integrated throughout
+ * @file AddEmployeePage.jsx — Employee Onboarding Wizard
+ * @description Nine-step employee onboarding. Aadhaar is not collected on the HR screen.
+ * - Manual personal, contact and address details with pincode lookup
+ * - Optional education, family, experience, bank and document steps
+ * - Draft saving is optional and must never block employee creation
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams }        from 'react-router-dom';
