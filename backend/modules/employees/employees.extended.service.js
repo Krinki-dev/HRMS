@@ -38,10 +38,13 @@ const draftService = {
         is_complete: false,
         expires_at: { gt: new Date() },
       },
-      select: { id: true, employee_id: true, current_step: true },
+      select: { id: true, employee_id: true, current_step: true, aadhaar_hash: true },
     });
 
     if (draft) {
+      if (draft.aadhaar_hash !== hash) {
+        await db.employee_onboarding_draft.updateMany({ where: { id: draft.id, company_id: companyId }, data: { aadhaar_hash: hash } });
+      }
       if (draft.current_step > 1) {
         return {
           isDuplicate: true,
@@ -590,10 +593,14 @@ async function checkAadhaar(db, companyId, userId, centralTenantId, { aadhaarNum
       id: true,
       current_step: true,
       employee_id: true,
+      aadhaar_hash: true,
     },
   });
 
   if (draft) {
+    if (draft.aadhaar_hash !== hash) {
+      await db.employee_onboarding_draft.updateMany({ where: { id: draft.id, company_id: companyId }, data: { aadhaar_hash: hash } });
+    }
     return {
       status: 'draft',
       draftId: draft.id,
