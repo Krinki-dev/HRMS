@@ -62,6 +62,8 @@ jobs:
         run: npx prisma db push --schema=prisma/central.prisma --skip-generate --accept-data-loss
       - name: Push tenant test schema
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
+      - name: Apply Aadhaar verification request flag migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_add_aadhaar_verification_requested_flag.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_add_aadhaar_verification_requested_flag.sql
       - name: Apply legacy HR Aadhaar draft cleanup twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql
       - name: Apply tenant refresh-token replay guard
