@@ -27,8 +27,6 @@ const T = {
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const jitter = (base, spread = 200) =>
-  sleep(base + Math.floor(Math.random() * spread));
 
 function makeLogger(taskId, addTaskLog) {
   let n = 0;
@@ -54,32 +52,13 @@ function friendlyErrorMessage(err) {
 }
 
 async function humanType(page, selector, text) {
-  await page.click(selector);
-  await jitter(300, 200);
-  await page.evaluate(sel => {
-    const el = document.querySelector(sel);
-    if (el) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
-  }, selector);
-  await jitter(200, 100);
-  for (const char of text) {
-    await page.type(selector, char, { delay: T.CHAR_MIN + Math.floor(Math.random() * (T.CHAR_MAX - T.CHAR_MIN)) });
-  }
-  await jitter(T.AFTER_FILL, 200);
+  // Use ordinary browser automation only; never spoof a user or evade bot detection.
+  await page.locator(selector).first().fill(String(text));
 }
 
 async function humanClick(page, selector) {
-  const el = await page.$(selector);
-  if (!el) throw new Error(`Element not found: ${selector}`);
-  const box = await el.boundingBox();
-  if (box) {
-    const rx = box.x + box.width  * (0.3 + Math.random() * 0.4);
-    const ry = box.y + box.height * (0.3 + Math.random() * 0.4);
-    await page.mouse.move(rx + Math.random() * 10 - 5,
-                          ry + Math.random() * 10 - 5, { steps: 8 });
-    await jitter(150, 100);
-  }
-  await el.click();
-  await jitter(T.AFTER_CLICK, 300);
+  // Direct interaction only; no randomized mouse movement or stealth behavior.
+  await page.locator(selector).first().click();
 }
 
 async function tryFill(log, label, page, selectors, value) {
@@ -232,7 +211,7 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
     : (referenceId ? crypto.createHash('sha256').update(referenceId).digest('hex') : null);
   const name = a('Poi', 'name') || null;
   const gender = a('Poi', 'gender') || null;
-  const careof = a('Poi', 'co') || null;
+  const careof = a('Poa', 'careof') || a('Poi', 'co') || null;
   const m = a('Poi', 'm') || null;
   const e = a('Poi', 'e') || null;
   const dobRaw = a('Poi', 'dob') || null;
@@ -240,7 +219,7 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
   const dob = dobRaw || null;
   const house = a('Poa', 'house') || null;
   const street = a('Poa', 'street') || null;
-  const loc = a('Poa', 'lm') || null;
+  const loc = a('Poa', 'loc') || a('Poa', 'lm') || null;
   const vtc = a('Poa', 'vtc') || null;
   const pc = a('Poa', 'pc') || null;
   const po = a('Poa', 'po') || null;
@@ -298,11 +277,14 @@ async function run(taskId, payload, helpers) {
 
   const { aadhaarNumber, companyId, centralTenantId, mode = 'direct' } = payload;
   if (!centralTenantId) throw new Error('Central tenant context is required to persist KYC data.');
+  if (process.env.UIDAI_AUTOMATION_ENABLED !== 'true') {
+    throw new Error('UIDAI portal automation is disabled pending confirmation of permitted access and compliance approval.');
+  }
   const clean = (aadhaarNumber || '').replace(/\s/g, '');
-  await log(`${THEME.ICONS.AADHAAR} Initializing KYC for Aadhaar: ${clean.slice(0,4)}...${clean.slice(-4)}`);
+  await log(`${THEME.ICONS.AADHAAR} Initializing Aadhaar verification session`);
   if (!/^\d{12}$/.test(clean)) throw new Error('Aadhaar must be 12 digits');
   const now = new Date();
-  const shareCode = String(now.getDate()).padStart(2,'0') + String(now.getMonth()+1).padStart(2,'0');
+  const shareCode = String(crypto.randomInt(1000, 10000));
   const tmpDir = path.join(os.tmpdir(), `kyc_${taskId}`);
   fs.mkdirSync(tmpDir, { recursive: true });
   let browser = null;
@@ -312,10 +294,9 @@ async function run(taskId, payload, helpers) {
     await log(`${THEME.ICONS.BROWSER} Launching ${headless ? 'headless' : 'visible'} Chromium engine`);
     browser = await playwright.chromium.launch({
       headless,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled'],
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
     const context = await browser.newContext({
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0',
       locale: 'en-IN',
       timezoneId: 'Asia/Kolkata',
       acceptDownloads: true,
