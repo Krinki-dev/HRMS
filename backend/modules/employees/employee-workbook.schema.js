@@ -4,7 +4,7 @@
 // independent of the XLSX library so every module can reuse the import engine.
 const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
   module: 'employees',
-  version: 1,
+  version: 2,
   filename: 'employees_import_template.xlsx',
   sheets: Object.freeze([
     {
@@ -46,6 +46,18 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
         kycReferenceId: { type: 'uuid', required: true },
         verificationStatus: { type: 'string', readOnly: true },
         verifiedAt: { type: 'date', readOnly: true },
+      },
+    },
+    {
+      name: 'IdentityVerification',
+      entity: 'employeeIdentityVerification',
+      key: 'employeeCode',
+      parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
+      fields: {
+        employeeCode: { type: 'string', required: true, maxLength: 50, reference: 'Employees.employeeCode' },
+        // Opaque server-issued KYC reference only. Never import Aadhaar number,
+        // OTP, share phrase, raw XML, UID hash or a client-declared verified flag.
+        kycReferenceId: { type: 'string', maxLength: 100 },
       },
     },
     {
