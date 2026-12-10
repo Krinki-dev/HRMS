@@ -107,6 +107,7 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Sample row', 'Delete or replace EMP-SAMPLE-001 before importing.'],
         ['Dates', 'Use YYYY-MM-DD format.'],
         ['Sensitive data', 'Do not enter Aadhaar number, OTP, share phrase, PAN, bank credentials, or document images.'],
+        ['Bank details', 'BankDetails is omitted by default and requires a separate sensitive-data permission.'],
         ['Identity verification', 'Aadhaar verification status is determined by the HRMS server, never by workbook text.'],
         ['Import safety', 'Preview and resolve every validation error before committing.'],
       ],
@@ -114,6 +115,7 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
   }
 
   for (const definition of schema.sheets) {
+    if (definition.name === 'BankDetails' && options.includeBankDetails !== true) continue;
     const headers = Object.keys(definition.fields);
     const dataRows = asArray(suppliedSheets?.[definition.name]).map((row) =>
       headers.map((field) => row?.[field] ?? ''),
