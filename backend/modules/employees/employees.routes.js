@@ -7,6 +7,7 @@ const router  = express.Router();
 const ctrl    = require('./employees.controller');
 const extCtrl = require('./employees.extended.controller');
 const reqCtrl = require('./employees.update-request');
+const exitCtrl = require('./employees.exit.controller');
 const auth    = require('../../shared/middleware/auth');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
@@ -132,6 +133,27 @@ router.post(
   requireSetupComplete,
   checkPermission('employees', 'create'),
   ctrl.create
+);
+
+router.get('/:id/exit', checkPermission('employees', 'view'), exitCtrl.get);
+router.post(
+  '/:id/exit',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  exitCtrl.initiate
+);
+router.patch(
+  '/:id/exit/checklist/:itemId',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  exitCtrl.updateChecklist
+);
+router.get('/:id/exit/fnf/preview', checkPermission('employees', 'view'), exitCtrl.fnfPreview);
+router.post(
+  '/:id/exit/fnf/finalize',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  exitCtrl.finalizeFnF
 );
 
 router.get('/:id',    checkPermission('employees', 'view'),   ctrl.getOne);
