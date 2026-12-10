@@ -121,10 +121,20 @@ const draftService = {
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
     const existing = await db.employee_onboarding_draft.findFirst({
-      where: { id: draftId, company_id: companyId },
+      where: { id: draftId, company_id: companyId, is_complete: false },
       select: { completed_steps: true },
     });
     if (!existing) throw new Error('Draft not found');
+
+    // Never trust an employee ID supplied by the client: verify tenant ownership
+    // before attaching it to this company's onboarding draft.
+    if (employeeId) {
+      const employee = await db.employees.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('EMPLOYEE_NOT_FOUND_OR_NOT_IN_COMPANY');
+    }
 
     const completed = safeJson(existing.completed_steps, []);
     if (!completed.includes(stepNumber)) completed.push(stepNumber);
