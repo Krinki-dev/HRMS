@@ -3,7 +3,7 @@ name: Tenant PostgreSQL Baseline Generation
 on:
   push:
     branches:
-      - architecture/postgres-tenant-isolation
+      - main
     paths:
       - "backend/prisma/schema.prisma"
       - "backend/package-lock.json"
