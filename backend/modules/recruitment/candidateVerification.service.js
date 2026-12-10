@@ -6,6 +6,7 @@ const { withTenantRLS } = require('../../shared/utils/rlsContext');
 
 const CONSENT_VERSION = 'aadhaar-candidate-consent-v1';
 const CONSENT_PURPOSE = 'pre_employment_identity_verification';
+const EMPLOYEE_CONSENT_PURPOSE = 'employee_identity_verification';
 const SESSION_TTL_HOURS = 48;
 const UIDAI_PORTAL_URL = 'https://myaadhaar.uidai.gov.in/en_IN';
 const METHODS = new Set(['uidai_portal_download', 'existing_zip', 'alternative_id']);
@@ -108,7 +109,7 @@ async function issueEmployeeVerificationLink({
       ) VALUES (
         ${centralTenantId}::uuid, ${companyId}::uuid, NULL,
         ${employeeId}::uuid, 'employee', ${tokenHash}, 'issued',
-        ${CONSENT_PURPOSE}, ${issuedBy || null}::uuid, ${expiresAt}
+        ${EMPLOYEE_CONSENT_PURPOSE}, ${issuedBy || null}::uuid, ${expiresAt}
       )
       RETURNING id, expires_at
     `;
