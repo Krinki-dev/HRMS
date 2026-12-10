@@ -5,6 +5,8 @@ export const employeeApi = {
   getEmployees: (params) => api.get('/employees', { params }).then(r => r.data),
   listDeleted: (params) => api.get('/employees/deleted', { params }).then(r => r.data),
   getOne: (id) => api.get(`/employees/${id}`).then(r => r.data),
+  createVerificationLink: (id) => api.post(`/employees/${id}/verification-link`).then(r => r.data),
+  revokeVerificationLink: (id) => api.post(`/employees/${id}/verification-link/revoke`).then(r => r.data),
   create: (data) => api.post('/employees', data).then(r => r.data),
   update: (id, data) => api.put(`/employees/${id}`, data).then(r => r.data),
   updateEmployee: (id, data) => api.put(`/employees/${id}`, data).then(r => r.data),
