@@ -894,6 +894,7 @@ model candidates {
   interviews         interviews[]
   offers             offers[]
   onboarding_invites candidate_onboarding_invites[]
+  onboarding_consents candidate_onboarding_consents[]
   documents          candidate_documents[]
 
   @@index([company_id])
