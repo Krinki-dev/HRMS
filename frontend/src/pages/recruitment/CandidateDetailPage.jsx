@@ -27,6 +27,7 @@ export default function CandidateDetailPage() {
   const [convertModal,   setConvertModal]   = useState(false);
   const [rejectModal,    setRejectModal]    = useState(false);
   const [candidateInviteUrl, setCandidateInviteUrl] = useState('');
+  const [showCandidateDocs, setShowCandidateDocs] = useState(false);
 
   const [iForm, setIForm] = useState({
     roundNumber: 1, interviewType: 'in_person',
@@ -41,6 +42,12 @@ export default function CandidateDetailPage() {
   const [fbComments, setFbComments] = useState('');
 
   const [convJoinDate, setConvJoinDate] = useState('');
+
+  const candidateDocsQuery = useQuery({
+    queryKey: ['candidate-onboarding-documents', id],
+    queryFn: () => recruitmentApi.listCandidateOnboardingDocuments(id),
+    enabled: showCandidateDocs,
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ['candidate', id],
@@ -138,6 +145,29 @@ export default function CandidateDetailPage() {
           <p className="text-sm font-semibold text-blue-900">Candidate onboarding link created</p>
           <p className="mt-1 break-all text-xs text-blue-800">{candidateInviteUrl}</p>
           <p className="mt-2 text-xs text-blue-800">This is a personal bearer link. Share it only with the candidate. Creating a new link revokes the previous active link.</p>
+        </div>
+      )}
+
+      {c.stage === 'joined' && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+          <button type="button" className="text-sm font-semibold text-blue-700 underline" onClick={() => setShowCandidateDocs(value => !value)}>
+            {showCandidateDocs ? 'Hide uploaded onboarding documents' : 'View uploaded onboarding documents'}
+          </button>
+          {showCandidateDocs && (
+            <div className="mt-3 space-y-2">
+              {candidateDocsQuery.isLoading && <p className="text-sm text-gray-500">Loading documents…</p>}
+              {candidateDocsQuery.isError && <p className="text-sm text-red-600">{candidateDocsQuery.error.response?.data?.message || 'Document access denied or unavailable.'}</p>}
+              {(candidateDocsQuery.data?.data || []).map(doc => (
+                <div key={doc.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+                  <span className="min-w-0 truncate">{doc.fileName}</span>
+                  <a href={doc.downloadUrl} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-blue-700 underline">Download</a>
+                </div>
+              ))}
+              {!candidateDocsQuery.isLoading && !candidateDocsQuery.isError && (candidateDocsQuery.data?.data || []).length === 0 && (
+                <p className="text-sm text-gray-500">No candidate documents uploaded yet.</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
