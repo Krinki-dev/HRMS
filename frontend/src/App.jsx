@@ -262,6 +262,7 @@ export default function App() {
               <Route path="/compliance/calendar"    element={<ComplianceCalendarPage />} />
               <Route path="/recruitment"            element={<RecruitmentDashboard />} />
               <Route path="/recruitment/pipeline"   element={<CandidatePipelinePage />} />
+              <Route path="/recruitment/candidates/:id" element={<CandidateDetailPage />} />
               <Route path="/performance"            element={<PerformancePage />} />
               <Route path="/automation"             element={<AutomationPage />} />
               <Route path="/settings/roles"         element={<RolesPage />} />
