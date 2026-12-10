@@ -104,15 +104,11 @@ async function recordZipConsent(db, token, accepted, metadata = {}) {
 
 async function withdrawConsent(db, token) {
   const { invite } = await resolveInvite(db, token);
-  const active = await db.candidate_onboarding_consents.findFirst({
+  const result = await db.candidate_onboarding_consents.updateMany({
     where: { invite_id: invite.id, method: 'zip_upload', withdrawn_at: null },
-    orderBy: { consented_at: 'desc' },
-  });
-  if (!active) throw new Error('ACTIVE_CONSENT_NOT_FOUND');
-  await db.candidate_onboarding_consents.update({
-    where: { id: active.id },
     data: { withdrawn_at: new Date() },
   });
+  if (!result.count) throw new Error('ACTIVE_CONSENT_NOT_FOUND');
   return { consentWithdrawn: true, furtherUploadsDisabled: true };
 }
 
@@ -155,6 +151,13 @@ async function uploadZip(db, token, buffer, originalName, metadata = {}) {
   try { archive = new AdmZip(buffer); } catch { throw new Error('INVALID_ZIP_FILE'); }
   const entries = archive.getEntries().filter(entry => !entry.isDirectory);
   if (!entries.length || entries.length > MAX_FILES) throw new Error('ZIP_FILE_COUNT_INVALID');
+  const existingDocuments = await db.candidate_documents.findMany({
+    where: { invite_id: invite.id },
+    select: { size_bytes: true },
+  });
+  const existingBytes = existingDocuments.reduce((sum, item) => sum + Number(item.size_bytes || 0), 0);
+  if (existingDocuments.length + entries.length > 50) throw new Error('INVITE_DOCUMENT_COUNT_LIMIT');
+  if (existingBytes > 50 * 1024 * 1024) throw new Error('INVITE_DOCUMENT_STORAGE_LIMIT');
 
   let totalBytes = 0;
   const prepared = [];
@@ -172,6 +175,7 @@ async function uploadZip(db, token, buffer, originalName, metadata = {}) {
     }
     totalBytes += declaredSize;
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error('ZIP_TOTAL_SIZE_INVALID');
+    if (existingBytes + totalBytes > 50 * 1024 * 1024) throw new Error('INVITE_DOCUMENT_STORAGE_LIMIT');
 
     const data = entry.getData();
     if (!data || data.length !== declaredSize) throw new Error('ZIP_ENTRY_CORRUPT');
