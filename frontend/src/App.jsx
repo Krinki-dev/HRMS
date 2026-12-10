@@ -225,6 +225,7 @@ export default function App() {
 
         {}
         <Route path="/gst"          element={<GstPublicPage />} />
+        <Route path="/candidate-verification" element={<CandidateVerificationPage />} />
         <Route path="/login"           element={<SmartLoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password"  element={<ResetPasswordPage />} />
@@ -240,7 +241,6 @@ export default function App() {
         {}
         {IS_TENANT_DOMAIN && (
           <>
-            <Route path="/candidate-verification" element={<CandidateVerificationPage />} />
             <Route element={<HRAppLayout />}>
               <Route path="/dashboard"          element={<HRDashboard />} />
               <Route path="/employees"          element={<HREmployees />} />
