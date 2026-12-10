@@ -92,12 +92,12 @@ DO $
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conname = 'candidate_documents_employee_id_fkey'
+    WHERE conname = 'candidate_documents_company_id_employee_id_fkey'
       AND conrelid = 'candidate_documents'::regclass
   ) THEN
     ALTER TABLE candidate_documents
-      ADD CONSTRAINT candidate_documents_employee_id_fkey
-      FOREIGN KEY (employee_id) REFERENCES employees(id)
+      ADD CONSTRAINT candidate_documents_company_id_employee_id_fkey
+      FOREIGN KEY (company_id, employee_id) REFERENCES employees(company_id, id)
       ON DELETE RESTRICT ON UPDATE CASCADE;
   END IF;
 END $;
