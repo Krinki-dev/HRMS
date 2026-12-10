@@ -21,6 +21,6 @@ The previous version of this file contained credential-like values and account i
 2. Rotate any API keys, access tokens, app passwords, recovery codes, or service credentials that may have been exposed elsewhere in repository history.
 3. Enable MFA on every affected service.
 4. Store replacement credentials only in a password manager and deployment secret store. Never commit them to Git.
-5. If repository history must be scrubbed, coordinate a controlled history rewrite after rotating credentials; history rewriting alone is not a substitute for rotation.
+5. Coordinate a controlled Git-history rewrite if you need historical copies removed; history rewriting alone is not a substitute for credential rotation.
 
 This document deliberately contains no live identifiers or secrets.

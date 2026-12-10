@@ -141,17 +141,7 @@ A workstream is not complete merely because a page renders or a route returns HT
 
 ## 8. Safety
 
-- Use `main` as the only active development branch. Do not create parallel feature or architecture branches for routine work; commit verified changes directly to `main`.
+- Work only on `main`. Other branches are retained as historical references and must not receive new development.
 - Use disposable PostgreSQL fixtures only. No production database, customer data, real payment, external credential or deployment operations.
 - No destructive tenant deletion or schema migration against a live database.
 - A code commit is not a verified fix. Keep items Awaiting Verification until exact-head CI and acceptance evidence exist.
-
-
-## Branch consolidation — 10 Dec 2026
-
-- `main` is the sole canonical development branch and the repository default branch.
-- The verified Platform Admin feature tree was consolidated into `main` by merge commit `1a82a1c1cd12a1100230e24cb1e31fdd549b46a3`, preserving the main, architecture, feature and security branch histories as merge parents.
-- The feature PR was closed as superseded by the consolidation. Continue all future work on `main` only.
-- The old Copilot checkpoint branch was reviewed but not merged: its GST schema checkpoint removes a schema file and includes a destructive address-column migration that is not safe to apply without a separate migration audit. Preserve it as historical reference; do not use it for active development.
-- Existing non-canonical branches are retained for history and rollback reference; do not develop on them or delete them as part of routine work.
-- The merge tree contains the newer verified Platform Admin code. Run all CI workflows against the consolidated `main` commit before treating the consolidation as verified.
