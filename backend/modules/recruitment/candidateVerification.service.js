@@ -118,7 +118,7 @@ async function issueEmployeeVerificationLink({
   return {
     sessionId: created.id,
     candidateName: [employee.first_name, employee.last_name].filter(Boolean).join(' '),
-    linkUrl: `${baseUrl.replace(/\\/$/, '')}/candidate-verification#${token}`,
+    linkUrl: `${baseUrl.replace(/\/$/, '')}/candidate-verification#${token}`,
     expiresAt: created.expires_at,
   };
 }
