@@ -9,6 +9,10 @@ const { encrypt }         = require('../../../shared/utils/encryption');
 const logger = require('../../../shared/utils/logger');
 const { THEME } = require('../../../shared/utils/uiConstants');
 
+// Hard release gate: environment variables alone must never enable portal automation.
+// Re-enable only after candidate-controlled browser operation and UIDAI permission review.
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
+
 const T = {
   CHAR_MIN:        80,   
   CHAR_MAX:        200,  
@@ -320,7 +324,7 @@ async function run(taskId, payload, helpers) {
 
   const { aadhaarNumber, companyId, centralTenantId, mode = 'direct' } = payload;
   if (!centralTenantId) throw new Error('Central tenant context is required to persist KYC data.');
-  if (process.env.UIDAI_AUTOMATION_RELEASED !== 'true') {
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
     throw new Error('UIDAI portal automation is not released. Candidate-controlled browser session and UIDAI permission must be confirmed before activation.');
   }
   const clean = (aadhaarNumber || '').replace(/\s/g, '');
