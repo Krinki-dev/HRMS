@@ -323,6 +323,10 @@ module.exports = {
         departmentName: e.department?.name || '', designationName: e.designation?.name || '',
         branchName: e.branch?.name || '', managerEmployeeCode: e.manager?.employee_code || '',
       })),
+      IdentityVerification: employees.filter((e) => e.central_kyc_id).map((e) => ({
+        employeeCode: e.employee_code,
+        kycReferenceId: e.central_kyc_id,
+      })),
       ContactDetails: employees.map((e) => ({
         employeeCode: e.employee_code, phone: e.phone, personalEmail: e.personal_email,
         workEmail: e.work_email, emergencyContactName: e.emergency_contact_name,
