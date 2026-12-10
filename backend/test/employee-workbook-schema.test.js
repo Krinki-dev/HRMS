@@ -100,13 +100,18 @@ test('requires Employee Code and accepts native Excel date values', () => {
   assert.ok(!result.errors.some((error) => error.field === 'dateOfJoining'));
 });
 
-test('identity workbook sheet accepts only opaque server-issued KYC references', () => {
+test('identity workbook sheet allows optional KYC reference and a per-employee Aadhaar request flag', () => {
   const data = {
     ...valid,
-    IdentityVerification: [{ employeeCode: 'EMP0001', kycReferenceId: '123e4567-e89b-42d3-a456-426614174000' }],
+    IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarVerificationRequested: true }],
   };
   const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data, { mode: 'create-only' });
   assert.equal(result.valid, true);
+  const linked = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, {
+    ...valid,
+    IdentityVerification: [{ employeeCode: 'EMP0001', kycReferenceId: '123e4567-e89b-42d3-a456-426614174000', aadhaarVerificationRequested: true }],
+  }, { mode: 'create-only' });
+  assert.equal(linked.valid, true);
   const unsafe = {
     ...valid,
     IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarNumber: '123456789012', otp: '123456' }],
