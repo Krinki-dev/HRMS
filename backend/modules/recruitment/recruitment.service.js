@@ -87,13 +87,24 @@ const recruitmentService = {
 
       const token = crypto.randomBytes(32).toString('base64url');
       const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-      await tx.candidate_onboarding_invites.create({
+      const invite = await tx.candidate_onboarding_invites.create({
         data: {
           company_id: companyId,
           candidate_id: candidateId,
           token_hash: crypto.createHash('sha256').update(token).digest('hex'),
           expires_at: expiresAt,
           created_by: createdBy,
+        },
+      });
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: createdBy,
+          module: 'recruitment',
+          action: 'create_onboarding_invite',
+          record_id: invite.id,
+          record_type: 'candidate_onboarding_invite',
+          new_values: JSON.stringify({ candidateId, expiresAt }),
         },
       });
       return { candidateId, candidateName: `${candidate.first_name} ${candidate.last_name || ''}`.trim(), candidateToken: token, expiresAt };
