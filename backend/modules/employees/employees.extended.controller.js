@@ -21,7 +21,8 @@ exports.checkDuplicate = async (req, res) => {
     return sendSuccess(res, result);
   } catch (e) {
     console.error('[checkDuplicate] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Duplicate check failed', 500);
+    const status = e.message === 'INVALID_AADHAAR' ? 400 : 500;
+    return sendError(res, status === 400 ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER, e.message || 'Duplicate check failed', status);
   }
 };
 
@@ -48,7 +49,8 @@ exports.createDraft = async (req, res) => {
     return sendSuccess(res, result, 'Draft created');
   } catch (e) {
     console.error('[createDraft] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to create draft', 500);
+    const status = e.message === 'INVALID_AADHAAR' ? 400 : 500;
+    return sendError(res, status === 400 ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER, e.message || 'Failed to create draft', status);
   }
 };
 
@@ -92,14 +94,23 @@ exports.completeDraft = async (req, res) => {
     return sendSuccess(res, result, 'Employee linked; onboarding marked complete');
   } catch (e) {
     console.error('[completeDraft] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to complete draft', 500);
+    const clientErrors = {
+      DRAFT_NOT_FOUND: [ERROR_CODES.NOT_FOUND, 404],
+      EMPLOYEE_CONVERSION_REQUIRED: [ERROR_CODES.VALIDATION, 409],
+      LINKED_EMPLOYEE_NOT_FOUND: [ERROR_CODES.VALIDATION, 409],
+    };
+    const mapped = clientErrors[e.message];
+    return sendError(res, mapped ? mapped[0] : ERROR_CODES.SERVER, e.message || 'Failed to complete draft', mapped ? mapped[1] : 500);
   }
 };
 
 exports.checkAadhaar = async (req, res) => {
   try {
-    const { aadhaarNumber, aadhaarHash } = req.body || {};
+    const { aadhaarNumber, aadhaarHash, aadhaarConsent } = req.body || {};
 
+    if (aadhaarConsent !== true) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Explicit consent is required before Aadhaar/KYC lookup.', 400);
+    }
     if ((!aadhaarNumber || !String(aadhaarNumber).trim()) && !aadhaarHash) {
       return sendError(
         res,
