@@ -1,5 +1,3 @@
-'use strict';
-
 import { useEffect, useState } from 'react';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
@@ -112,7 +110,8 @@ export default function CandidateVerificationPage() {
         <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
           <p className="font-semibold text-slate-900">Purpose and your choice</p>
           <p className="mt-2">The employer is asking for identity verification for recruitment and pre-employment onboarding. Aadhaar-based offline verification is voluntary. You may choose an alternative identity document instead, and declining Aadhaar will not by itself stop the recruitment process.</p>
-          <p className="mt-2">If you choose an Aadhaar route, the intended data use is limited to identity verification for this stated purpose. The employer must handle the information under its applicable privacy and retention obligations. No Aadhaar number, biometric, OTP or CAPTCHA is requested on this HRMS page.</p>
+          <p className="mt-2">If you later share an Offline e-KYC file, it may contain your name, address, date or year of birth, gender, photograph, a reference ID and masked contact hashes. The intended recipients are the employer’s authorised recruitment/HR personnel. HRMS will not accept or process a file until the employer’s OVSE status, the service-provider arrangement and signature-validation controls are cleared.</p>
+          <p className="mt-2">No file is collected in this step. Before any future upload, the employer must show you the exact retention period, grievance contact and final recipient details, then ask for consent again. Refusing Aadhaar does not by itself stop recruitment; an alternative identity route is available.</p>
           {session.employerContact && <p className="mt-2">Employer contact: <a className="text-blue-700 underline" href={'mailto:' + session.employerContact}>{session.employerContact}</a></p>}
         </div>
 
@@ -143,7 +142,7 @@ export default function CandidateVerificationPage() {
             {selectedMethod && selectedMethod !== 'alternative_id' && (
               <label className="mt-5 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-slate-800">
                 <input type="checkbox" checked={aadhaarConsentAccepted} onChange={(e) => setAadhaarConsentAccepted(e.target.checked)} className="mt-1" />
-                <span>I voluntarily consent to the employer using the Aadhaar Offline e-KYC information I choose to share for the stated pre-employment identity-verification purpose. I understand this is optional, that an alternative is available, and that this consent does not mean verification is complete.</span>
+                <span>I agree to continue with the Aadhaar route for the stated pre-employment identity-verification purpose. I understand this records my initial consent preference only: no Aadhaar file is collected or verified now. Before any upload, I will receive the final retention, recipient and grievance details and be asked for consent again. I can withdraw this preference or choose the alternative route.</span>
               </label>
             )}
 
