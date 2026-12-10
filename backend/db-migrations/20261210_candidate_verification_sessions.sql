@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS public.candidate_verification_sessions (
   )
 );
 
+-- Required by consent withdrawal; additive for already-created deployments.
+ALTER TABLE public.candidate_verification_sessions
+  ADD COLUMN IF NOT EXISTS consent_withdrawn_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS candidate_verification_sessions_tenant_candidate_idx
   ON public.candidate_verification_sessions (tenant_id, company_id, candidate_id, created_at DESC);
