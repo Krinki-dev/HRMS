@@ -315,7 +315,8 @@ module.exports = {
       Employees: employees.map((e) => ({
         employeeCode: e.employee_code, firstName: e.first_name, lastName: e.last_name,
         middleName: e.middle_name, fatherName: e.father_name, motherName: e.mother_name,
-        spouseName: e.spouse_name, dateOfBirth: dateOnly(e.date_of_birth),
+        spouseName: e.spouse_name, disabilityStatus: e.disability_status,
+        dateOfBirth: dateOnly(e.date_of_birth),
         dateOfJoining: dateOnly(e.date_of_joining), dateOfLeaving: dateOnly(e.date_of_leaving),
         probationEndDate: dateOnly(e.probation_end_date), confirmationDate: dateOnly(e.confirmation_date),
         gender: e.gender, maritalStatus: e.marital_status, bloodGroup: e.blood_group,
