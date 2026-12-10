@@ -132,7 +132,7 @@ export default function CandidateOnboardingPage() {
           <h1 className="mt-2 text-2xl font-bold text-slate-900">Welcome{session?.candidate?.firstName ? ', ' + session.candidate.firstName : ''}</h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
             Choose how you want to provide your joining documents. You control the method and can withdraw upload consent.
-            Aadhaar is not required to continue this onboarding step.
+            Aadhaar is not required to continue this onboarding step. If you do not want to upload online, contact HR to arrange assisted document submission.
           </p>
 
           {error && <div role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -176,7 +176,7 @@ export default function CandidateOnboardingPage() {
                 <section className="mt-7 border-t border-slate-100 pt-6">
                   <h2 className="text-base font-semibold text-slate-900">2. Review and consent</h2>
                   <div className="mt-3 rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-                    If you consent, HRMS will receive the ZIP you choose, inspect its contents, accept only PDF/JPEG/PNG documents, scan the archive and each document for malware, and store accepted files in private company storage for HR onboarding review. The ZIP is limited to 10 MB; extracted documents are limited to 20 MB in total. Password-protected archives and other file types are rejected.
+                    If you consent, HRMS will receive the ZIP you choose, inspect its contents, accept only PDF/JPEG/PNG documents, scan the archive and each document for malware, and store accepted files in private company storage for HR onboarding review. The employer may retain accepted documents under its applicable records-retention policy; contact HR for the period that applies. The ZIP is limited to 10 MB; extracted documents are limited to 20 MB in total. Password-protected archives and other file types are rejected.
                   </div>
                   {!session?.consent || session.consent.withdrawn ? (
                     <label className="mt-4 flex items-start gap-3 text-sm text-slate-700">
