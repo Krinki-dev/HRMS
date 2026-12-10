@@ -40,6 +40,19 @@ const photoUpload = multer({
   },
 });
 
+function rejectAadhaarNumberInput(req, res, next) {
+  const containsAadhaar = (value) => {
+    if (!value || typeof value !== 'object') return false;
+    if (Object.prototype.hasOwnProperty.call(value, 'aadhaarNumber') ||
+        Object.prototype.hasOwnProperty.call(value, 'aadhaar_number')) return true;
+    return Object.values(value).some(containsAadhaar);
+  };
+  if (containsAadhaar(req.body)) {
+    return sendError(res, 'VALIDATION', 'Aadhaar numbers are not accepted in HR employee APIs. Use the voluntary candidate/employee-led verification process or an alternative identity document.', 400);
+  }
+  return next();
+}
+
 const workbookUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
@@ -111,7 +124,8 @@ router.post(
   '/bulk-import',
   requireSetupComplete,
   checkPermission('employees', 'create'),
-  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
+  rejectAadhaarNumberInput,
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.bulkImport
 );
 router.get('/bulk-import/template.xlsx', checkPermission('employees', 'view'), ctrl.downloadWorkbookTemplate);
@@ -141,6 +155,7 @@ router.post(
   '/',
   requireSetupComplete,
   checkPermission('employees', 'create'),
+  rejectAadhaarNumberInput,
   ctrl.create
 );
 
@@ -149,6 +164,7 @@ router.put(
   '/:id',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  rejectAadhaarNumberInput,
   ctrl.update
 );
 router.delete(
