@@ -1,15 +1,15 @@
 # Candidate-Led Aadhaar Verification — Product and Engineering Contract
 
-**Status:** Candidate-led design selected for the recruitment and employee onboarding module. The existing HR-operated Playwright flow remains disabled.
+**Status:** Candidate-led design selected. A first implementation tranche now provides a revocable 48-hour candidate link, token-hash storage, tenant-scoped consent/preference events and a candidate page. ZIP upload, XML signature validation and final Aadhaar verification remain disabled pending OVSE/TSP review and production verifier release. The existing HR-operated Playwright flow remains disabled.
 
 ## Candidate experience
 
-HRMS issues a short-lived, single-purpose candidate verification link. The link opens a candidate-only page on the employer tenant domain. The bearer token is stored only as a hash server-side and is carried in the URL fragment (not in the HTTP request URL) so ordinary web access logs do not receive it.
+HRMS issues a short-lived, single-purpose candidate verification link. The link opens a candidate-only page on the employer tenant domain. The bearer token is stored only as a hash server-side, is carried in the URL fragment (not in the HTTP request URL), and is removed from browser history after the page reads it. Only the candidate page sends it in the X-Candidate-Session header.
 
 After the candidate reviews the employer-specific notice and gives affirmative consent, the candidate chooses one of these routes:
 
-1. **Download from UIDAI now:** HRMS opens the official myAadhaar Offline e-KYC page in a new tab. The candidate personally enters Aadhaar/VID, CAPTCHA and OTP on UIDAI's own page, chooses the information to share, creates the share phrase and downloads the file. HRMS does not control the UIDAI browser, read the page, capture challenges, receive OTP, or intercept the download. The candidate returns to the HRMS link and uploads the downloaded file if the employer's OVSE configuration permits this flow.
-2. **I already have the file:** The candidate selects an existing UIDAI-issued offline e-KYC ZIP and enters its share phrase directly into the candidate page. The share phrase is request-scoped only; it must never be logged or persisted.
+1. **Download from UIDAI now:** HRMS opens the official myAadhaar Offline e-KYC page in a new tab. The candidate personally enters Aadhaar/VID, CAPTCHA and OTP on UIDAI's own page, chooses the information to share, creates the share phrase and downloads the file. HRMS does not control the UIDAI browser, read the page, capture challenges, receive OTP, or intercept the download. The candidate returns to the HRMS link. The current implementation records the candidate's choice and opens UIDAI, but does not yet accept a file upload.
+2. **I already have the file:** The candidate can record that they already have a UIDAI-issued offline e-KYC ZIP. The upload and share-phrase entry controls remain unavailable until the employer's OVSE registration, HRMS TSP role and trusted signature-validation release checks are complete. The share phrase must never be logged or persisted.
 3. **Use another identity method:** The candidate may choose an employer-approved alternative identity document/review process. Aadhaar is not a condition for applying, recruitment progression or employment creation.
 
 Both Aadhaar choices converge on the same validation pipeline. The file must be ZIP-bomb bounded, decrypted in memory, well-formed, checked for the expected UIDAI document structure, and cryptographically verified against the currently trusted UIDAI certificate chain before any demographic field is treated as verified or prefilled. The uploaded ZIP, extracted XML, share phrase, full Aadhaar number and biometrics must not be retained in application logs or workbooks. The product must minimise retained fields and provide the required deletion/withdrawal acknowledgement.
@@ -44,7 +44,7 @@ The selectable 'web-assisted download' choice is a **candidate-controlled redire
 
 - HR creates a candidate-specific link from the recruitment candidate record; the link is revocable and expires.
 - Candidate sees consent and selects UIDAI-assisted download, existing ZIP upload, or alternative identity method.
-- The UIDAI link points only to the official `https://myaadhaar.uidai.gov.in/offline-ekyc` endpoint.
+- The UIDAI link points only to the official myAadhaar portal `https://myaadhaar.uidai.gov.in/en_IN`.
 - The HRMS portal never receives UIDAI OTP/CAPTCHA and never operates the UIDAI session.
 - Upload is accepted only for tenants whose OVSE registration and HRMS TSP role have been reviewed and enabled by platform compliance administration.
 - A ZIP is never trusted based on parsing alone; signature verification and trusted certificate validation are mandatory.
@@ -59,3 +59,14 @@ The selectable 'web-assisted download' choice is a **candidate-controlled redire
 - UIDAI Amendment Regulations dated 9 December 2025: https://uidai.gov.in/images/Gazette_dated_9_dec_2025.pdf
 
 **Product decision:** Implement candidate-led link and file selection as the standard UX. Keep the Aadhaar-specific verification engine tenant-eligibility-gated; do not let that gate block the rest of the HRMS onboarding module.
+
+## Implemented first tranche (10 December 2026)
+
+- HR can issue a candidate-specific link from the candidate detail screen and copy it to share manually. The raw token is returned once and is not persisted.
+- Link tokens are 256-bit random values, stored as SHA-256 digests in the Central database, scoped by Central tenant + operational company + candidate, revocable, and expire after 48 hours.
+- The public candidate endpoint is separate from HR authentication and accepts the token only in X-Candidate-Session; the token is carried in a URL fragment and removed from browser history.
+- The candidate can select the official UIDAI portal route, indicate that they already have a ZIP, or request an alternative identity route. Aadhaar route selection requires an unticked, explicit consent checkbox. Alternative identity does not require Aadhaar consent.
+- Consent/preference evidence is recorded in a tenant-scoped Central ledger with immutable event rows. The audit record does not include Aadhaar number, ZIP/XML, OTP, CAPTCHA, share phrase, or biometric data.
+- Existing ZIP upload is not yet enabled. UIDAI portal selection is a candidate-controlled redirect only; HRMS does not automate UIDAI or handle OTP/CAPTCHA.
+- The recorded candidate choice is not a verification result. Do not set any Aadhaar-verified flag or prefill employee identity fields from this record.
+- Apply backend/db-migrations/20261210_candidate_verification_sessions.sql to the Central database before enabling the link feature. This migration has not been applied to any live database in this development session.
