@@ -116,6 +116,7 @@ router.post(
   checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.bulkImport
 );
+router.get('/bulk-import/template.xlsx', checkPermission('employees', 'view'), ctrl.downloadWorkbookTemplate);
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
 router.get('/export.csv', checkPermission('employees', 'view'), ctrl.downloadExportCsv);
 
