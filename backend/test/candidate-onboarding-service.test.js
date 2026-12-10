@@ -84,3 +84,19 @@ test('ZIP upload is blocked when no active consent exists', async () => {
     { message: 'ACTIVE_ZIP_CONSENT_REQUIRED' },
   );
 });
+
+
+test('withdrawing ZIP consent disables every previously active ZIP consent', async () => {
+  let updatedWhere = null;
+  const { db } = mockDb();
+  db.candidate_onboarding_consents.updateMany = async ({ where, data }) => {
+    updatedWhere = { where, data };
+    return { count: 2 };
+  };
+  const result = await onboarding.withdrawConsent(db, token);
+  assert.equal(result.furtherUploadsDisabled, true);
+  assert.equal(updatedWhere.where.invite_id, 'invite-1');
+  assert.equal(updatedWhere.where.method, 'zip_upload');
+  assert.equal(updatedWhere.where.withdrawn_at, null);
+  assert.ok(updatedWhere.data.withdrawn_at instanceof Date);
+});
