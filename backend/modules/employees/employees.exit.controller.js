@@ -17,7 +17,12 @@ const messages = {
   RECOVERIES_EXCEED_EARNINGS: ['Total recoveries cannot exceed total earnings.', 400],
   INVALID_SALARY_DAYS: ['Salary days must be a whole number between 0 and 366.', 400],
   EXIT_CHECKLIST_INCOMPLETE: ['Complete every exit clearance item before finalizing Full & Final.', 409],
-  SETTLEMENT_ALREADY_PROCESSED: ['A Full & Final settlement has already been processed.', 409],
+  SETTLEMENT_ALREADY_PROCESSED: ['A Full & Final draft already exists for this exit.', 409],
+  SETTLEMENT_NOT_FOUND: ['Create the Full & Final draft before approval or payment.', 404],
+  SETTLEMENT_NOT_DRAFT: ['Only a draft settlement can be approved.', 409],
+  SETTLEMENT_NOT_APPROVED: ['Approve the settlement before recording payment.', 409],
+  INVALID_PAYMENT_REFERENCE: ['A payment reference of up to 120 characters is required.', 400],
+  INVALID_PAYMENT_DATE: ['Enter a valid payment date no later than tomorrow.', 400],
 };
 
 const wrap = (fn) => async (req, res) => {
@@ -36,5 +41,7 @@ module.exports = {
   initiate: wrap(async (req, res) => sendSuccess(res, await svc.initiateExit(req.db, req.user.companyId, req.params.id, req.body || {}, req.user.id), 'Exit process initiated.', 201)),
   updateChecklist: wrap(async (req, res) => sendSuccess(res, await svc.updateChecklistItem(req.db, req.user.companyId, req.params.id, req.params.itemId, req.body || {}, req.user.id), 'Exit checklist updated.')),
   fnfPreview: wrap(async (req, res) => sendSuccess(res, await svc.calculateFnF(req.db, req.user.companyId, req.params.id))),
-  finalizeFnF: wrap(async (req, res) => sendSuccess(res, await svc.processSettlement(req.db, req.user.companyId, req.params.id, req.body || {}, req.user.id), 'Full & Final settlement finalized.')),
+  finalizeFnF: wrap(async (req, res) => sendSuccess(res, await svc.processSettlement(req.db, req.user.companyId, req.params.id, req.body || {}, req.user.id), 'Full & Final draft created. Approval and payment confirmation are still required.')),
+  approveFnF: wrap(async (req, res) => sendSuccess(res, await svc.approveSettlement(req.db, req.user.companyId, req.params.id, req.user.id), 'Full & Final settlement approved.')),
+  recordFnFPayment: wrap(async (req, res) => sendSuccess(res, await svc.recordSettlementPayment(req.db, req.user.companyId, req.params.id, req.body || {}, req.user.id), 'Payment recorded and exit closed.')),
 };
