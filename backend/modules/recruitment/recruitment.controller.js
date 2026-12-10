@@ -103,7 +103,7 @@ module.exports = {
   }),
   convertToEmployee: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
-    sendSuccess(res, await svc.convertToEmployee(req.db, tenantId, req.params.id, req.body), 'Candidate converted to employee!');
+    sendSuccess(res, await svc.convertToEmployee(req.db, tenantId, req.params.id, { ...req.body, convertedBy: req.user.id }), 'Candidate converted to Employee Master and onboarding draft created.');
   }),
   deleteCandidate: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
