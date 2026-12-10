@@ -460,6 +460,7 @@ model candidate_verification_sessions {
   consent_version  String?
   consent_accepted Boolean   @default(false)
   consent_accepted_at DateTime? @db.Timestamptz
+  consent_withdrawn_at DateTime? @db.Timestamptz
   selected_method  String?
   created_by       String?   @db.Uuid
   expires_at       DateTime  @db.Timestamptz
