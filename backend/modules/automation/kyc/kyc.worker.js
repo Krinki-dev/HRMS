@@ -273,7 +273,7 @@ function requireTrustedUidaiSignature(result) {
 function encodePhoto(photoBase64) {
   if (!photoBase64) return null;
   if (photoBase64.startsWith('data:')) return photoBase64;
-  return `data:image/jpeg;base64,${photoBase64}`;
+  return `data:image/jp2;base64,${photoBase64}`;
 }
 
 async function run(taskId, payload, helpers) {
