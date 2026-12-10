@@ -48,7 +48,7 @@ async function issueCandidateVerificationLink({
       WHERE tenant_id = ${centralTenantId}::uuid
         AND company_id = ${companyId}::uuid
         AND candidate_id = ${candidateId}::uuid
-        AND status IN ('issued', 'consented', 'alternative_requested')
+        AND status IN ('issued', 'alternative_requested')
         AND expires_at > NOW()
         AND revoked_at IS NULL
     `;
@@ -222,7 +222,7 @@ async function revokeCandidateVerificationLink({ db, companyId, centralTenantId,
     WHERE tenant_id = ${centralTenantId}::uuid
       AND company_id = ${companyId}::uuid
       AND candidate_id = ${candidateId}::uuid
-      AND status IN ('issued', 'consented', 'alternative_requested')
+      AND status IN ('issued', 'alternative_requested')
       AND revoked_at IS NULL
   `);
 }
