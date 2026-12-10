@@ -211,6 +211,25 @@ async function uploadZip(db, token, buffer, originalName, metadata = {}) {
       });
     }
 
+    // Re-check invitation and consent after scanning/storage so a withdrawal
+    // or HR revocation during a long scan prevents the documents being committed.
+    const latestInvite = await db.candidate_onboarding_invites.findFirst({
+      where: {
+        id: invite.id,
+        company_id: invite.company_id,
+        revoked_at: null,
+        expires_at: { gt: new Date() },
+        selected_method: 'zip_upload',
+      },
+      select: { id: true },
+    });
+    const latestConsent = await db.candidate_onboarding_consents.findFirst({
+      where: { invite_id: invite.id, method: 'zip_upload', withdrawn_at: null },
+      orderBy: { consented_at: 'desc' },
+      select: { id: true },
+    });
+    if (!latestInvite || !latestConsent) throw new Error('ACTIVE_ZIP_CONSENT_REQUIRED');
+
     const created = await db.$transaction(async tx => {
       const rows = [];
       for (const item of uploaded) {
