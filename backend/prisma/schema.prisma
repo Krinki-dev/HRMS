@@ -718,7 +718,7 @@ model exit_checklist_items {
 model fnf_settlements {
   id               String    @id @default(uuid())
   employee_id      String
-  exit_id          String
+  exit_id          String    @unique
   salary_days      Int       @default(0)
   salary_amount    Int       @default(0)
   leave_encashment Int       @default(0)
@@ -728,9 +728,19 @@ model fnf_settlements {
   loan_recovery    Int       @default(0)
   total_payable    Int
   payslip_id       String?
+  status           String    @default("draft")
   processed_by     String?
   processed_at     DateTime?
+  approved_by      String?
+  approved_at      DateTime?
+  payment_reference String?
+  payment_date     DateTime?
+  payment_notes    String?
   created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+
+  @@index([employee_id])
+  @@index([status])
 }
 
 
