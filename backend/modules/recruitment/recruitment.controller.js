@@ -13,6 +13,7 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'JOB_NOT_FOUND_OR_NOT_IN_COMPANY') return sendError(res, ERROR_CODES.NOT_FOUND, 'Job posting not found.', 404);
     if (e.message === 'CANDIDATE_REJECTED' || e.message === 'REQUISITION_CLOSED' || e.message === 'OFFER_NOT_ACCEPTED') return sendError(res, ERROR_CODES.VALIDATION, 'Candidate, offer, or requisition is not eligible for conversion.', 409);
     if (e.message === 'INVALID_JOINING_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A valid joining date is required.', 400);
+    if (e.message === 'REQUISITION_ORG_ASSIGNMENT_INVALID') return sendError(res, ERROR_CODES.VALIDATION, 'The requisition has an inactive or invalid department, designation, or branch assignment.', 409);
     if (e.message === 'CONVERSION_LINK_INVALID') return sendError(res, ERROR_CODES.SERVER, 'Candidate conversion link requires administrator review.', 500);
     console.error('[Recruitment]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
