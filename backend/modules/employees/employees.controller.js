@@ -205,17 +205,34 @@ module.exports = {
       const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
       const mode = String(req.body?.mode || 'create-only');
       const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
+      const requireAadhaarVerification = ['true', '1', 'yes'].includes(String(req.body?.requireAadhaarVerification || '').toLowerCase());
+      const errors = [...validation.errors];
+      if (requireAadhaarVerification) {
+        const verifiedRefs = new Map((parsed.sheets.IdentityVerification || []).map((row) => [
+          String(row.employeeCode || '').trim().toLowerCase(),
+          String(row.kycReferenceId || '').trim(),
+        ]));
+        for (const employee of parsed.sheets.Employees || []) {
+          const code = String(employee.employeeCode || '').trim();
+          const reference = verifiedRefs.get(code.toLowerCase());
+          if (!reference) errors.push({
+            sheet: 'IdentityVerification', row: 0, field: 'kycReferenceId',
+            message: `Server-side Aadhaar verification reference is required for employee ${code}`,
+          });
+        }
+      }
       const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
-      const errors = validation.errors.slice(0, 500);
+      const limitedErrors = errors.slice(0, 500);
       sendSuccess(res, {
-        valid: validation.valid,
+        valid: errors.length === 0,
         mode,
+        requireAadhaarVerification,
         rowCount: validation.rowCount,
         sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
-        errorCount: validation.errors.length,
-        errors,
+        errorCount: errors.length,
+        errors: limitedErrors,
         fileDigest,
-      }, validation.valid ? 'Workbook preview is valid. No records have been changed.' : 'Workbook contains validation errors. No records have been changed.');
+      }, errors.length === 0 ? 'Workbook preview is valid. No records have been changed.' : 'Workbook contains validation errors. No records have been changed.');
     } catch (error) {
       return sendError(res, ERROR_CODES.VALIDATION, error.message || 'Invalid XLSX workbook.', 400);
     }
