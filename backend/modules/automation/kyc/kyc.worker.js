@@ -3,7 +3,7 @@ const fs   = require('fs');
 const os   = require('os');
 const crypto = require('crypto');
 const { PrismaClient } = require('@prisma/client');
-const { upsertKycRecord } = require('../../../shared/utils/centralDb');
+const { upsertKycRecord, hashAadhaar, legacyHashAadhaar } = require('../../../shared/utils/centralDb');
 const { encrypt }         = require('../../../shared/utils/encryption');
 const logger = require('../../../shared/utils/logger');
 const { THEME } = require('../../../shared/utils/uiConstants');
@@ -189,7 +189,7 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
   throw new Error(`Timeout: "${key}" not submitted within ${timeoutMs/60000} min`);
 }
 
-function parseKycXml(xmlString, aadhaarNumber = null) {
+function parseKycXml(xmlString) {
   const a = (tag, key) => {
     const m = xmlString.match(new RegExp(`<${tag}[^>]+\\s${key}="([^"]*)"`, 'i'));
     return (m && m[1].trim()) ? m[1].trim() : null;
@@ -206,12 +206,6 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
   if (status && status !== '1') throw new Error(`UIDAI Status=${status} — KYC verification failed`);
   const referenceId = a('OfflinePaperlessKyc', 'referenceId') || a('OfflinePaperlessKycVer2', 'referenceId') || a('KycRes', 'referenceId') || a('UidData', 'referenceId') || any('referenceId') || null;
   const kycTimestamp = any('ts') || null;
-  // The XML referenceId is not an Aadhaar number. Do not extract or retain a
-  // full UID from legacy XML variants; a keyed tenant-scoped identifier still
-  // needs to replace the legacy SHA-256 lookup in the dedicated migration.
-  const aadhaarHash = aadhaarNumber
-    ? crypto.createHash('sha256').update(String(aadhaarNumber).replace(/\s/g, '')).digest('hex')
-    : (referenceId ? crypto.createHash('sha256').update(referenceId).digest('hex') : null);
   const name = a('Poi', 'name') || null;
   const gender = a('Poi', 'gender') || null;
   const careof = a('Poa', 'careof') || a('Poi', 'co') || null;
@@ -245,7 +239,7 @@ function parseKycXml(xmlString, aadhaarNumber = null) {
   }
   const gMap = { M:'male', F:'female', T:'other' };
   return {
-    aadhaarHash, referenceId, kycTimestamp, name, dob, yearOfBirth: yob, gender, careof, m, e,
+    referenceId, kycTimestamp, name, dob, yearOfBirth: yob, gender, careof, m, e,
     house, street, loc, vtc, po, subdist, dist, state, country, pc, photoBase64,
     photoDataUrl: photoBase64 ? `data:image/jpeg;base64,${photoBase64}` : null,
     fullName: name, firstName, lastName, middleName, fatherName,
@@ -384,7 +378,8 @@ async function run(taskId, payload, helpers) {
       throw new Error('UIDAI_SIGNATURE_VERIFIER_NOT_CONFIGURED');
     }
     const signature = requireTrustedUidaiSignature(await helpers.verifyUidaiXmlSignature(xmlContent));
-    const kyc = parseKycXml(xmlContent, clean);
+    const kyc = parseKycXml(xmlContent);
+    const aadhaarHash = hashAadhaar(clean, centralTenantId);
     const photoDataUrl = encodePhoto(kyc.photoBase64);
     const reviewData = {
       name: kyc.name, fullName: kyc.fullName, firstName: kyc.firstName,
@@ -401,7 +396,8 @@ async function run(taskId, payload, helpers) {
     await updateTask(taskId, { status: 'review_required', result_data: encrypt(JSON.stringify(reviewData)) });
     const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT);
     if (confirmation.confirm !== 'YES') throw new Error('Review not confirmed');
-    const kycRecord = await upsertKycRecord(centralTenantId, kyc.aadhaarHash, {
+    const kycRecord = await upsertKycRecord(centralTenantId, aadhaarHash, {
+      legacyAadhaarHash: legacyHashAadhaar(clean),
       method: 'otp_based',
       name: kyc.name ? encrypt(kyc.name) : null,
       dob: kyc.dob ? encrypt(kyc.dob) : null,
