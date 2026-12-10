@@ -30,7 +30,7 @@ router.get ('/candidates/:id/onboarding-documents', can('view'), perm.checkSensi
 router.post('/candidates',               can('create'), ctrl.addCandidate);
 router.put ('/candidates/:id',           can('edit'),   ctrl.updateCandidate);
 router.put ('/candidates/:id/stage',     can('edit'),   ctrl.moveStage);
-router.post('/candidates/:id/onboarding-invite', can('edit'), ctrl.createCandidateOnboardingInvite);
+router.post('/candidates/:id/onboarding-invite', can('create'), ctrl.createCandidateOnboardingInvite);
 router.post('/candidates/:id/convert',   can('create'), ctrl.convertToEmployee);
 router.delete('/candidates/:id',         can('delete'), ctrl.deleteCandidate);
 
