@@ -139,29 +139,27 @@ function ReviewCard({ data: d, taskId, onConfirmed, onCancel }) {
   const needMobileVerify = hasMobile && mobile.length === 10 && !skipVerify;
   const needEmailVerify  = hasEmail  && email.includes('@') && !skipVerify;
   const canSaveXml = (!needMobileVerify || mobileRes === true) && (!needEmailVerify || emailRes === true);
-  const saveLabel = taskId ? '✓ Confirm & Save' : '✓ Save to central database';
+  const saveLabel = '✓ Confirm & Save';
 
   async function doConfirm() {
     if (taskId) {
       if (confirmT !== 'CONFIRM') return;
-      if (!mobile || !email) { toast.error('Mobile and email are required'); return; }
-      if (!skipVerify && (mobileRes !== true || emailRes !== true)) { toast.error('Please verify mobile and email or click Skip'); return; }
       setSaving(true);
-      try { await A.confirm(taskId, { mobile, email }); onConfirmed?.(); }
+      try { await A.confirm(taskId); onConfirmed?.(); }
       catch(e) { toast.error(e.response?.data?.message || 'Failed'); }
       finally { setSaving(false); }
       return;
     }
-    if (!canSaveXml) { toast.error('Verify contact values first or click Skip to proceed'); return; }
     setSaving(true);
-    try { onConfirmed?.({ mobile: mobile || null, email: email || null }); }
+    try { onConfirmed?.(); }
     catch(e) { toast.error(e.response?.data?.message || 'Failed'); }
     finally { setSaving(false); }
   }
 
   const personalFields = [
     { k:'Full Name',      v: d?.name || d?.fullName },
-    { k:"Father's Name", v: d?.fatherName || (d?.careof ? d?.careof.replace(/^(?:S\/O|D\/O|C\/O|W\/O)[:\s]*/i, '') : null) },
+    { k:"Father's Name", v: d?.fatherName },
+    { k:'Care of',         v: d?.careof },
     { k:'Date of Birth',  v: d?.dob || d?.dateOfBirth },
     { k:'Gender',         v: d?.gender },
   ].filter(f => f.v);
@@ -224,96 +222,9 @@ function ReviewCard({ data: d, taskId, onConfirmed, onCancel }) {
           </div>
         </div>
 
-        {(hasMobile || hasEmail) && (
-          <div className="bg-gray-50 rounded-2xl border border-gray-100 p-4 space-y-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.2em] text-gray-400 mb-1">📞 Verify & Store Contact Details</p>
-              <p className="text-xs text-gray-500">
-                Enter the employee's actual mobile and email.{' '}
-                {!skipVerify && ' They will be verified against Aadhaar hash.'}
-                {skipVerify && <span className="text-amber-600 font-medium"> Verification skipped – saving as entered.</span>}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">
-                <strong>Share code (reference):</strong> {shareCode || 'Not provided'} – used for hash.
-              </p>
-            </div>
-
-            {hasMobile && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-600 block">Mobile Number</label>
-                <div className="flex gap-2">
-                  <input type="tel" value={mobile}
-                    onChange={e=>{setMobile(e.target.value.replace(/\D/g,'').slice(0,10));setMobileRes(null);}}
-                    placeholder="10-digit mobile"
-                    className="flex-1 border border-gray-300 focus:border-blue-400 rounded-xl px-3 py-2 text-sm outline-none"/>
-                  {!skipVerify && (
-                    <button onClick={verifyMobile} disabled={verifying==='mobile'||mobile.length!==10}
-                      className="px-3 bg-blue-600 text-white text-xs font-bold rounded-xl disabled:opacity-50">
-                      {verifying==='mobile'?'…':'Verify'}
-                    </button>
-                  )}
-                </div>
-                {mobileRes===true  && <p className="text-xs text-green-600 font-medium">✓ Verified (or skipped)</p>}
-                {mobileRes===false && <p className="text-xs text-amber-700">✗ Does not match – check number or skip</p>}
-              </div>
-            )}
-
-            {hasEmail && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-600 block">Email Address</label>
-                <div className="flex gap-2">
-                  <input type="email" value={email}
-                    onChange={e=>{setEmail(e.target.value);setEmailRes(null);}}
-                    placeholder="email@example.com"
-                    className="flex-1 border border-gray-300 focus:border-blue-400 rounded-xl px-3 py-2 text-sm outline-none"/>
-                  {!skipVerify && (
-                    <button onClick={verifyEmail} disabled={verifying==='email'||!email.includes('@')}
-                      className="px-3 bg-blue-600 text-white text-xs font-bold rounded-xl disabled:opacity-50">
-                      {verifying==='email'?'…':'Verify'}
-                    </button>
-                  )}
-                </div>
-                {emailRes===true  && <p className="text-xs text-green-600 font-medium">✓ Verified (or skipped)</p>}
-                {emailRes===false && <p className="text-xs text-amber-700">✗ Does not match – check email or skip</p>}
-              </div>
-            )}
-            {!skipVerify && (hasMobile || hasEmail) && (
-              <button onClick={handleSkip} className="text-xs text-amber-600 underline hover:text-amber-800">
-                Skip verification (save as entered without checking)
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {!(hasMobile || hasEmail) && (
         <div className="bg-blue-50 rounded-2xl border border-blue-100 p-4 text-xs text-blue-700">
-          No contact hashes were found in this XML. You can still save the record after review.
+          UIDAI mobile/email values are hashes, not verified contact details. Enter the candidate's phone and email in the employee onboarding form and verify each channel separately with its own OTP.
         </div>
-      )}
-
-      {debugInfo && (
-        <div className="border border-red-300 rounded-2xl p-3 bg-red-50">
-          <div className="flex justify-between items-center mb-2">
-            <p className="text-xs font-bold text-red-700">🔍 Verification Debug Info</p>
-            <button onClick={() => setShowDebug(!showDebug)} className="text-xs text-red-600 underline">
-              {showDebug ? 'Hide details' : 'Show details'}
-            </button>
-          </div>
-          {showDebug && (
-            <div className="text-xs font-mono space-y-1 text-gray-700 break-all">
-              <p><span className="font-semibold">Type:</span> {debugInfo.type}</p>
-              <p><span className="font-semibold">Value entered:</span> {debugInfo.value}</p>
-              <p><span className="font-semibold">Share code:</span> {debugInfo.shareCode}</p>
-              <p><span className="font-semibold">Last Aadhaar digit:</span> {debugInfo.lastDigit}</p>
-              <p><span className="font-semibold">Iterations (n):</span> {debugInfo.iterations}</p>
-              <p><span className="font-semibold">Computed hash:</span> {debugInfo.computedHash}</p>
-              <p><span className="font-semibold">Stored hash (in XML):</span> {debugInfo.storedHash}</p>
-              <p className="text-red-600 font-semibold mt-1">❌ Hashes do NOT match. Check share code or last digit.</p>
-            </div>
-          )}
-        </div>
-      )}
 
       <div className="border-2 border-indigo-200 rounded-2xl p-4 bg-indigo-50/40 space-y-3">
         {taskId ? (
@@ -329,7 +240,7 @@ function ReviewCard({ data: d, taskId, onConfirmed, onCancel }) {
             className="w-full border-2 border-indigo-300 focus:border-indigo-500 rounded-2xl px-4 py-3 text-sm font-mono tracking-widest text-center outline-none bg-white"/>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button onClick={doConfirm} disabled={saving || (taskId ? confirmT!=='CONFIRM' : !canSaveXml)}
+          <button onClick={doConfirm} disabled={saving || (taskId && confirmT!=='CONFIRM')}
             className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-2xl text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2">
             {saving&&<span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin inline-block"/>}
             {saveLabel}
