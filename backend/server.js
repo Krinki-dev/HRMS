@@ -97,6 +97,7 @@ app.use((req, res, next) => {
     '/api/v1/gst/automation/assisted/submit/',
     '/api/v1/gst/automation/assisted/cancel/',
     '/api/v1/gst/lookup/',
+    '/api/v1/recruitment/candidate-onboarding/',
   ];
   if (publicPaths.includes(req.path)) return next();
   if (publicPrefixes.some(prefix => req.path.startsWith(prefix))) return next();
@@ -139,6 +140,7 @@ app.use('/api/v1/leave',                require('./modules/leave/leave.routes'))
 app.use('/api/v1/payroll',              require('./modules/payroll/payroll.routes'));
 app.use('/api/v1/compliance',           require('./modules/compliance/compliance.routes'));
 app.use('/api/v1/dashboard',            require('./modules/dashboard/dashboard.routes'));
+app.use('/api/v1/recruitment/candidate-onboarding', require('./modules/recruitment/candidate-onboarding.public.routes'));
 app.use('/api/v1/recruitment',          require('./modules/recruitment/recruitment.routes'));
 app.use('/api/v1/performance',          require('./modules/performance/performance.routes'));
 app.use('/api/v1/training',             require('./modules/training/training.routes'));
