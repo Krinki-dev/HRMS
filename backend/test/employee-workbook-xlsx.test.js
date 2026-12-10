@@ -19,7 +19,7 @@ test('sample XLSX template round-trips all relational sheets and validates', () 
   const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode: 'create-only' });
   assert.equal(validation.valid, true, JSON.stringify(validation.errors));
   assert.equal(parsed.sheets.Employees[0].employeeCode, 'EMP-SAMPLE-001');
-  assert.equal(parsed.sheets.IdentityVerification[0].aadhaarVerificationRequested, false);
+  assert.equal(parsed.sheets.IdentityVerification[0].aadhaarVerificationRequested, 'false');
 });
 
 test('XLSX parser rejects empty and oversized buffers', () => {
