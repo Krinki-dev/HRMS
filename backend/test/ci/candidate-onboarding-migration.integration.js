@@ -68,14 +68,14 @@ async function main() {
       `INSERT INTO employees (id, company_id) VALUES ('employee-a', 'company-a'), ('employee-b', 'company-b')`
     );
     await client.query(
-      `INSERT INTO candidates (id, company_id) VALUES ('candidate-a', 'company-a'), ('candidate-b', 'company-b')`
+      `INSERT INTO candidates (id, company_id) VALUES ('candidate-a', 'company-a'), ('candidate-b', 'company-a')`
     );
 
     await client.query(
       `UPDATE candidates SET converted_employee_id = 'employee-a' WHERE id = 'candidate-a'`
     );
     await assert.rejects(
-      client.query(`UPDATE candidates SET converted_employee_id = 'employee-a' WHERE id = 'candidate-b'`),
+      client.query(`UPDATE candidates SET converted_employee_id = 'employee-b' WHERE id = 'candidate-b'`),
       (error) => error.code === '23503'
     );
 
