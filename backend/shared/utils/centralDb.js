@@ -30,7 +30,7 @@ async function findKycByHash(tenantId, aadhaarHash) {
     SELECT id, created_at, method, aadhaar_hash, kyc_timestamp,
            name, dob, gender, careof, mobile_encrypted, email_encrypted,
            house, street, loc, vtc, po, subdist, dist, state, country, pc, pht,
-           task_id
+           signature_verified_at, signature_certificate_fingerprint, task_id
     FROM   central_kyc_records
     WHERE  tenant_id = ${tenantId}::uuid AND aadhaar_hash = ${aadhaarHash}
   `);
@@ -82,7 +82,7 @@ async function createKycRecord(tenantId, data) {
     kycTimestamp,
     name, dob, gender, careof, mobile_encrypted, email_encrypted,
     house, street, loc, vtc, po, subdist, dist, state, country, pc, pht,
-    taskId,
+    signatureVerifiedAt, signatureCertificateFingerprint, taskId,
   } = data;
 
   await withTenantRLS(centralPrisma, tenantId, (tx) => tx.$executeRaw`
@@ -90,7 +90,7 @@ async function createKycRecord(tenantId, data) {
       tenant_id, method, aadhaar_hash, kyc_timestamp,
       name, dob, gender, careof, mobile_encrypted, email_encrypted,
       house, street, loc, vtc, po, subdist, dist, state, country, pc, pht,
-      task_id
+      signature_verified_at, signature_certificate_fingerprint, task_id
     ) VALUES (
       ${tenantId}::uuid, ${method}, ${aadhaarHash},
       ${kycTimestamp || null},
@@ -99,6 +99,7 @@ async function createKycRecord(tenantId, data) {
       ${house || null}, ${street || null}, ${loc || null}, ${vtc || null},
       ${po || null}, ${subdist || null}, ${dist || null}, ${state || null},
       ${country || 'India'}, ${pc || null}, ${pht || null},
+      ${signatureVerifiedAt || null}, ${signatureCertificateFingerprint || null},
       ${taskId || null}
     )
   `);
@@ -153,6 +154,8 @@ async function upsertKycRecord(tenantId, aadhaarHash, data) {
         country           = ${v(data.country,           existing.country)},
         pc                = ${v(data.pc,                existing.pc)},
         pht               = ${v(data.pht,               existing.pht)},
+        signature_verified_at = ${v(data.signatureVerifiedAt, existing.signature_verified_at)},
+        signature_certificate_fingerprint = ${v(data.signatureCertificateFingerprint, existing.signature_certificate_fingerprint)},
         task_id           = ${v(data.taskId,            existing.task_id)}
       WHERE tenant_id = ${tenantId}::uuid AND id = ${existing.id}::uuid
     `);
