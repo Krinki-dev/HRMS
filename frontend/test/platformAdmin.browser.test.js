@@ -146,6 +146,10 @@ test('Platform Admin browser routes render for Central admins and reject tenant 
   await adminPage.waitForURL('**/admin/provisioning');
   await assert.doesNotReject(() => adminPage.getByText('Provisioning Queue', { exact: true }).first().waitFor({ state: 'visible' }));
 
+  await adminPage.getByRole('link', { name: /Identity Mapping/ }).click();
+  await adminPage.waitForURL('**/admin/identity-mapping');
+  await adminPage.getByText('Operational Company Identity Queue', { exact: true }).waitFor({ state: 'visible' });
+
   const tenantContext = await browser.newContext();
   await tenantContext.addInitScript(() => {
     localStorage.setItem('hrms-auth', JSON.stringify({
