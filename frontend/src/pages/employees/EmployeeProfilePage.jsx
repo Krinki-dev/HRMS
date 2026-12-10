@@ -1,5 +1,4 @@
 ﻿import React, { useState } from 'react';
-import AadhaarKycModal from '../../components/employees/AadhaarKycModal';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -73,7 +72,6 @@ export default function EmployeeProfilePage() {
   const [showAddDoc,  setShowAddDoc]  = useState(false);
   const [showAddBank, setShowAddBank] = useState(false);
   const [showCreateLogin, setShowCreateLogin] = useState(false);
-  const [kycOpen, setKycOpen] = useState(false);
   const [photoUploading, setPhotoUploading]   = useState(false);
   const photoInputRef = React.useRef(null);
 
@@ -347,12 +345,7 @@ export default function EmployeeProfilePage() {
                             : '🔓 View Numbers'
                           }
                         </button>
-                        {isHR && emp.aadhaarMasked && (
-                          <button onClick={() => setKycOpen(true)}
-                            className="text-xs text-purple-600 hover:underline">
-                            🪪 Verify via UIDAI
-                          </button>
-                        )}
+                        
                       </div>
                     : <button onClick={() => setUnmasked(null)}
                         className="text-xs text-gray-400 hover:underline">Hide</button>
@@ -776,13 +769,13 @@ export default function EmployeeProfilePage() {
         }>
         <div className="space-y-4 py-2">
           <Select label="Document Type" required
-            options={Object.entries(DOC_TYPE_LABELS).map(([v, l]) => ({ value: v, label: l }))}
+            options={Object.entries(DOC_TYPE_LABELS).filter(([v]) => v !== 'aadhaar').map(([v, l]) => ({ value: v, label: l }))}
             placeholder="Select type"
             value={docForm.documentType}
             onChange={e => setDocForm(d => ({ ...d, documentType: e.target.value }))}
           />
           <Input label="Document Name / Title"
-            placeholder="e.g. Aadhaar Card — Ravi Sharma"
+            placeholder="e.g. Passport — Ravi Sharma"
             value={docForm.documentName}
             onChange={e => setDocForm(d => ({ ...d, documentName: e.target.value }))}
           />
@@ -859,13 +852,7 @@ export default function EmployeeProfilePage() {
       </Modal>
 
       {}
-      <AadhaarKycModal
-        open={kycOpen}
-        onClose={() => setKycOpen(false)}
-        employeeId={id}
-        empName={emp?.fullName}
-        onVerified={() => { setKycOpen(false); inv(); toast.success('Aadhaar verified via UIDAI ✓'); }}
-      />
+      
     </div>
   );
 }
