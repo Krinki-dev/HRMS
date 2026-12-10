@@ -144,6 +144,10 @@ const employeeExitService = {
       where: { employee_id: employeeId },
       include: { leave_type: true },
     });
+    const settlement = await db.fnf_settlements.findFirst({
+      where: { exit_id: exit.id },
+      select: { id: true, status: true, total_payable: true, approved_at: true, payment_date: true, processed_at: true },
+    });
     return {
       employee: { id: employee.id, employeeCode: employee.employee_code, name: [employee.first_name, employee.last_name].filter(Boolean).join(' ') },
       exit: { id: exit.id, separationType: exit.separation_type, lastWorkingDate: exit.last_working_date, noticePeriodDays: exit.notice_period_days, noticeServed: exit.notice_served, status: exit.status },
@@ -153,6 +157,7 @@ const employeeExitService = {
       daysInFinalMonth,
       leaveBalances: balances.map(b => ({ leaveType: b.leave_type?.name || b.leave_type?.code || 'Leave', balance: Math.max(0, Number(b.opening || 0) + Number(b.accrued || 0) - Number(b.used || 0) - Number(b.pending || 0) - Number(b.lapsed || 0)) })),
       checklist: exit.checklist_items,
+      settlement: settlement ? { id: settlement.id, status: settlement.status, totalPayable: settlement.total_payable, approvedAt: settlement.approved_at, paymentDate: settlement.payment_date, paidAt: settlement.processed_at } : null,
       calculationNotice: 'Indicative data only. HR must verify attendance, approved leave encashment policy, gratuity eligibility, reimbursements, loans, notice recovery and applicable statutory rules before entering final amounts. This preview does not calculate statutory gratuity or make a payment.',
     };
   },
