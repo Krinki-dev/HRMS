@@ -22,6 +22,7 @@ test('HR employee onboarding does not collect Aadhaar or start the legacy HR KYC
   assert.doesNotMatch(page, /aadhaarNumber|aadhaarRaw|formatAadhaar|check-aadhaar|automation\/kyc/i);
   assert.doesNotMatch(page, /label="Aadhaar Number"|placeholder="XXXX XXXX XXXX"|onClick=\{checkAadhaar\}/i);
   assert.doesNotMatch(profile, /AadhaarKycModal|setKycOpen|Verify via UIDAI/i);
+  assert.equal(fs.existsSync(path.join(backendRoot, '../frontend/src/components/employees/AadhaarKycModal.jsx')), false);
   assert.match(profile, /filter\(\(\[v\]\) => v !== 'aadhaar'\)/);
 });
 
