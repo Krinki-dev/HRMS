@@ -248,6 +248,7 @@ router.get('/task/:taskId', async (req, res) => {
 });
 
 router.post('/task/:taskId/captcha', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { captcha } = req.body;
     if (!captcha?.trim())
@@ -265,6 +266,7 @@ router.post('/task/:taskId/captcha', async (req, res) => {
 });
 
 router.post('/task/:taskId/otp', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { otp } = req.body;
     if (!otp?.trim() || !/^\d{6}$/.test(otp.trim()))
