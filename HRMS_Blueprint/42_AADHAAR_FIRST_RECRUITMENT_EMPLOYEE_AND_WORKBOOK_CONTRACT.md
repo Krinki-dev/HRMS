@@ -209,3 +209,7 @@ Latest workflow run for the development branch head `0dc46548bb91c078bc622191c1b
 - Frontend Build workflow: browser-test stage **failed — 8/9 tests passed**. The failing test is the pre-existing Platform Admin browser test waiting for placeholder `you@yourcompany.com` at `frontend/test/platformAdmin.browser.test.js:103`; it does not exercise the recruitment/employee/KYC module. The production frontend build step did not run because the browser test stage failed.
 
 This CI result verifies the current backend suite and tenant migration integration only. It does not verify live UIDAI access, a production XMLDSig trust chain, live Supabase, or the not-yet-implemented atomic workbook import commit path.
+
+### OTP/CAPTCHA handling hardening
+
+Candidate-entered OTP and CAPTCHA now travel through a one-time, process-local memory handoff between the authenticated route and the in-process KYC worker. The routes no longer write either secret into `automation_tasks.input_data`; the worker consumes each value once and clears any remaining task inputs when the job ends. Submission requires an HR role and a task belonging to the authenticated company. This design depends on the existing in-process queue; moving workers to a separate process or host requires a separately reviewed ephemeral secret channel and must not fall back to database persistence.
