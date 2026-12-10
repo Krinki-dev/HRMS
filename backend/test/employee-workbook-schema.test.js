@@ -101,7 +101,7 @@ test('requires Employee Code and accepts native Excel date values', () => {
 test('identity workbook sheet accepts only opaque server-issued KYC references', () => {
   const data = {
     ...valid,
-    IdentityVerification: [{ employeeCode: 'EMP0001', kycReferenceId: 'opaque-kyc-reference-123' }],
+    IdentityVerification: [{ employeeCode: 'EMP0001', kycReferenceId: '123e4567-e89b-42d3-a456-426614174000' }],
   };
   const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data, { mode: 'create-only' });
   assert.equal(result.valid, true);
