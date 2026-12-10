@@ -899,6 +899,7 @@ model candidates {
   onboarding_consents candidate_onboarding_consents[]
   documents          candidate_documents[]
 
+  @@unique([company_id, converted_employee_id])
   @@index([company_id])
 }
 
