@@ -151,7 +151,7 @@ const employeeExitService = {
       estimatedSalary: estimatedGrossSalary,
       salaryDays,
       daysInFinalMonth,
-      leaveBalances: balances.map(b => ({ leaveType: b.leave_type?.name || b.leave_type?.code || 'Leave', balance: b.closing_balance ?? b.balance ?? null })),
+      leaveBalances: balances.map(b => ({ leaveType: b.leave_type?.name || b.leave_type?.code || 'Leave', balance: Math.max(0, Number(b.opening || 0) + Number(b.accrued || 0) - Number(b.used || 0) - Number(b.pending || 0) - Number(b.lapsed || 0)) })),
       checklist: exit.checklist_items,
       calculationNotice: 'Indicative data only. HR must verify attendance, approved leave encashment policy, gratuity eligibility, reimbursements, loans, notice recovery and applicable statutory rules before entering final amounts. This preview does not calculate statutory gratuity or make a payment.',
     };
@@ -186,7 +186,7 @@ const employeeExitService = {
       });
       await tx.employees.update({
         where: { id: employee.id },
-        data: { status: exit.separation_type === 'retirement' ? 'retired' : 'terminated', date_of_leaving: exit.last_working_date },
+        data: { status: exit.separation_type === 'retirement' ? 'retired' : exit.separation_type === 'resignation' ? 'resigned' : 'terminated', date_of_leaving: exit.last_working_date },
       });
       await tx.users.updateMany({ where: { employee_id: employee.id, company_id: companyId }, data: { is_active: false } });
       await tx.employee_exits.update({ where: { id: exit.id }, data: { status: 'completed', fnf_processed: true } });
@@ -197,3 +197,4 @@ const employeeExitService = {
 };
 
 module.exports = employeeExitService;
+module.exports._test = { money, calculateTotal };
