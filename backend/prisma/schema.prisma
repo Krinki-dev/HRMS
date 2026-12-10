@@ -181,6 +181,7 @@ model employees {
   family_members     employee_family[]
   prev_employment    employee_prev_employment[]
   onboarding_drafts  employee_onboarding_draft[]
+  source_candidate   candidates? @relation("CandidateEmployee")
 
   @@unique([company_id, employee_code])
   @@index([company_id])
@@ -882,12 +883,14 @@ model candidates {
   source_detail    String?
   stage            String    @default("applied")
   is_duplicate     Boolean   @default(false)
+  converted_employee_id String? @unique
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
   deleted_at       DateTime?
 
-  job           job_postings            @relation(fields: [job_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  stage_history candidate_stage_history[]
+  job                job_postings            @relation(fields: [job_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  converted_employee employees?               @relation("CandidateEmployee", fields: [converted_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stage_history      candidate_stage_history[]
   interviews    interviews[]
   offers        offers[]
 
