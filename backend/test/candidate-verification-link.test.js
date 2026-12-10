@@ -69,6 +69,7 @@ test('direct employee onboarding reuses the candidate-led token and consent work
   assert.match(service, /async function issueEmployeeVerificationLink/);
   assert.match(service, /async function revokeEmployeeVerificationLink/);
   assert.ok(service.includes("const person = session.subject_type === 'employee'"));
+  assert.ok(service.includes('${session.consent_version || CONSENT_VERSION}'));
   assert.match(service, /employee_id/);
   assert.match(migration, /subject_type TEXT NOT NULL DEFAULT 'candidate'/);
   assert.match(migration, /candidate_id UUID,/);
