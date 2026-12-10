@@ -105,6 +105,15 @@ module.exports = {
       changedBy: req.user.id,
     }), 'Stage updated.');
   }),
+  listCandidateOnboardingDocuments: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const documents = await svc.listCandidateOnboardingDocuments(req.db, tenantId, req.params.id, {
+      userId: req.user.id,
+      ip: req.ip,
+    });
+    sendSuccess(res, documents);
+  }),
+
   createCandidateOnboardingInvite: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
     const result = await svc.createCandidateOnboardingInvite(req.db, tenantId, req.params.id, req.user.id);
