@@ -93,7 +93,7 @@ async function recordZipConsent(db, token, accepted, metadata = {}) {
       candidate_id: candidate.id,
       invite_id: invite.id,
       method: 'zip_upload',
-      scope_summary: 'Candidate-selected ZIP upload. Files are extracted, checked for allowed file types, malware-scanned, and stored in private company storage for HR onboarding review.',
+      scope_summary: 'Candidate-selected ZIP upload. Files are extracted, checked for allowed file types, malware-scanned, and stored in private company storage for HR onboarding review under the employer's applicable records-retention policy.',
       notice_version: CONSENT_NOTICE_VERSION,
       ip_address: metadata.ip || null,
       user_agent: metadata.userAgent ? String(metadata.userAgent).slice(0, 500) : null,
