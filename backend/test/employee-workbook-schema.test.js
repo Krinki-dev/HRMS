@@ -131,3 +131,17 @@ test('sample XLSX template round-trips every relational worksheet and validates'
   const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode: 'create-only' });
   assert.equal(validation.valid, true, JSON.stringify(validation.errors));
 });
+
+test('rejects user-supplied values in read-only export worksheets', () => {
+  const data = {
+    ...valid,
+    DocumentsIndex: [{
+      recordId: '123e4567-e89b-42d3-a456-426614174000',
+      employeeCode: 'EMP0001',
+      documentType: 'identity',
+      documentName: 'ID proof',
+    }],
+  };
+  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data, { mode: 'create-only' });
+  assert.ok(result.errors.some((error) => error.sheet === 'DocumentsIndex' && error.field === 'documentName' && /read-only/.test(error.message)));
+});
