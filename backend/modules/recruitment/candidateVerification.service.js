@@ -88,10 +88,11 @@ async function getCandidateVerificationSession({ db, centralTenantId, token }) {
   const session = rows[0];
   if (!session || session.revoked_at || session.status === 'revoked') throw new Error('CANDIDATE_SESSION_NOT_FOUND');
   if (session.status === 'expired') throw new Error('CANDIDATE_SESSION_EXPIRED');
-  if (new Date(session.expires_at).getTime() <= Date.now() && session.status === 'issued') {
+  if (new Date(session.expires_at).getTime() <= Date.now() && ['issued', 'alternative_requested'].includes(session.status)) {
     await withTenantRLS(centralPrisma, centralTenantId, (tx) => tx.$executeRaw`
       UPDATE candidate_verification_sessions SET status = 'expired', updated_at = NOW()
-      WHERE tenant_id = ${centralTenantId}::uuid AND id = ${session.id}::uuid AND status = 'issued'
+      WHERE tenant_id = ${centralTenantId}::uuid AND id = ${session.id}::uuid
+        AND status IN ('issued', 'alternative_requested')
     `);
     throw new Error('CANDIDATE_SESSION_EXPIRED');
   }
