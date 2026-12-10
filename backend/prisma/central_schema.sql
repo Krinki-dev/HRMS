@@ -268,7 +268,7 @@ CREATE TABLE IF NOT EXISTS central_kyc_records (
   tenant_id       UUID,
   -- Employee UUID belongs to the tenant database; intentionally no Central FK.
   employee_id     UUID,
-  aadhaar_hash    TEXT NOT NULL,                 -- SHA-256 of 12-digit Aadhaar; unique within tenant
+  aadhaar_hash    TEXT NOT NULL,                 -- Versioned tenant-scoped keyed HMAC; unique within tenant
   method          TEXT NOT NULL,                 -- 'otp_based' or 'xml_upload'
   kyc_timestamp   TIMESTAMPTZ,                   -- from XML attribute 'ts' (optional)
   
@@ -296,6 +296,8 @@ CREATE TABLE IF NOT EXISTS central_kyc_records (
   
   -- Photo (base64 data URL)
   pht             TEXT,
+  signature_verified_at TIMESTAMPTZ,
+  signature_certificate_fingerprint TEXT,
   
   -- Optional debugging
   task_id         TEXT,
