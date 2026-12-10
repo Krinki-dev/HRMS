@@ -41,6 +41,7 @@ export const employeeApi = {
   deleteBankAccount: (id, bid) => api.delete(`/employees/${id}/bank/${bid}`).then(r => r.data),
 
   addDocument: (id, data) => api.post(`/employees/${id}/documents`, data).then(r => r.data),
+  getCandidateOnboardingDocuments: (id) => api.get(`/employees/${id}/candidate-onboarding-documents`).then(r => r.data),
   deleteDocument: (id, did) => api.delete(`/employees/${id}/documents/${did}`).then(r => r.data),
 
   createLogin: (id, data) => api.post(`/employees/${id}/create-login`, data).then(r => r.data),
