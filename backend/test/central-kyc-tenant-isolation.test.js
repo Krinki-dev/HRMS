@@ -55,3 +55,24 @@ test('Aadhaar HMAC fails closed when the dedicated secret is absent', () => {
     if (previous !== undefined) process.env.AADHAAR_HMAC_KEY = previous;
   }
 });
+
+test('Aadhaar identifier uses versioned tenant-scoped HMAC and fails closed without a key', () => {
+  const { hashAadhaar, legacyHashAadhaar } = require('../shared/utils/centralDb');
+  const previousKey = process.env.AADHAAR_HMAC_KEY;
+  try {
+    delete process.env.AADHAAR_HMAC_KEY;
+    assert.throws(() => hashAadhaar('123456789012', 'tenant-1'), /AADHAAR_HMAC_KEY/);
+    process.env.AADHAAR_HMAC_KEY = 'test-only-hmac-secret-that-is-at-least-32-bytes';
+    const tenantOne = hashAadhaar('123456789012', 'tenant-1');
+    const tenantOneAgain = hashAadhaar('1234 5678 9012', 'tenant-1');
+    const tenantTwo = hashAadhaar('123456789012', 'tenant-2');
+    assert.match(tenantOne, /^v2:[a-f0-9]{64}$/);
+    assert.equal(tenantOne, tenantOneAgain);
+    assert.notEqual(tenantOne, tenantTwo);
+    assert.equal(legacyHashAadhaar('123456789012').length, 64);
+    assert.notEqual(tenantOne, legacyHashAadhaar('123456789012'));
+  } finally {
+    if (previousKey === undefined) delete process.env.AADHAAR_HMAC_KEY;
+    else process.env.AADHAAR_HMAC_KEY = previousKey;
+  }
+});
