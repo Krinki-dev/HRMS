@@ -11,6 +11,7 @@ const readFrontend = (file) => fs.readFileSync(path.join(backendRoot, '../fronte
 
 const page = readFrontend('src/pages/employees/AddEmployeePage.jsx');
 const api = readFrontend('src/services/employeeApi.js');
+const profile = readFrontend('src/pages/employees/EmployeeProfilePage.jsx');
 const routes = readBackend('modules/employees/employees.routes.js');
 const controller = readBackend('modules/employees/employees.extended.controller.js');
 const service = readBackend('modules/employees/employees.extended.service.js');
@@ -20,6 +21,8 @@ test('HR employee onboarding does not collect Aadhaar or start the legacy HR KYC
   assert.match(page, /Aadhaar is optional and is not collected on this HR screen/);
   assert.doesNotMatch(page, /aadhaarNumber|aadhaarRaw|formatAadhaar|check-aadhaar|automation\/kyc/i);
   assert.doesNotMatch(page, /label="Aadhaar Number"|placeholder="XXXX XXXX XXXX"|onClick=\{checkAadhaar\}/i);
+  assert.doesNotMatch(profile, /AadhaarKycModal|setKycOpen|Verify via UIDAI/i);
+  assert.match(profile, /filter\(\(\[v\]\) => v !== 'aadhaar'\)/);
 });
 
 test('employee APIs reject Aadhaar number fields and remove legacy lookup routes', () => {
