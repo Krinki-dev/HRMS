@@ -10,6 +10,7 @@ const { validateWorkbookData } = require('../../shared/import-export/workbookSch
 const crypto = require('crypto');
 const { findKycById } = require('../../shared/utils/centralDb');
 const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
+const candidateVerification = require('../recruitment/candidateVerification.service');
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -51,6 +52,33 @@ module.exports = {
 
   getOne: wrap(async (req, res) => {
     sendSuccess(res, await svc.getOne(req.db, req.user.companyId, req.params.id));
+  }),
+
+  createVerificationLink: wrap(async (req, res) => {
+    const host = req.get('host');
+    if (!host) return sendError(res, ERROR_CODES.VALIDATION, 'Tenant host is required.', 400);
+    const scheme = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const result = await candidateVerification.issueEmployeeVerificationLink({
+      db: req.db,
+      companyId: req.user.companyId,
+      centralTenantId: resolveCentralTenantId(req),
+      employeeId: req.params.id,
+      issuedBy: req.user.id,
+      baseUrl: `${scheme}://${host}`,
+    });
+    sendSuccess(res, result, 'Employee verification link created. Share it directly with the employee.', 201);
+  }),
+
+  revokeVerificationLink: wrap(async (req, res) => {
+    const revoked = await candidateVerification.revokeEmployeeVerificationLink({
+      db: req.db,
+      companyId: req.user.companyId,
+      centralTenantId: resolveCentralTenantId(req),
+      employeeId: req.params.id,
+    });
+    sendSuccess(res, { revoked }, 'Unused employee verification link revoked.');
   }),
 
   create: wrap(async (req, res) => {
