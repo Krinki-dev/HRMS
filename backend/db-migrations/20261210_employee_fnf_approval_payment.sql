@@ -2,6 +2,7 @@
 -- Existing settlements are retained as draft until reviewed; processed_at is not treated as proof of payment.
 ALTER TABLE "fnf_settlements"
   ADD COLUMN IF NOT EXISTS "status" TEXT NOT NULL DEFAULT 'draft',
+  ADD COLUMN IF NOT EXISTS "created_by" TEXT,
   ADD COLUMN IF NOT EXISTS "approved_by" TEXT,
   ADD COLUMN IF NOT EXISTS "approved_at" TIMESTAMP(3),
   ADD COLUMN IF NOT EXISTS "payment_reference" TEXT,
