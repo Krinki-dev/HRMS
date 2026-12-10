@@ -1,5 +1,7 @@
 'use strict';
 
+process.env.CENTRAL_DATABASE_URL ||= 'postgresql://test:test@127.0.0.1:5432/hrms_test?schema=public';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildRecoveryPortalUrl } = require('../modules/platform/adminBootstrapRecovery');
