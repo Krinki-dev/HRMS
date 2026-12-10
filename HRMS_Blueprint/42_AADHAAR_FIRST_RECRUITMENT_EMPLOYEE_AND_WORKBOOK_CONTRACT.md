@@ -165,3 +165,24 @@ These are implementation starting points, not proof of a complete/safe workflow.
 - XLSX sample, import preview, confirmation, error workbook and export round-trip pass PostgreSQL integration tests.
 - Every child record maintains correct employee/company ownership; no cross-tenant foreign keys.
 - main remains untouched; all implementation and tests stay on gpt-edited/hrms-consolidated until acceptance gates pass.
+
+
+## UIDAI offline e-KYC compliance gate (reviewed 10 Dec 2026)
+
+The current UIDAI public guidance describes Aadhaar Paperless Offline e-KYC as voluntary and Aadhaar-holder-driven. It states that the XML is digitally signed, that the holder chooses what data to share, and that the holder shares the XML/PDF or QR material and share phrase with the verifying agency. The HRMS Playwright flow requested by the product owner must therefore remain disabled for production until the exact automated portal interaction is confirmed as permitted by current UIDAI portal terms and, where needed, UIDAI guidance. Do not bypass portal controls or simulate/solve CAPTCHA or OTP. The candidate must personally complete all OTP/CAPTCHA challenges.
+
+Before any Aadhaar-based identity acceptance:
+- Obtain explicit, purpose-specific consent and retain an auditable consent record.
+- Verify the complete UIDAI XML digital signature using the currently published offline e-KYC certificate and the documented XMLDSig algorithms; parsing or a successful ZIP password is not signature verification.
+- Reject altered XML, unknown/expired/untrusted certificates, unsupported signature algorithms, malformed ZIPs, and ambiguous/multiple XML payloads.
+- Offer a viable alternative identity route and do not deny recruitment/employment solely because Aadhaar verification is refused or unavailable.
+- Do not infer a father/husband relationship from the careof field; preserve the original value and ask the person to confirm a relationship separately.
+- Treat mobile/email values in the XML as hashes, not contact verification. Verify reachable phone/email through separate OTP/email flows.
+- Never place Aadhaar number, OTP, share phrase, raw XML, or biometric data in logs or Excel workbooks. Retention and any derived identifier require legal/privacy review; a plain SHA-256 hash of a 12-digit Aadhaar number is not an acceptable long-term identifier.
+
+Official references reviewed:
+- https://uidai.gov.in/en/aadhaar-paperless-offline-e-kyc
+- https://uidai.gov.in/en/data-and-download
+- https://uidai.gov.in/images/DosandDon_ts_for_Offline_Verification_Seeking_entities.pdf
+
+This is a release gate, not a claim that automated portal access has been approved by UIDAI.
