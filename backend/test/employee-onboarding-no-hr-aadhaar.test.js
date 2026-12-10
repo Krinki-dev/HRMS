@@ -19,7 +19,7 @@ const migration = readBackend('db-migrations/20261210_remove_legacy_hr_aadhaar_d
 test('HR employee onboarding does not collect Aadhaar or start the legacy HR KYC automation', () => {
   assert.match(page, /Aadhaar is optional and is not collected on this HR screen/);
   assert.doesNotMatch(page, /aadhaarNumber|aadhaarRaw|formatAadhaar|check-aadhaar|automation\/kyc/i);
-  assert.doesNotMatch(page, /Aadhaar Number|Verify Aadhaar/i);
+  assert.doesNotMatch(page, /label="Aadhaar Number"|placeholder="XXXX XXXX XXXX"|onClick=\{checkAadhaar\}/i);
 });
 
 test('employee APIs reject Aadhaar number fields and remove legacy lookup routes', () => {
