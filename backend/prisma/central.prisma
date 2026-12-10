@@ -447,3 +447,41 @@ model tenant_migration_jobs {
   @@index([tenant_id, created_at(sort: Desc)])
   @@index([status, created_at(sort: Desc)])
 }
+
+
+model candidate_verification_sessions {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String    @db.Uuid
+  company_id       String    @db.Uuid
+  candidate_id     String    @db.Uuid
+  token_hash       String    @unique @db.Char(64)
+  status           String    @default("issued")
+  purpose          String    @default("pre_employment_identity_verification")
+  consent_version  String?
+  consent_accepted Boolean   @default(false)
+  consent_accepted_at DateTime? @db.Timestamptz
+  selected_method  String?
+  created_by       String?   @db.Uuid
+  expires_at       DateTime  @db.Timestamptz
+  revoked_at       DateTime? @db.Timestamptz
+  created_at       DateTime  @default(now()) @db.Timestamptz
+  updated_at       DateTime  @default(now()) @db.Timestamptz
+
+  @@index([tenant_id, company_id, candidate_id, created_at(sort: Desc)])
+  @@index([expires_at])
+}
+
+model candidate_verification_consent_events {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String   @db.Uuid
+  session_id      String   @db.Uuid
+  candidate_id    String   @db.Uuid
+  event_type      String
+  purpose         String
+  consent_version String?
+  selected_method String
+  accepted        Boolean
+  occurred_at     DateTime @default(now()) @db.Timestamptz
+
+  @@index([tenant_id, session_id, occurred_at])
+}
