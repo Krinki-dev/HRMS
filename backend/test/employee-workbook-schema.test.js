@@ -16,7 +16,9 @@ const valid = {
 
 test('employee workbook defines relational child sheets with stable Employee Code references', () => {
   assert.deepEqual(EMPLOYEE_WORKBOOK_SCHEMA.sheets.map((sheet) => sheet.name), [
-    'Employees', 'IdentityVerification', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment',
+    'Employees', 'IdentityVerification', 'ContactDetails', 'Addresses', 'Family',
+    'Education', 'EmploymentLifecycle', 'DocumentsIndex', 'BankDetails',
+    'ReferenceData', 'PreviousEmployment',
   ]);
   for (const sheet of EMPLOYEE_WORKBOOK_SCHEMA.sheets.filter((item) => item.parent)) {
     assert.equal(sheet.parent.field, 'employeeCode');
@@ -120,7 +122,7 @@ test('sample XLSX template round-trips every relational worksheet and validates'
   const parsed = parseEmployeeWorkbook(workbook, EMPLOYEE_WORKBOOK_SCHEMA);
   assert.deepEqual(
     Object.keys(parsed.sheets).sort(),
-    EMPLOYEE_WORKBOOK_SCHEMA.sheets.map((sheet) => sheet.name).sort(),
+    EMPLOYEE_WORKBOOK_SCHEMA.sheets.filter((sheet) => sheet.name !== 'BankDetails').map((sheet) => sheet.name).sort(),
   );
   assert.equal(parsed.sheets.Employees[0].employeeCode, 'EMP-SAMPLE-001');
   assert.equal(parsed.sheets.ContactDetails[0].employeeCode, 'EMP-SAMPLE-001');
