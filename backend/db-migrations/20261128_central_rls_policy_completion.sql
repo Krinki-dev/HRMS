@@ -224,6 +224,43 @@ CREATE POLICY tenant_migration_jobs_platform_admin ON public.tenant_migration_jo
   USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
   WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
 
+
+-- Candidate verification sessions and append-only consent evidence.
+ALTER TABLE public.candidate_verification_sessions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS candidate_verification_sessions_tenant_access
+  ON public.candidate_verification_sessions;
+CREATE POLICY candidate_verification_sessions_tenant_access
+  ON public.candidate_verification_sessions
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.candidate_verification_consent_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS candidate_verification_consent_events_select
+  ON public.candidate_verification_consent_events;
+DROP POLICY IF EXISTS candidate_verification_consent_events_insert
+  ON public.candidate_verification_consent_events;
+CREATE POLICY candidate_verification_consent_events_select
+  ON public.candidate_verification_consent_events
+  FOR SELECT
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+CREATE POLICY candidate_verification_consent_events_insert
+  ON public.candidate_verification_consent_events
+  FOR INSERT
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
 -- Do not FORCE RLS here until the deployed Central application role and
 -- migration-owner behavior have been verified. The app role must not own
 -- these tables or have BYPASSRLS; verify that separately before release.
