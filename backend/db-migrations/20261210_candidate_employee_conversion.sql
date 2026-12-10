@@ -8,21 +8,24 @@ ALTER TABLE candidates
 
 CREATE UNIQUE INDEX IF NOT EXISTS candidates_converted_employee_id_key
   ON candidates (converted_employee_id);
+CREATE UNIQUE INDEX IF NOT EXISTS employees_company_id_id_key
+  ON employees (company_id, id);
 
 DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conname = 'candidates_converted_employee_id_fkey'
+      AND conrelid = 'candidates'::regclass
   ) THEN
     ALTER TABLE candidates
       ADD CONSTRAINT candidates_converted_employee_id_fkey
-      FOREIGN KEY (converted_employee_id)
-      REFERENCES employees(id)
+      FOREIGN KEY (company_id, converted_employee_id)
+      REFERENCES employees(company_id, id)
       ON DELETE RESTRICT
       ON UPDATE CASCADE;
   END IF;
-END $;
+END $$;
 
 CREATE TABLE IF NOT EXISTS candidate_onboarding_invites (
   id TEXT PRIMARY KEY,
