@@ -4,52 +4,12 @@
   educationService,
   familyService,
   prevEmploymentService,
-  checkAadhaar,
 } = require('./employees.extended.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
-const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
-
-exports.checkDuplicate = async (req, res) => {
-  try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required in request body', 400);
-
-    const clean = String(aadhaarNumber).replace(/\s/g, '');
-    if (!/^\d{12}$/.test(clean))
-      return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
-
-    const centralTenantId = resolveCentralTenantId(req);
-    if (!centralTenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar checks.', 401);
-    const result = await draftService.checkDuplicate(req.db, req.user.companyId, clean, centralTenantId);
-    return sendSuccess(res, result);
-  } catch (e) {
-    console.error('[checkDuplicate] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Duplicate check failed', 500);
-  }
-};
-
-exports.listDrafts = async (req, res) => {
-  try {
-    const rows = await draftService.listDrafts(req.db, req.user.companyId, req.user.id);
-    return sendSuccess(res, rows);
-  } catch (e) {
-    console.error('[listDrafts] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to list drafts', 500);
-  }
-};
 
 exports.createDraft = async (req, res) => {
   try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required', 400);
-
-    const clean  = String(aadhaarNumber).replace(/\s/g, '');
-    if (!/^\d{12}$/.test(clean)) return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
-    const centralTenantId = resolveCentralTenantId(req);
-    if (!centralTenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar checks.', 401);
-    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean, centralTenantId);
+    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id);
     return sendSuccess(res, result, 'Draft created');
   } catch (e) {
     console.error('[createDraft] ERROR:', e.message);
