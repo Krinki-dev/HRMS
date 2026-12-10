@@ -50,6 +50,31 @@ async function findKycById(tenantId, id) {
   return rows[0] || null;
 }
 
+async function findKycByAadhaar(tenantId, plainAadhaar) {
+  if (!tenantId) throw new Error('Central tenant ID is required for KYC lookup.');
+  const currentHash = hashAadhaar(plainAadhaar, tenantId);
+  const current = await findKycByHash(tenantId, currentHash);
+  if (current) return current;
+
+  const legacyHash = legacyHashAadhaar(plainAadhaar);
+  const legacy = await findKycByHash(tenantId, legacyHash);
+  if (!legacy) return null;
+
+  try {
+    await withTenantRLS(centralPrisma, tenantId, (tx) => tx.$executeRaw`
+      UPDATE central_kyc_records
+      SET aadhaar_hash = ${currentHash}
+      WHERE tenant_id = ${tenantId}::uuid AND id = ${legacy.id}::uuid
+        AND aadhaar_hash = ${legacyHash}
+    `);
+  } catch (error) {
+    const concurrent = await findKycByHash(tenantId, currentHash);
+    if (!concurrent) throw error;
+    return concurrent;
+  }
+  return findKycByHash(tenantId, currentHash);
+}
+
 async function createKycRecord(tenantId, data) {
   if (!tenantId) throw new Error('Central tenant ID is required to create a KYC record.');
   const {
@@ -158,6 +183,7 @@ module.exports = {
   hashAadhaar,
   legacyHashAadhaar,
   findKycByHash,
+  findKycByAadhaar,
   findKycById,
   createKycRecord,
   upsertKycRecord,
