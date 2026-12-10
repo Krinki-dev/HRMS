@@ -1,157 +1,199 @@
 'use strict';
 
 const logger = require('../../shared/utils/logger');
-const { THEME } = require('../../shared/utils/uiConstants');
 
-/**
- * Service to handle Employee Exit, Checklist, and Full-and-Final (FnF) Settlements.
- */
+const CHECKLIST_ITEMS = [
+  'Asset Return',
+  'IT Access Revocation',
+  'Knowledge Transfer / Handover',
+  'ID Card / Access Card Return',
+  'Pending Dues / Reimbursements Clearance',
+];
+
+const MONEY_FIELDS = [
+  'salaryAmount',
+  'leaveEncashment',
+  'gratuity',
+  'reimbursements',
+  'noticeRecovery',
+  'loanRecovery',
+];
+
+function money(value, field) {
+  const amount = Number(value ?? 0);
+  if (!Number.isSafeInteger(amount) || amount < 0 || amount > 1000000000) {
+    const error = new Error('INVALID_AMOUNT');
+    error.field = field;
+    throw error;
+  }
+  return amount;
+}
+
+function calculateTotal(data) {
+  const earnings = money(data.salaryAmount, 'salaryAmount')
+    + money(data.leaveEncashment, 'leaveEncashment')
+    + money(data.gratuity, 'gratuity')
+    + money(data.reimbursements, 'reimbursements');
+  const recoveries = money(data.noticeRecovery, 'noticeRecovery')
+    + money(data.loanRecovery, 'loanRecovery');
+  if (recoveries > earnings) throw new Error('RECOVERIES_EXCEED_EARNINGS');
+  return earnings - recoveries;
+}
+
+async function findCompanyEmployee(db, companyId, employeeId, tx = db) {
+  const employee = await tx.employees.findFirst({
+    where: { id: employeeId, company_id: companyId, deleted_at: null },
+    select: {
+      id: true, company_id: true, status: true, date_of_joining: true,
+      date_of_leaving: true, employee_code: true, first_name: true, last_name: true,
+    },
+  });
+  if (!employee) throw new Error('NOT_FOUND');
+  return employee;
+}
+
+async function findCompanyExit(db, companyId, employeeId, tx = db) {
+  const exit = await tx.employee_exits.findFirst({
+    where: { employee_id: employeeId, employee: { company_id: companyId, deleted_at: null } },
+    orderBy: { created_at: 'desc' },
+    include: { checklist_items: true },
+  });
+  if (!exit) throw new Error('EXIT_NOT_FOUND');
+  return exit;
+}
+
 const employeeExitService = {
-  /**
-   * Initiates the exit process for an employee.
-   * Sets status to 'notice' and creates the exit record with a checklist.
-   */
-  async initiateExit(db, employeeId, data, actorId) {
-    return await db.$transaction(async (tx) => {
-      // 1. Create the exit record
+  async initiateExit(db, companyId, employeeId, data, actorId) {
+    if (!['resignation', 'termination', 'retirement', 'absconding', 'contract_end', 'death'].includes(data.separationType)) {
+      throw new Error('INVALID_SEPARATION_TYPE');
+    }
+    const lastWorkingDate = new Date(data.lastWorkingDate);
+    if (!data.lastWorkingDate || Number.isNaN(lastWorkingDate.getTime())) throw new Error('INVALID_LAST_WORKING_DATE');
+    const noticePeriodDays = Number(data.noticePeriodDays ?? 0);
+    if (!Number.isInteger(noticePeriodDays) || noticePeriodDays < 0 || noticePeriodDays > 3650) throw new Error('INVALID_NOTICE_PERIOD');
+    return db.$transaction(async (tx) => {
+      const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
+      if (['terminated', 'resigned', 'retired'].includes(employee.status)) throw new Error('EMPLOYEE_ALREADY_EXITED');
+      const existing = await tx.employee_exits.findFirst({
+        where: { employee_id: employeeId, status: { not: 'completed' } },
+      });
+      if (existing) throw new Error('EXIT_ALREADY_OPEN');
       const exit = await tx.employee_exits.create({
         data: {
           employee_id: employeeId,
-          separation_type: data.separationType, // resignation, termination, retirement, absconding
-          last_working_date: new Date(data.lastWorkingDate),
-          notice_period_days: data.noticePeriodDays || 0,
-          notice_served: data.noticeServed || 'full',
-          reason: data.reason,
+          separation_type: data.separationType,
+          last_working_date: lastWorkingDate,
+          notice_period_days: noticePeriodDays,
+          notice_served: data.noticeServed === 'partial' || data.noticeServed === 'none' ? data.noticeServed : 'full',
+          reason: data.reason ? String(data.reason).slice(0, 2000) : null,
           status: 'initiated',
-          created_by: actorId
-        }
+          created_by: actorId,
+        },
       });
-
-      // 2. Update employee status to 'notice'
       await tx.employees.update({
         where: { id: employeeId },
-        data: { status: 'notice', date_of_leaving: new Date(data.lastWorkingDate) }
+        data: { status: 'notice', date_of_leaving: lastWorkingDate },
       });
-
-      // 3. Initialize exit checklist
-      const items = [
-        'Asset Return',
-        'IT Access Revocation',
-        'Knowledge Transfer / Handover',
-        'ID Card / Access Card Return',
-        'Pending Dues / Reimbursements Clearance'
-      ];
-
       await tx.exit_checklist_items.createMany({
-        data: items.map(item => ({
-          exit_id: exit.id,
-          item_name: item,
-          completed: false
-        }))
+        data: CHECKLIST_ITEMS.map(item_name => ({ exit_id: exit.id, item_name, completed: false })),
       });
-
-      logger.info(`${THEME.ICONS.USER} Exit initiated for Employee ID: ${employeeId}`);
-      return exit;
+      logger.info('[EmployeeExit] Exit initiated', { employeeId, companyId, exitId: exit.id });
+      return findCompanyExit(tx, companyId, employeeId, tx);
     });
   },
 
-  /**
-   * Calculates the projected FnF dues.
-   * Logic: Unpaid Salary + Leave Encashment + Gratuity - Recoveries.
-   */
-  async calculateFnF(db, employeeId) {
-    const employee = await db.employees.findUnique({
-      where: { id: employeeId },
-      include: {
-        employee_salaries: { where: { effective_to: null }, take: 1 },
-        leave_balances: { include: { leave_type: true } },
-        employee_exits: { where: { status: { not: 'completed' } }, take: 1 }
-      }
+  async getExit(db, companyId, employeeId) {
+    await findCompanyEmployee(db, companyId, employeeId);
+    return findCompanyExit(db, companyId, employeeId);
+  },
+
+  async updateChecklistItem(db, companyId, employeeId, itemId, data, actorId) {
+    return db.$transaction(async (tx) => {
+      const exit = await findCompanyExit(tx, companyId, employeeId, tx);
+      if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
+      const item = await tx.exit_checklist_items.findFirst({ where: { id: itemId, exit_id: exit.id } });
+      if (!item) throw new Error('CHECKLIST_ITEM_NOT_FOUND');
+      const completed = data.completed === true;
+      return tx.exit_checklist_items.update({
+        where: { id: item.id },
+        data: {
+          completed,
+          completed_by: completed ? actorId : null,
+          completed_at: completed ? new Date() : null,
+          notes: data.notes == null ? item.notes : String(data.notes).slice(0, 2000),
+        },
+      });
     });
+  },
 
-    if (!employee || !employee.employee_exits[0]) {
-      throw new Error('No active exit process found for this employee');
-    }
-
-    const salary = employee.employee_salaries[0];
-    const exit = employee.employee_exits[0];
-    const lwd = new Date(exit.last_working_date);
-    
-    // 1. Calculate days worked in the final month
-    const firstOfMonth = new Date(lwd.getFullYear(), lwd.getMonth(), 1);
-    const daysWorked = lwd.getDate(); 
-    const totalDaysInMonth = new Date(lwd.getFullYear(), lwd.getMonth() + 1, 0).getDate();
-
-    // 2. Pro-rata Salary (Basic + DA)
-    const monthlyBasic = (salary.basic || 0);
-    const unpaidSalary = Math.round((monthlyBasic / totalDaysInMonth) * daysWorked);
-
-    // 3. Leave Encashment (Basic / 30 * earned_leave_balance)
-    const elBalance = employee.leave_balances.find(b => b.leave_type.code === 'EL' || b.leave_type.name.includes('Earned'))?.closing_balance || 0;
-    const leaveEncashment = Math.round((monthlyBasic / 30) * elBalance);
-
-    // 4. Gratuity (Simplified: 15 days of basic per year if service > 5 years)
-    let gratuity = 0;
-    const doj = new Date(employee.date_of_joining);
-    const yearsOfService = (lwd - doj) / (1000 * 60 * 60 * 24 * 365.25);
-    if (yearsOfService >= 4.8) { // Rounded to 5 for eligibility
-      gratuity = Math.round((monthlyBasic / 26) * 15 * yearsOfService);
-    }
-
+  async calculateFnF(db, companyId, employeeId) {
+    const employee = await findCompanyEmployee(db, companyId, employeeId);
+    const exit = await findCompanyExit(db, companyId, employeeId);
+    const salary = await db.employee_salaries.findFirst({
+      where: { employee_id: employeeId, effective_to: null },
+      orderBy: { effective_from: 'desc' },
+      select: { gross_monthly: true, basic: true, effective_from: true },
+    });
+    const lwd = exit.last_working_date ? new Date(exit.last_working_date) : null;
+    const daysInFinalMonth = lwd ? new Date(lwd.getFullYear(), lwd.getMonth() + 1, 0).getDate() : null;
+    const salaryDays = lwd ? lwd.getDate() : 0;
+    const estimatedGrossSalary = salary && daysInFinalMonth
+      ? Math.round((salary.gross_monthly / daysInFinalMonth) * salaryDays)
+      : null;
+    const balances = await db.leave_balances.findMany({
+      where: { employee_id: employeeId },
+      include: { leave_type: true },
+    });
     return {
-      employeeId,
-      lastWorkingDate: exit.last_working_date,
-      earnings: {
-        unpaidSalary,
-        leaveEncashment,
-        gratuity
-      },
-      recoveries: {
-        noticeRecovery: 0, // Logic for notice shortfall can be added here
-        assetDamage: 0
-      },
-      totalPayable: unpaidSalary + leaveEncashment + gratuity
+      employee: { id: employee.id, employeeCode: employee.employee_code, name: [employee.first_name, employee.last_name].filter(Boolean).join(' ') },
+      exit: { id: exit.id, separationType: exit.separation_type, lastWorkingDate: exit.last_working_date, noticePeriodDays: exit.notice_period_days, noticeServed: exit.notice_served, status: exit.status },
+      salaryBasis: salary ? { grossMonthly: salary.gross_monthly, basicMonthly: salary.basic, effectiveFrom: salary.effective_from } : null,
+      estimatedSalary: estimatedGrossSalary,
+      salaryDays,
+      daysInFinalMonth,
+      leaveBalances: balances.map(b => ({ leaveType: b.leave_type?.name || b.leave_type?.code || 'Leave', balance: b.closing_balance ?? b.balance ?? null })),
+      checklist: exit.checklist_items,
+      calculationNotice: 'Indicative data only. HR must verify attendance, approved leave encashment policy, gratuity eligibility, reimbursements, loans, notice recovery and applicable statutory rules before entering final amounts. This preview does not calculate statutory gratuity or make a payment.',
     };
   },
 
-  /**
-   * Finalizes the settlement and terminates the employee.
-   */
-  async processSettlement(db, employeeId, settlementData, actorId) {
-    return await db.$transaction(async (tx) => {
-      const exit = await tx.employee_exits.findFirst({
-        where: { employee_id: employeeId, status: { not: 'completed' } }
-      });
-
-      // 1. Create settlement record
-      await tx.fnf_settlements.create({
+  async processSettlement(db, companyId, employeeId, settlementData, actorId) {
+    const totalPayable = calculateTotal(settlementData);
+    const salaryDays = Number(settlementData.salaryDays ?? 0);
+    if (!Number.isInteger(salaryDays) || salaryDays < 0 || salaryDays > 366) throw new Error('INVALID_SALARY_DAYS');
+    return db.$transaction(async (tx) => {
+      const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
+      const exit = await findCompanyExit(tx, companyId, employeeId, tx);
+      if (exit.status === 'completed' || exit.fnf_processed) throw new Error('SETTLEMENT_ALREADY_PROCESSED');
+      if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
+      const prior = await tx.fnf_settlements.findFirst({ where: { exit_id: exit.id } });
+      if (prior) throw new Error('SETTLEMENT_ALREADY_PROCESSED');
+      const settlement = await tx.fnf_settlements.create({
         data: {
-          employee_id: employeeId,
+          employee_id: employee.id,
           exit_id: exit.id,
-          ...settlementData,
-          processed_by: actorId
-        }
+          salary_days: salaryDays,
+          salary_amount: money(settlementData.salaryAmount, 'salaryAmount'),
+          leave_encashment: money(settlementData.leaveEncashment, 'leaveEncashment'),
+          gratuity: money(settlementData.gratuity, 'gratuity'),
+          reimbursements: money(settlementData.reimbursements, 'reimbursements'),
+          notice_recovery: money(settlementData.noticeRecovery, 'noticeRecovery'),
+          loan_recovery: money(settlementData.loanRecovery, 'loanRecovery'),
+          total_payable: totalPayable,
+          processed_by: actorId,
+          processed_at: new Date(),
+        },
       });
-
-      // 2. Mark employee as terminated and disable login
       await tx.employees.update({
-        where: { id: employeeId },
-        data: { status: 'terminated' }
+        where: { id: employee.id },
+        data: { status: exit.separation_type === 'retirement' ? 'retired' : 'terminated', date_of_leaving: exit.last_working_date },
       });
-
-      await tx.users.updateMany({
-        where: { employee_id: employeeId },
-        data: { is_active: false }
-      });
-
-      await tx.employee_exits.update({
-        where: { id: exit.id },
-        data: { status: 'completed', fnf_processed: true }
-      });
-
-      logger.info(`${THEME.ICONS.LOCK} FnF Settlement finalized for Employee ID: ${employeeId}`);
-    });
-  }
+      await tx.users.updateMany({ where: { employee_id: employee.id, company_id: companyId }, data: { is_active: false } });
+      await tx.employee_exits.update({ where: { id: exit.id }, data: { status: 'completed', fnf_processed: true } });
+      logger.info('[EmployeeExit] FnF finalized', { employeeId, companyId, exitId: exit.id, settlementId: settlement.id });
+      return settlement;
+    }, { isolationLevel: 'Serializable' });
+  },
 };
 
 module.exports = employeeExitService;
