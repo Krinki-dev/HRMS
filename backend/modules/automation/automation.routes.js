@@ -5,7 +5,7 @@ const fs       = require('fs');
 const router   = express.Router();
 
 const { enqueue }        = require('./automation.queue');
-const { encrypt }        = require('../../shared/utils/encryption');
+const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const {
   findKycByHash,
   findKycById,
@@ -51,12 +51,12 @@ function fmtTask(t, full = false) {
     id:           t.id,
     taskType:     t.task_type,
     status:       t.status,
-    reviewData:   t.status === 'review_required' && t.result_data ? safeJson(t.result_data) : undefined,
+    reviewData:   t.status === 'review_required' && t.result_data ? taskResult(t.result_data) : undefined,
     startedAt:    t.started_at,
     completedAt:  t.completed_at,
     errorMessage: t.error_message,
     captchaImage: full ? (t.captcha_image || null) : undefined,
-    resultData:   t.result_data ? safeJson(t.result_data) : null,
+    resultData:   t.result_data ? taskResult(t.result_data) : null,
     retryCount:   t.retry_count,
     logs: (t.logs || []).map(l => ({
       step: l.step_number, description: l.step_description,
@@ -65,6 +65,7 @@ function fmtTask(t, full = false) {
   };
 }
 const safeJson = s => { try { return JSON.parse(s); } catch { return s; } };
+const taskResult = (stored) => safeJson(decrypt(stored) || stored);
 
 function encodePhoto(base64Data) {
   if (!base64Data) return null;
@@ -130,14 +131,19 @@ router.get('/kyc/:kycId', async (req, res) => {
     const street  = d(rec.street);
     const loc     = d(rec.loc);
     const vtc     = d(rec.vtc);
-    const address = [house, street, loc, vtc].filter(Boolean).join(', ') || null;
+    const po      = d(rec.po);
+    const subdist = d(rec.subdist);
+    const dist    = d(rec.dist);
+    const state   = d(rec.state);
+    const pc      = d(rec.pc);
+    const address = [house, street, loc, vtc, po, subdist, dist, state, pc, rec.country || 'India'].filter(Boolean).join(', ') || null;
 
     const safe = {
       id:           rec.id,
       method:       rec.method,
       createdAt:    rec.created_at,
       kycTimestamp: rec.kyc_timestamp,
-      photo:        rec.pht,
+      photo:        d(rec.pht),
       name:     d(rec.name),
       dob:      d(rec.dob),
       gender:   d(rec.gender),
@@ -145,12 +151,9 @@ router.get('/kyc/:kycId', async (req, res) => {
       mobile:   d(rec.mobile_encrypted),
       email:    d(rec.email_encrypted),
       address, house, street, loc, vtc,
-      po:       d(rec.po),
-      subdist:  d(rec.subdist),
-      dist:     d(rec.dist),
-      state:    d(rec.state),
+      po, subdist, dist, state,
       country:  rec.country || 'India',
-      pc:       d(rec.pc),
+      pc,
       fullName:    d(rec.name),
       dateOfBirth: (() => {
         const raw = d(rec.dob);
@@ -158,12 +161,7 @@ router.get('/kyc/:kycId', async (req, res) => {
         const p = raw.split('-');
         return p.length === 3 ? p[2]+'-'+p[1]+'-'+p[0] : raw;
       })(),
-      fatherName:  (() => {
-        const co = d(rec.careof);
-        if (!co) return null;
-        const m = co.match(/(?:S\/O|D\/O|C\/O|W\/O)[:\s]+(.+)/i);
-        return m ? m[1].trim() : null;
-      })(),
+      fatherName: null,
       phone:       d(rec.mobile_encrypted),
       personalEmail: d(rec.email_encrypted),
       city:    d(rec.vtc),
