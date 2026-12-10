@@ -119,6 +119,7 @@ export default function CandidateVerificationPage() {
           <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <p className="font-semibold text-emerald-900">Your preference has already been recorded.</p>
             <p className="mt-1 text-sm text-emerald-800">{session.status === 'consent_withdrawn' ? 'You withdrew your Aadhaar consent. No Aadhaar file was uploaded or verified through this link.' : session.selectedMethod === 'alternative_id' ? 'You requested an alternative identity verification method. The employer will follow up.' : 'Your consent preference is recorded, but this does not mean your identity has been verified.'}</p>
+            {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
             {session.status === 'consented' && <button type="button" onClick={withdrawConsent} disabled={withdrawing} className="mt-3 rounded-lg border border-emerald-300 px-3 py-2 text-sm font-semibold text-emerald-900 disabled:opacity-50">{withdrawing ? 'Withdrawing…' : 'Withdraw Aadhaar consent'}</button>}
           </div>
         ) : (
