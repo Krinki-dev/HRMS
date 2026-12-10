@@ -70,75 +70,10 @@ const maskVal = (v, n=3) => {
 function ReviewCard({ data: d, taskId, onConfirmed, onCancel }) {
   const [masked,    setMasked]    = useState(true);
   const [confirmT,  setConfirmT]  = useState('');
-  const [mobile,    setMobile]    = useState('');
-  const [email,     setEmail]     = useState('');
-  const [mobileRes, setMobileRes] = useState(null);
-  const [emailRes,  setEmailRes]  = useState(null);
-  const [verifying, setVerifying] = useState('');
   const [saving,    setSaving]    = useState(false);
-  const [skipVerify, setSkipVerify] = useState(false);
 
-  const shareCode = d?.shareCode || '';
-  const lastDigit = d?.aadhaarLastDigit || '';
   const show = v => masked ? maskVal(v) : (v||'—');
-  const hasMobile = !!(d?.m || d?.hasMobileHash);
-  const hasEmail  = !!(d?.e || d?.hasEmailHash);
 
-  /**
-   * Replicates UIDAI's iterated SHA-256 hashing for mobile/email verification.
-   */
-  async function uidaiHash(value, shareCode, lastDigit, debug = false) {
-    const iteratedSha256 = async (input, n) => {
-      let hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-      let hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2,'0')).join('');
-      for (let i = 1; i < n; i++) {
-        hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hashHex));
-        hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2,'0')).join('');
-      }
-      return hashHex;
-    };
-    const n = Math.max(1, parseInt(lastDigit || '0', 10));
-    const rawInput = (value || '').trim() + (shareCode || '');
-    const computedHash = await iteratedSha256(rawInput, n);
-    return { raw: computedHash, n };
-  }
-
-  async function verifyMobile() {
-    const raw = mobile.replace(/\s/g,'');
-    if (!/^\d{10}$/.test(raw)) { toast.error('Enter 10-digit mobile'); return; }
-    if (!d?.m)       { toast.error('No mobile hash in XML'); return; }
-    setVerifying('mobile');
-    const h = await uidaiHash(raw, shareCode, lastDigit);
-    const stored = d.m.toLowerCase();
-    const ok = h.raw === stored;
-    setMobileRes(ok);
-    if (!ok) toast.error('Mobile does not match Aadhaar record');
-    else toast.success('Mobile verified ✓');
-    setVerifying('');
-  }
-
-  async function verifyEmail() {
-    const raw = email.trim().toLowerCase();
-    if (!raw.includes('@')) { toast.error('Enter valid email'); return; }
-    if (!d?.e)       { toast.error('No email hash in XML'); return; }
-    setVerifying('email');
-    const h = await uidaiHash(raw, shareCode, lastDigit);
-    const stored = d.e.toLowerCase();
-    const ok = h.raw === stored;
-    setEmailRes(ok);
-    if (!ok) toast.error('Email does not match Aadhaar record');
-    else toast.success('Email verified ✓');
-    setVerifying('');
-  }
-
-  function handleSkip() {
-    setSkipVerify(true); setMobileRes(true); setEmailRes(true);
-    toast.success('Verification skipped. Data will be saved as entered.');
-  }
-
-  const needMobileVerify = hasMobile && mobile.length === 10 && !skipVerify;
-  const needEmailVerify  = hasEmail  && email.includes('@') && !skipVerify;
-  const canSaveXml = (!needMobileVerify || mobileRes === true) && (!needEmailVerify || emailRes === true);
   const saveLabel = '✓ Confirm & Save';
 
   async function doConfirm() {
