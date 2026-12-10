@@ -78,6 +78,7 @@ export default function EmployeeProfilePage() {
   const [docForm,   setDocForm]  = useState({ documentType: '', documentName: '', fileUrl: '', documentNumber: '' });
   const [bankForm,  setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '', accountType: 'savings' });
   const [loginEmail, setLoginEmail] = useState('');
+  const [verificationLink, setVerificationLink] = useState(null);
 
   const inv = () => qc.invalidateQueries({ queryKey: ['employee', id] });
 
@@ -174,6 +175,16 @@ export default function EmployeeProfilePage() {
     onError:    (e)    => { toast.error(e.response?.data?.message || 'Photo upload failed.'); setPhotoUploading(false); },
   });
 
+  const verificationLinkMutation = useMutation({
+    mutationFn: () => employeeApi.createVerificationLink(id),
+    onSuccess: (result) => {
+      const payload = result?.data || result;
+      setVerificationLink(payload);
+      toast.success('Employee verification link created.');
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not create employee verification link.'),
+  });
+
   if (isLoading) return (
     <div className="flex justify-center items-center h-64"><Spinner size="lg" /></div>
   );
@@ -249,6 +260,11 @@ export default function EmployeeProfilePage() {
             {isHR ? (
               <>
                 <Button variant="outline" size="sm"
+                  onClick={() => verificationLinkMutation.mutate()}
+                  loading={verificationLinkMutation.isPending}>
+                  Request identity choice
+                </Button>
+                <Button variant="outline" size="sm"
                   onClick={() => navigate(`/employees/${id}/edit`)}>
                   ✏ Edit
                 </Button>
@@ -289,6 +305,18 @@ export default function EmployeeProfilePage() {
       </div>
 
       {}
+      {verificationLink?.linkUrl && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <p className="font-semibold text-blue-900">Employee self-service link created</p>
+          <p className="mt-1 text-sm text-blue-800">Share this link directly with the employee. It expires {new Date(verificationLink.expiresAt).toLocaleString('en-IN')}. The secret link is shown only here and is not stored in the database.</p>
+          <div className="mt-3 flex flex-col sm:flex-row gap-2">
+            <input readOnly value={verificationLink.linkUrl} className="min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs" />
+            <Button size="sm" onClick={() => navigator.clipboard.writeText(verificationLink.linkUrl).then(() => toast.success('Link copied.')).catch(() => toast.error('Copy failed; select and copy manually.'))}>Copy link</Button>
+            <Button size="sm" variant="outline" onClick={() => employeeApi.revokeVerificationLink(id).then((result) => { const payload = result?.data || result; if (Number(payload?.revoked || 0) > 0) { setVerificationLink(null); toast.success('Unused link revoked.'); } else { toast.success('This link has already been used. The employee can still withdraw consent from it.'); } }).catch(e => toast.error(e.response?.data?.message || 'Could not revoke link.'))}>Revoke</Button>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-xl border border-gray-200 p-5">
         <Tabs tabs={PROFILE_TABS} active={tab} onChange={setTab} />
 
