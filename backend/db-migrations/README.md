@@ -1,36 +1,137 @@
-This folder contains SQL migrations to improve database security by enabling Row Level Security (RLS) and locking function search_path.
+# HRMS database migrations
 
-File: 20260606_rls_and_function_fix.sql
-- Enables RLS on several central and tenant tables.
-- Adds policies that:
-  - Restrict tenant-scoped tables (`tenant_modules`, `tenant_pricing_configs`, `invoices`, `tenant_branch_links`) to the active tenant via `current_setting('app.current_tenant')`.
-  - Restrict central/platform tables (`tenants`, `central_user_index`, `central_kyc_records`, `central_gst_records`, `platform_settings`) to platform administrators via `current_setting('jwt.claims.is_platform_admin') = 'true'`.
-- Recreates `public.update_updated_at_column()` with `SET search_path = pg_catalog, public` to avoid mutable `search_path` vulnerabilities.
+The project has **two database roles**. Never point a migration at the wrong one:
 
-How to apply (example):
-1. Backup your central database.
-2. From a machine that can connect to the central DB (where CENTRAL_DATABASE_URL is set), run:
+- **Platform / Central database** — `CENTRAL_DATABASE_URL`; contains tenant registry, platform onboarding, subscription/billing ledgers, platform settings and company-document metadata.
+- **Tenant operational database** — `DEV_TENANT_DATABASE_URL` in development, or the tenant-specific connection resolved by the tenant middleware; contains employees, attendance, leave, payroll and other HRMS operational tables.
 
-```bash
-psql "$CENTRAL_DATABASE_URL" -f backend/db-migrations/20260606_rls_and_function_fix.sql
-```
+## Current central platform upgrade
 
-3. Ensure your application sets the session variable `app.current_tenant` on each connection / transaction. Example in Postgres drivers:
+Preferred single-file upgrade for the platform database:
 
-- Node (pg):
-  ```js
-  await client.query("SET LOCAL app.current_tenant = $1", [tenantId]);
-  // or on pool connection acquire: await client.query(`SET app.current_tenant = '${tenantId}'`)
-  ```
+`20261125_central_platform_schema_upgrade.sql`
 
-4. If using JWT claims for admin checks, ensure your gateway or middleware exposes `jwt.claims.is_platform_admin` to Postgres.
+It additively ensures:
+- tenant storage lifecycle fields and onboarding progress;
+- Razorpay payment-order and webhook idempotency tables;
+- company document metadata and review history;
+- billing event log;
+- relevant indexes and tenant/document row-level security policies.
 
-Testing checklist:
-- As tenant A: set `app.current_tenant` to A's id and verify SELECT/INSERT/UPDATE works for A's rows and fails for B's rows.
-- As platform admin (JWT claim is_platform_admin=true): verify access to central tables works.
-- Run app integration tests to confirm no unexpected permission-denied errors.
+It does **not** create or alter employee, attendance, leave or payroll tables. It does not move tenant data or provision databases.
 
-If you want, I can also:
-- Add application-level code to set `app.current_tenant` per-request.
-- Create Prisma migration files instead of raw SQL.
-- Add CI checks to run the DB linter and prevent regressions.
+### Before running (Supabase trial or self-hosted PostgreSQL production)
+
+1. Confirm the target is the **Central / Platform PostgreSQL database** (the database whose schema contains `public.tenants` and `public.invoices`). Do not point this file at a tenant operational database.
+2. Confirm the PostgreSQL major version and required extensions are supported, and verify that a recent backup can actually be restored. For self-hosted production, take a `pg_dump` backup and test restore into a separate database; do not rely only on a backup job's success status.
+3. Run the complete file once using a controlled migration connection with DDL privileges. Supabase SQL Editor is suitable for a trial project; self-hosted production should use the secured `CENTRAL_DATABASE_URL` and `psql` from the deployment/migration host.
+4. Check that the final verification query returns all six table flags and all six column flags as `true`.
+5. Regenerate the central Prisma client from `backend/`: `npx prisma generate --schema=prisma/central.prisma`.
+
+For PowerShell / psql from the repository root:
+`psql "$env:CENTRAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/db-migrations/20261125_central_platform_schema_upgrade.sql`
+
+For Linux / self-hosted production:
+`psql "$CENTRAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/db-migrations/20261125_central_platform_schema_upgrade.sql`
+
+Keep database URLs and passwords in the server's secret manager or protected environment variables. Never paste credentials into chat, source control, logs, or screenshots.
+
+## Important: diagnostic file is not a migration
+
+`20261124_tenant_storage_inventory.sql` is **read-only diagnostic SQL**. It starts a read-only transaction and rolls it back. It only reports existing tenant storage metadata and routing. It does not add columns or change data. Do not treat it as a schema upgrade.
+
+## Historical / component migrations
+
+The earlier files `20261124_payment_order_ledger.sql`, `20261124_tenant_onboarding_progress.sql`, `20261124_tenant_storage_lifecycle.sql`, and `20261124_company_document_workflow.sql` are retained as component-level history. If you run the consolidated upgrade above, **do not separately rerun those component migrations** unless you are deliberately repairing a partial deployment after reviewing the database state. The consolidated file is designed to be safely re-run.
+
+`20260606_rls_and_function_fix.sql` and `20260813_gst_canonical_columns_and_backup_config.sql` are separate earlier central-database hardening/compatibility migrations. Do not rerun the RLS file blindly: its original policy creation statements are not fully idempotent. Review current policy state first.
+
+## Tenant operational schema
+
+The tenant Prisma schema is `backend/prisma/schema.prisma` and targets PostgreSQL via `DEV_TENANT_DATABASE_URL`. The repository currently contains a legacy migration directory whose name includes spaces and whose `migration_lock.toml` says `provider = "mssql"`; its initial SQL is SQL Server syntax. It is **not a valid PostgreSQL migration history** and must not be run against Supabase PostgreSQL.
+
+Before creating tenant PostgreSQL migration SQL, establish the current tenant database schema and generate a PostgreSQL migration/baseline from the current tenant Prisma schema. Never use `migrate reset` on a database that may contain data. This tenant-schema work is separate from the central platform upgrade above.
+
+## Security notes
+
+- The application must set `app.current_tenant` inside the same transaction as tenant-scoped central queries; platform-admin operations must use the platform-admin RLS context.
+- PostgreSQL table owners, superusers, BYPASSRLS roles, and privileged managed-service roles can bypass ordinary RLS. Keep database credentials server-side and use least-privilege roles where practical.
+- Company document bytes belong in private object storage, not in PostgreSQL. Uploads should remain disabled until private storage and malware scanning are configured.
+
+
+## Tenant storage router rollout gate (2026-11-25)
+
+The backend tenant middleware, authentication DB lookup, platform-admin tenant DB access and new tenant registration now use the audited PostgreSQL storage resolver. It fails closed for rows whose `storage_tier` / `storage_status` are missing, legacy, pending, provisioning or failed.
+
+**Do not deploy this router against an unclassified Central database.** The consolidated upgrade adds the lifecycle columns with `legacy_unclassified` defaults; it deliberately does not guess where existing tenant data lives.
+
+After the Central upgrade and backup verification:
+
+1. Run `20261125_tenant_storage_classification_preview.sql` as a read-only review. It reports candidate tiers and the current-vs-expected schema without showing connection strings or changing data.
+2. Verify each tenant's actual database, schema, tables, row ownership and backup/restore status. Existing registrations may still use `tenant_<subdomain>`; do not mark those tenants ready as UUID-derived schemas or `public` until data has been safely reconciled.
+3. Managed-cloud Free/Trial registrations now target the shared `public` schema. Customer-managed `local` and `external_cloud` PostgreSQL registrations target a dedicated database with no schema override and require the HRMS PostgreSQL tables to exist before registration.
+4. The paid managed-cloud transition from shared `public` to a UUID-derived dedicated schema still requires a separately tested data-migration/provisioning workflow. Do not mark a paid tenant's storage ready in a dedicated schema until all tenant-owned rows and foreign-key relationships have been migrated and verified.
+5. Existing legacy tenants remain blocked by the resolver until explicitly classified and verified. No automatic legacy classification, schema cloning, data movement, production migration or deployment has been performed from this code work.
+
+The registration path records new tenant storage as `provisioning`, seeds the operational company/role/admin records, and only then marks storage `ready` and the tenant active. If seeding fails, the tenant remains inactive and its storage remains non-ready for manual recovery.
+
+
+## Central KYC tenant-isolation migration
+
+Apply `20261125_central_kyc_tenant_isolation.sql` only after a verified Central DB backup and a reviewed migration window. It adds `tenant_id`, replaces global Aadhaar-hash uniqueness with `(tenant_id, aadhaar_hash)` uniqueness, and allows Central RLS access only to the owning tenant or platform admins.
+
+Existing rows are intentionally left with `tenant_id IS NULL`. They are not visible to tenant-scoped KYC routes after this migration. Do not backfill by guessing from Aadhaar hashes, email, phone or task IDs. A separate evidence-based ownership reconciliation is required before any legacy KYC row is assigned to a tenant.
+
+
+Shared `public` schema tenant backups are also a release blocker: the current backup target resolver intentionally refuses to dump a shared schema as an individual tenant backup. Never remove that guard or deliver a whole-public-schema dump to one customer. A tenant-filtered relational backup/restore or platform-wide protected backup design must be implemented first.
+
+Dedicated customer-managed PostgreSQL databases and Enterprise managed-cloud dedicated databases can be backed up as whole databases without a schema override. Shared managed-cloud `public` schema backups remain blocked pending tenant-filtered export/restore.
+
+
+KYC employee links use an optional `employee_id` UUID in the Central KYC table. The referenced employee lives in the tenant operational database, so the Central table intentionally has no foreign key across databases. Apply `20261125_central_kyc_employee_link.sql` after the KYC tenant-isolation migration and before enabling the KYC-to-employee link endpoint. The endpoint now fails visibly if the row is not updated; it no longer reports success when the column is absent.
+
+
+## Paid tenant migration inventory audit
+
+Apply `20261125_tenant_migration_jobs.sql` to the Central PostgreSQL database before enabling the Platform Admin **Storage migration** inventory endpoint. The migration creates an append-only inventory audit table protected by the platform-admin RLS claim. The same table is included in `backend/prisma/central_schema.sql` for fresh installations.
+
+The current endpoint records only a read-only source inventory and blocker snapshot. It does not create a destination schema, copy tenant data, change storage metadata, or activate a subscription. Do not apply this migration to production without the normal backup, review, and approval process.
+
+
+## Tenant provisioning recovery lease metadata
+
+Apply `20261126_tenant_provisioning_leases.sql` to the **Central / Platform PostgreSQL database only** after a verified backup. The migration adds an opaque lease token, lease expiry, and a non-negative provisioning-attempt counter to `public.tenants`. It is additive and safe to re-run. Do not run this migration against a tenant operational database.
+
+Initial signup now creates a 30-minute lease and guards both failed-state recording and final tenant/admin-index activation with the exact lease token. The application expects these columns to exist before this code is deployed. The current implementation does **not** yet retry or reclaim expired/failed registrations. A future recovery path must verify ownership, compare the stored database target, detect an already-committed operational seed, and claim atomically before resuming.
+
+
+## Customer-managed PostgreSQL network boundary
+
+Public signup for `local` and `external_cloud` PostgreSQL targets is disabled unless `CUSTOMER_DATABASE_CONNECTIONS_ENABLED=true` is explicitly configured. Keep it unset in every environment until the application host's outbound firewall/network policy has been verified to block loopback, link-local, cloud metadata endpoints, and unauthorized private infrastructure. A URL scheme check or one-time DNS lookup is not sufficient protection against SSRF or DNS rebinding. This application flag is an operational gate only; it does not replace network egress controls. Managed-cloud signup is not affected.
+
+
+## Central RLS policy completion (2026-11-28 — prepared, not executed)
+
+New migration artifact: `20261128_central_rls_policy_completion.sql`.
+
+- Completes RLS policy coverage for all 17 Central Prisma models, including `backup_config`, `tenant_db_config`, `payment_webhook_events` and `billing_events`.
+- Tenant-owned Central rows, including `central_kyc_records`, require `app.current_tenant` or the explicit platform-admin context. KYC legacy rows with `tenant_id IS NULL` are visible only to platform admins. Global ledgers/settings and platform review tables remain platform-admin-only.
+- The same policy set is included in `backend/prisma/central_schema.sql` for fresh installs. KYC uniqueness is `(tenant_id, aadhaar_hash)` in Prisma, fresh bootstrap and the 2026-11-25 tenant-isolation migration; global Aadhaar uniqueness is not used.
+- `backend/shared/utils/rlsContext.js` documents the table-to-context matrix.
+- The migration deliberately does not use `FORCE ROW LEVEL SECURITY`. Before rollout, verify the actual Central application role is not a table owner, superuser or `BYPASSRLS`; the table owner can bypass ordinary RLS.
+- Review legacy Settings DB-config routes before applying the policy. Those old endpoints currently create a direct Prisma client and do not set tenant RLS context; they must be migrated to the approved tenant context or disabled first.
+- Verify `payment_webhook_events` and `billing_events` retention/operations and ensure only the platform service uses the platform-admin context.
+- CI applies the 2026-11-25 KYC tenant-policy migration followed by this completion migration to a disposable PostgreSQL database and exercises tenant A/B isolation, tenant CRUD, legacy NULL-tenant visibility and platform-admin access.
+- These migrations have **not** been executed against any live Supabase, self-hosted production, or customer database. Do not run them until a verified backup, catalog preflight, application-role review and explicit owner approval are complete.
+
+
+## Self-hosted PostgreSQL production baseline
+
+The intended production database engine is standard PostgreSQL on the customer's or operator's self-hosted server. Supabase is an optional trial/integration environment, not a production runtime dependency.
+
+- Keep the Central database and tenant operational databases logically separate. Use separate database roles and credentials; never reuse a superuser credential in the application.
+- Use TLS for remote connections, a least-privilege runtime role, a separate migration role, firewall allowlists, and a private network/VPN where practical.
+- Configure connection pooling deliberately (for example, PgBouncer) and size pool limits across all Node.js processes. Do not assume Supabase pooler behavior or environment variables exist on self-hosted PostgreSQL.
+- Configure automated encrypted backups, off-server retention, restore drills, disk/connection monitoring, PostgreSQL log rotation, patching, and a documented recovery objective before production launch.
+- Keep all tenant routing fail-closed. Do not classify legacy rows or mark a tenant `ready` until its actual database/schema and data ownership have been verified.
+- Standard PostgreSQL compatibility is the application target. Supabase Auth, Storage, Edge Functions, or other Supabase-only services must not be required by the production HRMS runtime unless separately approved and replaced/planned for self-hosting.

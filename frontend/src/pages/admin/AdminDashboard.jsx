@@ -7,6 +7,7 @@ import '../admin/AdminLayout.css';
 
 const PLAN_COLOR = {
   free: 'var(--admin-text-soft)',
+  trial: 'var(--admin-success)',
   starter: 'var(--admin-accent)',
   pro: '#8b5cf6',
   enterprise: 'var(--admin-warning)',
@@ -40,7 +41,7 @@ export default function AdminDashboard() {
     staleTime: 60_000,
   });
 
-  const stats = data?.data || {};
+  const stats = data?.data ?? data ?? {};
 
   useEffect(() => {
     if (!stats.byPlan || !chartRef.current) return;
@@ -57,10 +58,10 @@ export default function AdminDashboard() {
       chartInstance.current = new Chart(chartRef.current, {
         type: 'doughnut',
         data: {
-          labels: ['Free', 'Starter', 'Pro', 'Enterprise'],
+          labels: ['Free', 'Trial', 'Starter', 'Pro', 'Enterprise'],
           datasets: [{
-            data: [bp.free, bp.starter, bp.pro, bp.enterprise],
-            backgroundColor: [PLAN_COLOR.free, PLAN_COLOR.starter, PLAN_COLOR.pro, PLAN_COLOR.enterprise],
+            data: [bp.free, bp.trial, bp.starter, bp.pro, bp.enterprise],
+            backgroundColor: [PLAN_COLOR.free, PLAN_COLOR.trial, PLAN_COLOR.starter, PLAN_COLOR.pro, PLAN_COLOR.enterprise],
             borderWidth: 0,
             hoverOffset: 4,
           }],
@@ -105,7 +106,7 @@ export default function AdminDashboard() {
     <div>
       <div className="stats-grid-4">
         <StatCard label="Total companies" value={stats.totalTenants} sub="registered" icon="🏢" />
-        <StatCard label="Active now" value={stats.activeSubs} color="var(--admin-success)" sub="subscriptions" icon="✅" />
+        <StatCard label="Active companies" value={stats.activeSubs} color="var(--admin-success)" sub="not suspended" icon="✅" />
         <StatCard label="New this week" value={stats.newThisWeek} color="var(--admin-accent)" icon="✨" />
         <StatCard label="Expiring soon" value={stats.expiringSoon} color={stats.expiringSoon > 0 ? 'var(--admin-warning)' : undefined} sub="within 7 days" icon="⏳" />
       </div>
@@ -117,7 +118,7 @@ export default function AdminDashboard() {
               <div className="card-title">Recent sign-ups</div>
               <div className="card-sub">Last 10 registered companies</div>
             </div>
-            <Link to="/platform/tenants" className="btn-sm">View all {THEME.ICONS.FORWARD}</Link>
+            <Link to="/admin/clients" className="btn-sm">View all {THEME.ICONS.FORWARD}</Link>
           </div>
           <div className="admin-panel-body admin-table-scroll">
             <table className="data-table">
@@ -149,7 +150,7 @@ export default function AdminDashboard() {
                       {t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'}
                     </td>
                     <td>
-                      <Link to={`/platform/tenants/${t.id}`} className="btn-sm">Open</Link>
+                      <Link to={`/admin/clients/${t.id}`} className="btn-sm">Open</Link>
                     </td>
                   </tr>
                 ))}
@@ -192,13 +193,13 @@ export default function AdminDashboard() {
       {stats.expiringSoon > 0 && (
         <div className="admin-alert admin-alert--warning">
           <span>⚠</span>
-          <span><strong>{stats.expiringSoon} subscription{stats.expiringSoon !== 1 ? 's' : ''}</strong> expiring within 7 days. <Link to="/platform/tenants?status=active" style={{ color: 'inherit', fontWeight: 700 }}>Review now →</Link></span>
+          <span><strong>{stats.expiringSoon} subscription{stats.expiringSoon !== 1 ? 's' : ''}</strong> expiring within 7 days. <Link to="/admin/clients?status=active" style={{ color: 'inherit', fontWeight: 700 }}>Review now →</Link></span>
         </div>
       )}
       {stats.suspended > 0 && (
         <div className="admin-alert admin-alert--danger" style={{ marginTop: 8 }}>
           <span>⛔</span>
-          <span><strong>{stats.suspended} account{stats.suspended !== 1 ? 's' : ''}</strong> currently suspended. <Link to="/platform/tenants?status=suspended" style={{ color: 'inherit', fontWeight: 700 }}>View →</Link></span>
+          <span><strong>{stats.suspended} account{stats.suspended !== 1 ? 's' : ''}</strong> currently suspended. <Link to="/admin/clients?status=suspended" style={{ color: 'inherit', fontWeight: 700 }}>View →</Link></span>
         </div>
       )}
     </div>

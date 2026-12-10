@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import api from '../../services/api';
 
 const animationStyles = `
   :root {
@@ -689,7 +690,7 @@ const FEATURES = [
   { icon: '🏛', title: 'All compliance included', desc: 'PF, ESI, PT, TDS and LWF stay available on every plan without hidden compliance add-ons.' },
   { icon: '🤖', title: 'Browser automation', desc: 'Built-in automation handles repetitive filing work and reduces dependence on manual portal steps.' },
   { icon: '∞', title: 'Unlimited employees', desc: 'No per-seat pricing, so your cost remains stable whether you manage a small team or a large workforce.' },
-  { icon: '🔒', title: 'Deployment flexibility', desc: 'Run in cloud, on-premise or hybrid mode according to business, client and security requirements.' },
+  { icon: '🔒', title: 'Deployment flexibility', desc: 'Run in managed cloud or on your own customer-managed PostgreSQL server.' },
   { icon: '📊', title: 'Complete payroll engine', desc: 'Payroll, earnings, deductions, settlements, reports, bank files and payslip generation work from one system.' },
 ];
 
@@ -698,7 +699,7 @@ const COMPARISON_ROWS = [
   { label: 'Compliance', them: 'Paid addon', us: 'Included on all plans' },
   { label: 'Portal filing automation', them: 'Not available', us: 'Built in' },
   { label: 'Per-seat billing', them: 'Yes', us: 'No per-seat charges' },
-  { label: 'Deployment choice', them: 'Mostly cloud only', us: 'Cloud / On-prem / Hybrid' },
+  { label: 'Deployment choice', them: 'Mostly cloud only', us: 'Managed cloud / Customer-managed PostgreSQL' },
   { label: 'Unlimited scale', them: 'Variable cost', us: 'Flat structure' },
 ];
 
@@ -727,13 +728,13 @@ const PRICING = [
     price: null,
     period: null,
     desc: 'For large organisations',
-    features: ['Self-hosted deployment', 'Custom integrations', 'Dedicated support', 'SLA commitments', 'Hybrid architecture', 'Custom commercial terms'],
+    features: ['Self-hosted deployment', 'Custom integrations', 'Dedicated support', 'SLA commitments', 'Customer-managed PostgreSQL deployment', 'Custom commercial terms'],
     cta: 'Contact us',
     highlight: false,
   },
 ];
 
-const TRUST_BADGES = ['Payroll + Compliance included', 'No per-seat pricing', 'Cloud / On-prem / Hybrid', 'Automation-ready workflows'];
+const TRUST_BADGES = ['Payroll + Compliance included', 'No per-seat pricing', 'Managed cloud / Customer-managed PostgreSQL', 'Automation-ready workflows'];
 const SECTION_IDS = ['hero', 'stats', 'features-section', 'compliance-section', 'pricing-section', 'automation-section', 'cta-section'];
 
 function Counter({ target, suffix = '' }) {
@@ -791,12 +792,23 @@ export default function LandingPage() {
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [tourCompleted, setTourCompleted] = useState(false);
+  const [marketing, setMarketing] = useState({});
   const autoScrollTimerRef = useRef(null);
   const sectionsRef = useRef([]);
   const isScrollingRef = useRef(false);
   const resumeTimeoutRef = useRef(null);
 
   const goto = (path) => navigate(path);
+  const featureItems = Array.isArray(marketing.features) && marketing.features.length ? marketing.features : FEATURES;
+  const testimonialItems = Array.isArray(marketing.testimonials) ? marketing.testimonials : [];
+
+  useEffect(() => {
+    let active = true;
+    api.get('/platform/marketing')
+      .then((response) => { if (active) setMarketing(response.data?.data || {}); })
+      .catch(() => { /* Keep the built-in landing-page copy when settings are unavailable. */ });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const setAppHeight = () => {
@@ -1024,18 +1036,20 @@ export default function LandingPage() {
         <div className="lp-container lp-grid-hero">
           <div className="lp-reveal">
             <div style={S.heroBadge}>✨ Full HRMS + Payroll + Compliance + Automation</div>
-            <h1 style={S.h1}>Complete HRMS for <span style={{ color: '#67E8F9' }}>modern</span> teams.</h1>
+            <h1 style={S.h1}>{marketing.heroHeading || 'Complete HRMS for modern teams.'}</h1>
             <p style={S.lead}>
-              Manage employees, payroll, compliance, onboarding, automation and monthly filing from one powerful platform.
-              No add-ons. No per-seat billing.
+              {marketing.heroSubhead || 'Manage employees, payroll, compliance, onboarding, automation and monthly filing from one powerful platform. No add-ons. No per-seat billing.'}
             </p>
 
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 16 }}>
-              <button style={{ ...S.btnPrimary, padding: '14px 26px', fontSize: 15 }} onClick={() => goto('/register')}>Start 14-day free trial</button>
+              <button style={{ ...S.btnPrimary, padding: '14px 26px', fontSize: 15 }} onClick={() => goto(typeof marketing.ctaUrl === 'string' && marketing.ctaUrl.startsWith('/') && !marketing.ctaUrl.startsWith('//') ? marketing.ctaUrl : '/register')}>{marketing.ctaText || 'Start 14-day free trial'}</button>
               <button style={{ ...S.btnOutline, padding: '14px 26px', fontSize: 15, color: '#fff', borderColor: 'rgba(255,255,255,0.14)' }} onClick={() => { pauseAutoScroll(false); scrollToSection(2); }}>
                 Explore features
               </button>
             </div>
+            {marketing.ctaSub && (
+              <p style={{ color: '#94A3B8', fontSize: 12, margin: '-6px 0 14px' }}>{marketing.ctaSub}</p>
+            )}
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {TRUST_BADGES.map((item) => <span key={item} style={S.badgeSoft}>{item}</span>)}
@@ -1116,7 +1130,7 @@ export default function LandingPage() {
           </div>
 
           <div className="lp-feature-grid">
-            {FEATURES.map((feature) => (
+            {featureItems.map((feature) => (
               <div key={feature.title} className="lp-reveal">
                 <HoverCard>
                   <div style={S.iconBox}>{feature.icon}</div>
@@ -1282,18 +1296,31 @@ export default function LandingPage() {
       </section>
 
       <section id="cta-section" ref={(el) => (sectionsRef.current[6] = el)} style={S.section}>
-        <div className="lp-container lp-reveal">
+        <div className="lp-container">
+          {testimonialItems.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginBottom: 24 }}>
+              {testimonialItems.map((item, index) => (
+                <div key={index} style={{ ...S.card, padding: 20 }}>
+                  <p style={{ ...S.lead, fontSize: 14, marginBottom: 14 }}>“{item.quote}”</p>
+                  <div style={{ color: '#fff', fontWeight: 700, fontSize: 13 }}>{item.author}</div>
+                  <div style={{ color: '#94A3B8', fontSize: 11 }}>{[item.role, item.company].filter(Boolean).join(' · ')}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="lp-reveal">
           <div style={S.ctaBox}>
             <div style={{ ...S.heroBadge, marginInline: 'auto', marginBottom: 16 }}>GET STARTED</div>
-            <h2 style={{ ...S.h2, maxWidth: 860, marginInline: 'auto', marginBottom: 14 }}>Bring HR, payroll and compliance together in one system.</h2>
+            <h2 style={{ ...S.h2, maxWidth: 860, marginInline: 'auto', marginBottom: 14 }}>{marketing.bottomCtaHeading || 'Bring HR, payroll and compliance together in one system.'}</h2>
             <p style={{ ...S.lead, marginInline: 'auto', marginBottom: 22 }}>
-              Start with a free trial, sign in to continue, or talk to us for enterprise and deployment discussions.
+              {marketing.bottomCtaSubhead || 'Start with a free trial, sign in to continue, or talk to us for enterprise and deployment discussions.'}
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>
-              <button style={{ ...S.btnPrimary, padding: '15px 28px', fontSize: 15 }} onClick={() => goto('/register')}>Sign up free</button>
-              <button style={{ ...S.btnOutline, padding: '15px 28px', fontSize: 15, color: '#fff', borderColor: 'rgba(255,255,255,0.14)' }} onClick={() => goto('/login')}>Login</button>
-              <button style={{ ...S.btnOutline, padding: '15px 28px', fontSize: 15, color: '#fff', borderColor: 'rgba(255,255,255,0.14)' }} onClick={() => goto('/contact')}>Contact us</button>
+              <button style={{ ...S.btnPrimary, padding: '15px 28px', fontSize: 15 }} onClick={() => goto(marketing.bottomCtaPrimaryUrl || '/register')}>{marketing.bottomCtaPrimaryText || 'Sign up free'}</button>
+              <button style={{ ...S.btnOutline, padding: '15px 28px', fontSize: 15, color: '#fff', borderColor: 'rgba(255,255,255,0.14)' }} onClick={() => goto(marketing.bottomCtaSecondaryUrl || '/login')}>{marketing.bottomCtaSecondaryText || 'Login'}</button>
+              <button style={{ ...S.btnOutline, padding: '15px 28px', fontSize: 15, color: '#fff', borderColor: 'rgba(255,255,255,0.14)' }} onClick={() => goto(marketing.bottomCtaContactUrl || '/contact')}>{marketing.bottomCtaContactText || 'Contact us'}</button>
             </div>
+          </div>
           </div>
         </div>
       </section>

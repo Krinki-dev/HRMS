@@ -20,12 +20,19 @@ import AdminDomains      from './pages/admin/AdminDomains';
 import AdminAnalytics    from './pages/admin/AdminAnalytics';
 import AdminMarketing    from './pages/admin/AdminMarketing';
 import AdminSettings     from './pages/admin/AdminSettings';
+import AdminDocuments    from './pages/admin/AdminDocuments';
+import AdminAuditLogs     from './pages/admin/AdminAuditLogs';
+import AdminProvisioningQueue from './pages/admin/AdminProvisioningQueue';
+import AdminIdentityMappingQueue from './pages/admin/AdminIdentityMappingQueue';
 
 import LandingPage         from './pages/landing/LandingPage';
 import SmartLoginPage      from './pages/auth/SmartLoginPage';
 import CompanyRegisterPage from './pages/auth/CompanyRegisterPage';
 import ForgotPasswordPage  from './pages/auth/ForgotPasswordPage';
+import ResetPasswordPage  from './pages/auth/ResetPasswordPage';
 import ChangePasswordPage  from './pages/auth/ChangePasswordPage';
+import AdminBootstrapRecoveryPage from './pages/auth/AdminBootstrapRecoveryPage';
+import AdminBootstrapRequestPage from './pages/auth/AdminBootstrapRequestPage';
 
 import OnboardingWizard from './pages/onboarding/OnboardingWizard';
 
@@ -123,7 +130,7 @@ function RequirePlatformAdmin({ children }) {
   const { isLoggedIn, user } = useAuthStore();
     if (!isLoggedIn) { window.location.replace('/login'); return null; }
   // Use is_platform_admin field, not role
-    if (!user?.is_platform_admin) { window.location.replace('/login'); return null; }
+    if (user?.is_platform_admin !== true) { window.location.replace('/login'); return null; }
   return children;
 }
 
@@ -204,6 +211,10 @@ export default function App() {
               <Route path="analytics"   element={<AdminAnalytics />} />
               <Route path="marketing"   element={<AdminMarketing />} />
               <Route path="settings"    element={<AdminSettings />} />
+              <Route path="documents"   element={<AdminDocuments />} />
+              <Route path="audit-logs"  element={<AdminAuditLogs />} />
+              <Route path="provisioning" element={<AdminProvisioningQueue />} />
+              <Route path="identity-mapping" element={<AdminIdentityMappingQueue />} />
             </Route>
 
             <Route path="/platform"   element={<Navigate to="/admin" replace />} />
@@ -215,7 +226,9 @@ export default function App() {
         <Route path="/gst"          element={<GstPublicPage />} />
         <Route path="/login"           element={<SmartLoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password"  element={<ForgotPasswordPage />} />
+        <Route path="/reset-password"  element={<ResetPasswordPage />} />
+        <Route path="/admin-bootstrap" element={<AdminBootstrapRecoveryPage />} />
+        <Route path="/admin-bootstrap/request" element={<AdminBootstrapRequestPage />} />
         <Route path="/change-password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
         {!IS_PLATFORM_ROOT && <Route path="/register" element={<Navigate to="/login" replace />} />}
 

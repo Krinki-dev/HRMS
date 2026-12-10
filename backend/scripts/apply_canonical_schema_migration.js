@@ -13,19 +13,31 @@ async function run() {
   const sql = fs.readFileSync(file, 'utf8');
   const statements = splitSqlStatements(sql).map(statement => statement.trim()).filter(Boolean);
 
-  console.log(`[Migration] Applying canonical schema migration (${statements.length} statements)`);
-  for (const statement of statements) {
-    await centralPrisma.$executeRawUnsafe(statement);
-  }
+  const executableStatements = statements.filter((statement) => {
+    const withoutComments = statement
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*--.*$/gm, '')
+      .trim();
+    return !/^(BEGIN|COMMIT)\s*;?$/i.test(withoutComments);
+  });
+
+  console.log(`[Migration] Applying canonical schema migration (${executableStatements.length} statements)`);
+  // Keep every statement on one Prisma transaction/connection. Executing
+  // BEGIN/COMMIT as separate pooled queries does not preserve session affinity.
+  await centralPrisma.$transaction(async (tx) => {
+    for (const statement of executableStatements) {
+      await tx.$executeRawUnsafe(statement);
+    }
+  }, { maxWait: 10_000, timeout: 120_000 });
   console.log('[Migration] Canonical schema migration applied');
 }
 
 run()
   .catch((error) => {
-    // Non-fatal: this migration is idempotent (IF NOT EXISTS) and re-runs on every
-    // deploy, so a transient DB connectivity issue here must not block server startup
-    // (startCommand chains this script with `&& node server.js`).
-    console.error('[Migration] Canonical schema migration failed (continuing to start server):', error.message);
+    // A server with an unapplied required schema is not ready for traffic.
+    // Fail the deployment command so the chained server process never starts.
+    console.error('[Migration] Canonical schema migration failed; aborting startup:', error.message);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await centralPrisma.$disconnect();

@@ -28,7 +28,11 @@ app.use(helmet());
 app.set('trust proxy', 1);
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100, message: "Too many requests, please try again later." }));
 app.use(cookieParser());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '10mb', verify: (req, _res, buffer) => {
+  if (req.originalUrl && req.originalUrl.startsWith('/api/v1/platform/subscribe/razorpay-webhook')) {
+    req.rawBody = Buffer.from(buffer);
+  }
+} }));
 app.use(express.urlencoded({ extended: true }));
 
 const rawAllowedOrigins = (process.env.ALLOWED_ORIGINS || process.env.FRONTEND_URL || 'http://localhost:5173')
@@ -185,22 +189,24 @@ const notifSvc = require('./modules/notifications/notifications.service');
 // server access logs and browser history. Clients must call POST /auth/ws-ticket first.
 httpServer.on('upgrade', (request, socket, head) => {
   const { query } = url.parse(request.url, true);
-  const userId = consumeTicket(query.ticket);
+  const wsIdentity = consumeTicket(query.ticket);
 
-  if (!userId) {
-    socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+  if (!wsIdentity) {
+    socket.write('HTTP/1.1 401 Unauthorized\r
+\r
+');
     socket.destroy();
     return;
   }
 
-  request.userId = userId;
+  request.wsIdentity = wsIdentity;
   wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
 });
 
 wss.on('connection', (ws, request) => {
-  const userId = request.userId;
-  logger.info(`${THEME.ICONS.USER} [WS] Client connected: ${userId}`);
-  notifSvc.register(userId, ws);
+  const identity = request.wsIdentity;
+  logger.info(`${THEME.ICONS.USER} [WS] Client connected: ${identity.userId}`);
+  notifSvc.register(identity, ws);
   ws.send(JSON.stringify({ type: 'connected', message: 'Real-time notifications active.' }));
 });
 

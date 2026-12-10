@@ -20,8 +20,8 @@ function validateRecoveryRequest(tenantId, reason) {
 }
 
 function evaluateBootstrapState({ companies, adminUsers, centralAdminIndex, adminCompanyMatches = true, adminHasRole = true, centralIdentityMatches = true }) {
-  if (adminUsers !== 1) return { recoverable: false, code: 'ADMIN_BOOTSTRAP_REQUIRED' };
   if (companies !== 1) return { recoverable: false, code: 'TENANT_COMPANY_STATE_UNSAFE' };
+  if (adminUsers !== 1) return { recoverable: false, code: 'ADMIN_BOOTSTRAP_REQUIRED' };
   if (!adminCompanyMatches || !adminHasRole) return { recoverable: false, code: 'TENANT_ADMIN_RELATIONSHIP_UNSAFE' };
   if (centralAdminIndex !== 1 || !centralIdentityMatches) return { recoverable: false, code: 'CENTRAL_ADMIN_INDEX_UNSAFE' };
   return { recoverable: true, code: null };
@@ -75,7 +75,7 @@ async function retryTenantProvisioning({
               AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW()))
         )
         AND provisioning_attempts < 5
-      RETURNING id, name, plan, admin_email, db_mode, db_url, schema_name, storage_tier,
+      RETURNING id, name, plan, admin_email, operational_company_id, db_mode, db_url, schema_name, storage_tier,
                 storage_status, local_db_type, local_db_host, local_db_port,
                 local_db_name, local_db_user, local_db_pass
     `;
@@ -103,14 +103,21 @@ async function retryTenantProvisioning({
 
     const tableState = await tenantClient.$queryRaw`
       SELECT to_regclass('companies')::text AS companies,
-             to_regclass('users')::text AS users
+             to_regclass('users')::text AS users,
+             to_regclass('roles')::text AS roles
     `;
-    if (!tableState[0]?.companies || !tableState[0]?.users) {
+    if (!tableState[0]?.companies || !tableState[0]?.users || !tableState[0]?.roles) {
       const error = new Error('Tenant database is missing required bootstrap tables.');
       error.code = 'TENANT_SCHEMA_NOT_INSTALLED';
       throw error;
     }
 
+    const companyRows = await tenantClient.$queryRaw`
+      SELECT id FROM companies
+      WHERE id = ${tenantRows.operational_company_id}::uuid
+        AND is_active = true
+      LIMIT 2
+    `;
     const adminRows = await tenantClient.$queryRaw`
       SELECT id, company_id, role_id
       FROM users
@@ -118,10 +125,16 @@ async function retryTenantProvisioning({
         AND is_active = true
       LIMIT 2
     `;
-    // In shared-schema tenants, public.companies contains every workspace.
-    // Scope the company lookup through the verified admin's company_id.
-    const companyRows = adminRows.length === 1
-      ? await tenantClient.$queryRaw`SELECT id FROM companies WHERE id = ${adminRows[0].company_id}::uuid LIMIT 2`
+    const roleRows = companyRows.length === 1 && adminRows.length === 1 && adminRows[0].role_id
+      ? await tenantClient.$queryRaw`
+          SELECT id, name, company_id
+          FROM roles
+          WHERE id = ${adminRows[0].role_id}::uuid
+            AND name = 'Super Admin'
+            AND company_id = ${companyRows[0].id}::uuid
+            AND deleted_at IS NULL
+          LIMIT 2
+        `
       : [];
 
     const centralIndexRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
@@ -142,7 +155,7 @@ async function retryTenantProvisioning({
       adminUsers: adminRows.length,
       centralAdminIndex: centralIndexRows.length,
       adminCompanyMatches,
-      adminHasRole: adminRows.length === 1 && Boolean(adminRows[0].role_id),
+      adminHasRole: roleRows.length === 1,
       centralIdentityMatches,
     });
     if (!state.recoverable) {

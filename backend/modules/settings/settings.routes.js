@@ -5,7 +5,8 @@ const bcrypt = require('bcryptjs');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const ctrl   = require('./settings.controller');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
-const { resolveTenantId } = require('../../shared/utils/tenantResolver');
+const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
   getDeletionReadiness,
   permanentlyDeleteTenant,
@@ -168,7 +169,7 @@ router.get(
   can('view'),
   async (req, res) => {
     try {
-      const tenantId = await resolveTenantId(req);
+      const tenantId = await resolveCentralTenantId(req);
       if (!tenantId) {
         return res.status(400).json({
           success: false,
@@ -176,7 +177,7 @@ router.get(
           message: 'Tenant ID could not be resolved',
         });
       }
-      const data = await getDeletionReadiness(centralPrisma, tenantId);
+      const data = await withPlatformAdminRLS(centralPrisma, (tx) => getDeletionReadiness(tx, tenantId));
       return res.json({ success: true, data });
     } catch (err) {
       if (err.status) {
@@ -194,7 +195,7 @@ router.post(
   can('delete'),
   async (req, res) => {
     try {
-      const tenantId = await resolveTenantId(req);
+      const tenantId = await resolveCentralTenantId(req);
       if (!tenantId) {
         return res.status(400).json({ success: false, code: 'TENANT_REQUIRED', message: 'Tenant ID could not be resolved' });
       }
@@ -214,14 +215,14 @@ router.post(
         return res.status(403).json({ success: false, code: 'INVALID_PASSWORD', message: 'Current password is incorrect' });
       }
 
-      const result = await permanentlyDeleteTenant({
-        centralDb: centralPrisma,
+      const result = await withPlatformAdminRLS(centralPrisma, (tx) => permanentlyDeleteTenant({
+        centralDb: tx,
         tenantId,
         actorEmail: req.user?.email,
         reason,
         confirmExternalDelete,
         backupConfig,
-      });
+      }));
 
       return res.json({
         success: true,

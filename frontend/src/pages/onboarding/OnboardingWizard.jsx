@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { settingsApi } from '../../services/settingsApi';
 import PlanSelectionStep from './PlanSelectionStep';
+import CompanyDocumentsStep from './CompanyDocumentsStep';
 
 // ==================== THEME CONSTANTS ====================
 const C = {
@@ -63,6 +64,7 @@ const STEPS = [
   { key: 'payroll',     label: 'Payroll',         icon: '₹' },
   { key: 'email',       label: 'Email',           icon: '✉' },
   { key: 'compliance',  label: 'Compliance',      icon: '📋' },
+  { key: 'documents',   label: 'Company documents', icon: '📄' },
   { key: 'backup',      label: 'Cloud backup',    icon: '☁️' },
   { key: 'done',        label: 'Launch',          icon: '✅' },
 ];
@@ -120,6 +122,21 @@ export default function OnboardingWizard({ onComplete }) {
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Resume from server-persisted onboarding markers instead of restarting at step 1.
+  useEffect(() => {
+    let active = true;
+    api.get('/platform/onboarding/progress').then((response) => {
+      if (!active) return;
+      const progress = response.data?.data?.progress || {};
+      const next = ['org', 'branding', 'work', 'payroll', 'email', 'compliance', 'documents', 'backup']
+        .find((key) => progress[key]?.completed !== true);
+      if (next) setStep(STEPS.findIndex((item) => item.key === next));
+      else if (response.data?.data?.isSetupComplete) navigate('/dashboard', { replace: true });
+      else setStep(STEPS.findIndex((item) => item.key === 'done'));
+    }).catch(() => { /* New accounts may not have progress yet; start normally. */ });
+    return () => { active = false; };
+  }, [navigate]);
+
 
   // ---------- Payment mutations ----------
   const orderM = useMutation({
@@ -136,6 +153,8 @@ export default function OnboardingWizard({ onComplete }) {
     onError: (e) => toast.error(e.response?.data?.message || 'Failed'),
   });
 
+  // PhonePe is a deferred provider. The launch onboarding flow accepts Razorpay only.
+
   async function handlePlanNext({ planSlug, selectedAddons, billingMonths, renewalMode = 'manual', promoCode, priceResult, startTrial, method }) {
     try {
       if (startTrial) {
@@ -151,10 +170,20 @@ export default function OnboardingWizard({ onComplete }) {
         return;
       }
 
-      if (!priceResult || priceResult.total_paise === 0) {
-        // Custom quote (Enterprise) — just advance without payment
+      if (planSlug === 'free') {
+        await api.post('/platform/subscribe/free');
+        toast.success('Free plan activated successfully!');
         setStep(STEPS.findIndex(s => s.key === 'org'));
         return;
+      }
+
+      if (priceResult?.isCustomQuote) {
+        toast.error('Custom plans require a quote. Please contact the Syntern team before continuing.');
+        return;
+      }
+
+      if (!priceResult || !Number.isSafeInteger(priceResult.total_paise) || priceResult.total_paise <= 0) {
+        throw new Error('The selected plan price could not be verified. Please refresh the plan selection and try again.');
       }
 
       // Paid path — initiate payment order
@@ -170,15 +199,13 @@ export default function OnboardingWizard({ onComplete }) {
 
       const orderData = orderResp.data?.data;
 
-      if (orderData?.mock) {
-        // Dev mode: skip real payment
-        await api.post('/platform/subscribe/verify', {
-          planSlug, billingMonths, renewalMode, selectedAddons, promoCode,
-          mock: true, razorpay_payment_id: 'mock', razorpay_order_id: 'mock', razorpay_signature: 'mock',
-        });
-        toast.success('Plan activated (dev mode)!');
-        setStep(STEPS.findIndex(s => s.key === 'org'));
+      if (orderData?.method === 'phonepe' && orderData.redirectUrl) {
+        window.location.assign(orderData.redirectUrl);
         return;
+      }
+
+      if (orderData?.mock) {
+        throw new Error('Mock payment responses are not accepted. Configure a real payment gateway.');
       }
 
       // Open Razorpay checkout
@@ -247,8 +274,8 @@ export default function OnboardingWizard({ onComplete }) {
   async function saveOrg() {
     setSavingOrg(true);
     try {
-      for (const name of depts) await settingsApi.createDept({ name }).catch(() => {});
-      for (const name of desigs) await settingsApi.createDesig({ name }).catch(() => {});
+      for (const name of depts) await settingsApi.createDept({ name });
+      for (const name of desigs) await settingsApi.createDesig({ name });
       await api.post('/platform/onboarding/save-step', { step: 'org' });
       toast.success('Organisation saved');
       setStep(s => s + 1);
@@ -277,8 +304,9 @@ export default function OnboardingWizard({ onComplete }) {
           name: comp.label, code: comp.key.toUpperCase(), type: comp.type,
           calculation_type: comp.pct ? 'percentage' : 'fixed',
           value: comp.pct || comp.fixed || 0, is_taxable: comp.type === 'earning', is_active: true,
-        }).catch(() => {});
+        });
       }
+      await api.post('/platform/onboarding/save-step', { step: 'payroll' });
       toast.success(`${selected.length} salary components configured`);
       setStep(s => s + 1);
     } catch (e) { toast.error('Failed to save payroll settings'); }
@@ -286,10 +314,15 @@ export default function OnboardingWizard({ onComplete }) {
   }
 
   async function saveEmail() {
-    if (skipEmail) { setStep(s => s + 1); return; }
+    if (skipEmail) {
+      await api.post('/platform/onboarding/save-step', { step: 'email', skipped: true });
+      setStep(s => s + 1);
+      return;
+    }
     setBusy(true);
     try {
       await settingsApi.saveNotifications(smtp);
+      await api.post('/platform/onboarding/save-step', { step: 'email' });
       toast.success('Email settings saved');
       setStep(s => s + 1);
     } catch (e) { toast.error(e.response?.data?.message || 'Failed to save email'); }
@@ -309,10 +342,10 @@ export default function OnboardingWizard({ onComplete }) {
   async function saveCompliance() {
     setBusy(true);
     try {
-      if (!skipCompliance && (pf.username || esi.username)) {
-        await api.post('/platform/onboarding/save-step', { step: 'compliance', data: { pf, esi } });
-      }
-      toast.success(skipCompliance ? 'Skipped' : 'Compliance saved');
+      // Portal credentials are not stored by the onboarding progress endpoint.
+      // Mark this step deferred; configure PF/ESI credentials later in the secure settings area.
+      await api.post('/platform/onboarding/save-step', { step: 'compliance', skipped: true });
+      toast.success('Compliance setup can be completed later in Settings');
       setStep(s => s + 1);
     } finally { setBusy(false); }
   }
@@ -334,7 +367,10 @@ export default function OnboardingWizard({ onComplete }) {
           },
         });
       }
-      toast.success(skipBackupSetup ? 'Backup setup skipped for now' : 'Backup settings saved');
+      if (skipBackupSetup || !backupProvider) {
+        await api.post('/platform/onboarding/save-step', { step: 'backup', skipped: true });
+      }
+      toast.success(skipBackupSetup || !backupProvider ? 'Backup setup skipped for now' : 'Backup settings saved');
       setStep(s => s + 1);
     } catch (e) {
       toast.error(e.response?.data?.message || 'Failed to save backup settings');
@@ -503,26 +539,17 @@ export default function OnboardingWizard({ onComplete }) {
 
           {currentStep.key === 'compliance' && (
             <div>
-              <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 6 }}>Compliance portal credentials</div>
-              <div style={{ fontSize: 13, color: C.muted, marginBottom: 8 }}>Syntern can auto-file PF ECR and ESI challan.</div>
-              <div style={{ padding: '10px 14px', background: 'rgba(37,99,235,0.07)', borderRadius: 8, fontSize: 12, marginBottom: 20 }}>🔒 Credentials encrypted with AES-256.</div>
-              {!skipCompliance && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  <div style={{ background: C.surface, borderRadius: 10, padding: 16, border: `1px solid ${C.border}` }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, color: '#fbbf24', marginBottom: 12 }}>PF / EPFO Portal</div>
-                    <Inp label="Username" value={pf.username} onChange={v => setPf(p=>({...p,username:v}))} placeholder="DLCPM0XXXXXX" />
-                    <Inp label="Password" value={pf.password} onChange={v => setPf(p=>({...p,password:v}))} type="password" placeholder="EPFO password" />
-                    <Inp label="Establishment code" value={pf.employerCode} onChange={v => setPf(p=>({...p,employerCode:v}))} placeholder="Establishment code" hint="For ECR file" />
-                  </div>
-                  <div style={{ background: C.surface, borderRadius: 10, padding: 16, border: `1px solid ${C.border}` }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, color: '#34d399', marginBottom: 12 }}>ESI / ESIC Portal</div>
-                    <Inp label="Username" value={esi.username} onChange={v => setEsi(e=>({...e,username:v}))} placeholder="ESIC username" />
-                    <Inp label="Password" value={esi.password} onChange={v => setEsi(e=>({...e,password:v}))} type="password" placeholder="ESIC password" />
-                  </div>
-                </div>
-              )}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, marginTop: 16 }}><input type="checkbox" checked={skipCompliance} onChange={e => setSkipCompliance(e.target.checked)} /> Skip — add later in Settings</label>
+              <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 6 }}>Compliance setup</div>
+              <div style={{ fontSize: 13, color: C.muted, marginBottom: 16 }}>PF/EPFO and ESI/ESIC portal credentials are not collected during initial onboarding. Configure them later in Settings after verifying the secure credential-storage workflow.</div>
+              <div style={{ padding: '12px 14px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8, fontSize: 12, color: C.amber }}>No portal passwords are saved on this screen. You can continue and configure compliance securely later.</div>
             </div>
+          )}
+
+          {currentStep.key === 'documents' && (
+            <CompanyDocumentsStep
+              onNext={() => setStep(s => s + 1)}
+              onSkip={() => setStep(s => s + 1)}
+            />
           )}
 
           {currentStep.key === 'backup' && (
@@ -593,7 +620,7 @@ export default function OnboardingWizard({ onComplete }) {
       {/* Persistent footer button */}
       <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 20, zIndex: 60 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {currentStep.key !== 'plan' && (
+          {currentStep.key !== 'plan' && currentStep.key !== 'documents' && (
             <WizBtn onClick={async () => {
               if (currentStep.key === 'org') return saveOrg();
               if (currentStep.key === 'work') return saveWork();
@@ -613,10 +640,17 @@ export default function OnboardingWizard({ onComplete }) {
             }</WizBtn>
           )}
           {(currentStep.key === 'org' || currentStep.key === 'work') && (
-            <WizBtn variant="ghost" onClick={() => setStep(s => s + 1)}>Skip</WizBtn>
+            <WizBtn variant="ghost" onClick={async () => {
+              const key = currentStep.key;
+              await api.post('/platform/onboarding/save-step', { step: key, skipped: true });
+              setStep(s => s + 1);
+            }}>Skip</WizBtn>
           )}
           {currentStep.key === 'backup' && (
-            <WizBtn variant="ghost" onClick={() => setStep(s => s + 1)}>Skip</WizBtn>
+            <WizBtn variant="ghost" onClick={async () => {
+              await api.post('/platform/onboarding/save-step', { step: 'backup', skipped: true });
+              setStep(s => s + 1);
+            }}>Skip</WizBtn>
           )}
         </div>
       </div>

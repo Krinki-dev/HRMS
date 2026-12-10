@@ -1,5 +1,5 @@
 ﻿﻿import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { adminApi } from '../../services/adminApi';
@@ -7,7 +7,6 @@ import BillingConfigTab from '../platform/BillingConfigTab';
 import '../admin/AdminLayout.css';
 
 const PLAN_COLOR = { free: 'var(--admin-text-soft)', starter: 'var(--admin-accent)', pro: '#8b5cf6', enterprise: 'var(--admin-warning)' };
-const PLAN_OPTS  = ['free', 'starter', 'pro', 'enterprise'];
 
 const MODULE_LABELS = {
   employees:     'Employee management',
@@ -40,37 +39,67 @@ function Row({ label, value }) {
 
 export default function AdminClientDetail() {
   const { id }  = useParams();
+  const location = useLocation();
   const qc      = useQueryClient();
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(location.state?.initialTab || 'overview');
+  const [migrationPreviewRequested, setMigrationPreviewRequested] = useState(false);
+  const [identityLookupRequested, setIdentityLookupRequested] = useState(false);
+  const [identityCompanyId, setIdentityCompanyId] = useState('');
+  const [identityReason, setIdentityReason] = useState('');
+  const [identityConfirmation, setIdentityConfirmation] = useState('');
 
-  const { data: tenantRes, isLoading } = useQuery({
+  const { data: tenantRes, isLoading, error: tenantError, refetch: refetchTenant } = useQuery({
     queryKey: ['admin-tenant', id],
     queryFn:  () => adminApi.getTenant(id),
     enabled:  !!id,
   });
-  const t = tenantRes;
+  const t = tenantRes?.data ?? tenantRes;
+  const canManuallyActivate = !!t && !t.isActive
+    && ['cloud', 'external_cloud', 'local'].includes(t.dbMode)
+    && ['shared', 'dedicated_schema', 'dedicated_database'].includes(t.storageTier)
+    && t.storageStatus === 'ready' && t.isSetupComplete === true;
 
   const { data: modsRes } = useQuery({
     queryKey: ['admin-tenant-modules', id],
     queryFn:  () => adminApi.getModules(id),
     enabled:  !!id && tab === 'modules',
   });
-  const modules = modsRes?.modules || [];
+  const modules = modsRes?.data?.modules || modsRes?.modules || [];
+
+  const { data: migrationRes, isLoading: migrationLoading, error: migrationError, refetch: refetchMigration } = useQuery({
+    queryKey: ['admin-tenant-migration-preview', id],
+    queryFn: () => adminApi.getTenantMigrationPreview(id),
+    enabled: !!id && tab === 'storage' && migrationPreviewRequested,
+    retry: false,
+  });
+  const migration = migrationRes?.data?.data || migrationRes?.data || migrationRes;
+  const { data: migrationHistoryRes, isLoading: migrationHistoryLoading, error: migrationHistoryError } = useQuery({
+    queryKey: ['admin-tenant-migration-history', id],
+    queryFn: () => adminApi.getTenantMigrationHistory(id),
+    enabled: !!id && tab === 'storage',
+    retry: false,
+  });
+  const migrationHistory = migrationHistoryRes?.data?.data || migrationHistoryRes?.data || migrationHistoryRes || [];
+
+  const {
+    data: identityCandidatesRes,
+    isLoading: identityCandidatesLoading,
+    error: identityCandidatesError,
+  } = useQuery({
+    queryKey: ['admin-tenant-operational-company-candidates', id],
+    queryFn: () => adminApi.listOperationalCompanyCandidates(id),
+    enabled: !!id && tab === 'identity' && identityLookupRequested && !t?.operationalCompanyId,
+    retry: false,
+  });
+  const identityPayload = identityCandidatesRes?.data?.data || identityCandidatesRes?.data || identityCandidatesRes;
+  const identityCandidates = identityPayload?.candidates || [];
 
   const { data: notifRes } = useQuery({
     queryKey: ['admin-tenant-notif', id],
     queryFn:  () => adminApi.getNotifications(id),
     enabled:  !!id && tab === 'email',
   });
-  const notifCfg = notifRes?.config || {};
-
-  const [planEdit, setPlanEdit] = useState(false);
-  const [planVal,  setPlanVal]  = useState('');
-  const updateM = useMutation({
-    mutationFn: (data) => adminApi.updateTenant(id, data),
-    onSuccess:  () => { toast.success('Updated'); setPlanEdit(false); qc.invalidateQueries({ queryKey: ['admin-tenant', id] }); },
-    onError:    (e) => toast.error(e.response?.data?.message || 'Failed'),
-  });
+  const notifCfg = notifRes?.data?.config || notifRes?.config || {};
 
   const suspendM = useMutation({
     mutationFn: () => adminApi.suspendTenant(id, ''),
@@ -81,6 +110,22 @@ export default function AdminClientDetail() {
     mutationFn: () => adminApi.activateTenant(id),
     onSuccess:  () => { toast.success('Activated'); qc.invalidateQueries({ queryKey: ['admin-tenant', id] }); qc.invalidateQueries({ queryKey: ['admin-tenants'] }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'Failed'),
+  });
+
+  const identityMappingM = useMutation({
+    mutationFn: (data) => adminApi.mapOperationalCompany(id, data),
+    onSuccess: async () => {
+      toast.success('Operational company identity mapped permanently');
+      setIdentityCompanyId('');
+      setIdentityReason('');
+      setIdentityConfirmation('');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin-tenant', id] }),
+        qc.invalidateQueries({ queryKey: ['admin-tenant-operational-company-candidates', id] }),
+        qc.invalidateQueries({ queryKey: ['platform-audit-logs'] }),
+      ]);
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Identity mapping was not completed'),
   });
 
   const modM = useMutation({
@@ -103,7 +148,7 @@ export default function AdminClientDetail() {
   });
   const testEmailM = useMutation({
     mutationFn: () => adminApi.testEmail(id, t?.adminEmail),
-    onSuccess:  (r) => { toast.success(`Test email sent to ${r?.sentTo || r?.data?.sentTo}`); qc.invalidateQueries({ queryKey: ['admin-tenant-notif', id] }); },
+    onSuccess:  (r) => { toast.success(`Test email sent to ${r?.data?.sentTo || r?.sentTo}`); qc.invalidateQueries({ queryKey: ['admin-tenant-notif', id] }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'SMTP test failed'),
   });
 
@@ -127,11 +172,19 @@ export default function AdminClientDetail() {
     { key: 'overview', label: 'Overview' },
     { key: 'modules',  label: 'Modules'  },
     { key: 'billing',  label: 'Billing & Pricing' },
+    { key: 'storage',  label: 'Storage migration' },
+    { key: 'identity', label: 'Company identity' },
     { key: 'email',    label: 'Email config' },
   ];
 
   if (isLoading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--admin-text-soft)', fontSize: 12 }}>Loading…</div>;
-  if (!t) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--admin-danger)', fontSize: 12 }}>Client not found. <Link to="/admin/clients">← Back</Link></div>;
+  if (!t) return (
+    <div style={{ padding: 40, textAlign: 'center', color: 'var(--admin-danger)', fontSize: 12 }}>
+      {tenantError ? (tenantError.response?.data?.message || 'Unable to load this company.') : 'Client not found.'}
+      {tenantError && <button type="button" className="btn-sm" style={{ marginLeft: 10 }} onClick={() => refetchTenant()}>Retry</button>}
+      {' '}<Link to="/admin/clients">← Back</Link>
+    </div>
+  );
 
   return (
     <div>
@@ -155,32 +208,14 @@ export default function AdminClientDetail() {
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
 
-            {}
-            {planEdit ? (
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <select
-                  className="form-input"
-                  style={{ width: 130, fontSize: 11 }}
-                  defaultValue={t.plan}
-                  onChange={e => setPlanVal(e.target.value)}
-                >
-                  {PLAN_OPTS.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-                </select>
-                <button className="btn-sm" style={{ color: 'var(--admin-success)', borderColor: 'rgba(22,163,74,0.24)' }}
-                  onClick={() => updateM.mutate({ plan: planVal || t.plan })}
-                  disabled={updateM.isPending}>
-                  {updateM.isPending ? '…' : 'Save'}
-                </button>
-                <button className="btn-sm" onClick={() => setPlanEdit(false)}>✕</button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ background: `${PLAN_COLOR[t.plan] || 'var(--admin-text-soft)'}22`, color: PLAN_COLOR[t.plan] || 'var(--admin-text-soft)', fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 4 }}>
-                  {(t.plan || 'free').toUpperCase()}
-                </span>
-                <button className="btn-sm" onClick={() => { setPlanEdit(true); setPlanVal(t.plan); }}>Change plan</button>
-              </div>
-            )}
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <span style={{ background: `${PLAN_COLOR[t.plan] || 'var(--admin-text-soft)'}22`, color: PLAN_COLOR[t.plan] || 'var(--admin-text-soft)', fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 4 }}>
+                {(t.plan || 'free').toUpperCase()}
+              </span>
+              <span style={{ fontSize: 10, color: 'var(--admin-text-muted)' }}>
+                Plan changes require the tenant billing workflow
+              </span>
+            </div>
 
             <span className={`badge ${t.isActive ? 'badge-active' : 'badge-suspended'}`}>
               {t.isActive ? 'Active' : 'Suspended'}
@@ -193,11 +228,19 @@ export default function AdminClientDetail() {
                 {suspendM.isPending ? '…' : 'Suspend'}
               </button>
             ) : (
-              <button className="btn-sm" style={{ color: 'var(--admin-success)', borderColor: 'rgba(22,163,74,0.24)' }}
-                onClick={() => activateM.mutate()}
-                disabled={activateM.isPending}>
-                {activateM.isPending ? '…' : 'Activate'}
-              </button>
+              <>
+                <button className="btn-sm" style={{ color: 'var(--admin-success)', borderColor: 'rgba(22,163,74,0.24)' }}
+                  onClick={() => activateM.mutate()}
+                  disabled={activateM.isPending || !canManuallyActivate}
+                  title={canManuallyActivate ? 'Reactivate this setup-complete tenant' : 'Manual activation is blocked until storage is classified and ready and setup is complete.'}>
+                  {activateM.isPending ? '…' : canManuallyActivate ? 'Activate' : 'Activation blocked'}
+                </button>
+                {!canManuallyActivate && (
+                  <span style={{ fontSize: 10, color: 'var(--admin-warning)' }}>
+                    Use guarded provisioning or storage recovery; do not force activation
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -256,6 +299,291 @@ export default function AdminClientDetail() {
       )}
 
       {}
+
+
+      {tab === 'identity' && (
+        <div className="card" style={{ padding: '16px 18px' }}>
+          <div className="card-title">Operational company identity</div>
+          <div className="card-sub" style={{ marginTop: 5, lineHeight: 1.6 }}>
+            This links the Central tenant record to the exact <code>companies.id</code> in its operational PostgreSQL database.
+            The mapping is immutable. It does not activate the tenant, alter storage, or change any tenant-side records.
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <Row label="Storage tier" value={t.storageTier} />
+            <Row label="Storage status" value={t.storageStatus} />
+            <Row label="Central GSTIN" value={t.gstin} />
+            <Row label="Central PAN" value={t.pan} />
+            <Row label="Operational company ID" value={t.operationalCompanyId || 'Not mapped'} />
+          </div>
+          {t.operationalCompanyId ? (
+            <div style={{ marginTop: 14, padding: 12, borderRadius: 7, background: 'var(--admin-success-soft)', color: 'var(--admin-success)', fontSize: 12 }}>
+              <strong>Identity mapping is assigned and immutable.</strong>
+              <div style={{ marginTop: 4, fontFamily: 'monospace', wordBreak: 'break-all' }}>{t.operationalCompanyId}</div>
+            </div>
+          ) : (
+            <>
+              <div style={{ marginTop: 14, padding: 12, borderRadius: 7, background: 'var(--admin-warning-soft)', color: 'var(--admin-warning)', fontSize: 11, lineHeight: 1.6 }}>
+                <strong>Manual verification required.</strong>
+                The lookup is available only when storage is classified, ready, and has no active provisioning lease. GSTIN/PAN are used only as exact verification evidence; the system never auto-selects a company by name or tax ID.
+              </div>
+              {!identityLookupRequested && (
+                <button type="button" className="btn-sm" style={{ marginTop: 12 }} onClick={() => setIdentityLookupRequested(true)}>
+                  Inspect operational companies
+                </button>
+              )}
+              {identityCandidatesLoading && <div className="admin-empty-state">Connecting to the tenant database and reading active companies…</div>}
+              {identityCandidatesError && (
+                <div style={{ marginTop: 12, padding: 10, borderRadius: 6, background: "var(--admin-danger-soft)", color: "var(--admin-danger)", fontSize: 11 }}>
+                  {identityCandidatesError.response?.data?.message || 'Unable to inspect operational companies. No mapping was made.'}
+                  <button type="button" className="btn-sm" style={{ marginLeft: 8 }} onClick={() => qc.invalidateQueries({ queryKey: ['admin-tenant-operational-company-candidates', id] })}>Retry lookup</button>
+                </div>
+              )}
+              {!!identityCandidates.length && (
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Active companies found in the tenant database</div>
+                  <div className="admin-table-scroll">
+                    <table className="data-table">
+                      <thead><tr><th>Company</th><th>GSTIN</th><th>PAN</th><th>Verification</th><th>Action</th></tr></thead>
+                      <tbody>
+                        {identityCandidates.map((company) => (
+                          <tr key={company.id}>
+                            <td>
+                              <div style={{ fontWeight: 600 }}>{company.legal_name || company.name}</div>
+                              <div style={{ fontSize: 10, color: 'var(--admin-text-muted)' }}>{company.city || '—'}{company.state ? ', ' + company.state : ''}</div>
+                              <div style={{ fontSize: 9, color: 'var(--admin-text-muted)', fontFamily: 'monospace' }}>{company.id}</div>
+                            </td>
+                            <td>{company.gstin || '—'}</td>
+                            <td>{company.pan || '—'}</td>
+                            <td>
+                              {company.taxIdentityConflict ? (
+                                <span style={{ padding: "3px 7px", borderRadius: 5, background: "var(--admin-danger-soft)", color: "var(--admin-danger)", fontSize: 10 }}>Tax ID conflict</span>
+                              ) : company.evidence?.taxIdentityVerified ? (
+                                <span style={{ padding: "3px 7px", borderRadius: 5, background: "var(--admin-success-soft)", color: "var(--admin-success)", fontSize: 10 }}>Exact tax ID match</span>
+                              ) : (
+                                <span style={{ padding: "3px 7px", borderRadius: 5, background: "var(--admin-warning-soft)", color: "var(--admin-warning)", fontSize: 10 }}>Manual evidence required</span>
+                              )}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-sm"
+                                disabled={company.taxIdentityConflict}
+                                onClick={() => { setIdentityCompanyId(company.id); setIdentityReason(''); setIdentityConfirmation(''); identityMappingM.reset(); }}
+                              >
+                                {identityCompanyId === company.id ? 'Selected' : 'Select'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {identityPayload?.truncated && <div className="card-sub" style={{ marginTop: 8 }}>Showing the first 100 active companies. If the correct record is not shown, mapping must wait for a paged lookup rather than guessing.</div>}
+                </div>
+              )}
+              {identityCompanyId && (
+                <form
+                  className="card"
+                  style={{ marginTop: 14, padding: 14 }}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    identityMappingM.mutate({
+                      companyId: identityCompanyId,
+                      reason: identityReason.trim(),
+                      confirmation: identityConfirmation.trim(),
+                    });
+                  }}
+                >
+                  <div className="card-title">Confirm permanent mapping</div>
+                  <div className="card-sub" style={{ marginTop: 5 }}>Selected company ID: <code>{identityCompanyId}</code></div>
+                  <div className="form-group" style={{ marginTop: 12 }}>
+                    <label className="form-label" htmlFor="identity-mapping-reason">Verification notes (20–500 characters)</label>
+                    <textarea
+                      id="identity-mapping-reason"
+                      className="form-input"
+                      rows={3}
+                      minLength={20}
+                      maxLength={500}
+                      required
+                      value={identityReason}
+                      onChange={(event) => setIdentityReason(event.target.value)}
+                      placeholder="Record the evidence checked, such as original registration records and company database details…"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="identity-mapping-confirmation">Type MAP COMPANY to confirm this irreversible action</label>
+                    <input
+                      id="identity-mapping-confirmation"
+                      className="form-input"
+                      value={identityConfirmation}
+                      onChange={(event) => setIdentityConfirmation(event.target.value)}
+                      autoComplete="off"
+                    />
+                  </div>
+                  {identityMappingM.isError && (
+                    <div style={{ padding: 10, borderRadius: 6, background: "var(--admin-danger-soft)", color: "var(--admin-danger)", fontSize: 11 }}>
+                      {identityMappingM.error?.response?.data?.message || 'Mapping was not completed. The existing mapping remains unchanged.'}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                    <button
+                      type="submit"
+                      className="btn-sm"
+                      disabled={identityReason.trim().length < 20 || identityReason.trim().length > 500 || identityConfirmation.trim() !== 'MAP COMPANY' || identityMappingM.isPending}
+                    >
+                      {identityMappingM.isPending ? 'Verifying and saving…' : 'Confirm permanent mapping'}
+                    </button>
+                    <button type="button" className="btn-sm" onClick={() => { setIdentityCompanyId(''); setIdentityReason(''); setIdentityConfirmation(''); }}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {tab === 'storage' && (
+        <div className="card" style={{ padding: '16px 18px' }}>
+          <div className="card-title">Paid tenant storage migration</div>
+          <div className="card-sub" style={{ marginTop: 5, lineHeight: 1.6 }}>
+            Read-only preflight for moving a managed-cloud tenant from the shared public schema to its UUID-derived dedicated schema.
+            This check does not create schemas, copy tenant records, change the plan, or activate paid access. It saves an audit snapshot in Central DB.
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14 }}>
+            <button className="btn-sm" onClick={async () => { setMigrationPreviewRequested(true); await refetchMigration(); await qc.invalidateQueries({ queryKey: ['admin-tenant-migration-history', id] }); }} disabled={migrationLoading}>
+              {migrationLoading ? 'Inspecting database…' : 'Run migration inventory'}
+            </button>
+            <span style={{ fontSize: 11, color: 'var(--admin-text-soft)' }}>Tenant data untouched · audit snapshot saved</span>
+          </div>
+          {migrationError && (
+            <div style={{ marginTop: 12, color: 'var(--admin-danger)', fontSize: 12 }}>
+              {migrationError.response?.data?.message || migrationError.message || 'Migration inventory failed.'}
+            </div>
+          )}
+          {migration?.summary && (
+            <div style={{ marginTop: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 8 }}>
+                {[
+                  ['Tables', migration.summary.totalTables],
+                  ['Directly scoped', migration.summary.directlyScoped],
+                  ['Dependent', migration.summary.dependentTables],
+                  ['Unclassified', migration.summary.unclassifiedTables],
+                  ['Ambiguous paths', migration.summary.ambiguousTables || 0],
+                  ['Cross-schema FKs', migration.summary.crossSchemaForeignKeyCount || 0],
+                  ['Cross-tenant refs', migration.summary.crossTenantReferenceCount || 0],
+                  ['FK relationships', migration.foreignKeyCount],
+                  ['Destination schema', migration.summary.destinationSchemaExists ? 'Already exists' : 'Not created'],
+                ].map(([label, value]) => (
+                  <div key={label} style={{ padding: '10px 12px', borderRadius: 7, background: 'var(--admin-surface-muted)' }}>
+                    <div style={{ fontSize: 10, color: 'var(--admin-text-soft)' }}>{label}</div>
+                    <div style={{ fontSize: 15, fontWeight: 600, marginTop: 3 }}>{value}</div>
+                  </div>
+                ))}
+              </div>
+              {!!migration.blockers?.length && (
+                <div style={{ marginTop: 12, padding: 12, borderRadius: 7, background: 'var(--admin-warning-soft)', color: 'var(--admin-warning)', fontSize: 11 }}>
+                  <strong>Review required before any migration</strong>
+                  {migration.blockers.map((item) => <div key={item} style={{ marginTop: 5 }}>• {item}</div>)}
+                </div>
+              )}
+              <div style={{ marginTop: 14, fontSize: 11, fontWeight: 600 }}>Table ownership inventory</div>
+              <div style={{ overflowX: 'auto', marginTop: 7 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                  <thead><tr style={{ textAlign: 'left', color: 'var(--admin-text-soft)' }}>
+                    <th style={{ padding: 7 }}>Table</th><th style={{ padding: 7 }}>Scope</th><th style={{ padding: 7 }}>Ownership path</th><th style={{ padding: 7, textAlign: 'right' }}>Tenant rows</th><th style={{ padding: 7, textAlign: 'right' }}>Unowned</th><th style={{ padding: 7, textAlign: 'right' }}>Orphans</th><th style={{ padding: 7, textAlign: 'right' }}>Nullable refs</th>
+                  </tr></thead>
+                  <tbody>
+                    {(migration.tables || []).map((row) => (
+                      <tr key={row.name} style={{ borderTop: '1px solid var(--admin-border)' }}>
+                        <td style={{ padding: 7, fontFamily: 'monospace' }}>{row.name}</td>
+                        <td style={{ padding: 7 }}>{row.scope}</td>
+                        <td style={{ padding: 7 }}>{row.ownershipPath?.join(' → ') || '—'}</td>
+                        <td style={{ padding: 7, textAlign: 'right' }}>{row.sourceRows ?? 'Pending relation analysis'}</td>
+                        <td style={{ padding: 7, textAlign: 'right' }}>{row.unownedRows ?? '—'}</td>
+                        <td style={{ padding: 7, textAlign: 'right' }}>{row.orphanRows ?? '—'}</td>
+                        <td style={{ padding: 7, textAlign: 'right' }}>{row.nullableReferenceRows ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!!migration.foreignKeys?.length && (
+                <div style={{ marginTop: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600 }}>Foreign-key column mappings</div>
+                  <div style={{ overflowX: 'auto', marginTop: 7 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+                      <thead><tr style={{ textAlign: 'left', color: 'var(--admin-text-soft)' }}>
+                        <th style={{ padding: 7 }}>Constraint</th><th style={{ padding: 7 }}>Child → parent</th><th style={{ padding: 7 }}>Column mapping</th><th style={{ padding: 7 }}>Validation</th>
+                      </tr></thead>
+                      <tbody>
+                        {migration.foreignKeys.map((fk, index) => (
+                          <tr key={fk.constraint || index} style={{ borderTop: '1px solid var(--admin-border)' }}>
+                            <td style={{ padding: 7, fontFamily: 'monospace' }}>{fk.constraint || '—'}</td>
+                            <td style={{ padding: 7 }}>{fk.schema}.{fk.table} → {fk.referencesSchema}.{fk.referencesTable}</td>
+                            <td style={{ padding: 7, fontFamily: 'monospace' }}>
+                              {(fk.childColumns || []).map((column, columnIndex) => `${column} → ${fk.parentColumns?.[columnIndex] || '?'}`).join(', ')}
+                            </td>
+                            <td style={{ padding: 7, color: fk.validated ? 'var(--admin-success)' : 'var(--admin-danger)' }}>
+                              {fk.validated ? 'Validated' : 'NOT VALID'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+              {!!migration.crossTenantReferences?.length && (
+                <div style={{ marginTop: 12, padding: 10, borderRadius: 7, background: 'var(--admin-danger-soft)', color: 'var(--admin-danger)', fontSize: 10 }}>
+                  <strong>Cross-tenant references detected</strong>
+                  {migration.crossTenantReferences.map((item) => (
+                    <div key={item.constraint} style={{ marginTop: 4 }}>
+                      {item.table} → {item.referencesTable}: {item.rows} row(s) · {item.constraint}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div style={{ marginTop: 12, color: 'var(--admin-text-soft)', fontSize: 10 }}>Audit job: {migration.jobId || 'not recorded'} · Status: {migration.jobStatus || 'unknown'}</div>
+              <div style={{ marginTop: 12, color: 'var(--admin-text-soft)', fontSize: 10 }}>
+                Inventory generated {migration.generatedAt ? new Date(migration.generatedAt).toLocaleString('en-IN') : '—'}. Copy execution remains disabled until every table has a verified ownership rule, dependency order, destination validation, and recovery plan.
+              </div>
+            </div>
+          )}
+
+          <div style={{ marginTop: 18, borderTop: '1px solid var(--admin-border)', paddingTop: 14 }}>
+            <div className="card-title" style={{ fontSize: 12 }}>Migration audit history</div>
+            {migrationHistoryLoading && <div className="card-sub" style={{ marginTop: 8 }}>Loading audit records…</div>}
+            {migrationHistoryError && <div style={{ marginTop: 8, color: 'var(--admin-danger)', fontSize: 11 }}>Unable to load migration audit history.</div>}
+            {!migrationHistoryLoading && !migrationHistoryError && !migrationHistory.length && (
+              <div className="card-sub" style={{ marginTop: 8 }}>No migration inventory has been recorded for this tenant.</div>
+            )}
+            {!!migrationHistory.length && (
+              <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                {migrationHistory.map((job) => (
+                  <div key={job.id} style={{ padding: '10px 12px', border: '1px solid var(--admin-border)', borderRadius: 7 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 11 }}>{String(job.status || 'unknown').replaceAll('_', ' ')}</strong>
+                      <span style={{ fontSize: 10, color: 'var(--admin-text-soft)' }}>{job.created_at ? new Date(job.created_at).toLocaleString('en-IN') : '—'}</span>
+                    </div>
+                    <div style={{ marginTop: 5, fontSize: 10, color: 'var(--admin-text-soft)' }}>
+                      {job.source_schema} → {job.destination_schema} · {job.source_storage_tier} → {job.target_storage_tier}
+                    </div>
+                    {!!job.blockers?.length && (
+                      <div style={{ marginTop: 6, color: 'var(--admin-warning)', fontSize: 10 }}>
+                        {job.blockers.length} safety blocker(s) recorded
+                      </div>
+                    )}
+                    {job.requested_by_email && <div style={{ marginTop: 4, fontSize: 10, color: 'var(--admin-text-soft)' }}>Requested by {job.requested_by_email}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {tab === 'billing' && (
         <BillingConfigTab tenantId={id} />
       )}

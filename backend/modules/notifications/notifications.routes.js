@@ -7,6 +7,7 @@ const auth       = require('../../shared/middleware/auth');
 const { checkPermission } = require('../../shared/middleware/permission');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { buildSmtpTransportOptions } = require('../platform/smtpTransportOptions');
 
 const can = (action) => checkPermission('settings', action);
 
@@ -19,7 +20,7 @@ router.get('/notifications', auth, can('view'), async (req, res) => {
   try {
     const db = req.db;
     const cfg = await db.notification_config.findFirst({
-      where: { company_id: req.user.tenantId },
+      where: { company_id: req.user.companyId },
     });
 
     if (!cfg) {
@@ -53,7 +54,7 @@ router.get('/notifications', auth, can('view'), async (req, res) => {
 router.put('/notifications', auth, can('edit'), async (req, res) => {
   try {
     const db        = req.db;
-    const companyId = req.user.tenantId;
+    const companyId = req.user.companyId;
 
     const {
       emailProvider = 'smtp',
@@ -119,7 +120,7 @@ router.post('/notifications/test-email', auth, can('edit'), (req, res, next) => 
 async function testEmailHandler(req, res) {
   try {
     const db        = req.db;
-    const companyId = req.user.tenantId;
+    const companyId = req.user.companyId;
     const toEmail   = req.body.toEmail || req.user.email;
 
     if (!toEmail) {
@@ -137,13 +138,13 @@ async function testEmailHandler(req, res) {
 
     const pass = cfg.email_pass_enc ? tryDecrypt(cfg.email_pass_enc) : '';
 
-    const transporter = nodemailer.createTransport({
-      host:   cfg.email_host,
-      port:   cfg.email_port || 587,
-      secure: cfg.email_ssl  || false,
-      auth:   cfg.email_user ? { user: cfg.email_user, pass } : undefined,
-      tls:    { rejectUnauthorized: false },
-    });
+    const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
+      host: cfg.email_host,
+      port: cfg.email_port || 587,
+      secure: cfg.email_ssl || false,
+      user: cfg.email_user,
+      pass,
+    }));
 
     await transporter.verify();
 
@@ -182,7 +183,7 @@ async function testEmailHandler(req, res) {
 router.post('/notifications/test-sms', auth, can('edit'), async (req, res) => {
   try {
     const db        = req.db;
-    const companyId = req.user.tenantId;
+    const companyId = req.user.companyId;
     const { toPhone } = req.body;
 
     if (!toPhone) {

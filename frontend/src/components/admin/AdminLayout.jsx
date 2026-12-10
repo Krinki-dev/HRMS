@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { getTenantDomain } from '../../utils/tenantDomain';
 import ThemeToggle from '../ThemeToggle';
@@ -12,6 +12,10 @@ import {
   TrendingUp,
   Megaphone,
   Settings,
+  FileCheck,
+  ScrollText,
+  Activity,
+  Fingerprint,
   Building2,
   LogOut,
   PlusCircle,
@@ -25,6 +29,10 @@ const NAV_ITEMS = [
   { path: '/admin/domains',    icon: Globe,             label: 'Domains'            },
   { path: '/admin/analytics',  icon: TrendingUp,        label: 'Analytics'          },
   { path: '/admin/marketing',  icon: Megaphone,         label: 'Marketing'          },
+  { path: '/admin/documents',  icon: FileCheck,         label: 'Document Review'    },
+  { path: '/admin/audit-logs', icon: ScrollText,        label: 'Audit Log'           },
+  { path: '/admin/provisioning', icon: Activity,          label: 'Provisioning Queue'  },
+  { path: '/admin/identity-mapping', icon: Fingerprint, label: 'Identity Mapping' },
   { path: '/admin/settings',   icon: Settings,          label: 'Settings'           },
 ];
 
@@ -49,7 +57,10 @@ function buildCompanyPortalUrl(user) {
 export default function AdminLayout() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const companyPortalUrl = buildCompanyPortalUrl(user);
+  const currentNav = location.pathname === '/admin' ? NAV_ITEMS[0] : NAV_ITEMS.find((item) => location.pathname === item.path || (item.path !== '/admin/dashboard' && location.pathname.startsWith(`${item.path}/`)));
+  const pageTitle = currentNav?.label || 'Dashboard';
 
   const handleLogout = () => {
     logout();
@@ -77,7 +88,7 @@ export default function AdminLayout() {
             <NavLink
               key={path}
               to={path}
-              className={({ isActive }) => `nav-btn${isActive ? ' active' : ''}`}
+              className={({ isActive }) => `nav-btn${isActive || (path === '/admin/dashboard' && location.pathname === '/admin') ? ' active' : ''}`}
             >
               <Icon size={18} className="nav-icon" />
               <span>{label}</span>
@@ -111,8 +122,8 @@ export default function AdminLayout() {
       <div className="admin-main">
         <header className="admin-topbar">
           <div className="topbar-title-group">
-            <div className="topbar-title">Admin Dashboard</div>
-            <div className="topbar-sub">Platform overview</div>
+            <div className="topbar-title">{pageTitle}</div>
+            <div className="topbar-sub">Syntern platform administration</div>
           </div>
 
           <div className="topbar-actions">

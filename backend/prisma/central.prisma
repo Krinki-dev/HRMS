@@ -11,6 +11,7 @@ datasource db {
 
 model tenants {
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operational_company_id String? @db.Uuid
   name              String
   legal_name        String?
   subdomain         String    @unique
@@ -23,6 +24,14 @@ model tenants {
   plan              String    @default("free")
   plan_expires_at   DateTime? @db.Timestamptz
   max_employees     Int       @default(50)
+  storage_tier          String    @default("legacy_unclassified")
+  storage_status        String    @default("legacy_unclassified")
+  storage_provisioned_at DateTime? @db.Timestamptz
+  storage_verified_at   DateTime? @db.Timestamptz
+  storage_error_code    String?
+  storage_lease_token       String?   @db.Uuid
+  storage_lease_expires_at  DateTime? @db.Timestamptz
+  provisioning_attempts    Int       @default(0)
   db_mode           String    @default("cloud")
   db_url            String?
   schema_name       String?
@@ -50,6 +59,7 @@ model tenants {
   admin_phone       String?
   is_active         Boolean   @default(true)
   is_setup_complete Boolean   @default(false)
+  onboarding_progress Json     @default("{}")
   suspended_at      DateTime? @db.Timestamptz
   suspension_reason String?
   payout_config_enc String?
@@ -63,6 +73,9 @@ model tenants {
   tenant_pricing_configs tenant_pricing_configs?
   invoices               invoices[]
   billing_events         billing_events[]
+  company_documents      company_documents[]
+  company_document_reviews company_document_reviews[]
+  migration_jobs            tenant_migration_jobs[]
 }
 
 model backup_config {
@@ -171,7 +184,10 @@ model tenant_branch_links {
 
 model central_kyc_records {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  aadhaar_hash     String    @unique
+  tenant_id        String?   @db.Uuid
+  // Operational employee UUID; no FK because employee rows live in tenant DBs.
+  employee_id      String?   @db.Uuid
+  aadhaar_hash     String
   method           String
   kyc_timestamp    DateTime? @db.Timestamptz
   name             String?
@@ -194,7 +210,9 @@ model central_kyc_records {
   task_id          String?
   created_at       DateTime  @default(now()) @db.Timestamptz
 
+  @@index([tenant_id])
   @@index([aadhaar_hash])
+  @@unique([tenant_id, aadhaar_hash])
 }
 
 model central_gst_records {
@@ -239,6 +257,24 @@ model platform_settings {
   id         String   @id
   values     Json     @default("{}")
   updated_at DateTime @default(now()) @db.Timestamptz
+}
+
+model platform_admin_audit_logs {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_user_id String   @db.Uuid
+  actor_email   String
+  action        String
+  target_type   String
+  target_id     String?  @db.Uuid
+  reason        String?
+  metadata      Json     @default("{}")
+  ip_address    String?
+  user_agent    String?
+  created_at    DateTime @default(now()) @db.Timestamptz
+
+  @@index([created_at], map: "idx_platform_admin_audit_created_at")
+  @@index([actor_user_id, created_at], map: "idx_platform_admin_audit_actor_created")
+  @@index([target_type, target_id, created_at], map: "idx_platform_admin_audit_target_created")
 }
 
 model tenant_pricing_configs {
@@ -293,6 +329,40 @@ model invoices {
   @@index([status])
 }
 
+model payment_orders {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String   @db.Uuid
+  invoice_id          String?  @db.Uuid
+  purpose             String   @default("invoice")
+  gateway             String   @default("razorpay")
+  gateway_order_id    String   @unique
+  gateway_payment_id  String?  @unique
+  amount_paise        Int
+  currency            String   @default("INR")
+  status              String   @default("created")
+  metadata            Json?
+  created_at          DateTime @default(now()) @db.Timestamptz
+  updated_at          DateTime @default(now()) @db.Timestamptz
+
+  @@index([tenant_id, invoice_id, status])
+  @@index([tenant_id, purpose, status])
+}
+
+model payment_webhook_events {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gateway          String
+  gateway_event_id String
+  event_type       String
+  payload_sha256   String
+  status           String   @default("received")
+  received_at      DateTime @default(now()) @db.Timestamptz
+  processed_at     DateTime? @db.Timestamptz
+  last_error       String?
+
+  @@unique([gateway, gateway_event_id])
+  @@index([gateway, status, received_at])
+}
+
 model billing_events {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id    String?  @db.Uuid
@@ -312,4 +382,66 @@ model billing_events {
   @@index([event_type])
   @@index([status])
   @@index([created_at])
+}
+
+
+model company_documents {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String   @db.Uuid
+  document_type String
+  file_name     String
+  object_key    String   @unique
+  mime_type     String
+  size_bytes    BigInt
+  sha256        String
+  status        String   @default("submitted")
+  reviewer_id   String?  @db.Uuid
+  reviewer_note String?
+  reviewed_at   DateTime? @db.Timestamptz
+  uploaded_by   String?  @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz
+  updated_at    DateTime @default(now()) @db.Timestamptz
+
+  tenant  tenants @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  reviews company_document_reviews[]
+
+  @@index([tenant_id, status, created_at(sort: Desc)])
+  @@index([status, created_at])
+}
+
+model company_document_reviews {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  document_id   String   @db.Uuid
+  tenant_id     String   @db.Uuid
+  reviewer_id   String?  @db.Uuid
+  from_status   String?
+  to_status     String
+  reviewer_note String?
+  created_at    DateTime @default(now()) @db.Timestamptz
+
+  document company_documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  tenant   tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@index([document_id, created_at(sort: Desc)])
+  @@index([tenant_id])
+}
+
+
+model tenant_migration_jobs {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String   @db.Uuid
+  status             String
+  source_schema      String
+  destination_schema String
+  source_storage_tier String
+  target_storage_tier String
+  inventory          Json
+  blockers           Json     @default("[]")
+  requested_by_email String?
+  created_at         DateTime @default(now()) @db.Timestamptz
+
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id, created_at(sort: Desc)])
+  @@index([status, created_at(sort: Desc)])
 }

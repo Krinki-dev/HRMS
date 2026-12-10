@@ -33,11 +33,64 @@ const checkPermission = (module, action) => {
   };
 };
 
-const checkModuleEnabled = (moduleName) => {
+
+/**
+ * Sensitive-data access is intentionally stricter than ordinary module actions:
+ * built-in tenant admin roles do not implicitly receive this permission.
+ */
+const checkSensitivePermission = (module, action) => {
   return (req, res, next) => {
-    next();
+    if (req.user?.is_platform_admin === true) return next();
+
+    let permissions = req.user?._parsedPermissions || req.user?.permissions;
+    if (typeof permissions === 'string') {
+      try {
+        permissions = JSON.parse(permissions);
+        req.user._parsedPermissions = permissions;
+      } catch {
+        permissions = {};
+      }
+    }
+
+    if (permissions?.[module]?.[action] === true) return next();
+    logger.warn(`${THEME.ICONS.LOCK} Sensitive access denied: user=${req.user?.id || 'unknown'} permission=${module}/${action}`);
+    return sendError(res, ERROR_CODES.FORBIDDEN, 'A separate sensitive-data permission is required.', 403);
   };
 };
 
-module.exports = { checkPermission, checkModuleEnabled };
+const checkSensitivePayloadPermission = (module, action, fields) => {
+  const sensitiveFields = Array.isArray(fields) ? fields : [];
+  const requiredPermission = checkSensitivePermission(module, action);
+  return (req, res, next) => {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    const hasSensitiveValues = rows.some((row) => row && sensitiveFields.some((field) => {
+      const value = row[field];
+      return value !== undefined && value !== null && !(typeof value === 'string' && value.trim() === '');
+    }));
+    if (!hasSensitiveValues) return next();
+    return requiredPermission(req, res, next);
+  };
+};
+
+function isModuleEnabled(enabledModules, moduleName) {
+  if (!Array.isArray(enabledModules) || typeof moduleName !== 'string' || !moduleName.trim()) return false;
+  const normalized = new Set(enabledModules.filter((item) => typeof item === 'string').map((item) => item.trim().toLowerCase()));
+  return normalized.has(moduleName.trim().toLowerCase());
+}
+
+const checkModuleEnabled = (moduleName) => {
+  return (req, res, next) => {
+    // Only a platform-level operator can bypass a tenant plan entitlement.
+    // Tenant admins and HR admins remain subject to the purchased module set.
+    if (req.user?.is_platform_admin === true) return next();
+    if (!isModuleEnabled(req.tenant?.enabledModules, moduleName)) {
+      logger.warn(`${THEME.ICONS.LOCK} Module entitlement denied: tenant=${req.tenant?.id || 'unknown'} module=${moduleName}`);
+      return sendError(res, ERROR_CODES.FORBIDDEN,
+        `The ${moduleName} module is not enabled for this company plan. Upgrade the plan or contact support.`, 403);
+    }
+    return next();
+  };
+};
+
+module.exports = { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled, isModuleEnabled };
 

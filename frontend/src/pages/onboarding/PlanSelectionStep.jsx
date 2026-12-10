@@ -15,7 +15,7 @@ const Skeleton = () => (
 
 // ── Plan Card ─────────────────────────────────────────────────────────────────
 function PlanCard({ plan, selected, onSelect, modulePricing, selectedAddons, onToggleAddon, price, calcLoading }) {
-  const isCustom = !plan.base_price_paise;
+  const isCustom = plan.base_price_paise == null;
 
   return (
     <div
@@ -249,7 +249,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
   // Recalculate on any change
   const recalc = useCallback(async (slug, addons, months, code) => {
     const plan = catalog?.plans?.find(p => p.slug === slug);
-    if (!plan?.base_price_paise) { setPrice(null); return; }
+    if (!plan || plan.base_price_paise == null) { setPrice(null); return; }
     setCalcLoading(true);
     try {
       const res = await api.post('/platform/plans/calculate', {
@@ -265,6 +265,14 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
   useEffect(() => {
     if (catalog) recalc(selectedPlan, selectedAddons, billingMonths, promoStatus === 'valid' ? promoCode : '');
   }, [selectedPlan, selectedAddons, billingMonths, catalog]);
+
+  const handleSelectPlan = (slug) => {
+    if (slug === selectedPlan) return;
+    setSelectedPlan(slug);
+    setAddons([]);
+    setPromoStatus(null);
+    setPrice(null);
+  };
 
   const handleToggleAddon = (mod) =>
     setAddons(prev => prev.includes(mod) ? prev.filter(m => m !== mod) : [...prev, mod]);
@@ -345,37 +353,10 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
         </div>
       </div>
 
-      <div>
-        <p className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Renewal Mode</p>
-        <div className="flex gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setRenewalMode('manual')}
-            className={`px-4 py-2 rounded-xl text-sm font-medium border transition-all ${
-              renewalMode === 'manual'
-                ? 'border-[var(--color-primary)] bg-[var(--accent-soft)] text-[var(--color-primary)]'
-                : 'border-[var(--border-color)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:border-[var(--color-primary)]'
-            }`}
-          >
-            Manual renewal
-          </button>
-          <button
-            type="button"
-            onClick={() => setRenewalMode('auto')}
-            className={`px-4 py-2 rounded-xl text-sm font-medium border transition-all ${
-              renewalMode === 'auto'
-                ? 'border-[var(--color-primary)] bg-[var(--accent-soft)] text-[var(--color-primary)]'
-                : 'border-[var(--border-color)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:border-[var(--color-primary)]'
-            }`}
-          >
-            Auto renewal
-          </button>
-        </div>
-        <p className="text-xs text-[var(--text-secondary)] mt-2">
-          {renewalMode === 'auto'
-            ? 'Subscription renewal will be attempted automatically on due date.'
-            : 'Renewal will stay manual. Admin can approve and pay each cycle.'}
-        </p>
+      <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-raised)] px-4 py-3">
+        <p className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1">Renewal</p>
+        <p className="text-sm font-medium text-[var(--text-primary)]">Manual renewal</p>
+        <p className="text-xs text-[var(--text-secondary)] mt-1">Automatic recurring charges are not enabled for launch. You will be able to renew your subscription manually; automatic renewal may be added later.</p>
       </div>
 
       {/* Plan cards */}
@@ -385,7 +366,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
             key={plan.id}
             plan={plan}
             selected={selectedPlan === plan.slug}
-            onSelect={setSelectedPlan}
+            onSelect={handleSelectPlan}
             modulePricing={modulePricing}
             selectedAddons={selectedAddons}
             onToggleAddon={handleToggleAddon}
@@ -424,6 +405,33 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
           </span>
         </div>
       )}
+
+      {/* Launch payment gateway — other providers are intentionally deferred. */}
+      <section aria-label="Payment methods" className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-raised)] p-4">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Payment method</h3>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">Secure checkout for your subscription</p>
+          </div>
+          <span className="text-[10px] font-semibold rounded-full px-2.5 py-1 bg-[var(--success-soft)] text-[var(--color-success)]">Available</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <div className="inline-flex items-center gap-2 rounded-xl border-2 border-[var(--color-primary)] bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-primary)]">
+            <span aria-hidden="true">✓</span> Razorpay
+            <span className="text-[10px] font-medium">Enabled</span>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-color)] px-3 py-2 text-sm text-[var(--text-muted)]">
+            PhonePe <span className="text-[10px] font-semibold">Coming soon</span>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-color)] px-3 py-2 text-sm text-[var(--text-muted)]">
+            JioPay <span className="text-[10px] font-semibold">Coming soon</span>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-color)] px-3 py-2 text-sm text-[var(--text-muted)]">
+            More methods <span className="text-[10px] font-semibold">Coming soon</span>
+          </div>
+        </div>
+        <p className="text-xs text-[var(--text-secondary)] mt-2">Razorpay is the only payment gateway enabled for launch. Other methods cannot be selected or used yet.</p>
+      </section>
 
       {/* Action row */}
       <div className="flex items-center justify-between pt-2">

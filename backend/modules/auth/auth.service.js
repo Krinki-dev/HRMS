@@ -6,7 +6,11 @@ const crypto = require('crypto');
 const logger = require('../../shared/utils/logger');
 const emailSvc = require('../../shared/utils/emailService');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
-const { resolveTenantDbUrl } = require('../platform/platform.service');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
+const { decrypt } = require('../../shared/utils/encryption');
+const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
+const { chooseTenantRow } = require('../../shared/utils/tenantSelection');
+const { buildOtpIdentifier } = require('../../shared/utils/otpIdentity');
 
 /**
  * Service to handle Authentication, OTP, and Password logic.
@@ -14,12 +18,14 @@ const { resolveTenantDbUrl } = require('../platform/platform.service');
 const authService = {
   // ─── Token Management ───────────────────────────────────────────────
 
-  signAccessToken(user, permissions) {
+  signAccessToken(user, permissions, centralTenantId = null) {
     return jwt.sign(
       {
         id: user.id,
         employeeId: user.employee_id,
-        tenantId: user.company_id,
+        companyId: user.company_id,
+        centralTenantId: centralTenantId || null,
+        tenantId: centralTenantId || null,
         role: user.role?.name || 'employee',
         permissions,
         email: user.email,
@@ -29,9 +35,9 @@ const authService = {
     );
   },
 
-  signRefreshToken(userId) {
+  signRefreshToken(userId, centralTenantId = null, companyId = null) {
     return jwt.sign(
-      { id: userId },
+      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, jti: crypto.randomUUID() },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
     );
@@ -42,12 +48,15 @@ const authService = {
   async getTenantInfo(tenantId) {
     if (!tenantId) return {};
     try {
-      const rows = await centralPrisma.$queryRaw`
+      const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
         SELECT id, plan, plan_expires_at, is_setup_complete, name, logo_url
         FROM tenants 
-        WHERE id = ${tenantId}::uuid AND deleted_at IS NULL 
+        WHERE id = ${tenantId}::uuid
+          AND is_active = true
+          AND storage_status = 'ready'
+          AND deleted_at IS NULL
         LIMIT 1
-      `;
+      `);
       if (!rows.length) return {};
       return {
         tenantId: rows[0].id,
@@ -91,91 +100,122 @@ const authService = {
 
   // ─── Core Auth Logic ───────────────────────────────────────────────
 
-  async lookupEmail(email) {
+  async lookupEmail(email, selectedTenantId = null) {
     const normalizedEmail = email.toLowerCase().trim();
-    
-    // 1. Central Index
-    const rows = await centralPrisma.$queryRaw`
-      SELECT ui.subdomain, ui.is_platform_admin, t.name AS company_name, t.logo_url, t.is_active, t.plan
+    if (selectedTenantId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedTenantId)) {
+      return { found: false, choices: [] };
+    }
+
+    const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      SELECT ui.company_id AS tenant_id, ui.subdomain, ui.is_platform_admin,
+             t.name AS company_name, t.logo_url, t.is_active, t.plan
       FROM central_user_index ui
-      LEFT JOIN tenants t ON t.id = ui.company_id
-      WHERE ui.email = ${normalizedEmail} AND ui.is_active = true AND t.deleted_at IS NULL
-      LIMIT 1
-    `;
+      INNER JOIN tenants t ON t.id = ui.company_id
+      WHERE LOWER(ui.email) = ${normalizedEmail}
+        AND ui.is_active = true
+        AND t.is_active = true
+        AND t.storage_status = 'ready'
+        AND t.deleted_at IS NULL
+        AND (${selectedTenantId}::uuid IS NULL OR ui.company_id = ${selectedTenantId}::uuid)
+      ORDER BY company_name, ui.company_id
+    `);
 
-    if (rows && rows.length > 0) {
-          const r = rows[0]; return { found: true, subdomain: r.subdomain, is_platform_admin: r.is_platform_admin, companyName: r.company_name, logoUrl: r.logo_url, is_active: r.is_active, plan: r.plan };
+    let eligibleRows = rows || [];
+    if (eligibleRows.length === 0) {
+      const tenantRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+        SELECT id AS tenant_id, name AS company_name, subdomain, logo_url,
+               is_active, plan, false AS is_platform_admin
+        FROM tenants
+        WHERE LOWER(admin_email) = ${normalizedEmail}
+          AND is_active = true
+          AND storage_status = 'ready'
+          AND deleted_at IS NULL
+          AND (${selectedTenantId}::uuid IS NULL OR id = ${selectedTenantId}::uuid)
+        ORDER BY LOWER(name), id
+      `);
+      eligibleRows = tenantRows || [];
+
+      for (const tenant of eligibleRows) {
+        await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+          INSERT INTO central_user_index (id, email, subdomain, company_id, is_active, created_at)
+          VALUES (gen_random_uuid(), ${normalizedEmail}, ${tenant.subdomain}, ${tenant.tenant_id}::uuid, true, NOW())
+          ON CONFLICT DO NOTHING
+        `);
+      }
     }
 
-    // 2. Tenant Admin Check
-    const tenantRows = await centralPrisma.$queryRaw`
-      SELECT id, name, subdomain, logo_url, is_active, plan
-      FROM tenants
-      WHERE admin_email = ${normalizedEmail} AND deleted_at IS NULL
-      LIMIT 1
-    `;
+    const choices = eligibleRows.map((row) => ({
+      tenantId: row.tenant_id,
+      subdomain: row.subdomain,
+      is_platform_admin: !!row.is_platform_admin,
+      companyName: row.company_name,
+      logoUrl: row.logo_url || null,
+      is_active: row.is_active,
+      plan: row.plan,
+    }));
 
-    if (tenantRows.length > 0) {
-      const t = tenantRows[0];
-      // Auto-index for future
-      centralPrisma.$executeRaw`
-        INSERT INTO central_user_index (id, email, subdomain, company_id, is_active, created_at)
-        VALUES (gen_random_uuid(), ${normalizedEmail}, ${t.subdomain}, ${t.id}, true, NOW())
-        ON CONFLICT DO NOTHING
-      `.catch(() => {});
-
-      return { 
-        found: true, 
-        subdomain: t.subdomain, 
-        companyName: t.name, 
-        logoUrl: t.logo_url, 
-        is_active: t.is_active,
-        plan: t.plan 
-      };
-    }
-
-    return { found: false };
+    return {
+      found: choices.length > 0,
+      choices,
+      ...(choices.length === 1 ? choices[0] : {}),
+    };
   },
 
-  async resolveTenantDb(email) {
+  async resolveTenantDb(email, selectedTenantId = null) {
     try {
-      const userRows = await centralPrisma.$queryRaw`
-        SELECT * FROM central_user_index 
-        WHERE email = ${email.toLowerCase().trim()} AND is_active = true 
-        LIMIT 1
-      `;
-      let u = userRows[0];
-      if (!u) {
-        const tenantRows = await centralPrisma.$queryRaw`
-          SELECT id, subdomain, db_mode, db_url, schema_name, local_db_type,
-                 local_db_host, local_db_port, local_db_name, local_db_user,
-                 local_db_pass, is_active, deleted_at
+      const normalizedEmail = email.toLowerCase().trim();
+      if (selectedTenantId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedTenantId)) {
+        return null;
+      }
+
+      const userRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+        SELECT ui.company_id, ui.subdomain, ui.is_platform_admin
+        FROM central_user_index ui
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE LOWER(ui.email) = ${normalizedEmail}
+          AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
+          AND t.deleted_at IS NULL
+          AND (${selectedTenantId}::uuid IS NULL OR ui.company_id = ${selectedTenantId}::uuid)
+        ORDER BY ui.company_id
+      `);
+
+      let selected = chooseTenantRow(userRows, selectedTenantId);
+      if (userRows.length > 0 && !selected) {
+        // Never select an arbitrary workspace when an email belongs to multiple tenants.
+        return null;
+      }
+      if (!selected) {
+        const tenantRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+          SELECT id, subdomain
           FROM tenants
-          WHERE LOWER(admin_email) = LOWER(${email.toLowerCase().trim()})
-            AND deleted_at IS NULL
+          WHERE LOWER(admin_email) = ${normalizedEmail}
             AND is_active = true
-          LIMIT 1
-        `;
-        if (tenantRows.length > 0) {
-          const tenant = tenantRows[0];
-          await centralPrisma.$executeRaw`
+            AND storage_status = 'ready'
+            AND deleted_at IS NULL
+            AND (${selectedTenantId}::uuid IS NULL OR id = ${selectedTenantId}::uuid)
+          ORDER BY id
+        `);
+        const tenant = chooseTenantRow(tenantRows, selectedTenantId);
+        if (tenantRows.length > 0 && !tenant) return null;
+        if (tenant) {
+          await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
             INSERT INTO central_user_index (id, email, subdomain, company_id, is_active, created_at)
-            VALUES (gen_random_uuid(), ${email.toLowerCase().trim()}, ${tenant.subdomain}, ${tenant.id}::uuid, true, NOW())
+            VALUES (gen_random_uuid(), ${normalizedEmail}, ${tenant.subdomain}, ${tenant.id}::uuid, true, NOW())
             ON CONFLICT DO NOTHING
-          `;
-          u = { company_id: tenant.id, subdomain: tenant.subdomain, is_platform_admin: false };
+          `);
+          selected = { company_id: tenant.id, subdomain: tenant.subdomain, is_platform_admin: false };
         }
       }
-      if (!u) return null;
 
-      // Platform admin users are still tied to a company index row
-      // and their actual user record lives in the tenant database.
-      const tenantCtx = await this.resolveTenantDbById(u.company_id);
+      if (!selected) return null;
+      const tenantCtx = await this.resolveTenantDbById(selected.company_id);
       if (!tenantCtx) return null;
       return {
         ...tenantCtx,
-        isPlatformAdmin: !!u.is_platform_admin,
-        subdomain: u.subdomain,
+        isPlatformAdmin: !!selected.is_platform_admin,
+        subdomain: selected.subdomain,
       };
     } catch (err) {
       logger.error('[AuthService/resolveTenantDb] Error:', err);
@@ -185,43 +225,41 @@ const authService = {
 
   async resolveTenantDbById(tenantId) {
     if (!tenantId) return null;
-    const rows = await centralPrisma.$queryRaw`
-      SELECT id, subdomain, db_mode, db_url, schema_name, local_db_type,
-             local_db_host, local_db_port, local_db_name, local_db_user,
-             local_db_pass, is_active, deleted_at
+    const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      SELECT id, subdomain, plan, db_mode, db_url, schema_name,
+             storage_tier, storage_status, local_db_type, local_db_host,
+             local_db_port, local_db_name, local_db_user, local_db_pass,
+             is_active, deleted_at
       FROM tenants
       WHERE id = ${tenantId}::uuid
       LIMIT 1
-    `;
+    `);
     const t = rows[0];
       if (!t || t.deleted_at || !t.is_active) return null;
-    let url = resolveTenantDbUrl(t.db_mode, t);
+    const target = resolveTenantStorageTarget(t, {
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+      decryptValue: (value) => decrypt(value) || value,
+    });
 
-    // Ensure schema is appended for multi-tenant shared databases
-    if (url && t.schema_name) {
-      const urlObj = new URL(url);
-      urlObj.searchParams.set('schema', t.schema_name.toLowerCase());
-      url = urlObj.toString();
-    }
-
-    return { url, tenantId: t.id, subdomain: t.subdomain, t };
+    return { url: target.databaseUrl, tenantId: t.id, subdomain: t.subdomain, t, storageTarget: target };
   },
 
-  async sendOtp(db, tenantId, email, purpose) {
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  async sendOtp(db, tenantId, companyId, email, purpose) {
+    const identifier = buildOtpIdentifier(tenantId, companyId, email);
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await db.otp_store.create({
       data: {
-        identifier: email,
+        identifier,
         otp_hash: otpHash,
         purpose,
         expires_at: expiresAt,
       },
     });
 
-    await emailSvc.sendOTP(db, tenantId, {
+    await emailSvc.sendOTP(db, companyId, {
       email,
       otp,
       purpose,
@@ -231,10 +269,11 @@ const authService = {
     return true;
   },
 
-  async verifyOtp(db, email, otp, purpose) {
+  async verifyOtp(db, tenantId, companyId, email, otp, purpose) {
+    const identifier = buildOtpIdentifier(tenantId, companyId, email);
     const otpRecord = await db.otp_store.findFirst({
       where: {
-        identifier: email,
+        identifier,
         purpose,
         expires_at: { gt: new Date() },
       },
@@ -259,19 +298,75 @@ const authService = {
     return { valid: true };
   },
 
-  async validateUserLogin(db, email, password) {
-    const user = await db.users.findFirst({
-      where: { email: email.toLowerCase().trim() },
-      include: { role: true, employee: true },
-    });
+  async resolveUserIdentity(db, tenantId, email, requestedCompanyId = null) {
+    const normalizedEmail = email.toLowerCase().trim();
+    if (!tenantId) return { status: 'not_found' };
 
-    if (!user) return { success: false, code: 'INVALID_CREDENTIALS' };
-    if (!user.is_active) return { success: false, code: 'ACCOUNT_INACTIVE' };
+    // Central index binds this email to one immutable tenant and the
+    // corresponding operational user ID. Never search the shared public
+    // users table by email alone: that would mix companies/tenants.
+    const memberships = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      SELECT user_id
+      FROM central_user_index
+      WHERE LOWER(email) = ${normalizedEmail}
+        AND company_id = ${tenantId}::uuid
+        AND is_active = true
+      LIMIT 2
+    `);
+    if (memberships.length !== 1 || !memberships[0].user_id) {
+      return { status: 'not_found' };
+    }
+
+    const user = await db.users.findFirst({
+      where: { id: memberships[0].user_id, email: normalizedEmail, is_active: true },
+      include: { company: true },
+    });
+    if (!user || !user.company?.is_active || user.company.deleted_at) {
+      return { status: 'not_found' };
+    }
+    if (requestedCompanyId && requestedCompanyId !== user.company_id) {
+      return { status: 'invalid_selection' };
+    }
+
+    return {
+      status: 'selected',
+      userId: user.id,
+      companyId: user.company_id,
+      companyName: user.company.name || 'Company',
+    };
+  },
+
+  async lookupCompanies(db, email, tenantId) {
+    const identity = await this.resolveUserIdentity(db, tenantId, email);
+    if (identity.status !== 'selected') return [];
+    return [{
+      companyId: identity.companyId,
+      companyName: identity.companyName,
+    }];
+  },
+
+  async validateUserLogin(db, tenantId, email, password, companyId = null) {
+    const identity = await this.resolveUserIdentity(db, tenantId, email, companyId);
+    if (identity.status !== 'selected') {
+      return { success: false, code: identity.status === 'invalid_selection' ? 'INVALID_CREDENTIALS' : 'INVALID_CREDENTIALS' };
+    }
+
+    const user = await db.users.findFirst({
+      where: {
+        id: identity.userId,
+        email: email.toLowerCase().trim(),
+        company_id: identity.companyId,
+        is_active: true,
+      },
+      include: { role: true, employee: true, company: true },
+    });
+    if (!user || !user.company?.is_active || user.company.deleted_at) {
+      return { success: false, code: 'ACCOUNT_INACTIVE' };
+    }
 
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) return { success: false, code: 'INVALID_CREDENTIALS' };
 
-    // Background update
     db.users.update({
       where: { id: user.id },
       data: { last_login_at: new Date() },
@@ -283,11 +378,11 @@ const authService = {
   async isPlatformAdmin(userId) {
     if (!process.env.CENTRAL_DATABASE_URL) return false;
     try {
-      const rows = await centralPrisma.$queryRaw`
+      const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
         SELECT is_platform_admin FROM central_user_index
         WHERE user_id = ${userId}::uuid AND is_active = true
         LIMIT 1
-      `;
+      `);
       return rows.length > 0 ? rows[0].is_platform_admin : false;
     } catch { return false; }
   },
@@ -295,11 +390,11 @@ const authService = {
   async isPlatformAdminByEmail(email) {
     if (!process.env.CENTRAL_DATABASE_URL) return false;
     try {
-      const rows = await centralPrisma.$queryRaw`
+      const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
         SELECT is_platform_admin FROM central_user_index
         WHERE email = ${email.toLowerCase().trim()} AND is_active = true
         LIMIT 1
-      `;
+      `);
       return rows.length > 0 ? rows[0].is_platform_admin : false;
     } catch { return false; }
   },
@@ -312,133 +407,89 @@ const authService = {
    * @returns {Promise<{found: boolean, subdomain?: string, ...}>}
    */
   async lookupPhone(phone) {
-    if (!phone || phone.trim().length === 0) {
-      return { found: false, error: 'Phone required' };
-    }
-
+    if (!phone || phone.trim().length === 0) return { found: false, choices: [], error: 'Phone required' };
     try {
-      // Normalize to E.164 format (remove non-digits, add +91 if needed)
       let normalizedPhone = phone.replace(/\D/g, '');
-      if (!normalizedPhone.startsWith('91') && normalizedPhone.length === 10) {
-        normalizedPhone = '91' + normalizedPhone; // India default
-      }
-
-      // Search in central index first (if indexed by phone)
-      const rows = await centralPrisma.$queryRaw`
-        SELECT DISTINCT ui.subdomain, ui.is_platform_admin, t.name, t.logo_url, t.is_active, t.plan
+      if (!normalizedPhone.startsWith('91') && normalizedPhone.length === 10) normalizedPhone = '91' + normalizedPhone;
+      const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+        SELECT DISTINCT ui.company_id AS tenant_id, ui.subdomain, ui.is_platform_admin,
+               t.name AS company_name, t.logo_url, t.is_active, t.plan
         FROM central_user_index ui
-        LEFT JOIN tenants t ON t.id = ui.company_id
-        WHERE ui.phone = ${normalizedPhone} AND ui.is_active = true AND t.deleted_at IS NULL
-        LIMIT 1
-      `;
-
-      if (rows && rows.length > 0) {
-        const r = rows[0];
-        return {
-          found: true,
-          subdomain: r.subdomain,
-          is_platform_admin: r.is_platform_admin,
-          companyName: r.name,
-          logoUrl: r.logo_url,
-          is_active: r.is_active,
-          plan: r.plan
-        };
-      }
-
-      return { found: false };
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE ui.phone = ${normalizedPhone}
+          AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
+          AND t.deleted_at IS NULL
+        ORDER BY company_name, ui.company_id
+      `);
+      const choices = (rows || []).map((row) => ({
+        tenantId: row.tenant_id, subdomain: row.subdomain,
+        is_platform_admin: !!row.is_platform_admin, companyName: row.company_name,
+        logoUrl: row.logo_url || null, is_active: row.is_active, plan: row.plan,
+      }));
+      return { found: choices.length > 0, choices, ...(choices.length === 1 ? choices[0] : {}) };
     } catch (err) {
       logger.error('[AuthService/lookupPhone] Error:', err);
-      return { found: false, error: err.message };
+      return { found: false, choices: [], error: err.message };
     }
   },
 
-  /**
-   * Look up user by employee ID across all tenants
-   * @param {string} employeeId - Employee ID (format: EMP-XXXX or similar)
-   * @returns {Promise<{found: boolean, subdomain?: string, ...}>}
-   */
   async lookupEmployeeId(employeeId) {
-    if (!employeeId || employeeId.trim().length === 0) {
-      return { found: false, error: 'Employee ID required' };
-    }
-
+    if (!employeeId || employeeId.trim().length === 0) return { found: false, choices: [], error: 'Employee ID required' };
     try {
       const normalizedId = employeeId.toUpperCase().trim();
-
-      // Search across all tenants
-      const rows = await centralPrisma.$queryRaw`
-        SELECT DISTINCT ui.subdomain, ui.is_platform_admin, t.name, t.logo_url, 
-                        t.is_active, t.plan, ui.email
+      const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+        SELECT ui.company_id AS tenant_id, ui.subdomain, ui.is_platform_admin,
+               t.name AS company_name, t.logo_url, t.is_active, t.plan, MIN(ui.email) AS email
         FROM central_user_index ui
-        LEFT JOIN tenants t ON t.id = ui.company_id
-        WHERE ui.employee_id = ${normalizedId} AND ui.is_active = true AND t.deleted_at IS NULL
-        LIMIT 1
-      `;
-
-      if (rows && rows.length > 0) {
-        const r = rows[0];
-        return {
-          found: true,
-          subdomain: r.subdomain,
-          is_platform_admin: r.is_platform_admin,
-          companyName: r.name,
-          logoUrl: r.logo_url,
-          is_active: r.is_active,
-          plan: r.plan,
-          email: r.email
-        };
-      }
-
-      return { found: false };
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE ui.employee_id = ${normalizedId}
+          AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
+          AND t.deleted_at IS NULL
+        GROUP BY ui.company_id, ui.subdomain, ui.is_platform_admin, t.name, t.logo_url, t.is_active, t.plan
+        ORDER BY company_name, ui.company_id
+      `);
+      const choices = (rows || []).map((row) => ({
+        tenantId: row.tenant_id, subdomain: row.subdomain,
+        is_platform_admin: !!row.is_platform_admin, companyName: row.company_name,
+        logoUrl: row.logo_url || null, is_active: row.is_active, plan: row.plan, email: row.email,
+      }));
+      return { found: choices.length > 0, choices, ...(choices.length === 1 ? choices[0] : {}) };
     } catch (err) {
       logger.error('[AuthService/lookupEmployeeId] Error:', err);
-      return { found: false, error: err.message };
+      return { found: false, choices: [], error: err.message };
     }
   },
 
-  /**
-   * Look up user by email + optional phone (multi-identifier lookup)
-   * Used for enhanced security verification
-   * @param {string} email 
-   * @param {string} phone - Optional
-   * @returns {Promise<{found: boolean, ...}>}
-   */
   async lookupEmailAndPhone(email, phone) {
     if (!email) return this.lookupEmail('');
     if (!phone) return this.lookupEmail(email);
-
     try {
       const normalizedEmail = email.toLowerCase().trim();
       let normalizedPhone = phone.replace(/\D/g, '');
-      if (!normalizedPhone.startsWith('91') && normalizedPhone.length === 10) {
-        normalizedPhone = '91' + normalizedPhone;
-      }
-
-      const rows = await centralPrisma.$queryRaw`
-        SELECT DISTINCT ui.subdomain, ui.is_platform_admin, t.name, t.logo_url, t.is_active, t.plan
+      if (!normalizedPhone.startsWith('91') && normalizedPhone.length === 10) normalizedPhone = '91' + normalizedPhone;
+      const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+        SELECT DISTINCT ui.company_id AS tenant_id, ui.subdomain, ui.is_platform_admin,
+               t.name AS company_name, t.logo_url, t.is_active, t.plan
         FROM central_user_index ui
-        LEFT JOIN tenants t ON t.id = ui.company_id
-        WHERE ui.email = ${normalizedEmail}
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE LOWER(ui.email) = ${normalizedEmail}
           AND ui.phone = ${normalizedPhone}
           AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
-        LIMIT 1
-      `;
-
-      if (rows && rows.length > 0) {
-        const r = rows[0];
-        return {
-          found: true,
-          subdomain: r.subdomain,
-          is_platform_admin: r.is_platform_admin,
-          companyName: r.name,
-          logoUrl: r.logo_url,
-          is_active: r.is_active,
-          plan: r.plan
-        };
-      }
-
-      // Fallback to email only
+        ORDER BY company_name, ui.company_id
+      `);
+      const choices = (rows || []).map((row) => ({
+        tenantId: row.tenant_id, subdomain: row.subdomain,
+        is_platform_admin: !!row.is_platform_admin, companyName: row.company_name,
+        logoUrl: row.logo_url || null, is_active: row.is_active, plan: row.plan,
+      }));
+      if (choices.length) return { found: true, choices, ...(choices.length === 1 ? choices[0] : {}) };
       return this.lookupEmail(email);
     } catch (err) {
       logger.error('[AuthService/lookupEmailAndPhone] Error:', err);

@@ -1,542 +1,395 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import F from '../../services/api'; // Your axios instance
+import F from '../../services/api';
 import { toast } from 'react-hot-toast';
 
-const formatPaise = (paise) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
+const formatPaise = (paise) => new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 2,
+}).format((Number(paise) || 0) / 100);
+
+const unwrap = (response) => response?.data?.data ?? response?.data ?? response;
 
 const BillingConfigTab = ({ tenantId }) => {
   const queryClient = useQueryClient();
   const [localConfig, setLocalConfig] = useState(null);
   const [preview, setPreview] = useState(null);
   const [modules, setModules] = useState([]);
-  const [planCatalog, setPlanCatalog] = useState([]);
-  const [selectedPlanSlug, setSelectedPlanSlug] = useState('pro');
-  const [billingMonths, setBillingMonths] = useState(1);
-  const [renewalMode, setRenewalMode] = useState('manual');
-  const [checkoutBusy, setCheckoutBusy] = useState(false);
 
-  // 1. Fetch current config
-  const { data: remoteData, isLoading, refetch } = useQuery({
+  const billingQuery = useQuery({
     queryKey: ['admin-subscription', tenantId],
-    queryFn: () => F.get(`/platform/admin/subscription/${tenantId}`).then(res => res.data),
+    queryFn: async () => unwrap(await F.get(`/platform/subscribe/admin/subscription/${tenantId}`)),
+    enabled: !!tenantId,
   });
 
-  const { data: invoiceHistory } = useQuery({
+  const invoiceQuery = useQuery({
     queryKey: ['admin-invoices', tenantId],
-    queryFn: () => F.get(`/platform/admin/subscription/${tenantId}/invoices`).then(res => res.data),
+    queryFn: async () => unwrap(await F.get(`/platform/subscribe/admin/subscription/${tenantId}/invoices`)),
+    enabled: !!tenantId,
   });
 
-  const { data: moduleData } = useQuery({
+  const moduleQuery = useQuery({
     queryKey: ['admin-tenant-modules', tenantId],
-    queryFn: () => F.get(`/platform/admin/tenants/${tenantId}/modules`).then(res => res.data),
+    queryFn: async () => unwrap(await F.get(`/platform/admin/tenants/${tenantId}/modules`)),
+    enabled: !!tenantId,
   });
 
-  useEffect(() => {
-    if (remoteData?.config) {
-      setLocalConfig(remoteData.config);
-      setPreview(remoteData.currentBillingPreview);
-    }
-  }, [remoteData]);
+  const billingData = billingQuery.data;
+  const invoiceHistory = Array.isArray(invoiceQuery.data) ? invoiceQuery.data : [];
+  const moduleRows = moduleQuery.data?.modules || [];
 
   useEffect(() => {
-    if (moduleData?.modules) {
-      setModules(moduleData.modules);
-    }
-  }, [moduleData]);
+    if (!billingData?.config) return;
+    setLocalConfig({
+      ...billingData.config,
+      base_price_paise: Number(billingData.config.base_price_paise || 0),
+      employee_cap: billingData.config.employee_cap == null ? null : Number(billingData.config.employee_cap),
+      discount_base_pct: Number(billingData.config.discount_base_pct || 0),
+      discount_bundle_pct: Number(billingData.config.discount_bundle_pct || 0),
+      bundle_trigger_count: Number(billingData.config.bundle_trigger_count || 3),
+      is_stackable: billingData.config.is_stackable === true,
+    });
+    setPreview(billingData.currentBillingPreview || null);
+  }, [billingData]);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const catalogRes = await F.get('/platform/plans').then(res => res.data);
-        const plans = catalogRes?.data?.plans || [];
-        setPlanCatalog(plans);
-      } catch {
-        setPlanCatalog([]);
-      }
-    })();
-  }, []);
+    if (moduleQuery.data?.modules) setModules(moduleQuery.data.modules);
+  }, [moduleQuery.data]);
 
-  useEffect(() => {
-      if (remoteData?.tenant?.plan) setSelectedPlanSlug(remoteData.tenant.plan);
-  }, [remoteData]);
+  const activeModulesForPreview = useMemo(() => modules
+    .filter((module) => module.isActive)
+    .map((module) => ({
+      module_name: module.name,
+      custom_price_paise: module.customPricePaise ?? null,
+    })), [modules]);
 
-  useEffect(() => {
-    if (!planCatalog.length) return;
-    const payablePlans = planCatalog.filter(p => Number(p.base_price_paise) > 0);
-    if (!payablePlans.length) return;
-    const hasSelected = payablePlans.some(p => p.slug === selectedPlanSlug);
-    if (!hasSelected) setSelectedPlanSlug(payablePlans[0].slug);
-  }, [planCatalog, selectedPlanSlug]);
-
-  // 2. Live Preview Mutation (debounced in a real app, but for now immediate)
   const previewMutation = useMutation({
-    mutationFn: (config) => F.post('/platform/preview', {
+    mutationFn: async ({ config, activeModules }) => unwrap(await F.post('/platform/subscribe/preview', {
       config,
-      activeModules: remoteData.activeModules,
-      employeeCount: remoteData.employeeCount
-    }).then(res => res.data),
-    onSuccess: (data) => setPreview(data)
+      activeModules,
+      employeeCount: billingData?.employeeCount || 0,
+    })),
+    onSuccess: (result) => setPreview(result),
+    onError: (error) => toast.error(error?.response?.data?.message || 'Unable to calculate billing preview'),
   });
 
-  // 3. Save Mutation
   const saveMutation = useMutation({
-    mutationFn: async (config) => {
-      await F.patch(`/platform/admin/subscription/${tenantId}`, config);
-      await F.put(`/platform/admin/tenants/${tenantId}/modules`, { modules });
+    mutationFn: async () => {
+      if (!localConfig) throw new Error('Pricing configuration is not loaded.');
+      const payload = {
+        base_price_paise: Number(localConfig.base_price_paise),
+        employee_cap: localConfig.employee_cap == null || localConfig.employee_cap === ''
+          ? null
+          : Number(localConfig.employee_cap),
+        discount_base_pct: Number(localConfig.discount_base_pct),
+        discount_bundle_pct: Number(localConfig.discount_bundle_pct),
+        bundle_trigger_count: Number(localConfig.bundle_trigger_count),
+        is_stackable: localConfig.is_stackable === true,
+        modules: modules.map((module) => ({
+          name: module.name,
+          isActive: module.isActive === true,
+          customPricePaise: module.customPricePaise == null || module.customPricePaise === ''
+            ? null
+            : Number(module.customPricePaise),
+        })),
+      };
+      return F.patch(`/platform/subscribe/admin/subscription/${tenantId}`, payload);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success('Billing configuration updated');
-      queryClient.invalidateQueries(['admin-subscription', tenantId]);
-      refetch();
-    }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-subscription', tenantId] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-tenant-modules', tenantId] }),
+      ]);
+      await Promise.all([billingQuery.refetch(), moduleQuery.refetch()]);
+    },
+    onError: (error) => toast.error(error?.response?.data?.message || 'Unable to save billing configuration'),
   });
 
-  const handleChange = (field, value) => {
+  function handleChange(field, value) {
     const updated = { ...localConfig, [field]: value };
     setLocalConfig(updated);
-    previewMutation.mutate(updated);
-  };
+    previewMutation.mutate({ config: updated, activeModules: activeModulesForPreview });
+  }
 
-  const handleModuleToggle = (index, field, value) => {
-    const updated = [...modules];
-    updated[index] = { ...updated[index], [field]: value };
+  function handleModuleChange(index, field, value) {
+    const updated = modules.map((module, moduleIndex) =>
+      moduleIndex === index ? { ...module, [field]: value } : module
+    );
     setModules(updated);
-    
-    // Update preview with new active module list
-    const activeModuleNames = updated.filter(m => m.isActive).map(m => ({
-      module_name: m.name,
-      custom_price_paise: m.customPricePaise
-    }));
-    previewMutation.mutate(localConfig, activeModuleNames);
-  };
+    const activeModules = updated
+      .filter((module) => module.isActive)
+      .map((module) => ({
+        module_name: module.name,
+        custom_price_paise: module.customPricePaise ?? null,
+      }));
+    if (localConfig) previewMutation.mutate({ config: localConfig, activeModules });
+  }
 
-  const handlePayment = async (inv) => {
+  async function downloadInvoice(invoice) {
     try {
-      const { data: orderData } = await F.post(`/platform/invoices/${inv.id}/pay`).then(res => res.data);
-
-      const options = {
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency,
-        name: orderData.companyName,
-        description: orderData.description,
-        order_id: orderData.orderId,
-        prefill: orderData.prefill,
-        handler: async (response) => {
-          try {
-            await F.post(`/platform/invoices/${inv.id}/verify`, {
-              ...response,
-              invoiceId: inv.id
-            });
-            toast.success('Payment successful!');
-            queryClient.invalidateQueries(['admin-invoices', tenantId]);
-          } catch (e) {
-            toast.error('Payment verification failed');
-          }
-        },
-        theme: { color: '#2563EB' },
-      };
-
-      if (window.Razorpay) {
-        const rzp = new window.Razorpay(options);
-        rzp.open();
-      } else {
-        const script = document.createElement('script');
-        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-        script.onload = () => { new window.Razorpay(options).open(); };
-        document.head.appendChild(script);
-      }
-    } catch (err) {
-      toast.error('Failed to initiate payment');
+      const response = await F.get(
+        `/platform/subscribe/admin/subscription/${tenantId}/invoices/${invoice.id}/pdf`,
+        { responseType: 'blob' }
+      );
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `Invoice_${invoice.invoice_no}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Unable to download invoice PDF');
     }
-  };
+  }
 
-  const loadRazorpay = async () => {
-    if (window.Razorpay) return true;
-    await new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.appendChild(script);
-    });
-    return !!window.Razorpay;
-  };
+  if (billingQuery.isLoading || moduleQuery.isLoading || !localConfig) {
+    return <div className="p-10 text-center text-gray-400">Loading billing configuration…</div>;
+  }
 
-  const handlePlanCheckout = async () => {
-    if (!selectedPlanSlug) {
-      toast.error('Select a plan first');
-      return;
-    }
-
-    setCheckoutBusy(true);
-    try {
-      const selectedPlan = planCatalog.find(p => p.slug === selectedPlanSlug);
-      const addonSet = new Set(selectedPlan?.addon_modules || []);
-      const selectedAddons = modules
-        .filter(m => m.isActive && addonSet.has(m.name))
-        .map(m => m.name);
-
-      const orderRes = await F.post('/platform/subscribe/order', {
-        tenantId,
-        planSlug: selectedPlanSlug,
-        billingMonths,
-        renewalMode,
-        selectedAddons,
-        employeeCount: remoteData?.employeeCount || 0,
-        method: 'razorpay',
-      }).then(res => res.data);
-
-      const orderData = orderRes?.data;
-      if (!orderData) {
-        toast.error('Could not start checkout');
-        return;
-      }
-
-      if (orderData.mock) {
-        await F.post('/platform/subscribe/verify', {
-          tenantId,
-          planSlug: selectedPlanSlug,
-          billingMonths,
-          period: billingMonths === 12 ? 'yearly' : (billingMonths === 3 ? 'quarterly' : 'monthly'),
-          renewalMode,
-          selectedAddons,
-          method: 'razorpay',
-          mock: true,
-          razorpay_payment_id: `mock-sub-${tenantId}`,
-          razorpay_order_id: 'mock-order',
-          razorpay_signature: 'mock-signature',
-        });
-        toast.success('Plan activated (dev mode)');
-        queryClient.invalidateQueries({ queryKey: ['admin-subscription', tenantId] });
-        queryClient.invalidateQueries({ queryKey: ['admin-invoices', tenantId] });
-        return;
-      }
-
-      const loaded = await loadRazorpay();
-      if (!loaded) {
-        toast.error('Unable to load payment gateway');
-        return;
-      }
-
-      const rzp = new window.Razorpay({
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency || 'INR',
-        order_id: orderData.orderId,
-        name: orderData.companyName,
-        description: orderData.description,
-        prefill: orderData.prefill || {},
-        handler: async (response) => {
-          try {
-            await F.post('/platform/subscribe/verify', {
-              tenantId,
-              planSlug: selectedPlanSlug,
-              billingMonths,
-              period: billingMonths === 12 ? 'yearly' : (billingMonths === 3 ? 'quarterly' : 'monthly'),
-              renewalMode,
-              selectedAddons,
-              method: 'razorpay',
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-            toast.success('Subscription updated and invoice recorded');
-            queryClient.invalidateQueries({ queryKey: ['admin-subscription', tenantId] });
-            queryClient.invalidateQueries({ queryKey: ['admin-invoices', tenantId] });
-          } catch (e) {
-            toast.error(e?.response?.data?.message || 'Verification failed');
-          }
-        },
-        modal: { ondismiss: () => toast.error('Payment cancelled') },
-        theme: { color: '#2563EB' },
-      });
-
-      rzp.open();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to start plan checkout');
-    } finally {
-      setCheckoutBusy(false);
-    }
-  };
-
-  if (isLoading || !localConfig) return <div className="p-10 text-center text-gray-400">Loading billing engine...</div>;
+  if (billingQuery.error || moduleQuery.error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+        {billingQuery.error?.response?.data?.message || moduleQuery.error?.response?.data?.message || 'Unable to load billing configuration.'}
+        <button type="button" className="ml-3 font-bold underline" onClick={() => { billingQuery.refetch(); moduleQuery.refetch(); }}>
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      {/* Configuration Column */}
-      <div className="lg:col-span-2 space-y-6">
-        {/* Module Management Section */}
-        <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-            💳 Tenant Plan Checkout
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
-            <div>
-              <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Plan</label>
-              <select
-                value={selectedPlanSlug}
-                onChange={(e) => setSelectedPlanSlug(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              >
-                {planCatalog.filter(p => Number(p.base_price_paise) > 0).map((plan) => (
-                  <option key={plan.id} value={plan.slug}>{plan.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Billing Tenure</label>
-              <select
-                value={billingMonths}
-                onChange={(e) => setBillingMonths(Number(e.target.value))}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              >
-                <option value={1}>1 month</option>
-                <option value={3}>3 months</option>
-                <option value={6}>6 months</option>
-                <option value={12}>12 months</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Renewal</label>
-              <select
-                value={renewalMode}
-                onChange={(e) => setRenewalMode(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="manual">Manual</option>
-                <option value="auto">Auto</option>
-              </select>
-            </div>
-            <div className="flex items-end">
-              <button
-                onClick={handlePlanCheckout}
-                disabled={checkoutBusy || planCatalog.length === 0}
-                className="w-full bg-blue-600 text-white px-4 py-2 rounded-xl font-bold hover:bg-blue-700 transition-colors disabled:opacity-60"
-              >
-                {checkoutBusy ? 'Processing...' : 'Select Plan & Pay'}
-              </button>
-            </div>
-          </div>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="space-y-6 lg:col-span-2">
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <h3 className="mb-3 font-bold text-gray-800">Tenant Billing & Pricing</h3>
           <p className="text-xs text-gray-500">
-            Checkout applies to this tenant directly, updates subscription expiry, stores renewal mode, and writes a paid invoice record on successful verification.
+            This panel configures the tenant’s billing rules. Payment and checkout must be completed by the tenant owner in the tenant portal; Platform Admin does not pay invoices on the tenant’s behalf.
+          </p>
+          <p className="mt-2 text-xs text-gray-500">
+            Current plan: <strong>{billingData?.tenant?.plan || '—'}</strong>
+            {' · '}Plan expiry: <strong>{billingData?.tenant?.planExpiresAt ? new Date(billingData.tenant.planExpiresAt).toLocaleDateString('en-IN') : 'No expiry'}</strong>
           </p>
         </section>
 
-        <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-            🧩 Module Management & Custom Pricing
-          </h3>
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <h3 className="mb-4 font-bold text-gray-800">Module Management & Custom Pricing</h3>
           <div className="space-y-3">
-            {modules.map((mod, idx) => (
-              <div key={mod.name} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <input 
-                    type="checkbox" 
-                    checked={mod.isActive} 
-                    onChange={(e) => handleModuleToggle(idx, 'isActive', e.target.checked)}
-                    className="w-4 h-4"
+            {modules.map((module, index) => (
+              <div key={module.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 p-3">
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={module.isActive}
+                    onChange={(event) => handleModuleChange(index, 'isActive', event.target.checked)}
+                    className="h-4 w-4"
                   />
-                  <span className="text-sm font-bold text-gray-700 capitalize">{mod.name}</span>
-                </div>
+                  <span className="text-sm font-bold capitalize text-gray-700">{module.name}</span>
+                </label>
                 <div className="flex items-center gap-2">
-                  <label className="text-[10px] font-bold text-gray-400 uppercase">Custom Price (Paise)</label>
-                  <input 
+                  <label className="text-[10px] font-bold uppercase text-gray-400">Custom price (paise)</label>
+                  <input
                     type="number"
+                    min="0"
+                    step="1"
                     placeholder="Default"
-                    value={mod.customPricePaise || ''}
-                    onChange={(e) => handleModuleToggle(idx, 'customPricePaise', e.target.value ? parseInt(e.target.value) : null)}
-                    className="w-24 border border-gray-300 rounded px-2 py-1 text-xs font-mono"
+                    value={module.customPricePaise ?? ''}
+                    onChange={(event) => handleModuleChange(index, 'customPricePaise', event.target.value === '' ? null : Number(event.target.value))}
+                    className="w-28 rounded border border-gray-300 px-2 py-1 text-xs font-mono"
                   />
                 </div>
               </div>
             ))}
+            {modules.length === 0 && <p className="text-sm text-gray-500">No tenant modules are configured.</p>}
           </div>
         </section>
 
-        <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-            ⚙️ Base Plan & Capacity
-          </h3>
-          <div className="grid grid-cols-2 gap-4">
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <h3 className="mb-4 font-bold text-gray-800">Base Plan & Capacity</h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Base Price (Paise)</label>
-              <input 
-                type="number" 
-                value={localConfig.base_price_paise} 
-                onChange={(e) => handleChange('base_price_paise', parseInt(e.target.value))}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
+              <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Base price (paise)</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={localConfig.base_price_paise}
+                onChange={(event) => handleChange('base_price_paise', Number(event.target.value))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono"
               />
-              <p className="text-[10px] text-gray-400 mt-1">₹1,499 = 149900 paise</p>
             </div>
             <div>
-              <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Employee Cap</label>
-              <input 
-                type="number" 
-                value={localConfig.employee_cap || ''} 
+              <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Employee seat cap</label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={localConfig.employee_cap ?? ''}
                 placeholder="Unlimited"
-                onChange={(e) => handleChange('employee_cap', e.target.value ? parseInt(e.target.value) : null)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                onChange={(event) => handleChange('employee_cap', event.target.value === '' ? null : Number(event.target.value))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               />
             </div>
           </div>
         </section>
 
-        <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-            🎁 Discounts & Offers
-          </h3>
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <h3 className="mb-4 font-bold text-gray-800">Discounts & Offers</h3>
           <div className="space-y-4">
             <div>
-              <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Base Plan Discount (%)</label>
-              <input 
-                type="range" min="0" max="100" 
-                value={localConfig.discount_base_pct} 
-                onChange={(e) => handleChange('discount_base_pct', parseFloat(e.target.value))}
+              <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Base plan discount ({localConfig.discount_base_pct}%)</label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="0.5"
+                value={localConfig.discount_base_pct}
+                onChange={(event) => handleChange('discount_base_pct', Number(event.target.value))}
                 className="w-full"
               />
-              <div className="flex justify-between text-xs text-blue-600 font-bold">
-                <span>0%</span> <span>{localConfig.discount_base_pct}%</span> <span>100%</span>
-              </div>
             </div>
-
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Bundle Discount (%)</label>
-                <input 
-                  type="number" 
-                  value={localConfig.discount_bundle_pct} 
-                  onChange={(e) => handleChange('discount_bundle_pct', parseFloat(e.target.value))}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Bundle discount (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={localConfig.discount_bundle_pct}
+                  onChange={(event) => handleChange('discount_bundle_pct', Number(event.target.value))}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Bundle Trigger (Modules)</label>
-                <input 
-                  type="number" 
-                  value={localConfig.bundle_trigger_count} 
-                  onChange={(e) => handleChange('bundle_trigger_count', parseInt(e.target.value))}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Bundle trigger (modules)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  step="1"
+                  value={localConfig.bundle_trigger_count}
+                  onChange={(event) => handleChange('bundle_trigger_count', Number(event.target.value))}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                 />
               </div>
             </div>
-
-            <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg border border-gray-100">
-              <input 
-                type="checkbox" 
-                checked={localConfig.is_stackable} 
-                onChange={(e) => handleChange('is_stackable', e.target.checked)}
-                className="w-4 h-4"
+            <label className="flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 p-3">
+              <input
+                type="checkbox"
+                checked={localConfig.is_stackable}
+                onChange={(event) => handleChange('is_stackable', event.target.checked)}
+                className="h-4 w-4"
               />
-              <span className="text-sm font-medium text-gray-700">Allow stacking of Bundle + Tenure discounts</span>
-            </div>
+              <span className="text-sm font-medium text-gray-700">Allow stacking of bundle and tenure discounts</span>
+            </label>
           </div>
         </section>
 
         <div className="flex justify-end">
-          <button 
-            onClick={() => saveMutation.mutate(localConfig)}
+          <button
+            type="button"
+            onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}
-            className="bg-blue-600 text-white px-6 py-2 rounded-xl font-bold hover:bg-blue-700 transition-colors"
+            className="rounded-xl bg-blue-600 px-6 py-2 font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
           >
-            {saveMutation.isPending ? 'Saving...' : 'Apply Billing Changes'}
+            {saveMutation.isPending ? 'Saving…' : 'Apply Billing Changes'}
           </button>
         </div>
       </div>
 
-      {/* Preview Column */}
       <div className="space-y-4">
-        <div className="bg-gray-900 rounded-2xl p-6 text-white shadow-xl sticky top-20">
-          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-6">Estimated Monthly Invoice</h3>
-          
-          <div className="space-y-3 mb-8">
+        <div className="sticky top-20 rounded-2xl bg-gray-900 p-6 text-white shadow-xl">
+          <h3 className="mb-6 text-xs font-bold uppercase tracking-widest text-gray-400">Estimated Monthly Invoice</h3>
+          <div className="mb-8 space-y-3">
             <div className="flex justify-between text-sm">
-              <span className="text-gray-400">Base Plan</span>
+              <span className="text-gray-400">Base plan</span>
               <span>{formatPaise(preview?.breakDown?.base?.original)}</span>
             </div>
             {preview?.breakDown?.base?.discount > 0 && (
               <div className="flex justify-between text-xs text-green-400">
-                <span>Base Discount ({preview.breakDown.base.discount}%)</span>
+                <span>Base discount ({preview.breakDown.base.discount}%)</span>
                 <span>-{formatPaise(preview.breakDown.base.original - preview.breakDown.base.final)}</span>
               </div>
             )}
             <div className="flex justify-between text-sm">
-              <span className="text-gray-400">Active Modules ({preview?.breakDown?.modules?.list?.length})</span>
+              <span className="text-gray-400">Active modules ({preview?.breakDown?.modules?.list?.length || 0})</span>
               <span>{formatPaise(preview?.breakDown?.modules?.total)}</span>
             </div>
             {preview?.breakDown?.discounts?.amount > 0 && (
               <div className="flex justify-between text-xs text-green-400">
-                <span>Global Savings ({preview.breakDown.discounts.percentage}%)</span>
+                <span>Global savings ({preview.breakDown.discounts.percentage}%)</span>
                 <span>-{formatPaise(preview.breakDown.discounts.amount)}</span>
               </div>
             )}
           </div>
-
-          <div className="pt-4 border-t border-white/10 flex justify-between items-end">
+          <div className="flex items-end justify-between border-t border-white/10 pt-4">
             <div>
-              <p className="text-[10px] text-gray-500 font-bold uppercase">Total Payable</p>
+              <p className="text-[10px] font-bold uppercase text-gray-500">Total payable</p>
               <p className="text-3xl font-black text-blue-400">{formatPaise(preview?.finalPrice)}</p>
             </div>
             <div className="text-right text-[10px] text-gray-500">
-              <p>Current Headcount: {remoteData.employeeCount}</p>
+              <p>Employee seat basis: {billingData?.employeeCount ?? 0}</p>
               <p>Currency: INR</p>
             </div>
           </div>
         </div>
-        
-        <p className="text-[11px] text-gray-500 px-2 italic">
-          * Estimates based on current active modules. Final invoice may vary based on exact billing date and taxes.
+        <p className="px-2 text-[11px] italic text-gray-500">
+          Preview uses the Central employee seat limit, not a live employee headcount. Final invoices use the tenant’s verified billing data.
         </p>
       </div>
 
-      {/* Invoice History Section */}
       <div className="lg:col-span-3">
-        <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <h3 className="font-bold text-gray-800 mb-4">📄 Invoice History</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 text-gray-400 uppercase text-[10px] font-bold">
-                  <th className="py-3 px-4">Invoice #</th>
-                  <th className="py-3 px-4">Period</th>
-                  <th className="py-3 px-4">Amount</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoiceHistory?.map(inv => (
-                  <tr key={inv.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold">{inv.invoice_no}</td>
-                    <td className="py-3 px-4 text-gray-500">{new Date(inv.period_start).toLocaleDateString()} - {new Date(inv.period_end).toLocaleDateString()}</td>
-                    <td className="py-3 px-4 font-bold">{formatPaise(inv.total_paise)}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase ${inv.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                        {inv.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-2">
-                      {inv.status === 'unpaid' && (
-                        <button 
-                          onClick={() => handlePayment(inv)}
-                          className="text-indigo-600 font-bold hover:underline"
-                        >
-                          Pay Now
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <h3 className="mb-4 font-bold text-gray-800">Invoice History</h3>
+          {invoiceQuery.isError ? (
+            <div className="text-sm text-red-600">
+              Unable to load invoice history.
+              <button type="button" className="ml-3 font-bold underline" onClick={() => invoiceQuery.refetch()}>Retry</button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100 text-[10px] font-bold uppercase text-gray-400">
+                    <th className="px-4 py-3">Invoice #</th>
+                    <th className="px-4 py-3">Period</th>
+                    <th className="px-4 py-3">Amount</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoiceHistory.map((invoice) => (
+                    <tr key={invoice.id} className="border-b border-gray-50 hover:bg-gray-50">
+                      <td className="px-4 py-3 font-mono font-bold">{invoice.invoice_no}</td>
+                      <td className="px-4 py-3 text-gray-500">
+                        {new Date(invoice.period_start).toLocaleDateString('en-IN')} – {new Date(invoice.period_end).toLocaleDateString('en-IN')}
+                      </td>
+                      <td className="px-4 py-3 font-bold">{formatPaise(invoice.total_paise)}</td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${invoice.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                          {invoice.status}
+                        </span>
+                      </td>
+                      <td className="space-x-2 px-4 py-3 text-right">
+                        {invoice.status !== 'paid' && <span className="text-xs text-gray-400">Awaiting tenant payment</span>}
+                        <button type="button" className="font-bold text-blue-600 hover:underline" onClick={() => downloadInvoice(invoice)}>
+                          View PDF
                         </button>
-                      )}
-                      <button className="text-blue-600 font-bold hover:underline">View PDF</button>
-                    </td>
-                  </tr>
-                ))}
-                {(!invoiceHistory || invoiceHistory.length === 0) && (
-                  <tr>
-                    <td colSpan="5" className="py-10 text-center text-gray-400 italic">No invoices generated yet.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {invoiceHistory.length === 0 && (
+                    <tr><td colSpan="5" className="py-10 text-center italic text-gray-400">No invoices generated yet.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       </div>
     </div>
@@ -544,4 +397,3 @@ const BillingConfigTab = ({ tenantId }) => {
 };
 
 export default BillingConfigTab;
-

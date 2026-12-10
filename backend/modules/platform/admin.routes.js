@@ -1,4 +1,4 @@
-﻿﻿﻿'use strict';
+﻿﻿'use strict';
 
 const express     = require('express');
 const router      = express.Router();
@@ -6,29 +6,56 @@ const { PrismaClient } = require('@prisma/client');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const auth        = require('../../shared/middleware/auth');
+const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 const nodemailer  = require('nodemailer');
+const { buildSmtpTransportOptions } = require('./smtpTransportOptions');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
-const { resolveTenantDbUrl } = require('./platform.service');
+const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
+const { deriveTenantSchemaName } = require('../../shared/utils/tenantStorageConfig');
+const { inspectTenantMigration } = require('./tenantMigrationInventory');
+const { getCentralKycRecordCount, getEmployeeCapacity } = require('./adminMetrics');
+const { validateTenantAdminUpdate, isValidTenantId } = require('./tenantAdminValidation');
+const { recordPlatformAdminAudit } = require('./platformAdminAudit');
+const { buildPlatformAuditQuery } = require('./platformAdminAuditQuery');
+const { buildProvisioningQueueQuery } = require('./adminProvisioningQuery');
+const { buildOperationalCompanyMappingQueueQuery } = require('./operationalCompanyMappingQueue');
+const { retryTenantProvisioning } = require('./provisioningRecovery.service');
+const { assertManualTenantActivationAllowed } = require('./tenantActivationPolicy');
+const { maskSensitiveSettings } = require('./adminSettingsSecurity');
+const { validatePlatformSettingsUpdate } = require('./platformSettingsValidation');
+const { buildTenantListQuery, isValidTenantCursor } = require('./adminTenantQuery');
+const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const {
   getDeletionReadiness,
   permanentlyDeleteTenant,
 } = require('./tenantDeletion.service');
+const {
+  listOperationalCompanyCandidates,
+  mapTenantOperationalCompany,
+} = require('./operationalCompanyMapping.service');
 
-const getCentral = () => centralPrisma;
+const getCentral = () => ({
+  $queryRaw: (strings, ...values) =>
+    withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw(strings, ...values)),
+  $queryRawUnsafe: (query, ...values) =>
+    withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRawUnsafe(query, ...values)),
+  $executeRaw: (strings, ...values) =>
+    withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw(strings, ...values)),
+});
+
+function resolveAdminTenantDbUrl(tenant) {
+  return resolveTenantStorageTarget(tenant, {
+    cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+    decryptValue: (value) => decrypt(value) || value,
+  }).databaseUrl;
+}
 
 /**
  * Middleware to enforce platform-level super admin access.
  */
-function superAdmin(req, res, next) {
-  if (!req.user || (!req.user.is_platform_admin && req.user.role !== 'super_admin')) {
-    return sendError(res, ERROR_CODES.FORBIDDEN, `${THEME.ICONS.LOCK} Super admin access required`, 403);
-  }
-  next();
-}
-
-router.use(auth, superAdmin);
+router.use(auth, requirePlatformAdmin);
 
 /**
  * Safely attempts to decrypt a value.
@@ -37,7 +64,7 @@ router.use(auth, superAdmin);
  */
 function tryDecrypt(val) {
   if (!val) return null;
-  try { return decrypt(val); } catch (e) { logger.debug(`${THEME.ICONS.LOCK} Decrypt failed for value: ${val.substring(0,10)}...`); return null; }
+  try { return decrypt(val); } catch (e) { logger.debug(`${THEME.ICONS.LOCK} Decrypt failed for a stored secret value.`); return null; }
 }
 
 /**
@@ -69,18 +96,23 @@ router.get('/stats', async (req, res) => {
   try {
     const c = getCentral();
 
-    const [allTenants, recentTenants, totalEmployees, kycCount] = await Promise.all([
+    const [allTenants, recentTenants, employeeCapacity, kycCount] = await Promise.all([
       c.$queryRaw`
         SELECT
-          COUNT(*)                                                    AS total,
+          COUNT(*) FILTER (WHERE deleted_at IS NULL)                  AS total,
           COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL)  AS active,
           COUNT(*) FILTER (WHERE is_active = false AND deleted_at IS NULL) AS suspended,
           COUNT(*) FILTER (WHERE deleted_at IS NOT NULL)              AS deleted,
-          COUNT(*) FILTER (WHERE plan = 'free')                       AS plan_free,
-          COUNT(*) FILTER (WHERE plan = 'trial')                      AS plan_trial,
-          COUNT(*) FILTER (WHERE plan = 'starter')                    AS plan_starter,
-          COUNT(*) FILTER (WHERE plan = 'pro')                        AS plan_pro,
-          COUNT(*) FILTER (WHERE plan = 'enterprise')                 AS plan_enterprise,
+          COUNT(*) FILTER (WHERE plan = 'free' AND deleted_at IS NULL)                       AS plan_free,
+          COUNT(*) FILTER (WHERE plan = 'trial' AND deleted_at IS NULL)                      AS plan_trial,
+          COUNT(*) FILTER (WHERE plan = 'starter' AND deleted_at IS NULL)                    AS plan_starter,
+          COUNT(*) FILTER (WHERE plan = 'pro' AND deleted_at IS NULL)                        AS plan_pro,
+          COUNT(*) FILTER (WHERE plan = 'enterprise' AND deleted_at IS NULL)                 AS plan_enterprise,
+          COUNT(*) FILTER (WHERE plan = 'free' AND is_active = true AND deleted_at IS NULL) AS active_plan_free,
+          COUNT(*) FILTER (WHERE plan = 'trial' AND is_active = true AND deleted_at IS NULL) AS active_plan_trial,
+          COUNT(*) FILTER (WHERE plan = 'starter' AND is_active = true AND deleted_at IS NULL) AS active_plan_starter,
+          COUNT(*) FILTER (WHERE plan = 'pro' AND is_active = true AND deleted_at IS NULL) AS active_plan_pro,
+          COUNT(*) FILTER (WHERE plan = 'enterprise' AND is_active = true AND deleted_at IS NULL) AS active_plan_enterprise,
           COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '7 days' AND deleted_at IS NULL) AS new_this_week,
           COUNT(*) FILTER (WHERE plan_expires_at IS NOT NULL AND plan_expires_at < NOW() + INTERVAL '7 days' AND plan_expires_at > NOW() AND deleted_at IS NULL) AS expiring_soon
         FROM tenants
@@ -92,17 +124,17 @@ router.get('/stats', async (req, res) => {
         ORDER BY created_at DESC
         LIMIT 10
       `,
-      c.$queryRaw`SELECT SUM(max_employees) as total FROM tenants WHERE deleted_at IS NULL`,
-      c.$queryRaw`SELECT COUNT(*) as total FROM kyc_cache`.catch(() => [{ total: 0 }])
+      getEmployeeCapacity(c.$queryRaw),
+      getCentralKycRecordCount(c.$queryRaw)
     ]);
 
     const stats = allTenants[0] || {};
 
     return sendSuccess(res, {
       totalTenants:  Number(stats.total || 0),
-      activeSubs:    Number(stats.active || 0),
-      totalEmployees: Number(totalEmployees[0]?.total || 0),
-      kycRecords:    Number(kycCount[0]?.total || 0),
+      activeSubs:    Number(stats.active || 0), // backward compat: active tenant accounts, not paid subscriptions
+      employeeCapacity,
+      kycRecords:    Number(kycCount || 0),
       
       total:         Number(stats.total || 0), // backward compat
       active:        Number(stats.active || 0), // backward compat
@@ -116,6 +148,13 @@ router.get('/stats', async (req, res) => {
         starter:    Number(stats.plan_starter || 0),
         pro:        Number(stats.plan_pro || 0),
         enterprise: Number(stats.plan_enterprise || 0),
+      },
+      byPlanActive: {
+        free:       Number(stats.active_plan_free || 0),
+        trial:      Number(stats.active_plan_trial || 0),
+        starter:    Number(stats.active_plan_starter || 0),
+        pro:        Number(stats.active_plan_pro || 0),
+        enterprise: Number(stats.active_plan_enterprise || 0),
       },
       recentTenants: recentTenants.map(t => ({
         id:         t.id,
@@ -135,48 +174,217 @@ router.get('/stats', async (req, res) => {
 });
 
 /**
+ * GET /audit-logs
+ * Central append-only Platform Admin audit history.
+ */
+router.get('/audit-logs', async (req, res) => {
+  try {
+    const query = buildPlatformAuditQuery({
+      cursor: req.query.cursor || null,
+      limit: req.query.limit || 50,
+      action: req.query.action || '',
+      targetType: req.query.targetType || '',
+    });
+    const rows = await getCentral().$queryRawUnsafe(query.sql, ...query.params);
+    const hasMore = rows.length > query.take;
+    const items = hasMore ? rows.slice(0, query.take) : rows;
+    return sendSuccess(res, {
+      items,
+      hasMore,
+      cursor: hasMore && items.length ? items[items.length - 1].id : null,
+    });
+  } catch (err) {
+    if (/Invalid audit cursor/.test(err.message)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    logger.error('[Admin/audit-logs] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load platform audit history', 500);
+  }
+});
+/**
+ * GET /provisioning-queue
+ * Read-only queue of failed or expired tenant provisioning leases.
+ */
+router.get('/provisioning-queue', async (req, res) => {
+  try {
+    const query = buildProvisioningQueueQuery({
+      status: req.query.status || 'all',
+      limit: req.query.limit || 20,
+      cursor: req.query.cursor || null,
+    });
+    const rows = await getCentral().$queryRawUnsafe(query.sql, ...query.params);
+    const hasMore = rows.length > query.take;
+    const items = hasMore ? rows.slice(0, query.take) : rows;
+    return sendSuccess(res, {
+      items,
+      hasMore,
+      cursor: hasMore && items.length ? items[items.length - 1].id : null,
+      recoveryActionsEnabled: true,
+      recoveryNotice: 'Manual recovery only activates a tenant when its existing company, administrator and Central identity records match. Missing bootstrap credentials are never recreated by this action.',
+    });
+  } catch (err) {
+    if (/Invalid provisioning queue/.test(err.message)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    logger.error('[Admin/provisioning-queue] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load provisioning recovery queue', 500);
+  }
+});
+/**
+ * POST /provisioning-queue/:id/retry
+ * Reconcile an existing tenant bootstrap and activate it only when its
+ * company, administrator and Central identity index already agree.
+ */
+router.post('/provisioning-queue/:id/retry', async (req, res) => {
+  const reason = String(req.body?.reason || '').trim();
+  try {
+    if (reason.length < 10 || reason.length > 500) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Provide a recovery reason between 10 and 500 characters.', 400);
+    }
+    const result = await retryTenantProvisioning({
+      tenantId: req.params.id,
+      reason,
+      actor: { id: req.user.id, email: req.user.email },
+      centralPrisma,
+      withPlatformAdminRLS,
+      PrismaClient,
+      resolveTenantStorageTarget,
+      decrypt,
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL,
+      logger,
+    });
+    return sendSuccess(res, result, 'Tenant provisioning recovery completed.');
+  } catch (err) {
+    if (['INVALID_TENANT_ID', 'INVALID_RECOVERY_REASON'].includes(err.code)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    if (err.code === 'TENANT_NOT_RECOVERABLE') {
+      return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    }
+    logger.warn('[Admin/provisioning-retry] Recovery did not activate tenant', {
+      tenantId: req.params.id,
+      code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED',
+    });
+    return res.status(503).json({
+      success: false,
+      code: err.publicCode || err.code || 'PROVISIONING_RECOVERY_FAILED',
+      message: 'Tenant could not be safely recovered. It remains inactive and requires the indicated support workflow.',
+    });
+  }
+});
+
+/**
+ * GET /tenants/:id/operational-company-candidates
+ * Lists verified active companies from a classified, ready tenant database.
+ * This is a read-only lookup; it never chooses or writes a mapping.
+ */
+router.get('/tenants/:id/operational-company-candidates', async (req, res) => {
+  try {
+    const result = await listOperationalCompanyCandidates({
+      tenantId: req.params.id,
+      centralPrisma,
+      withPlatformAdminRLS,
+      PrismaClient,
+      resolveTenantStorageTarget,
+      decrypt,
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL
+        || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+    });
+    return sendSuccess(res, result);
+  } catch (err) {
+    if (err.code === 'INVALID_TENANT_ID') return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    if (err.code === 'TENANT_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, err.message, 404);
+    if (['OPERATIONAL_COMPANY_ALREADY_MAPPED', 'TENANT_STORAGE_NOT_READY', 'TENANT_STORAGE_UNCLASSIFIED'].includes(err.code)) {
+      return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    }
+    logger.warn('[Admin/operational-company-candidates] Lookup failed', { tenantId: req.params.id, code: err.code || 'LOOKUP_FAILED' });
+    return sendError(res, ERROR_CODES.SERVER, 'Unable to inspect operational company records. Verify tenant storage connectivity and classification.', 503);
+  }
+});
+
+/**
+ * POST /tenants/:id/operational-company-mapping
+ * Permanently assigns the exact tenant-side companies.id to Central.
+ */
+router.post('/tenants/:id/operational-company-mapping', async (req, res) => {
+  try {
+    const result = await mapTenantOperationalCompany({
+      tenantId: req.params.id,
+      companyId: req.body?.companyId,
+      reason: req.body?.reason,
+      confirmation: req.body?.confirmation,
+      auditRequest: req,
+      centralPrisma,
+      withPlatformAdminRLS,
+      PrismaClient,
+      resolveTenantStorageTarget,
+      decrypt,
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL
+        || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+      recordPlatformAdminAudit,
+    });
+    return sendSuccess(res, result, 'Operational company identity mapped.');
+  } catch (err) {
+    if (['INVALID_TENANT_ID', 'INVALID_COMPANY_ID', 'INVALID_MAPPING_REASON', 'MAPPING_CONFIRMATION_REQUIRED'].includes(err.code)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    if (err.code === 'TENANT_NOT_FOUND' || err.code === 'COMPANY_NOT_FOUND') {
+      return sendError(res, ERROR_CODES.NOT_FOUND, err.message, 404);
+    }
+    if ([
+      'OPERATIONAL_COMPANY_ALREADY_MAPPED', 'TENANT_STORAGE_NOT_READY',
+      'COMPANY_TAX_ID_MISMATCH', 'COMPANY_TAX_ID_UNVERIFIED',
+      'OPERATIONAL_COMPANY_MAPPING_CONFLICT',
+    ].includes(err.code)) {
+      return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    }
+    logger.warn('[Admin/operational-company-mapping] Mapping failed', { tenantId: req.params.id, code: err.code || 'MAPPING_FAILED' });
+    return sendError(res, ERROR_CODES.SERVER, 'Identity mapping was not completed. No Central mapping was saved.', 503);
+  }
+});
+
+/**
+ * GET /identity-mapping-queue
+ * Read-only inventory of tenants without an immutable operational company identity.
+ */
+router.get('/identity-mapping-queue', async (req, res) => {
+  try {
+    const query = buildOperationalCompanyMappingQueueQuery({
+      status: req.query.status || 'all',
+      limit: req.query.limit || 50,
+      cursor: req.query.cursor || null,
+    });
+    const rows = await getCentral().$queryRawUnsafe(query.sql, ...query.params);
+    const hasMore = rows.length > query.take;
+    const items = hasMore ? rows.slice(0, query.take) : rows;
+    return sendSuccess(res, {
+      items,
+      hasMore,
+      cursor: hasMore && items.length ? items[items.length - 1].id : null,
+      mappingNotice: 'Identity mapping is a one-time audited action. Storage must be classified and ready before inspecting tenant companies.',
+    });
+  } catch (err) {
+    if (/Invalid identity mapping queue/.test(err.message)) {
+      return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    }
+    logger.error('[Admin/identity-mapping-queue] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load operational identity review queue', 500);
+  }
+});
+
+/**
  * GET /tenants
  * Lists all tenants with pagination, searching, and filtering.
  */
 router.get('/tenants', async (req, res) => {
   try {
+    if (!isValidTenantCursor(req.query.cursor)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Invalid tenant pagination cursor', 400);
+    }
     const c = getCentral();
-    const { search = '', plan = '', status = 'active', limit = 20, cursor } = req.query;
-    const take = Math.min(Number(limit) || 20, 100);
-
-    const conditions = [`deleted_at IS NULL`];
-    const params = [];
-    let idx = 1;
-
-    if (status === 'active')    conditions.push(`is_active = true`);
-    if (status === 'suspended') conditions.push(`is_active = false`);
-
-    if (plan) {
-      conditions.push(`plan = $${idx++}`);
-      params.push(plan);
-    }
-    if (search) {
-      conditions.push(`(name ILIKE $${idx} OR subdomain ILIKE $${idx} OR admin_email ILIKE $${idx} OR gstin ILIKE $${idx})`);
-      params.push(`%${search}%`);
-      idx++;
-    }
-    if (cursor) {
-      conditions.push(`created_at < (SELECT created_at FROM tenants WHERE id = $${idx++}::uuid)`);
-      params.push(cursor);
-    }
-
-    const where = conditions.join(' AND ');
-
-    const rows = await c.$queryRawUnsafe(
-      `SELECT id, name, subdomain, custom_domain, plan, plan_expires_at,
-              is_active, is_setup_complete, admin_name, admin_email, admin_phone,
-              gstin, state, city, db_mode, created_at, updated_at
-       FROM tenants
-       WHERE ${where}
-       ORDER BY created_at DESC
-       LIMIT ${take + 1}`,
-      ...params
-    );
+    const query = buildTenantListQuery(req.query);
+    const rows = await c.$queryRawUnsafe(query.sql, ...query.params);
+    const take = query.take;
 
     const hasMore = rows.length > take;
     const data    = hasMore ? rows.slice(0, take) : rows;
@@ -216,14 +424,13 @@ router.get('/tenants', async (req, res) => {
  * Retrieves full details for a specific tenant.
  */
 router.get('/tenants/:id', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
+  }
   try {
     const c = getCentral();
 
-    // Fix: Prevent 500 error when ID is "new" or other non-UUID strings
     const id = req.params.id;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
-      return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
-    }
 
     const rows = await c.$queryRaw`
       SELECT * FROM tenants
@@ -245,6 +452,9 @@ router.get('/tenants/:id', async (req, res) => {
       planExpiresAt:    t.plan_expires_at,
       maxEmployees:     t.max_employees,
       dbMode:           t.db_mode,
+      storageTier:      t.storage_tier,
+      storageStatus:    t.storage_status,
+      operationalCompanyId: t.operational_company_id,
       isActive:         t.is_active,
       isSetupComplete:  t.is_setup_complete,
       suspendedAt:      t.suspended_at,
@@ -278,6 +488,9 @@ router.get('/tenants/:id', async (req, res) => {
  * Updates tenant subscription and admin contact details.
  */
 router.put('/tenants/:id', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const {
@@ -286,6 +499,25 @@ router.put('/tenants/:id', async (req, res) => {
       primaryColor, backgroundColor, backgroundUrl, sitemapUrl, // Added branding fields
       adminName, adminEmail, adminPhone,
     } = req.body;
+
+    const normalizedPlan = plan !== undefined ? String(plan).trim().toLowerCase() : undefined;
+    const validation = validateTenantAdminUpdate(req.body);
+    if (!validation.valid) {
+      return sendError(res, ERROR_CODES.VALIDATION, validation.errors.join(' '), 400);
+    }
+
+
+    const normalizedMaxEmployees = maxEmployees !== undefined ? Number(maxEmployees) : undefined;
+    const normalizedPlanExpiresAt = planExpiresAt === '' ? null : planExpiresAt;
+
+    let normalizedCustomDomain = customDomain;
+    if (customDomain !== undefined && customDomain !== null) {
+      normalizedCustomDomain = String(customDomain).trim().toLowerCase().replace(/\.$/, '');
+      const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+      if (!domainPattern.test(normalizedCustomDomain)) {
+        return sendError(res, ERROR_CODES.VALIDATION, 'Enter a valid fully-qualified domain name without protocol, path, or port.', 400);
+      }
+    }
 
     const setParts = [`updated_at = NOW()`];
     const params   = [];
@@ -298,10 +530,10 @@ router.put('/tenants/:id', async (req, res) => {
       }
     };
 
-    set('plan',             plan);
-    set('plan_expires_at',  planExpiresAt);
-    set('max_employees',    maxEmployees);
-    set('custom_domain',    customDomain);
+    set('plan',             normalizedPlan);
+    set('plan_expires_at',  normalizedPlanExpiresAt);
+    set('max_employees',    normalizedMaxEmployees);
+    set('custom_domain',    normalizedCustomDomain);
     set('logo_url',         logoUrl);
     set('primary_color',    primaryColor);
     set('background_color', backgroundColor);
@@ -313,12 +545,24 @@ router.put('/tenants/:id', async (req, res) => {
 
     params.push(req.params.id);
 
-    const rows = await c.$queryRawUnsafe(
-      `UPDATE tenants SET ${setParts.join(', ')}
-       WHERE id = $${idx}::uuid AND deleted_at IS NULL
-       RETURNING id, name, plan, is_active, updated_at`,
-      ...params
-    );
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$queryRawUnsafe(
+        `UPDATE tenants SET ${setParts.join(', ')}
+         WHERE id = ${idx}::uuid AND deleted_at IS NULL
+         RETURNING id, name, plan, is_active, updated_at`,
+        ...params
+      );
+      if (updated.length) {
+        const allowedFields = ['plan', 'planExpiresAt', 'maxEmployees', 'customDomain', 'logoUrl', 'primaryColor', 'backgroundColor', 'backgroundUrl', 'sitemapUrl', 'adminName', 'adminEmail', 'adminPhone'];
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.updated',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          metadata: { changedFields: allowedFields.filter((field) => req.body?.[field] !== undefined) },
+        });
+      }
+      return updated;
+    });
 
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     return sendSuccess(res, rows[0], 'Tenant updated');
@@ -333,18 +577,36 @@ router.put('/tenants/:id', async (req, res) => {
  * Suspends a tenant's access to the portal.
  */
 router.post('/tenants/:id/suspend', async (req, res) => {
+  if (!isValidTenantId(String(req.params.id || ''))) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
-    const c = getCentral();
-    const { reason = '' } = req.body;
-    const rows = await c.$queryRaw`
-      UPDATE tenants
-      SET is_active = false,
-          suspended_at = NOW(),
-          suspension_reason = ${reason},
-          updated_at = NOW()
-      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
-      RETURNING id, name, is_active, suspended_at
-    `;
+    const rawReason = req.body?.reason;
+    if (rawReason !== undefined && typeof rawReason !== 'string') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Suspension reason must be text.', 400);
+    }
+    const reason = String(rawReason || '').trim().slice(0, 500);
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$queryRaw`
+        UPDATE tenants
+        SET is_active = false,
+            suspended_at = NOW(),
+            suspension_reason = ${reason || null},
+            updated_at = NOW()
+        WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+        RETURNING id, name, is_active, suspended_at
+      `;
+      if (updated.length) {
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.suspended',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          reason,
+          metadata: { changedFields: ['is_active', 'suspended_at', 'suspension_reason'] },
+        });
+      }
+      return updated;
+    });
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     return sendSuccess(res, rows[0], 'Tenant suspended');
   } catch (err) {
@@ -358,20 +620,67 @@ router.post('/tenants/:id/suspend', async (req, res) => {
  * Re-activates a suspended tenant.
  */
 router.post('/tenants/:id/activate', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!isValidTenantId(tenantId)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
-    const c = getCentral();
-    const rows = await c.$queryRaw`
-      UPDATE tenants
-      SET is_active = true,
-          suspended_at = NULL,
-          suspension_reason = NULL,
-          updated_at = NOW()
-      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
-      RETURNING id, name, is_active
-    `;
-    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const candidates = await tx.$queryRaw`
+        SELECT id, name, is_active, db_mode, db_url, schema_name, plan,
+               storage_tier, storage_status, is_setup_complete,
+               storage_lease_token, storage_lease_expires_at,
+               local_db_type, local_db_host, local_db_port, local_db_name,
+               local_db_user, local_db_pass, deleted_at
+          FROM public.tenants
+         WHERE id = ${tenantId}::uuid
+           AND deleted_at IS NULL
+         FOR UPDATE
+      `;
+      if (!candidates.length) {
+        const error = new Error('Tenant not found.');
+        error.code = 'TENANT_NOT_FOUND';
+        throw error;
+      }
+      assertManualTenantActivationAllowed(candidates[0]);
+      try {
+        resolveTenantStorageTarget(candidates[0], {
+          cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL
+            || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+          decryptValue: (value) => decrypt(value) || value,
+        });
+      } catch (storageError) {
+        const error = new Error('Tenant storage configuration is not eligible for activation. Verify the PostgreSQL target and deployment network policy first.');
+        error.code = 'TENANT_STORAGE_CONFIGURATION_INVALID';
+        throw error;
+      }
+      const updated = await tx.$queryRaw`
+        UPDATE public.tenants
+           SET is_active = true,
+               suspended_at = NULL,
+               suspension_reason = NULL,
+               updated_at = NOW()
+         WHERE id = ${tenantId}::uuid
+           AND is_active = false
+           AND deleted_at IS NULL
+        RETURNING id, name, is_active
+      `;
+      if (updated.length) {
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.activated',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          metadata: { changedFields: ['is_active', 'suspended_at', 'suspension_reason'] },
+        });
+      }
+      return updated;
+    });
+    if (!rows.length) return sendError(res, ERROR_CODES.CONFLICT, 'Tenant could not be activated.', 409);
     return sendSuccess(res, rows[0], 'Tenant activated');
   } catch (err) {
+    if (err.code === 'TENANT_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, err.message, 404);
+    if (err.code === 'TENANT_NOT_ACTIVATABLE') return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
+    if (err.code === 'TENANT_STORAGE_CONFIGURATION_INVALID') return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
     logger.error('[Admin/activate] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to activate', 500);
   }
@@ -382,9 +691,11 @@ router.post('/tenants/:id/activate', async (req, res) => {
 // Returns whether backup credentials are configured before hard-delete.
 // ================================================================
 router.get('/tenants/:id/deletion-readiness', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
-    const c = getCentral();
-    const data = await getDeletionReadiness(c, req.params.id);
+    const data = await withPlatformAdminRLS(centralPrisma, (tx) => getDeletionReadiness(tx, req.params.id));
     return sendSuccess(res, data);
   } catch (err) {
     if (err.status) {
@@ -404,6 +715,9 @@ router.get('/tenants/:id/deletion-readiness', async (req, res) => {
  * Completely wipes a tenant, their schema, and their files. Highly destructive.
  */
 router.post('/tenants/:id/delete-permanent', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const {
@@ -422,14 +736,14 @@ router.post('/tenants/:id/delete-permanent', async (req, res) => {
       return sendError(res, ERROR_CODES.FORBIDDEN, 'Incorrect delete password', 403);
     }
 
-    const result = await permanentlyDeleteTenant({
-      centralDb: c,
+    const result = await withPlatformAdminRLS(centralPrisma, (tx) => permanentlyDeleteTenant({
+      centralDb: tx,
       tenantId: req.params.id,
       actorEmail: req.user?.email,
       reason,
       confirmExternalDelete,
       backupConfig,
-    });
+    }));
 
     logger.info(
       `[Admin] Permanent delete: ${result.tenantName} (${result.subdomain}). ` +
@@ -457,13 +771,28 @@ router.post('/tenants/:id/delete-permanent', async (req, res) => {
  * Soft-deletes a tenant by setting deleted_at.
  */
 router.delete('/tenants/:id', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
-    const c = getCentral();
-    await c.$queryRaw`
-      UPDATE tenants
-      SET deleted_at = NOW(), is_active = false, updated_at = NOW()
-      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
-    `;
+    const rows = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$queryRaw`
+        UPDATE tenants
+        SET deleted_at = NOW(), is_active = false, updated_at = NOW()
+        WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+        RETURNING id
+      `;
+      if (updated.length) {
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'tenant.soft_deleted',
+          targetType: 'tenant',
+          targetId: updated[0].id,
+          metadata: { changedFields: ['deleted_at', 'is_active'] },
+        });
+      }
+      return updated;
+    });
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     return sendSuccess(res, null, 'Tenant deleted');
   } catch (err) {
     logger.error('[Admin/delete] Failure:', err);
@@ -476,10 +805,13 @@ router.delete('/tenants/:id', async (req, res) => {
  * Fetches current module access for a tenant.
  */
 router.get('/tenants/:id/modules', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const rows = await c.$queryRaw`
-      SELECT module_name, is_active, enabled_at, disabled_at
+      SELECT module_name, is_active, enabled_at, disabled_at, custom_price_paise
       FROM tenant_modules
       WHERE tenant_id = ${req.params.id}::uuid
     `;
@@ -491,6 +823,7 @@ router.get('/tenants/:id/modules', async (req, res) => {
       isActive:   enabled.has(name) ? enabled.get(name).is_active : false,
       enabledAt:  enabled.get(name)?.enabled_at  || null,
       disabledAt: enabled.get(name)?.disabled_at || null,
+      customPricePaise: enabled.get(name)?.custom_price_paise ?? null,
     }));
 
     return sendSuccess(res, { modules });
@@ -505,25 +838,45 @@ router.get('/tenants/:id/modules', async (req, res) => {
  * Updates which modules a tenant has enabled.
  */
 router.put('/tenants/:id/modules', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
-    const c = getCentral();
     const { modules } = req.body;
-    if (!Array.isArray(modules)) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'modules must be an array', 400);
+    if (!Array.isArray(modules) || modules.length > ALL_MODULES.length) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'modules must be a bounded array', 400);
+    }
+    if (modules.some((m) => !m || typeof m.name !== 'string' || !ALL_MODULES.includes(m.name))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'One or more module names are invalid', 400);
+    }
+    const normalizedModules = modules.map((m) => ({
+      name: m.name,
+      isActive: m.isActive === true,
+      customPricePaise: m.customPricePaise == null ? null : Number(m.customPricePaise),
+    }));
+    if (normalizedModules.some((m) => m.customPricePaise !== null && (!Number.isSafeInteger(m.customPricePaise) || m.customPricePaise < 0))) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Module custom prices must be non-negative integer paise values', 400);
     }
 
-    for (const m of modules) {
-      if (!ALL_MODULES.includes(m.name)) continue;
-      await c.$queryRaw`
-        INSERT INTO tenant_modules (tenant_id, module_name, is_active, enabled_at, custom_price_paise)
-        VALUES (${req.params.id}::uuid, ${m.name}, ${!!m.isActive}, NOW(), ${m.customPricePaise || null})
-        ON CONFLICT (tenant_id, module_name) DO UPDATE
-          SET is_active  = ${!!m.isActive},
-              custom_price_paise = ${m.customPricePaise || null},
-              enabled_at  = CASE WHEN ${!!m.isActive} THEN NOW() ELSE tenant_modules.enabled_at END,
-              disabled_at = CASE WHEN NOT ${!!m.isActive} THEN NOW() ELSE NULL END
-      `;
-    }
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      for (const m of normalizedModules) {
+        await tx.$executeRaw`
+          INSERT INTO tenant_modules (tenant_id, module_name, is_active, enabled_at, custom_price_paise)
+          VALUES (${req.params.id}::uuid, ${m.name}, ${m.isActive}, NOW(), ${m.customPricePaise})
+          ON CONFLICT (tenant_id, module_name) DO UPDATE
+            SET is_active = EXCLUDED.is_active,
+                custom_price_paise = EXCLUDED.custom_price_paise,
+                enabled_at = CASE WHEN EXCLUDED.is_active THEN NOW() ELSE tenant_modules.enabled_at END,
+                disabled_at = CASE WHEN NOT EXCLUDED.is_active THEN NOW() ELSE NULL END
+        `;
+      }
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.modules.updated',
+        targetType: 'tenant',
+        targetId: req.params.id,
+        metadata: { changedModules: normalizedModules.map(({ name, isActive }) => ({ name, isActive })) },
+      });
+    });
 
     return sendSuccess(res, null, 'Modules updated');
   } catch (err) {
@@ -537,16 +890,21 @@ router.put('/tenants/:id/modules', async (req, res) => {
  * Retrieves notification (SMTP/SMS) config directly from the tenant's database.
  */
 router.get('/tenants/:id/notifications', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     
     const c = getCentral();
     const tenantRows = await c.$queryRaw`
-      SELECT db_url, db_mode, schema_name FROM tenants
+      SELECT plan, db_url, db_mode, schema_name, storage_tier, storage_status,
+             local_db_type, local_db_host, local_db_port, local_db_name,
+             local_db_user, local_db_pass FROM tenants
       WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL LIMIT 1
     `;
     if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
 
-    const dbUrl = resolveTenantDbUrl(tenantRows[0].db_mode, tenantRows[0]);
+    const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
     if (!dbUrl) {
       return sendSuccess(res, { config: null, message: 'Tenant DB not provisioned yet' });
     }
@@ -589,15 +947,20 @@ router.get('/tenants/:id/notifications', async (req, res) => {
  * Updates notification settings in the tenant's database.
  */
 router.put('/tenants/:id/notifications', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const tenantRows = await c.$queryRaw`
-      SELECT db_url, db_mode, schema_name FROM tenants
+      SELECT plan, db_url, db_mode, schema_name, storage_tier, storage_status,
+             local_db_type, local_db_host, local_db_port, local_db_name,
+             local_db_user, local_db_pass FROM tenants
       WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL LIMIT 1
     `;
     if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
 
-    const dbUrl = resolveTenantDbUrl(tenantRows[0].db_mode, tenantRows[0]);
+    const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
     if (!dbUrl) return sendError(res, ERROR_CODES.VALIDATION, 'Tenant DB not provisioned yet', 400);
 
     const {
@@ -640,6 +1003,19 @@ router.put('/tenants/:id/notifications', async (req, res) => {
         });
       }
 
+      const changedFields = Object.keys(req.body || {}).filter((field) => !['emailPass', 'smsApiKey', 'waApiKey'].includes(field));
+      await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.notifications.updated',
+        targetType: 'tenant',
+        targetId: req.params.id,
+        metadata: {
+          changedFields,
+          emailSecretUpdated: !!emailPass,
+          smsSecretUpdated: !!smsApiKey,
+          whatsappSecretUpdated: !!waApiKey,
+        },
+      }));
+
       return sendSuccess(res, null, 'Notification config saved');
     } finally {
       await tenantDb.$disconnect();
@@ -655,15 +1031,20 @@ router.put('/tenants/:id/notifications', async (req, res) => {
  * Sends a test email using the tenant's SMTP configuration.
  */
 router.post('/tenants/:id/notifications/test', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
   try {
     const c = getCentral();
     const tenantRows = await c.$queryRaw`
-      SELECT db_url, db_mode, schema_name, admin_email FROM tenants
+      SELECT plan, db_url, db_mode, schema_name, storage_tier, storage_status,
+             local_db_type, local_db_host, local_db_port, local_db_name,
+             local_db_user, local_db_pass, admin_email FROM tenants
       WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL LIMIT 1
     `;
     if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
 
-    const dbUrl = resolveTenantDbUrl(tenantRows[0].db_mode, tenantRows[0]);
+    const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
     const toEmail  = req.body.toEmail || tenantRows[0].admin_email;
 
     if (!dbUrl) return sendError(res, ERROR_CODES.VALIDATION, 'Tenant DB not provisioned', 400);
@@ -682,13 +1063,13 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
     }
 
     const pass = cfg.email_pass_enc ? tryDecrypt(cfg.email_pass_enc) : '';
-    const transporter = nodemailer.createTransport({
-      host:   cfg.email_host,
-      port:   cfg.email_port || 587,
-      secure: cfg.email_ssl  || false,
-      auth:   cfg.email_user ? { user: cfg.email_user, pass } : undefined,
-      tls:    { rejectUnauthorized: false },
-    });
+    const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
+      host: cfg.email_host,
+      port: cfg.email_port || 587,
+      secure: cfg.email_ssl || false,
+      user: cfg.email_user,
+      pass,
+    }));
 
     await transporter.verify();
     await transporter.sendMail({
@@ -709,6 +1090,13 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
       await tenantDb2.$disconnect();
     }
 
+    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+      action: 'tenant.notifications.smtp_test_sent',
+      targetType: 'tenant',
+      targetId: req.params.id,
+      metadata: { deliveryVerified: true },
+    }));
+
     return sendSuccess(res, { sentTo: toEmail }, 'Test email sent successfully');
   } catch (err) {
     logger.error('[Admin/test email] Failure:', err);
@@ -716,10 +1104,6 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
   }
 });
 
-/**
- * GET /settings
- * Fetches all global platform settings from the central database.
- */
 router.get('/settings', async (req, res) => {
   try {
     const c = getCentral();
@@ -784,12 +1168,15 @@ router.get('/settings', async (req, res) => {
       let vals = r.values || {};
       // Safety: Handle case where DB might return JSON as string
       if (typeof vals === 'string') { try { vals = JSON.parse(vals); } catch (e) { vals = {}; } }
+      vals = maskSensitiveSettings(vals);
 
       const key = normalizeSectionId(r.id);
 
-      // Mask sensitive fields in response for browser security
-      if (key === 'Email / SMTP'     && vals.smtpPass)  { vals.smtpPass = '********';  vals.hasSmtpPass = true; }
-      if (key === 'SMS gateway'      && vals.smsApiKey) { vals.smsApiKey = '********'; vals.hasSmsKey = true; }
+      // Preserve UI presence flags while ensuring unknown/nested secret fields
+      // are also masked before any section is returned to the browser.
+      if (key === 'Email / SMTP' && vals.smtpPass) vals.hasSmtpPass = true;
+      if (key === 'SMS gateway' && vals.smsApiKey) vals.hasSmsKey = true;
+      if (key === 'GST settings' && vals.gstApiKey) vals.hasGstApiKey = true;
 
       if (settings[key]) {
         settings[key] = { ...settings[key], ...vals }; 
@@ -808,83 +1195,6 @@ router.get('/settings', async (req, res) => {
 });
 
 /**
- * GET /plans
- * Returns the dynamic configuration object needed by PricingManager.
- */
-router.get('/plans', async (req, res) => {
-  try {
-    const c = getCentral();
-    const row = await c.$queryRaw`SELECT values FROM platform_settings WHERE id = 'Subscription Plans' LIMIT 1`;
-    
-    const defaults = { 
-      plans: [
-        { id: 'starter', name: 'Starter', price: 2999, maxEmployees: 100, features: ['Core HR', 'Payroll'] },
-        { id: 'pro', name: 'Professional', price: 7999, maxEmployees: null, features: ['Advanced HR', 'Recruitment'] }
-      ], 
-      modulePricing: {},
-      discounts: { tenure: [], bundle: {} },
-      promoCodes: [],
-      gstRate: 18 
-    };
-
-    if (row.length && row[0].values) {
-      return sendSuccess(res, { ...defaults, ...row[0].values });
-    }
-    return sendSuccess(res, defaults);
-  } catch (err) {
-    return sendError(res, ERROR_CODES.SERVER, 'Failed to load plans', 500);
-  }
-});
-
-/**
- * GET /plans
- * Returns the dynamic platform plan catalog based on market research and the pricing guide.
- */
-router.get('/plans', async (req, res) => {
-  const plans = [
-    { 
-      id: 'starter', 
-      name: 'Starter', 
-      price: 1499, 
-      originalPrice: 2999,
-      period: 'month', 
-      baseEmployees: 25,
-      expansionPrice: 50,
-      features: ['Core HR Foundation', 'Attendance & Leave', 'Standard Support'],
-      modules: [
-        { id: 'payroll', name: 'Payroll', price: 30, type: 'per_employee', desc: 'Auto-filing & TDS' },
-        { id: 'compliance', name: 'Compliance', price: 18, type: 'per_employee', desc: 'PF/ESI/PT/LWF' },
-        { id: 'field_force', name: 'Field Force', price: 25, type: 'per_employee', desc: 'GPS Tracking' }
-      ]
-    },
-    { 
-      id: 'pro', 
-      name: 'Professional', 
-      price: 4999, 
-      period: 'month', 
-      highlight: true, 
-      baseEmployees: 100,
-      expansionPrice: 40,
-      features: ['Everything in Starter', 'Recruitment ATS', 'Priority Support'],
-      modules: [
-        { id: 'payroll', name: 'Payroll', price: 25, type: 'per_employee' },
-        { id: 'recruitment', name: 'Recruitment', price: 1200, type: 'flat', desc: 'ATS & Job Boards' },
-        { id: 'performance', name: 'Performance', price: 900, type: 'flat', desc: 'KRA/KPI Appraisal' }
-      ]
-    },
-    { 
-      id: 'enterprise', 
-      name: 'Enterprise', 
-      price: null, 
-      period: null, 
-      features: ['No Employee Limits', 'Own Server Deployment', 'Dedicated Account Manager'],
-      note: 'Per-employee hosting fees are waived for "Own Cloud" or "On-Premise" models.'
-    }
-  ];
-  return sendSuccess(res, { plans, gstRate: 18 });
-});
-
-/**
  * PUT /settings
  * Saves global platform configuration (Platform, SMTP, SMS, etc.)
  */
@@ -898,6 +1208,11 @@ router.put('/settings', async (req, res) => {
     }
 
     const targetId = normalizeSectionId(section);
+    if (typeof targetId !== 'string' || !targetId) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Settings section is invalid', 400);
+    }
+    validatePlatformSettingsUpdate(targetId, values);
+    let changedFields = Object.keys(values);
 
     logger.info(`${THEME.ICONS.SAVE} [Admin/settings] Updating section: ${targetId}`);
 
@@ -920,16 +1235,26 @@ router.put('/settings', async (req, res) => {
       delete values.gstApiKey;
     }
 
-    await c.$executeRaw`
-      INSERT INTO platform_settings (id, values, updated_at)
-      VALUES (${targetId}, ${JSON.stringify(values)}::jsonb, NOW())
-      ON CONFLICT (id) DO UPDATE SET
-        values = platform_settings.values || ${JSON.stringify(values)}::jsonb,
-        updated_at = NOW()
-    `;
+    changedFields = Object.keys(values);
+    if (!changedFields.length) return sendSuccess(res, null, 'No settings changes to save');
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await tx.$executeRaw`
+        INSERT INTO platform_settings (id, values, updated_at)
+        VALUES (${targetId}, ${JSON.stringify(values)}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE SET
+          values = platform_settings.values || ${JSON.stringify(values)}::jsonb,
+          updated_at = NOW()
+      `;
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'platform.settings.updated',
+        targetType: 'platform_settings',
+        metadata: { section: targetId, changedFields },
+      });
+    });
 
     return sendSuccess(res, null, 'Settings saved');
   } catch (err) {
+    if (err.status === 400) return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
     logger.error('[Admin/settings update] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to save settings', 500);
   }
@@ -953,7 +1278,7 @@ router.post('/test-smtp', async (req, res) => {
     const smtpHost = host || saved.smtpHost || process.env.SMTP_HOST;
     const smtpPort = Number(port || saved.smtpPort || process.env.SMTP_PORT || 587);
     const smtpUser = user || saved.smtpUser || process.env.SMTP_USER || '';
-    const smtpPass = pass || tryDecrypt(saved.smtpPass) || saved.smtpPass || process.env.SMTP_PASS;
+    const smtpPass = pass || tryDecrypt(saved.smtpPass) || process.env.SMTP_PASS;
     const smtpFrom = from || saved.smtpFrom || process.env.SMTP_FROM || smtpUser;
     
     let smtpSecureInput = secure !== undefined ? secure : saved.smtpSecure;
@@ -965,13 +1290,13 @@ router.post('/test-smtp', async (req, res) => {
     if (smtpPort === 587) smtpSecure = false;
     if (smtpPort === 465) smtpSecure = true;
 
-    const transporter = nodemailer.createTransport({
-      host:   smtpHost,
-      port:   smtpPort,
+    const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
+      host: smtpHost,
+      port: smtpPort,
       secure: smtpSecure,
-      auth:   { user: smtpUser, pass: smtpPass },
-      tls:    { rejectUnauthorized: false }
-    });
+      user: smtpUser,
+      pass: smtpPass,
+    }));
 
     await transporter.sendMail({
       from:    smtpFrom,
@@ -980,10 +1305,106 @@ router.post('/test-smtp', async (req, res) => {
       text:    `${THEME.ICONS.INFO} If you are reading this, your platform-level SMTP configuration is working correctly.`,
     });
 
+    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+      action: 'platform.smtp_test_sent',
+      targetType: 'platform_settings',
+      metadata: { deliveryVerified: true },
+    }));
+
     return sendSuccess(res, { sentTo: toEmail }, 'Test email sent');
   } catch (err) {
     logger.error(`${THEME.ICONS.ERROR} [Admin/test-smtp] Failure:`, err);
-    return sendError(res, ERROR_CODES.SERVER, `${THEME.ICONS.ERROR} SMTP test failed: ${err.message}`, 500);
+    return sendError(res, ERROR_CODES.SERVER, 'SMTP test failed. Check the platform server logs for diagnostic details.', 500);
+  }
+});
+
+
+// ================================================================
+// GET /tenants/:id/migration-history
+// Returns the latest read-only inventory audit snapshots for one tenant.
+// ================================================================
+router.get('/tenants/:id/migration-history', async (req, res) => {
+  const tenantId = req.params.id;
+  if (!isValidTenantId(tenantId)) {
+    return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
+  }
+  try {
+    const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      SELECT id, status, source_schema, destination_schema,
+             source_storage_tier, target_storage_tier, blockers,
+             inventory, requested_by_email, created_at
+      FROM tenant_migration_jobs
+      WHERE tenant_id = ${tenantId}::uuid
+      ORDER BY created_at DESC
+      LIMIT 20
+    `);
+    return sendSuccess(res, rows, 'Tenant migration audit history loaded');
+  } catch (err) {
+    logger.error('[Admin/tenant-migration-history] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Unable to load tenant migration audit history', 500);
+  }
+});
+
+// ================================================================
+// GET /tenants/:id/migration-preview
+// Read-only inventory for shared-schema to paid dedicated-schema migration.
+// No schema creation, data copy, or tenant activation is performed.
+// ================================================================
+router.get('/tenants/:id/migration-preview', async (req, res) => {
+  const tenantId = req.params.id;
+  if (!isValidTenantId(tenantId)) {
+    return sendError(res, ERROR_CODES.NOT_FOUND, 'Invalid tenant ID format', 404);
+  }
+  try {
+    const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      SELECT id, plan, gstin, pan, db_mode, db_url, schema_name, storage_tier, storage_status,
+             local_db_type, local_db_host, local_db_port, local_db_name, local_db_user, local_db_pass
+      FROM tenants
+      WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `);
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+
+    const tenant = rows[0];
+    if (tenant.db_mode !== 'cloud' || tenant.storage_tier !== 'shared') {
+      return sendError(res, ERROR_CODES.VALIDATION,
+        'Migration preview is currently for managed-cloud tenants moving from shared public storage to a dedicated schema.',
+        409, { code: 'TENANT_STORAGE_NOT_MIGRATABLE' });
+    }
+
+    const source = resolveTenantStorageTarget(tenant, {
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL,
+      decryptValue: (value) => decrypt(value) || value,
+    });
+    const inventory = await inspectTenantMigration({
+      databaseUrl: source.databaseUrl,
+      tenantId,
+      gstin: tenant.gstin,
+      pan: tenant.pan,
+      sourceSchema: source.schemaName,
+      destinationSchema: deriveTenantSchemaName(tenantId),
+    });
+    const status = inventory.blockers.length ? 'blocked' : 'inventory_only';
+    const jobRows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+      INSERT INTO tenant_migration_jobs (
+        tenant_id, status, source_schema, destination_schema,
+        source_storage_tier, target_storage_tier, inventory, blockers,
+        requested_by_email, created_at
+      ) VALUES (
+        ${tenantId}::uuid, ${status}, ${inventory.sourceSchema},
+        ${inventory.destinationSchema}, ${tenant.storage_tier},
+        'dedicated_schema', ${JSON.stringify(inventory)}::jsonb,
+        ${JSON.stringify(inventory.blockers)}::jsonb,
+        ${req.user?.email || null}, NOW()
+      )
+      RETURNING id
+    `);
+    inventory.jobId = jobRows[0]?.id || null;
+    inventory.jobStatus = status;
+    return sendSuccess(res, inventory, 'Read-only migration inventory generated and audited');
+  } catch (err) {
+    logger.error('[Admin/tenant-migration-preview] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Unable to generate tenant migration inventory', 500);
   }
 });
 

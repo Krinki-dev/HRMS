@@ -1,0 +1,386 @@
+# HRMS — Consolidated Master GAP Register (Reconciliation Draft)
+
+- **Document ID:** HRMS-AUDIT-M00-002
+- **Date:** 2026-12-03 (Asia/Kolkata)
+- **Repository:** `Krinki-dev/HRMS`
+- **Branch:** `architecture/postgres-tenant-isolation`
+- **Coverage:** GAP-0001 through GAP-0154 (154 historical IDs)
+- **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
+
+## Reading this register
+
+This is a normalized reconciliation draft built from the existing master risk register and status-matrix evidence. It deliberately preserves historical IDs. It does not claim that all findings are distinct root causes, nor that any issue has been freshly reproduced or verified closed.
+
+- **Self** means the ID remains its own tracking row pending any further confirmed disposition.
+- **Superseded / Consolidated / Residual** rows remain in history but must not create duplicate implementation work.
+- **Inherited audit record** means source claims and status are copied/normalized from existing project documentation, not re-tested on the current runtime.
+- No row is marked Verified Closed by this reconciliation alone.
+- GAP-0097 is confirmed as a duplicate of GAP-0039: Phase 45 records the same employee CSV serializer weakness and same formula-prefix/control-whitespace remediation. Keep both historical IDs; use one canonical remediation task under GAP-0039. Phase 138's GAP-0154 is also a narrower re-discovery of GAP-0089: both concern KYC automation task cancellation without company/actor ownership checks. Preserve GAP-0154 as a historical alias; the single remediation item is GAP-0089.
+
+## Canonical disposition mappings already explicit in source records
+
+| Historical ID | Canonical ID / disposition |
+|---|---|
+| GAP-0030 | Superseded / not a defect under frozen architecture |
+| GAP-0033 | Superseded at source level; runtime acceptance remains separate |
+| GAP-0041 | GAP-0003 |
+| GAP-0052 | GAP-0006 (scope expansion) |
+| GAP-0053 | GAP-0035 |
+| GAP-0054 | GAP-0034 |
+| GAP-0059 | GAP-0032 (residual scope) |
+| GAP-0109 | GAP-0091 |
+| GAP-0117 | GAP-0082 |
+| GAP-0097 | GAP-0039 — confirmed duplicate; historical alias retained |
+| GAP-0154 | GAP-0089 — confirmed duplicate/subset; historical alias retained (Phase 138 re-discovery of unscoped KYC task cancellation) |
+
+## Master table — one row per historical ID
+
+| Historical ID | Priority | Inherited status / concise finding | Canonical disposition | Verification boundary |
+|---|---|---|---|---|
+| GAP-0001 | P0 | Fixed — Awaiting real HTTP/PostgreSQL/browser login, OTP and refresh E2E; current auth tests are primarily source-text assertions, with a separate real-PostgreSQL middleware test | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0002 | P0 | Open — selected mocked ownership tests and real PostgreSQL Payroll/Compliance integration tests exist, but no exhaustive two-company operational isolation suite across all company-owned models and routes | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0003 | P0 | Open — operational Prisma schema says PostgreSQL, but its only migration history is a whitespace-suffixed directory with `migration_lock.toml` provider `mssql` and a SQL Server init migration; no canonical PostgreSQL baseline | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0004 | P0 | Partially implemented — signup preflights target PostgreSQL and minimum schema, creates Central lease/index, atomically seeds company/role/admin, and activates only with live lease token; no full disposable Central+tenant lifecycle test or paid promotion proof | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0005 | P1 | Open — signup creates a 30-minute lease and marks seed failures inactive/failed, but there is no expired-lease recovery/reclaim worker or admin retry path; failed tenant subdomain/email records block a fresh registration attempt | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0006 | P0 | Open — backup service only supports ready dedicated schema/database targets; shared/legacy backups are explicitly blocked, no restore implementation exists, and the deletion service correctly fails closed pending restore proof | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0007 | P1 | Open — core HR workflow remains an integration acceptance gate; no complete Employee → Attendance → Leave → Payroll → Compliance E2E evidence is recorded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0008 | P1 | Partially addressed — Razorpay now verifies webhook signatures, requires provider event ID, persists a unique event inbox row with payload hash, and uses conditional invoice/order settlement; other providers are disabled/ack-only, and exact duplicate/concurrency/replay behavior lacks dedicated tests | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0009 | P1 | Open — route-wide RBAC/object ownership remains incomplete; Phase 104 confirms Recruitment interview controller/service argument mismatches and interview ID-only access paths without company/interviewer assignment binding | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0010 | P2 | Open — XLSX schema/validator is not connected to a real workbook pipeline; employee import/export is JSON bulk import and CSV | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0011 | P1 | Partially addressed at helper level — ClamAV INSTREAM scanner fails closed for missing/unavailable/invalid responses, but upload routes do not invoke it; MinIO bucket is private and presigned URLs are time-limited, but authorized-download ownership checks are not established | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0012 | P1 | Open — complete browser E2E and responsive coverage is not established; the current frontend workflow proves a production build, not user journeys | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0013 | P1 | Open — staging/deployment/monitoring readiness remains a release gate; repository evidence does not establish a complete operational runbook | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0014 | P1 | Open — module-level product completeness outside core HR remains unresolved; specific module defects are tracked separately and must not be double-counted | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0015 | P1 | Open — all five legacy HR pages still call `/hr/*` API paths, while server mounts only module APIs under `/api/v1/employees`, `/attendance`, `/leave`, `/payroll` and `/dashboard`; no `/hr` router is mounted | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0016 | P1 | Open — tenant-domain HR sidebar and HR dashboard link to `/leave`, but the tenant-domain route tree declares `/leaves`; `/leave` routes exist only in the platform-root AppLayout route set | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0017 | P1 | Open — ESS nested route declarations use absolute `/leave-apply` and `/payslips` children under parent `/ess`, rather than paths relative to the parent; runtime router validation/rendering is not covered | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0018 | P1 | Open — source shows `attendance.edit` guards on regularization/overtime approvals and company-bound employee checks in approval services; complete authorization and regression proof remains outstanding | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0019 | P1 | Partially addressed — backend PostgreSQL test workflow exists and runs `npm test`; frontend workflow remains build-only with no browser E2E job | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0020 | P0 | Fixed — Awaiting real WebSocket integration verification; a helper test covers identity and one-time consume/replay, but not TTL expiry, endpoint/upgrade or multi-replica behavior | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0021 | P0 | Verified Closed — missing handler export only | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0022 | P1 | Fixed — Awaiting exact-head CI and authenticated API E2E; route permission guard and regression assertion are recorded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0023 | P1 | Fixed — Awaiting exact-head CI and authenticated API E2E; controller DB wiring and self-service/HR identity checks are recorded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0024 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0025 | P1 | Fixed at source — Awaiting focused regression verification; `closeCycle`, `approveGoal` and `finalizeAppraisal` now resolve the target through company-owned cycle relations before writing | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0026 | P1 | Fixed — Awaiting exact-head CI/E2E and full lifecycle verification; selected service ownership checks and negative tests are recorded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0027 | P1 | Open — asset return validates the asset's company but fetches the active allocation only by `asset_id`; it does not independently validate the allocation employee belongs to the same company | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0028 | P1 | Open — Expenses receipt upload uses unbounded Multer memoryStorage, has no route permission guard, content sniffing or ClamAV invocation, and returns a presigned object URL; receipt download/claim ownership binding is not proven | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0029 | P1 | Fixed — Awaiting authenticated API E2E; controller DB contract and run/employee/bonus ownership checks are recorded with CI regression tests | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0030 | P0 | Superseded / Not a defect under approved architecture | — | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0031 | P1 | Open — PostgreSQL backend CI now provisions disposable databases, but later audit records test-suite skip/coverage concerns; exact-head zero-skip proof is pending | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0032 | P1 | Partially addressed — onboarding progress/save-step/complete routes exist in mounted `brand.routes.js`; only the payroll salary-components endpoint remains missing | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0033 | P1 | Superseded at source level; runtime acceptance remains separate | — | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0034 | P2 | Open — frontend settings client calls `/settings/notifications`, but mounted backend notification configuration routes are under `/config/notifications/notifications` | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0035 | P1 | Open — backup artifacts are gzip-compressed but are uploaded without application-layer encryption; credential encryption does not protect the SQL dump | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0036 | P1 | Fixed — Awaiting authenticated API E2E; parent employee company validation and negative regression tests are recorded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0037 | P1 | Open — employee photos are written to local uploads and the entire /uploads tree is publicly served; upload accepts MIME-header allowlist only (not content sniffing), with no malware scan or employee consent/revocation contract | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0038 | P2 | Open — relational XLSX validator/schema is not wired to a real workbook import/export pipeline; current employee import/export paths are JSON bulk import and CSV | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0039 | P1 | Open — employee CSV export quotes fields but does not neutralize spreadsheet formula-leading values | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0040 | P2 | Open — current check-in controller/service signatures now align and location/IP capture is intentionally disabled pending an approved privacy/consent policy; original argument-mismatch claim needs disposition | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0041 | P1 | Superseded duplicate | GAP-0003 | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0042 | P1 | Partially addressed — registration gate checks `CUSTOMER_DATABASE_CONNECTIONS_ENABLED`, but the shared storage resolver itself accepts `external_cloud`/`local` descriptors without consulting the feature flag; every resolver caller and egress boundary must be proven gated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0043 | P1 | Fixed at source — legacy `/settings/db-config/test` handler now returns HTTP 410 and does not open a database connection; API regression verification remains | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0044 | P1 | Fixed at source for the reviewed Settings API — legacy DB-config GET/PUT now return HTTP 410, preventing the recorded unredacted URL/password response; regression verification remains | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0045 | P1 | Partially addressed — legacy Settings DB-config API is disabled with HTTP 410, but stale UI/configuration references and canonical storage migration evidence still need reconciliation | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0046 | P1 | Open — acceptance expanded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0047 | P1 | Open — Central KYC RLS policy is platform-admin-only while active KYC helpers use tenant RLS context; deployed application role ownership/BYPASSRLS remains unverified | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0048 | P1 | Fixed at source — bootstrap and upgrade SQL now contain matching Central RLS policies for the 17-model set; clean-install/upgrade catalog and deployed-role verification remain pending | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0049 | P2 | Open — static inventory found 30 of 55 declared operational relations without a declared FK-column index/unique index; actual catalog and query-plan impact are unknown | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0050 | P1 | Open — backup scheduler is not started by the inspected server bootstrap; scheduler compares `backup_time` while schema defines `schedule_time`, and `schedule` frequency is not evaluated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0051 | P1 | Open — deploy start path runs a Central SQL migration on every deployment and catches failures without making startup fail closed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0052 | P1 | Consolidated scope; not a separate top-level task | GAP-0006 | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0053 | P1 | Consolidated duplicate | GAP-0035 | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0054 | P2 | Consolidated duplicate | GAP-0034 | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0055 | P2 | Open — Phase 18 static route comparison found frontend requests `GET /employees/:id/addresses` while backend declares `GET /:id/addresses/:type` | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0056 | P1 | Open — Phase 18 static route comparison found receipt upload URL and multipart field mismatch between frontend and Expenses backend | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0057 | P1 | Open — Phase 18 static route comparison found employee-photo frontend uses POST while backend declares PUT `/:id/photo` | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0058 | P1 | Open — Billing request contract mismatch: frontend sends `planId/period`, backend subscription order requires `planSlug/selectedAddons/billingMonths`; response unwrapping is separately tracked under GAP-0060 | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0059 | P1 | Residual scope under canonical finding | GAP-0032 | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0060 | P1 | Open — global Axios interceptor unwraps `response.data.data` while dashboard, onboarding and Billing consumers also unwrap, risking undefined payloads and failed resume/checkout | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0061 | P1 | Open — automation queue is an in-process array with per-process concurrency; startWorker only logs and does not recover persisted pending/running tasks after restart; no durable claim/lease | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0062 | P1 | Open — `.env.example` omits active runtime variables for ClamAV, customer DB gating, cloud tenant DB URL and Central direct URL; deployment values are unknown | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0063 | P1 | Open — MinIO client silently falls back to `minioadmin/minioadmin`; server ensures bucket at startup but does not reject default credentials before connecting in production | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0064 | P1 | Open — shared encryption helper has a hard-coded fallback key when `ENCRYPTION_KEY` is absent; direct scripts/workers may bypass server startup validation | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0065 | P1 | Fixed — Awaiting verification; ambiguous multi-membership password reset now requires explicit eligible workspace and binds token persistence/email to that tenant DB | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0066 | P0 | Verified Closed — payment controller syntax defect only | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0067 | P1 | Fixed — Awaiting verification; OTP identifier now includes Central tenant, operational company and normalized email in both send and verify paths | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0068 | P1 | Open — login/OTP/reset now anchor through Central `central_user_index.user_id`, but one email per Central tenant still maps to only one operational user; multi-company same-login support is blocked on schema design/backfill | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0069 | P1 | Fixed — Awaiting verification; forgot-password resolver call now passes `(activeDb, tenantId, normalizedEmail, requestedCompanyId)` in the declared order | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0070 | P1 | Fixed — exact-head CI verified for the scoped Attendance Prisma schema contract at source SHA `32573389b9e1a5cfee00d24a54ff4dade179aa08`; broader Attendance risks remain open | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0071 | P1 | Open — ShiftAssignmentPage uses canonical Settings routes, but duplicate Attendance controller handlers still call missing service methods for updateShift, deleteShift and loadNationalHolidays | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0072 | P1 | Fixed — exact-head CI verified for scoped shift-assignment employee/company ownership at source SHA `32573389b9e1a5cfee00d24a54ff4dade179aa08` | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0073 | P1 | Open — Attendance shift/holiday writes use Attendance module permissions without the Settings-side setup-complete/admin-role gate; role-name allowlists and seeded role templates are inconsistent | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0074 | P1 | Open — OneDrive obtains an app-only client-credentials token but upload and retention call Microsoft Graph `/me/drive`, which is not a valid app-only user context; backup upload/retention path is not demonstrated working | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0075 | P1 | Open — inspected tenant deletion and backup application paths support Google Drive and OneDrive only; no Syntern-managed backup provider is evidenced | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0076 | P1 | Open — backup scheduler function exists but standard server startup does not invoke it; scheduler ownership/replica topology and tenant identity mapping remain unresolved | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0077 | P1 | Open — hourly scheduler compares config.backup_time, while Central Prisma backup_config schema uses schedule_time/schedule fields; frequency, timezone and missed-window behavior are not implemented/proven | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0078 | P1 | Open — Railway startup chains a Central schema-mutation script that catches migration errors and may continue boot; statements are executed separately without guaranteed transaction semantics | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0079 | P1 | Open — checkout still calculates employee overage when employeeCount exceeds plan.employee_cap, conflicting with the owner's explicit fixed-plan/no-employee-ceiling/no-overage decision | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0080 | P1 | Open — Trial entitlements enable only selected catalog plan modules plus selected add-ons, not all standard HRMS features as the owner directed; Trial plan also persists selected plan employee cap/overage settings | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0081 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0082 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0083 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0084 | P2 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0085 | P3 | Open — dormant helper revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0086 | P2 | Open — revalidated/expanded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0087 | P2 | Open — Settings GET `/departments`, `/designations` and `/branches` are mounted without any `settings.view` permission middleware; service queries are company-scoped but any authenticated user can invoke them | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0088 | P1 | Open — evidence expanded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0089 | P1 | Open — evidence expanded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0090 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0091 | P1 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0092 | P1 | Open — Dashboard `/stats` and `/activity` require a companyId to be present but omit it from the actual operational count/list predicates | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0093 | P2 | Open — not wired revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0094 | P2 | Open — acceptance expanded | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0095 | P1 | Open — platform route guard still accepts JWT/tenant role `super_admin` as alternative to Central platform-admin flag | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0096 | P1 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0097 | P2 | Duplicate of GAP-0039 — same employee CSV formula-injection weakness: quoted cells are not neutralized against formula prefixes/control-whitespace variants | GAP-0039 | Historical ID retained; one canonical remediation task; source evidence cross-referenced to Phase 45; current implementation still requires fresh verification |
+| GAP-0098 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0099 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0100 | P1 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0101 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0102 | P2 | Open — revalidated Phase 48/85 | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0103 | P2 | Open — revalidated Phase 49 | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0104 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0105 | P2 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0106 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0107 | P2 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0108 | P1 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0109 | P1 | Superseded duplicate | GAP-0091 | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0110 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0111 | P1 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0112 | P2 | Open — Attendance bulk-mark and Leave audit writers reference a non-existent Prisma `audit_logs.meta` field and swallow the resulting failure | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0113 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0114 | P2 | Open — six Recruitment interview/offer controller actions omit `req.db` while service methods require DB as the first argument; no controller-service contract test exists | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0115 | P1 | Open — migration-job trigger function has malformed PL/pgSQL dollar-quote delimiters in the Central migration SQL; no SQL parse/clean-install test exists for this file | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0116 | P2 | Open — per-datasource Prisma client cache in tenant middleware is an unbounded process-local object with no idle eviction, disconnect-all or shutdown cleanup | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0117 | P1 | Superseded duplicate | GAP-0082 | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0118 | P2 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0119 | P2 | Open — dependent-reference inventory counts a NULL attendance.employee_id in both `orphan_rows` and `nullableReferenceRows`; categories overlap and may mislead audit interpretation | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0120 | P1 | Verified Closed (source + disposable PostgreSQL CI): fresh bootstrap and upgrade use the same tenant-scoped KYC RLS policy; legacy NULL-tenant rows are platform-admin-only; same Aadhaar hash can coexist across tenants; non-owner/non-BYPASSRLS app-role CRUD/isolation tests pass. | Self | Exact-head commit 104fed94052ac9384acdcd636dc1c093c999b020; Backend Tests run 2096 passed (300/300); Tenant Migration PostgreSQL Integration run 1444 passed; upgrade + fresh-bootstrap KYC behavior tests passed. No production DB/catalog was accessed. |
+| GAP-0121 | P1 | Open — candidate creation writes `data.jobId` into `candidates.job_id` without verifying the referenced job posting belongs to the authenticated company or is open/active | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0122 | P1 | Open — Leave apply/approve/reject/cancel split application status and balance/attendance changes across independent writes; balance checks and pending/used deltas are race-prone without conditional reservation or transaction | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0123 | P2 | Open — Attendance regularization approval and overtime-to-comp-off split related writes; transaction, conditional state transition and idempotent accrual not proven | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0124 | P1 | Open — tenant-local user_id lookup remains unbound to signed Central tenant | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0125 | P1 | Open — refresh ignores blacklist and does not consume old token on rotation | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0126 | P2 | Open — reset token consumption and password update remain separate writes | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0127 | P1 | Open — concurrent OTP verification can consume one-time code more than once | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0128 | P1 | Open — SMTP TLS certificate verification disabled in shared and test-email transports | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0129 | P2 | Open — SMTP transporter cache omits password/TLS mode and is not invalidated on settings update | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0130 | P1 | Open — Dashboard statistics and birthdays lack authenticated company scoping | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0131 | P2 | Open — Dashboard frontend calls API methods that are not exported; panels silently empty | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0132 | P1 | Open — candidate conversion writes a field absent from Employee Prisma model | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0133 | P2 | Open — concurrent appraisal submissions can create duplicate records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0134 | P2 | Open — concurrent goal creation can exceed 100% cycle weightage | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0135 | P2 | Open — concurrent asset allocation can create multiple active allocations | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0136 | P1 | Open — employee document metadata and file URL exposed without sensitive-data permission | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0137 | P2 | Open — document creator can self-assert verification without separate reviewer authorization | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0138 | P1 | Open — manual LOP edits do not fully recalculate payslip/statutory bases and run aggregates | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0139 | P2 | Open — repeated payroll publication can resend payslip emails without delivery idempotency | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0140 | P2 | Open — backup retention cleanup reads only first Google Drive and OneDrive pages | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0141 | P1 | Open — employee nested-resource bulk replacement deletes then inserts without one transaction | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0142 | P2 | Open — bulk PF/UAN updates can partially commit across employees | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0143 | P1 | Open — employee bank-account mutations lack dedicated sensitive-write permission | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0144 | P1 | Open — Form 16 bulk response lacks dedicated sensitive-export permission | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0145 | P2 | Open — payslip publication email claims PDF attachment but caller supplies no PDF buffer | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0146 | P2 | Open — user-controlled values interpolated into outbound HTML without contextual escaping | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0147 | P2 | Open — application logs contain unmasked personal identifiers | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0148 | P1 | Open — KYC upload persists files before HR authorization and leaks temp files on early returns | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0149 | P1 | Open — KYC ZIP parser lacks expanded-size, entry-count and compression-ratio limits | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0150 | P1 | Open — GST automation routes lack authentication/rate limits and retain unbounded task records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0151 | P1 | Open — Aadhaar Offline e-KYC XML parser extracts data without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed data/hash | Self | Phase 136 source-confirmed; no forged XML test |
+| GAP-0152 | P2 | Open — shared automation router and nested KYC router declare overlapping endpoints; root router is mounted first and shadows nested handlers | Self | Phase 136 source-confirmed mount order; no HTTP route trace |
+| GAP-0153 | P1 | Open — tenant-configurable SMTP host/port can initiate outbound connections without an explicit destination/egress policy | Self | Phase 137 source-confirmed configuration/transport path; no private address contacted |
+| GAP-0154 | P2 | Superseded duplicate/subset of GAP-0089 — KYC automation task cancellation lacks company/actor ownership checks | GAP-0089 | Phase 138 source evidence is a narrower re-discovery; no cross-company request executed |
+
+## Counts and limits
+
+- Historical IDs represented: **154 / 154**.
+- IDs intentionally preserved: all 154.
+- Explicit duplicate/supersession/consolidation mappings: **11**. Confirmed one-task aliases/duplicates: GAP-0041→0003, GAP-0053→0035, GAP-0054→0034, GAP-0097→0039, GAP-0109→0091, GAP-0117→0082 and GAP-0154→0089. GAP-0052 remains scope expansion under GAP-0006; GAP-0059 remains residual scope under GAP-0032. GAP-0030 is not a defect under frozen architecture; GAP-0033 is superseded at source with residual runtime acceptance tracked separately.
+- Canonical finding/workstream groups after the explicit disposition crosswalk: **143** (154 historical IDs less 7 confirmed duplicate aliases, 1 residual-scope ID, 1 scope-expansion ID and 2 superseded records). This is not an exact technical root-cause count: broad findings can bundle multiple causes and related findings can share controls. Exact unique root-cause count remains unverified.
+- Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
+- Priority/status counts are intentionally not published as release metrics because source rows are phase-specific and several summaries are inherited snapshots.
+
+## Next minimum actions
+
+1. Review the 153 historical rows with current source evidence; do not repeat broad discovery.
+2. Continue reviewing any remaining related-ID relationships; GAP-0097 → GAP-0039 is adjudicated.
+3. Import detailed evidence paths and acceptance criteria from the existing matrix/register into canonical task records.
+4. Align the module completion tracker to canonical IDs.
+5. Close Module 00 only after the master table, detailed register and tracker agree.
+
+**Safety:** Documentation-only reconciliation. No application code, tests, schema, SQL, database, deployment, payment provider or customer data was changed or accessed.
+
+
+
+## Primary module ownership map — reconciled (2026-12-03)
+
+Ownership means the accountable product/technical module, not an individual assignee. Classification uses the original risk-register stream labels and exact phase finding descriptions where available. Some findings are deliberately assigned to cross-cutting workstreams because their acceptance spans multiple modules; these are explicit ownership classifications, not unassigned records. Duplicate and superseded IDs retain their historical area for traceability; remediation stays with the canonical ID.
+
+| Historical ID | Primary module owner | Evidence basis |
+|---|---|---|
+| GAP-0001 | Authentication / Authorization | Exact phase finding description |
+| GAP-0002 | Platform Architecture / Database | Inherited stream/register summary |
+| GAP-0003 | Platform Architecture / Database | Inherited stream/register summary |
+| GAP-0004 | Authentication / Authorization | Inherited stream/register summary |
+| GAP-0005 | Platform / Onboarding | Inherited stream/register summary |
+| GAP-0006 | Backup / Restore | Inherited stream/register summary |
+| GAP-0007 | Cross-cutting workstream / Core HR end-to-end journey | Inherited stream/register summary |
+| GAP-0008 | Billing | Inherited stream/register summary |
+| GAP-0009 | Cross-cutting workstream / RBAC and object ownership | Inherited stream/register summary |
+| GAP-0010 | Import / Export | Inherited stream/register summary |
+| GAP-0011 | File Storage / Security | Inherited stream/register summary |
+| GAP-0012 | Cross-cutting workstream / Frontend E2E and UX acceptance | Inherited stream/register summary |
+| GAP-0013 | Cross-cutting workstream / Platform operations and release readiness | Inherited stream/register summary |
+| GAP-0014 | Cross-cutting workstream / Product completeness and module coverage | Inherited stream/register summary |
+| GAP-0015 | Frontend / HR route-to-API integration | Inherited stream/register summary |
+| GAP-0016 | Frontend / API Integration | Inherited stream/register summary |
+| GAP-0017 | Frontend / API Integration | Inherited stream/register summary |
+| GAP-0018 | Attendance / authorization | Inherited stream/register summary |
+| GAP-0019 | Cross-cutting workstream / CI, integration and test coverage | Inherited stream/register summary |
+| GAP-0020 | Notifications | Exact phase finding description |
+| GAP-0021 | Billing | Exact phase finding description |
+| GAP-0022 | Leave / authorization | Inherited stream/register summary |
+| GAP-0023 | Leave | Inherited stream/register summary |
+| GAP-0024 | Recruitment / ownership | Inherited stream/register summary |
+| GAP-0025 | Performance | Inherited stream/register summary |
+| GAP-0026 | Training / ownership | Inherited stream/register summary |
+| GAP-0027 | Assets | Inherited stream/register summary |
+| GAP-0028 | Expenses | Inherited stream/register summary |
+| GAP-0029 | Payroll / Compliance | Inherited stream/register summary |
+| GAP-0030 | Tenant RLS / architecture (superseded) | Inherited stream/register summary |
+| GAP-0031 | CI / PostgreSQL integration | Inherited stream/register summary |
+| GAP-0032 | Onboarding / API integration | Inherited stream/register summary |
+| GAP-0033 | Company documents / onboarding (superseded at source) | Inherited stream/register summary |
+| GAP-0034 | Notifications | Inherited stream/register summary |
+| GAP-0035 | Backup / Restore | Inherited stream/register summary |
+| GAP-0036 | Employees | Inherited stream/register summary |
+| GAP-0037 | Employees | Inherited stream/register summary |
+| GAP-0038 | Import / Export / XLSX | Inherited stream/register summary |
+| GAP-0039 | Employees | Inherited stream/register summary |
+| GAP-0040 | Attendance | Inherited stream/register summary |
+| GAP-0041 | PostgreSQL migrations (duplicate of GAP-0003) | Exact phase finding description |
+| GAP-0042 | Tenant storage / outbound network security | Exact phase finding description |
+| GAP-0043 | Settings / legacy DB-config retirement | Exact phase finding description |
+| GAP-0044 | Settings / credential exposure | Exact phase finding description |
+| GAP-0045 | Settings / legacy storage configuration | Exact phase finding description |
+| GAP-0046 | Employees / organization-reference ownership | Exact phase finding description |
+| GAP-0047 | Central KYC / RLS | Exact phase finding description |
+| GAP-0048 | Platform Architecture / Database | Exact phase finding description |
+| GAP-0049 | PostgreSQL schema / index integrity | Exact phase finding description |
+| GAP-0050 | Backup / Restore | Exact phase finding description |
+| GAP-0051 | Platform Architecture / Database | Exact phase finding description |
+| GAP-0052 | Backup / restore (scope expansion) | Exact phase finding description |
+| GAP-0053 | Backup encryption (duplicate of GAP-0035) | Exact phase finding description |
+| GAP-0054 | Notifications configuration (duplicate of GAP-0034) | Exact phase finding description |
+| GAP-0055 | Employees / address API contract | Exact phase finding description |
+| GAP-0056 | Expenses / upload API contract | Exact phase finding description |
+| GAP-0057 | Employees / photo API contract | Exact phase finding description |
+| GAP-0058 | Billing | Exact phase finding description |
+| GAP-0059 | Onboarding (residual of GAP-0032) | Exact phase finding description |
+| GAP-0060 | Frontend / API response contract | Exact phase finding description |
+| GAP-0061 | Automation / durable queue | Exact phase finding description |
+| GAP-0062 | Platform Operations / environment configuration | Exact phase finding description |
+| GAP-0063 | File Storage / Security | Exact phase finding description |
+| GAP-0064 | Security / encryption key management | Exact phase finding description |
+| GAP-0065 | Authentication / password reset workspace | Exact phase finding description |
+| GAP-0066 | Billing | Exact phase finding description |
+| GAP-0067 | Authentication / Authorization | Exact phase finding description |
+| GAP-0068 | Authentication / Authorization | Exact phase finding description |
+| GAP-0069 | Authentication / password reset resolver | Exact phase finding description |
+| GAP-0070 | Attendance | Exact phase finding description |
+| GAP-0071 | Attendance | Exact phase finding description |
+| GAP-0072 | Attendance | Exact phase finding description |
+| GAP-0073 | Attendance / shift setup authorization | Exact phase finding description |
+| GAP-0074 | Backup / Restore | Exact phase finding description |
+| GAP-0075 | Backup / Restore | Exact phase finding description |
+| GAP-0076 | Backup / scheduler lifecycle | Exact phase finding description |
+| GAP-0077 | Backup / Restore | Exact phase finding description |
+| GAP-0078 | Backup / Restore | Exact phase finding description |
+| GAP-0079 | Billing / plan employee-cap policy | Inherited stream/register summary |
+| GAP-0080 | Billing / trial entitlements | Inherited stream/register summary |
+| GAP-0081 | Payroll / Compliance | Exact phase finding description |
+| GAP-0082 | Employees / nested record ownership | Exact phase finding description |
+| GAP-0083 | Expenses | Exact phase finding description |
+| GAP-0084 | Assets | Exact phase finding description |
+| GAP-0085 | Notifications | Exact phase finding description |
+| GAP-0086 | Payroll / Compliance | Exact phase finding description |
+| GAP-0087 | Settings / authorization | Exact phase finding description |
+| GAP-0088 | Automation / KYC task confidentiality | Exact phase finding description |
+| GAP-0089 | Automation / KYC task lifecycle and cancellation authorization | Phase 42 and later source-audit descriptions; Phase 138 GAP-0154 duplicate adjudication |
+| GAP-0090 | Central KYC / contact verification | Exact phase finding description |
+| GAP-0091 | KYC / Automation | Exact phase finding description |
+| GAP-0092 | Dashboard / company data isolation | Exact phase finding description |
+| GAP-0093 | Notifications | Exact phase finding description |
+| GAP-0094 | Attendance / Leave shift integrity | Exact phase finding description |
+| GAP-0095 | Platform Admin / privilege boundary | Exact phase finding description |
+| GAP-0096 | Employees / export authorization | Exact phase finding description |
+| GAP-0097 | Employees / CSV export (duplicate of GAP-0039) | Exact phase finding description |
+| GAP-0098 | Notifications | Exact phase finding description |
+| GAP-0099 | Platform / Onboarding | Exact phase finding description |
+| GAP-0100 | Billing / subscription tenant authorization | Exact phase finding description |
+| GAP-0101 | Billing | Exact phase finding description |
+| GAP-0102 | Tenant migration inventory / relational integrity | Exact phase finding description |
+| GAP-0103 | Notifications | Exact phase finding description |
+| GAP-0104 | Recruitment | Exact phase finding description |
+| GAP-0105 | Training | Exact phase finding description |
+| GAP-0106 | Payroll / Compliance | Exact phase finding description |
+| GAP-0107 | Payroll / Compliance | Exact phase finding description |
+| GAP-0108 | Audit Logs / company isolation | Exact phase finding description |
+| GAP-0109 | Central KYC / identity (duplicate of GAP-0091) | Inherited stream/register summary |
+| GAP-0110 | Billing / event attribution | Inherited stream/register summary |
+| GAP-0111 | Platform Architecture / migration actor identity | Inherited stream/register summary |
+| GAP-0112 | Attendance | Inherited stream/register summary |
+| GAP-0113 | KYC Automation / worker datasource propagation | Inherited stream/register summary |
+| GAP-0114 | Recruitment | Inherited stream/register summary |
+| GAP-0115 | Platform Architecture / Database | Inherited stream/register summary |
+| GAP-0116 | Tenant middleware / Prisma client lifecycle | Inherited stream/register summary |
+| GAP-0117 | Employees / nested ownership (duplicate of GAP-0082) | Inherited stream/register summary |
+| GAP-0118 | Onboarding / employee reference integrity | Inherited stream/register summary |
+| GAP-0119 | Tenant migration inventory / count accuracy | Inherited stream/register summary |
+| GAP-0120 | Central KYC / RLS policy parity | Inherited stream/register summary |
+| GAP-0121 | Recruitment | Inherited stream/register summary |
+| GAP-0122 | Attendance | Inherited stream/register summary |
+| GAP-0123 | Attendance | Inherited stream/register summary |
+| GAP-0124 | Platform Admin / Central identity binding | Inherited stream/register summary |
+| GAP-0125 | Authentication / refresh token lifecycle | Inherited stream/register summary |
+| GAP-0126 | Authentication / reset token lifecycle | Inherited stream/register summary |
+| GAP-0127 | Authentication / Authorization | Inherited stream/register summary |
+| GAP-0128 | Notifications | Inherited stream/register summary |
+| GAP-0129 | Notifications | Inherited stream/register summary |
+| GAP-0130 | Dashboard / Reports | Inherited stream/register summary |
+| GAP-0131 | Dashboard / Reports | Inherited stream/register summary |
+| GAP-0132 | Recruitment / employee conversion | Inherited stream/register summary |
+| GAP-0133 | Performance | Inherited stream/register summary |
+| GAP-0134 | Performance / goal concurrency | Inherited stream/register summary |
+| GAP-0135 | Assets | Inherited stream/register summary |
+| GAP-0136 | Employees / sensitive document access | Inherited stream/register summary |
+| GAP-0137 | Employees / document verification | Inherited stream/register summary |
+| GAP-0138 | Payroll / Compliance | Inherited stream/register summary |
+| GAP-0139 | Payroll / Compliance | Inherited stream/register summary |
+| GAP-0140 | Backup / Restore | Inherited stream/register summary |
+| GAP-0141 | Employees | Inherited stream/register summary |
+| GAP-0142 | Compliance / PF-UAN batch integrity | Exact phase finding description |
+| GAP-0143 | Employees / sensitive bank writes | Inherited stream/register summary |
+| GAP-0144 | Compliance / Form 16 sensitive export | Inherited stream/register summary |
+| GAP-0145 | Payroll / Compliance | Inherited stream/register summary |
+| GAP-0146 | Notifications / email HTML escaping | Inherited stream/register summary |
+| GAP-0147 | Platform Operations / PII log redaction | Inherited stream/register summary |
+| GAP-0148 | KYC / Automation | Inherited stream/register summary |
+| GAP-0149 | KYC / Automation | Inherited stream/register summary |
+| GAP-0150 | GST Automation / public route abuse | Inherited stream/register summary |
+
+| GAP-0151 | KYC / Aadhaar authenticity | Phase 136 source review |
+| GAP-0152 | Automation / KYC route ownership | Phase 136 source review |
+| GAP-0153 | Notifications / SMTP outbound network security | Phase 137 source review |
+| GAP-0154 | Automation / KYC task cancellation authorization (historical alias of GAP-0089) | Phase 138 source review; duplicate/subset adjudicated |
+
+
+## Phase 138 duplicate adjudication — GAP-0154 → GAP-0089
+
+Phase 138 allocated GAP-0154 for the KYC task cancellation handler's ID-only update. The older GAP-0089 already records the same mounted Automation cancellation endpoint defect: update by task ID without company or actor predicate. Phase 138's scope is a narrower re-discovery, not an independent root cause. Preserve GAP-0154 for traceability, set its canonical disposition to GAP-0089, and maintain one remediation task under GAP-0089. GAP-0089 remains P1 because the older record also covers related CAPTCHA/OTP/confirmation task-input write paths that must be checked for company-scoped conditional writes. GAP-0154 retains its historical P2 observation but must not be counted as another open defect.
+
+
+## Ownership reconciliation result
+
+The previous handoff's count of 10 provisional owners was not supported by the actual table. The owner map contains six deliberately cross-cutting workstreams (GAP-0007, GAP-0009, GAP-0012, GAP-0013, GAP-0014 and GAP-0019); these are now explicitly named cross-cutting workstreams, not unresolved or unassigned ownership. GAP-0089's former “phase source lookup required” label is resolved to Automation / KYC task lifecycle and cancellation authorization from Phase 42 and later register evidence. All 154 historical IDs therefore have an accountable primary module/workstream classification; individual staffing is outside this ownership map.

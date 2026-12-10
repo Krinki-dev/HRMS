@@ -1,0 +1,59 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+function validatePostgresMigrationDirectory(migrationRoot) {
+  const lockPath = path.join(migrationRoot, 'migration_lock.toml');
+  if (!fs.existsSync(lockPath)) {
+    return { ok: false, reason: 'Canonical PostgreSQL migration_lock.toml is missing.' };
+  }
+
+  const lock = fs.readFileSync(lockPath, 'utf8');
+  if (!/^\s*provider\s*=\s*"postgresql"\s*$/m.test(lock)) {
+    return { ok: false, reason: 'Migration provider must be exactly postgresql.' };
+  }
+
+  const entries = fs.readdirSync(migrationRoot, { withFileTypes: true });
+  const migrationFiles = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(migrationRoot, entry.name, 'migration.sql'))
+    .filter((file) => fs.existsSync(file));
+
+  if (migrationFiles.length === 0) {
+    return { ok: false, reason: 'No canonical migration.sql exists; refusing to report a successful no-op deploy.' };
+  }
+
+  for (const file of migrationFiles) {
+    const sql = fs.readFileSync(file, 'utf8');
+    if (/\bBEGIN\s+TRY\b|\bEND\s+TRY\b|\bNVARCHAR\b|\bDATETIME2\b|\[dbo\]/i.test(sql)) {
+      return { ok: false, reason: 'SQL Server syntax detected in a PostgreSQL migration: ' + path.basename(path.dirname(file)) };
+    }
+  }
+
+  return { ok: true, migrationCount: migrationFiles.length };
+}
+
+if (require.main === module) {
+  const migrationRoot = path.resolve(__dirname, '../prisma/migrations');
+  const validation = validatePostgresMigrationDirectory(migrationRoot);
+  if (!validation.ok) {
+    console.error('[migrate] BLOCKED: ' + validation.reason);
+    process.exitCode = 1;
+  } else {
+    console.log('[migrate] Validated ' + validation.migrationCount + ' PostgreSQL migration(s).');
+    const result = spawnSync('npx', ['prisma', 'migrate', 'deploy', '--schema=prisma/schema.prisma'], {
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
+    if (result.error) {
+      console.error('[migrate] Failed to start Prisma CLI:', result.error.message);
+      process.exitCode = 1;
+    } else {
+      process.exitCode = result.status === null ? 1 : result.status;
+    }
+  }
+}
+
+module.exports = { validatePostgresMigrationDirectory };

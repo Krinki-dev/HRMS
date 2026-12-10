@@ -1,0 +1,95 @@
+name: Backend Tests
+
+on:
+  push:
+    branches:
+      - architecture/postgres-tenant-isolation
+      - feature/platform-provisioning-recovery
+  pull_request:
+    branches:
+      - main
+      - architecture/postgres-tenant-isolation
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      CI_POSTGRES_ADMIN_URL: postgresql://postgres:test@localhost:5432/postgres
+      CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_test?schema=public
+      AUTH_TEST_CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_test?schema=public
+      AUTH_TEST_JWT_SECRET: auth-integration-test-secret-32-chars-min
+      DEV_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      DEV_TENANT_DIRECT_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      PAYROLL_TEST_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      COMPLIANCE_TEST_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      TENANT_MIGRATION_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      RLS_TEST_APP_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_test?schema=public
+      CENTRAL_RLS_POLICY_TEST_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_test
+      CENTRAL_RLS_FRESH_POLICY_TEST_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_fresh_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Create disposable test databases
+        run: node test/ci/create-test-databases.js
+      - name: Generate Prisma clients
+        run: |
+          npx prisma generate --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma/central.prisma
+      - name: Push Central test schema
+        run: npx prisma db push --schema=prisma/central.prisma --skip-generate --accept-data-loss
+      - name: Push tenant test schema
+        run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
+      - name: Apply tenant refresh-token replay guard
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261207_refresh_token_replay_guard.sql
+      - name: Apply fresh Central SQL bootstrap
+        env:
+          CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public
+        run: node test/ci/apply-central-bootstrap.js
+      - name: Apply Central KYC tenant-policy migration (upgrade-path fixture)
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_central_kyc_tenant_isolation.sql
+      - name: Apply Central tenant-migration-jobs DDL (upgrade-path fixture)
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261125_tenant_migration_jobs.sql
+      - name: Apply Central RLS policies
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261128_central_rls_policy_completion.sql
+      - name: Seed Central auth and RLS fixtures
+        run: npx prisma db execute --schema=prisma/central.prisma --file=test/ci/central-rls-seed.sql
+      - name: Seed fresh Central bootstrap fixtures
+        env:
+          CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public
+        run: npx prisma db execute --schema=prisma/central.prisma --file=test/ci/central-rls-seed.sql
+      - name: Apply canonical Central schema migration twice (transaction and idempotency)
+        run: node scripts/apply_canonical_schema_migration.js && node scripts/apply_canonical_schema_migration.js
+
+      - name: Apply Central platform audit migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261207_platform_admin_audit_logs.sql && npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261207_platform_admin_audit_logs.sql
+      - name: Apply operational company identity migration
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_tenant_operational_company_identity.sql
+      - name: Apply administrator bootstrap recovery token migration
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_platform_admin_bootstrap_tokens.sql
+      - name: Run backend tests
+        run: npm test
