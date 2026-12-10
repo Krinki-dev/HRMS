@@ -207,6 +207,8 @@ model central_kyc_records {
   country          String?   @default("India")
   pc               String?
   pht              String?
+  signature_verified_at DateTime? @db.Timestamptz
+  signature_certificate_fingerprint String?
   task_id          String?
   created_at       DateTime  @default(now()) @db.Timestamptz
 
