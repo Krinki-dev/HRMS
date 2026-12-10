@@ -30,6 +30,60 @@ CREATE TABLE IF NOT EXISTS public.candidate_verification_sessions (
   )
 );
 
+
+-- Keep the migration correct when Prisma db push has already created the
+-- structural tables in CI or a controlled deployment. Prisma schema models do
+-- not express these CHECK constraints or the append-only event FK.
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_sessions_status_check' AND conrelid = 'public.candidate_verification_sessions'::regclass) THEN
+    ALTER TABLE public.candidate_verification_sessions
+      ADD CONSTRAINT candidate_verification_sessions_status_check
+      CHECK (status IN ('issued', 'consented', 'alternative_requested', 'consent_withdrawn', 'revoked', 'expired'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_sessions_selected_method_check' AND conrelid = 'public.candidate_verification_sessions'::regclass) THEN
+    ALTER TABLE public.candidate_verification_sessions
+      ADD CONSTRAINT candidate_verification_sessions_selected_method_check
+      CHECK (selected_method IS NULL OR selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_consistency' AND conrelid = 'public.candidate_verification_sessions'::regclass) THEN
+    ALTER TABLE public.candidate_verification_sessions
+      ADD CONSTRAINT candidate_verification_consent_consistency CHECK (
+        (selected_method IN ('uidai_portal_download', 'existing_zip')
+          AND consent_accepted = TRUE AND consent_accepted_at IS NOT NULL AND consent_version IS NOT NULL)
+        OR (selected_method = 'alternative_id' AND consent_accepted = FALSE)
+        OR selected_method IS NULL
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_events_event_type_check' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_consent_events_event_type_check
+      CHECK (event_type IN ('consent_granted', 'alternative_requested', 'consent_withdrawn'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_events_selected_method_check' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_consent_events_selected_method_check
+      CHECK (selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_event_consent_consistency' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_event_consent_consistency CHECK (
+        (event_type = 'consent_granted' AND accepted = TRUE
+          AND selected_method IN ('uidai_portal_download', 'existing_zip')
+          AND consent_version IS NOT NULL)
+        OR (event_type = 'alternative_requested' AND accepted = FALSE
+          AND selected_method = 'alternative_id')
+        OR (event_type = 'consent_withdrawn' AND accepted = FALSE
+          AND selected_method IN ('uidai_portal_download', 'existing_zip'))
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_events_session_id_fkey' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_consent_events_session_id_fkey
+      FOREIGN KEY (session_id) REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT;
+  END IF;
+END $;
+
 CREATE INDEX IF NOT EXISTS candidate_verification_sessions_tenant_candidate_idx
   ON public.candidate_verification_sessions (tenant_id, company_id, candidate_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS candidate_verification_sessions_expiry_idx
