@@ -1,18 +1,12 @@
 ﻿const express  = require('express');
-const multer   = require('multer');
-const path     = require('path');
-const fs       = require('fs');
 const router   = express.Router();
 
 const { enqueue }        = require('./automation.queue');
-const { encrypt, decrypt } = require('../../shared/utils/encryption');
+const { decrypt } = require('../../shared/utils/encryption');
 const {
   findKycByHash,
   findKycById,
-  createKycRecord,
-  upsertKycRecord,
   linkKycToEmployee,
-  verifyHash,
   hashAadhaar,
 } = require('../../shared/utils/centralDb');
 
@@ -23,28 +17,6 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 router.use(auth);
 
 const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
-
-const uploadDir = path.join(__dirname, '../../../uploads/kyc_temp');
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-
-const multerStore = multer.diskStorage({
-  destination: (_q, _f, cb) => cb(null, uploadDir),
-  filename:    (_q,  f, cb) => {
-    const ext  = path.extname(f.originalname).toLowerCase();
-    const name = Date.now() + '_' + require('crypto').randomBytes(6).toString('hex') + ext;
-    cb(null, name);
-  },
-});
-const upload = multer({
-  storage:    multerStore,
-  limits:     { fileSize: 20 * 1024 * 1024 },
-  fileFilter: (_q, f, cb) => {
-    const ok = ['.zip','.xml','.jpg','.jpeg','.png'].includes(
-      path.extname(f.originalname).toLowerCase()
-    );
-    cb(null, ok);
-  },
-});
 
 function fmtTask(t, full = false) {
   return {
@@ -66,12 +38,6 @@ function fmtTask(t, full = false) {
 }
 const safeJson = s => { try { return JSON.parse(s); } catch { return s; } };
 const taskResult = (stored) => safeJson(decrypt(stored) || stored);
-
-function encodePhoto(base64Data) {
-  if (!base64Data) return null;
-  if (String(base64Data).startsWith('data:')) return base64Data;
-  return `data:image/jpeg;base64,${base64Data}`;
-}
 
 async function audit(db, companyId, userId, action, meta, ip) {
   try {
@@ -173,23 +139,6 @@ router.get('/kyc/:kycId', async (req, res) => {
       { kycId: rec.id, method: rec.method }, req.ip);
 
     return sendSuccess(res, safe);
-  } catch (e) {
-    return sendError(res, ERROR_CODES.SERVER, e.message, 500);
-  }
-});
-
-router.post('/kyc/:kycId/verify-contact', async (req, res) => {
-  try {
-    const { mobile, email } = req.body;
-    const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
-    if (!rec) return sendError(res, ERROR_CODES.NOT_FOUND, 'KYC not found', 404);
-    const mobileVerified = mobile ? verifyHash(mobile, rec.m) : null;
-    const emailVerified  = email  ? verifyHash(email,  rec.e) : null;
-    return sendSuccess(res, {
-      mobileVerified, emailVerified,
-      hasMobileHash: !!rec.mobile_hash,
-      hasEmailHash:  !!rec.email_hash,
-    });
   } catch (e) {
     return sendError(res, ERROR_CODES.SERVER, e.message, 500);
   }
