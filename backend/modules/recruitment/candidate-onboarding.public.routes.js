@@ -29,7 +29,17 @@ function parseZip(req, res, next) {
   });
 }
 
+function requireRecruitmentEntitlement(req, res, next) {
+  const modules = req.tenant?.enabledModules;
+  if (Array.isArray(modules) && !modules.includes('recruitment')) {
+    return sendError(res, ERROR_CODES.FORBIDDEN, 'Recruitment is not enabled for this company.', 403);
+  }
+  return next();
+}
+
 // Bearer token is sent in Authorization, never in URL/query strings.
+router.use(requireRecruitmentEntitlement);
+
 router.get('/session', controller.getSession);
 router.post('/method', uploadLimiter, controller.selectMethod);
 router.post('/consent', uploadLimiter, controller.recordConsent);
