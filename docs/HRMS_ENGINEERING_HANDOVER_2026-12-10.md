@@ -42,6 +42,8 @@ All three workflows completed successfully on that exact commit:
 
 These are CI/test-environment results, not proof of production deployment or live customer database cutover.
 
+**Repository settings check:** GitHub currently reports `main` as unprotected, with no required status checks configured. The green CI workflows therefore do not prevent a direct push to `main`. Enabling branch protection is a separate repository-setting change and has not been applied.
+
 ## 4. Platform Admin / provisioning controls present in the codebase
 
 The current code includes:
