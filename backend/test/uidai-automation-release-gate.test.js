@@ -25,7 +25,9 @@ test('UIDAI portal automation is independently hard-disabled in the worker', () 
 
 test('HR automation UI no longer solicits candidate OTP or CAPTCHA', () => {
   assert.match(automationUi, /Aadhaar verification is candidate-led/);
-  assert.match(automationUi, /myaadhaar\.uidai\.gov\.in\/offline-ekyc/);
+  assert.match(automationUi, /myaadhaar\.uidai\.gov\.in\/en_IN/);
   assert.doesNotMatch(automationUi, /Ask the employee for the 6-digit code/);
   assert.doesNotMatch(automationUi, /Start UIDAI verification/);
+  assert.doesNotMatch(automationUi, /A\.otp|A\.captcha|A\.startOtp|ReviewCard|TaskPanel/);
+  assert.doesNotMatch(automationUi, /aadhaarNumber|aadhaarRaw|checkDup|startOtp/);
 });
