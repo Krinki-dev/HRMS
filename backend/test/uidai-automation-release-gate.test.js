@@ -11,7 +11,7 @@ const worker = fs.readFileSync(path.join(root, 'modules/automation/kyc/kyc.worke
 
 test('UIDAI portal automation is hard-disabled in the route layer', () => {
   assert.match(routes, /const UIDAI_PORTAL_AUTOMATION_RELEASED = false/);
-  assert.match(routes, /if \(!UIDAI_PORTAL_AUTOMATION_RELEASED\)/);
+  assert.match(routes, /if \(!UIDAI_PORTAL_AUTOMATION_RELEASED\)/);\n  assert.match(routes, /do not submit CAPTCHA through HRMS/);\n  assert.match(routes, /do not submit OTP through HRMS/);
 });
 
 test('UIDAI portal automation is independently hard-disabled in the worker', () => {
