@@ -968,6 +968,8 @@ model candidate_onboarding_invites {
   expires_at        DateTime
   revoked_at        DateTime?
   last_accessed_at  DateTime?
+  selected_method   String?
+  method_selected_at DateTime?
   created_by        String
   created_at        DateTime  @default(now())
 
@@ -985,6 +987,7 @@ model candidate_onboarding_consents {
   candidate_id   String
   invite_id      String
   method         String
+  scope_summary  String?
   notice_version String
   consented_at   DateTime  @default(now())
   withdrawn_at   DateTime?
