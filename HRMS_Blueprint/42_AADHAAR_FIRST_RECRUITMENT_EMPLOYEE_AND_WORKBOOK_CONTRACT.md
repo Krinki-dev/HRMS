@@ -200,3 +200,12 @@ The development branch now contains these incremental implementation changes:
 - Candidate self-service onboarding and complete HR UI integration remain open. Existing candidate conversion UI does not yet require the verified identity workflow.
 
 Do not mark the module complete, enable portal automation, or merge to `main` until the verifier, UIDAI-permission gate, atomic workbook import, candidate/employee UI flow, and acceptance tests are completed.
+
+### CI verification update
+
+Latest workflow run for the development branch head `0dc46548bb91c078bc622191c1b85174200bf560`:
+- Backend Tests: **passed — 424 tests, 0 failures**.
+- Tenant Migration PostgreSQL Integration: **passed**.
+- Frontend Build workflow: browser-test stage **failed — 8/9 tests passed**. The failing test is the pre-existing Platform Admin browser test waiting for placeholder `you@yourcompany.com` at `frontend/test/platformAdmin.browser.test.js:103`; it does not exercise the recruitment/employee/KYC module. The production frontend build step did not run because the browser test stage failed.
+
+This CI result verifies the current backend suite and tenant migration integration only. It does not verify live UIDAI access, a production XMLDSig trust chain, live Supabase, or the not-yet-implemented atomic workbook import commit path.
