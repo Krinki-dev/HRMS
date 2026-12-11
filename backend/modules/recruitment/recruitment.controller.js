@@ -124,6 +124,13 @@ module.exports = {
     }, 'Candidate onboarding invitation created. Share the link securely with the candidate.', 201);
   }),
 
+
+  revokeCandidateOnboardingInvite: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const result = await svc.revokeCandidateOnboardingInvite(req.db, tenantId, req.params.id, req.user.id);
+    sendSuccess(res, result, 'Candidate onboarding invitation revoked.');
+  }),
+
   convertToEmployee: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
     sendSuccess(res, await svc.convertToEmployee(req.db, tenantId, req.params.id, { ...req.body, convertedBy: req.user.id }), 'Candidate converted to Employee Master and onboarding draft created.');
