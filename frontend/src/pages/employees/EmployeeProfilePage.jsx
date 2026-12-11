@@ -117,6 +117,14 @@ export default function EmployeeProfilePage() {
   });
   const experience = expRes?.data || [];
 
+  const candidateDocsQuery = useQuery({
+    queryKey: ['employee-candidate-onboarding-documents', id],
+    queryFn: () => employeeApi.getCandidateOnboardingDocuments(id),
+    enabled: !!emp && tab === 'documents' && isHR,
+    retry: false,
+  });
+  const candidateOnboardingDocuments = candidateDocsQuery.data?.data || [];
+
   const deleteMutation = useMutation({
     mutationFn: () => employeeApi.remove(id),
     onSuccess:  () => { toast.success('Employee removed.'); qc.invalidateQueries({ queryKey: ['employees'] }); navigate('/employees'); },
@@ -631,6 +639,59 @@ export default function EmployeeProfilePage() {
                   </div>
                 ))}
               </div>
+            )}
+
+            {isHR && (
+              <section className="mt-6 pt-5 border-t border-gray-100">
+                <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-900">Candidate-submitted onboarding documents</h3>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Files submitted through the candidate portal. Access is permission-controlled and audit-logged.
+                    </p>
+                  </div>
+                  {candidateDocsQuery.isFetching && (
+                    <span className="text-xs text-gray-400">Loading…</span>
+                  )}
+                </div>
+
+                {candidateDocsQuery.isError ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    These sensitive files could not be loaded. Your account may not have the separate
+                    sensitive-document permission, or the audit service may be unavailable.
+                  </div>
+                ) : candidateDocsQuery.isLoading ? (
+                  <div className="py-5 flex justify-center"><Spinner /></div>
+                ) : candidateOnboardingDocuments.length === 0 ? (
+                  <p className="text-sm text-gray-400 py-4">No candidate-submitted documents are linked to this employee.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {candidateOnboardingDocuments.map((doc) => (
+                      <div key={doc.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900 truncate">{doc.fileName}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {doc.mimeType} · {doc.sizeBytes != null ? `${(doc.sizeBytes / 1024).toFixed(0)} KB` : 'Size unavailable'}
+                            {doc.uploadedAt ? ` · Uploaded ${fmt(doc.uploadedAt)}` : ''}
+                          </p>
+                          <span className="inline-block mt-1 text-[10px] uppercase tracking-wide rounded bg-blue-50 text-blue-700 px-2 py-0.5">
+                            Candidate portal
+                          </span>
+                        </div>
+                        {doc.downloadUrl ? (
+                          <a href={doc.downloadUrl} target="_blank" rel="noopener noreferrer"
+                            className="text-xs font-medium text-blue-600 hover:underline flex-shrink-0">
+                            View file
+                          </a>
+                        ) : (
+                          <span className="text-xs text-gray-400 flex-shrink-0">Unavailable</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
           </div>
         )}
