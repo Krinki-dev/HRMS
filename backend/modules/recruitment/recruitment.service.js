@@ -111,6 +111,48 @@ const recruitmentService = {
     }, { isolationLevel: 'Serializable' });
   },
 
+  revokeCandidateOnboardingInvite: async (db, companyId, candidateId, revokedBy) => {
+    return db.$transaction(async (tx) => {
+      const candidate = await tx.candidates.findFirst({
+        where: { id: candidateId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!candidate) throw new Error('NOT_FOUND');
+
+      const invite = await tx.candidate_onboarding_invites.findFirst({
+        where: {
+          candidate_id: candidateId,
+          company_id: companyId,
+          revoked_at: null,
+          expires_at: { gt: new Date() },
+        },
+        orderBy: { created_at: 'desc' },
+        select: { id: true },
+      });
+      if (!invite) throw new Error('ACTIVE_INVITE_NOT_FOUND');
+
+      const revokedAt = new Date();
+      const result = await tx.candidate_onboarding_invites.updateMany({
+        where: { id: invite.id, company_id: companyId, revoked_at: null },
+        data: { revoked_at: revokedAt },
+      });
+      if (result.count !== 1) throw new Error('ACTIVE_INVITE_NOT_FOUND');
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: revokedBy,
+          module: 'recruitment',
+          action: 'revoke_onboarding_invite',
+          record_id: invite.id,
+          record_type: 'candidate_onboarding_invite',
+          new_values: JSON.stringify({ candidateId, revokedAt }),
+        },
+      });
+      return { candidateId, inviteRevoked: true, revokedAt };
+    }, { isolationLevel: 'Serializable' });
+  },
+
   dashboard: async (db, companyId) => {
     logger.debug(`${THEME.ICONS.INFO} Fetching recruitment dashboard metrics for company: ${companyId}`);
     const [
