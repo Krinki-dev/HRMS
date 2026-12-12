@@ -68,3 +68,8 @@ A branch audit confirms that backend/prisma/migrations/migration_lock.toml is cu
 ## Pull-request baseline check result — 2026-12-12
 
 The new pull-request workflow completed successfully (run 48940237416; artifact tenant-postgresql-baseline-a8e76050149d812181ecd3539a897867a5242cb1). It generated a 67,692-byte PostgreSQL migration script from the canonical tenant Prisma schema, applied it to disposable PostgreSQL 16, and verified schema equivalence. Review summary: 85 tables, 73 indexes, 62 foreign keys; no SQL Server syntax detected. The artifact includes source and SHA-256 checksum files and expires after 14 days. This is a successful clean-schema generation gate only; it is not a committed migration, customer upgrade, or production deployment approval.
+
+
+### Important security-scope limitation found during artifact review
+
+The generated Prisma baseline contains 85 tables, 51 ordinary indexes, 22 unique indexes and 62 foreign keys. It contains **zero** RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom PostgreSQL types. Prisma's schema diff therefore validates the relational datamodel only; it does not establish tenant row isolation or production role permissions. Before any clean installation can be supported, a separate reviewed Operational security/bootstrap SQL set must establish tenant RLS policies, required functions, least-privilege roles/grants and any required triggers, then automated PostgreSQL tests must prove cross-tenant isolation under the actual application role. Do not treat the current artifact as a complete production database bootstrap.
