@@ -406,3 +406,6 @@ A direct source review found that the Aadhaar automation queue is currently an i
 
 
 The new Tenant PostgreSQL Baseline Generation pull-request check passed (run 48940237416). It generated a review-only 67,692-byte SQL artifact, applied it to disposable PostgreSQL 16, verified schema equivalence, and reported 85 tables, 73 indexes and 62 foreign keys with no SQL Server syntax. Artifact includes source/checksum metadata and 14-day retention. This closes the clean-schema generation gate only; populated-installation adoption/upgrade remains open. Backend Tests and Frontend Build for this newer workflow head were still running at the last check; do not record them as passed until confirmed.
+
+
+Artifact review found an additional security gap: Prisma's generated baseline contains 85 tables, 51 ordinary indexes, 22 unique indexes and 62 foreign keys, but zero RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom types. This is expected from the current Prisma datamodel but means the artifact is not a complete production bootstrap. Add a separate reviewed Operational security/bootstrap layer and prove tenant A/B isolation using the real least-privilege application role before clean-install support can be claimed.
