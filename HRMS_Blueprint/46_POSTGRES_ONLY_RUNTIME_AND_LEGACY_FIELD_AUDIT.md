@@ -238,3 +238,10 @@ That earlier middleware comment assumes tenant data is routed to a separate data
 ### Initial Operational query-scope sampling (not full acceptance)
 
 A first source sample of employee, attendance, leave and payroll controllers/services shows companyId is passed from authenticated request context into service methods, with many primary reads explicitly filtering company_id or a related employee.company_id. Child-table reads/updates often rely on a parent employee/run ownership check performed earlier in the service. This is encouraging but is not an exhaustive proof: every service method, background worker, export/report, raw SQL path and all other modules still need review, and the current automated RLS test does not exercise the shared Operational schema. Do not close the P0 gate based on this sample.
+
+
+## 19. Phase 109 — evidence boundary and next shared-schema audit actions (2026-12-12)
+
+See `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109-SHARED-OPERATIONAL-TENANT-ISOLATION.md` for the full source evidence and acceptance plan.
+
+Current source confirms the identity helpers separate Operational `companyId` from Central `centralTenantId`. It also confirms the current Operational request-session middleware is a no-op, the existing PostgreSQL RLS integration test covers Central `tenant_modules`, and the selected ownership regression suite uses in-memory mocks. These are not evidence of adversarial isolation in the shared Operational `public` schema. No cross-company exploit was reproduced, but exhaustive query/worker/export/raw-SQL coverage and real PostgreSQL A/B tests remain absent from the reviewed evidence. GAP-0002 remains P0 / OPEN. No application code, schema, SQL or database was changed in this documentation phase.
