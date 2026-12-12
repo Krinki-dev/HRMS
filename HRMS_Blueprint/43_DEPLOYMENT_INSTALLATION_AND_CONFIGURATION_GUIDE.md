@@ -301,3 +301,14 @@ The subsequent Compose and operator-guide edits are configuration/documentation 
 
 
 A dedicated GitHub Actions workflow, .github/workflows/infrastructure-compose-validation.yml, now validates the Compose file on pull requests. It checks that missing required credentials cause configuration failure and that the Compose model parses successfully with disposable CI-only values. It does not start containers or prove runtime health; a Docker Engine integration smoke test remains a separate release gate.
+
+
+### Offline-friendly Node installation — implemented 2026-12-12
+
+The backend postinstall hook now generates both Prisma clients only. It no longer attempts to download Chromium during every npm install.
+
+- Core backend dependency installation can therefore complete without an extra Playwright browser download, provided the npm package cache/registry dependencies are already available.
+- Browser-dependent GST/KYC automation requires Chromium. Install it explicitly on a connected build/deployment host using `npm run install:browsers`.
+- For an offline deployment, prepare and transfer the compatible Playwright browser cache/binaries as part of the signed release bundle, or leave browser-dependent integrations disabled until that bundle is installed.
+- This does not make the entire application fully offline-installable by itself: npm dependencies, Prisma engines, OS libraries and browser binaries must all be staged.
+- Added backend/test/install-script-policy.test.js to prevent Chromium downloads from silently returning to postinstall and to preserve the explicit browser-install command.
