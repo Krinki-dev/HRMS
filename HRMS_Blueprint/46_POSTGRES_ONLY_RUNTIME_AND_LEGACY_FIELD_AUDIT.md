@@ -1,0 +1,125 @@
+# PostgreSQL-Only Runtime and Legacy Metadata Audit
+
+**Audit date:** 2026-12-12  
+**Audited ref:** feature/employee-joining-onboarding  
+**Decision:** PostgreSQL is the only supported database engine.  
+**Disposition:** Static source/config/schema audit; no customer database was queried or changed.
+
+## 1. Executive result
+
+The current feature branch is materially cleaner than the older multi-engine architecture documents:
+
+- Both backend/prisma/schema.prisma and backend/prisma/central.prisma declare PostgreSQL.
+- backend/shared/utils/tenantStorageConfig.js accepts only PostgreSQL URLs and defines the currently supported storage modes as cloud, external_cloud and local.
+- backend/shared/utils/tenantStorageResolver.js is PostgreSQL-only, validates the target URL, enforces shared/dedicated schema ownership, and rejects legacy hybrid routing.
+- backend/package.json has no direct MySQL, MSSQL or SQLite driver dependency.
+- Settings DB configuration is disabled with a legacy endpoint response; the old Settings UI no longer exposes database-engine selection.
+- The old MSSQL migration directory is still present but is outside the canonical Prisma migration path. It must remain excluded from active migrations.
+
+Therefore, the immediate problem is not that current Prisma schemas still support multiple engines. The remaining work is legacy metadata, compatibility projections, old data/configuration, destructive cleanup behavior, deployment packaging and outdated documentation.
+
+## 2. Runtime and schema evidence
+
+| Area | Current evidence | Disposition |
+|---|---|---|
+| Operational Prisma datasource | backend/prisma/schema.prisma declares provider = postgresql | Keep |
+| Central Prisma datasource | backend/prisma/central.prisma declares provider = postgresql | Keep |
+| Storage configuration | tenantStorageConfig.js validates postgres: / postgresql:; only cloud/external_cloud/local modes are accepted for new allocations | Keep and test |
+| Storage resolver | tenantStorageResolver.js returns engine postgresql; rejects unsupported URL schemes and hybrid | Keep as routing authority |
+| Runtime packages | backend/package.json contains Prisma and pg, but no direct mysql/mysql2/tedious/mssql/sqlite driver | No dependency removal currently indicated |
+| Legacy MSSQL migration | backend/prisma/migrations     11223 has MSSQL lock/SQL and is not canonical prisma/migrations | Preserve as isolated historical evidence; never execute |
+| Migration command | backend/scripts/migrate-deploy.js refuses missing/non-PostgreSQL canonical history then runs prisma migrate deploy | Keep; guard does not prove schema correctness |
+| Baseline workflow | .github/workflows/postgres-baseline.yml creates a review-only baseline from empty schema and tests on disposable PostgreSQL 16 | Keep; not a populated-database upgrade |
+| Settings DB config | backend/modules/settings/settings.controller.js marks legacy tenant_db_config settings disabled; Settings UI has no engine selector | Keep disabled |
+
+## 3. Legacy fields and exact code consumers
+
+### 3.1 Central tenant connection metadata
+
+The Central tenants model still contains:
+- db_mode, db_url, schema_name;
+- local_db_type, local_db_host, local_db_port, local_db_name, local_db_user, local_db_pass;
+- sync_interval_min.
+
+These are not all obsolete. db_mode and the PostgreSQL connection fields currently participate in the customer-managed PostgreSQL route. local_db_type is only a compatibility assertion that the configured customer database is PostgreSQL; it is not permission to select another engine. It can be removed only after the connection configuration is normalized and every consumer is updated.
+
+Observed current-branch readers/projections include:
+
+- backend/shared/middleware/tenant.js — selects the local PostgreSQL connection fields before calling the shared resolver.
+- backend/modules/auth/auth.service.js — selects the same fields when resolving a tenant for login.
+- backend/modules/platform/platform.service.js — validates new local configuration and builds a PostgreSQL URL.
+- backend/modules/platform/admin.routes.js — includes local DB fields in several platform-admin query projections.
+- backend/modules/platform/operationalCompanyMapping.service.js — carries storage configuration during company/tenant mapping.
+- backend/modules/platform/adminBootstrapRecovery.js and provisioningRecovery.service.js — retain the connection metadata during recovery.
+- backend/shared/utils/backupService.js — reads connection/storage fields for backup-target validation.
+- backend/scripts/migrate_user_index.js — still selects legacy fields, including older PostgreSQL credential column names; this script requires separate review before it is run.
+
+Do not drop local_db_type or the related connection columns until these projections, writes, backup logic, recovery logic and existing Central rows have been reconciled.
+
+### 3.2 Legacy tenant_db_config table/model
+
+The name tenant_db_config appears in both Prisma schema histories and Central SQL/migration history. Current branch evidence shows:
+
+- backend/modules/settings/settings.controller.js disables the legacy settings API.
+- backend/shared/utils/rlsContext.js includes the Central table in the protected-table policy inventory.
+- backend/modules/platform/tenantDeletion.service.js deletes the Central tenant_db_config row during tenant deletion.
+- backend/prisma/central.prisma and backend/prisma/central_schema.sql retain the Central model/table.
+- The Operational Prisma schema also retains a legacy tenant_db_config model with old connection/sync fields.
+
+The presence of a model does not prove active feature support. Before removing either model/table, verify all runtime reads/writes, deletion behavior, migration dependencies, RLS policy coverage and existing data. Do not remove the Central table while tenant deletion still references it.
+
+### 3.3 Synchronization remnants
+
+The following fields remain in schema/migration/generated-client history: cloud_db_url, sync_interval_min, sync_last_at, sync_status.
+
+Current architecture does not implement local-to-cloud synchronization. The fields are legacy compatibility metadata, not an active synchronization contract. The old sync flow in HRMS_Blueprint/05_DATA_FLOW.md has been replaced with independent offline installation and an explicit no-sync statement.
+
+Remove sync fields only after confirming no runtime reader/writer exists on the exact deployment branch and preparing a reviewed additive Central/Operational migration as applicable.
+
+## 4. Legacy hybrid value
+
+- New storage allocations reject hybrid.
+- The storage resolver rejects hybrid.
+- backend/modules/platform/tenantDeletion.service.js still recognizes hybrid when requiring explicit confirmation before external deletion and when checking whether a customer-owned target is involved.
+
+Do not remove this deletion safeguard until legacy tenant records are inventoried. The safe disposition is: reject new hybrid allocations, never route hybrid tenants, and keep explicit cleanup safeguards for historical records until their storage target and ownership are verified.
+
+## 5. Historical documentation cleanup already completed
+
+The following active reference documents were corrected on this branch:
+
+- HRMS_Blueprint/01_TECH_STACK.md: PostgreSQL-only engine, Node.js >=20, Razorpay-only launch policy; removed MySQL/MSSQL/SQLite as selectable databases.
+- HRMS_Blueprint/04_DATABASE.md: PostgreSQL-only strategy, Central/Operational logical roles, legacy metadata warnings.
+- HRMS_Blueprint/05_DATA_FLOW.md: removed the fictional five-minute local/cloud synchronization flow and replaced it with independent offline deployment.
+- HRMS_Blueprint/07_FROZEN_DECISIONS.md: corrected stale multi-engine, sync conflict and payment-provider statements.
+- HRMS_Blueprint/21_POSTGRES_TENANCY_MIGRATION_PLAN.md: appended a current-feature-branch reconciliation so older source-audit observations are not mistaken for current runtime facts.
+- HRMS_Blueprint/43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md: added current deployment asset gaps and warnings.
+
+Old cycle reports and historical migration artifacts are evidence, not active runtime instructions. Do not erase historical audit evidence merely to remove old engine names.
+
+## 6. Deployment package audit
+
+- No root-level Dockerfile or root-level Docker Compose deployment was found.
+- HRMS_Blueprint/docker-compose.yml starts PostgreSQL 16, Redis 7 and MinIO only. It does not start the HRMS app, reverse proxy, TLS termination or malware scanner.
+- That Compose sample contains insecure development defaults and publishes database/cache/object-storage ports. It is not safe to use as a production installer without replacement/hardening.
+- backend/.env.example is not yet a complete standalone environment contract. It includes Central DB and selected integration variables, but standalone bootstrap and the production operational target contract need implementation.
+- Backend postinstall generates both Prisma clients and installs Playwright Chromium. Offline packaging must prepare browser binaries/cache or explicitly disable browser-dependent integrations.
+- No tested Windows Server service installer, Linux service package, signed desktop wrapper or complete offline installation bundle was found.
+
+## 7. Required implementation sequence
+
+1. Finish exact-branch reader/writer audit for Central and Operational legacy metadata, including SQL migrations and deletion/recovery paths.
+2. Normalize customer-managed PostgreSQL connection representation; remove engine-type metadata only after all consumers and existing records are accounted for.
+3. Remove or quarantine unused sync metadata/table components only after proving no runtime dependency and preparing reviewed migrations.
+4. Build and verify the operational PostgreSQL baseline and supported populated-database upgrade path.
+5. Implement standalone bootstrap so Central and Operational roles can run locally without SaaS services.
+6. Build secure deployment packaging (app + PostgreSQL connection + optional Redis/object storage/scanner), health checks, backup/restore and upgrade procedure.
+7. Test managed SaaS, customer cloud, office/local, isolated offline and browser/PWA desktop access independently.
+
+## 8. Safety and acceptance
+
+- No customer/production database was queried or changed during this audit.
+- No legacy metadata was dropped or normalized.
+- No production deployment or customer-managed DB connection flag was enabled.
+- Keep PR #7 Draft and main untouched until migration, tenant isolation, installation and restore acceptance gates pass.
+- Every deployment-related code change must update the operator guide in the same PR.
