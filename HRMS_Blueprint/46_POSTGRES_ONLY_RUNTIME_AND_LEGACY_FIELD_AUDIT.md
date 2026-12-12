@@ -123,3 +123,14 @@ Old cycle reports and historical migration artifacts are evidence, not active ru
 - No production deployment or customer-managed DB connection flag was enabled.
 - Keep PR #7 Draft and main untouched until migration, tenant isolation, installation and restore acceptance gates pass.
 - Every deployment-related code change must update the operator guide in the same PR.
+
+
+## 9. Additional offline/server runtime blockers — verified source review
+
+- backend/shared/utils/minio.js defaults missing credentials to minioadmin/minioadmin. backend/server.js always calls ensureBucket during startup and only tolerates initialization failure in development. Production/self-hosted setup must supply strong unique credentials; harden runtime behavior so default credentials cannot be used in production.
+- No local filesystem object-storage adapter was found in the reviewed storage module. The current document pipeline depends on MinIO/S3-compatible storage; standalone installation should deploy MinIO locally or a separately implemented supported adapter.
+- backend/server.js starts the billing cron in every web process. This is unsafe with multiple replicas and requires a dedicated lease-protected scheduler. Standalone mode also needs an explicit local licensing/subscription policy before billing jobs can be disabled.
+- backend/server.js starts the automation worker. Offline installation must provide Redis locally or disable queue-dependent integrations through a tested feature profile.
+- ClamAV is configured independently via CLAMAV_HOST/CLAMAV_PORT; current Compose does not provide it. Upload features must fail closed when the scanner is unavailable.
+
+These are not blockers to a local PostgreSQL database itself, but they are blockers to claiming a complete, secure, unattended self-hosted/offline installation.
