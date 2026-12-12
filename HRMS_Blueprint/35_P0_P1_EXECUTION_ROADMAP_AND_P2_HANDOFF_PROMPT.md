@@ -389,3 +389,12 @@ Moved Playwright Chromium download out of the mandatory backend postinstall hook
 
 
 Infrastructure Compose Validation passed on commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. The three standard CI workflows for the same commit were still running at the last check.
+
+
+## 2026-12-12 operational PostgreSQL baseline gate — verified
+
+- Rechecked the latest code commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf: Backend Tests PASS, Frontend Build PASS, Tenant Migration PostgreSQL Integration PASS, Infrastructure Compose Validation PASS.
+- Updated .github/workflows/postgres-baseline.yml so relevant schema/migration changes trigger empty-schema baseline generation and PostgreSQL 16 equivalence validation on pull requests, not only pushes to main.
+- Confirmed backend/prisma/migrations/migration_lock.toml is absent on the active branch. The guarded deploy command therefore blocks, as intended. No operational PostgreSQL migration history is currently deployable.
+- Next: inspect the generated PR artifact, review all generated DDL and schema features, run tenant application tests against a freshly provisioned DB, then design a distinct populated-installation upgrade/adoption workflow. Do not commit a baseline or touch existing customer databases until these gates pass.
+- No production or customer database was accessed or modified.
