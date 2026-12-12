@@ -331,3 +331,14 @@ The deployment guide and PostgreSQL-only audit now record additional current-cod
 - ClamAV is separately configured and absent from the current Compose file; uploads must fail closed without scanner availability.
 
 These findings are now in 43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md and 46_POSTGRES_ONLY_RUNTIME_AND_LEGACY_FIELD_AUDIT.md. They are implementation gates, not owner setup tasks at this stage.
+
+
+## PostgreSQL-only regression guard — CI result
+
+Code/test commit: eecca0e16a6d5ff068206758636c8df6779f1f77.
+
+- Backend Tests: PASS, 459/459, 0 failures (run 48935893721).
+- Frontend Build: PASS (run 48935893741).
+- Tenant Migration PostgreSQL Integration: PASS (run 48935893697).
+
+These checks verify the code/test commit. Subsequent commits in this session changed documentation only. This does not close the canonical operational migration baseline, populated-database upgrade, standalone bootstrap, or production deployment gates.
