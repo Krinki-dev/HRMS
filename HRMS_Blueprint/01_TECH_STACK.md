@@ -41,7 +41,7 @@
 
 | Package | Purpose | Version |
 |---------|---------|---------|
-| **Node.js** | Runtime | 18+ LTS |
+| **Node.js** | Runtime | >=20 LTS (repository engine requirement) |
 | **Express** | Web Framework | `^4.18.2` |
 | **helmet** | Security Headers | `^7.1.0` |
 | **cors** | CORS Handling | `^2.8.5` |
@@ -139,14 +139,13 @@
 
 | Tool | Purpose | Notes |
 |------|---------|-------|
-| **PostgreSQL** | Primary DB (Central + All Tenant DBs) | Default |
-| **MySQL** | Alternative Tenant DB | Client option via Prisma |
-| **MSSQL** | Enterprise Tenant DB | Client option via Prisma |
-| **SQLite** | Testing Only | Dev/test only |
-| **Supabase** | Cloud PostgreSQL hosting | Self-hosted option |
+| **PostgreSQL** | ONLY supported database engine for Central and Operational roles | Cloud-managed, customer-cloud, office/local and self-hosted deployments |
+| **Supabase** | Managed PostgreSQL hosting option | Hosting provider only; not a separate database engine |
 
-> All DB access through Prisma — backend code never changes per DB type.
-> Tenant schema isolation: append `?schema=<name>` to DB URL when `schema_name` is set on tenant.
+> MySQL, MSSQL/SQL Server and SQLite are not supported deployment engines. Do not add alternate Prisma providers or silent fallbacks.
+> Two Prisma schemas/clients represent Central and Operational logical roles; both use PostgreSQL. They may connect to one PostgreSQL server or separate PostgreSQL instances according to deployment topology.
+> Free/Trial SaaS uses the shared operational `public` schema; Paid SaaS uses a UUID-derived dedicated schema. Standalone/offline installations use customer-managed PostgreSQL and must not depend on SaaS connectivity for core local HR operations.
+> Browser and desktop clients call the HRMS API; they never connect directly to PostgreSQL. Cloud/local synchronization is not implemented.
 
 ---
 
@@ -164,11 +163,9 @@
 
 | Tool | SDK | Status |
 |------|-----|--------|
-| **Razorpay** | `razorpay ^2.9.6` | ✅ Integrated (primary) |
-| **PhonePe** | HTTP API (`axios`) | ✅ Integrated (secondary) |
-| **JioPay** | HTTP API (`axios`) | ✅ Integrated (env: `JIOPAY_*`) |
+| **Razorpay** | `razorpay ^2.9.6` | Launch provider; server-side verification and webhook tests required |
 
-> Both `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` and `PHONEPE_*` env vars active.
+> Launch policy: Razorpay only, manual renewal. PhonePe/JioPay and automated recurring charges remain disabled unless separately approved and verified.
 
 ---
 

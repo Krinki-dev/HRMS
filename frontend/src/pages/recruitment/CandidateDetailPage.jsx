@@ -26,6 +26,8 @@ export default function CandidateDetailPage() {
   const [offerModal,     setOfferModal]     = useState(false);
   const [convertModal,   setConvertModal]   = useState(false);
   const [rejectModal,    setRejectModal]    = useState(false);
+  const [candidateInviteUrl, setCandidateInviteUrl] = useState('');
+  const [showCandidateDocs, setShowCandidateDocs] = useState(false);
 
   const [iForm, setIForm] = useState({
     roundNumber: 1, interviewType: 'in_person',
@@ -40,6 +42,12 @@ export default function CandidateDetailPage() {
   const [fbComments, setFbComments] = useState('');
 
   const [convJoinDate, setConvJoinDate] = useState('');
+
+  const candidateDocsQuery = useQuery({
+    queryKey: ['candidate-onboarding-documents', id],
+    queryFn: () => recruitmentApi.listCandidateOnboardingDocuments(id),
+    enabled: showCandidateDocs,
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ['candidate', id],
@@ -67,11 +75,27 @@ export default function CandidateDetailPage() {
   const convertMutation = useMutation({
     mutationFn: ({ cId, joiningDate }) => recruitmentApi.convertToEmployee(cId, { joiningDate }),
     onSuccess: (res) => {
-      toast.success(`Employee ${res.data.employeeCode} created!`);
+      const payload = res?.data || res;
+      toast.success(`Employee ${payload.employeeCode} created!`);
       setConvertModal(false);
-      navigate(`/employees/${res.data.employee.id}`);
+      navigate(`/employees/${payload.employee.id}`);
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed.'),
+  });
+
+  const inviteMutation = useMutation({
+    mutationFn: () => recruitmentApi.createCandidateOnboardingInvite(id),
+    onSuccess: async (result) => {
+      const link = window.location.origin + result.candidatePortalPath;
+      setCandidateInviteUrl(link);
+      try {
+        await navigator.clipboard.writeText(link);
+        toast.success('Candidate onboarding link copied. Share it securely.');
+      } catch {
+        toast.success('Candidate onboarding link created. Copy it from the link shown below.');
+      }
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not create onboarding link.'),
   });
 
   const moveMutation = useMutation({
@@ -79,7 +103,7 @@ export default function CandidateDetailPage() {
     onSuccess: () => { toast.success('Stage updated.'); queryClient.invalidateQueries(['candidate', id]); setRejectModal(false); },
   });
 
-  const c = data?.data;
+  const c = data?.data || data;
   if (isLoading) return <div className="flex justify-center items-center h-64"><Spinner size="lg" /></div>;
   if (!c) return <div className="text-center py-20 text-gray-400">Candidate not found.</div>;
 
@@ -106,11 +130,47 @@ export default function CandidateDetailPage() {
               <Button variant="outline" onClick={() => setOfferModal(true)}>📨 Generate Offer</Button>
             )}
             {c.stage === 'offer' && offer?.status === 'accepted' && (
-              <Button onClick={() => setConvertModal(true)}>✅ Convert to Employee</Button>
+              <>
+                <Button variant="outline" disabled={inviteMutation.isPending} onClick={() => inviteMutation.mutate()}>
+                  {inviteMutation.isPending ? 'Creating link…' : 'Create onboarding link'}
+                </Button>
+                <Button onClick={() => setConvertModal(true)}>✅ Convert to Employee</Button>
+              </>
             )}
           </div>
         }
       />
+
+      {candidateInviteUrl && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <p className="text-sm font-semibold text-blue-900">Candidate onboarding link created</p>
+          <p className="mt-1 break-all text-xs text-blue-800">{candidateInviteUrl}</p>
+          <p className="mt-2 text-xs text-blue-800">This is a personal bearer link. Share it only with the candidate. Creating a new link revokes the previous active link.</p>
+        </div>
+      )}
+
+      {c.stage === 'joined' && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+          <button type="button" className="text-sm font-semibold text-blue-700 underline" onClick={() => setShowCandidateDocs(value => !value)}>
+            {showCandidateDocs ? 'Hide uploaded onboarding documents' : 'View uploaded onboarding documents'}
+          </button>
+          {showCandidateDocs && (
+            <div className="mt-3 space-y-2">
+              {candidateDocsQuery.isLoading && <p className="text-sm text-gray-500">Loading documents…</p>}
+              {candidateDocsQuery.isError && <p className="text-sm text-red-600">{candidateDocsQuery.error.response?.data?.message || 'Document access denied or unavailable.'}</p>}
+              {(Array.isArray(candidateDocsQuery.data) ? candidateDocsQuery.data : candidateDocsQuery.data?.data || []).map(doc => (
+                <div key={doc.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+                  <span className="min-w-0 truncate">{doc.fileName}</span>
+                  <a href={doc.downloadUrl} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-blue-700 underline">Download</a>
+                </div>
+              ))}
+              {!candidateDocsQuery.isLoading && !candidateDocsQuery.isError && (Array.isArray(candidateDocsQuery.data) ? candidateDocsQuery.data : candidateDocsQuery.data?.data || []).length === 0 && (
+                <p className="text-sm text-gray-500">No candidate documents uploaded yet.</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {}

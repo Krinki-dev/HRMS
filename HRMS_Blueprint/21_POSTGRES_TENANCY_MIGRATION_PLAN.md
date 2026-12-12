@@ -214,3 +214,19 @@ After inventorying all call sites and tests:
 - How are file storage, Redis queues, scheduled jobs, WebSockets and report exports routed by tenant?
 - Which payment webhook path is authoritative, idempotent and safe to enqueue promotion from?
 - How will local installations receive software/schema updates and license validation while disconnected?
+
+
+## Current feature-branch reconciliation — 2026-12-12
+
+This section supersedes the historical source-audit observations above where they conflict with the current feature branch. The old audit was a snapshot and must not be treated as proof of present runtime behavior.
+
+- Current branch `feature/employee-joining-onboarding` has a PostgreSQL-only `tenantStorageResolver.js` and `tenantStorageConfig.js`. The resolver accepts only PostgreSQL URLs, uses shared/dedicated-schema/dedicated-database storage tiers, rejects the legacy hybrid mode, and fails closed for unclassified or non-ready storage.
+- Current branch has no MySQL, MSSQL or SQLite database driver in `backend/package.json`; both Prisma datasources declare PostgreSQL.
+- `local_db_type` still exists in Central Prisma and is selected by authentication, tenant middleware, backup, provisioning and platform admin query paths as legacy compatibility metadata. It is not safe to drop until every query projection and existing Central record is reconciled.
+- The old MSSQL migration directory remains under a path containing spaces and is outside the canonical `backend/prisma/migrations` path. It must remain excluded from deployment migration commands.
+- The canonical operational PostgreSQL baseline workflow exists at `.github/workflows/postgres-baseline.yml`. It generates a review-only empty-schema artifact and validates it on disposable PostgreSQL 16; it does not upgrade populated customer databases.
+- The current repository's only discovered Compose file is `HRMS_Blueprint/docker-compose.yml`; it deploys PostgreSQL/Redis/MinIO infrastructure only, with insecure sample defaults and host-published ports. It is not a customer-ready installer.
+- A complete standalone/offline bootstrap, customer-facing installation package, tested Windows Server installer and packaged desktop client remain unimplemented.
+- The currently documented local/offline requirement is an independent installation. The previous local-to-cloud sync diagram is superseded; no cloud/local synchronization is implemented or promised.
+
+Continue with a call-site audit before removing legacy Central fields. Keep operator documentation synchronized with every code change.

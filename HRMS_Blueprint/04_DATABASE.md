@@ -7,10 +7,14 @@
 ## 🗄️ Database Strategy (FROZEN)
 
 ```
-ORM:              Prisma (two separate schema files)
-Supported DBs:    PostgreSQL (default) | MySQL | MSSQL | SQLite
-Central DB:       PostgreSQL — platform-level: tenants, billing, shared KYC/GST cache
-Tenant DBs:       Each client has own separate database (or schema)
+ORM:              Prisma 6 (two separate schema files / generated clients)
+Supported engine: PostgreSQL ONLY
+Central role:     Platform tenant registry, identity index, plans, billing and onboarding metadata
+Operational role: Companies, users, employees, attendance, leave, payroll and HR operations
+Deployment:       Managed cloud, customer cloud, office/local, independent offline and self-hosted
+SaaS isolation:   Free/Trial shared public schema; Paid UUID-derived dedicated schema
+Enterprise:       Optional separately approved dedicated PostgreSQL database/instance
+Standalone:       Both logical roles must be initialized locally; no SaaS dependency for core HR operations
 ```
 
 ---
@@ -21,6 +25,9 @@ Tenant DBs:       Each client has own separate database (or schema)
 > Connected via: `CENTRAL_DATABASE_URL`
 
 ### tenants
+
+> Important: the field list below is a schema snapshot, not a promise that every legacy field is active. `db_mode`, `local_db_*`, `cloud_db_url` and sync-related fields are under a controlled compatibility audit. Do not delete or backfill them until all readers/writers and existing Central records are reconciled.
+
 ```
 id                    UUID        PK (gen_random_uuid)
 name                  VARCHAR     NOT NULL — display name
@@ -39,13 +46,13 @@ db_mode               VARCHAR     DEFAULT "cloud"
                                   (cloud | external_cloud | local)
 db_url                VARCHAR?    Encrypted connection string
 schema_name           VARCHAR?    For schema-isolated tenants
-local_db_type         VARCHAR?    postgres only
+local_db_type         VARCHAR?    Legacy compatibility field only; not an engine selector (PostgreSQL-only records)
 local_db_host         VARCHAR?    Encrypted
 local_db_port         INT         DEFAULT 5432
 local_db_name         VARCHAR?
 local_db_user         VARCHAR?    Encrypted
 local_db_pass         VARCHAR?    Encrypted
-sync_interval_min     INT         DEFAULT 60
+sync_interval_min     INT         DEFAULT 60 — legacy metadata only; cloud/local synchronization is not implemented
 gstin                 VARCHAR?
 pan                   VARCHAR?
 city                  VARCHAR?
@@ -221,7 +228,9 @@ INDEX (tenant_id), INDEX (status)
 
 ---
 
-## 🏭 TENANT DATABASE (Per Client — from `prisma/schema.prisma`)
+## 🏭 TENANT OPERATIONAL DATABASE (from `prisma/schema.prisma`)
+
+> This is a logical role, not a guarantee of one database per client. SaaS may use shared `public` or UUID-derived dedicated schemas; customer-hosted/offline deployments use their own PostgreSQL database.
 
 > Connected via: `DEV_TENANT_DATABASE_URL` (dev) or resolved in tenant middleware (prod)
 
@@ -518,3 +527,14 @@ accounting_integrations system_logs             sync_conflict_logs
 temp_exports
 ```
 
+
+
+## PostgreSQL-only compatibility audit note (2026-12-12)
+
+The opening strategy above supersedes the old multi-engine wording. PostgreSQL is the only supported engine. The schema snapshots in this document may still show legacy columns because they are physically present in Prisma/SQL definitions.
+
+- `local_db_type` is a legacy compatibility field, not a supported engine selector. Do not add non-PostgreSQL values.
+- `sync_interval_min`, `sync_last_at`, `sync_status` and `cloud_db_url` are legacy synchronization metadata unless a current runtime caller is proven. They do not mean local/cloud synchronization is implemented.
+- `tenant_db_config` and its old fields require a complete reader/writer and data inventory before any column/table removal. Keep historical SQL evidence isolated.
+- The Central and Operational Prisma schemas are two logical roles; both use PostgreSQL. In standalone mode they may be provisioned as separate databases on one local PostgreSQL server, but the standalone bootstrap is not yet delivered.
+- This document is a schema reference snapshot. Always validate against the current Prisma schemas and reviewed migration history before preparing a database change.

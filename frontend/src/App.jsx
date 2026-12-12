@@ -75,6 +75,7 @@ import RecruitmentDashboard     from './pages/recruitment/RecruitmentDashboard';
 import RequisitionsPage         from './pages/recruitment/RequisitionsPage';
 import CandidatePipelinePage    from './pages/recruitment/CandidatePipelinePage';
 import CandidateDetailPage      from './pages/recruitment/CandidateDetailPage';
+import CandidateOnboardingPage  from './pages/recruitment/CandidateOnboardingPage';
 import { JobOpeningsPage, InterviewsPage } from './pages/recruitment/JobsInterviewsPages';
 import PerformancePage          from './pages/performance/PerformancePage';
 import TrainingPage             from './pages/training/TrainingPage';
@@ -224,6 +225,7 @@ export default function App() {
 
         {}
         <Route path="/gst"          element={<GstPublicPage />} />
+        <Route path="/candidate-onboarding" element={<CandidateOnboardingPage />} />
         <Route path="/login"           element={<SmartLoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password"  element={<ResetPasswordPage />} />

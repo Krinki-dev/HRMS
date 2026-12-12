@@ -1,0 +1,48 @@
+name: Infrastructure Compose Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "HRMS_Blueprint/docker-compose.yml"
+      - "HRMS_Blueprint/.env.example"
+      - ".github/workflows/infrastructure-compose-validation.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "HRMS_Blueprint/docker-compose.yml"
+      - "HRMS_Blueprint/.env.example"
+      - ".github/workflows/infrastructure-compose-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Compose rejects missing required secrets
+        shell: bash
+        run: |
+          if docker compose --env-file /dev/null -f HRMS_Blueprint/docker-compose.yml config --quiet; then
+            echo "Compose unexpectedly accepted missing required credentials."
+            exit 1
+          fi
+
+      - name: Verify Compose configuration with disposable CI-only values
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/hrms-compose.env" <<'EOF'
+          POSTGRES_USER=ci_hrms
+          POSTGRES_PASSWORD=ci-postgres-password-not-real
+          POSTGRES_DB=hrms_ci
+          REDIS_PASSWORD=ci-redis-password-not-real
+          MINIO_ACCESS_KEY=ci-minio-user
+          MINIO_SECRET_KEY=ci-minio-secret-credential-2026
+          EOF
+          docker compose --env-file "$RUNNER_TEMP/hrms-compose.env" -f HRMS_Blueprint/docker-compose.yml config --quiet

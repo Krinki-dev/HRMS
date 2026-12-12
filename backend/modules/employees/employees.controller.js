@@ -116,6 +116,11 @@ module.exports = {
   getDocuments: wrap(async (req, res) => {
     sendSuccess(res, await svc.getDocuments(req.db, req.user.companyId, req.params.id));
   }),
+  getCandidateOnboardingDocuments: wrap(async (req, res) => {
+    sendSuccess(res, await svc.getCandidateOnboardingDocuments(
+      req.db, req.user.companyId, req.params.id, actor(req)
+    ));
+  }),
   addDocument: wrap(async (req, res) => {
     if (!req.body.documentType || !req.body.documentName)
       return sendError(res, ERROR_CODES.VALIDATION, 'Document type and name are required.', 400);
@@ -232,10 +237,7 @@ module.exports = {
       'managerName', 'reportingTo',
     ];
 
-    const escapeCsv = (value) => {
-      const text = value == null ? '' : String(value);
-      return `"${text.replace(/"/g, '""')}"`;
-    };
+    const { escapeCsvCell: escapeCsv } = require('../../shared/utils/csvSafety');
 
     const rows = employees.map((employee) => {
       const managerName = employee.manager ? `${employee.manager.firstName || ''} ${employee.manager.lastName || ''}`.trim() : '';

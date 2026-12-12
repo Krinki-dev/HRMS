@@ -53,7 +53,7 @@ Target Market:  India only
 Currency:       INR only — INTEGER paise always (149900 = ₹1,499.00)
 Timezone:       IST only (Asia/Kolkata)
 Language:       English only
-Type:           Multi-tenant SaaS + Desktop App (Tauri — Phase 2)
+Type:           Web-first multi-tenant SaaS + independent self-hosted/offline deployment; desktop wrapper is Phase 2 and not implemented
 Resellable:     Yes — full white label support
 Developer:      Solo developer
 Phase 1:        Web browser (production-live)
@@ -69,9 +69,9 @@ Frontend:       React 18 + Vite + Tailwind CSS
 Build tool:     Vite (dev on localhost:5173)
 Desktop:        Tauri — Phase 2 only (not yet implemented)
 Backend:        Node.js + Express (port 5001)
-ORM:            Prisma v6 (multi-DB, two schema files)
-DB Default:     PostgreSQL (Supabase cloud)
-DB Options:     MySQL | MSSQL | SQLite (via Prisma)
+ORM:            Prisma v6 (two schema files / logical clients)
+DB Engine:     PostgreSQL ONLY across all supported deployment topologies
+DB Options:     No MySQL, MSSQL/SQL Server or SQLite runtime support
 File Store:     MinIO (self-hosted, S3-compatible)
 Automation:     Playwright + playwright-extra stealth
 Job Queue:      BullMQ + Redis (ioredis)
@@ -80,7 +80,7 @@ Auth:           Custom JWT (Bearer access token + httpOnly refresh cookie)
 CSRF:           X-CSRF-Token / XMLHttpRequest header
 Error Logging:  Winston (file + console) → GlitchTip planned
 Hosting:        Oracle Cloud Free Tier (Mumbai, production)
-Payments:       Razorpay (primary) + PhonePe + JioPay
+Payments:       Razorpay only for launch; manual renewal
 SMS:            Fast2SMS + MSG91 (configurable)
 WhatsApp:       WhatsApp Business API (configurable)
 Email:          Nodemailer + SMTP (per-tenant config)
@@ -103,7 +103,7 @@ Multi-tenant:     Free/Trial customers share the tenant operational public schem
 DB Modes:         cloud | external_cloud | local (PostgreSQL only)
 Hybrid sync/failover: Rejected — no local/cloud data synchronization mode
 Schema isolation: tenant.schema_name → appends ?schema=<name> to DB URL
-Conflict rule:    Primary DB always wins on sync conflict — no exceptions
+Cloud/local sync: Not implemented; no conflict-resolution or primary-wins behavior is promised
 Pagination:       Cursor-based ONLY — never offset, never
 Soft delete:      ONLY — never hard DELETE queries, never
 Money:            INTEGER in paise only — never float, never decimal

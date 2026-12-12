@@ -26,9 +26,12 @@ router.put ('/jobs/:id/close',           can('edit'),   ctrl.closeJob);
 
 router.get ('/candidates',               can('view'),   ctrl.listCandidates);
 router.get ('/candidates/:id',           can('view'),   ctrl.getCandidate);
+router.get ('/candidates/:id/onboarding-documents', can('view'), perm.checkSensitivePermission('recruitment', 'view_sensitive'), ctrl.listCandidateOnboardingDocuments);
 router.post('/candidates',               can('create'), ctrl.addCandidate);
 router.put ('/candidates/:id',           can('edit'),   ctrl.updateCandidate);
 router.put ('/candidates/:id/stage',     can('edit'),   ctrl.moveStage);
+router.post('/candidates/:id/onboarding-invite', can('create'), ctrl.createCandidateOnboardingInvite);
+router.post('/candidates/:id/onboarding-invite/revoke', can('edit'), ctrl.revokeCandidateOnboardingInvite);
 router.post('/candidates/:id/convert',   can('create'), ctrl.convertToEmployee);
 router.delete('/candidates/:id',         can('delete'), ctrl.deleteCandidate);
 
@@ -37,7 +40,7 @@ router.get ('/interviews/:id',           can('view'),   ctrl.getInterview);
 router.post('/interviews',               can('create'), ctrl.scheduleInterview);
 router.put ('/interviews/:id',           can('edit'),   ctrl.updateInterview);
 router.put ('/interviews/:id/cancel',    can('edit'),   ctrl.cancelInterview);
-router.post('/interviews/:id/feedback',  auth,          ctrl.submitFeedback);
+router.post('/interviews/:id/feedback',  can('edit'),   ctrl.submitFeedback);
 
 router.post('/offers',                   can('create'), ctrl.createOffer);
 router.put ('/offers/:id/accept',        can('edit'),   ctrl.acceptOffer);

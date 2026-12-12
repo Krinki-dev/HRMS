@@ -1479,3 +1479,31 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - KYC behavior verified against disposable PostgreSQL: application role is non-superuser, has no BYPASSRLS and does not own the table; tenant A/B isolation; own-row insert/update; foreign-tenant update denied; legacy NULL-tenant row visible only in platform-admin context; identical Aadhaar hash permitted across different tenants.
 - GAP-0120 disposition updated to Verified Closed for source + disposable PostgreSQL CI. This does not constitute production DB role/catalog verification or authorize production migrations/deployment.
 - Next execution: HRMS-CORR-002 P0 source disposition for GAP-0001–0006; first inspect canonical migration baseline, identity claims, signup/provisioning and shared-to-dedicated storage lifecycle. Preserve all production safety gates.
+
+
+## 2026-12-12 — Cycle 01 Phase 109 shared Operational tenant-isolation audit
+
+- Created `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109-SHARED-OPERATIONAL-TENANT-ISOLATION.md`.
+- Audited `tenantIdentity.js`, `tenantResolver.js`, tenant request middleware, `tenantSession.js`, `rls-tenant-isolation.test.js` and `ownership-regression.test.js` on the HRMS feature branch.
+- Confirmed the Central/Operational identity helper separation is explicit. Also confirmed the existing RLS integration test exercises Central `tenant_modules`, while selected ownership regression tests use mocks and do not prove shared Operational PostgreSQL isolation.
+- Shared Free/Trial `public` schema isolation still depends on exhaustive trusted `company_id` scoping and same-company relationship validation. No exploit was reproduced; evidence is insufficient to close GAP-0002 P0.
+- This phase changed documentation only. No app source/tests/schema/SQL/database/deployment/payment/provider/credentials changed or accessed. PR #7 remains Draft; `main` untouched.
+- Next: complete route/service/model/worker/export/raw-SQL inventory, remediate high-risk company-scope defects with focused tests, then add adversarial PostgreSQL A/B tests under the restricted application role. Do not claim shared-schema production readiness until the full acceptance matrix passes.
+
+
+## 2026-12-12 — Phase 110 recruitment interview/offer ownership remediation
+
+- Scoped interview detail, update and cancellation through the candidate's authenticated company; scoped offer acceptance/decline through the candidate's company; made offer decline's two writes transactional.
+- Feedback now requires the authenticated user to be listed in the interview's assigned interviewer IDs. Controller methods pass the request-scoped tenant DB and trusted `resolveCompanyId(req)` context.
+- Added `backend/test/recruitment-ownership.test.js` for foreign-company denial, unassigned-interviewer denial and controller wiring.
+- Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-110-RECRUITMENT-OWNERSHIP.md`.
+- Status: source changes and tests committed; exact-head CI is pending. GAP-0024 remains open pending CI, route-level and PostgreSQL integration evidence. No production DB or deployment operation.
+
+
+## 2026-12-12 — Phase 111 recruitment feedback permission gate
+
+- Re-reviewed the Recruitment feedback route after Phase 110. The route used redundant `auth` despite router-wide authentication and did not enforce the module's `edit` permission.
+- Changed `POST /interviews/:id/feedback` to require `can('edit')`; added a regression assertion in `backend/test/recruitment-ownership.test.js`.
+- Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-111-RECRUITMENT-FEEDBACK-PERMISSION.md`.
+- Exact-head CI is rerunning; do not claim this latest change has passed until the new runs complete. GAP-0024 remains open pending authenticated route tests and disposable PostgreSQL A/B evidence.
+- No production DB/data/deployment operation; PR #7 remains Draft and `main` untouched.

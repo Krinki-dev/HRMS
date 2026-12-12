@@ -10,19 +10,19 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 
 exports.checkDuplicate = async (req, res) => {
   try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required in request body', 400);
-
-    const clean = String(aadhaarNumber).replace(/\s/g, '');
-    if (clean.length !== 12)
+    const { aadhaarNumber, aadhaarConsent } = req.body || {};
+    const clean = String(aadhaarNumber || '').replace(/\s/g, '');
+    if (clean && aadhaarConsent !== true)
+      return sendError(res, ERROR_CODES.VALIDATION, 'Explicit Aadhaar verification consent is required; you may skip this check.', 400);
+    if (clean && !/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
 
     const result = await draftService.checkDuplicate(req.db, req.user.companyId, clean);
     return sendSuccess(res, result);
   } catch (e) {
     console.error('[checkDuplicate] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Duplicate check failed', 500);
+    const status = e.message === 'INVALID_AADHAAR' ? 400 : 500;
+    return sendError(res, status === 400 ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER, e.message || 'Duplicate check failed', status);
   }
 };
 
@@ -38,16 +38,19 @@ exports.listDrafts = async (req, res) => {
 
 exports.createDraft = async (req, res) => {
   try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required', 400);
+    const { aadhaarNumber, aadhaarConsent } = req.body || {};
+    const clean = String(aadhaarNumber || '').replace(/\s/g, '');
+    if (clean && aadhaarConsent !== true)
+      return sendError(res, ERROR_CODES.VALIDATION, 'Explicit Aadhaar verification consent is required; Aadhaar may be omitted.', 400);
+    if (clean && !/^\d{12}$/.test(clean))
+      return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
 
-    const clean  = String(aadhaarNumber).replace(/\s/g, '');
-    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean);
+    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean || null);
     return sendSuccess(res, result, 'Draft created');
   } catch (e) {
     console.error('[createDraft] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to create draft', 500);
+    const status = e.message === 'INVALID_AADHAAR' ? 400 : 500;
+    return sendError(res, status === 400 ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER, e.message || 'Failed to create draft', status);
   }
 };
 
@@ -81,24 +84,34 @@ exports.saveDraftStep = async (req, res) => {
     return sendSuccess(res, result, `Step ${step} saved`);
   } catch (e) {
     console.error('[saveDraftStep] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to save step', 500);
+    const status = e.message === 'EMPLOYEE_NOT_FOUND_OR_NOT_IN_COMPANY' ? 404 : 500;
+    return sendError(res, status === 404 ? ERROR_CODES.NOT_FOUND : ERROR_CODES.SERVER, e.message || 'Failed to save step', status);
   }
 };
 
 exports.completeDraft = async (req, res) => {
   try {
     const result = await draftService.completeDraft(req.db, req.user.companyId, req.params.draftId);
-    return sendSuccess(res, result, 'Onboarding complete');
+    return sendSuccess(res, result, 'Employee linked; onboarding marked complete');
   } catch (e) {
     console.error('[completeDraft] ERROR:', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to complete draft', 500);
+    const clientErrors = {
+      DRAFT_NOT_FOUND: [ERROR_CODES.NOT_FOUND, 404],
+      EMPLOYEE_CONVERSION_REQUIRED: [ERROR_CODES.VALIDATION, 409],
+      LINKED_EMPLOYEE_NOT_FOUND: [ERROR_CODES.VALIDATION, 409],
+    };
+    const mapped = clientErrors[e.message];
+    return sendError(res, mapped ? mapped[0] : ERROR_CODES.SERVER, e.message || 'Failed to complete draft', mapped ? mapped[1] : 500);
   }
 };
 
 exports.checkAadhaar = async (req, res) => {
   try {
-    const { aadhaarNumber, aadhaarHash } = req.body || {};
+    const { aadhaarNumber, aadhaarHash, aadhaarConsent } = req.body || {};
 
+    if (aadhaarConsent !== true) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Explicit consent is required before Aadhaar/KYC lookup.', 400);
+    }
     if ((!aadhaarNumber || !String(aadhaarNumber).trim()) && !aadhaarHash) {
       return sendError(
         res,

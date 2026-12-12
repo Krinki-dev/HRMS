@@ -135,3 +135,12 @@ The intended production database engine is standard PostgreSQL on the customer's
 - Configure automated encrypted backups, off-server retention, restore drills, disk/connection monitoring, PostgreSQL log rotation, patching, and a documented recovery objective before production launch.
 - Keep all tenant routing fail-closed. Do not classify legacy rows or mark a tenant `ready` until its actual database/schema and data ownership have been verified.
 - Standard PostgreSQL compatibility is the application target. Supabase Auth, Storage, Edge Functions, or other Supabase-only services must not be required by the production HRMS runtime unless separately approved and replaced/planned for self-hosting.
+
+
+## Candidate-controlled recruitment onboarding
+
+`20261210_candidate_employee_conversion.sql` adds the candidate-to-employee relation, candidate onboarding invitation/consent tables, and private candidate document metadata. It targets the **tenant operational PostgreSQL database**, not the Central database.
+
+**Do not run this migration against the legacy SQL Server migration history.** The tenant PostgreSQL baseline and live schema must first be established and reconciled. Validate the migration on a disposable PostgreSQL database matching the canonical tenant schema, regenerate the tenant Prisma client, and run the exact-head backend tests before any deployment.
+
+The candidate portal uses a short-lived bearer token sent in the Authorization header; only its SHA-256 hash is stored. ZIP uploads require candidate consent, bounded archive extraction, PDF/JPEG/PNG magic-byte checks, fail-closed ClamAV scanning, and private MinIO storage. Web automation is only a saved method choice until approved websites, exact fields, and a separate consent notice are configured.

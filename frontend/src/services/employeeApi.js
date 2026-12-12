@@ -41,10 +41,19 @@ export const employeeApi = {
   deleteBankAccount: (id, bid) => api.delete(`/employees/${id}/bank/${bid}`).then(r => r.data),
 
   addDocument: (id, data) => api.post(`/employees/${id}/documents`, data).then(r => r.data),
+  getCandidateOnboardingDocuments: (id) => api.get(`/employees/${id}/candidate-onboarding-documents`).then(r => r.data),
   deleteDocument: (id, did) => api.delete(`/employees/${id}/documents/${did}`).then(r => r.data),
 
   createLogin: (id, data) => api.post(`/employees/${id}/create-login`, data).then(r => r.data),
   toggleLogin: (id) => api.put(`/employees/${id}/toggle-login`).then(r => r.data),
+  confirmProbation: (id, data = {}) => api.post(`/employees/${id}/confirm-probation`, data).then(r => r.data),
+  listTransfers: (id) => api.get(`/employees/${id}/transfers`).then(r => r.data),
+  transferEmployee: (id, data) => api.post(`/employees/${id}/transfer`, data).then(r => r.data),
+  getExit: (id) => api.get(`/employees/${id}/exit`).then(r => r.data),
+  initiateExit: (id, data) => api.post(`/employees/${id}/exit`, data).then(r => r.data),
+  recordFnFSettlement: (id, exitId, data) => api.post(`/employees/${id}/exit/${exitId}/fnf`, data).then(r => r.data),
+  updateExitChecklistItem: (id, exitId, itemId, data) => api.patch(`/employees/${id}/exit/${exitId}/checklist/${itemId}`, data).then(r => r.data),
+
 
   uploadPhoto: (id, file) => {
     const fd = new FormData();

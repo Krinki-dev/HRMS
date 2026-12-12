@@ -57,6 +57,14 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       employee_id: emp1.id, salary_structure_id: structA.id,
       ctc_annual: 6000000, basic: 3000000, hra: 1200000, gross_monthly: 4200000,
       net_monthly: 4200000, effective_from: new Date(YEAR, 0, 1),
+      effective_to: new Date(YEAR, MONTH - 1, 1),
+    },
+  });
+  const salary1New = await db.employee_salaries.create({
+    data: {
+      employee_id: emp1.id, salary_structure_id: structA.id,
+      ctc_annual: 7200000, basic: 3500000, hra: 1400000, gross_monthly: 4900000,
+      net_monthly: 4900000, effective_from: new Date(YEAR, MONTH - 1, 1),
     },
   });
 
@@ -95,7 +103,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
-    await db.employee_salaries.deleteMany({ where: { id: { in: [salary1.id, salary2.id, salaryB.id] } } });
+    await db.employee_salaries.deleteMany({ where: { id: { in: [salary1.id, salary1New.id, salary2.id, salaryB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
@@ -115,8 +123,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
     // Employee 1: no LOP, basic above PF ceiling.
     assert.equal(p1.paid_days, p1.working_days, 'no absences -> full paid days');
-    assert.equal(p1.basic, salary1.basic, 'no proration when fully present');
-    assert.equal(p1.gross, salary1.basic + salary1.hra);
+    assert.equal(p1.basic, salary1New.basic, 'March payroll uses the salary revision effective March 1');
+    assert.equal(p1.gross, salary1New.basic + salary1New.hra);
     assert.equal(p1.pf_employee, Math.round(1500000 * 0.12), 'PF wage capped at statutory ceiling');
     assert.equal(p1.esi_employee, p1.gross > 2100000 ? 0 : Math.round(p1.gross * 0.0075));
     assert.equal(p1.net_salary, p1.gross - p1.total_deductions);
@@ -131,6 +139,16 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     // Company B must be completely absent from Company A's run.
     const leaked = payslips.find((p) => p.employee_id === empB.id);
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
+  });
+
+  await t.test('historical February payroll continues to use the salary effective in February', async () => {
+    const februaryRun = await payrollService.createRun(db, companyA.id, 2, YEAR);
+    await payrollService.processRun(db, februaryRun.id, companyA.id, 'tester');
+    const februaryPayslip = await db.payslips.findFirst({
+      where: { payroll_run_id: februaryRun.id, employee_id: emp1.id },
+    });
+    assert.equal(februaryPayslip.basic, salary1.basic, 'February must use the pre-promotion salary');
+    assert.equal(februaryPayslip.gross, salary1.basic + salary1.hra);
   });
 
   await t.test('Company B has no payroll run created as a side effect', async () => {

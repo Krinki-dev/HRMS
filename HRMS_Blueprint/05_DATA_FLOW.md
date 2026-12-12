@@ -14,11 +14,11 @@ Client visits your website
         ↓
 Fills registration form (company name, email, domain)
         ↓
-Selects plan → Pays via Razorpay/PhonePe
+Selects plan → Pays via Razorpay (launch provider)
         ↓
 Central DB: tenant created + subscription created + invoice generated
         ↓
-System creates client's own database (fresh schema)
+Storage lifecycle provisions the approved PostgreSQL target: shared public for Free/Trial SaaS, UUID-derived dedicated schema for Paid SaaS, or customer-owned PostgreSQL for independent self-hosted installation
         ↓
 Licence key generated → emailed to client
         ↓
@@ -206,25 +206,30 @@ For subscription:
 
 ---
 
-### 9. Sync Flow (Local ↔ Cloud)
+### 9. Local / Offline Deployment (No Cloud Synchronization)
+
 ```
-Mode: local-primary
+Customer selects an independent self-hosted/offline installation
         ↓
-All reads/writes → Local DB (fast, offline capable)
+HRMS web application + PostgreSQL run on the customer's server or LAN
         ↓
-Every 5 minutes (configurable):
-   → Get all changes since last sync
-   → Push to Cloud DB
-   → Confirm sync
+Users connect to the local HRMS API using a browser/PWA
         ↓
-If internet down:
-   → Queue changes locally
-   → Sync when internet restored
+Core HR operations use the local PostgreSQL database
         ↓
-Conflict (same record changed in both):
-   → Primary DB wins (local in this mode)
-   → Conflict logged in audit_logs
+Backups are written to a protected local/off-site destination
+        ↓
+Application updates are installed through a controlled release/upgrade process
 ```
+
+Important:
+- This is an independent installation, not a local cache or automatic failover node for SaaS.
+- Core local HR operations must work without internet after installation.
+- SaaS cloud data and local data do not synchronize in this release.
+- No "primary database wins" conflict policy exists because synchronization is not implemented.
+- Email, SMS, payment, GST/EPFO portal automation, cloud backup and other external integrations require internet and may be disabled in an isolated offline deployment.
+- A desktop wrapper alone does not provide offline capability; the backend and PostgreSQL must be available on the local server/network.
+- Any future synchronization feature requires a separate outbox, idempotency, retry, conflict-resolution, identity-mapping, audit and monitoring design with acceptance tests.
 
 ---
 
@@ -331,7 +336,7 @@ Monthly Cron (1st of each month, node-cron):
    e. Send billing email via billingEmailer.js
    f. If auto-pay configured → initiate Razorpay order
 
-Payment Webhook (Razorpay / PhonePe / JioPay):
+Payment Webhook (Razorpay only at launch):
 1. Verify webhook signature
 2. Match payment to invoice by payment_id
 3. UPDATE invoices SET status = 'paid', payment_id = ?

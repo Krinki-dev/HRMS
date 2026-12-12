@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { employeeApi } from '../../services/employeeApi';
+import { listSalaryStructures, toPaise } from '../../services/payrollApi';
 import {
   Badge, Avatar, Spinner, Tabs, Button, Modal,
   Input, Select, ConfirmModal, Alert,
@@ -80,6 +81,15 @@ export default function EmployeeProfilePage() {
   const [docForm,   setDocForm]  = useState({ documentType: '', documentName: '', fileUrl: '', documentNumber: '' });
   const [bankForm,  setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '', accountType: 'savings' });
   const [loginEmail, setLoginEmail] = useState('');
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [showExit, setShowExit] = useState(false);
+  const [showFnF, setShowFnF] = useState(false);
+  const [fnfForm, setFnfForm] = useState({ salaryDays: 0, salaryAmount: 0, leaveEncashment: 0, gratuity: 0, reimbursements: 0, noticeRecovery: 0, loanRecovery: 0 });
+  const [transferForm, setTransferForm] = useState({ type: 'transfer', departmentId: '', branchId: '', designationId: '', managerId: '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' });
+  const [includeSalaryRevision, setIncludeSalaryRevision] = useState(false);
+  const [salaryRevisionForm, setSalaryRevisionForm] = useState({ salaryStructureId: '', ctcAnnual: '', basic: '', hra: '', da: '', ta: '', specialAllowance: '', grossMonthly: '', pfEmployee: '', pfEmployer: '', esiEmployee: '', esiEmployer: '', ptMonthly: '', tdsMonthly: '', netMonthly: '' });
+  const [exitForm, setExitForm] = useState({ separationType: 'resignation', lastWorkingDate: '', noticePeriodDays: 30, noticeServed: 'full', reason: '' });
+
 
   const inv = () => qc.invalidateQueries({ queryKey: ['employee', id] });
 
@@ -116,6 +126,14 @@ export default function EmployeeProfilePage() {
     enabled:  !!emp && tab === 'experience',
   });
   const experience = expRes?.data || [];
+
+  const candidateDocsQuery = useQuery({
+    queryKey: ['employee-candidate-onboarding-documents', id],
+    queryFn: () => employeeApi.getCandidateOnboardingDocuments(id),
+    enabled: !!emp && tab === 'documents' && isHR,
+    retry: false,
+  });
+  const candidateOnboardingDocuments = candidateDocsQuery.data?.data || [];
 
   const deleteMutation = useMutation({
     mutationFn: () => employeeApi.remove(id),
@@ -175,6 +193,47 @@ export default function EmployeeProfilePage() {
     onSuccess:  ()     => { toast.success('Photo updated.'); inv(); setPhotoUploading(false); },
     onError:    (e)    => { toast.error(e.response?.data?.message || 'Photo upload failed.'); setPhotoUploading(false); },
   });
+  const departmentsQuery = useQuery({ queryKey: ['employee-meta-departments'], queryFn: employeeApi.getDepartments, enabled: isHR });
+  const branchesQuery = useQuery({ queryKey: ['employee-meta-branches'], queryFn: employeeApi.getBranches, enabled: isHR });
+  const designationsQuery = useQuery({ queryKey: ['employee-meta-designations'], queryFn: employeeApi.getDesignations, enabled: isHR });
+  const managersQuery = useQuery({ queryKey: ['employee-meta-managers'], queryFn: employeeApi.getManagers, enabled: isHR });
+  const salaryStructuresQuery = useQuery({ queryKey: ['payroll-salary-structures'], queryFn: listSalaryStructures, enabled: isHR });
+  const transfersQuery = useQuery({ queryKey: ['employee-transfers', id], queryFn: () => employeeApi.listTransfers(id), enabled: !!emp && isHR });
+  const exitQuery = useQuery({ queryKey: ['employee-exit', id], queryFn: () => employeeApi.getExit(id), enabled: !!emp && isHR });
+
+  const confirmProbationMutation = useMutation({
+    mutationFn: () => employeeApi.confirmProbation(id),
+    onSuccess: () => { toast.success('Employee confirmed.'); inv(); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Confirmation failed.'),
+  });
+  const transferMutation = useMutation({
+    mutationFn: () => employeeApi.transferEmployee(id, {
+      ...transferForm,
+      ...(includeSalaryRevision ? {
+        salaryRevision: Object.fromEntries(Object.entries(salaryRevisionForm).map(([key, value]) => [
+          key, key === 'salaryStructureId' ? value : toPaise(Number(value) || 0),
+        ])),
+      } : {}),
+    }),
+    onSuccess: () => { toast.success('Transfer / promotion recorded.'); setShowTransfer(false); inv(); qc.invalidateQueries({ queryKey: ['employee-transfers', id] }); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Transfer failed.'),
+  });
+  const exitMutation = useMutation({
+    mutationFn: () => employeeApi.initiateExit(id, exitForm),
+    onSuccess: () => { toast.success('Exit process initiated.'); setShowExit(false); inv(); qc.invalidateQueries({ queryKey: ['employee-exit', id] }); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Exit initiation failed.'),
+  });
+  const checklistMutation = useMutation({
+    mutationFn: ({ exitId, itemId, completed }) => employeeApi.updateExitChecklistItem(id, exitId, itemId, { completed }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['employee-exit', id] }); inv(); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Checklist update failed.'),
+  });
+  const fnfMutation = useMutation({
+    mutationFn: () => employeeApi.recordFnFSettlement(id, exitQuery.data?.data?.id, fnfForm),
+    onSuccess: () => { toast.success('Reviewed Full & Final settlement recorded.'); setShowFnF(false); qc.invalidateQueries({ queryKey: ['employee-exit', id] }); },
+    onError: (e) => toast.error(e.response?.data?.message || 'FnF settlement could not be recorded.'),
+  });
+
 
   if (isLoading) return (
     <div className="flex justify-center items-center h-64"><Spinner size="lg" /></div>
@@ -291,6 +350,132 @@ export default function EmployeeProfilePage() {
       </div>
 
       {}
+      {isHR && (
+        <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 className="font-semibold text-gray-900">Employee Lifecycle</h2>
+              <p className="text-xs text-gray-500">Probation, organizational changes and separation workflow.</p>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              {emp.status === 'probation' && (
+                <Button size="sm" onClick={() => confirmProbationMutation.mutate()} loading={confirmProbationMutation.isPending}>Confirm Probation</Button>
+              )}
+              {['active', 'probation'].includes(emp.status) && (
+                <Button size="sm" variant="outline" onClick={() => { setTransferForm({ type: 'transfer', departmentId: emp.department?.id || '', branchId: emp.branch?.id || '', designationId: emp.designation?.id || '', managerId: emp.manager?.id || '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' }); setIncludeSalaryRevision(false); setSalaryRevisionForm({ salaryStructureId: '', ctcAnnual: '', basic: '', hra: '', da: '', ta: '', specialAllowance: '', grossMonthly: '', pfEmployee: '', pfEmployer: '', esiEmployee: '', esiEmployer: '', ptMonthly: '', tdsMonthly: '', netMonthly: '' }); setShowTransfer(true); }}>Transfer / Promote</Button>
+              )}
+              {['active', 'probation'].includes(emp.status) && (
+                <Button size="sm" variant="danger" onClick={() => setShowExit(true)}>Initiate Exit</Button>
+              )}
+            </div>
+          </div>
+          {transfersQuery.data?.data?.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Transfer history</p>
+              <div className="space-y-2">
+                {transfersQuery.data.data.map((t) => (
+                  <div key={t.id} className="text-sm border border-gray-100 rounded-lg p-3 flex justify-between gap-3 flex-wrap">
+                    <span className="font-medium capitalize">{t.type}</span>
+                    <span className="text-gray-500">{fmt(t.effective_date)}</span>
+                    <span className="text-gray-500">{t.reason || '—'}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {exitQuery.data?.data && (
+            <div className="border border-amber-100 rounded-lg p-3 space-y-2">
+              <div className="flex justify-between gap-3 flex-wrap">
+                <p className="font-semibold text-sm">Exit checklist</p>
+                <Badge value={exitQuery.data.data.status} />
+              </div>
+              <p className="text-xs text-gray-500">Last working date: {fmt(exitQuery.data.data.last_working_date) || '—'}</p>
+              {(exitQuery.data.data.checklist_items || []).some(item => item.item_name === 'Full & Final Settlement' && !item.completed) && !exitQuery.data.data.fnfSettlement && (
+                <Button size="sm" variant="outline" onClick={() => setShowFnF(true)}>Record Full & Final</Button>
+              )}
+              {exitQuery.data.data.fnfSettlement && <p className="text-xs text-green-700">Reviewed FnF settlement recorded: ₹{Number(exitQuery.data.data.fnfSettlement.total_payable || 0).toLocaleString('en-IN')}</p>}
+              {(exitQuery.data.data.checklist_items || []).map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3 text-sm py-1">
+                  <span className={item.completed ? 'text-gray-400 line-through' : 'text-gray-700'}>{item.item_name}</span>
+                  {exitQuery.data.data.status !== 'completed' && (
+                    <Button size="sm" variant="outline" disabled={checklistMutation.isPending} onClick={() => checklistMutation.mutate({ exitId: exitQuery.data.data.id, itemId: item.id, completed: !item.completed })}>{item.completed ? 'Reopen' : 'Complete'}</Button>
+                  )}
+                  {item.completed && <Badge value="completed" />}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <Modal open={showTransfer} onClose={() => setShowTransfer(false)} title="Transfer / Promotion"
+        footer={<><Button variant="outline" onClick={() => setShowTransfer(false)}>Cancel</Button><Button onClick={() => transferMutation.mutate()} loading={transferMutation.isPending}>Save Change</Button></>}>
+        <div className="space-y-3 py-2">
+          <Select label="Change Type" options={[{ value: 'transfer', label: 'Transfer' }, { value: 'promotion', label: 'Promotion' }, { value: 'both', label: 'Transfer + Promotion' }]} value={transferForm.type} onChange={(e) => setTransferForm(v => ({ ...v, type: e.target.value }))} />
+          <Select label="Department" options={(departmentsQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={transferForm.departmentId} onChange={(e) => setTransferForm(v => ({ ...v, departmentId: e.target.value }))} />
+          <Select label="Branch" options={(branchesQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={transferForm.branchId} onChange={(e) => setTransferForm(v => ({ ...v, branchId: e.target.value }))} />
+          <Select label="Designation" options={(designationsQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={transferForm.designationId} onChange={(e) => setTransferForm(v => ({ ...v, designationId: e.target.value }))} />
+          <Select label="Reporting Manager" options={[{ value: '', label: 'No manager' }, ...(managersQuery.data?.data || []).filter(x => x.id !== id).map(x => ({ value: x.id, label: x.employee_code ? x.employee_code + ' — ' + x.first_name + ' ' + x.last_name : x.first_name + ' ' + x.last_name }))]} value={transferForm.managerId} onChange={(e) => setTransferForm(v => ({ ...v, managerId: e.target.value }))} />
+          <Input label="Effective Date" type="date" value={transferForm.effectiveDate} onChange={(e) => setTransferForm(v => ({ ...v, effectiveDate: e.target.value }))} />
+          <Input label="Reason" value={transferForm.reason} onChange={(e) => setTransferForm(v => ({ ...v, reason: e.target.value }))} />
+          {['promotion', 'both'].includes(transferForm.type) && (
+            <div className="border-t border-gray-100 pt-3 space-y-3">
+              <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                <input type="checkbox" checked={includeSalaryRevision} onChange={(e) => setIncludeSalaryRevision(e.target.checked)} />
+                Update salary as part of this promotion
+              </label>
+              {includeSalaryRevision && (
+                <>
+                  <Alert type="info">Enter all amounts in rupees. They are stored in the payroll system's paise units. Salary revisions must start on the first day of a month, and no payroll run may already exist for that or a later month.</Alert>
+                  <Select label="Salary Structure" options={(salaryStructuresQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={salaryRevisionForm.salaryStructureId} onChange={(e) => setSalaryRevisionForm(v => ({ ...v, salaryStructureId: e.target.value }))} />
+                  {[
+                    ['ctcAnnual', 'Annual CTC (₹)'], ['basic', 'Basic (₹ / month)'],
+                    ['hra', 'HRA (₹ / month)'], ['da', 'DA (₹ / month)'],
+                    ['ta', 'Travel Allowance (₹ / month)'], ['specialAllowance', 'Special Allowance (₹ / month)'],
+                    ['grossMonthly', 'Gross Monthly (₹)'], ['pfEmployee', 'Employee PF (₹ / month)'],
+                    ['pfEmployer', 'Employer PF (₹ / month)'], ['esiEmployee', 'Employee ESI (₹ / month)'],
+                    ['esiEmployer', 'Employer ESI (₹ / month)'], ['ptMonthly', 'Professional Tax (₹ / month)'],
+                    ['tdsMonthly', 'TDS (₹ / month)'], ['netMonthly', 'Net Monthly (₹)'],
+                  ].map(([key, label]) => (
+                    <Input key={key} label={label} type="number" value={salaryRevisionForm[key]}
+                      onChange={(e) => setSalaryRevisionForm(v => ({ ...v, [key]: e.target.value }))} />
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+          <Alert type="info">Effective date must be today or earlier. Future-dated changes need a scheduled workflow.</Alert>
+        </div>
+      </Modal>
+
+      <Modal open={showFnF} onClose={() => setShowFnF(false)} title="Record Reviewed Full & Final"
+        footer={<><Button variant="outline" onClick={() => setShowFnF(false)}>Cancel</Button><Button onClick={() => fnfMutation.mutate()} loading={fnfMutation.isPending}>Save Settlement</Button></>}>
+        <div className="space-y-3 py-2">
+          <Alert type="info">Enter amounts after payroll review. The system records these figures; it does not calculate statutory dues automatically.</Alert>
+          {[
+            ['salaryDays', 'Salary Days'], ['salaryAmount', 'Unpaid Salary (₹)'],
+            ['leaveEncashment', 'Leave Encashment (₹)'], ['gratuity', 'Gratuity (₹)'],
+            ['reimbursements', 'Reimbursements (₹)'], ['noticeRecovery', 'Notice Recovery (₹)'],
+            ['loanRecovery', 'Loan Recovery (₹)'],
+          ].map(([key, label]) => (
+            <Input key={key} label={label} type="number" value={String(fnfForm[key])}
+              onChange={(e) => setFnfForm(v => ({ ...v, [key]: Math.max(0, Number(e.target.value) || 0) }))} />
+          ))}
+          <p className="text-sm font-semibold">Net payable: ₹{(Number(fnfForm.salaryAmount) + Number(fnfForm.leaveEncashment) + Number(fnfForm.gratuity) + Number(fnfForm.reimbursements) - Number(fnfForm.noticeRecovery) - Number(fnfForm.loanRecovery)).toLocaleString('en-IN')}</p>
+        </div>
+      </Modal>
+
+      <Modal open={showExit} onClose={() => setShowExit(false)} title="Initiate Employee Exit"
+        footer={<><Button variant="outline" onClick={() => setShowExit(false)}>Cancel</Button><Button variant="danger" onClick={() => exitMutation.mutate()} loading={exitMutation.isPending} disabled={!exitForm.lastWorkingDate}>Start Exit</Button></>}>
+        <div className="space-y-3 py-2">
+          <Select label="Separation Type" options={[{ value: 'resignation', label: 'Resignation' }, { value: 'termination', label: 'Termination' }, { value: 'retirement', label: 'Retirement' }, { value: 'absconding', label: 'Absconding' }]} value={exitForm.separationType} onChange={(e) => setExitForm(v => ({ ...v, separationType: e.target.value }))} />
+          <Input label="Last Working Date" type="date" value={exitForm.lastWorkingDate} onChange={(e) => setExitForm(v => ({ ...v, lastWorkingDate: e.target.value }))} />
+          <Input label="Notice Period (days)" type="number" value={String(exitForm.noticePeriodDays)} onChange={(e) => setExitForm(v => ({ ...v, noticePeriodDays: Number(e.target.value) }))} />
+          <Select label="Notice Served" options={[{ value: 'full', label: 'Full' }, { value: 'short', label: 'Short' }, { value: 'waived', label: 'Waived' }]} value={exitForm.noticeServed} onChange={(e) => setExitForm(v => ({ ...v, noticeServed: e.target.value }))} />
+          <Input label="Reason" value={exitForm.reason} onChange={(e) => setExitForm(v => ({ ...v, reason: e.target.value }))} />
+        </div>
+      </Modal>
+
       <div className="bg-white rounded-xl border border-gray-200 p-5">
         <Tabs tabs={PROFILE_TABS} active={tab} onChange={setTab} />
 
@@ -631,6 +816,59 @@ export default function EmployeeProfilePage() {
                   </div>
                 ))}
               </div>
+            )}
+
+            {isHR && (
+              <section className="mt-6 pt-5 border-t border-gray-100">
+                <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-900">Candidate-submitted onboarding documents</h3>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Files submitted through the candidate portal. Access is permission-controlled and audit-logged.
+                    </p>
+                  </div>
+                  {candidateDocsQuery.isFetching && (
+                    <span className="text-xs text-gray-400">Loading…</span>
+                  )}
+                </div>
+
+                {candidateDocsQuery.isError ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    These sensitive files could not be loaded. Your account may not have the separate
+                    sensitive-document permission, or the audit service may be unavailable.
+                  </div>
+                ) : candidateDocsQuery.isLoading ? (
+                  <div className="py-5 flex justify-center"><Spinner /></div>
+                ) : candidateOnboardingDocuments.length === 0 ? (
+                  <p className="text-sm text-gray-400 py-4">No candidate-submitted documents are linked to this employee.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {candidateOnboardingDocuments.map((doc) => (
+                      <div key={doc.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900 truncate">{doc.fileName}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {doc.mimeType} · {doc.sizeBytes != null ? `${(doc.sizeBytes / 1024).toFixed(0)} KB` : 'Size unavailable'}
+                            {doc.uploadedAt ? ` · Uploaded ${fmt(doc.uploadedAt)}` : ''}
+                          </p>
+                          <span className="inline-block mt-1 text-[10px] uppercase tracking-wide rounded bg-blue-50 text-blue-700 px-2 py-0.5">
+                            Candidate portal
+                          </span>
+                        </div>
+                        {doc.downloadUrl ? (
+                          <a href={doc.downloadUrl} target="_blank" rel="noopener noreferrer"
+                            className="text-xs font-medium text-blue-600 hover:underline flex-shrink-0">
+                            View file
+                          </a>
+                        ) : (
+                          <span className="text-xs text-gray-400 flex-shrink-0">Unavailable</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
           </div>
         )}

@@ -9,9 +9,11 @@ function safeJson(str, fallback = null) {
 const draftService = {
 
   async checkDuplicate(db, companyId, aadhaarRaw) {
-    const clean = (aadhaarRaw || '').replace(/\s/g, '');
-    const hash = hashAadhaar(clean);
+    const clean = String(aadhaarRaw || '').replace(/\s/g, '');
+    if (!clean) return { isDuplicate: false, identityCheckSkipped: true };
+    if (!/^\d{12}$/.test(clean)) throw new Error('INVALID_AADHAAR');
 
+    const hash = hashAadhaar(clean);
     const encAadhaar = encrypt(clean);
     const emp = await db.employees.findFirst({
       where: { company_id: companyId, aadhaar_number: encAadhaar, deleted_at: null },
@@ -77,13 +79,16 @@ const draftService = {
     };
   },
 
-  async createDraft(db, companyId, createdBy, aadhaarRaw) {
-    const clean = (aadhaarRaw || '').replace(/\s/g, '');
-    const hash = hashAadhaar(clean);
+  async createDraft(db, companyId, createdBy, aadhaarRaw = null) {
+    const clean = String(aadhaarRaw || '').replace(/\s/g, '');
+    if (clean && !/^\d{12}$/.test(clean)) throw new Error('INVALID_AADHAAR');
+    // Aadhaar is an optional duplicate-check attribute, never the onboarding key.
+    // When absent, every new onboarding flow receives its own independent draft.
+    const hash = clean ? hashAadhaar(clean) : null;
     const expires = new Date();
     expires.setDate(expires.getDate() + 30);
 
-    const existing = await db.employee_onboarding_draft.findFirst({
+    const existing = hash ? await db.employee_onboarding_draft.findFirst({
       where: {
         company_id: companyId,
         aadhaar_hash: hash,
@@ -92,7 +97,7 @@ const draftService = {
         expires_at: { gt: new Date() },
       },
       select: { id: true },
-    });
+    }) : null;
 
     if (existing) {
       await db.employee_onboarding_draft.update({
@@ -116,10 +121,20 @@ const draftService = {
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
     const existing = await db.employee_onboarding_draft.findFirst({
-      where: { id: draftId, company_id: companyId },
+      where: { id: draftId, company_id: companyId, is_complete: false },
       select: { completed_steps: true },
     });
     if (!existing) throw new Error('Draft not found');
+
+    // Never trust an employee ID supplied by the client: verify tenant ownership
+    // before attaching it to this company's onboarding draft.
+    if (employeeId) {
+      const employee = await db.employees.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('EMPLOYEE_NOT_FOUND_OR_NOT_IN_COMPANY');
+    }
 
     const completed = safeJson(existing.completed_steps, []);
     if (!completed.includes(stepNumber)) completed.push(stepNumber);
@@ -142,11 +157,28 @@ const draftService = {
   },
 
   async completeDraft(db, companyId, draftId) {
-    await db.employee_onboarding_draft.updateMany({
+    const draft = await db.employee_onboarding_draft.findFirst({
       where: { id: draftId, company_id: companyId },
-      data: { is_complete: true, last_saved_at: new Date() },
+      select: { id: true, employee_id: true, is_complete: true },
     });
-    return { completed: true };
+    if (!draft) throw new Error('DRAFT_NOT_FOUND');
+    if (!draft.employee_id) {
+      // A completed form is not an employee record. Never close the draft
+      // until an HR-created Employee Master record has been linked to it.
+      throw new Error('EMPLOYEE_CONVERSION_REQUIRED');
+    }
+    const employee = await db.employees.findFirst({
+      where: { id: draft.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('LINKED_EMPLOYEE_NOT_FOUND');
+    if (!draft.is_complete) {
+      await db.employee_onboarding_draft.updateMany({
+        where: { id: draftId, company_id: companyId, employee_id: employee.id, is_complete: false },
+        data: { is_complete: true, last_saved_at: new Date() },
+      });
+    }
+    return { completed: true, employeeId: employee.id, alreadyCompleted: draft.is_complete };
   },
 
   async listDrafts(db, companyId, createdBy = null) {

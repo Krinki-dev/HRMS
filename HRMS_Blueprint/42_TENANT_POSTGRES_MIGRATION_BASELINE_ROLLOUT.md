@@ -56,3 +56,20 @@ Baseline generation is read-only with respect to databases. It does not connect 
 modify any database. A schema migration is not safely reversible by generic down SQL;
 release planning must specify a tested forward-fix or a verified restore procedure.
 No production database is accessed by this workflow.
+
+
+## 2026-12-12 pull-request validation and current blocker
+
+The baseline-generation workflow now also runs on pull requests when the operational Prisma schema, dependency lock/package, migration guard/test, or workflow changes. This makes schema validation visible before merge rather than only after a push to main. The workflow remains review-only: it creates a disposable PostgreSQL database and uploads an artifact; it does not commit or deploy the generated SQL.
+
+A branch audit confirms that backend/prisma/migrations/migration_lock.toml is currently absent. Therefore backend/scripts/migrate-deploy.js correctly blocks deployment rather than reporting a successful no-op. There is no canonical operational PostgreSQL migration history ready for customer deployment yet. The next implementation gate is to review the generated artifact from the PR workflow, compare it against the full Prisma model inventory and disposable DB, then separately design populated-database adoption/upgrade. Do not create a production migration or mark existing databases as migrated based only on this empty-schema artifact.
+
+
+## Pull-request baseline check result — 2026-12-12
+
+The new pull-request workflow completed successfully (run 48940237416; artifact tenant-postgresql-baseline-a8e76050149d812181ecd3539a897867a5242cb1). It generated a 67,692-byte PostgreSQL migration script from the canonical tenant Prisma schema, applied it to disposable PostgreSQL 16, and verified schema equivalence. Review summary: 85 tables, 73 indexes, 62 foreign keys; no SQL Server syntax detected. The artifact includes source and SHA-256 checksum files and expires after 14 days. This is a successful clean-schema generation gate only; it is not a committed migration, customer upgrade, or production deployment approval.
+
+
+### Important security-scope limitation found during artifact review
+
+The generated Prisma baseline contains 85 tables, 51 ordinary indexes, 22 unique indexes and 62 foreign keys. It contains **zero** RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom PostgreSQL types. Prisma's schema diff therefore validates the relational datamodel only; it does not establish tenant row isolation or production role permissions. Before any clean installation can be supported, a separate reviewed Operational security/bootstrap SQL set must establish tenant RLS policies, required functions, least-privilege roles/grants and any required triggers, then automated PostgreSQL tests must prove cross-tenant isolation under the actual application role. Do not treat the current artifact as a complete production database bootstrap.

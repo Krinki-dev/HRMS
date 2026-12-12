@@ -285,3 +285,140 @@ First inspect latest branch head and confirm P0/P1 exit criteria from code, docs
 ## P0 update — provisioning recovery groundwork (2026-11-26)
 
 The Central schema now has a reviewed implementation foundation for retry claims: `storage_lease_token`, `storage_lease_expires_at`, and `provisioning_attempts`, delivered through the additive Central-only migration `backend/db-migrations/20261126_tenant_provisioning_leases.sql` and mirrored in the Prisma and fresh-install schemas. A static schema test was added. The exact test commit has not yet produced visible CI checks, and no DB migration was run. This is **not** a functioning retry feature; P0 remains open until lease claim/reclaim, identity/configuration matching, idempotent seed recovery, and concurrency/crash-window tests are implemented and verified. Do not run the migration in production yet.
+
+
+## 2026-12-12 owner instruction — code and installation documentation must ship together
+
+The owner requires operator/deployment documentation to be authored and maintained in parallel with implementation, not deferred until the end. This is a mandatory completion gate for every deployment-related code change.
+
+- Living operator guide: `HRMS_Blueprint/43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md`.
+- Keep the product web-first. Browser/PWA access is the initial desktop-style route; do not claim a packaged Electron/Tauri desktop application exists unless it is separately implemented, signed, updated and tested.
+- Desktop/browser clients must call the HRMS API; they must never contain PostgreSQL credentials or connect directly to PostgreSQL.
+- A true offline installation means the HRMS backend and PostgreSQL run on the customer's local server/network. A desktop client alone does not provide offline operation.
+- For each deployment implementation increment, update the guide in the same PR with prerequisites, topology, ports/firewall, environment variables/secrets, Central vs Operational DB setup, migration commands, file storage/scanner requirements, service supervision, health checks, backup/restore, upgrade/rollback, troubleshooting, tests and known limitations.
+- Maintain an explicit acceptance matrix for managed SaaS, customer cloud, office/local, isolated offline and desktop access. Do not mark a topology supported until clean install, upgrade, isolation, core HR smoke tests and restore drills pass.
+- Standalone Central/Operational bootstrap, offline-compatible document storage/scanning, remote customer DB egress security, and Windows/packaged-desktop support remain implementation/verification gates. Do not imply they are already delivered.
+- Never request customer production credentials in chat. Use protected environment/secret-manager configuration and redacted diagnostics.
+
+
+## 2026-12-12 PostgreSQL-only cleanup audit — current feature branch
+
+Added `HRMS_Blueprint/46_POSTGRES_ONLY_RUNTIME_AND_LEGACY_FIELD_AUDIT.md` as the current-branch evidence matrix. The audit confirms both Prisma datasources are PostgreSQL, the current storage resolver rejects non-PostgreSQL URLs and hybrid routing, and the backend package has no direct MySQL/MSSQL/SQLite driver dependency.
+
+Remaining legacy metadata is not safe to delete blindly:
+- Central tenant local_db_* fields are still selected by tenant middleware, auth, platform admin, provisioning recovery, operational-company mapping and backup validation.
+- tenant_db_config is still in the Central RLS inventory and tenant deletion path; the legacy Settings API is disabled, but the table/model cannot be dropped until all readers/writers and records are reconciled.
+- sync metadata fields remain in schema/migration history; local/cloud synchronization is not implemented.
+- hybrid is rejected for new allocations and runtime routing, but deletion retains explicit confirmation handling for historical customer-owned targets.
+
+Updated the active Blueprint database/tech-stack/data-flow/frozen-decision documents to remove obsolete multi-engine and fictional local/cloud sync claims. Updated the deployment guide with actual repository packaging gaps: no root installer/Compose, current Blueprint Compose is infrastructure-only and has insecure sample defaults, standalone .env/bootstrap incomplete, offline Playwright browser packaging unresolved, and no tested Windows/desktop package.
+
+Next: finish exact-branch reader/writer and Central-record inventory; then choose a reviewed normalization migration for legacy PostgreSQL connection metadata. Do not drop legacy columns or tables until those gates pass. No customer database or production environment was accessed or changed.
+
+
+## PostgreSQL-only regression test added — 2026-12-12
+
+Added backend/test/postgresql-only-policy.test.js. The Node test suite now guards both Prisma datasource providers, direct unsupported-engine driver dependencies, the allowed deployment storage-mode set, and rejection of MySQL/MSSQL/SQLite URL schemes. This is a static regression guard, not a substitute for live PostgreSQL migration/upgrade tests. Operator documentation was updated in the same PR.
+
+
+## Self-hosted/offline runtime dependency audit — 2026-12-12
+
+The deployment guide and PostgreSQL-only audit now record additional current-code blockers:
+- MinIO client defaults to minioadmin/minioadmin when credentials are absent; production must require unique secrets and never use those defaults.
+- Server startup always initializes MinIO; document upload depends on private MinIO/S3-compatible storage. No local filesystem adapter was verified.
+- Server starts billing cron in every web process. Invoice insertion has deterministic uniqueness/skipDuplicates protection and overdue suspension is conditional, but replicas repeat scans/work; a global scheduler lease is recommended for coordination/load control before scaling. Standalone licensing/subscription behavior must be defined before changing billing jobs.
+- The Aadhaar automation queue is process-local/in-memory, not Redis/BullMQ-backed. Redis is not required by that queue today; process restarts can lose queued work and replicas do not share jobs. A durable shared queue is needed before reliable horizontal scaling.
+- ClamAV is separately configured and absent from the current Compose file; uploads must fail closed without scanner availability.
+
+These findings are now in 43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md and 46_POSTGRES_ONLY_RUNTIME_AND_LEGACY_FIELD_AUDIT.md. They are implementation gates, not owner setup tasks at this stage.
+
+
+## PostgreSQL-only regression guard — CI result
+
+Code/test commit: eecca0e16a6d5ff068206758636c8df6779f1f77.
+
+- Backend Tests: PASS, 459/459, 0 failures (run 48935893721).
+- Frontend Build: PASS (run 48935893741).
+- Tenant Migration PostgreSQL Integration: PASS (run 48935893697).
+
+These checks verify the code/test commit. Subsequent commits in this session changed documentation only. This does not close the canonical operational migration baseline, populated-database upgrade, standalone bootstrap, or production deployment gates.
+
+
+## MinIO production credential hardening — implemented 2026-12-12
+
+- Added a reusable MinIO credential policy and startup validation.
+- Deployed environments require explicit non-default access/secret keys; secret length minimum is 16 characters.
+- Development/test keep local defaults.
+- Added five unit tests and updated backend/.env.example plus the operator guide in this PR.
+- Next storage gates remain: MinIO TLS/network policy, least-privilege bucket credentials, malware-scanner availability, and backup/restore drill.
+
+
+## Local infrastructure Compose security cleanup — implemented 2026-12-12
+
+Updated the Blueprint infrastructure Compose:
+- loopback-only host bindings for PostgreSQL, Redis and MinIO;
+- mandatory secrets instead of weak defaults;
+- Redis password authentication and authenticated health check;
+- removed an invalid stale init SQL bind mount;
+- added HRMS_Blueprint/.env.example (root .gitignore excludes .env).
+
+Operator guide and audit were updated in the same PR. Compose remains a local infrastructure reference, not a complete production installer.
+
+
+## MinIO hardening CI result
+
+Code commit 16abf22822ce921fe4bdf919df51239e9461e023:
+- Backend Tests: 464/464 passed, zero failures.
+- Frontend Build: passed.
+- Tenant Migration PostgreSQL Integration: passed.
+
+The later Compose edits are not covered by these results and require Docker Engine validation. No production storage or database was accessed.
+
+
+The infrastructure .env.example now leaves required secrets blank so Docker Compose fails until the operator supplies unique credentials; it no longer contains usable sample passwords.
+
+
+## Compose CI validation added
+
+Added .github/workflows/infrastructure-compose-validation.yml to verify Compose syntax/interpolation, fail-closed missing-secret behavior, and successful config rendering with disposable CI-only credentials. Container startup and health verification remain separate gates. Updated the operator guide and audit.
+
+
+## Offline-friendly backend installation improvement
+
+Moved Playwright Chromium download out of the mandatory backend postinstall hook. Postinstall now generates the two Prisma clients only; browser binaries are installed explicitly via `npm run install:browsers`. Added an automated policy test and updated the customer operator guide. Offline releases must still stage the browser cache and all npm/OS dependencies if GST/KYC browser automation is required.
+
+
+Infrastructure Compose Validation passed on commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. The three standard CI workflows for the same commit were still running at the last check.
+
+
+## 2026-12-12 operational PostgreSQL baseline gate — verified
+
+- Rechecked the latest code commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf: Backend Tests PASS, Frontend Build PASS, Tenant Migration PostgreSQL Integration PASS, Infrastructure Compose Validation PASS.
+- Updated .github/workflows/postgres-baseline.yml so relevant schema/migration changes trigger empty-schema baseline generation and PostgreSQL 16 equivalence validation on pull requests, not only pushes to main.
+- Confirmed backend/prisma/migrations/migration_lock.toml is absent on the active branch. The guarded deploy command therefore blocks, as intended. No operational PostgreSQL migration history is currently deployable.
+- Next: inspect the generated PR artifact, review all generated DDL and schema features, run tenant application tests against a freshly provisioned DB, then design a distinct populated-installation upgrade/adoption workflow. Do not commit a baseline or touch existing customer databases until these gates pass.
+- No production or customer database was accessed or modified.
+
+
+## 2026-12-12 background-job topology correction
+
+A direct source review found that the Aadhaar automation queue is an in-memory process-local array, not Redis/BullMQ-backed. Process restart can lose queued work and replicas do not share jobs; this queue does not currently require Redis. Separately, billing cron starts in each web process. Renewal invoice creation uses deterministic invoice numbers plus skipDuplicates, and overdue suspension is conditional on the tenant still being active, so current DB mutations have idempotency/conditional-write protection. Replicas nevertheless repeat scans/work and may duplicate logs; a global scheduler lease is recommended for coordination and load control. A durable queue still needs atomic claims, retry/backoff, idempotency, tenant context and graceful recovery before horizontal scaling. No worker or scheduler code was changed.
+
+
+The new Tenant PostgreSQL Baseline Generation pull-request check passed (run 48940237416). It generated a review-only 67,692-byte SQL artifact, applied it to disposable PostgreSQL 16, verified schema equivalence, and reported 85 tables, 73 indexes and 62 foreign keys with no SQL Server syntax. Artifact includes source/checksum metadata and 14-day retention. This closes the clean-schema generation gate only; populated-installation adoption/upgrade remains open. Backend Tests and Frontend Build for this newer workflow head were still running at the last check; do not record them as passed until confirmed.
+
+
+Artifact review found an additional security gap: Prisma's generated baseline contains 85 tables, 51 ordinary indexes, 22 unique indexes and 62 foreign keys, but zero RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom types. This is expected from the current Prisma datamodel but means the artifact is not a complete production bootstrap. Add a separate reviewed Operational security/bootstrap layer and prove tenant A/B isolation using the real least-privilege application role before clean-install support can be claimed.
+
+
+Final CI confirmation for workflow/code commit 85044e47b0074f93a546a762c20813de9d4a3979: Backend Tests PASS, Frontend Build PASS, Tenant Migration PostgreSQL Integration PASS, Infrastructure Compose Validation PASS, and Tenant PostgreSQL Baseline Generation PASS. These checks are green for that tested commit. Subsequent commits through the current PR head fe3fb325797f5e6c33ccd636976c883eb5c56545 updated documentation only; no application source changed after the tested commit.
+
+
+## 2026-12-12 P0 finding — shared Operational schema isolation
+
+Source review of tenantSession.js, rlsContext.js and rls-tenant-isolation.test.js confirms current RLS helpers/tests cover Central tables only; tenantSession is intentionally a no-op for Operational queries. Its comments assume per-tenant DB/schema routing, but the frozen Free/Trial policy now uses the shared operational public schema. This leaves a critical evidence gap: shared-schema isolation depends on every Operational query/write being company_id-scoped from trusted tenant context. Complete a route/service/raw-SQL/export/worker audit and adversarial tenant A/B PostgreSQL tests before shared-schema SaaS is enabled or claimed. Central RLS tests do not close this gate. No production/customer data was accessed.
+
+
+### Initial Operational query-scope sampling (not full acceptance)
+
+A first source sample of employee, attendance, leave and payroll controllers/services shows companyId is passed from authenticated request context into service methods, with many primary reads explicitly filtering company_id or a related employee.company_id. Child-table reads/updates often rely on a parent employee/run ownership check performed earlier in the service. This is encouraging but is not an exhaustive proof: every service method, background worker, export/report, raw SQL path and all other modules still need review, and the current automated RLS test does not exercise the shared Operational schema. Do not close the P0 gate based on this sample.

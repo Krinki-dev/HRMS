@@ -3,6 +3,8 @@
  * @description Recruitment module business logic with Mac-style enriched logging.
  */
 const logger = require('../../shared/utils/logger');
+const crypto = require('crypto');
+const minio = require('../../shared/utils/minio');
 const { THEME } = require('../../shared/utils/uiConstants');
 
 const STAGES = ['applied', 'screening', 'interview', 'offer', 'joined', 'rejected'];
@@ -23,6 +25,133 @@ const parseJSON = (str, fallback = []) => {
 };
 
 const recruitmentService = {
+
+  listCandidateOnboardingDocuments: async (db, companyId, candidateId, { userId, ip } = {}) => {
+    const candidate = await db.candidates.findFirst({
+      where: { id: candidateId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!candidate) throw new Error('NOT_FOUND');
+
+    const rows = await db.candidate_documents.findMany({
+      where: { company_id: companyId, candidate_id: candidateId },
+      orderBy: { created_at: 'desc' },
+    });
+
+    // Only sign objects in the exact private prefix owned by this company.
+    const documents = await Promise.all(rows.map(async (row) => {
+      const expectedPrefix = `${companyId}/candidate-documents/`;
+      if (!row.object_key.startsWith(expectedPrefix)) throw new Error('DOCUMENT_STORAGE_OWNERSHIP_INVALID');
+      return {
+        id: row.id,
+        fileName: row.original_name,
+        mimeType: row.mime_type,
+        sizeBytes: row.size_bytes,
+        uploadedAt: row.created_at,
+        downloadUrl: await minio.getPresignedUrl(row.object_key, 300),
+      };
+    }));
+
+    try {
+      await db.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: userId || null,
+          module: 'recruitment',
+          action: 'view_sensitive',
+          record_id: candidateId,
+          record_type: 'candidate_documents',
+          new_values: JSON.stringify({ documentCount: documents.length }),
+          ip_address: ip || null,
+        },
+      });
+    } catch (error) {
+      logger.error('[Recruitment] Failed to audit candidate document access:', { message: error.message });
+      throw new Error('DOCUMENT_ACCESS_AUDIT_FAILED');
+    }
+    return documents;
+  },
+
+  createCandidateOnboardingInvite: async (db, companyId, candidateId, createdBy) => {
+    return db.$transaction(async (tx) => {
+      const candidate = await tx.candidates.findFirst({
+        where: { id: candidateId, company_id: companyId, deleted_at: null },
+        select: { id: true, first_name: true, last_name: true, email: true },
+      });
+      if (!candidate) throw new Error('NOT_FOUND');
+
+      await tx.candidate_onboarding_invites.updateMany({
+        where: { candidate_id: candidateId, company_id: companyId, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+
+      const token = crypto.randomBytes(32).toString('base64url');
+      const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+      const invite = await tx.candidate_onboarding_invites.create({
+        data: {
+          company_id: companyId,
+          candidate_id: candidateId,
+          token_hash: crypto.createHash('sha256').update(token).digest('hex'),
+          expires_at: expiresAt,
+          created_by: createdBy,
+        },
+      });
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: createdBy,
+          module: 'recruitment',
+          action: 'create_onboarding_invite',
+          record_id: invite.id,
+          record_type: 'candidate_onboarding_invite',
+          new_values: JSON.stringify({ candidateId, expiresAt }),
+        },
+      });
+      return { candidateId, candidateName: `${candidate.first_name} ${candidate.last_name || ''}`.trim(), candidateToken: token, expiresAt };
+    }, { isolationLevel: 'Serializable' });
+  },
+
+  revokeCandidateOnboardingInvite: async (db, companyId, candidateId, revokedBy) => {
+    return db.$transaction(async (tx) => {
+      const candidate = await tx.candidates.findFirst({
+        where: { id: candidateId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!candidate) throw new Error('NOT_FOUND');
+
+      const invite = await tx.candidate_onboarding_invites.findFirst({
+        where: {
+          candidate_id: candidateId,
+          company_id: companyId,
+          revoked_at: null,
+          expires_at: { gt: new Date() },
+        },
+        orderBy: { created_at: 'desc' },
+        select: { id: true },
+      });
+      if (!invite) throw new Error('ACTIVE_INVITE_NOT_FOUND');
+
+      const revokedAt = new Date();
+      const result = await tx.candidate_onboarding_invites.updateMany({
+        where: { id: invite.id, company_id: companyId, revoked_at: null },
+        data: { revoked_at: revokedAt },
+      });
+      if (result.count !== 1) throw new Error('ACTIVE_INVITE_NOT_FOUND');
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: revokedBy,
+          module: 'recruitment',
+          action: 'revoke_onboarding_invite',
+          record_id: invite.id,
+          record_type: 'candidate_onboarding_invite',
+          new_values: JSON.stringify({ candidateId, revokedAt }),
+        },
+      });
+      return { candidateId, inviteRevoked: true, revokedAt };
+    }, { isolationLevel: 'Serializable' });
+  },
 
   dashboard: async (db, companyId) => {
     logger.debug(`${THEME.ICONS.INFO} Fetching recruitment dashboard metrics for company: ${companyId}`);
@@ -323,49 +452,59 @@ const recruitmentService = {
 
   addCandidate: async (db, companyId, data) => {
     logger.info(`${THEME.ICONS.USER} Adding new candidate: ${data.firstName} ${data.lastName} for job: ${data.jobId}`);
-    
-    const duplicate = await db.candidates.findFirst({
-      where: {
-        company_id: companyId,
-        deleted_at: null,
-        OR: [
-          data.email ? { email: data.email } : undefined,
-          data.phone ? { phone: data.phone } : undefined,
-        ].filter(Boolean),
-      },
-    });
 
-    const candidate = await db.candidates.create({
-      data: {
-        company_id:     companyId,
-        job_id:         data.jobId,
-        first_name:     data.firstName,
-        last_name:      data.lastName     || null,
-        email:          data.email        || null,
-        phone:          data.phone        || null,
-        resume_url:     data.resumeUrl    || null,
-        experience_years: data.experienceYears || null,
-        current_ctc:    data.currentCtc ? Math.round(data.currentCtc * 100) : null,
-        expected_ctc:   data.expectedCtc ? Math.round(data.expectedCtc * 100) : null,
-        notice_period:  data.noticePeriod || null,
-        source:         data.source       || 'other',
-        source_detail:  data.sourceDetail || null,
-        stage:          'applied',
-        is_duplicate:   !!duplicate,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      // The posting and its requisition must both belong to the authenticated company.
+      const job = await tx.job_postings.findFirst({
+        where: { id: data.jobId, company_id: companyId, status: 'active' },
+        include: { requisition: { select: { company_id: true, deleted_at: true } } },
+      });
+      if (!job || !job.requisition || job.requisition.company_id !== companyId || job.requisition.deleted_at) {
+        throw new Error('JOB_NOT_FOUND_OR_NOT_IN_COMPANY');
+      }
 
-    if (duplicate) logger.warn(`${THEME.ICONS.WARNING} Duplicate candidate detected for email/phone: ${data.email || data.phone}`);
+      const duplicate = await tx.candidates.findFirst({
+        where: {
+          company_id: companyId,
+          deleted_at: null,
+          OR: [
+            data.email ? { email: data.email } : undefined,
+            data.phone ? { phone: data.phone } : undefined,
+          ].filter(Boolean),
+        },
+      });
 
-    await db.candidate_stage_history.create({
-      data: {
-        candidate_id: candidate.id,
-        to_stage:     'applied',
-        notes:        'Candidate added',
-      },
-    });
+      const candidate = await tx.candidates.create({
+        data: {
+          company_id: companyId,
+          job_id: data.jobId,
+          first_name: data.firstName,
+          last_name: data.lastName || null,
+          email: data.email || null,
+          phone: data.phone || null,
+          resume_url: data.resumeUrl || null,
+          experience_years: data.experienceYears || null,
+          current_ctc: data.currentCtc ? Math.round(data.currentCtc * 100) : null,
+          expected_ctc: data.expectedCtc ? Math.round(data.expectedCtc * 100) : null,
+          notice_period: data.noticePeriod || null,
+          source: data.source || 'other',
+          source_detail: data.sourceDetail || null,
+          stage: 'applied',
+          is_duplicate: !!duplicate,
+        },
+      });
 
-    return { candidate, isDuplicate: !!duplicate };
+      await tx.candidate_stage_history.create({
+        data: {
+          candidate_id: candidate.id,
+          to_stage: 'applied',
+          notes: 'Candidate added',
+        },
+      });
+
+      if (duplicate) logger.warn(`${THEME.ICONS.WARNING} Duplicate candidate detected for email/phone: ${data.email || data.phone}`);
+      return { candidate, isDuplicate: !!duplicate };
+    }, { isolationLevel: 'Serializable' });
   },
 
   updateCandidate: async (db, companyId, id, data) => {
@@ -410,45 +549,159 @@ const recruitmentService = {
     return updated;
   },
 
-  convertToEmployee: async (db, companyId, candidateId, data) => {
+  convertToEmployee: async (db, companyId, candidateId, data = {}) => {
     logger.info(`${THEME.ICONS.SUCCESS} Converting candidate ${candidateId} to employee status`);
-    const c = await db.candidates.findFirst({
-      where: { id: candidateId, company_id: companyId, deleted_at: null },
-      include: { job: { include: { requisition: true } } },
-    });
-    if (!c) throw new Error('NOT_FOUND');
 
-    const count = await db.employees.count({ where: { company_id: companyId } });
-    const code  = `EMP${String(count + 1).padStart(4, '0')}`;
+    return db.$transaction(async (tx) => {
+      const c = await tx.candidates.findFirst({
+        where: { id: candidateId, company_id: companyId, deleted_at: null },
+        include: {
+          job: {
+            include: {
+              requisition: {
+                select: {
+                  id: true, company_id: true, department_id: true,
+                  designation_id: true, branch_id: true, employment_type: true,
+                  deleted_at: true,
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!c) throw new Error('NOT_FOUND');
 
-    const employee = await db.employees.create({
-      data: {
-        company_id:         companyId,
-        employee_code:      code,
-        first_name:         c.first_name,
-        last_name:          c.last_name        || '',
-        work_email:         c.email            || `${code.toLowerCase()}@company.com`,
-        phone:              c.phone            || null,
-        department_id:      c.job.requisition?.department_id || null,
-        designation_id:     c.job.requisition?.designation_id || null,
-        date_of_joining:    data.joiningDate ? new Date(data.joiningDate) : new Date(),
-        employment_type:    c.job.requisition?.employment_type || 'permanent',
-        status:             'active',
-        candidate_id:       candidateId,
-      },
-    });
+      // A retry returns the existing Employee Master record, never a duplicate.
+      if (c.converted_employee_id) {
+        const existingEmployee = await tx.employees.findFirst({
+          where: { id: c.converted_employee_id, company_id: companyId, deleted_at: null },
+        });
+        if (!existingEmployee) throw new Error('CONVERSION_LINK_INVALID');
+        // Keep previously uploaded candidate documents attached to the Employee Master
+        // on retries as well; this is safe and idempotent.
+        await tx.candidate_documents.updateMany({
+          where: { company_id: companyId, candidate_id: candidateId, employee_id: null },
+          data: { employee_id: existingEmployee.id },
+        });
+        return { employee: existingEmployee, employeeCode: existingEmployee.employee_code, alreadyConverted: true };
+      }
+      if (c.stage === 'rejected') throw new Error('CANDIDATE_REJECTED');
+      const latestOffer = await tx.offers.findFirst({
+        where: { candidate_id: candidateId },
+        orderBy: { created_at: 'desc' },
+        select: { status: true },
+      });
+      // If an offer exists, it must be accepted. HR can still create a direct
+      // joining record when no formal offer workflow is used.
+      if (latestOffer && latestOffer.status !== 'accepted') throw new Error('OFFER_NOT_ACCEPTED');
+      if (!c.job || c.job.company_id !== companyId || c.job.requisition?.company_id !== companyId) {
+        throw new Error('JOB_NOT_FOUND_OR_NOT_IN_COMPANY');
+      }
+      if (c.job.requisition.deleted_at) throw new Error('REQUISITION_CLOSED');
 
-    await db.candidates.update({ where: { id: candidateId }, data: { stage: 'joined' } });
-    await db.candidate_stage_history.create({
-      data: { candidate_id: candidateId, from_stage: c.stage, to_stage: 'joined', notes: `Converted to employee ${code}` },
-    });
+      const organizationReferences = [
+        ['department_id', 'departments'],
+        ['designation_id', 'designations'],
+        ['branch_id', 'branches'],
+      ];
+      for (const [field, model] of organizationReferences) {
+        const referenceId = c.job.requisition[field];
+        if (!referenceId) continue;
+        const reference = await tx[model].findFirst({
+          where: { id: referenceId, company_id: companyId, is_active: true, deleted_at: null },
+          select: { id: true },
+        });
+        if (!reference) throw new Error('REQUISITION_ORG_ASSIGNMENT_INVALID');
+      }
 
-    await db.job_requisitions.update({
-      where: { id: c.job.requisition_id },
-      data:  { filled_count: { increment: 1 } },
-    });
+      const lastEmployee = await tx.employees.findFirst({
+        where: { company_id: companyId },
+        orderBy: { employee_code: 'desc' },
+        select: { employee_code: true },
+      });
+      const lastNumber = Number(String(lastEmployee?.employee_code || '').match(/(\d+)$/)?.[1] || 0);
+      const code = `EMP${String(lastNumber + 1).padStart(4, '0')}`;
+      const joiningDate = data.joiningDate ? new Date(data.joiningDate) : new Date();
+      if (Number.isNaN(joiningDate.getTime())) throw new Error('INVALID_JOINING_DATE');
 
-    return { employee, employeeCode: code };
+      const employee = await tx.employees.create({
+        data: {
+          company_id: companyId,
+          employee_code: code,
+          first_name: c.first_name,
+          last_name: c.last_name || '',
+          personal_email: c.email || null,
+          work_email: data.workEmail || null,
+          phone: c.phone || null,
+          department_id: c.job.requisition.department_id || null,
+          designation_id: c.job.requisition.designation_id || null,
+          branch_id: c.job.requisition.branch_id || null,
+          date_of_joining: joiningDate,
+          employment_type: c.job.requisition.employment_type || 'full_time',
+          status: 'active',
+        },
+      });
+
+      // Link all candidate-submitted documents to the new Employee Master
+      // in the same transaction as conversion; the original candidate link is retained.
+      await tx.candidate_documents.updateMany({
+        where: { company_id: companyId, candidate_id: candidateId, employee_id: null },
+        data: { employee_id: employee.id },
+      });
+
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30);
+      await tx.employee_onboarding_draft.create({
+        data: {
+          company_id: companyId,
+          created_by: data.convertedBy || 'recruitment-conversion',
+          employee_id: employee.id,
+          current_step: 1,
+          completed_steps: '[]',
+          step1_data: JSON.stringify({
+            personal: {
+              firstName: c.first_name,
+              lastName: c.last_name || '',
+              personalEmail: c.email || null,
+              phone: c.phone || null,
+            },
+            source: { type: 'recruitment', candidateId: c.id },
+          }),
+          expires_at: expiresAt,
+        },
+      });
+
+      await tx.candidates.update({
+        where: { id: candidateId },
+        data: { stage: 'joined', converted_employee_id: employee.id },
+      });
+      await tx.candidate_stage_history.create({
+        data: {
+          candidate_id: candidateId,
+          from_stage: c.stage,
+          to_stage: 'joined',
+          changed_by: data.convertedBy || null,
+          notes: `Converted to Employee Master ${code}; onboarding draft created`,
+        },
+      });
+      await tx.job_requisitions.update({
+        where: { id: c.job.requisition.id },
+        data: { filled_count: { increment: 1 } },
+      });
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: data.convertedBy || null,
+          module: 'recruitment',
+          action: 'convert_candidate',
+          record_id: candidateId,
+          record_type: 'candidate_conversion',
+          new_values: JSON.stringify({ employeeId: employee.id, employeeCode: code, joiningDate }),
+        },
+      });
+
+      return { employee, employeeCode: code, onboardingDraftCreated: true };
+    }, { isolationLevel: 'Serializable' });
   },
 
   deleteCandidate: async (db, companyId, id) => {
@@ -474,14 +727,16 @@ const recruitmentService = {
     });
   },
 
-  getInterview: async (db, id) => {
-    return db.interviews.findFirst({
-      where: { id },
+  getInterview: async (db, companyId, id) => {
+    const interview = await db.interviews.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
       include: {
         candidate: { select: { id: true, first_name: true, last_name: true, email: true } },
         feedback: true,
       },
     });
+    if (!interview) throw new Error('NOT_FOUND');
+    return interview;
   },
 
   scheduleInterview: async (db, companyId, data) => {
@@ -515,49 +770,60 @@ const recruitmentService = {
     return interview;
   },
 
-  updateInterview: async (db, id, data) => {
-    logger.info(`${THEME.ICONS.EDIT} Updating interview details: ${id}`);
+  updateInterview: async (db, companyId, id, data) => {
+    const existing = await db.interviews.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true },
+    });
+    if (!existing) throw new Error('NOT_FOUND');
     return db.interviews.update({
-      where: { id },
+      where: { id: existing.id },
       data: {
-        scheduled_at:   data.scheduledAt ? new Date(data.scheduledAt) : undefined,
-        duration_mins:  data.durationMins   || undefined,
-        venue:          data.venue          ?? undefined,
-        meeting_link:   data.meetingLink    ?? undefined,
+        scheduled_at:    data.scheduledAt ? new Date(data.scheduledAt) : undefined,
+        duration_mins:   data.durationMins || undefined,
+        venue:           data.venue ?? undefined,
+        meeting_link:    data.meetingLink ?? undefined,
         interviewer_ids: data.interviewerIds ? JSON.stringify(data.interviewerIds) : undefined,
       },
     });
   },
 
-  cancelInterview: async (db, id) => {
-    logger.warn(`${THEME.ICONS.ERROR} Cancelling interview: ${id}`);
-    return db.interviews.update({ where: { id }, data: { status: 'cancelled' } });
+  cancelInterview: async (db, companyId, id) => {
+    const existing = await db.interviews.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true },
+    });
+    if (!existing) throw new Error('NOT_FOUND');
+    return db.interviews.update({ where: { id: existing.id }, data: { status: 'cancelled' } });
   },
 
-  submitFeedback: async (db, interviewId, interviewerId, data) => {
-    logger.info(`${THEME.ICONS.PROCESS} Submitting interview feedback for interview: ${interviewId}`);
-    
-    const existing = await db.interview_feedback.findFirst({
-      where: { interview_id: interviewId, interviewer_id: interviewerId },
+  submitFeedback: async (db, companyId, interviewId, interviewerId, data) => {
+    const interview = await db.interviews.findFirst({
+      where: { id: interviewId, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true, interviewer_ids: true },
     });
+    if (!interview) throw new Error('NOT_FOUND');
 
+    const assignedInterviewers = parseJSON(interview.interviewer_ids, []);
+    if (!Array.isArray(assignedInterviewers) || !assignedInterviewers.map(String).includes(String(interviewerId))) {
+      throw new Error('INTERVIEWER_NOT_ASSIGNED');
+    }
+
+    const existing = await db.interview_feedback.findFirst({
+      where: { interview_id: interview.id, interviewer_id: interviewerId },
+    });
     const payload = {
-      skill_ratings:  JSON.stringify(data.skillRatings || {}),
+      skill_ratings: JSON.stringify(data.skillRatings || {}),
       overall_rating: data.overallRating,
-      recommendation: data.recommendation, 
-      comments:       data.comments || null,
+      recommendation: data.recommendation,
+      comments: data.comments || null,
     };
 
     if (existing) {
       return db.interview_feedback.update({ where: { id: existing.id }, data: payload });
     }
-
     return db.interview_feedback.create({
-      data: {
-        interview_id:    interviewId,
-        interviewer_id:  interviewerId,
-        ...payload,
-      },
+      data: { interview_id: interview.id, interviewer_id: interviewerId, ...payload },
     });
   },
 
@@ -588,24 +854,29 @@ const recruitmentService = {
     return offer;
   },
 
-  acceptOffer: async (db, id) => {
-    logger.info(`${THEME.ICONS.SUCCESS} Candidate accepted offer: ${id}`);
-    const offer = await db.offers.findFirst({ where: { id } });
+  acceptOffer: async (db, companyId, id) => {
+    const offer = await db.offers.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true },
+    });
     if (!offer) throw new Error('NOT_FOUND');
     return db.offers.update({
-      where: { id },
+      where: { id: offer.id },
       data: { status: 'accepted', accepted_at: new Date() },
     });
   },
 
-  declineOffer: async (db, id) => {
-    logger.warn(`${THEME.ICONS.ERROR} Candidate declined offer: ${id}`);
-    const offer = await db.offers.findFirst({ where: { id }, include: { candidate: true } });
-    if (!offer) throw new Error('NOT_FOUND');
-    await db.offers.update({ where: { id }, data: { status: 'declined' } });
-    
-    await db.candidates.update({ where: { id: offer.candidate_id }, data: { stage: 'rejected' } });
-    return { declined: true };
+  declineOffer: async (db, companyId, id) => {
+    return db.$transaction(async (tx) => {
+      const offer = await tx.offers.findFirst({
+        where: { id, candidate: { company_id: companyId, deleted_at: null } },
+        include: { candidate: { select: { id: true, stage: true } } },
+      });
+      if (!offer) throw new Error('NOT_FOUND');
+      await tx.offers.update({ where: { id: offer.id }, data: { status: 'declined' } });
+      await tx.candidates.update({ where: { id: offer.candidate.id }, data: { stage: 'rejected' } });
+      return { declined: true };
+    });
   },
 };
 
