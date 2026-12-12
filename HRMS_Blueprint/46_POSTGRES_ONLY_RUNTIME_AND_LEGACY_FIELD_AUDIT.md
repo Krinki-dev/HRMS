@@ -210,3 +210,10 @@ Infrastructure Compose Validation passed on commit bac7b6d14b49fc5f0165017d08159
 The active feature branch does not contain backend/prisma/migrations/migration_lock.toml. The guarded deployment script requires this canonical PostgreSQL lock and at least one canonical migration SQL file, so it blocks migration deployment. This prevents a false-green no-op deploy while the operational migration history is absent.
 
 The baseline workflow has been updated to run on relevant pull requests. It generates a review-only baseline from the canonical Prisma schema, applies it to disposable PostgreSQL 16 and checks schema equivalence. This validates a clean empty database only; it does not prove upgrade compatibility for populated installations or tenant application behavior. The generated SQL has not yet been approved or committed as a migration. No customer/production database was accessed or changed.
+
+
+## 17. Background processing topology — corrected source verification (2026-12-12)
+
+A deeper source review of backend/modules/automation/automation.queue.js shows the current Aadhaar KYC queue is an in-process JavaScript array with process-local concurrency counters. It does not use Redis or BullMQ despite those packages being installed and Redis appearing in the local infrastructure Compose file. Jobs are not durably queued across process restarts and each backend replica has its own independent queue. Do not describe Redis as a current runtime dependency for this queue, and do not treat the current queue as production-grade distributed job processing. A durable shared queue, atomic claiming, retry/backoff, idempotency, tenant-safe worker context, and graceful shutdown/recovery tests are required before scaling this worker horizontally.
+
+The billing scheduler is separately started inside every backend server process. Its invoice-generation service has some idempotency behavior, but this does not provide a global scheduler lease or prove the overdue-check job is safe under duplicate execution. A dedicated lease-protected scheduler/worker process is required before multi-replica production. No scheduler or queue code was changed in this audit.
