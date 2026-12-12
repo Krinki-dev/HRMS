@@ -7,6 +7,7 @@ const wrap = (fn) => async (req, res) => {
     await fn(req, res);
   } catch (e) {
     if (e.message === 'NOT_FOUND')              return sendError(res, ERROR_CODES.NOT_FOUND, 'Not found.', 404);
+    if (e.message === 'INTERVIEWER_NOT_ASSIGNED') return sendError(res, ERROR_CODES.FORBIDDEN, 'You are not assigned to this interview.', 403);
     if (e.message === 'CANNOT_EDIT')            return sendError(res, ERROR_CODES.VALIDATION, 'Cannot edit in current status.');
     if (e.message === 'INVALID_STAGE')          return sendError(res, ERROR_CODES.VALIDATION, 'Invalid pipeline stage.');
     if (e.message === 'REQUISITION_NOT_APPROVED') return sendError(res, ERROR_CODES.VALIDATION, 'Requisition must be approved before posting.');
@@ -147,7 +148,8 @@ module.exports = {
     sendSuccess(res, await svc.listInterviews(req.db, tenantId, { candidateId, upcoming: upcoming === 'true' }));
   }),
   getInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getInterview(req.params.id));
+    const companyId = resolveCompanyId(req);
+    sendSuccess(res, await svc.getInterview(req.db, companyId, req.params.id));
   }),
   scheduleInterview: wrap(async (req, res) => {
     if (!req.body.candidateId || !req.body.scheduledAt) return sendError(res, ERROR_CODES.VALIDATION, 'Candidate and schedule required.');
@@ -155,14 +157,17 @@ module.exports = {
     sendSuccess(res, await svc.scheduleInterview(req.db, tenantId, req.body), 'Interview scheduled.', 201);
   }),
   updateInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.updateInterview(req.params.id, req.body), 'Interview updated.');
+    const companyId = resolveCompanyId(req);
+    sendSuccess(res, await svc.updateInterview(req.db, companyId, req.params.id, req.body), 'Interview updated.');
   }),
   cancelInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.cancelInterview(req.params.id), 'Interview cancelled.');
+    const companyId = resolveCompanyId(req);
+    sendSuccess(res, await svc.cancelInterview(req.db, companyId, req.params.id), 'Interview cancelled.');
   }),
   submitFeedback: wrap(async (req, res) => {
     if (!req.user.id) return sendError(res, ERROR_CODES.AUTH, 'Not authenticated.', 401);
-    sendSuccess(res, await svc.submitFeedback(req.params.id, req.user.id, req.body), 'Feedback submitted.');
+    const companyId = resolveCompanyId(req);
+    sendSuccess(res, await svc.submitFeedback(req.db, companyId, req.params.id, req.user.id, req.body), 'Feedback submitted.');
   }),
 
   createOffer: wrap(async (req, res) => {
@@ -171,10 +176,12 @@ module.exports = {
     sendSuccess(res, await svc.createOffer(req.db, tenantId, { ...req.body, createdBy: req.user.id }), 'Offer created.', 201);
   }),
   acceptOffer: wrap(async (req, res) => {
-    sendSuccess(res, await svc.acceptOffer(req.params.id), 'Offer accepted.');
+    const companyId = resolveCompanyId(req);
+    sendSuccess(res, await svc.acceptOffer(req.db, companyId, req.params.id), 'Offer accepted.');
   }),
   declineOffer: wrap(async (req, res) => {
-    sendSuccess(res, await svc.declineOffer(req.params.id), 'Offer declined.');
+    const companyId = resolveCompanyId(req);
+    sendSuccess(res, await svc.declineOffer(req.db, companyId, req.params.id), 'Offer declined.');
   }),
 };
 
