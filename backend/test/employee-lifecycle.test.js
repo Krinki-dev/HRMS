@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { lifecycleService } = require('../modules/employees/employees.lifecycle.service');
 
-function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1 } = {}) {
-  const calls = { employeeUpdates: [], transferCreates: [], exitCreates: [], checklistCreates: [], userUpdates: [], audits: [], fnfCreates: [] };
+function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1, currentSalary = { id: 'salary-old' }, salaryStructure = true, payrollRun = null } = {}) {
+  const calls = { employeeUpdates: [], transferCreates: [], exitCreates: [], checklistCreates: [], userUpdates: [], audits: [], fnfCreates: [], salaryUpdates: [], salaryCreates: [] };
   const tx = {
     employees: {
       findFirst: async () => employee,
@@ -17,6 +17,13 @@ function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1 
     employee_transfers: {
       create: async ({ data }) => { calls.transferCreates.push(data); return { id: 'transfer-1', ...data }; },
       findMany: async () => [],
+    },
+    salary_structures: { findFirst: async () => salaryStructure ? { id: 'structure-1' } : null },
+    payroll_runs: { findFirst: async () => payrollRun },
+    employee_salaries: {
+      findFirst: async () => currentSalary,
+      updateMany: async (args) => { calls.salaryUpdates.push(args); },
+      create: async ({ data }) => { calls.salaryCreates.push(data); return { id: 'salary-new', ...data }; },
     },
     employee_exits: {
       findFirst: async ({ where }) => where.id ? { id: where.id, last_working_date: new Date('2027-01-31') } : existingExit,
@@ -73,6 +80,51 @@ test('transfer records before/after state and updates only validated same-compan
   assert.equal(db.calls.transferCreates[0].from_department, 'd1');
   assert.equal(db.calls.transferCreates[0].to_department, 'd2');
   assert.equal(db.calls.audits[0].action, 'employee_transfer');
+});
+
+test('promotion salary revision updates history atomically with promotion and audit', async () => {
+  const db = dbFactory({
+    employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    refs: { g2: true },
+  });
+  const result = await lifecycleService.transferEmployee(db, 'c1', 'e1', {
+    type: 'promotion', designationId: 'g2', effectiveDate: '2026-12-01',
+    salaryRevision: {
+      salaryStructureId: 'structure-1', ctcAnnual: 900000, basic: 30000, hra: 12000,
+      grossMonthly: 60000, netMonthly: 54000, pfEmployee: 1800,
+    },
+  }, { userId: 'u1' });
+  assert.equal(result.salaryRevision.id, 'salary-new');
+  assert.equal(db.calls.salaryUpdates[0].data.effective_to.toISOString(), '2026-12-01T00:00:00.000Z');
+  assert.equal(db.calls.salaryCreates[0].effective_from.toISOString(), '2026-12-01T00:00:00.000Z');
+  assert.equal(db.calls.salaryCreates[0].ctc_annual, 900000);
+  assert.equal(db.calls.transferCreates.length, 1);
+  assert.equal(db.calls.audits[0].new_values.includes('salaryRevisionId'), true);
+});
+
+test('promotion salary revision rejects a month with an existing payroll run', async () => {
+  const db = dbFactory({
+    employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    payrollRun: { id: 'run-1', status: 'draft' },
+  });
+  await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
+    type: 'promotion', designationId: 'g2', effectiveDate: '2026-12-01',
+    salaryRevision: { salaryStructureId: 'structure-1', ctcAnnual: 900000, basic: 30000, grossMonthly: 60000, netMonthly: 54000 },
+  }), { message: 'PAYROLL_RUN_EXISTS_FOR_REVISION_MONTH' });
+  assert.equal(db.calls.salaryUpdates.length, 0);
+  assert.equal(db.calls.salaryCreates.length, 0);
+  assert.equal(db.calls.transferCreates.length, 0);
+});
+
+test('promotion salary revision rejects mid-month effective dates', async () => {
+  const db = dbFactory({
+    employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+  });
+  await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
+    type: 'promotion', designationId: 'g2', effectiveDate: '2026-12-12',
+    salaryRevision: { salaryStructureId: 'structure-1', ctcAnnual: 900000, basic: 30000, grossMonthly: 60000, netMonthly: 54000 },
+  }), { message: 'SALARY_REVISION_MUST_START_MONTH' });
+  assert.equal(db.calls.salaryCreates.length, 0);
 });
 
 test('exit initiation creates a checklist and moves employee to notice', async () => {
