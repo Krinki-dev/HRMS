@@ -412,3 +412,8 @@ Artifact review found an additional security gap: Prisma's generated baseline co
 
 
 Final CI confirmation for workflow/code commit 85044e47b0074f93a546a762c20813de9d4a3979: Backend Tests PASS, Frontend Build PASS, Tenant Migration PostgreSQL Integration PASS, Infrastructure Compose Validation PASS, and Tenant PostgreSQL Baseline Generation PASS. These checks are green for that tested commit. Subsequent commits through the current PR head fe3fb325797f5e6c33ccd636976c883eb5c56545 updated documentation only; no application source changed after the tested commit.
+
+
+## 2026-12-12 P0 finding — shared Operational schema isolation
+
+Source review of tenantSession.js, rlsContext.js and rls-tenant-isolation.test.js confirms current RLS helpers/tests cover Central tables only; tenantSession is intentionally a no-op for Operational queries. Its comments assume per-tenant DB/schema routing, but the frozen Free/Trial policy now uses the shared operational public schema. This leaves a critical evidence gap: shared-schema isolation depends on every Operational query/write being company_id-scoped from trusted tenant context. Complete a route/service/raw-SQL/export/worker audit and adversarial tenant A/B PostgreSQL tests before shared-schema SaaS is enabled or claimed. Central RLS tests do not close this gate. No production/customer data was accessed.
