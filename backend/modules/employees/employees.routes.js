@@ -7,6 +7,7 @@ const router  = express.Router();
 const ctrl    = require('./employees.controller');
 const extCtrl = require('./employees.extended.controller');
 const reqCtrl = require('./employees.update-request');
+const lifecycleCtrl = require('./employees.lifecycle.controller');
 const auth    = require('../../shared/middleware/auth');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
@@ -167,6 +168,14 @@ router.put(
     }),
   ctrl.uploadPhoto
 );
+
+// Employee lifecycle: probation, transfers/promotions, and separation.
+router.post('/:id/confirm-probation', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.confirmProbation);
+router.get('/:id/transfers', checkPermission('employees', 'view'), lifecycleCtrl.listTransfers);
+router.post('/:id/transfer', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.transfer);
+router.get('/:id/exit', checkPermission('employees', 'view'), lifecycleCtrl.getExit);
+router.post('/:id/exit', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.initiateExit);
+router.patch('/:id/exit/:exitId/checklist/:itemId', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.updateExitChecklistItem);
 
 router.post('/:id/update-request', reqCtrl.submit);
 
