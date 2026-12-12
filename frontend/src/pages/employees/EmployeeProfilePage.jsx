@@ -82,6 +82,8 @@ export default function EmployeeProfilePage() {
   const [loginEmail, setLoginEmail] = useState('');
   const [showTransfer, setShowTransfer] = useState(false);
   const [showExit, setShowExit] = useState(false);
+  const [showFnF, setShowFnF] = useState(false);
+  const [fnfForm, setFnfForm] = useState({ salaryDays: 0, salaryAmount: 0, leaveEncashment: 0, gratuity: 0, reimbursements: 0, noticeRecovery: 0, loanRecovery: 0 });
   const [transferForm, setTransferForm] = useState({ type: 'transfer', departmentId: '', branchId: '', designationId: '', managerId: '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' });
   const [exitForm, setExitForm] = useState({ separationType: 'resignation', lastWorkingDate: '', noticePeriodDays: 30, noticeServed: 'full', reason: '' });
 
@@ -214,6 +216,11 @@ export default function EmployeeProfilePage() {
     mutationFn: ({ exitId, itemId, completed }) => employeeApi.updateExitChecklistItem(id, exitId, itemId, { completed }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['employee-exit', id] }); inv(); },
     onError: (e) => toast.error(e.response?.data?.message || 'Checklist update failed.'),
+  });
+  const fnfMutation = useMutation({
+    mutationFn: () => employeeApi.recordFnFSettlement(id, exitQuery.data?.data?.id, fnfForm),
+    onSuccess: () => { toast.success('Reviewed Full & Final settlement recorded.'); setShowFnF(false); qc.invalidateQueries({ queryKey: ['employee-exit', id] }); },
+    onError: (e) => toast.error(e.response?.data?.message || 'FnF settlement could not be recorded.'),
   });
 
 
@@ -372,6 +379,10 @@ export default function EmployeeProfilePage() {
                 <Badge value={exitQuery.data.data.status} />
               </div>
               <p className="text-xs text-gray-500">Last working date: {fmt(exitQuery.data.data.last_working_date) || '—'}</p>
+              {(exitQuery.data.data.checklist_items || []).some(item => item.item_name === 'Full & Final Settlement' && !item.completed) && !exitQuery.data.data.fnfSettlement && (
+                <Button size="sm" variant="outline" onClick={() => setShowFnF(true)}>Record Full & Final</Button>
+              )}
+              {exitQuery.data.data.fnfSettlement && <p className="text-xs text-green-700">Reviewed FnF settlement recorded: ₹{Number(exitQuery.data.data.fnfSettlement.total_payable || 0).toLocaleString('en-IN')}</p>}
               {(exitQuery.data.data.checklist_items || []).map((item) => (
                 <div key={item.id} className="flex items-center justify-between gap-3 text-sm py-1">
                   <span className={item.completed ? 'text-gray-400 line-through' : 'text-gray-700'}>{item.item_name}</span>
@@ -397,6 +408,23 @@ export default function EmployeeProfilePage() {
           <Input label="Effective Date" type="date" value={transferForm.effectiveDate} onChange={(e) => setTransferForm(v => ({ ...v, effectiveDate: e.target.value }))} />
           <Input label="Reason" value={transferForm.reason} onChange={(e) => setTransferForm(v => ({ ...v, reason: e.target.value }))} />
           <Alert type="info">Effective date must be today or earlier. Future-dated changes need a scheduled workflow.</Alert>
+        </div>
+      </Modal>
+
+      <Modal open={showFnF} onClose={() => setShowFnF(false)} title="Record Reviewed Full & Final"
+        footer={<><Button variant="outline" onClick={() => setShowFnF(false)}>Cancel</Button><Button onClick={() => fnfMutation.mutate()} loading={fnfMutation.isPending}>Save Settlement</Button></>}>
+        <div className="space-y-3 py-2">
+          <Alert type="info">Enter amounts after payroll review. The system records these figures; it does not calculate statutory dues automatically.</Alert>
+          {[
+            ['salaryDays', 'Salary Days'], ['salaryAmount', 'Unpaid Salary (₹)'],
+            ['leaveEncashment', 'Leave Encashment (₹)'], ['gratuity', 'Gratuity (₹)'],
+            ['reimbursements', 'Reimbursements (₹)'], ['noticeRecovery', 'Notice Recovery (₹)'],
+            ['loanRecovery', 'Loan Recovery (₹)'],
+          ].map(([key, label]) => (
+            <Input key={key} label={label} type="number" value={String(fnfForm[key])}
+              onChange={(e) => setFnfForm(v => ({ ...v, [key]: Math.max(0, Number(e.target.value) || 0) }))} />
+          ))}
+          <p className="text-sm font-semibold">Net payable: ₹{(Number(fnfForm.salaryAmount) + Number(fnfForm.leaveEncashment) + Number(fnfForm.gratuity) + Number(fnfForm.reimbursements) - Number(fnfForm.noticeRecovery) - Number(fnfForm.loanRecovery)).toLocaleString('en-IN')}</p>
         </div>
       </Modal>
 
