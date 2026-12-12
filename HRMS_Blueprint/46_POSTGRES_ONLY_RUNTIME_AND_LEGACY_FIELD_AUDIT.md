@@ -182,3 +182,6 @@ Code commit 16abf22822ce921fe4bdf919df51239e9461e023 passed all three PR checks:
 - Tenant Migration PostgreSQL Integration: passed.
 
 The Compose file was updated after this code commit and still needs Docker Engine validation; do not treat these CI results as a full Compose or offline installation test.
+
+
+The local Compose .env.example intentionally leaves required passwords blank. Compose's required-variable expressions stop startup until the operator supplies values; copying the template unchanged cannot silently start the stack with sample passwords.
