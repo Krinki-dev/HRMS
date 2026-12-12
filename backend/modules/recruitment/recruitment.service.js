@@ -727,14 +727,16 @@ const recruitmentService = {
     });
   },
 
-  getInterview: async (db, id) => {
-    return db.interviews.findFirst({
-      where: { id },
+  getInterview: async (db, companyId, id) => {
+    const interview = await db.interviews.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
       include: {
         candidate: { select: { id: true, first_name: true, last_name: true, email: true } },
         feedback: true,
       },
     });
+    if (!interview) throw new Error('NOT_FOUND');
+    return interview;
   },
 
   scheduleInterview: async (db, companyId, data) => {
@@ -768,49 +770,60 @@ const recruitmentService = {
     return interview;
   },
 
-  updateInterview: async (db, id, data) => {
-    logger.info(`${THEME.ICONS.EDIT} Updating interview details: ${id}`);
+  updateInterview: async (db, companyId, id, data) => {
+    const existing = await db.interviews.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true },
+    });
+    if (!existing) throw new Error('NOT_FOUND');
     return db.interviews.update({
-      where: { id },
+      where: { id: existing.id },
       data: {
-        scheduled_at:   data.scheduledAt ? new Date(data.scheduledAt) : undefined,
-        duration_mins:  data.durationMins   || undefined,
-        venue:          data.venue          ?? undefined,
-        meeting_link:   data.meetingLink    ?? undefined,
+        scheduled_at:    data.scheduledAt ? new Date(data.scheduledAt) : undefined,
+        duration_mins:   data.durationMins || undefined,
+        venue:           data.venue ?? undefined,
+        meeting_link:    data.meetingLink ?? undefined,
         interviewer_ids: data.interviewerIds ? JSON.stringify(data.interviewerIds) : undefined,
       },
     });
   },
 
-  cancelInterview: async (db, id) => {
-    logger.warn(`${THEME.ICONS.ERROR} Cancelling interview: ${id}`);
-    return db.interviews.update({ where: { id }, data: { status: 'cancelled' } });
+  cancelInterview: async (db, companyId, id) => {
+    const existing = await db.interviews.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true },
+    });
+    if (!existing) throw new Error('NOT_FOUND');
+    return db.interviews.update({ where: { id: existing.id }, data: { status: 'cancelled' } });
   },
 
-  submitFeedback: async (db, interviewId, interviewerId, data) => {
-    logger.info(`${THEME.ICONS.PROCESS} Submitting interview feedback for interview: ${interviewId}`);
-    
-    const existing = await db.interview_feedback.findFirst({
-      where: { interview_id: interviewId, interviewer_id: interviewerId },
+  submitFeedback: async (db, companyId, interviewId, interviewerId, data) => {
+    const interview = await db.interviews.findFirst({
+      where: { id: interviewId, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true, interviewer_ids: true },
     });
+    if (!interview) throw new Error('NOT_FOUND');
 
+    const assignedInterviewers = parseJSON(interview.interviewer_ids, []);
+    if (!Array.isArray(assignedInterviewers) || !assignedInterviewers.map(String).includes(String(interviewerId))) {
+      throw new Error('INTERVIEWER_NOT_ASSIGNED');
+    }
+
+    const existing = await db.interview_feedback.findFirst({
+      where: { interview_id: interview.id, interviewer_id: interviewerId },
+    });
     const payload = {
-      skill_ratings:  JSON.stringify(data.skillRatings || {}),
+      skill_ratings: JSON.stringify(data.skillRatings || {}),
       overall_rating: data.overallRating,
-      recommendation: data.recommendation, 
-      comments:       data.comments || null,
+      recommendation: data.recommendation,
+      comments: data.comments || null,
     };
 
     if (existing) {
       return db.interview_feedback.update({ where: { id: existing.id }, data: payload });
     }
-
     return db.interview_feedback.create({
-      data: {
-        interview_id:    interviewId,
-        interviewer_id:  interviewerId,
-        ...payload,
-      },
+      data: { interview_id: interview.id, interviewer_id: interviewerId, ...payload },
     });
   },
 
@@ -841,24 +854,29 @@ const recruitmentService = {
     return offer;
   },
 
-  acceptOffer: async (db, id) => {
-    logger.info(`${THEME.ICONS.SUCCESS} Candidate accepted offer: ${id}`);
-    const offer = await db.offers.findFirst({ where: { id } });
+  acceptOffer: async (db, companyId, id) => {
+    const offer = await db.offers.findFirst({
+      where: { id, candidate: { company_id: companyId, deleted_at: null } },
+      select: { id: true },
+    });
     if (!offer) throw new Error('NOT_FOUND');
     return db.offers.update({
-      where: { id },
+      where: { id: offer.id },
       data: { status: 'accepted', accepted_at: new Date() },
     });
   },
 
-  declineOffer: async (db, id) => {
-    logger.warn(`${THEME.ICONS.ERROR} Candidate declined offer: ${id}`);
-    const offer = await db.offers.findFirst({ where: { id }, include: { candidate: true } });
-    if (!offer) throw new Error('NOT_FOUND');
-    await db.offers.update({ where: { id }, data: { status: 'declined' } });
-    
-    await db.candidates.update({ where: { id: offer.candidate_id }, data: { stage: 'rejected' } });
-    return { declined: true };
+  declineOffer: async (db, companyId, id) => {
+    return db.$transaction(async (tx) => {
+      const offer = await tx.offers.findFirst({
+        where: { id, candidate: { company_id: companyId, deleted_at: null } },
+        include: { candidate: { select: { id: true, stage: true } } },
+      });
+      if (!offer) throw new Error('NOT_FOUND');
+      await tx.offers.update({ where: { id: offer.id }, data: { status: 'declined' } });
+      await tx.candidates.update({ where: { id: offer.candidate.id }, data: { stage: 'rejected' } });
+      return { declined: true };
+    });
   },
 };
 
