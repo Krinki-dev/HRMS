@@ -40,7 +40,7 @@ router.get ('/interviews/:id',           can('view'),   ctrl.getInterview);
 router.post('/interviews',               can('create'), ctrl.scheduleInterview);
 router.put ('/interviews/:id',           can('edit'),   ctrl.updateInterview);
 router.put ('/interviews/:id/cancel',    can('edit'),   ctrl.cancelInterview);
-router.post('/interviews/:id/feedback',  auth,          ctrl.submitFeedback);
+router.post('/interviews/:id/feedback',  can('edit'),   ctrl.submitFeedback);
 
 router.post('/offers',                   can('create'), ctrl.createOffer);
 router.put ('/offers/:id/accept',        can('edit'),   ctrl.acceptOffer);
