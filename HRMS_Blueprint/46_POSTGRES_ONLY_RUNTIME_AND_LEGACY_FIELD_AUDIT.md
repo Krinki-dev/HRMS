@@ -223,3 +223,6 @@ The pull-request baseline workflow passed on 2026-12-12 (run 48940237416). The r
 
 
 Artifact-level security finding: the generated tenant Prisma baseline has 85 tables, 51 ordinary indexes, 22 unique indexes and 62 foreign keys, but no RLS activation/policies, SQL functions, triggers, grants, extensions or custom types. Prisma schema equivalence is therefore not evidence of tenant row isolation or correct database privileges. A separate Operational security/bootstrap migration set and application-role isolation tests remain mandatory before a production baseline is approved.
+
+
+CI follow-up: all five workflows for tested commit 85044e47b0074f93a546a762c20813de9d4a3979 completed successfully — Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Infrastructure Compose Validation and Tenant PostgreSQL Baseline Generation. Later commits through current PR head fe3fb325797f5e6c33ccd636976c883eb5c56545 are documentation-only updates. No production/customer DB was accessed or modified.
