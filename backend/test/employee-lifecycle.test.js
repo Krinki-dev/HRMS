@@ -85,7 +85,7 @@ test('transfer records before/after state and updates only validated same-compan
 test('promotion salary revision updates history atomically with promotion and audit', async () => {
   const db = dbFactory({
     employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
-    refs: { g2: true },
+    refs: { d1: true, b1: true, g1: true, g2: true },
   });
   const result = await lifecycleService.transferEmployee(db, 'c1', 'e1', {
     type: 'promotion', designationId: 'g2', effectiveDate: '2026-12-01',
@@ -105,6 +105,7 @@ test('promotion salary revision updates history atomically with promotion and au
 test('promotion salary revision rejects a salary structure from outside the company', async () => {
   const db = dbFactory({
     employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    refs: { d1: true, b1: true, g1: true, g2: true },
     salaryStructure: false,
   });
   await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
@@ -119,6 +120,7 @@ test('promotion salary revision rejects a salary structure from outside the comp
 test('promotion salary revision rejects a month with an existing payroll run', async () => {
   const db = dbFactory({
     employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    refs: { d1: true, b1: true, g1: true, g2: true },
     payrollRun: { id: 'run-1', status: 'draft' },
   });
   await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
@@ -133,6 +135,7 @@ test('promotion salary revision rejects a month with an existing payroll run', a
 test('promotion salary revision rejects mid-month effective dates', async () => {
   const db = dbFactory({
     employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    refs: { d1: true, b1: true, g1: true, g2: true },
   });
   await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
     type: 'promotion', designationId: 'g2', effectiveDate: '2026-12-12',
