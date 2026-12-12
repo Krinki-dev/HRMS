@@ -130,6 +130,9 @@ test('transfer rejects a manager from another company', async () => {
   const db = dbFactory({
     employee: { id: 'e1', status: 'active', department_id: null, branch_id: null, designation_id: null, reporting_to: null },
   });
+  db.employees.findFirst = async ({ where }) => where.id === 'e1'
+    ? { id: 'e1', status: 'active', department_id: null, branch_id: null, designation_id: null, reporting_to: null }
+    : null;
   await assert.rejects(
     lifecycleService.transferEmployee(db, 'c1', 'e1', {
       type: 'transfer', managerId: 'foreign-manager', effectiveDate: '2026-12-01',
