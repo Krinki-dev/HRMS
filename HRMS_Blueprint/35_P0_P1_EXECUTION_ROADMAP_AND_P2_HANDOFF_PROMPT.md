@@ -386,3 +386,6 @@ Added .github/workflows/infrastructure-compose-validation.yml to verify Compose 
 ## Offline-friendly backend installation improvement
 
 Moved Playwright Chromium download out of the mandatory backend postinstall hook. Postinstall now generates the two Prisma clients only; browser binaries are installed explicitly via `npm run install:browsers`. Added an automated policy test and updated the customer operator guide. Offline releases must still stage the browser cache and all npm/OS dependencies if GST/KYC browser automation is required.
+
+
+Infrastructure Compose Validation passed on commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. The three standard CI workflows for the same commit were still running at the last check.
