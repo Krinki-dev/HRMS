@@ -172,3 +172,13 @@ Updated HRMS_Blueprint/docker-compose.yml:
 - Added HRMS_Blueprint/.env.example with placeholders and secret-length guidance.
 
 The Compose file still provides only PostgreSQL/Redis/MinIO infrastructure. It is not an HRMS application installer; reverse proxy/TLS, backend/frontend, ClamAV, tested image pinning and production hardening remain outstanding. Root .gitignore excludes .env.
+
+
+## 13. CI verification
+
+Code commit 16abf22822ce921fe4bdf919df51239e9461e023 passed all three PR checks:
+- Backend Tests: 464/464 passed, 0 failed.
+- Frontend Build: passed.
+- Tenant Migration PostgreSQL Integration: passed.
+
+The Compose file was updated after this code commit and still needs Docker Engine validation; do not treat these CI results as a full Compose or offline installation test.
