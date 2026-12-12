@@ -319,3 +319,15 @@ Next: finish exact-branch reader/writer and Central-record inventory; then choos
 ## PostgreSQL-only regression test added — 2026-12-12
 
 Added backend/test/postgresql-only-policy.test.js. The Node test suite now guards both Prisma datasource providers, direct unsupported-engine driver dependencies, the allowed deployment storage-mode set, and rejection of MySQL/MSSQL/SQLite URL schemes. This is a static regression guard, not a substitute for live PostgreSQL migration/upgrade tests. Operator documentation was updated in the same PR.
+
+
+## Self-hosted/offline runtime dependency audit — 2026-12-12
+
+The deployment guide and PostgreSQL-only audit now record additional current-code blockers:
+- MinIO client defaults to minioadmin/minioadmin when credentials are absent; production must require unique secrets and never use those defaults.
+- Server startup always initializes MinIO; document upload depends on private MinIO/S3-compatible storage. No local filesystem adapter was verified.
+- Server starts billing cron in every web process; this needs a single lease-protected scheduler before multi-replica deployment. Standalone licensing/subscription behavior must be defined before disabling hosted billing jobs.
+- Server starts the automation worker; offline deployment must supply local Redis or disable queue-dependent features through a tested profile.
+- ClamAV is separately configured and absent from the current Compose file; uploads must fail closed without scanner availability.
+
+These findings are now in 43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md and 46_POSTGRES_ONLY_RUNTIME_AND_LEGACY_FIELD_AUDIT.md. They are implementation gates, not owner setup tasks at this stage.
