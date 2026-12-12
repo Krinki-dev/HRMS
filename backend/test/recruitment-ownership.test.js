@@ -97,6 +97,8 @@ test('offer decline refuses a foreign-company offer before any write', async () 
 
 test('recruitment controller passes authenticated company context to interview and offer operations', () => {
   const controller = fs.readFileSync(path.join(__dirname, '../modules/recruitment/recruitment.controller.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/recruitment/recruitment.routes.js'), 'utf8');
+  assert.match(routes, /router\.post\('\/interviews\/:id\/feedback',\s*can\('edit'\),\s*ctrl\.submitFeedback\)/);
   assert.match(controller, /svc\.getInterview\(req\.db, companyId, req\.params\.id\)/);
   assert.match(controller, /svc\.updateInterview\(req\.db, companyId, req\.params\.id, req\.body\)/);
   assert.match(controller, /svc\.cancelInterview\(req\.db, companyId, req\.params\.id\)/);
