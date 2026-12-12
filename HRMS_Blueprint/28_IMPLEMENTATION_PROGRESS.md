@@ -1489,3 +1489,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Shared Free/Trial `public` schema isolation still depends on exhaustive trusted `company_id` scoping and same-company relationship validation. No exploit was reproduced; evidence is insufficient to close GAP-0002 P0.
 - This phase changed documentation only. No app source/tests/schema/SQL/database/deployment/payment/provider/credentials changed or accessed. PR #7 remains Draft; `main` untouched.
 - Next: complete route/service/model/worker/export/raw-SQL inventory, remediate high-risk company-scope defects with focused tests, then add adversarial PostgreSQL A/B tests under the restricted application role. Do not claim shared-schema production readiness until the full acceptance matrix passes.
+
+
+## 2026-12-12 — Phase 110 recruitment interview/offer ownership remediation
+
+- Scoped interview detail, update and cancellation through the candidate's authenticated company; scoped offer acceptance/decline through the candidate's company; made offer decline's two writes transactional.
+- Feedback now requires the authenticated user to be listed in the interview's assigned interviewer IDs. Controller methods pass the request-scoped tenant DB and trusted `resolveCompanyId(req)` context.
+- Added `backend/test/recruitment-ownership.test.js` for foreign-company denial, unassigned-interviewer denial and controller wiring.
+- Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-110-RECRUITMENT-OWNERSHIP.md`.
+- Status: source changes and tests committed; exact-head CI is pending. GAP-0024 remains open pending CI, route-level and PostgreSQL integration evidence. No production DB or deployment operation.
