@@ -409,3 +409,6 @@ The new Tenant PostgreSQL Baseline Generation pull-request check passed (run 489
 
 
 Artifact review found an additional security gap: Prisma's generated baseline contains 85 tables, 51 ordinary indexes, 22 unique indexes and 62 foreign keys, but zero RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom types. This is expected from the current Prisma datamodel but means the artifact is not a complete production bootstrap. Add a separate reviewed Operational security/bootstrap layer and prove tenant A/B isolation using the real least-privilege application role before clean-install support can be claimed.
+
+
+Final CI confirmation for workflow/code commit 85044e47b0074f93a546a762c20813de9d4a3979: Backend Tests PASS, Frontend Build PASS, Tenant Migration PostgreSQL Integration PASS, Infrastructure Compose Validation PASS, and Tenant PostgreSQL Baseline Generation PASS. These checks are green for that tested commit. Subsequent commits through the current PR head fe3fb325797f5e6c33ccd636976c883eb5c56545 updated documentation only; no application source changed after the tested commit.
