@@ -322,3 +322,10 @@ Compose CI result: Infrastructure Compose Validation passed on code/config commi
 The tenant baseline workflow now runs on relevant pull requests as well as pushes to main. It validates the canonical tenant Prisma schema, generates an empty-schema PostgreSQL SQL artifact, applies it to disposable PostgreSQL 16, checks schema equivalence and uploads a short-lived review artifact. It does not modify customer databases or commit the generated SQL.
 
 **Current blocker:** backend/prisma/migrations/migration_lock.toml is absent on the active feature branch. The guarded npm run migrate command therefore refuses to deploy. This is intentional fail-closed behavior, not a deployment defect to bypass. No canonical tenant PostgreSQL migration history or populated-customer upgrade path is currently approved. Do not run ad hoc Prisma commands against existing installations. Review the PR artifact and build a separately tested adoption/upgrade procedure before enabling tenant migrations.
+
+
+## 17. Background jobs — current limitations (2026-12-12)
+
+The current Aadhaar automation queue is an in-memory, process-local queue in backend/modules/automation/automation.queue.js; it does not currently use Redis/BullMQ for durable job storage. A process restart can lose queued work, and multiple backend replicas do not share a queue. Do not count Redis as a proven requirement for this queue solely because the dependency and local Compose service exist. Before horizontal scaling or unattended production automation, implement and test durable shared job storage, atomic job claims, retry/backoff, idempotency, tenant context, and graceful shutdown/recovery.
+
+Billing cron is started by each backend server process. Its invoice creation includes idempotency safeguards, but the scheduler has no global lease and duplicate execution of all scheduled work has not been proven safe. Run billing schedules in a dedicated lease-protected worker/scheduler before multi-replica deployment. These are current limitations, not completed deployment features.
