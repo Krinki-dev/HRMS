@@ -381,3 +381,8 @@ The infrastructure .env.example now leaves required secrets blank so Docker Comp
 ## Compose CI validation added
 
 Added .github/workflows/infrastructure-compose-validation.yml to verify Compose syntax/interpolation, fail-closed missing-secret behavior, and successful config rendering with disposable CI-only credentials. Container startup and health verification remain separate gates. Updated the operator guide and audit.
+
+
+## Offline-friendly backend installation improvement
+
+Moved Playwright Chromium download out of the mandatory backend postinstall hook. Postinstall now generates the two Prisma clients only; browser binaries are installed explicitly via `npm run install:browsers`. Added an automated policy test and updated the customer operator guide. Offline releases must still stage the browser cache and all npm/OS dependencies if GST/KYC browser automation is required.
