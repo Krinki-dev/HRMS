@@ -192,6 +192,52 @@ const lifecycleService = {
     });
   },
 
+  async recordFnFSettlement(db, companyId, employeeId, exitId, input, actor = {}) {
+    return db.$transaction(async (tx) => {
+      await getActiveEmployee(tx, companyId, employeeId);
+      const exit = await tx.employee_exits.findFirst({
+        where: { id: exitId, employee_id: employeeId, status: { not: 'completed' } },
+        select: { id: true },
+      });
+      if (!exit) throw new Error('EXIT_NOT_FOUND');
+      const fields = ['salaryDays', 'salaryAmount', 'leaveEncashment', 'gratuity', 'reimbursements', 'noticeRecovery', 'loanRecovery'];
+      const amounts = {};
+      for (const field of fields) {
+        const value = input[field] == null || input[field] === '' ? 0 : Number(input[field]);
+        if (!Number.isSafeInteger(value) || value < 0) throw new Error('INVALID_FNF_AMOUNT');
+        amounts[field] = value;
+      }
+      const existing = await tx.fnf_settlements.findFirst({
+        where: { employee_id: employeeId, exit_id: exitId },
+        select: { id: true },
+      });
+      if (existing) throw new Error('FNF_SETTLEMENT_ALREADY_EXISTS');
+      const totalPayable = amounts.salaryAmount + amounts.leaveEncashment + amounts.gratuity + amounts.reimbursements - amounts.noticeRecovery - amounts.loanRecovery;
+      const settlement = await tx.fnf_settlements.create({
+        data: {
+          employee_id: employeeId,
+          exit_id: exitId,
+          salary_days: amounts.salaryDays,
+          salary_amount: amounts.salaryAmount,
+          leave_encashment: amounts.leaveEncashment,
+          gratuity: amounts.gratuity,
+          reimbursements: amounts.reimbursements,
+          notice_recovery: amounts.noticeRecovery,
+          loan_recovery: amounts.loanRecovery,
+          total_payable: totalPayable,
+          processed_by: actor.userId || null,
+          processed_at: new Date(),
+        },
+      });
+      await audit(tx, {
+        companyId, userId: actor.userId, ip: actor.ip,
+        action: 'employee_fnf_settlement_recorded', recordId: employeeId,
+        newValues: { exitId, settlementId: settlement.id, ...amounts, totalPayable },
+      });
+      return settlement;
+    });
+  },
+
   async getExit(db, companyId, employeeId) {
     await getActiveEmployee(db, companyId, employeeId);
     const exit = await db.employee_exits.findFirst({
