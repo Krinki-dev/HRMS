@@ -314,3 +314,8 @@ Remaining legacy metadata is not safe to delete blindly:
 Updated the active Blueprint database/tech-stack/data-flow/frozen-decision documents to remove obsolete multi-engine and fictional local/cloud sync claims. Updated the deployment guide with actual repository packaging gaps: no root installer/Compose, current Blueprint Compose is infrastructure-only and has insecure sample defaults, standalone .env/bootstrap incomplete, offline Playwright browser packaging unresolved, and no tested Windows/desktop package.
 
 Next: finish exact-branch reader/writer and Central-record inventory; then choose a reviewed normalization migration for legacy PostgreSQL connection metadata. Do not drop legacy columns or tables until those gates pass. No customer database or production environment was accessed or changed.
+
+
+## PostgreSQL-only regression test added — 2026-12-12
+
+Added backend/test/postgresql-only-policy.test.js. The Node test suite now guards both Prisma datasource providers, direct unsupported-engine driver dependencies, the allowed deployment storage-mode set, and rejection of MySQL/MSSQL/SQLite URL schemes. This is a static regression guard, not a substitute for live PostgreSQL migration/upgrade tests. Operator documentation was updated in the same PR.
