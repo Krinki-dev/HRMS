@@ -315,3 +315,10 @@ The backend postinstall hook now generates both Prisma clients only. It no longe
 
 
 Compose CI result: Infrastructure Compose Validation passed on code/config commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. This confirms configuration rendering and missing-secret rejection only. Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were still running at the time of this note for that exact commit.
+
+
+## 16. Operational PostgreSQL baseline — current branch status (2026-12-12)
+
+The tenant baseline workflow now runs on relevant pull requests as well as pushes to main. It validates the canonical tenant Prisma schema, generates an empty-schema PostgreSQL SQL artifact, applies it to disposable PostgreSQL 16, checks schema equivalence and uploads a short-lived review artifact. It does not modify customer databases or commit the generated SQL.
+
+**Current blocker:** backend/prisma/migrations/migration_lock.toml is absent on the active feature branch. The guarded npm run migrate command therefore refuses to deploy. This is intentional fail-closed behavior, not a deployment defect to bypass. No canonical tenant PostgreSQL migration history or populated-customer upgrade path is currently approved. Do not run ad hoc Prisma commands against existing installations. Review the PR artifact and build a separately tested adoption/upgrade procedure before enabling tenant migrations.
