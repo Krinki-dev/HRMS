@@ -335,3 +335,6 @@ Baseline CI evidence: pull-request run 48940237416 passed schema validation, bas
 
 
 **Additional baseline limitation:** the generated Prisma SQL does not include row-level-security activation/policies, PostgreSQL functions, triggers, grants, extensions or custom types. A complete clean-install package must apply a separately reviewed Operational security/bootstrap layer and verify tenant A/B isolation using the real least-privilege application role. Schema equivalence alone is not a security acceptance test.
+
+
+CI follow-up: all five checks passed for tested commit 85044e47b0074f93a546a762c20813de9d4a3979, including Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Infrastructure Compose Validation and Tenant PostgreSQL Baseline Generation. Later commits through the current PR head are documentation-only updates; a new application-code change must trigger a fresh complete CI run.
