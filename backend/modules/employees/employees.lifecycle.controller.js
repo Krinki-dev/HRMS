@@ -37,7 +37,7 @@ const wrap = (fn) => async (req, res) => {
       SALARY_REVISION_REQUIRES_PROMOTION: [400, 'A salary revision can only be submitted with a promotion.'],
       SALARY_REVISION_MUST_START_MONTH: [400, 'Promotion salary revisions must start on the first day of a month.'],
       INVALID_SALARY_STRUCTURE: [400, 'Select an active salary structure belonging to this company.'],
-      PAYROLL_RUN_EXISTS_FOR_REVISION_MONTH: [409, 'A payroll run already exists for the salary revision month. Review or resolve that payroll run before changing salary.'],
+      PAYROLL_RUN_EXISTS_FOR_REVISION_MONTH: [409, 'A payroll run already exists for this or a later month. Review payroll history before changing salary.'],
       CURRENT_SALARY_NOT_FOUND: [409, 'Set the employee current salary before recording a promotion revision.'],
       INVALID_SALARY_REVISION_AMOUNT: [400, 'Salary amounts must be non-negative whole rupee values; CTC, basic, gross and net must be greater than zero.'],
     };
