@@ -204,7 +204,8 @@ const lifecycleService = {
       const amounts = {};
       for (const field of fields) {
         const value = input[field] == null || input[field] === '' ? 0 : Number(input[field]);
-        if (!Number.isSafeInteger(value) || value < 0) throw new Error('INVALID_FNF_AMOUNT');
+        if (!Number.isSafeInteger(value) || value < 0 || value > 2147483647) throw new Error('INVALID_FNF_AMOUNT');
+        if (field === 'salaryDays' && value > 31) throw new Error('INVALID_FNF_AMOUNT');
         amounts[field] = value;
       }
       const existing = await tx.fnf_settlements.findFirst({
@@ -213,6 +214,7 @@ const lifecycleService = {
       });
       if (existing) throw new Error('FNF_SETTLEMENT_ALREADY_EXISTS');
       const totalPayable = amounts.salaryAmount + amounts.leaveEncashment + amounts.gratuity + amounts.reimbursements - amounts.noticeRecovery - amounts.loanRecovery;
+      if (!Number.isSafeInteger(totalPayable) || totalPayable < -2147483648 || totalPayable > 2147483647) throw new Error('INVALID_FNF_AMOUNT');
       const settlement = await tx.fnf_settlements.create({
         data: {
           employee_id: employeeId,
