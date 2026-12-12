@@ -226,3 +226,10 @@ Artifact-level security finding: the generated tenant Prisma baseline has 85 tab
 
 
 CI follow-up: all five workflows for tested commit 85044e47b0074f93a546a762c20813de9d4a3979 completed successfully — Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Infrastructure Compose Validation and Tenant PostgreSQL Baseline Generation. Later commits through current PR head fe3fb325797f5e6c33ccd636976c883eb5c56545 are documentation-only updates. No production/customer DB was accessed or modified.
+
+
+## 18. Shared-schema tenant-isolation acceptance gap — verified source review (2026-12-12)
+
+The current tenant RLS helper and test cover the **Central** database only. backend/shared/utils/rlsContext.js explicitly lists Central tables and requires withTenantRLS/withPlatformAdminRLS around Central queries. backend/shared/middleware/tenantSession.js is intentionally a no-op and documents that tenant-operational tables do not currently use RLS; backend/test/rls-tenant-isolation.test.js exercises Central tenant_modules, not operational employee/payroll/attendance tables.
+
+That earlier middleware comment assumes tenant data is routed to a separate database/schema. The current storage policy also permits Free/Trial tenants to share the operational public schema. Therefore the comment is not sufficient evidence for the shared-schema model. For shared public-schema tenants, isolation currently depends on every operational query being correctly scoped by company_id and every write deriving company_id from trusted tenant context. A full route/service audit and adversarial PostgreSQL tests for cross-company reads, writes, joins, exports, background jobs and raw SQL are required. Until that passes, shared-schema SaaS isolation is an open P0 release gate. Do not infer that Central RLS tests prove operational isolation. No tenant operational RLS policy or code was added in this audit.
