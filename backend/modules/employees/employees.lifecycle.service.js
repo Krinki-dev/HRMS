@@ -103,8 +103,78 @@ const lifecycleService = {
         if (!manager) throw new Error('INVALID_MANAGER');
       }
 
+      const salaryInput = input.salaryRevision;
+      let salaryRevision = null;
+      if (salaryInput) {
+        if (type === 'transfer') throw new Error('SALARY_REVISION_REQUIRES_PROMOTION');
+        if (effectiveDate.getUTCDate() !== 1) throw new Error('SALARY_REVISION_MUST_START_MONTH');
+        const salaryStructure = await tx.salary_structures.findFirst({
+          where: {
+            id: salaryInput.salaryStructureId,
+            company_id: companyId,
+            deleted_at: null,
+          },
+          select: { id: true },
+        });
+        if (!salaryStructure) throw new Error('INVALID_SALARY_STRUCTURE');
+
+        const payrollRun = await tx.payroll_runs.findFirst({
+          where: {
+            company_id: companyId,
+            month: effectiveDate.getUTCMonth() + 1,
+            year: effectiveDate.getUTCFullYear(),
+          },
+          select: { id: true, status: true },
+        });
+        if (payrollRun) throw new Error('PAYROLL_RUN_EXISTS_FOR_REVISION_MONTH');
+
+        const currentSalary = await tx.employee_salaries.findFirst({
+          where: { employee_id: employeeId, effective_to: null },
+          orderBy: { effective_from: 'desc' },
+        });
+        if (!currentSalary) throw new Error('CURRENT_SALARY_NOT_FOUND');
+
+        const integerAmount = (value, field, required = false) => {
+          if ((value === undefined || value === null || value === '') && !required) return 0;
+          const amount = Number(value);
+          if (!Number.isSafeInteger(amount) || amount < 0 || amount > 2147483647 || (required && amount === 0)) {
+            throw new Error('INVALID_SALARY_REVISION_AMOUNT');
+          }
+          return amount;
+        };
+        const salaryAmounts = {
+          ctc_annual: integerAmount(salaryInput.ctcAnnual, 'ctcAnnual', true),
+          basic: integerAmount(salaryInput.basic, 'basic', true),
+          hra: integerAmount(salaryInput.hra, 'hra'),
+          da: integerAmount(salaryInput.da, 'da'),
+          ta: integerAmount(salaryInput.ta, 'ta'),
+          special_allowance: integerAmount(salaryInput.specialAllowance, 'specialAllowance'),
+          gross_monthly: integerAmount(salaryInput.grossMonthly, 'grossMonthly', true),
+          pf_employee: integerAmount(salaryInput.pfEmployee, 'pfEmployee'),
+          pf_employer: integerAmount(salaryInput.pfEmployer, 'pfEmployer'),
+          esi_employee: integerAmount(salaryInput.esiEmployee, 'esiEmployee'),
+          esi_employer: integerAmount(salaryInput.esiEmployer, 'esiEmployer'),
+          pt_monthly: integerAmount(salaryInput.ptMonthly, 'ptMonthly'),
+          tds_monthly: integerAmount(salaryInput.tdsMonthly, 'tdsMonthly'),
+          net_monthly: integerAmount(salaryInput.netMonthly, 'netMonthly', true),
+        };
+        await tx.employee_salaries.updateMany({
+          where: { employee_id: employeeId, effective_to: null },
+          data: { effective_to: effectiveDate },
+        });
+        salaryRevision = await tx.employee_salaries.create({
+          data: {
+            employee_id: employeeId,
+            salary_structure_id: salaryStructure.id,
+            ...salaryAmounts,
+            effective_from: effectiveDate,
+            effective_to: null,
+          },
+        });
+      }
+
       const changed = Object.keys(next).some((key) => next[key] !== employee[key]);
-      if (!changed) throw new Error('NO_TRANSFER_CHANGES');
+      if (!changed && !salaryRevision) throw new Error('NO_TRANSFER_CHANGES');
       const history = await tx.employee_transfers.create({
         data: {
           employee_id: employeeId,
@@ -131,9 +201,12 @@ const lifecycleService = {
           departmentId: employee.department_id, branchId: employee.branch_id,
           designationId: employee.designation_id, managerId: employee.reporting_to,
         },
-        newValues: { ...next, transferId: history.id, type, effectiveDate },
+        newValues: {
+          ...next, transferId: history.id, type, effectiveDate,
+          ...(salaryRevision ? { salaryRevisionId: salaryRevision.id, salaryRevisionEffectiveFrom: salaryRevision.effective_from } : {}),
+        },
       });
-      return history;
+      return { ...history, salaryRevision };
     });
   },
 
