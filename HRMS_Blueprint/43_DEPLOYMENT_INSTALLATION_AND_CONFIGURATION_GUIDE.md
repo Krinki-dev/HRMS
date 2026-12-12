@@ -288,3 +288,13 @@ The reference Compose file was updated after finding insecure defaults and an in
 - Added HRMS_Blueprint/.env.example. Copy it to HRMS_Blueprint/.env, replace every placeholder with unique values, and keep the .env file out of version control.
 - This Compose file remains infrastructure-only: it does not start HRMS backend/frontend, reverse proxy/TLS or ClamAV. It is a local development/reference stack, not a production or customer installer.
 - MinIO image currently uses the upstream latest tag; production release packaging must pin and scan a tested immutable image digest/version before use.
+
+
+### CI verification for MinIO hardening and Compose changes
+
+Code commit 16abf22822ce921fe4bdf919df51239e9461e023 passed:
+- Backend Tests: 464/464, zero failures.
+- Frontend Build: passed.
+- Tenant Migration PostgreSQL Integration: passed.
+
+The subsequent Compose and operator-guide edits are configuration/documentation changes; they are not evidence of a full Docker Compose or customer installation smoke test. The Compose file still requires validation with an actual Docker Engine before release.
