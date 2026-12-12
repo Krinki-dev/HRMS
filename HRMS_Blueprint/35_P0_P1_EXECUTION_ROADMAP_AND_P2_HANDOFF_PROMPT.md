@@ -376,3 +376,8 @@ The later Compose edits are not covered by these results and require Docker Engi
 
 
 The infrastructure .env.example now leaves required secrets blank so Docker Compose fails until the operator supplies unique credentials; it no longer contains usable sample passwords.
+
+
+## Compose CI validation added
+
+Added .github/workflows/infrastructure-compose-validation.yml to verify Compose syntax/interpolation, fail-closed missing-secret behavior, and successful config rendering with disposable CI-only credentials. Container startup and health verification remain separate gates. Updated the operator guide and audit.
