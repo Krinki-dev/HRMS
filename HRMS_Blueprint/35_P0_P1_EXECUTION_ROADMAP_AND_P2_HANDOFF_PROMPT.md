@@ -373,3 +373,6 @@ Code commit 16abf22822ce921fe4bdf919df51239e9461e023:
 - Tenant Migration PostgreSQL Integration: passed.
 
 The later Compose edits are not covered by these results and require Docker Engine validation. No production storage or database was accessed.
+
+
+The infrastructure .env.example now leaves required secrets blank so Docker Compose fails until the operator supplies unique credentials; it no longer contains usable sample passwords.
