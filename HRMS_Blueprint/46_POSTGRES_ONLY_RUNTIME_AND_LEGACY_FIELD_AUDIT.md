@@ -203,3 +203,10 @@ Browser-dependent GST/KYC automation still requires a compatible Playwright Chro
 
 
 Infrastructure Compose Validation passed on commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. This checks Compose syntax/interpolation and required-secret failure; it does not launch containers. Backend, frontend and tenant integration workflows for that commit were still in progress at the time of this note.
+
+
+## 16. Operational PostgreSQL migration readiness — verified 2026-12-12
+
+The active feature branch does not contain backend/prisma/migrations/migration_lock.toml. The guarded deployment script requires this canonical PostgreSQL lock and at least one canonical migration SQL file, so it blocks migration deployment. This prevents a false-green no-op deploy while the operational migration history is absent.
+
+The baseline workflow has been updated to run on relevant pull requests. It generates a review-only baseline from the canonical Prisma schema, applies it to disposable PostgreSQL 16 and checks schema equivalence. This validates a clean empty database only; it does not prove upgrade compatibility for populated installations or tenant application behavior. The generated SQL has not yet been approved or committed as a migration. No customer/production database was accessed or changed.
