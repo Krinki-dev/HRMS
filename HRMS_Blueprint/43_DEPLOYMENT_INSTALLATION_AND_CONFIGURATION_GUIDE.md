@@ -338,3 +338,10 @@ Baseline CI evidence: pull-request run 48940237416 passed schema validation, bas
 
 
 CI follow-up: all five checks passed for tested commit 85044e47b0074f93a546a762c20813de9d4a3979, including Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Infrastructure Compose Validation and Tenant PostgreSQL Baseline Generation. Later commits through the current PR head are documentation-only updates; a new application-code change must trigger a fresh complete CI run.
+
+
+## 18. Shared Operational schema isolation — release gate
+
+Current RLS utilities/tests protect Central database tables only. The tenant-session middleware is intentionally a no-op for Operational queries, and the existing RLS integration test exercises Central tenant_modules rather than employee, attendance, leave or payroll data. The middleware's historical explanation assumes a separate schema/database per tenant; it does not prove safety for the current Free/Trial shared public-schema allocation.
+
+Shared-schema tenants currently require strict company_id scoping in every Operational read/write, with company identity derived from trusted tenant context. Before enabling or claiming shared-schema SaaS production, audit all route/service queries, joins, exports, raw SQL and background jobs, and run adversarial PostgreSQL tenant A/B tests for both reads and writes using the real application DB role. Treat this as a P0 security gate. Central RLS passing is not a substitute for Operational tenant isolation.
