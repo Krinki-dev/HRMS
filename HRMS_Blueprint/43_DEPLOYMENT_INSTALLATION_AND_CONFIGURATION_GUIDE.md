@@ -252,3 +252,12 @@ Do not instruct a customer technician to run the current Blueprint Compose file 
 ### PostgreSQL-only regression protection
 
 The backend test suite now includes backend/test/postgresql-only-policy.test.js. It verifies that both Prisma datasource providers remain PostgreSQL, that direct MySQL/MSSQL/SQLite drivers are not added to backend dependencies, and that the supported tenant storage modes continue to accept PostgreSQL URLs only. This is a source-policy regression check; it does not replace database migration or deployment integration tests.
+
+
+### Additional runtime blockers found in server startup review
+
+- backend/shared/utils/minio.js currently falls back to the default MinIO username/password minioadmin/minioadmin when credentials are missing. backend/server.js initializes the MinIO bucket during startup; in non-development mode, initialization failure prevents the server from starting. The installer must set unique strong credentials and the runtime should be hardened to reject default credentials outside development. Do not expose the MinIO console or API publicly.
+- No local filesystem object-storage adapter was found in the reviewed path. Current employee-document workflows expect MinIO/S3-compatible storage. A self-hosted/offline package can deploy MinIO locally, but this dependency and its credentials must be explicit in the installer.
+- backend/server.js starts the billing cron in every web process. This is unsafe in multi-replica production and must not be copied into an offline standalone profile without a deliberate local subscription/licensing policy. Move recurring work to a single lease-protected worker or dedicated scheduler before multi-replica claims.
+- The server also attempts to start the automation queue worker. Offline deployment must either provide its Redis/queue dependency locally or disable integrations/features that require it through an explicit tested feature profile.
+- ClamAV scanner configuration is separate (CLAMAV_HOST / CLAMAV_PORT). Document upload must remain disabled/fail-closed until a reachable scanner is configured; the current Compose reference does not deploy ClamAV.
