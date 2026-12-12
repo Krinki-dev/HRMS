@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { lifecycleService } = require('../modules/employees/employees.lifecycle.service');
 
 function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1 } = {}) {
-  const calls = { employeeUpdates: [], transferCreates: [], exitCreates: [], checklistCreates: [], userUpdates: [], audits: [] };
+  const calls = { employeeUpdates: [], transferCreates: [], exitCreates: [], checklistCreates: [], userUpdates: [], audits: [], fnfCreates: [] };
   const tx = {
     employees: {
       findFirst: async () => employee,
@@ -30,7 +30,7 @@ function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1 
       count: async () => pending,
     },
     users: { updateMany: async (args) => { calls.userUpdates.push(args); } },
-    fnf_settlements: { findFirst: async () => null },
+    fnf_settlements: { findFirst: async () => null, create: async ({ data }) => { calls.fnfCreates.push(data); return { id: 'fnf-1', ...data }; } },
     audit_logs: { create: async ({ data }) => { calls.audits.push(data); } },
   };
   return { calls, ...tx, $transaction: async (fn) => fn(tx) };
@@ -138,4 +138,25 @@ test('transfer rejects a manager from another company', async () => {
   );
   assert.equal(db.calls.transferCreates.length, 0);
   assert.equal(db.calls.employeeUpdates.length, 0);
+});
+
+test('FnF settlement records reviewed amounts and calculates net payable', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'notice' } });
+  const result = await lifecycleService.recordFnFSettlement(db, 'c1', 'e1', 'exit-1', {
+    salaryDays: 10, salaryAmount: 10000, leaveEncashment: 2000, gratuity: 0,
+    reimbursements: 500, noticeRecovery: 1000, loanRecovery: 500,
+  }, { userId: 'u1' });
+  assert.equal(result.total_payable, 11000);
+  assert.equal(db.calls.fnfCreates[0].employee_id, 'e1');
+  assert.equal(db.calls.fnfCreates[0].exit_id, 'exit-1');
+  assert.equal(db.calls.audits[0].action, 'employee_fnf_settlement_recorded');
+});
+
+test('FnF settlement rejects negative amounts without creating a record', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'notice' } });
+  await assert.rejects(
+    lifecycleService.recordFnFSettlement(db, 'c1', 'e1', 'exit-1', { salaryAmount: -1 }),
+    { message: 'INVALID_FNF_AMOUNT' },
+  );
+  assert.equal(db.calls.fnfCreates.length, 0);
 });
