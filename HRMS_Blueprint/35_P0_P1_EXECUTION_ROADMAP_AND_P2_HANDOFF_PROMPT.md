@@ -398,3 +398,8 @@ Infrastructure Compose Validation passed on commit bac7b6d14b49fc5f0165017d08159
 - Confirmed backend/prisma/migrations/migration_lock.toml is absent on the active branch. The guarded deploy command therefore blocks, as intended. No operational PostgreSQL migration history is currently deployable.
 - Next: inspect the generated PR artifact, review all generated DDL and schema features, run tenant application tests against a freshly provisioned DB, then design a distinct populated-installation upgrade/adoption workflow. Do not commit a baseline or touch existing customer databases until these gates pass.
 - No production or customer database was accessed or modified.
+
+
+## 2026-12-12 background-job topology correction
+
+A direct source review found that the Aadhaar automation queue is currently an in-memory process-local array, not Redis/BullMQ-backed. Redis is installed and included in the local infrastructure Compose, but that does not make this queue durable or shared across replicas. Process restart can lose queued work. Separately, billing cron starts in each web process and has no global scheduler lease; invoice idempotency alone does not prove every scheduled task is safe under duplicate execution. Corrected the deployment guide and runtime audit. Next worker architecture must provide durable queue storage, atomic claims, retry/backoff, idempotency, tenant context and graceful recovery; billing needs a dedicated lease-protected scheduler. No worker code or production service was changed.
