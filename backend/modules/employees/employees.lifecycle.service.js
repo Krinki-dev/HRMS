@@ -212,7 +212,7 @@ const lifecycleService = {
         },
       });
       return { ...history, salaryRevision };
-    });
+    }, { isolationLevel: 'Serializable' });
   },
 
   async listTransfers(db, companyId, employeeId) {
