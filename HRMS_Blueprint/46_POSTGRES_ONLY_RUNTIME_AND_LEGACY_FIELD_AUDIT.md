@@ -160,3 +160,15 @@ The previous MinIO default-credential risk is now guarded in code:
 - Updated backend/.env.example and the operator guide.
 
 Because server startup requires MinIO bucket initialization outside development, invalid deployed credentials prevent startup. No credentials are committed and no production storage was accessed.
+
+
+## 12. Local infrastructure Compose hardening — implemented
+
+Updated HRMS_Blueprint/docker-compose.yml:
+- Database, Redis and MinIO ports bind to loopback only.
+- Removed weak default credentials; required Compose variables now fail if missing.
+- Redis authentication is enabled and used by its health check.
+- Removed a stale bind mount to a nonexistent init.sql path.
+- Added HRMS_Blueprint/.env.example with placeholders and secret-length guidance.
+
+The Compose file still provides only PostgreSQL/Redis/MinIO infrastructure. It is not an HRMS application installer; reverse proxy/TLS, backend/frontend, ClamAV, tested image pinning and production hardening remain outstanding. Root .gitignore excludes .env.
