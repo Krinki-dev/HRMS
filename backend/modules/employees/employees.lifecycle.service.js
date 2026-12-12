@@ -245,7 +245,11 @@ const lifecycleService = {
       orderBy: { created_at: 'desc' },
       include: { checklist_items: true },
     });
-    return exit;
+    if (!exit) return null;
+    const fnfSettlement = await db.fnf_settlements.findFirst({
+      where: { employee_id: employeeId, exit_id: exit.id },
+    });
+    return { ...exit, fnfSettlement };
   },
 
   async updateExitChecklistItem(db, companyId, employeeId, exitId, itemId, input, actor = {}) {
