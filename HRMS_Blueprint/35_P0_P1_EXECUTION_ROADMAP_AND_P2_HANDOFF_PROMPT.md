@@ -285,3 +285,17 @@ First inspect latest branch head and confirm P0/P1 exit criteria from code, docs
 ## P0 update — provisioning recovery groundwork (2026-11-26)
 
 The Central schema now has a reviewed implementation foundation for retry claims: `storage_lease_token`, `storage_lease_expires_at`, and `provisioning_attempts`, delivered through the additive Central-only migration `backend/db-migrations/20261126_tenant_provisioning_leases.sql` and mirrored in the Prisma and fresh-install schemas. A static schema test was added. The exact test commit has not yet produced visible CI checks, and no DB migration was run. This is **not** a functioning retry feature; P0 remains open until lease claim/reclaim, identity/configuration matching, idempotent seed recovery, and concurrency/crash-window tests are implemented and verified. Do not run the migration in production yet.
+
+
+## 2026-12-12 owner instruction — code and installation documentation must ship together
+
+The owner requires operator/deployment documentation to be authored and maintained in parallel with implementation, not deferred until the end. This is a mandatory completion gate for every deployment-related code change.
+
+- Living operator guide: `HRMS_Blueprint/43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md`.
+- Keep the product web-first. Browser/PWA access is the initial desktop-style route; do not claim a packaged Electron/Tauri desktop application exists unless it is separately implemented, signed, updated and tested.
+- Desktop/browser clients must call the HRMS API; they must never contain PostgreSQL credentials or connect directly to PostgreSQL.
+- A true offline installation means the HRMS backend and PostgreSQL run on the customer's local server/network. A desktop client alone does not provide offline operation.
+- For each deployment implementation increment, update the guide in the same PR with prerequisites, topology, ports/firewall, environment variables/secrets, Central vs Operational DB setup, migration commands, file storage/scanner requirements, service supervision, health checks, backup/restore, upgrade/rollback, troubleshooting, tests and known limitations.
+- Maintain an explicit acceptance matrix for managed SaaS, customer cloud, office/local, isolated offline and desktop access. Do not mark a topology supported until clean install, upgrade, isolation, core HR smoke tests and restore drills pass.
+- Standalone Central/Operational bootstrap, offline-compatible document storage/scanning, remote customer DB egress security, and Windows/packaged-desktop support remain implementation/verification gates. Do not imply they are already delivered.
+- Never request customer production credentials in chat. Use protected environment/secret-manager configuration and redacted diagnostics.
