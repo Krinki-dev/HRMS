@@ -102,6 +102,20 @@ test('promotion salary revision updates history atomically with promotion and au
   assert.equal(db.calls.audits[0].new_values.includes('salaryRevisionId'), true);
 });
 
+test('promotion salary revision rejects a salary structure from outside the company', async () => {
+  const db = dbFactory({
+    employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    salaryStructure: false,
+  });
+  await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
+    type: 'promotion', designationId: 'g2', effectiveDate: '2026-12-01',
+    salaryRevision: { salaryStructureId: 'foreign-structure', ctcAnnual: 900000, basic: 30000, grossMonthly: 60000, netMonthly: 54000 },
+  }), { message: 'INVALID_SALARY_STRUCTURE' });
+  assert.equal(db.calls.salaryUpdates.length, 0);
+  assert.equal(db.calls.salaryCreates.length, 0);
+  assert.equal(db.calls.transferCreates.length, 0);
+});
+
 test('promotion salary revision rejects a month with an existing payroll run', async () => {
   const db = dbFactory({
     employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
