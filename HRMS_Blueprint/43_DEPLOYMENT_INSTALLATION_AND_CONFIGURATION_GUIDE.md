@@ -312,3 +312,6 @@ The backend postinstall hook now generates both Prisma clients only. It no longe
 - For an offline deployment, prepare and transfer the compatible Playwright browser cache/binaries as part of the signed release bundle, or leave browser-dependent integrations disabled until that bundle is installed.
 - This does not make the entire application fully offline-installable by itself: npm dependencies, Prisma engines, OS libraries and browser binaries must all be staged.
 - Added backend/test/install-script-policy.test.js to prevent Chromium downloads from silently returning to postinstall and to preserve the explicit browser-install command.
+
+
+Compose CI result: Infrastructure Compose Validation passed on code/config commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. This confirms configuration rendering and missing-secret rejection only. Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were still running at the time of this note for that exact commit.
