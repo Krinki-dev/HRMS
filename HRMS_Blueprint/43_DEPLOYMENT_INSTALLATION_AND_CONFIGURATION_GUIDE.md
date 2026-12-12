@@ -229,3 +229,21 @@ For every deployment-related code change, update this guide in the same pull req
 - [ ] limitations and unsupported modes.
 
 **A deployment-related code change is incomplete until operator documentation and verification evidence are updated in the same change set.**
+
+
+## 16. Current repository deployment assets — verified branch audit (2026-12-12)
+
+The following describes what is present in the current feature branch, not a promise of production readiness:
+
+- There is no root-level Dockerfile or root-level Docker Compose deployment. The only discovered Compose file is `HRMS_Blueprint/docker-compose.yml`.
+- That Blueprint Compose file starts PostgreSQL 16, Redis 7 and MinIO only. It does not start the HRMS backend, frontend, reverse proxy, TLS termination or malware-scanning service. It is infrastructure scaffolding, not a complete HRMS installer.
+- The existing Compose sample contains insecure development defaults and publishes database/cache/object-storage ports to the host. Do not use it as-is in production or expose those ports to untrusted networks. Replace all sample credentials, restrict host bindings/firewall access, and use managed secrets before any deployment.
+- The current `backend/.env.example` documents `CENTRAL_DATABASE_URL` and selected integrations, but it is not yet a complete standalone environment contract. The production operational connection is selected through the tenant storage resolver; the standalone profile that initializes both logical DB roles locally has not yet been implemented.
+- Backend `postinstall` runs Prisma client generation and installs Playwright Chromium. A disconnected/offline installation therefore needs a prepared package/cache containing the required browser runtime, or an explicit feature policy that disables browser-dependent integrations. A standard online npm install is not an offline installer.
+- Private MinIO-compatible storage and a ClamAV scanner integration exist in code, but the current Compose file does not deploy the scanner or prove that storage/scanning can be initialized in an isolated offline installation.
+- Central SQL migrations in `backend/db-migrations` are distinct from the tenant Operational Prisma schema. The operational baseline workflow generates a review-only artifact from an empty schema; it is not an existing-customer upgrade procedure.
+- No tested Windows Server service installer, Linux service package, signed desktop wrapper, or end-to-end offline installation bundle is present in this repository evidence.
+
+### Consequence
+
+Do not instruct a customer technician to run the current Blueprint Compose file as a complete HRMS installation. The next implementation increment must define a secure deployment profile and an install/upgrade/restore smoke-test harness before producing a customer-facing installer. Keep the Compose file as a development/reference asset until its credentials, exposed ports, health checks, app services and scanning dependencies are corrected and tested.
