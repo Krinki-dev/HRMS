@@ -527,3 +527,14 @@ accounting_integrations system_logs             sync_conflict_logs
 temp_exports
 ```
 
+
+
+## PostgreSQL-only compatibility audit note (2026-12-12)
+
+The opening strategy above supersedes the old multi-engine wording. PostgreSQL is the only supported engine. The schema snapshots in this document may still show legacy columns because they are physically present in Prisma/SQL definitions.
+
+- `local_db_type` is a legacy compatibility field, not a supported engine selector. Do not add non-PostgreSQL values.
+- `sync_interval_min`, `sync_last_at`, `sync_status` and `cloud_db_url` are legacy synchronization metadata unless a current runtime caller is proven. They do not mean local/cloud synchronization is implemented.
+- `tenant_db_config` and its old fields require a complete reader/writer and data inventory before any column/table removal. Keep historical SQL evidence isolated.
+- The Central and Operational Prisma schemas are two logical roles; both use PostgreSQL. In standalone mode they may be provisioned as separate databases on one local PostgreSQL server, but the standalone bootstrap is not yet delivered.
+- This document is a schema reference snapshot. Always validate against the current Prisma schemas and reviewed migration history before preparing a database change.
