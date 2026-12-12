@@ -351,3 +351,15 @@ These checks verify the code/test commit. Subsequent commits in this session cha
 - Development/test keep local defaults.
 - Added five unit tests and updated backend/.env.example plus the operator guide in this PR.
 - Next storage gates remain: MinIO TLS/network policy, least-privilege bucket credentials, malware-scanner availability, and backup/restore drill.
+
+
+## Local infrastructure Compose security cleanup — implemented 2026-12-12
+
+Updated the Blueprint infrastructure Compose:
+- loopback-only host bindings for PostgreSQL, Redis and MinIO;
+- mandatory secrets instead of weak defaults;
+- Redis password authentication and authenticated health check;
+- removed an invalid stale init SQL bind mount;
+- added HRMS_Blueprint/.env.example (root .gitignore excludes .env).
+
+Operator guide and audit were updated in the same PR. Compose remains a local infrastructure reference, not a complete production installer.
