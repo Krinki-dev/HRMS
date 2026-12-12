@@ -200,3 +200,6 @@ Changed backend/package.json:
 - added backend/test/install-script-policy.test.js to guard the separation.
 
 Browser-dependent GST/KYC automation still requires a compatible Playwright Chromium installation. This change avoids an unconditional browser download during every package install; it does not by itself create a complete offline installer or package npm/OS dependencies.
+
+
+Infrastructure Compose Validation passed on commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. This checks Compose syntax/interpolation and required-secret failure; it does not launch containers. Backend, frontend and tenant integration workflows for that commit were still in progress at the time of this note.
