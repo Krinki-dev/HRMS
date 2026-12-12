@@ -261,3 +261,17 @@ The backend test suite now includes backend/test/postgresql-only-policy.test.js.
 - backend/server.js starts the billing cron in every web process. This is unsafe in multi-replica production and must not be copied into an offline standalone profile without a deliberate local subscription/licensing policy. Move recurring work to a single lease-protected worker or dedicated scheduler before multi-replica claims.
 - The server also attempts to start the automation queue worker. Offline deployment must either provide its Redis/queue dependency locally or disable integrations/features that require it through an explicit tested feature profile.
 - ClamAV scanner configuration is separate (CLAMAV_HOST / CLAMAV_PORT). Document upload must remain disabled/fail-closed until a reachable scanner is configured; the current Compose reference does not deploy ClamAV.
+
+
+### MinIO credential hardening — implemented on 2026-12-12
+
+The backend now enforces the following before bucket initialization:
+
+- In development/test only, the existing local MinIO defaults remain available for developer convenience.
+- In deployed environments, both MINIO_ACCESS_KEY and MINIO_SECRET_KEY must be explicitly set.
+- The default minioadmin access or secret key is rejected.
+- Access keys must be 3–64 characters; secret keys must be at least 16 characters.
+- Missing or insecure credentials stop MinIO bucket initialization. Since production server startup requires the bucket, the application fails closed rather than starting with known default credentials.
+- The backend .env.example now states this requirement. Never commit actual credentials; generate unique values and store them in the deployment secret manager/protected environment.
+
+Automated coverage: backend/test/minio-config.test.js tests missing credentials, default credentials, short secret, valid deployed credentials, and development/test compatibility. This is credential-policy coverage; it does not replace a live MinIO TLS, bucket-permission and restore test.
