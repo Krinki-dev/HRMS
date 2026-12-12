@@ -220,3 +220,6 @@ The billing scheduler is separately started inside every backend server process.
 
 
 The pull-request baseline workflow passed on 2026-12-12 (run 48940237416). The review-only artifact contains a PostgreSQL schema script with 85 tables, 73 indexes and 62 foreign keys; it applied successfully to disposable PostgreSQL 16 and Prisma reported no schema diff. No SQL Server syntax was detected. The artifact is not committed as a migration and does not establish compatibility with populated tenant databases.
+
+
+Artifact-level security finding: the generated tenant Prisma baseline has 85 tables, 51 ordinary indexes, 22 unique indexes and 62 foreign keys, but no RLS activation/policies, SQL functions, triggers, grants, extensions or custom types. Prisma schema equivalence is therefore not evidence of tenant row isolation or correct database privileges. A separate Operational security/bootstrap migration set and application-role isolation tests remain mandatory before a production baseline is approved.
