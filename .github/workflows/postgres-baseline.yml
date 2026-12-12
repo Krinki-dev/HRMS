@@ -11,6 +11,14 @@ on:
       - "backend/scripts/migrate-deploy.js"
       - "backend/test/migrate-deploy-guard.test.js"
       - ".github/workflows/postgres-baseline.yml"
+  pull_request:
+    paths:
+      - "backend/prisma/schema.prisma"
+      - "backend/package-lock.json"
+      - "backend/package.json"
+      - "backend/scripts/migrate-deploy.js"
+      - "backend/test/migrate-deploy-guard.test.js"
+      - ".github/workflows/postgres-baseline.yml"
   workflow_dispatch:
 
 permissions:
