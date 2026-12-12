@@ -1,0 +1,231 @@
+# HRMS Deployment, Installation & Configuration Guide
+
+**Status:** Living implementation document; target contract and current gaps.  
+**Owner decision:** PostgreSQL is the only supported database engine.  
+**Product approach:** Web-first modular monolith with an independently deployable self-hosted/offline installation.
+
+## 1. Documentation rule
+
+Code and operator documentation are one deliverable. Any change affecting installation, connectivity, environment variables, ports, storage, migrations, backups, upgrades or troubleshooting must update this guide in the same pull request.
+
+The intended operator is the customer's IT administrator or deployment engineer. Installation must not require editing application source code.
+
+Every release must publish its exact version/commit, tested operating systems and PostgreSQL versions, resource requirements, ports, required/optional services, environment-variable reference, clean-install and upgrade steps, backup/restore steps, health checks, troubleshooting and known limitations.
+
+Never commit passwords, tokens, private keys, customer data or production connection strings.
+
+## 2. Deployment topologies
+
+All topologies use PostgreSQL. The difference is where the application and database run, not the database dialect.
+
+| Topology | Application | PostgreSQL | Internet for core HR operations? | Status |
+|---|---|---|---|---|
+| Managed SaaS cloud | Platform-managed web services | Platform-managed PostgreSQL | Yes for hosted access | Existing architecture; migration/release gates remain |
+| Customer cloud | Customer-managed web services/VM | Customer-managed PostgreSQL | Depends on network topology | Deployment package and tests required |
+| Office/local server | On-premises web application | On-premises PostgreSQL | No for users on LAN | Installer and LAN tests required |
+| Offline isolated installation | On-premises web application | On-premises PostgreSQL | No for core local operations | Offline integration tests required |
+| Desktop-style access | Browser/PWA first; packaged shell only after a separate decision | Server-side PostgreSQL | Depends on server topology | Not yet a packaged desktop product |
+
+Browsers, desktop shells and mobile clients must never connect directly to PostgreSQL. They call the HRMS API. Only trusted backend and migration processes connect to the database.
+
+A fully offline installation is an independent HRMS deployment. It is not automatic cloud failover and does not synchronize with a SaaS tenant. Cloud/local sync is out of scope until a separately designed outbox, idempotency, retry, conflict-resolution, identity-mapping, audit and monitoring subsystem exists.
+
+## 3. Logical database roles
+
+The code has two distinct PostgreSQL roles:
+
+1. Central/Platform: tenant registry, platform identity index, plans, subscriptions, billing/payment ledger, onboarding and platform document-review metadata.
+2. Tenant Operational: companies, users, employees, attendance, leave, payroll, compliance, recruitment, performance, training, assets, expenses and other HR operations.
+
+These are logical responsibilities, not separate database engines. They may be separate PostgreSQL instances in SaaS. In a standalone installation they may be separate databases on one PostgreSQL server, once standalone bootstrap and isolation are implemented and tested.
+
+Never confuse centralTenantId (Central tenants.id) with companyId (Operational companies.id).
+
+### SaaS storage policy
+- Free and Trial: shared operational PostgreSQL public schema with strict tenant/company isolation.
+- Paid SaaS: dedicated schema derived from immutable Central tenant UUID, in the form tenant_<uuid-without-hyphens>.
+- Dedicated PostgreSQL database/instance: separately approved Enterprise exception.
+- Legacy/unclassified storage: fail closed; never silently route to public or a default database.
+
+### Standalone policy
+A standalone installation must initialize required local platform and operational data stores without depending on the SaaS Central service. The precise standalone bootstrap profile and any platform-only features to disable/replace must be implemented and integration-tested before support is claimed.
+
+## 4. Initial server sizing (planning values only)
+
+| Deployment size | CPU | RAM | Storage | Notes |
+|---|---:|---:|---:|---|
+| Evaluation/small pilot | 2–4 vCPU | 8 GB | 100 GB SSD | Limited users and retention |
+| Small production | 4 vCPU | 16 GB | 250 GB SSD | Monitor database and file growth |
+| Medium production | 8 vCPU | 32 GB | 500 GB+ SSD | Validate with workload tests |
+| Large production | Capacity assessment | Capacity assessment | Redundant storage | Load test and architecture review |
+
+These are not capacity guarantees. Final sizing depends on concurrent users, attendance volume, payroll, reports, document storage and retention.
+
+Requirements include a supported 64-bit OS, SSD storage, time synchronization, disk alerts, reserved LAN address for on-premises, separate backup destination, restricted administration and firewall rules. Linux distributions should be tested and published first. Windows Server support must be verified before advertising it.
+
+## 5. Software prerequisites
+
+Repository evidence currently indicates:
+- Node.js 20 or newer.
+- React 18 + Vite frontend.
+- Node.js + Express backend.
+- Prisma 6.19.x with separate tenant and Central schemas/clients.
+- PostgreSQL; operational baseline workflow targets PostgreSQL 16.
+- Redis/BullMQ where enabled features require it.
+- Private object storage and malware scanning for document-upload features.
+
+Exact supported PostgreSQL versions, Redis necessity, object-storage options, OS packages and offline integration behavior must be verified in release tests. A package dependency alone does not prove a service is mandatory or supported.
+
+## 6. Network and ports
+
+The final installer must generate a deployment-specific port matrix.
+
+| Source | Destination | Purpose |
+|---|---|---|
+| User browser/desktop shell | HRMS reverse proxy | HTTPS UI and API |
+| Reverse proxy | HRMS backend | Private application traffic |
+| HRMS backend | PostgreSQL | Operational and Central DB |
+| Backend/worker | Redis | Queues, if enabled |
+| Backend | Private object storage | Employee documents |
+| Backend | Malware scanner | File scanning where uploads enabled |
+| Admin/migration host | PostgreSQL | Controlled maintenance |
+
+PostgreSQL must not be exposed to end-user networks or the public internet. Default PostgreSQL port is 5432 but can be changed. Permit database access only from approved backend/migration hosts.
+
+For customer-supplied remote PostgreSQL endpoints, URL scheme validation is insufficient. Enforce outbound network policy blocking loopback, link-local, cloud metadata and unauthorized private infrastructure destinations, with DNS/IP and DNS-rebinding protections. Keep remote customer DB connectivity disabled until these controls are reviewed and verified.
+
+## 7. Configuration contract
+
+The installer should write protected environment files or secret-manager entries. These are configuration groups; exact names and required/optional status must be reconciled against runtime code before release.
+
+### Application
+- NODE_ENV, PORT, APP_URL, FRONTEND_URL
+- Allowed CORS origins and trusted proxy configuration
+- Log level and log destination
+
+### PostgreSQL
+- CENTRAL_DATABASE_URL: Central database connection where Central service is enabled.
+- DEV_TENANT_DATABASE_URL: development-only operational database; never a production fallback.
+- DEV_TENANT_DIRECT_URL: development operational migration connection.
+- Production operational connections must follow the approved deployment/tenant resolver contract.
+- Prefer separate least-privilege runtime and migration roles.
+- Use TLS and suitable connection pooling.
+
+### Optional services
+- Redis connection, where queues are enabled.
+- Private object-storage endpoint, bucket and secret references.
+- Malware scanner endpoint and fail-closed policy.
+- Email/SMS/payment/GST credentials only for enabled online integrations.
+- Backup destination and encryption-key reference.
+
+Secrets belong in a secret manager or protected environment configuration, never Git or logs. Installer diagnostics must not echo secret values.
+
+## 8. Target installation workflow
+
+The deployment package should:
+
+1. Check OS, architecture, disk, memory, permissions, hostname and required ports.
+2. Check PostgreSQL version, connectivity, extensions, encoding, locale and privileges.
+3. Create or verify Central and Operational databases for the selected profile.
+4. Create least-privilege runtime roles and a separate migration role.
+5. Validate configuration and secret references.
+6. Install the exact application release and locked dependencies/container images.
+7. Generate Prisma clients from both schemas.
+8. Run only reviewed, versioned migrations against the correct database role.
+9. Initialize standalone platform/tenant records and the first administrator using a secure one-time bootstrap.
+10. Configure reverse proxy, TLS where applicable, service supervision and firewall.
+11. Configure private file storage and malware scanning before enabling uploads.
+12. Configure backup schedule and retention.
+13. Run health checks and non-destructive smoke tests.
+14. Print a redacted installation report: release, topology, database version, migration level, enabled features and health status.
+
+The installer must stop on failed checks. It must not select a different database silently, use development credentials or mark unverified tenant storage ready.
+
+## 9. Migration and upgrade safety
+
+- Central migrations and tenant-operational migrations are separate and must target the correct database.
+- The historical directory named "backend/prisma/migrations     11223" contains SQL Server history and must never enter the active PostgreSQL Prisma migration path.
+- backend/scripts/migrate-deploy.js is a fail-closed guard, not proof that complete migration history exists.
+- An empty-schema baseline is not an upgrade path for populated customer databases.
+- Never run prisma migrate reset, blind destructive db push or prisma migrate dev against customer/staging/production data.
+- Test clean install, supported upgrades, schema drift, data preservation, tenant isolation, DB permissions and forward recovery on disposable PostgreSQL environments.
+- Existing databases require verified backups, schema-equivalence review and controlled baseline adoption.
+- No production/customer migration without explicit owner approval and a release runbook.
+
+## 10. Backup and disaster recovery
+
+A backup is not valid until a restore drill succeeds.
+
+Required before production self-hosted release:
+- Encrypted PostgreSQL backup with off-server/off-site retention where available.
+- Separate backup of private document/object-storage data and metadata.
+- Documented RPO/RTO per deployment tier.
+- Periodic restore into an isolated environment.
+- Integrity checks and post-restore HRMS smoke tests.
+- Tenant-aware backup/restore for shared SaaS public schema; never provide a whole shared-schema dump to an individual tenant.
+- Tested upgrade/restore plan before destructive operations.
+
+Offline installations may back up to a separate local disk/NAS. An encrypted off-site copy should be moved periodically where customer policy permits.
+
+## 11. Web-first and desktop access
+
+The primary product remains a web application hosted by the HRMS server. Desktop users should initially use a supported browser and, if validated, an installable PWA.
+
+A packaged desktop shell such as Electron or Tauri is a separate delivery decision and must not be implied to exist until built and tested. It must call the same backend API and must never contain database credentials or connect directly to PostgreSQL.
+
+Desktop-package acceptance requires signed installers, update strategy, supported OS matrix, secure token storage, defined offline behavior, tested printing/uploads/downloads/notifications, secure uninstall and local cache handling.
+
+A desktop client alone cannot make a cloud application work offline. True offline operation requires the HRMS backend and PostgreSQL to run locally or on the customer's local network.
+
+## 12. Health checks and troubleshooting
+
+The operator runbook must cover API health, database connectivity and migration level, connection-pool saturation, slow queries, disk/backup capacity, object storage, malware scanner, queues/workers, certificate expiry and service restart history.
+
+Diagnostic bundles must never include passwords, full connection strings, access tokens, Aadhaar/PAN, payroll data or document contents.
+
+Fail-closed conditions include unsupported DB URL scheme, invalid host/database, wrong DB role, unclassified tenant storage, missing migration history/schema drift, missing required private storage/scanner configuration and unapproved remote endpoints.
+
+Provide safe diagnostic commands and redaction instructions for PowerShell and Linux shell wherever those platforms are supported.
+
+## 13. Acceptance matrix
+
+| Test | Managed SaaS | Customer cloud | Office/local | Offline isolated | Desktop access |
+|---|---:|---:|---:|---:|---:|
+| Clean installation | Required | Required | Required | Required | Required |
+| PostgreSQL migrations | Required | Required | Required | Required | API only |
+| Login/company isolation | Required | Required | Required | Required | Required |
+| Employee/attendance/leave/payroll smoke tests | Required | Required | Required | Required | Required |
+| Private upload/scanning | Required | Required | Required | Required or explicitly disabled | Required |
+| Backup/restore drill | Required | Required | Required | Required | Not DB owner |
+| Upgrade from prior release | Required | Required | Required | Required | Package update |
+| No-internet core workflow | N/A | Depends | Required on LAN | Required | Depends on local server |
+| No direct client-to-PostgreSQL connection | Required | Required | Required | Required | Required |
+| Cloud synchronization | Not promised | Not promised | Not promised | Not promised | Not promised |
+
+## 14. Known blockers and status
+
+1. Operational PostgreSQL canonical baseline and populated-database upgrade path need independent review and acceptance tests.
+2. SaaS shared-public and paid UUID-derived schema lifecycle need full migration/isolation testing.
+3. Standalone bootstrap must initialize Central and Operational roles without SaaS dependency.
+4. File storage and malware scanning need supported offline/self-hosted configuration.
+5. Backup/restore needs verified tenant-safe behavior, especially for shared SaaS schema.
+6. Customer-managed remote PostgreSQL endpoints need approved outbound network security controls.
+7. Windows Server support and a packaged desktop application are not established by current code evidence.
+8. Exact resource sizing and supported PostgreSQL/OS version matrix require load and compatibility tests.
+
+Do not claim a topology is supported based only on a successful build or unit tests.
+
+## 15. Documentation release gate
+
+For every deployment-related code change, update this guide in the same pull request:
+- [ ] environment variables and secret handling;
+- [ ] ports/firewall/network flows;
+- [ ] PostgreSQL schema/migration effect;
+- [ ] install/upgrade/rollback steps;
+- [ ] backup/restore impact;
+- [ ] OS and service-manager impact;
+- [ ] health checks and troubleshooting;
+- [ ] tests and exact CI commit;
+- [ ] limitations and unsupported modes.
+
+**A deployment-related code change is incomplete until operator documentation and verification evidence are updated in the same change set.**
