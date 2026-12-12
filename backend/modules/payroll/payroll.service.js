@@ -84,6 +84,9 @@ const payrollService = {
     if (run.status === 'locked') throw new Error('ALREADY_LOCKED');
 
     const { month, year } = run;
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month - 1, daysInMonth, 23, 59, 59, 999);
 
     const employees = await db.employees.findMany({
       where: {
@@ -93,18 +96,20 @@ const payrollService = {
       },
       include: {
         salaries: {
-          where:   { effective_to: null },
+          where: {
+            effective_from: { lte: endDate },
+            OR: [
+              { effective_to: null },
+              { effective_to: { gt: startDate } },
+            ],
+          },
           orderBy: { effective_from: 'desc' },
-          take:    1,
+          take: 1,
         },
       },
     });
 
-    const daysInMonth = new Date(year, month, 0).getDate();
     const workingDays = await payrollService._getWorkingDays(db, companyId, month, year, daysInMonth);
-
-    const startDate = new Date(year, month - 1, 1);
-    const endDate   = new Date(year, month - 1, daysInMonth, 23, 59, 59);
 
     const attendanceRecs = await db.attendance.findMany({
       where: {
