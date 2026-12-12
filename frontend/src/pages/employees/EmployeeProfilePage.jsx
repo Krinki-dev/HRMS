@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { employeeApi } from '../../services/employeeApi';
+import { listSalaryStructures, toPaise } from '../../services/payrollApi';
 import {
   Badge, Avatar, Spinner, Tabs, Button, Modal,
   Input, Select, ConfirmModal, Alert,
@@ -85,6 +86,8 @@ export default function EmployeeProfilePage() {
   const [showFnF, setShowFnF] = useState(false);
   const [fnfForm, setFnfForm] = useState({ salaryDays: 0, salaryAmount: 0, leaveEncashment: 0, gratuity: 0, reimbursements: 0, noticeRecovery: 0, loanRecovery: 0 });
   const [transferForm, setTransferForm] = useState({ type: 'transfer', departmentId: '', branchId: '', designationId: '', managerId: '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' });
+  const [includeSalaryRevision, setIncludeSalaryRevision] = useState(false);
+  const [salaryRevisionForm, setSalaryRevisionForm] = useState({ salaryStructureId: '', ctcAnnual: '', basic: '', hra: '', da: '', ta: '', specialAllowance: '', grossMonthly: '', pfEmployee: '', pfEmployer: '', esiEmployee: '', esiEmployer: '', ptMonthly: '', tdsMonthly: '', netMonthly: '' });
   const [exitForm, setExitForm] = useState({ separationType: 'resignation', lastWorkingDate: '', noticePeriodDays: 30, noticeServed: 'full', reason: '' });
 
 
@@ -194,6 +197,7 @@ export default function EmployeeProfilePage() {
   const branchesQuery = useQuery({ queryKey: ['employee-meta-branches'], queryFn: employeeApi.getBranches, enabled: isHR });
   const designationsQuery = useQuery({ queryKey: ['employee-meta-designations'], queryFn: employeeApi.getDesignations, enabled: isHR });
   const managersQuery = useQuery({ queryKey: ['employee-meta-managers'], queryFn: employeeApi.getManagers, enabled: isHR });
+  const salaryStructuresQuery = useQuery({ queryKey: ['payroll-salary-structures'], queryFn: listSalaryStructures, enabled: isHR });
   const transfersQuery = useQuery({ queryKey: ['employee-transfers', id], queryFn: () => employeeApi.listTransfers(id), enabled: !!emp && isHR });
   const exitQuery = useQuery({ queryKey: ['employee-exit', id], queryFn: () => employeeApi.getExit(id), enabled: !!emp && isHR });
 
@@ -203,7 +207,14 @@ export default function EmployeeProfilePage() {
     onError: (e) => toast.error(e.response?.data?.message || 'Confirmation failed.'),
   });
   const transferMutation = useMutation({
-    mutationFn: () => employeeApi.transferEmployee(id, transferForm),
+    mutationFn: () => employeeApi.transferEmployee(id, {
+      ...transferForm,
+      ...(includeSalaryRevision ? {
+        salaryRevision: Object.fromEntries(Object.entries(salaryRevisionForm).map(([key, value]) => [
+          key, key === 'salaryStructureId' ? value : toPaise(Number(value) || 0),
+        ])),
+      } : {}),
+    }),
     onSuccess: () => { toast.success('Transfer / promotion recorded.'); setShowTransfer(false); inv(); qc.invalidateQueries({ queryKey: ['employee-transfers', id] }); },
     onError: (e) => toast.error(e.response?.data?.message || 'Transfer failed.'),
   });
@@ -351,7 +362,7 @@ export default function EmployeeProfilePage() {
                 <Button size="sm" onClick={() => confirmProbationMutation.mutate()} loading={confirmProbationMutation.isPending}>Confirm Probation</Button>
               )}
               {['active', 'probation'].includes(emp.status) && (
-                <Button size="sm" variant="outline" onClick={() => { setTransferForm({ type: 'transfer', departmentId: emp.department?.id || '', branchId: emp.branch?.id || '', designationId: emp.designation?.id || '', managerId: emp.manager?.id || '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' }); setShowTransfer(true); }}>Transfer / Promote</Button>
+                <Button size="sm" variant="outline" onClick={() => { setTransferForm({ type: 'transfer', departmentId: emp.department?.id || '', branchId: emp.branch?.id || '', designationId: emp.designation?.id || '', managerId: emp.manager?.id || '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' }); setIncludeSalaryRevision(false); setSalaryRevisionForm({ salaryStructureId: '', ctcAnnual: '', basic: '', hra: '', da: '', ta: '', specialAllowance: '', grossMonthly: '', pfEmployee: '', pfEmployer: '', esiEmployee: '', esiEmployer: '', ptMonthly: '', tdsMonthly: '', netMonthly: '' }); setShowTransfer(true); }}>Transfer / Promote</Button>
               )}
               {['active', 'probation'].includes(emp.status) && (
                 <Button size="sm" variant="danger" onClick={() => setShowExit(true)}>Initiate Exit</Button>
@@ -407,6 +418,32 @@ export default function EmployeeProfilePage() {
           <Select label="Reporting Manager" options={[{ value: '', label: 'No manager' }, ...(managersQuery.data?.data || []).filter(x => x.id !== id).map(x => ({ value: x.id, label: x.employee_code ? x.employee_code + ' — ' + x.first_name + ' ' + x.last_name : x.first_name + ' ' + x.last_name }))]} value={transferForm.managerId} onChange={(e) => setTransferForm(v => ({ ...v, managerId: e.target.value }))} />
           <Input label="Effective Date" type="date" value={transferForm.effectiveDate} onChange={(e) => setTransferForm(v => ({ ...v, effectiveDate: e.target.value }))} />
           <Input label="Reason" value={transferForm.reason} onChange={(e) => setTransferForm(v => ({ ...v, reason: e.target.value }))} />
+          {['promotion', 'both'].includes(transferForm.type) && (
+            <div className="border-t border-gray-100 pt-3 space-y-3">
+              <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                <input type="checkbox" checked={includeSalaryRevision} onChange={(e) => setIncludeSalaryRevision(e.target.checked)} />
+                Update salary as part of this promotion
+              </label>
+              {includeSalaryRevision && (
+                <>
+                  <Alert type="info">Enter all amounts in rupees. They are stored in the payroll system's paise units. Salary revisions must start on the first day of a month, and no payroll run may already exist for that or a later month.</Alert>
+                  <Select label="Salary Structure" options={(salaryStructuresQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={salaryRevisionForm.salaryStructureId} onChange={(e) => setSalaryRevisionForm(v => ({ ...v, salaryStructureId: e.target.value }))} />
+                  {[
+                    ['ctcAnnual', 'Annual CTC (₹)'], ['basic', 'Basic (₹ / month)'],
+                    ['hra', 'HRA (₹ / month)'], ['da', 'DA (₹ / month)'],
+                    ['ta', 'Travel Allowance (₹ / month)'], ['specialAllowance', 'Special Allowance (₹ / month)'],
+                    ['grossMonthly', 'Gross Monthly (₹)'], ['pfEmployee', 'Employee PF (₹ / month)'],
+                    ['pfEmployer', 'Employer PF (₹ / month)'], ['esiEmployee', 'Employee ESI (₹ / month)'],
+                    ['esiEmployer', 'Employer ESI (₹ / month)'], ['ptMonthly', 'Professional Tax (₹ / month)'],
+                    ['tdsMonthly', 'TDS (₹ / month)'], ['netMonthly', 'Net Monthly (₹)'],
+                  ].map(([key, label]) => (
+                    <Input key={key} label={label} type="number" value={salaryRevisionForm[key]}
+                      onChange={(e) => setSalaryRevisionForm(v => ({ ...v, [key]: e.target.value }))} />
+                  ))}
+                </>
+              )}
+            </div>
+          )}
           <Alert type="info">Effective date must be today or earlier. Future-dated changes need a scheduled workflow.</Alert>
         </div>
       </Modal>
