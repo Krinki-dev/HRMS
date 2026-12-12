@@ -173,6 +173,7 @@ router.put(
 router.post('/:id/confirm-probation', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.confirmProbation);
 router.get('/:id/transfers', checkPermission('employees', 'view'), lifecycleCtrl.listTransfers);
 router.post('/:id/transfer', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.transfer);
+router.post('/:id/exit/:exitId/fnf', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.recordFnFSettlement);
 router.get('/:id/exit', checkPermission('employees', 'view'), lifecycleCtrl.getExit);
 router.post('/:id/exit', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.initiateExit);
 router.patch('/:id/exit/:exitId/checklist/:itemId', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.updateExitChecklistItem);
