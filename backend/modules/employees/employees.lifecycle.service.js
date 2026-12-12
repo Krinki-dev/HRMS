@@ -215,6 +215,13 @@ const lifecycleService = {
       });
       if (!item) throw new Error('EXIT_CHECKLIST_ITEM_NOT_FOUND');
       const completed = Boolean(input.completed);
+      if (completed && item.item_name === 'Full & Final Settlement') {
+        const settlement = await tx.fnf_settlements.findFirst({
+          where: { employee_id: employeeId, exit_id: exitId },
+          select: { id: true },
+        });
+        if (!settlement) throw new Error('FNF_SETTLEMENT_REQUIRED');
+      }
       const updated = await tx.exit_checklist_items.update({
         where: { id: itemId },
         data: {
