@@ -363,3 +363,13 @@ Updated the Blueprint infrastructure Compose:
 - added HRMS_Blueprint/.env.example (root .gitignore excludes .env).
 
 Operator guide and audit were updated in the same PR. Compose remains a local infrastructure reference, not a complete production installer.
+
+
+## MinIO hardening CI result
+
+Code commit 16abf22822ce921fe4bdf919df51239e9461e023:
+- Backend Tests: 464/464 passed, zero failures.
+- Frontend Build: passed.
+- Tenant Migration PostgreSQL Integration: passed.
+
+The later Compose edits are not covered by these results and require Docker Engine validation. No production storage or database was accessed.
