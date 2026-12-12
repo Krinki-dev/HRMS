@@ -82,13 +82,14 @@ const lifecycleService = {
       const effectiveDate = validDate(input.effectiveDate, 'effective_date');
       if (effectiveDate.getTime() > Date.now()) throw new Error('FUTURE_EFFECTIVE_DATE_NOT_SUPPORTED');
 
+      const optionalId = (value, current) => value === '' ? null : (value ?? current);
       const next = {
-        department_id: input.departmentId ?? employee.department_id,
-        branch_id: input.branchId ?? employee.branch_id,
-        designation_id: input.designationId ?? employee.designation_id,
-        reporting_to: input.managerId ?? employee.reporting_to,
+        department_id: optionalId(input.departmentId, employee.department_id),
+        branch_id: optionalId(input.branchId, employee.branch_id),
+        designation_id: optionalId(input.designationId, employee.designation_id),
+        reporting_to: optionalId(input.managerId, employee.reporting_to),
       };
-      if (next.manager_id === employeeId || next.reporting_to === employeeId) throw new Error('EMPLOYEE_CANNOT_REPORT_TO_SELF');
+      if (next.reporting_to === employeeId) throw new Error('EMPLOYEE_CANNOT_REPORT_TO_SELF');
       await Promise.all([
         validateReference(tx, 'departments', next.department_id, companyId, 'department'),
         validateReference(tx, 'branches', next.branch_id, companyId, 'branch'),
@@ -179,7 +180,7 @@ const lifecycleService = {
       });
       await tx.employees.update({
         where: { id: employeeId },
-        data: { status: 'notice', date_of_leaving: lastWorkingDate },
+        data: { status: 'notice' },
       });
       await audit(tx, {
         companyId, userId: actor.userId, ip: actor.ip,
