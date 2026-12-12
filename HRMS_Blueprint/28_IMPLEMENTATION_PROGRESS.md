@@ -1498,3 +1498,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added `backend/test/recruitment-ownership.test.js` for foreign-company denial, unassigned-interviewer denial and controller wiring.
 - Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-110-RECRUITMENT-OWNERSHIP.md`.
 - Status: source changes and tests committed; exact-head CI is pending. GAP-0024 remains open pending CI, route-level and PostgreSQL integration evidence. No production DB or deployment operation.
+
+
+## 2026-12-12 — Phase 111 recruitment feedback permission gate
+
+- Re-reviewed the Recruitment feedback route after Phase 110. The route used redundant `auth` despite router-wide authentication and did not enforce the module's `edit` permission.
+- Changed `POST /interviews/:id/feedback` to require `can('edit')`; added a regression assertion in `backend/test/recruitment-ownership.test.js`.
+- Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-111-RECRUITMENT-FEEDBACK-PERMISSION.md`.
+- Exact-head CI is rerunning; do not claim this latest change has passed until the new runs complete. GAP-0024 remains open pending authenticated route tests and disposable PostgreSQL A/B evidence.
+- No production DB/data/deployment operation; PR #7 remains Draft and `main` untouched.
