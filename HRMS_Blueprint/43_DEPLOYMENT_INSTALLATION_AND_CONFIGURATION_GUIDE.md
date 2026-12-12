@@ -275,3 +275,16 @@ The backend now enforces the following before bucket initialization:
 - The backend .env.example now states this requirement. Never commit actual credentials; generate unique values and store them in the deployment secret manager/protected environment.
 
 Automated coverage: backend/test/minio-config.test.js tests missing credentials, default credentials, short secret, valid deployed credentials, and development/test compatibility. This is credential-policy coverage; it does not replace a live MinIO TLS, bucket-permission and restore test.
+
+
+### Local infrastructure Compose hardening — implemented 2026-12-12
+
+The reference Compose file was updated after finding insecure defaults and an invalid init-file mount:
+
+- PostgreSQL, Redis, MinIO API and MinIO console ports now bind to 127.0.0.1 rather than all host interfaces.
+- PostgreSQL, Redis and MinIO credentials are mandatory Compose variables; there are no weak fallback passwords.
+- Redis now requires authentication and its health check authenticates.
+- The stale reference to a missing docker/postgres/init.sql file was removed.
+- Added HRMS_Blueprint/.env.example. Copy it to HRMS_Blueprint/.env, replace every placeholder with unique values, and keep the .env file out of version control.
+- This Compose file remains infrastructure-only: it does not start HRMS backend/frontend, reverse proxy/TLS or ClamAV. It is a local development/reference stack, not a production or customer installer.
+- MinIO image currently uses the upstream latest tag; production release packaging must pin and scan a tested immutable image digest/version before use.
