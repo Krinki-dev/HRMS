@@ -1,0 +1,113 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { lifecycleService } = require('../modules/employees/employees.lifecycle.service');
+
+function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1 } = {}) {
+  const calls = { employeeUpdates: [], transferCreates: [], exitCreates: [], checklistCreates: [], userUpdates: [], audits: [] };
+  const tx = {
+    employees: {
+      findFirst: async () => employee,
+      update: async ({ data }) => { calls.employeeUpdates.push(data); return { ...employee, ...data }; },
+    },
+    departments: { findFirst: async ({ where }) => refs[where.id] ? { id: where.id } : null },
+    branches: { findFirst: async ({ where }) => refs[where.id] ? { id: where.id } : null },
+    designations: { findFirst: async ({ where }) => refs[where.id] ? { id: where.id } : null },
+    employee_transfers: {
+      create: async ({ data }) => { calls.transferCreates.push(data); return { id: 'transfer-1', ...data }; },
+      findMany: async () => [],
+    },
+    employee_exits: {
+      findFirst: async ({ where }) => where.id ? { id: where.id, last_working_date: new Date('2027-01-31') } : existingExit,
+      create: async ({ data }) => { calls.exitCreates.push(data); return { id: 'exit-1', ...data }; },
+      update: async () => ({}),
+    },
+    exit_checklist_items: {
+      createMany: async ({ data }) => { calls.checklistCreates.push(data); },
+      findFirst: async () => ({ id: 'item-1' }),
+      update: async ({ data }) => ({ id: 'item-1', ...data }),
+      count: async () => pending,
+    },
+    users: { updateMany: async (args) => { calls.userUpdates.push(args); } },
+    audit_logs: { create: async ({ data }) => { calls.audits.push(data); } },
+  };
+  return { calls, ...tx, $transaction: async (fn) => fn(tx) };
+}
+
+test('probation confirmation is company-scoped and audited', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'probation', confirmation_date: null } });
+  const result = await lifecycleService.confirmProbation(db, 'c1', 'e1', { userId: 'u1' });
+  assert.equal(result.status, 'active');
+  assert.equal(db.calls.employeeUpdates[0].status, 'active');
+  assert.equal(db.calls.audits[0].action, 'confirm_probation');
+});
+
+test('probation confirmation rejects employees outside the company without writes', async () => {
+  const db = dbFactory({ employee: null });
+  await assert.rejects(lifecycleService.confirmProbation(db, 'c1', 'foreign', {}), { message: 'NOT_FOUND' });
+  assert.equal(db.calls.employeeUpdates.length, 0);
+});
+
+test('transfer rejects a foreign department before creating history or changing employee', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null } });
+  await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
+    type: 'transfer', departmentId: 'foreign-dept', effectiveDate: '2026-12-01',
+  }), { message: 'INVALID_DEPARTMENT' });
+  assert.equal(db.calls.transferCreates.length, 0);
+  assert.equal(db.calls.employeeUpdates.length, 0);
+});
+
+test('transfer records before/after state and updates only validated same-company references', async () => {
+  const db = dbFactory({
+    employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    refs: { d2: true, b2: true, g2: true },
+  });
+  const result = await lifecycleService.transferEmployee(db, 'c1', 'e1', {
+    type: 'both', departmentId: 'd2', branchId: 'b2', designationId: 'g2',
+    effectiveDate: '2026-12-01', reason: 'Organization change',
+  }, { userId: 'u1' });
+  assert.equal(result.id, 'transfer-1');
+  assert.equal(db.calls.employeeUpdates[0].department_id, 'd2');
+  assert.equal(db.calls.transferCreates[0].from_department, 'd1');
+  assert.equal(db.calls.transferCreates[0].to_department, 'd2');
+  assert.equal(db.calls.audits[0].action, 'employee_transfer');
+});
+
+test('exit initiation creates a checklist and moves employee to notice', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'active' } });
+  const result = await lifecycleService.initiateExit(db, 'c1', 'e1', {
+    separationType: 'resignation', lastWorkingDate: '2027-01-31',
+    noticePeriodDays: 30, noticeServed: 'full', reason: 'Personal reasons',
+  }, { userId: 'u1' });
+  assert.equal(result.id, 'exit-1');
+  assert.equal(db.calls.checklistCreates[0].length, 6);
+  assert.equal(db.calls.employeeUpdates[0].status, 'notice');
+  assert.equal(db.calls.audits[0].action, 'employee_exit_initiated');
+});
+
+test('exit initiation rejects an already active exit without writes', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'active' }, existingExit: { id: 'exit-existing' } });
+  await assert.rejects(lifecycleService.initiateExit(db, 'c1', 'e1', {
+    separationType: 'resignation', lastWorkingDate: '2027-01-31',
+  }), { message: 'ACTIVE_EXIT_ALREADY_EXISTS' });
+  assert.equal(db.calls.exitCreates.length, 0);
+  assert.equal(db.calls.employeeUpdates.length, 0);
+});
+
+test('employee access is disabled only when every exit checklist item is complete', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'notice' }, pending: 0 });
+  const result = await lifecycleService.updateExitChecklistItem(db, 'c1', 'e1', 'exit-1', 'item-1', { completed: true }, { userId: 'u1' });
+  assert.equal(result.exitCompleted, true);
+  assert.equal(db.calls.employeeUpdates[0].status, 'terminated');
+  assert.equal(db.calls.userUpdates[0].where.company_id, 'c1');
+  assert.equal(db.calls.userUpdates[0].data.is_active, false);
+});
+
+test('foreign exit checklist item is rejected before any completion write', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'notice' } });
+  db.exit_checklist_items.findFirst = async () => null;
+  await assert.rejects(lifecycleService.updateExitChecklistItem(db, 'c1', 'e1', 'exit-1', 'foreign-item', { completed: true }), { message: 'EXIT_CHECKLIST_ITEM_NOT_FOUND' });
+  assert.equal(db.calls.employeeUpdates.length, 0);
+  assert.equal(db.calls.userUpdates.length, 0);
+});
