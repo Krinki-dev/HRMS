@@ -342,3 +342,12 @@ Code/test commit: eecca0e16a6d5ff068206758636c8df6779f1f77.
 - Tenant Migration PostgreSQL Integration: PASS (run 48935893697).
 
 These checks verify the code/test commit. Subsequent commits in this session changed documentation only. This does not close the canonical operational migration baseline, populated-database upgrade, standalone bootstrap, or production deployment gates.
+
+
+## MinIO production credential hardening — implemented 2026-12-12
+
+- Added a reusable MinIO credential policy and startup validation.
+- Deployed environments require explicit non-default access/secret keys; secret length minimum is 16 characters.
+- Development/test keep local defaults.
+- Added five unit tests and updated backend/.env.example plus the operator guide in this PR.
+- Next storage gates remain: MinIO TLS/network policy, least-privilege bucket credentials, malware-scanner availability, and backup/restore drill.
