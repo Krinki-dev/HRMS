@@ -247,3 +247,8 @@ The following describes what is present in the current feature branch, not a pro
 ### Consequence
 
 Do not instruct a customer technician to run the current Blueprint Compose file as a complete HRMS installation. The next implementation increment must define a secure deployment profile and an install/upgrade/restore smoke-test harness before producing a customer-facing installer. Keep the Compose file as a development/reference asset until its credentials, exposed ports, health checks, app services and scanning dependencies are corrected and tested.
+
+
+### PostgreSQL-only regression protection
+
+The backend test suite now includes backend/test/postgresql-only-policy.test.js. It verifies that both Prisma datasource providers remain PostgreSQL, that direct MySQL/MSSQL/SQLite drivers are not added to backend dependencies, and that the supported tenant storage modes continue to accept PostgreSQL URLs only. This is a source-policy regression check; it does not replace database migration or deployment integration tests.
