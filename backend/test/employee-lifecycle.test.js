@@ -30,6 +30,7 @@ function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1 
       count: async () => pending,
     },
     users: { updateMany: async (args) => { calls.userUpdates.push(args); } },
+    fnf_settlements: { findFirst: async () => null },
     audit_logs: { create: async ({ data }) => { calls.audits.push(data); } },
   };
   return { calls, ...tx, $transaction: async (fn) => fn(tx) };
@@ -110,4 +111,31 @@ test('foreign exit checklist item is rejected before any completion write', asyn
   await assert.rejects(lifecycleService.updateExitChecklistItem(db, 'c1', 'e1', 'exit-1', 'foreign-item', { completed: true }), { message: 'EXIT_CHECKLIST_ITEM_NOT_FOUND' });
   assert.equal(db.calls.employeeUpdates.length, 0);
   assert.equal(db.calls.userUpdates.length, 0);
+});
+
+test('Full & Final checklist item cannot be completed without a settlement record', async () => {
+  const db = dbFactory({ employee: { id: 'e1', status: 'notice' } });
+  db.exit_checklist_items.findFirst = async () => ({ id: 'item-1', item_name: 'Full & Final Settlement' });
+  let itemUpdated = false;
+  db.exit_checklist_items.update = async () => { itemUpdated = true; return {}; };
+  await assert.rejects(
+    lifecycleService.updateExitChecklistItem(db, 'c1', 'e1', 'exit-1', 'item-1', { completed: true }),
+    { message: 'FNF_SETTLEMENT_REQUIRED' },
+  );
+  assert.equal(itemUpdated, false);
+  assert.equal(db.calls.employeeUpdates.length, 0);
+});
+
+test('transfer rejects a manager from another company', async () => {
+  const db = dbFactory({
+    employee: { id: 'e1', status: 'active', department_id: null, branch_id: null, designation_id: null, reporting_to: null },
+  });
+  await assert.rejects(
+    lifecycleService.transferEmployee(db, 'c1', 'e1', {
+      type: 'transfer', managerId: 'foreign-manager', effectiveDate: '2026-12-01',
+    }),
+    { message: 'INVALID_MANAGER' },
+  );
+  assert.equal(db.calls.transferCreates.length, 0);
+  assert.equal(db.calls.employeeUpdates.length, 0);
 });
