@@ -16,6 +16,8 @@ const wrap = (fn) => async (req, res) => {
       EMPLOYEE_NOT_ELIGIBLE_FOR_EXIT: [409, 'Employee is not eligible for exit.'],
       ACTIVE_EXIT_ALREADY_EXISTS: [409, 'An active exit process already exists.'],
       FNF_SETTLEMENT_REQUIRED: [409, 'Create and verify the Full & Final settlement before completing this checklist item.'],
+      FNF_SETTLEMENT_ALREADY_EXISTS: [409, 'A Full & Final settlement already exists for this exit.'],
+      INVALID_FNF_AMOUNT: [400, 'FnF amounts must be non-negative whole numbers.'],
       NO_TRANSFER_CHANGES: [400, 'At least one organizational field must change.'],
       EMPLOYEE_CANNOT_REPORT_TO_SELF: [400, 'An employee cannot report to themselves.'],
       INVALID_MANAGER: [400, 'Manager must be an active employee in this company.'],
@@ -59,6 +61,12 @@ module.exports = {
   initiateExit: wrap(async (req, res) => {
     const result = await lifecycleService.initiateExit(req.db, req.user.companyId, req.params.id, req.body || {}, actor(req));
     sendSuccess(res, result, 'Employee exit initiated.', 201);
+  }),
+  recordFnFSettlement: wrap(async (req, res) => {
+    const result = await lifecycleService.recordFnFSettlement(
+      req.db, req.user.companyId, req.params.id, req.params.exitId, req.body || {}, actor(req)
+    );
+    sendSuccess(res, result, 'Full & Final settlement recorded.', 201);
   }),
   getExit: wrap(async (req, res) => {
     sendSuccess(res, await lifecycleService.getExit(req.db, req.user.companyId, req.params.id));
