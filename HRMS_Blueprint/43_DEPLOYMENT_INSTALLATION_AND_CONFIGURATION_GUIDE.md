@@ -285,7 +285,7 @@ The reference Compose file was updated after finding insecure defaults and an in
 - PostgreSQL, Redis and MinIO credentials are mandatory Compose variables; there are no weak fallback passwords.
 - Redis now requires authentication and its health check authenticates.
 - The stale reference to a missing docker/postgres/init.sql file was removed.
-- Added HRMS_Blueprint/.env.example. Copy it to HRMS_Blueprint/.env, replace every placeholder with unique values, and keep the .env file out of version control.
+- Added HRMS_Blueprint/.env.example. Copy it to HRMS_Blueprint/.env, fill every blank required secret with a unique value, and keep the .env file out of version control. Blank values intentionally cause Compose to stop instead of starting with a sample password.
 - This Compose file remains infrastructure-only: it does not start HRMS backend/frontend, reverse proxy/TLS or ClamAV. It is a local development/reference stack, not a production or customer installer.
 - MinIO image currently uses the upstream latest tag; production release packaging must pin and scan a tested immutable image digest/version before use.
 
