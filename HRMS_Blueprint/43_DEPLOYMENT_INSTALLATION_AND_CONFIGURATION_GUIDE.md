@@ -298,3 +298,6 @@ Code commit 16abf22822ce921fe4bdf919df51239e9461e023 passed:
 - Tenant Migration PostgreSQL Integration: passed.
 
 The subsequent Compose and operator-guide edits are configuration/documentation changes; they are not evidence of a full Docker Compose or customer installation smoke test. The Compose file still requires validation with an actual Docker Engine before release.
+
+
+A dedicated GitHub Actions workflow, .github/workflows/infrastructure-compose-validation.yml, now validates the Compose file on pull requests. It checks that missing required credentials cause configuration failure and that the Compose model parses successfully with disposable CI-only values. It does not start containers or prove runtime health; a Docker Engine integration smoke test remains a separate release gate.
