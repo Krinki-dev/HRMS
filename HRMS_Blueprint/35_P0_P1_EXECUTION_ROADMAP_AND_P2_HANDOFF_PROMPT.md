@@ -417,3 +417,8 @@ Final CI confirmation for workflow/code commit 85044e47b0074f93a546a762c20813de9
 ## 2026-12-12 P0 finding — shared Operational schema isolation
 
 Source review of tenantSession.js, rlsContext.js and rls-tenant-isolation.test.js confirms current RLS helpers/tests cover Central tables only; tenantSession is intentionally a no-op for Operational queries. Its comments assume per-tenant DB/schema routing, but the frozen Free/Trial policy now uses the shared operational public schema. This leaves a critical evidence gap: shared-schema isolation depends on every Operational query/write being company_id-scoped from trusted tenant context. Complete a route/service/raw-SQL/export/worker audit and adversarial tenant A/B PostgreSQL tests before shared-schema SaaS is enabled or claimed. Central RLS tests do not close this gate. No production/customer data was accessed.
+
+
+### Initial Operational query-scope sampling (not full acceptance)
+
+A first source sample of employee, attendance, leave and payroll controllers/services shows companyId is passed from authenticated request context into service methods, with many primary reads explicitly filtering company_id or a related employee.company_id. Child-table reads/updates often rely on a parent employee/run ownership check performed earlier in the service. This is encouraging but is not an exhaustive proof: every service method, background worker, export/report, raw SQL path and all other modules still need review, and the current automated RLS test does not exercise the shared Operational schema. Do not close the P0 gate based on this sample.
