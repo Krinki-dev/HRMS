@@ -134,3 +134,15 @@ Old cycle reports and historical migration artifacts are evidence, not active ru
 - ClamAV is configured independently via CLAMAV_HOST/CLAMAV_PORT; current Compose does not provide it. Upload features must fail closed when the scanner is unavailable.
 
 These are not blockers to a local PostgreSQL database itself, but they are blockers to claiming a complete, secure, unattended self-hosted/offline installation.
+
+
+## 10. Regression test and CI evidence
+
+Added backend/test/postgresql-only-policy.test.js. It verifies both Prisma datasources remain PostgreSQL, no direct unsupported database driver is added to backend dependencies, supported storage modes remain the expected deployment modes, and MySQL/MSSQL/SQLite URL schemes are rejected.
+
+CI for code/test commit eecca0e16a6d5ff068206758636c8df6779f1f77:
+- Backend Tests: 459/459 passed, 0 failed (run 48935893721).
+- Frontend Build: passed (run 48935893741).
+- Tenant Migration PostgreSQL Integration: passed (run 48935893697).
+
+Later commits in this session changed documentation only. These results do not close the operational baseline, populated-database upgrade, standalone bootstrap, backup/restore or deployment release gates.
