@@ -1479,3 +1479,13 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - KYC behavior verified against disposable PostgreSQL: application role is non-superuser, has no BYPASSRLS and does not own the table; tenant A/B isolation; own-row insert/update; foreign-tenant update denied; legacy NULL-tenant row visible only in platform-admin context; identical Aadhaar hash permitted across different tenants.
 - GAP-0120 disposition updated to Verified Closed for source + disposable PostgreSQL CI. This does not constitute production DB role/catalog verification or authorize production migrations/deployment.
 - Next execution: HRMS-CORR-002 P0 source disposition for GAP-0001–0006; first inspect canonical migration baseline, identity claims, signup/provisioning and shared-to-dedicated storage lifecycle. Preserve all production safety gates.
+
+
+## 2026-12-12 — Cycle 01 Phase 109 shared Operational tenant-isolation audit
+
+- Created `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109-SHARED-OPERATIONAL-TENANT-ISOLATION.md`.
+- Audited `tenantIdentity.js`, `tenantResolver.js`, tenant request middleware, `tenantSession.js`, `rls-tenant-isolation.test.js` and `ownership-regression.test.js` on the HRMS feature branch.
+- Confirmed the Central/Operational identity helper separation is explicit. Also confirmed the existing RLS integration test exercises Central `tenant_modules`, while selected ownership regression tests use mocks and do not prove shared Operational PostgreSQL isolation.
+- Shared Free/Trial `public` schema isolation still depends on exhaustive trusted `company_id` scoping and same-company relationship validation. No exploit was reproduced; evidence is insufficient to close GAP-0002 P0.
+- This phase changed documentation only. No app source/tests/schema/SQL/database/deployment/payment/provider/credentials changed or accessed. PR #7 remains Draft; `main` untouched.
+- Next: complete route/service/model/worker/export/raw-SQL inventory, remediate high-risk company-scope defects with focused tests, then add adversarial PostgreSQL A/B tests under the restricted application role. Do not claim shared-schema production readiness until the full acceptance matrix passes.
