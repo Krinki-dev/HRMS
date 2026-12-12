@@ -121,8 +121,13 @@ const lifecycleService = {
         const payrollRun = await tx.payroll_runs.findFirst({
           where: {
             company_id: companyId,
-            month: effectiveDate.getUTCMonth() + 1,
-            year: effectiveDate.getUTCFullYear(),
+            OR: [
+              { year: { gt: effectiveDate.getUTCFullYear() } },
+              {
+                year: effectiveDate.getUTCFullYear(),
+                month: { gte: effectiveDate.getUTCMonth() + 1 },
+              },
+            ],
           },
           select: { id: true, status: true },
         });
