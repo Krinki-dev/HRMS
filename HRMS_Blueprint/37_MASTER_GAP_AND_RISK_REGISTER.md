@@ -1649,3 +1649,10 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 Source changes now scope interview detail/update/cancel and offer accept/decline through the authenticated company-owned candidate. Interview feedback requires the authenticated user to be in the assigned interviewer list. Offer decline writes are transactional. Added `backend/test/recruitment-ownership.test.js` for negative ownership and assignment cases. See `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-110-RECRUITMENT-OWNERSHIP.md`.
 
 **Disposition:** Implemented in source — Awaiting exact-head CI and integration verification. Do not close GAP-0024 yet. Mock-based regression tests do not replace authenticated route tests or real PostgreSQL two-company tests. No production data or database was accessed.
+
+
+## Phase 111 remediation status — GAP-0024 feedback action permission (2026-12-12)
+
+Focused route review found that the interview-feedback POST route relied on router-wide authentication/module enablement and did not require the Recruitment `edit` permission. The route now uses `can('edit')`, with a regression assertion in `backend/test/recruitment-ownership.test.js`. See `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-111-RECRUITMENT-FEEDBACK-PERMISSION.md`.
+
+**Disposition:** Source remediation committed; exact-head CI pending. GAP-0024 remains open until authenticated route-level authorization tests and real disposable PostgreSQL two-company tests pass. No production data or database was accessed.
