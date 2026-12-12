@@ -237,10 +237,7 @@ module.exports = {
       'managerName', 'reportingTo',
     ];
 
-    const escapeCsv = (value) => {
-      const text = value == null ? '' : String(value);
-      return `"${text.replace(/"/g, '""')}"`;
-    };
+    const { escapeCsvCell: escapeCsv } = require('../../shared/utils/csvSafety');
 
     const rows = employees.map((employee) => {
       const managerName = employee.manager ? `${employee.manager.firstName || ''} ${employee.manager.lastName || ''}`.trim() : '';
