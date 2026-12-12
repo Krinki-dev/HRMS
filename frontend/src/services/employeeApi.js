@@ -51,6 +51,7 @@ export const employeeApi = {
   transferEmployee: (id, data) => api.post(`/employees/${id}/transfer`, data).then(r => r.data),
   getExit: (id) => api.get(`/employees/${id}/exit`).then(r => r.data),
   initiateExit: (id, data) => api.post(`/employees/${id}/exit`, data).then(r => r.data),
+  recordFnFSettlement: (id, exitId, data) => api.post(`/employees/${id}/exit/${exitId}/fnf`, data).then(r => r.data),
   updateExitChecklistItem: (id, exitId, itemId, data) => api.patch(`/employees/${id}/exit/${exitId}/checklist/${itemId}`, data).then(r => r.data),
 
 
