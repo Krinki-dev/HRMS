@@ -56,3 +56,10 @@ Baseline generation is read-only with respect to databases. It does not connect 
 modify any database. A schema migration is not safely reversible by generic down SQL;
 release planning must specify a tested forward-fix or a verified restore procedure.
 No production database is accessed by this workflow.
+
+
+## 2026-12-12 pull-request validation and current blocker
+
+The baseline-generation workflow now also runs on pull requests when the operational Prisma schema, dependency lock/package, migration guard/test, or workflow changes. This makes schema validation visible before merge rather than only after a push to main. The workflow remains review-only: it creates a disposable PostgreSQL database and uploads an artifact; it does not commit or deploy the generated SQL.
+
+A branch audit confirms that backend/prisma/migrations/migration_lock.toml is currently absent. Therefore backend/scripts/migrate-deploy.js correctly blocks deployment rather than reporting a successful no-op. There is no canonical operational PostgreSQL migration history ready for customer deployment yet. The next implementation gate is to review the generated artifact from the PR workflow, compare it against the full Prisma model inventory and disposable DB, then separately design populated-database adoption/upgrade. Do not create a production migration or mark existing databases as migrated based only on this empty-schema artifact.
