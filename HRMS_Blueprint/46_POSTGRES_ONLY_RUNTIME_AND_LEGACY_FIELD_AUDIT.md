@@ -185,3 +185,8 @@ The Compose file was updated after this code commit and still needs Docker Engin
 
 
 The local Compose .env.example intentionally leaves required passwords blank. Compose's required-variable expressions stop startup until the operator supplies values; copying the template unchanged cannot silently start the stack with sample passwords.
+
+
+## 14. Compose CI validation
+
+Added .github/workflows/infrastructure-compose-validation.yml. It validates Compose interpolation and syntax, verifies missing required secrets fail configuration, and runs the config check with disposable CI-only values. It does not start PostgreSQL/Redis/MinIO containers or prove service health.
