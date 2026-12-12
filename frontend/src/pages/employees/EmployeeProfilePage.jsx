@@ -80,6 +80,11 @@ export default function EmployeeProfilePage() {
   const [docForm,   setDocForm]  = useState({ documentType: '', documentName: '', fileUrl: '', documentNumber: '' });
   const [bankForm,  setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '', accountType: 'savings' });
   const [loginEmail, setLoginEmail] = useState('');
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [showExit, setShowExit] = useState(false);
+  const [transferForm, setTransferForm] = useState({ type: 'transfer', departmentId: '', branchId: '', designationId: '', managerId: '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' });
+  const [exitForm, setExitForm] = useState({ separationType: 'resignation', lastWorkingDate: '', noticePeriodDays: 30, noticeServed: 'full', reason: '' });
+
 
   const inv = () => qc.invalidateQueries({ queryKey: ['employee', id] });
 
@@ -183,6 +188,34 @@ export default function EmployeeProfilePage() {
     onSuccess:  ()     => { toast.success('Photo updated.'); inv(); setPhotoUploading(false); },
     onError:    (e)    => { toast.error(e.response?.data?.message || 'Photo upload failed.'); setPhotoUploading(false); },
   });
+  const departmentsQuery = useQuery({ queryKey: ['employee-meta-departments'], queryFn: employeeApi.getDepartments, enabled: isHR });
+  const branchesQuery = useQuery({ queryKey: ['employee-meta-branches'], queryFn: employeeApi.getBranches, enabled: isHR });
+  const designationsQuery = useQuery({ queryKey: ['employee-meta-designations'], queryFn: employeeApi.getDesignations, enabled: isHR });
+  const managersQuery = useQuery({ queryKey: ['employee-meta-managers'], queryFn: employeeApi.getManagers, enabled: isHR });
+  const transfersQuery = useQuery({ queryKey: ['employee-transfers', id], queryFn: () => employeeApi.listTransfers(id), enabled: !!emp && isHR });
+  const exitQuery = useQuery({ queryKey: ['employee-exit', id], queryFn: () => employeeApi.getExit(id), enabled: !!emp && isHR });
+
+  const confirmProbationMutation = useMutation({
+    mutationFn: () => employeeApi.confirmProbation(id),
+    onSuccess: () => { toast.success('Employee confirmed.'); inv(); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Confirmation failed.'),
+  });
+  const transferMutation = useMutation({
+    mutationFn: () => employeeApi.transferEmployee(id, transferForm),
+    onSuccess: () => { toast.success('Transfer / promotion recorded.'); setShowTransfer(false); inv(); qc.invalidateQueries({ queryKey: ['employee-transfers', id] }); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Transfer failed.'),
+  });
+  const exitMutation = useMutation({
+    mutationFn: () => employeeApi.initiateExit(id, exitForm),
+    onSuccess: () => { toast.success('Exit process initiated.'); setShowExit(false); inv(); qc.invalidateQueries({ queryKey: ['employee-exit', id] }); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Exit initiation failed.'),
+  });
+  const checklistMutation = useMutation({
+    mutationFn: ({ exitId, itemId, completed }) => employeeApi.updateExitChecklistItem(id, exitId, itemId, { completed }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['employee-exit', id] }); inv(); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Checklist update failed.'),
+  });
+
 
   if (isLoading) return (
     <div className="flex justify-center items-center h-64"><Spinner size="lg" /></div>
@@ -299,6 +332,85 @@ export default function EmployeeProfilePage() {
       </div>
 
       {}
+      {isHR && (
+        <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 className="font-semibold text-gray-900">Employee Lifecycle</h2>
+              <p className="text-xs text-gray-500">Probation, organizational changes and separation workflow.</p>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              {emp.status === 'probation' && (
+                <Button size="sm" onClick={() => confirmProbationMutation.mutate()} loading={confirmProbationMutation.isPending}>Confirm Probation</Button>
+              )}
+              {['active', 'probation'].includes(emp.status) && (
+                <Button size="sm" variant="outline" onClick={() => { setTransferForm({ type: 'transfer', departmentId: emp.department?.id || '', branchId: emp.branch?.id || '', designationId: emp.designation?.id || '', managerId: emp.manager?.id || '', effectiveDate: new Date().toISOString().slice(0, 10), reason: '' }); setShowTransfer(true); }}>Transfer / Promote</Button>
+              )}
+              {['active', 'probation'].includes(emp.status) && (
+                <Button size="sm" variant="danger" onClick={() => setShowExit(true)}>Initiate Exit</Button>
+              )}
+            </div>
+          </div>
+          {transfersQuery.data?.data?.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Transfer history</p>
+              <div className="space-y-2">
+                {transfersQuery.data.data.map((t) => (
+                  <div key={t.id} className="text-sm border border-gray-100 rounded-lg p-3 flex justify-between gap-3 flex-wrap">
+                    <span className="font-medium capitalize">{t.type}</span>
+                    <span className="text-gray-500">{fmt(t.effective_date)}</span>
+                    <span className="text-gray-500">{t.reason || '—'}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {exitQuery.data?.data && (
+            <div className="border border-amber-100 rounded-lg p-3 space-y-2">
+              <div className="flex justify-between gap-3 flex-wrap">
+                <p className="font-semibold text-sm">Exit checklist</p>
+                <Badge value={exitQuery.data.data.status} />
+              </div>
+              <p className="text-xs text-gray-500">Last working date: {fmt(exitQuery.data.data.last_working_date) || '—'}</p>
+              {(exitQuery.data.data.checklist_items || []).map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3 text-sm py-1">
+                  <span className={item.completed ? 'text-gray-400 line-through' : 'text-gray-700'}>{item.item_name}</span>
+                  {exitQuery.data.data.status !== 'completed' && (
+                    <Button size="sm" variant="outline" disabled={checklistMutation.isPending} onClick={() => checklistMutation.mutate({ exitId: exitQuery.data.data.id, itemId: item.id, completed: !item.completed })}>{item.completed ? 'Reopen' : 'Complete'}</Button>
+                  )}
+                  {item.completed && <Badge value="completed" />}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <Modal open={showTransfer} onClose={() => setShowTransfer(false)} title="Transfer / Promotion"
+        footer={<><Button variant="outline" onClick={() => setShowTransfer(false)}>Cancel</Button><Button onClick={() => transferMutation.mutate()} loading={transferMutation.isPending}>Save Change</Button></>}>
+        <div className="space-y-3 py-2">
+          <Select label="Change Type" options={[{ value: 'transfer', label: 'Transfer' }, { value: 'promotion', label: 'Promotion' }, { value: 'both', label: 'Transfer + Promotion' }]} value={transferForm.type} onChange={(e) => setTransferForm(v => ({ ...v, type: e.target.value }))} />
+          <Select label="Department" options={(departmentsQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={transferForm.departmentId} onChange={(e) => setTransferForm(v => ({ ...v, departmentId: e.target.value }))} />
+          <Select label="Branch" options={(branchesQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={transferForm.branchId} onChange={(e) => setTransferForm(v => ({ ...v, branchId: e.target.value }))} />
+          <Select label="Designation" options={(designationsQuery.data?.data || []).map(x => ({ value: x.id, label: x.name }))} value={transferForm.designationId} onChange={(e) => setTransferForm(v => ({ ...v, designationId: e.target.value }))} />
+          <Select label="Reporting Manager" options={[{ value: '', label: 'No manager' }, ...(managersQuery.data?.data || []).filter(x => x.id !== id).map(x => ({ value: x.id, label: x.employeeCode ? x.employeeCode + ' — ' + x.firstName + ' ' + x.lastName : x.firstName + ' ' + x.lastName }))]} value={transferForm.managerId} onChange={(e) => setTransferForm(v => ({ ...v, managerId: e.target.value }))} />
+          <Input label="Effective Date" type="date" value={transferForm.effectiveDate} onChange={(e) => setTransferForm(v => ({ ...v, effectiveDate: e.target.value }))} />
+          <Input label="Reason" value={transferForm.reason} onChange={(e) => setTransferForm(v => ({ ...v, reason: e.target.value }))} />
+          <Alert type="info">Effective date must be today or earlier. Future-dated changes need a scheduled workflow.</Alert>
+        </div>
+      </Modal>
+
+      <Modal open={showExit} onClose={() => setShowExit(false)} title="Initiate Employee Exit"
+        footer={<><Button variant="outline" onClick={() => setShowExit(false)}>Cancel</Button><Button variant="danger" onClick={() => exitMutation.mutate()} loading={exitMutation.isPending} disabled={!exitForm.lastWorkingDate}>Start Exit</Button></>}>
+        <div className="space-y-3 py-2">
+          <Select label="Separation Type" options={[{ value: 'resignation', label: 'Resignation' }, { value: 'termination', label: 'Termination' }, { value: 'retirement', label: 'Retirement' }, { value: 'absconding', label: 'Absconding' }]} value={exitForm.separationType} onChange={(e) => setExitForm(v => ({ ...v, separationType: e.target.value }))} />
+          <Input label="Last Working Date" type="date" value={exitForm.lastWorkingDate} onChange={(e) => setExitForm(v => ({ ...v, lastWorkingDate: e.target.value }))} />
+          <Input label="Notice Period (days)" type="number" value={String(exitForm.noticePeriodDays)} onChange={(e) => setExitForm(v => ({ ...v, noticePeriodDays: Number(e.target.value) }))} />
+          <Select label="Notice Served" options={[{ value: 'full', label: 'Full' }, { value: 'short', label: 'Short' }, { value: 'waived', label: 'Waived' }]} value={exitForm.noticeServed} onChange={(e) => setExitForm(v => ({ ...v, noticeServed: e.target.value }))} />
+          <Input label="Reason" value={exitForm.reason} onChange={(e) => setExitForm(v => ({ ...v, reason: e.target.value }))} />
+        </div>
+      </Modal>
+
       <div className="bg-white rounded-xl border border-gray-200 p-5">
         <Tabs tabs={PROFILE_TABS} active={tab} onChange={setTab} />
 
