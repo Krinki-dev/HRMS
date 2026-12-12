@@ -299,3 +299,18 @@ The owner requires operator/deployment documentation to be authored and maintain
 - Maintain an explicit acceptance matrix for managed SaaS, customer cloud, office/local, isolated offline and desktop access. Do not mark a topology supported until clean install, upgrade, isolation, core HR smoke tests and restore drills pass.
 - Standalone Central/Operational bootstrap, offline-compatible document storage/scanning, remote customer DB egress security, and Windows/packaged-desktop support remain implementation/verification gates. Do not imply they are already delivered.
 - Never request customer production credentials in chat. Use protected environment/secret-manager configuration and redacted diagnostics.
+
+
+## 2026-12-12 PostgreSQL-only cleanup audit — current feature branch
+
+Added `HRMS_Blueprint/46_POSTGRES_ONLY_RUNTIME_AND_LEGACY_FIELD_AUDIT.md` as the current-branch evidence matrix. The audit confirms both Prisma datasources are PostgreSQL, the current storage resolver rejects non-PostgreSQL URLs and hybrid routing, and the backend package has no direct MySQL/MSSQL/SQLite driver dependency.
+
+Remaining legacy metadata is not safe to delete blindly:
+- Central tenant local_db_* fields are still selected by tenant middleware, auth, platform admin, provisioning recovery, operational-company mapping and backup validation.
+- tenant_db_config is still in the Central RLS inventory and tenant deletion path; the legacy Settings API is disabled, but the table/model cannot be dropped until all readers/writers and records are reconciled.
+- sync metadata fields remain in schema/migration history; local/cloud synchronization is not implemented.
+- hybrid is rejected for new allocations and runtime routing, but deletion retains explicit confirmation handling for historical customer-owned targets.
+
+Updated the active Blueprint database/tech-stack/data-flow/frozen-decision documents to remove obsolete multi-engine and fictional local/cloud sync claims. Updated the deployment guide with actual repository packaging gaps: no root installer/Compose, current Blueprint Compose is infrastructure-only and has insecure sample defaults, standalone .env/bootstrap incomplete, offline Playwright browser packaging unresolved, and no tested Windows/desktop package.
+
+Next: finish exact-branch reader/writer and Central-record inventory; then choose a reviewed normalization migration for legacy PostgreSQL connection metadata. Do not drop legacy columns or tables until those gates pass. No customer database or production environment was accessed or changed.
