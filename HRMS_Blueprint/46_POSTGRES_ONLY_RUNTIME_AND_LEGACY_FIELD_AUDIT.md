@@ -146,3 +146,17 @@ CI for code/test commit eecca0e16a6d5ff068206758636c8df6779f1f77:
 - Tenant Migration PostgreSQL Integration: passed (run 48935893697).
 
 Later commits in this session changed documentation only. These results do not close the operational baseline, populated-database upgrade, standalone bootstrap, backup/restore or deployment release gates.
+
+
+## 11. MinIO credential hardening — implemented
+
+The previous MinIO default-credential risk is now guarded in code:
+
+- Added backend/shared/utils/minioConfig.js.
+- Updated backend/shared/utils/minio.js to validate credentials before bucket initialization.
+- Production/staging-style deployed environments require explicit access and secret keys; minioadmin is rejected and secret keys shorter than 16 characters are rejected.
+- Local development/test retain the existing defaults.
+- Added backend/test/minio-config.test.js for five policy cases.
+- Updated backend/.env.example and the operator guide.
+
+Because server startup requires MinIO bucket initialization outside development, invalid deployed credentials prevent startup. No credentials are committed and no production storage was accessed.
