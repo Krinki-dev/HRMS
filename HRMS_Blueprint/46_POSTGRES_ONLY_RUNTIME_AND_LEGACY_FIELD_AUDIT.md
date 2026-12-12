@@ -190,3 +190,13 @@ The local Compose .env.example intentionally leaves required passwords blank. Co
 ## 14. Compose CI validation
 
 Added .github/workflows/infrastructure-compose-validation.yml. It validates Compose interpolation and syntax, verifies missing required secrets fail configuration, and runs the config check with disposable CI-only values. It does not start PostgreSQL/Redis/MinIO containers or prove service health.
+
+
+## 15. Offline-friendly dependency installation — implemented
+
+Changed backend/package.json:
+- postinstall generates the Central and Operational Prisma clients only;
+- Chromium download moved to explicit npm script install:browsers;
+- added backend/test/install-script-policy.test.js to guard the separation.
+
+Browser-dependent GST/KYC automation still requires a compatible Playwright Chromium installation. This change avoids an unconditional browser download during every package install; it does not by itself create a complete offline installer or package npm/OS dependencies.
