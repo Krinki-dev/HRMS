@@ -332,3 +332,6 @@ Billing cron is started by each backend server process. Its invoice creation inc
 
 
 Baseline CI evidence: pull-request run 48940237416 passed schema validation, baseline generation, application to disposable PostgreSQL 16, schema equivalence, SQL Server syntax rejection and artifact upload. The generated review artifact contains 85 tables, 73 indexes and 62 foreign keys. This is not evidence of populated-database upgrade compatibility.
+
+
+**Additional baseline limitation:** the generated Prisma SQL does not include row-level-security activation/policies, PostgreSQL functions, triggers, grants, extensions or custom types. A complete clean-install package must apply a separately reviewed Operational security/bootstrap layer and verify tenant A/B isolation using the real least-privilege application role. Schema equivalence alone is not a security acceptance test.
