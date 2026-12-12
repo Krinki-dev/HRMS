@@ -11,7 +11,7 @@ function validateMinioCredentials({ nodeEnv, accessKey, secretKey }) {
   }
 
   if (accessKey === INSECURE_DEFAULT_ACCESS_KEY || secretKey === INSECURE_DEFAULT_SECRET_KEY) {
-    throw new Error('Production MinIO must not use the default minioadmin credentials. Configure unique credentials.');
+    throw new Error('Deployed MinIO must not use the default minioadmin credentials. Configure unique credentials.');
   }
 
   if (accessKey.length < 3 || accessKey.length > 64) {
@@ -19,7 +19,7 @@ function validateMinioCredentials({ nodeEnv, accessKey, secretKey }) {
   }
 
   if (secretKey.length < 16) {
-    throw new Error('Production MINIO_SECRET_KEY must contain at least 16 characters.');
+    throw new Error('Deployed MINIO_SECRET_KEY must contain at least 16 characters.');
   }
 
   return true;
