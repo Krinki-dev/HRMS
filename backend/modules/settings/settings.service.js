@@ -1,5 +1,5 @@
 ﻿function shiftMinutes(value) {
-  if (typeof value !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value)) {
+  if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
     throw new Error('INVALID_SHIFT_TIME');
   }
   const [hours, minutes] = value.split(':').map(Number);
