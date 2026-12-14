@@ -1,4 +1,24 @@
-﻿const settingsService = {
+﻿function shiftMinutes(value) {
+  if (typeof value !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value)) {
+    throw new Error('INVALID_SHIFT_TIME');
+  }
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function shiftDuration(startTime, endTime) {
+  let minutes = shiftMinutes(endTime) - shiftMinutes(startTime);
+  if (minutes <= 0) minutes += 24 * 60;
+  return minutes / 60;
+}
+
+function validateWeekOffs(weekOffs) {
+  if (!Array.isArray(weekOffs) || weekOffs.some(day => !Number.isInteger(day) || day < 0 || day > 6)) {
+    throw new Error('INVALID_WEEK_OFFS');
+  }
+}
+
+const settingsService = {
 
   getCompany: async (db, companyId) => {
     const company = await db.companies.findFirst({
@@ -130,7 +150,7 @@
     const shifts = await db.shifts.findMany({
       where: { company_id: companyId, deleted_at: null },
       orderBy: { name: 'asc' },
-      include: { _count: { select: { employee_shifts: true } } },
+      include: { _count: { select: { employee_shifts: { where: { effective_to: null } } } } },
     });
     return shifts.map(s => ({
       ...s,
@@ -142,10 +162,9 @@
   createShift: async (db, companyId, data) => {
     if (!data.name || !data.startTime || !data.endTime) throw new Error('MISSING_FIELDS');
 
-    const [sh, sm] = data.startTime.split(':').map(Number);
-    const [eh, em] = data.endTime.split(':').map(Number);
-    let totalHours = (eh * 60 + em - sh * 60 - sm) / 60;
-    if (totalHours <= 0) totalHours += 24; 
+    const totalHours = shiftDuration(data.startTime, data.endTime);
+    const weekOffs = data.weekOffs ?? [0, 6];
+    validateWeekOffs(weekOffs);
 
     return db.shifts.create({
       data: {
@@ -154,9 +173,9 @@
         start_time:       data.startTime,
         end_time:         data.endTime,
         total_hours:      totalHours,
-        late_grace_mins:  data.lateGraceMins  || 15,
-        early_leave_mins: data.earlyLeaveMins || 15,
-        week_offs:        JSON.stringify(data.weekOffs || [0, 6]), 
+        late_grace_mins:  data.lateGraceMins  ?? 15,
+        early_leave_mins: data.earlyLeaveMins ?? 15,
+        week_offs:        JSON.stringify(weekOffs), 
         is_active:        true,
       },
     });
@@ -166,20 +185,17 @@
     const s = await db.shifts.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
 
-    let totalHours = s.total_hours;
-    if (data.startTime && data.endTime) {
-      const [sh, sm] = data.startTime.split(':').map(Number);
-      const [eh, em] = data.endTime.split(':').map(Number);
-      totalHours = (eh * 60 + em - sh * 60 - sm) / 60;
-      if (totalHours <= 0) totalHours += 24;
-    }
+    const startTime = data.startTime ?? s.start_time;
+    const endTime = data.endTime ?? s.end_time;
+    const totalHours = shiftDuration(startTime, endTime);
+    if (data.weekOffs !== undefined) validateWeekOffs(data.weekOffs);
 
     return db.shifts.update({
       where: { id },
       data: {
         name:             data.name             || s.name,
-        start_time:       data.startTime        || s.start_time,
-        end_time:         data.endTime          || s.end_time,
+        start_time:       startTime,
+        end_time:         endTime,
         total_hours:      totalHours,
         late_grace_mins:  data.lateGraceMins    ?? s.late_grace_mins,
         early_leave_mins: data.earlyLeaveMins   ?? s.early_leave_mins,
@@ -192,7 +208,7 @@
   deleteShift: async (db, companyId, id) => {
     const s = await db.shifts.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
-      include: { _count: { select: { employee_shifts: true } } },
+      include: { _count: { select: { employee_shifts: { where: { effective_to: null } } } } },
     });
     if (!s) throw new Error('NOT_FOUND');
     if (s._count.employee_shifts > 0) throw new Error('SHIFT_IN_USE');
@@ -229,6 +245,9 @@
       });
       if (activeAssignments.some((assignment) => assignment.shift?.company_id !== companyId)) {
         throw new Error('SHIFT_ASSIGNMENT_CONFLICT');
+      }
+      if (activeAssignments.some((assignment) => from <= new Date(assignment.effective_from))) {
+        throw new Error('INVALID_EFFECTIVE_DATE');
       }
 
       for (const employee of employees) {
