@@ -1663,3 +1663,10 @@ Focused route review found that the interview-feedback POST route relied on rout
 All five PR #7 CI checks passed at the audited head, but the passing jobs do not close GAP-0002. Central RLS tests use a restricted `hrms_app` role and cover Central tables. Operational payroll/compliance PostgreSQL tests use the disposable Operational database URL configured as PostgreSQL superuser; selected module ownership tests use mocked Prisma delegates. This is useful service-level regression evidence, not a complete shared-public two-company isolation proof or least-privilege Operational role validation.
 
 **Disposition:** GAP-0002 remains P0 / OPEN. Require a dedicated, mandatory Operational A/B PostgreSQL integration suite under a restricted non-owner application role; assert that it cannot skip; cover reads, writes, child relations, joins, exports/reports, raw SQL and background workers. See `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112-OPERATIONAL-POSTGRES-CI-COVERAGE.md`. No production/customer DB was accessed or changed.
+
+
+## Phase 112 implementation update — restricted Operational test role (2026-12-14)
+
+A partial CI hardening change now runs payroll and compliance PostgreSQL integration tests through a dedicated non-owner `hrms_operational_app` role with DML-only table grants and no superuser/database-creation/role-creation/`BYPASSRLS` privileges. A dedicated integration test asserts the connected role and table ownership. Exact-head CI is pending at `64a168fd0da4d2dd5083adb20a5487e54dcfebab`.
+
+**Disposition:** This improves evidence quality but does not close GAP-0002. Full Operational two-company coverage across all modules, child relations, exports/reports, raw SQL and workers remains required. Do not claim shared-public production isolation. No production/customer DB was accessed or changed.
