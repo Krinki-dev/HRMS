@@ -33,6 +33,9 @@ async function writeAuditLog(db, { companyId, userId, module = 'employees', acti
 
 async function generateEmployeeCode(db, companyId) {
   logger.debug(`${THEME.ICONS.PROCESS} Generating new unique employee code for company ${companyId}`);
+  if (typeof db.$queryRaw === 'function') {
+    await db.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))`;
+  }
   const existingCodes = await db.employees.findMany({
     where: { company_id: companyId },
     select: { employee_code: true },
