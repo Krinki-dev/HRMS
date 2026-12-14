@@ -16,15 +16,18 @@ Implemented in source:
 - Overtime approval now requires an eligible pending overtime record, conditionally claims `ot_status = 'pending'`, and commits status/type plus any comp-off balance accrual in one Serializable transaction.
 - Replayed/concurrent approval attempts fail with `ALREADY_DECIDED` instead of crediting comp-off again.
 - Overtime API contract remains `pay | comp_off`; unsupported values fail closed.
-- Attendance check-in/check-out shift lookups now constrain the related shift to the authenticated company and active (not deleted) shift rows.
+- Attendance check-in/check-out and Leave working-day calculation now constrain the related shift to the authenticated company and active (not deleted) shift rows; invalid shift queries are no longer silently swallowed.
 - Controllers map duplicate approval attempts to a conflict/duplicate response rather than a generic server error.
+- Attendance bulk-mark and Leave manual-accrual audit writes now use schema-declared `new_values` instead of the nonexistent `meta` field; Attendance returns an explicit auditLogged result.
 
 Tests added/updated:
 
 - `backend/test/attendance-tenant-ownership.test.js`: rejection ownership test now exercises the transaction wrapper; approval transaction ordering and already-decided behavior are covered.
 - `backend/test/attendance-approval-atomicity.test.js`: covers comp-off accrual in the approval transaction, duplicate approval protection, and unsupported overtime type rejection.
+- `backend/test/attendance-regularization-schema-contract.test.js`: disposable PostgreSQL failure-injection rollback, concurrent regularization/overtime replay (one winner, one comp-off credit), and foreign-company shift reader isolation.
+- `backend/test/leave-company-scope.test.js`: effective-date/company-scoped shift selection and schema-backed leave audit fields.
 
-**Disposition:** Source changes and regression tests committed. GAP-0123 remains Open until exact-head CI passes and disposable PostgreSQL concurrency/failure-injection acceptance is completed. The current tests do not claim to prove a live two-company PostgreSQL deployment.
+**Disposition:** Source changes, unit regressions, disposable PostgreSQL rollback injection, concurrent replay tests and foreign-shift isolation test passed exact-head CI. GAP-0123 is Fixed for these scoped approval flows; broader Attendance legacy route/role policy and full HR workflow E2E remain open.
 
 ## 2. Payroll — GAP-0138
 
@@ -37,12 +40,18 @@ Implemented in source:
 - A LOP edit recalculates paid days, salary proration (Basic, HRA, DA, TA, Special Allowance), gross, employee/employer PF and ESI, PT, total deductions and net salary.
 - Payroll-run employee count, gross (including other earnings), deductions and net aggregates are recalculated from all run payslips in the same transaction.
 - API validation errors are mapped to client validation/not-found responses.
+- Payroll run processing now conditionally claims a draft run inside the Serializable transaction; concurrent processors cannot both process the same draft, and reprocessing an already processed run is rejected.
+- Approved leave encashments are marked paid only when a payslip was generated, and their `payslip_id` is set in the same transaction.
+- Payroll payslip lists, monthly/bank-transfer/statutory reports, update aggregates, deletion and publication now constrain child payslips to employees in the authenticated company. Compliance dashboard aggregates and PF/ESI/PT/TDS/LWF reports apply the same employee-company predicate.
+- Payslip email copy now says the PDF is attached only when a PDF buffer is actually supplied; otherwise it directs the employee to the HRMS portal.
 
 Tests added:
 
 - `backend/test/payroll-lop-recalculation.test.js`: verifies proration and statutory arithmetic, parent run aggregate reconciliation, invalid LOP rejection before writes, and integer-paise amount validation.
+- `backend/test/payroll-integration.test.js`: disposable PostgreSQL coverage for salary-structure ownership, LOP recalculation/aggregate reconciliation, encashment-to-payslip linkage, concurrent processRun single-winner behavior, and foreign-company payslip readers/publication.
+- `backend/test/compliance-integration.test.js`: malformed foreign-employee payslips linked to a company run are excluded from compliance aggregates and reports.
 
-**Disposition:** Source changes and regression tests committed. GAP-0138 remains Open until exact-head CI and real disposable PostgreSQL integration acceptance pass. Salary calculation rules retain the existing payroll engine's PF/ESI override semantics and statutory ceiling helpers; no new statutory policy was invented.
+**Disposition:** GAP-0106, GAP-0107, GAP-0138, GAP-0081 and GAP-0086 source remediations and their disposable PostgreSQL acceptance tests passed exact-head CI. GAP-0145 email-copy mismatch is also corrected. GAP-0139 publication delivery idempotency remains Open; Payroll is not production signed off. Salary calculations retain existing PF/ESI override semantics and statutory ceiling helpers; no new statutory policy was invented.
 
 ## 3. Existing release gates not closed by this phase
 
@@ -53,16 +62,16 @@ Tests added:
 
 ## 4. Exact-head verification result
 
-All five GitHub Actions checks passed on code/test commit `31590b58adc14d3bd30384b6480885e70790ea11`:
+All five GitHub Actions checks passed on code/test commit `4373e3519c08544b53de68b58515cc5a5e3b8793`:
 
-- Backend Tests: **503 passed, 0 failed, 0 skipped**.
+- Backend Tests: **514 passed, 0 failed, 0 skipped**.
 - Frontend Build: **passed**.
 - Tenant Migration PostgreSQL Integration: **passed**.
 - Tenant PostgreSQL Baseline Generation: **passed**.
 - Infrastructure Compose Validation: **passed**.
 
-The Backend Tests job ran the new manual-LOP PostgreSQL integration subtest against the disposable PostgreSQL tenant database as part of the 503 passing tests. The attendance approval and audit regression tests also passed. Documentation-only updates may follow this verified code/test commit; no executable changes were made after it.
+The Backend Tests job includes disposable PostgreSQL coverage for Attendance approval rollback/concurrency and foreign-company shift isolation; Payroll processRun rollback/concurrency, salary-structure ownership, LOP recalculation, encashment linkage and foreign payslip isolation; and Compliance child-reader isolation.
 
-**Remaining acceptance limits:** Attendance approval transaction concurrency/failure injection still needs a dedicated disposable PostgreSQL test. Full two-company Operational tenant isolation, all Attendance/Leave integrations, Payroll report/compliance child scoping, leave encashment traceability and publication idempotency remain separate gates.
+**Remaining release gates:** Attendance still has separate open legacy route/role-policy and full HR workflow E2E items. Payroll publication delivery idempotency (GAP-0139) remains open. Shared Operational database two-company relational integrity and other cross-module release gates are not covered by this phase. Neither module is production signed off solely by this CI result.
 
 No production/customer data was accessed or changed; no production migration was applied; no deployment occurred; `main` remains untouched.
