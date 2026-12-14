@@ -75,3 +75,41 @@ test('salary assignment validates company ownership and writes history in one se
   });
   assert.equal(calls.creates[0].salary_structure_id, 'structure-a');
 });
+
+
+test('salary history read never includes a salary structure owned by another company', async () => {
+  let structureWhere;
+  const current = {
+    id: 'salary-current',
+    employee_id: 'employee-a',
+    salary_structure_id: 'foreign-structure',
+    effective_to: null,
+  };
+  const db = {
+    employees: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'employee-a', company_id: 'company-a', deleted_at: null });
+      return { id: 'employee-a' };
+    } },
+    employee_salaries: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { employee_id: 'employee-a', effective_to: null });
+        return current;
+      },
+      findMany: async () => [],
+    },
+    salary_structures: {
+      findFirst: async ({ where }) => {
+        structureWhere = where;
+        return null;
+      },
+    },
+  };
+
+  const result = await payrollService.getEmployeeSalary(db, 'employee-a', 'company-a');
+  assert.deepEqual(structureWhere, {
+    id: 'foreign-structure',
+    company_id: 'company-a',
+    deleted_at: null,
+  });
+  assert.equal(result.current.salary_structure, null);
+});
