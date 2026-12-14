@@ -678,3 +678,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - [44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md](./44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md)
 - [45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md](./45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md) — P0 sequencing decision and complete Platform Admin vertical-slice scope, current fixes, acceptance gates, and Talent pause. — full-stack parallel module delivery gates, active Employee CSV import work, and highlighted owner-only actions to complete on arrival home.
+
+
+- `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112-OPERATIONAL-POSTGRES-CI-COVERAGE.md` — 2026-12-14 audit separating Central RLS from Operational PostgreSQL isolation CI evidence; GAP-0002 remains P0 / OPEN.
