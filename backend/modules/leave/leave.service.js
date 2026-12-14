@@ -233,9 +233,10 @@ const leaveService = {
 
     return db.$transaction(async (tx) => {
       await requireCompanyEmployee(tx, companyId, employeeId);
-      // Serialize all leave reservations for this employee before checking overlap
-      // and balance, preventing two concurrent applications from both reserving.
-      await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} AND company_id = ${companyId} FOR UPDATE`;
+      // Transaction-scoped advisory lock serializes leave reservations for this
+      // employee. ReadCommitted gives the next statement a fresh snapshot after
+      // a concurrent holder commits, so the overlap/balance checks see its writes.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${employeeId}, 0))`;
       logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
 
       const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
@@ -295,7 +296,7 @@ const leaveService = {
         pendingDelta: days,
       });
       return application;
-    }, { isolationLevel: 'Serializable' });
+    }, { isolationLevel: 'ReadCommitted' });
   },
 
   getPendingApprovals: async (db, companyId, isHR = false, managerId = null) => {
