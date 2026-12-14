@@ -27,6 +27,41 @@ const calcWorkingHours = (checkIn, checkOut) => {
   return Math.round((new Date(checkOut) - new Date(checkIn)) / 1000 / 60) / 60;
 };
 
+const getEffectiveShift = async (db, employeeId, companyId, date) => {
+  if (!db.employee_shifts?.findFirst) return null;
+  const assignment = await db.employee_shifts.findFirst({
+    where: {
+      employee_id: employeeId,
+      effective_from: { lte: date },
+      OR: [{ effective_to: null }, { effective_to: { gte: date } }],
+      shift: { company_id: companyId, deleted_at: null, is_active: true },
+    },
+    include: { shift: true },
+    orderBy: { effective_from: 'desc' },
+  });
+  return assignment?.shift || null;
+};
+
+const istMinutes = (date) => {
+  const ist = new Date(new Date(date).getTime() + 330 * 60000);
+  return ist.getUTCHours() * 60 + ist.getUTCMinutes();
+};
+
+const attendanceTimingFlags = (checkIn, checkOut, shift) => {
+  if (!shift) return { late_arrival: false, early_departure: false };
+  let lateArrival = false;
+  let earlyDeparture = false;
+  if (checkIn && shift.start_time) {
+    const [hour, minute] = shift.start_time.split(':').map(Number);
+    lateArrival = istMinutes(checkIn) > hour * 60 + minute + (shift.late_grace_mins || 15);
+  }
+  if (checkOut && shift.end_time) {
+    const [hour, minute] = shift.end_time.split(':').map(Number);
+    earlyDeparture = istMinutes(checkOut) < hour * 60 + minute - (shift.early_leave_mins || 15);
+  }
+  return { late_arrival: lateArrival, early_departure: earlyDeparture };
+};
+
 const ALLOWED_ATTENDANCE_STATUSES = new Set(['present', 'absent', 'half_day', 'on_leave', 'week_off', 'holiday']);
 
 const validTimePair = (checkIn, checkOut) => {
@@ -354,32 +389,51 @@ const attendanceService = {
     return results;
   },
 
-  updateRecord: async (db, id, companyId, data) => {
-    
-    const record = await db.attendance.findFirst({
-      where: { id, employee: { company_id: companyId } },
+  updateRecord: async (db, id, companyId, data) => db.$transaction(async (tx) => {
+    const record = await tx.attendance.findFirst({
+      where: { id, employee: { company_id: companyId, deleted_at: null } },
     });
     if (!record) throw new Error('NOT_FOUND');
 
-    const nextCheckIn = data.checkIn ? new Date(data.checkIn) : record.check_in;
-    const nextCheckOut = data.checkOut ? new Date(data.checkOut) : record.check_out;
+    const nextCheckIn = data.checkIn !== undefined
+      ? (data.checkIn ? new Date(data.checkIn) : null)
+      : record.check_in;
+    const nextCheckOut = data.checkOut !== undefined
+      ? (data.checkOut ? new Date(data.checkOut) : null)
+      : record.check_out;
     if (!validTimePair(nextCheckIn, nextCheckOut)) throw new Error('INVALID_TIME_RANGE');
     if (data.status && !ALLOWED_ATTENDANCE_STATUSES.has(data.status)) throw new Error('INVALID_STATUS');
-    const workingHours = nextCheckIn && nextCheckOut
-      ? calcWorkingHours(nextCheckIn, nextCheckOut)
-      : record.working_hours;
 
-    return db.attendance.update({
-      where: { id },
+    const timesChanged = data.checkIn !== undefined || data.checkOut !== undefined;
+    const workingHours = timesChanged
+      ? (nextCheckIn && nextCheckOut ? calcWorkingHours(nextCheckIn, nextCheckOut) : 0)
+      : record.working_hours;
+    const shift = timesChanged ? await getEffectiveShift(tx, record.employee_id, companyId, record.date) : null;
+    const overtimeHours = timesChanged && shift && workingHours > 0
+      ? Math.max(0, workingHours - (Number(shift.total_hours) || 8))
+      : timesChanged ? 0 : record.overtime_hours;
+    const timingFlags = timesChanged
+      ? attendanceTimingFlags(nextCheckIn, nextCheckOut, shift)
+      : { late_arrival: record.late_arrival, early_departure: record.early_departure };
+
+    return tx.attendance.updateMany({
+      where: { id, employee: { company_id: companyId, deleted_at: null } },
       data: {
         check_in: nextCheckIn,
         check_out: nextCheckOut,
         status: data.status || record.status,
         working_hours: workingHours,
+        overtime_hours: overtimeHours,
+        ...(timesChanged ? { ot_status: overtimeHours > 0 ? 'pending' : null, ot_type: null } : {}),
+        late_arrival: timingFlags.late_arrival,
+        early_departure: timingFlags.early_departure,
         regularized: data.regularized ?? record.regularized,
       },
+    }).then(async (result) => {
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      return tx.attendance.findFirst({ where: { id, employee: { company_id: companyId, deleted_at: null } } });
     });
-  },
+  }),
 
   submitRegularization: async (db, employeeId, companyId, data) => {
     const { date, requestedCheckIn, requestedCheckOut, reason } = data;
@@ -463,6 +517,11 @@ const attendanceService = {
 
     const workingHours = req.requested_checkin && req.requested_checkout
       ? calcWorkingHours(req.requested_checkin, req.requested_checkout) : 0;
+    const shift = await getEffectiveShift(tx, req.employee_id, companyId, req.date);
+    const overtimeHours = shift && workingHours > 0
+      ? Math.max(0, workingHours - (Number(shift.total_hours) || 8))
+      : 0;
+    const timingFlags = attendanceTimingFlags(req.requested_checkin, req.requested_checkout, shift);
 
     await tx.attendance.upsert({
       where: { employee_id_date: { employee_id: req.employee_id, date: req.date } },
@@ -471,6 +530,11 @@ const attendanceService = {
         check_out: req.requested_checkout,
         status: 'present',
         working_hours: workingHours,
+        overtime_hours: overtimeHours,
+        ot_status: overtimeHours > 0 ? 'pending' : null,
+        ot_type: null,
+        late_arrival: timingFlags.late_arrival,
+        early_departure: timingFlags.early_departure,
         regularized: true,
       },
       create: {
@@ -480,6 +544,11 @@ const attendanceService = {
         check_out: req.requested_checkout,
         status: 'present',
         working_hours: workingHours,
+        overtime_hours: overtimeHours,
+        ot_status: overtimeHours > 0 ? 'pending' : null,
+        ot_type: null,
+        late_arrival: timingFlags.late_arrival,
+        early_departure: timingFlags.early_departure,
         regularized: true,
       },
     });
