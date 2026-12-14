@@ -7,6 +7,7 @@ const router  = express.Router();
 const ctrl    = require('./employees.controller');
 const extCtrl = require('./employees.extended.controller');
 const reqCtrl = require('./employees.update-request');
+const exitCtrl = require('./employees.exit.controller');
 const auth    = require('../../shared/middleware/auth');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
@@ -156,6 +157,14 @@ router.post(
   checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.create
 );
+
+router.get('/:id/exit', checkPermission('employees', 'view'), checkModuleEnabled('payroll'), checkPermission('payroll', 'view'), exitCtrl.get);
+router.post('/:id/exit', requireSetupComplete, checkPermission('employees', 'edit'), exitCtrl.initiate);
+router.patch('/:id/exit/checklist/:itemId', requireSetupComplete, checkPermission('employees', 'edit'), exitCtrl.updateChecklist);
+router.get('/:id/exit/fnf/preview', checkModuleEnabled('payroll'), checkPermission('payroll', 'view'), exitCtrl.fnfPreview);
+router.post('/:id/exit/fnf/finalize', requireSetupComplete, checkModuleEnabled('payroll'), checkPermission('payroll', 'create'), exitCtrl.finalizeFnF);
+router.post('/:id/exit/fnf/approve', requireSetupComplete, checkModuleEnabled('payroll'), checkPermission('payroll', 'edit'), exitCtrl.approveFnF);
+router.post('/:id/exit/fnf/payment', requireSetupComplete, checkModuleEnabled('payroll'), checkPermission('payroll', 'create'), exitCtrl.recordFnFPayment);
 
 router.get('/:id',    checkPermission('employees', 'view'),   ctrl.getOne);
 router.put(
