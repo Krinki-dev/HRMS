@@ -187,10 +187,14 @@ export default function SalarySetupPage() {
                       <p className="text-xs text-gray-500 mt-1">
                         Basic {structure.components?.find((item) => item?.code === 'basic')?.value ?? 40}% of CTC · HRA {structure.components?.find((item) => item?.code === 'hra')?.value ?? 50}% of Basic
                       </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {structure._count?.employee_salaries || 0} salary assignments
+                        {(structure._count?.employee_salaries || 0) > 0 ? ' · frozen; create a new structure to change rules' : ''}
+                      </p>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => openEditStructure(structure)}>Edit</Button>
-                      <Button size="sm" variant="danger" onClick={() => setDeleteTarget(structure)}>Delete</Button>
+                      <Button size="sm" variant="outline" disabled={(structure._count?.employee_salaries || 0) > 0} onClick={() => openEditStructure(structure)}>Edit</Button>
+                      <Button size="sm" variant="danger" disabled={(structure._count?.employee_salaries || 0) > 0} onClick={() => setDeleteTarget(structure)}>Delete</Button>
                     </div>
                   </div>
                 ))}
