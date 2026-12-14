@@ -228,7 +228,10 @@ export default function EditEmployeePage() {
     setSaving(true);
     try {
       
-      await employeeApi.update(id, { ...personal, ...professional });
+      const employeeUpdate = { ...personal, ...professional };
+      if (!String(employeeUpdate.uanNumber || '').trim()) delete employeeUpdate.uanNumber;
+      if (!String(employeeUpdate.esiIpNumber || '').trim()) delete employeeUpdate.esiIpNumber;
+      await employeeApi.update(id, employeeUpdate);
 
       await employeeApi.upsertAddress(id, 'local', localAddr);
       await employeeApi.upsertAddress(id, 'permanent', sameAsLocal ? localAddr : permAddr);
