@@ -57,6 +57,9 @@ const ctrl = {
       sendSuccess(res, result, `${result.saved} attendance records saved.`);
     } catch (e) {
       if (e.message === 'FUTURE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Cannot mark attendance for future dates.');
+      if (e.message === 'INVALID_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A valid attendance date is required.', 400);
+      if (e.message === 'INVALID_STATUS') return sendError(res, ERROR_CODES.VALIDATION, 'Attendance status is invalid.', 400);
+      if (e.message === 'INVALID_TIME_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Check-out must be later than check-in; both times must be supplied together.', 400);
       sendError(res, ERROR_CODES.SERVER, 'Bulk mark failed.', 500);
     }
   },
@@ -65,6 +68,8 @@ const ctrl = {
     try { sendSuccess(res, await svc.updateRecord(req.db, req.params.id, req.user.companyId, req.body)); }
     catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Record not found.', 404);
+      if (e.message === 'INVALID_STATUS') return sendError(res, ERROR_CODES.VALIDATION, 'Attendance status is invalid.', 400);
+      if (e.message === 'INVALID_TIME_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Check-out must be later than check-in; both times must be supplied together.', 400);
       sendError(res, ERROR_CODES.SERVER, 'Update failed.', 500);
     }
   },
@@ -76,7 +81,9 @@ const ctrl = {
       const data = await svc.submitRegularization(req.db, req.user.employeeId, req.user.companyId, req.body);
       sendSuccess(res, data, 'Regularization request submitted.', 201);
     } catch (e) {
-      if (e.message === 'REASON_TOO_SHORT')   return sendError(res, ERROR_CODES.VALIDATION, 'Reason must be at least 10 characters.');
+      if (e.message === 'REASON_TOO_SHORT')   return sendError(res, ERROR_CODES.VALIDATION, 'Reason must be at least 10 characters.', 400);
+      if (e.message === 'INVALID_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A valid past attendance date is required.', 400);
+      if (e.message === 'INVALID_TIME_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Check-out must be later than check-in; both times must be supplied together.', 400);
       if (e.message === 'DUPLICATE_REQUEST')  return sendError(res, ERROR_CODES.DUPLICATE, 'A pending request already exists for this date.');
       sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
     }
