@@ -249,7 +249,7 @@ export default function SalarySetupPage() {
             required
             placeholder="e.g. Full-time Staff"
             value={structureName}
-            onChange={setStructureName}
+            onChange={(event) => setStructureName(event.target.value)}
           />
         </div>
       </Modal>
