@@ -76,7 +76,7 @@ const payrollService = {
     return run;
   },
 
-  processRun: async (db, runId, companyId, processedBy) => tx.$transaction(async (tx) => {
+  processRun: async (db, runId, companyId, processedBy) => db.$transaction(async (tx) => {
     const run = await tx.payroll_runs.findFirst({
       where: { id: runId, company_id: companyId },
     });
