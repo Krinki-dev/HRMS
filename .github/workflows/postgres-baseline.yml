@@ -19,6 +19,8 @@ on:
       - "backend/test/leave-attendance-provenance-migration.test.js"
       - "backend/db-migrations/20261214_employee_leave_locks.sql"
       - "backend/test/employee-leave-locks-migration.test.js"
+      - "backend/db-migrations/20261214_leave_overlap_exclusion.sql"
+      - "backend/test/leave-overlap-exclusion-migration.test.js"
       - ".github/workflows/postgres-baseline.yml"
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -28,6 +30,10 @@ on:
       - "backend/package.json"
       - "backend/scripts/migrate-deploy.js"
       - "backend/test/migrate-deploy-guard.test.js"
+      - "backend/db-migrations/20261214_employee_leave_locks.sql"
+      - "backend/test/employee-leave-locks-migration.test.js"
+      - "backend/db-migrations/20261214_leave_overlap_exclusion.sql"
+      - "backend/test/leave-overlap-exclusion-migration.test.js"
       - "backend/db-migrations/20261214_payroll_publication_delivery_ledger.sql"
       - "backend/test/payroll-publication-migration.test.js"
       - "backend/db-migrations/20261214_leave_attendance_provenance.sql"
@@ -92,6 +98,8 @@ jobs:
         run: node --test test/leave-attendance-provenance-migration.test.js
       - name: Verify employee leave mutex migration is idempotent
         run: node --test test/employee-leave-locks-migration.test.js
+      - name: Verify active leave overlap exclusion migration
+        run: node --test test/leave-overlap-exclusion-migration.test.js
       - name: Verify generated schema matches the Prisma datamodel
         run: |
           npx prisma migrate diff \
