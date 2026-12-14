@@ -58,6 +58,13 @@ const documentUpload = multer({
 router.use(auth);
 router.use(checkModuleEnabled('employees'));
 
+// Nested employee resources must resolve their parent inside the authenticated company.
+const requireCompanyEmployee = require('./employeeOwnership.middleware');
+router.use('/:id/addresses', requireCompanyEmployee);
+router.use('/:id/education', requireCompanyEmployee);
+router.use('/:id/family', requireCompanyEmployee);
+router.use('/:id/prev-employment', requireCompanyEmployee);
+
 let extLoaded = true;
 try {
   require('./employees.extended.controller');
@@ -192,6 +199,7 @@ router.post(
   '/:id/bank',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   checkSensitivePayloadPermission('employees', 'edit_sensitive', ['accountNumber']),
   ctrl.addBankAccount
 );
@@ -199,6 +207,7 @@ router.put(
   '/:id/bank/:bid',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   checkSensitivePayloadPermission('employees', 'edit_sensitive', ['accountNumber']),
   ctrl.updateBankAccount
 );
@@ -206,6 +215,7 @@ router.delete(
   '/:id/bank/:bid',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   ctrl.deleteBankAccount
 );
 
