@@ -24,6 +24,8 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Department, designation, branch, or reporting manager must belong to this company.', 400);
     if (e.message === 'DUPLICATE_CODE')
       return sendError(res, ERROR_CODES.VALIDATION, 'Employee code already exists. Leave blank for auto-generation.', 400);
+    if (e.message === 'INVALID_BANK_ACCOUNT')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Enter a bank name, account number, and valid 11-character Indian IFSC code.', 400);
     if (e.message === 'NO_EMAIL')
       return sendError(res, ERROR_CODES.VALIDATION, 'No email found for this employee. Add an email first.', 400);
     if (e.message === 'EMAIL_EXISTS')
@@ -111,8 +113,8 @@ module.exports = {
     sendSuccess(res, await svc.getBankAccounts(req.db, req.user.companyId, req.params.id));
   }),
   addBankAccount: wrap(async (req, res) => {
-    if (!req.body.bankName || !req.body.accountNumber)
-      return sendError(res, ERROR_CODES.VALIDATION, 'Bank name and account number are required.', 400);
+    if (!req.body.bankName || !req.body.accountNumber || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(req.body.ifscCode || '').toUpperCase()))
+      return sendError(res, ERROR_CODES.VALIDATION, 'Bank name, account number, and a valid 11-character Indian IFSC code are required.', 400);
     sendSuccess(res, await svc.addBankAccount(req.db, req.user.companyId, req.params.id, req.body), 'Bank account added.');
   }),
   updateBankAccount: wrap(async (req, res) => {
