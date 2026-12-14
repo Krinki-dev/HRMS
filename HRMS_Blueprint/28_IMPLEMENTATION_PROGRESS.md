@@ -1605,3 +1605,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Attendance GAP-0071/GAP-0073: extracted shared Settings admin-role guard, applied setup + role + Attendance permission checks to legacy shift/holiday writes, and delegated missing updateShift/deleteShift/loadNationalHolidays handlers to canonical Settings service. Tests cover role allowlist, Manager/employee denial, route guard presence and service delegation.
 - Exact-head CI at `96102a9e55c3b92f6b41616f6fbddddeaa2cb0fd`: all five checks passed; Backend Tests **517 passed, 0 failed, 1 skipped**. Latest concurrency test commit is awaiting CI.
 - No production/customer DB migration, deployment, payment or email delivery; `main` untouched.
+
+
+### Phase 116 follow-up — Attendance role and shift calendar compatibility
+
+- Follow-up code head: `657ce472b872586bdf4e10f5785c1a5cad6d2f72`; report/doc updates are in subsequent commits.
+- Fixed seeded-role label normalization in the shared HR-admin guard: `HR Admin`, `HR Manager`, `Super Admin` and canonical slugs are handled consistently; Manager/Employee/Recruiter remain denied.
+- Canonical Settings shift/holiday routes now enforce Attendance permission keys together with setup and HR-admin role guards. This avoids over-granting the broad Settings module (including database configuration) just to administer shifts/holidays.
+- Leave day calculation now normalizes both named week-offs and numeric weekday values from Settings forms; regression test covers Saturday/Sunday as numeric values.
+- GAP-0071/GAP-0073 remain open pending exact-head CI and complete legacy API compatibility/runtime role verification. No production action; main untouched.
