@@ -236,7 +236,7 @@ const leaveService = {
       // Transaction-scoped advisory lock serializes leave reservations for this
       // employee. ReadCommitted gives the next statement a fresh snapshot after
       // a concurrent holder commits, so the overlap/balance checks see its writes.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${employeeId}, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${employeeId}, 0))::text AS lock_acquired`;
       logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
 
       const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
