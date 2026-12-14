@@ -69,3 +69,28 @@ test('bank account operations reject malformed IFSC codes before database writes
   );
   assert.equal(transactionStarted, false);
 });
+
+
+test('deleting the primary bank account promotes the most recent remaining account', async () => {
+  let deleted;
+  let promoted;
+  const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    employee_bank_accounts: {
+      findFirst: async ({ where }) => where.id === 'bank-a'
+        ? { id: 'bank-a', employee_id: 'employee-a', is_primary: true }
+        : { id: 'bank-b', employee_id: 'employee-a', is_primary: false },
+      update: async ({ data }) => { deleted = data; return data; },
+      updateMany: async (args) => { promoted = args; return { count: 1 }; },
+    },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+
+  const result = await employeeService.deleteBankAccount(db, 'company-a', 'employee-a', 'bank-a');
+
+  assert.equal(result.deleted, true);
+  assert.ok(deleted.deleted_at instanceof Date);
+  assert.equal(deleted.is_primary, false);
+  assert.deepEqual(promoted.where, { id: 'bank-b', employee_id: 'employee-a', deleted_at: null });
+  assert.deepEqual(promoted.data, { is_primary: true });
+});
