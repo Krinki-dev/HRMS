@@ -1,36 +1,50 @@
-# Tenant storage resolver — implementation note
+# Tenant storage resolver — current implementation note
 
-## What this stage adds
+**Last source review:** 2026-12-14  
+**Audited source SHA:** `0f2c639b56d8ccfbb106b0000ba0308b64617bdc`
 
-A side-effect-free resolver converts an already-classified central tenant record into a PostgreSQL connection target. Free and Trial customers resolve to the tenant operational database's `public` schema; each Paid customer resolves to its UUID-derived dedicated schema. It is deliberately separate from Express middleware and does not create schemas or connect to PostgreSQL.
+## Current routing behavior
 
-## Fail-closed behavior
+The storage resolver is implemented and wired into `backend/shared/middleware/tenant.js`; it is not a standalone helper awaiting middleware integration.
 
-- A legacy/unclassified tenant is rejected with `TENANT_STORAGE_UNCLASSIFIED`.
-- Pending, provisioning, and failed storage states are not routable.
-- Cloud mode requires a tenant URL or the configured platform cloud PostgreSQL URL.
-- External-cloud mode requires a configured URL and an injected decryption function.
-- Local mode is deliberately blocked in this stage; local PostgreSQL credential construction needs its own validated implementation.
-- Hybrid mode and all non-PostgreSQL URLs are rejected for classified new storage.
-- Schema-tier mismatches are rejected; the resolver never silently changes the tenant's schema.
+- Central tenant identity (`tenants.id`) is distinct from operational company identity (`companies.id`).
+- For known tenant hosts, middleware reads the Central tenant record, rejects suspended tenants except the narrow billing-recovery routes, and calls `resolveTenantDB(tenant)`.
+- `resolveTenantDB` calls the pure `resolveTenantStorageTarget` helper and creates/reuses a Prisma client for the returned PostgreSQL URL.
+- Production middleware does not fall back to a generic tenant database when a tenant is unclassified, pending, failed or otherwise unavailable. Resolver/connection errors return 503.
+- In development only, root/preview hosts without a known tenant may use `DEV_TENANT_DATABASE_URL` and optional `DEV_TENANT_SCHEMA`. Known development tenant subdomains still resolve through the Central storage record and the storage resolver. This fallback is not production routing.
 
-## Files
+## Storage policy enforced by source
 
-- `backend/shared/utils/tenantStorageResolver.js`: pure resolver for ready storage targets.
-- `backend/test/tenant-storage-resolver.test.js`: tests for ready, unclassified, pending, invalid, and unsupported targets.
+- Free/Trial managed-cloud tenants: shared operational `public` schema.
+- Paid managed-cloud tenants: dedicated schema derived from the immutable Central tenant UUID.
+- Customer-managed `local` / `external_cloud` PostgreSQL: dedicated database, no schema override; registration remains disabled unless `CUSTOMER_DATABASE_CONNECTIONS_ENABLED=true` is explicitly set after outbound network policy approval.
+- Legacy/unclassified storage is rejected. Only `ready` storage is routable.
+- Schema name and tier must agree exactly; dedicated schema must equal the tenant UUID-derived schema. The resolver is side-effect free: it does not create schemas, copy rows or mutate Central metadata.
 
-## Why it is not wired into tenant middleware yet
+## Signup and provisioning boundary
 
-Existing tenant records have not been audited and classified. Connecting this resolver now would block those tenants. The current middleware also contains development fallbacks that can route requests to a shared dev database after resolution errors. Those fallbacks must be removed only after we have a verified inventory and a safe migration/rollback plan.
+The current signup path in `backend/modules/platform/platform.service.js`:
+1. Validates registration inputs and customer-managed connection feature gate.
+2. Builds the storage descriptor and preflights the selected PostgreSQL database and required HRMS tables.
+3. Creates the Central tenant row with a 30-minute provisioning lease and inactive Central user index.
+4. Seeds the existing operational company, role and admin user in one tenant DB transaction.
+5. Activates the tenant and Central user index only if the original lease token is still current and unexpired.
 
-## Next gates
+This is not a full database provisioning/migration workflow. It assumes the selected operational database/schema already contains the required HRMS tables.
 
-1. Build a read-only legacy tenant inventory report (plan, db_mode, db_url presence, schema_name, and lifecycle metadata; never print secrets).
-2. Design a reviewed classification map without writing tenant rows.
-3. Implement PostgreSQL schema provisioning with advisory locking, ownership/grants, migration execution, and verification.
-4. Only then integrate the resolver into middleware behind a controlled rollout switch.
-5. Add an integration test proving tenant A cannot resolve tenant B's schema or data.
+## Paid promotion is inventory-only
 
-## Validation
+Platform Admin `GET /tenants/:id/migration-preview` inventories a managed-cloud shared-schema tenant and records `inventory_only` or `blocked` status in the append-only migration audit table. It does **not** create a dedicated schema, copy tenant data, reconcile foreign keys, change storage metadata or activate a paid plan. No automatic paid shared-to-dedicated copy/cutover/rollback implementation was found in the audited active source.
 
-The tests are committed but have not been run in this GitHub-only environment. No customer data, tenant records, or live routing have been changed.
+Do not mark paid storage ready in a dedicated schema until a reviewed migration workflow has copied and reconciled every tenant-owned row and relation, verified destination counts/ownership, and proved rollback.
+
+## Backup and deletion safety
+
+- Tenant-specific backup target selection permits ready dedicated schema/database targets only; shared and legacy tenant backups remain blocked.
+- Backup artifact generation currently gzip-compresses PostgreSQL dumps; application-layer artifact encryption and a verified restore implementation/drill are not established.
+- Permanent tenant deletion remains fail-closed until independently verified restore, ownership and approval gates pass.
+- Standard server startup does not activate the backup scheduler; scheduler fixes and deployment configuration remain separate work.
+
+## Validation status
+
+This note reflects static source review only. No live Central/tenant database catalog, provisioning, paid migration, backup, restore or deployment operation was performed. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-142.md` and HRMS-CORR-002 for current release blockers.

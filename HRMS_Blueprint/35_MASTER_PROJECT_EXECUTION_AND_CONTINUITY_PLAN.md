@@ -27,7 +27,7 @@ No implementation batch starts until its plan and acceptance criteria have been 
 
 Any future assistant, model, device or human contributor must follow this sequence. Do not rely on chat history as the project record.
 
-1. Open the GitHub repository and checkout/read the latest `architecture/postgres-tenant-isolation` branch head.
+1. Open the GitHub repository and read the latest `main` branch head.
 2. Read this file: `HRMS_Blueprint/35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md`.
 3. Read `HRMS_Blueprint/00_CHAT_HANDOFF_CONTINUATION.md`.
 4. Read `HRMS_Blueprint/00_INDEX.md` for document navigation.
@@ -45,7 +45,7 @@ Any future assistant, model, device or human contributor must follow this sequen
 
 **New-chat starter instruction:**
 
-> Continue Syntern HRMS from the latest `architecture/postgres-tenant-isolation` branch. First read `HRMS_Blueprint/35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md`, then the handoff, frozen decisions, owner decisions, latest architecture audit, implementation progress, and active cycle documents. Verify the actual branch head and CI before making claims. Resume from the next open task ID. Do not restart analysis already completed, do not ask me to repeat documented decisions, do not modify `main`, and do not perform production migrations, deployment, real payments, destructive data actions or credential changes without my explicit approval. Keep every meaningful step documented and commit work to the working branch.
+> Continue Syntern HRMS from the latest canonical `main` branch. First read `HRMS_Blueprint/35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md`, then the handoff, frozen decisions, owner decisions, latest architecture audit, implementation progress, and active cycle documents. Verify the actual branch head and CI before making claims. Resume from the next open task ID. Do not restart analysis already completed, do not ask me to repeat documented decisions, do not create commits on retired branch names, and do not perform production migrations, deployment, real payments, destructive data actions or credential changes without my explicit approval. Keep every meaningful step documented and commit work to the working branch.
 
 ## 3. Project-wide audit scope — nothing silently omitted
 

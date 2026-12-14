@@ -1479,3 +1479,14 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - KYC behavior verified against disposable PostgreSQL: application role is non-superuser, has no BYPASSRLS and does not own the table; tenant A/B isolation; own-row insert/update; foreign-tenant update denied; legacy NULL-tenant row visible only in platform-admin context; identical Aadhaar hash permitted across different tenants.
 - GAP-0120 disposition updated to Verified Closed for source + disposable PostgreSQL CI. This does not constitute production DB role/catalog verification or authorize production migrations/deployment.
 - Next execution: HRMS-CORR-002 P0 source disposition for GAP-0001–0006; first inspect canonical migration baseline, identity claims, signup/provisioning and shared-to-dedicated storage lifecycle. Preserve all production safety gates.
+
+
+## 2026-12-14 — Cycle 01 Phase 142 / HRMS-CORR-002 P0 source disposition
+- Audited canonical `main` source SHA `0f2c639b56d8ccfbb106b0000ba0308b64617bdc`.
+- Revalidated GAP-0001–0006 against current auth, tenant middleware, storage resolver, signup, Platform Admin recovery, migration history, backup and deletion code.
+- GAP-0001 remains Fixed — Awaiting HTTP/browser E2E; GAP-0002 Open; GAP-0003 Open P0; GAP-0004 Partially implemented; GAP-0005 Partially implemented (manual Platform Admin retry exists; no automatic worker or DB-backed concurrency/crash proof); GAP-0006 Open P0.
+- Current tenant schema inventory: 82 Prisma models vs 76 legacy init CREATE TABLE statements. Missing legacy CREATE TABLE matches: `backup_config`, `employee_addresses`, `employee_education`, `employee_family`, `employee_prev_employment`, `employee_onboarding_draft`. The only legacy migration lock is MSSQL and SQL is T-SQL; guarded `npm run migrate` refuses to run without a canonical PostgreSQL history.
+- Corrected `25_TENANT_STORAGE_RESOLVER.md`: resolver is wired in `shared/middleware/tenant.js`; production known-tenant routing is fail-closed. Development-only root/preview fallback is documented.
+- Exact audited SHA CI: Backend Tests 48542040766 success; Tenant Migration PostgreSQL Integration 48542040733 success. No tests executed in this review; CI predates this docs-only update.
+- No app source/test/schema/SQL/migration or runtime data changed. No DB, migration, backup, restore, deployment, provider, payment or customer-data operation. No module status promoted.
+- Next: isolated candidate PostgreSQL baseline generation/review, clean-install + upgrade snapshots, then two-company and signup lifecycle disposable PostgreSQL tests.

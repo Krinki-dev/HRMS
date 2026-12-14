@@ -4,7 +4,9 @@
 
 ---
 
-## CURRENT AUTHORITY — 2026-12-03
+## CURRENT AUTHORITY — 2026-12-14
+
+Latest continuation: Cycle 01 Phase 142 / HRMS-CORR-002, audited at `0f2c639b56d8ccfbb106b0000ba0308b64617bdc`. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-142.md`. Current P0 dispositions: GAP-0001 awaiting HTTP/browser E2E; GAP-0002 open; GAP-0003 open P0 (legacy MSSQL history, no PostgreSQL tenant baseline); GAP-0004 partially implemented (paid promotion inventory-only); GAP-0005 partially implemented (manual recovery path); GAP-0006 open P0 (no shared/Central/MinIO restore proof).
 
 Use `41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the quick one-row-per-ID index for all 154 historical GAP IDs. It includes first-pass ownership mapping, Phase 136–140 findings and GAP-0154→GAP-0089 duplicate adjudication; it is a reconciliation draft, not a release sign-off. Phase 141 Wave 0 verified GAP-0120 at code SHA `104fed94052ac9384acdcd636dc1c093c999b020` (Backend Tests 300/300; Tenant Migration PostgreSQL Integration passed), source/disposable-PostgreSQL scope only. Use `40_MODULE_00_MASTER_AUDIT_RECONCILIATION.md` for scope, evidence limits and remaining Module 00 exit criteria.
 

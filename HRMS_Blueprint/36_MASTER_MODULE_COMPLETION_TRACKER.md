@@ -2,7 +2,7 @@
 
 > Governed by `35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md`.  
 > **Important:** This is an audit ledger, not a claim of completion. Rows begin as **Not Assessed** until checked against current source and evidence.  
-> Last updated: 2026-12-03 | Cycle 01 Phase 1 audit: In Progress | Initial full audit: Pending.
+> Last updated: 2026-12-14 | Cycle 01 Phase 1 audit: In Progress | Initial full audit: Pending.
 
 ## Status definitions
 Use only: Not Assessed, Not Started, In Progress, Implemented — Unverified, Automated Tests Passed, Integration Verified, E2E Verified, Production Ready, Blocked, Not Applicable. Record evidence and exact commit SHA for every verified status.
@@ -894,3 +894,8 @@ Phase 109 (`cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109.md`) revalidated Leave and At
 - Exact-head GitHub Actions: Backend Tests run 2096 **passed** (300 tests, 300 passed, 0 failed, 0 skipped); Tenant Migration PostgreSQL Integration run 1444 **passed**. The KYC upgrade-path and fresh-bootstrap tests both passed, including non-owner/non-BYPASSRLS role checks, tenant A/B isolation, own-row insert/update, foreign-row update denial, platform-admin visibility of legacy NULL-tenant rows, and same-hash coexistence across tenants.
 - GAP-0120 is now **Verified Closed** for the source/disposable-PostgreSQL acceptance scope. No production database, deployed role/catalog, live migration or deployment was touched; production role verification remains a separate release gate.
 - Next: HRMS-CORR-002 — refresh and implement the P0 GAP-0001–0006 disposition matrix, starting with the canonical PostgreSQL migration baseline and tenant identity/storage dependencies.
+
+
+## 2026-12-14 — Phase 142 P0 disposition note
+- Source reviewed at canonical `main` SHA `0f2c639b56d8ccfbb106b0000ba0308b64617bdc`; see `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-142.md`.
+- No module dimension is promoted. Employee, Attendance and Payroll remain Not Assessed for formal completion until current-source route/permission/ownership, transaction, integration and browser acceptance evidence is complete. The P0 foundation gates remain release blockers.

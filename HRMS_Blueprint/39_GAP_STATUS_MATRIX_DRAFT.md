@@ -546,3 +546,10 @@ Existing company/employee predicates and route permission gates were observed. E
 
 - GAP-0154 is a narrower re-discovery of GAP-0089, not a separate root cause: both identify the KYC automation task cancellation update by task ID without company/actor ownership predicates. GAP-0089 already covers the cancellation path and related task-input write boundaries.
 - Preserve GAP-0154 as a historical ID, mark it Superseded duplicate/subset, and track one remediation under GAP-0089. GAP-0089 remains Open/P1; no code or runtime verification is implied.
+
+
+## 2026-12-14 — Phase 142 current-source revalidation (HRMS-CORR-002)
+- Audited canonical `main` SHA `0f2c639b56d8ccfbb106b0000ba0308b64617bdc`; see `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-142.md`.
+- GAP-0001: Fixed — Awaiting HTTP/browser E2E. GAP-0002: Open pending exhaustive two-company model/route coverage. GAP-0003: Open P0; 82 operational Prisma models vs 76 legacy T-SQL table declarations; six model/table gaps; no canonical PostgreSQL tenant migration baseline. GAP-0004: Partially implemented; signup/lease/seed/activation exist, paid promotion remains inventory-only. GAP-0005: Partially implemented; manual Platform Admin recovery queue/retry exists, no autonomous worker or database-backed crash/concurrency proof. GAP-0006: Open P0; shared/Central/MinIO backup and verified restore remain absent; deletion stays blocked.
+- Exact SHA CI runs 48542040766 (Backend Tests) and 48542040733 (Tenant Migration PostgreSQL Integration) succeeded before this documentation-only commit; these do not close the missing acceptance tests.
+- No finding newly closed; no test executed in this review; no app code/schema/SQL/migration changed.
