@@ -449,7 +449,7 @@ const attendanceService = {
   },
 
   approveOvertime: async (db, id, companyId, { type }) => {
-    if (!['paid', 'comp_off'].includes(type)) throw new Error('INVALID_OVERTIME_TYPE');
+    if (!['pay', 'comp_off'].includes(type)) throw new Error('INVALID_OVERTIME_TYPE');
     return db.$transaction(async (tx) => {
       const record = await tx.attendance.findFirst({
         where: { id, employee: { company_id: companyId }, ot_status: 'pending', overtime_hours: { gt: 0 } },
