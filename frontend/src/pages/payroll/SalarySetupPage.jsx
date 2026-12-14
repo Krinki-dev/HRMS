@@ -29,6 +29,10 @@ export default function SalarySetupPage() {
   const [tab, setTab] = useState('structures');
   const [structureModal, setStructureModal] = useState(null);
   const [structureName, setStructureName] = useState('');
+  const [basicPercent, setBasicPercent] = useState('40');
+  const [hraPercent, setHraPercent] = useState('50');
+  const [daMonthly, setDaMonthly] = useState('0');
+  const [taMonthly, setTaMonthly] = useState('0');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [assignEmp, setAssignEmp] = useState('');
   const [ctcAnnual, setCtcAnnual] = useState('');
@@ -87,18 +91,47 @@ export default function SalarySetupPage() {
 
   const openNewStructure = () => {
     setStructureName('');
+    setBasicPercent('40');
+    setHraPercent('50');
+    setDaMonthly('0');
+    setTaMonthly('0');
     setStructureModal({ mode: 'create' });
   };
   const openEditStructure = (structure) => {
     setStructureName(structure.name || '');
+    const components = Array.isArray(structure.components) ? structure.components : [];
+    const getValue = (code, fallback) => components.find((item) => item?.code === code)?.value ?? fallback;
+    setBasicPercent(String(getValue('basic', 40)));
+    setHraPercent(String(getValue('hra', 50)));
+    setDaMonthly(String(Number(getValue('da', 0)) / 100));
+    setTaMonthly(String(Number(getValue('ta', 0)) / 100));
     setStructureModal({ id: structure.id, mode: 'edit' });
   };
   const saveStructureForm = () => {
+    const basicPct = Number(basicPercent);
+    const hraPct = Number(hraPercent);
+    const daRupees = Number(daMonthly || 0);
+    const taRupees = Number(taMonthly || 0);
     if (!structureName.trim()) {
       toast.error('Enter a salary structure name');
       return;
     }
-    saveStructure.mutate({ name: structureName.trim(), components: structureModal?.id ? undefined : [] });
+    if (!Number.isFinite(basicPct) || basicPct < 0 || basicPct > 100 ||
+        !Number.isFinite(hraPct) || hraPct < 0 || hraPct > 100 ||
+        !Number.isFinite(daRupees) || daRupees < 0 ||
+        !Number.isFinite(taRupees) || taRupees < 0) {
+      toast.error('Enter valid salary component values');
+      return;
+    }
+    saveStructure.mutate({
+      name: structureName.trim(),
+      components: [
+        { code: 'basic', value: basicPct },
+        { code: 'hra', value: hraPct },
+        { code: 'da', value: toPaise(daRupees) },
+        { code: 'ta', value: toPaise(taRupees) },
+      ],
+    });
   };
   const submitSalary = () => {
     if (!assignEmp || !structId || !ctcAnnual || Number(ctcAnnual) <= 0) {
@@ -124,7 +157,7 @@ export default function SalarySetupPage() {
             <div className="flex justify-between items-center gap-3">
               <div>
                 <h3 className="font-semibold text-gray-900">Company salary structures</h3>
-                <p className="text-sm text-gray-500">Create reusable salary plan names for employee assignments.</p>
+                <p className="text-sm text-gray-500">Define the Basic, HRA, DA and TA rules used when assigning employee salary.</p>
               </div>
               <Button onClick={openNewStructure}>+ New Structure</Button>
             </div>
@@ -157,7 +190,7 @@ export default function SalarySetupPage() {
         {tab === 'assign' && (
           <div className="space-y-5">
             <Alert type="info">
-              Annual CTC is entered in rupees and stored in paise. The current default breakup calculates Basic at 40% and HRA at 20% of monthly CTC, with the balance as Special Allowance. PF and ESI use the configured default statutory rates; Professional Tax and TDS default to zero until configured.
+              Annual CTC is entered in rupees and stored in paise. The selected structure controls Basic as a percentage of monthly CTC, HRA as a percentage of Basic, and fixed monthly DA/TA; Special Allowance is the remainder. PF and ESI use statutory default rates; Professional Tax and TDS default to zero until configured.
             </Alert>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Select
@@ -244,13 +277,16 @@ export default function SalarySetupPage() {
         }
       >
         <div className="py-2">
-          <Input
-            label="Structure Name"
-            required
-            placeholder="e.g. Full-time Staff"
-            value={structureName}
-            onChange={(event) => setStructureName(event.target.value)}
-          />
+          <div className="space-y-3">
+            <Input label="Structure Name" required placeholder="e.g. Full-time Staff" value={structureName} onChange={(event) => setStructureName(event.target.value)} />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <Input label="Basic (% of monthly CTC)" type="number" min="0" max="100" value={basicPercent} onChange={(event) => setBasicPercent(event.target.value)} />
+              <Input label="HRA (% of Basic)" type="number" min="0" max="100" value={hraPercent} onChange={(event) => setHraPercent(event.target.value)} />
+              <Input label="DA (fixed monthly ₹)" type="number" min="0" value={daMonthly} onChange={(event) => setDaMonthly(event.target.value)} />
+              <Input label="TA (fixed monthly ₹)" type="number" min="0" value={taMonthly} onChange={(event) => setTaMonthly(event.target.value)} />
+            </div>
+            <p className="text-xs text-gray-500">Special Allowance is calculated as the remaining gross amount after Basic, HRA, DA, TA and employer statutory contributions.</p>
+          </div>
         </div>
       </Modal>
 
