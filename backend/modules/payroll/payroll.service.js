@@ -1,5 +1,6 @@
 ﻿const logger = require('../../shared/utils/logger');
 const emailService = require('../../shared/utils/emailService');
+const { randomUUID } = require('node:crypto');
 
 const payrollService = {
 
@@ -294,45 +295,153 @@ const payrollService = {
   },
 
   publishRun: async (db, runId, companyId) => {
-    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
-    if (!run) throw new Error('NOT_FOUND');
-    if (run.status !== 'locked') throw new Error('NOT_LOCKED');
-    await db.payslips.updateMany({ where: { payroll_run_id: runId, employee: { company_id: companyId } }, data: { is_published: true } });
+    const publishedPayslips = await db.$transaction(async (tx) => {
+      const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+      if (!run) throw new Error('NOT_FOUND');
+      if (run.status !== 'locked') throw new Error('NOT_LOCKED');
 
-    const publishedPayslips = await db.payslips.findMany({
-      where: { payroll_run_id: runId, is_published: true, employee: { company_id: companyId } },
-      include: {
-        employee: {
-          select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true },
-        },
-      },
-    });
-
-    const emailTasks = publishedPayslips.map((p) => {
-      const recipient = p.employee?.work_email || p.employee?.personal_email;
-      if (!recipient) return Promise.resolve({ skipped: true, reason: 'no_email', payslipId: p.id });
-      const name = `${p.employee.first_name || ''} ${p.employee.last_name || ''}`.trim() || recipient;
-      return emailService.sendPayslip(db, companyId, {
-        email: recipient,
-        name,
-        month: run.month,
-        year:  run.year,
-        netSalary: p.net_salary,
+      await tx.payslips.updateMany({
+        where: { payroll_run_id: runId, employee: { company_id: companyId } },
+        data: { is_published: true },
       });
-    });
 
-    const emailResults = await Promise.allSettled(emailTasks);
-    emailResults.forEach((result, idx) => {
-      if (result.status === 'rejected') {
+      const payslips = await tx.payslips.findMany({
+        where: { payroll_run_id: runId, employee: { company_id: companyId } },
+        include: {
+          employee: {
+            select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true },
+          },
+        },
+      });
+
+      if (payslips.length) {
+        await tx.payroll_publication_deliveries.createMany({
+          data: payslips.map((payslip) => {
+            const recipient = payslip.employee?.work_email || payslip.employee?.personal_email || null;
+            return {
+              company_id: companyId,
+              payroll_run_id: runId,
+              payslip_id: payslip.id,
+              recipient_email: recipient,
+              status: recipient ? 'pending' : 'skipped',
+              last_error: recipient ? null : 'NO_EMPLOYEE_EMAIL',
+            };
+          }),
+          skipDuplicates: true,
+        });
+
+        for (const payslip of payslips) {
+          const recipient = payslip.employee?.work_email || payslip.employee?.personal_email || null;
+          if (!recipient) {
+            await tx.payroll_publication_deliveries.updateMany({
+              where: { company_id: companyId, payslip_id: payslip.id, status: { in: ['pending', 'failed', 'skipped'] } },
+              data: { status: 'skipped', recipient_email: null, last_error: 'NO_EMPLOYEE_EMAIL' },
+            });
+          } else {
+            // A previously skipped row becomes eligible if an email address is later added.
+            await tx.payroll_publication_deliveries.updateMany({
+              where: { company_id: companyId, payslip_id: payslip.id, status: 'skipped' },
+              data: { status: 'pending', recipient_email: recipient, last_error: null },
+            });
+            await tx.payroll_publication_deliveries.updateMany({
+              where: { company_id: companyId, payslip_id: payslip.id, status: { in: ['pending', 'failed'] } },
+              data: { recipient_email: recipient },
+            });
+          }
+        }
+      }
+
+      return { run, payslips };
+    }, { isolationLevel: 'Serializable' });
+
+    const summary = { sent: 0, failed: 0, skipped: 0, alreadySent: 0, inProgress: 0 };
+    for (const payslip of publishedPayslips.payslips) {
+      const recipient = payslip.employee?.work_email || payslip.employee?.personal_email;
+      if (!recipient) {
+        summary.skipped += 1;
+        continue;
+      }
+
+      const delivery = await db.payroll_publication_deliveries.findFirst({
+        where: { company_id: companyId, payroll_run_id: runId, payslip_id: payslip.id },
+      });
+      if (!delivery) {
+        summary.failed += 1;
+        logger.error('[Payroll/PublishRun] Delivery ledger row missing', { runId, payslipId: payslip.id });
+        continue;
+      }
+      if (delivery.status === 'sent') {
+        summary.alreadySent += 1;
+        continue;
+      }
+
+      const claimToken = randomUUID();
+      const now = new Date();
+      const claim = await db.payroll_publication_deliveries.updateMany({
+        where: {
+          id: delivery.id,
+          company_id: companyId,
+          OR: [
+            { status: { in: ['pending', 'failed'] } },
+            { status: 'sending', locked_until: { lt: now } },
+          ],
+        },
+        data: {
+          status: 'sending',
+          claim_token: claimToken,
+          locked_until: new Date(now.getTime() + 5 * 60 * 1000),
+          attempt_count: { increment: 1 },
+          last_error: null,
+        },
+      });
+      if (claim.count !== 1) {
+        summary.inProgress += 1;
+        continue;
+      }
+
+      const name = `${payslip.employee.first_name || ''} ${payslip.employee.last_name || ''}`.trim() || recipient;
+      try {
+        const result = await emailService.sendPayslip(db, companyId, {
+          email: recipient,
+          name,
+          month: publishedPayslips.run.month,
+          year: publishedPayslips.run.year,
+          netSalary: payslip.net_salary,
+        });
+        if (result?.success !== true) {
+          const reason = result?.reason || 'EMAIL_NOT_SENT';
+          await db.payroll_publication_deliveries.updateMany({
+            where: { id: delivery.id, status: 'sending', claim_token: claimToken },
+            data: { status: 'failed', locked_until: null, claim_token: null, last_error: reason },
+          });
+          summary.failed += 1;
+          continue;
+        }
+        await db.payroll_publication_deliveries.updateMany({
+          where: { id: delivery.id, status: 'sending', claim_token: claimToken },
+          data: { status: 'sent', sent_at: new Date(), locked_until: null, claim_token: null, last_error: null },
+        });
+        summary.sent += 1;
+      } catch (error) {
+        await db.payroll_publication_deliveries.updateMany({
+          where: { id: delivery.id, status: 'sending', claim_token: claimToken },
+          data: {
+            status: 'failed',
+            locked_until: null,
+            claim_token: null,
+            last_error: String(error?.message || error).slice(0, 1000),
+          },
+        });
         logger.error('[Payroll/PublishRun] Payslip email failed', {
           runId,
-          payslipId: publishedPayslips[idx]?.id,
-          error: result.reason?.message || result.reason,
+          payslipId: payslip.id,
+          error: error?.message || error,
         });
+        summary.failed += 1;
       }
-    });
+    }
 
-    return { published: true };
+    return { published: true, delivery: summary };
   },
 
   deleteRun: async (db, runId, companyId) => {
