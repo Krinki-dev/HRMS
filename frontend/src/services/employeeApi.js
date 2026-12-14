@@ -41,6 +41,15 @@ export const employeeApi = {
   deleteBankAccount: (id, bid) => api.delete(`/employees/${id}/bank/${bid}`).then(r => r.data),
 
   addDocument: (id, data) => api.post(`/employees/${id}/documents`, data).then(r => r.data),
+  uploadDocument: (id, data) => {
+    const fd = new FormData();
+    fd.append('document', data.file);
+    fd.append('documentType', data.documentType);
+    fd.append('documentName', data.documentName);
+    if (data.documentNumber) fd.append('documentNumber', data.documentNumber);
+    if (data.expiryDate) fd.append('expiryDate', data.expiryDate);
+    return api.post(`/employees/${id}/documents/upload`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
+  },
   deleteDocument: (id, did) => api.delete(`/employees/${id}/documents/${did}`).then(r => r.data),
 
   createLogin: (id, data) => api.post(`/employees/${id}/create-login`, data).then(r => r.data),
