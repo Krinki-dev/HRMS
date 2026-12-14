@@ -1,0 +1,51 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const requireSettingsAdminRole = require('../shared/middleware/requireSettingsAdminRole');
+
+function invoke(role) {
+  let nextCalled = false;
+  let statusCode;
+  let body;
+  const req = { user: { role } };
+  const res = {
+    status(code) { statusCode = code; return this; },
+    json(value) { body = value; return this; },
+  };
+  requireSettingsAdminRole(req, res, () => { nextCalled = true; });
+  return { nextCalled, statusCode, body };
+}
+
+test('shared Settings admin guard allows only canonical settings admin roles', () => {
+  for (const role of ['company_admin', 'hr_manager', 'super_admin']) {
+    assert.equal(invoke(role).nextCalled, true, role);
+  }
+});
+
+test('shared Settings admin guard denies Manager and ordinary employee roles', () => {
+  for (const role of ['Manager', 'manager', 'employee', 'HR Admin', undefined]) {
+    const result = invoke(role);
+    assert.equal(result.nextCalled, false, String(role));
+    assert.equal(result.statusCode, 403);
+    assert.equal(result.body.code, 'FORBIDDEN');
+  }
+});
+
+test('legacy Attendance shift and holiday writes use setup and Settings admin guards', () => {
+  const routes = fs.readFileSync(
+    path.join(__dirname, '../modules/attendance/attendance.routes.js'),
+    'utf8'
+  );
+  const guarded = [
+    /router\.post\s*\('\/shifts',[^\n]*requireSetupComplete, requireSettingsAdminRole/,
+    /router\.put\s*\('\/shifts\/:id',[^\n]*requireSetupComplete, requireSettingsAdminRole/,
+    /router\.delete\('\/shifts\/:id',[^\n]*requireSetupComplete, requireSettingsAdminRole/,
+    /router\.post\s*\('\/holidays',[^\n]*requireSetupComplete, requireSettingsAdminRole/,
+    /router\.delete\('\/holidays\/:id',[^\n]*requireSetupComplete, requireSettingsAdminRole/,
+    /router\.post\s*\('\/holidays\/load-national',[^\n]*requireSetupComplete, requireSettingsAdminRole/,
+  ];
+  for (const pattern of guarded) assert.match(routes, pattern);
+});
