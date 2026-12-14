@@ -171,8 +171,14 @@ const leaveService = {
     if (start > end) return { days: 0, workingDays: 0 };
 
     const empShift = await db.employee_shifts.findFirst({
-      where:   { employee_id: employeeId, deleted_at: null },
+      where: {
+        employee_id: employeeId,
+        effective_from: { lte: start },
+        OR: [{ effective_to: null }, { effective_to: { gte: start } }],
+        shift: { company_id: companyId, deleted_at: null },
+      },
       include: { shift: true },
+      orderBy: { effective_from: 'desc' },
     }).catch(() => null);
 
     const weekOffs = (() => {
