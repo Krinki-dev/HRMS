@@ -82,3 +82,21 @@ test('employee document uploads are stored privately and downloads require sensi
   assert.match(controller, /minio\.uploadFile\([\s\S]*'employee-documents'/);
   assert.match(controller, /minio\.minioClient\.getObject/);
 });
+
+
+const { validateEmployeeDocumentBuffer } = require('../modules/employees/employeeDocumentValidation');
+
+test('employee document validation checks file signatures, not only client MIME types', () => {
+  assert.equal(validateEmployeeDocumentBuffer(Buffer.from('%PDF-1.7 test'), 'application/pdf'), true);
+  assert.equal(validateEmployeeDocumentBuffer(Buffer.from('not a PDF'), 'application/pdf'), false);
+  assert.equal(validateEmployeeDocumentBuffer(Buffer.from([0xff, 0xd8, 0xff, 0x00]), 'image/jpeg'), true);
+  assert.equal(validateEmployeeDocumentBuffer(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'image/png'), true);
+  assert.equal(validateEmployeeDocumentBuffer(Buffer.from('%PDF-1.7'), 'image/png'), false);
+  assert.equal(validateEmployeeDocumentBuffer(Buffer.alloc(0), 'application/pdf'), false);
+});
+
+test('employee document upload invokes fail-closed malware scanning before MinIO storage', () => {
+  const controller = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.controller.js'), 'utf8');
+  assert.match(controller, /clamavScanner\.scanBuffer\(req\.file\.buffer\)/);
+  assert.ok(controller.indexOf('clamavScanner.scanBuffer') < controller.indexOf('minio.uploadFile'));
+});
