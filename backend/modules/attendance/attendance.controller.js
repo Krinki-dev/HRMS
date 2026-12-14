@@ -153,8 +153,17 @@ const ctrl = {
     try {
       const { name, startTime, endTime } = req.body;
       if (!name || !startTime || !endTime) return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time, and end time are required.');
-      sendSuccess(res, await svc.createShift(req.db, req.user.companyId, req.body), 'Shift created.', 201);
-    } catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+      const settingsPayload = {
+        ...req.body,
+        lateGraceMins: req.body.lateGraceMins ?? req.body.lateGraceMinutes,
+        earlyLeaveMins: req.body.earlyLeaveMins ?? req.body.earlyGraceMinutes,
+        weekOffs: req.body.weekOffs ?? ['sunday'],
+      };
+      sendSuccess(res, await settingsService.createShift(req.db, req.user.companyId, settingsPayload), 'Shift created.', 201);
+    } catch (e) {
+      if (e.message === 'MISSING_FIELDS') return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time, and end time are required.');
+      sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
+    }
   },
 
   updateShift: async (req, res) => {
@@ -186,13 +195,22 @@ const ctrl = {
     try {
       const { date, name } = req.body;
       if (!date || !name) return sendError(res, ERROR_CODES.VALIDATION, 'Date and name are required.');
-      sendSuccess(res, await svc.addHoliday(req.db, req.user.companyId, req.body), 'Holiday added.', 201);
-    } catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+      const settingsPayload = {
+        ...req.body,
+        applicableBranches: req.body.applicableBranches ?? req.body.branchIds ?? (req.body.branchId ? [req.body.branchId] : []),
+        recurringYearly: req.body.recurringYearly ?? req.body.isRecurring ?? false,
+      };
+      sendSuccess(res, await settingsService.addHoliday(req.db, req.user.companyId, settingsPayload), 'Holiday added.', 201);
+    } catch (e) {
+      if (e.message === 'DUPLICATE_DATE') return sendError(res, ERROR_CODES.DUPLICATE, 'A holiday already exists on this date.');
+      sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
+    }
   },
 
   deleteHoliday: async (req, res) => {
-    try { sendSuccess(res, await svc.deleteHoliday(req.db, req.params.id, req.user.companyId), 'Holiday removed.'); }
-    catch (e) {
+    try {
+      sendSuccess(res, await settingsService.deleteHoliday(req.db, req.user.companyId, req.params.id), 'Holiday removed.');
+    } catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Holiday not found.', 404);
       sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
     }
