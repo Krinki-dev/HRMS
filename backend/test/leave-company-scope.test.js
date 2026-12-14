@@ -31,7 +31,7 @@ function baseDb(overrides = {}) {
       update: async () => ({}),
       ...overrides.leave_types,
     },
-    employee_shifts: { findFirst: async () => null },
+    employee_shifts: { findFirst: async () => null, ...overrides.employee_shifts },
     holidays: { findMany: async () => [] },
   };
 }
