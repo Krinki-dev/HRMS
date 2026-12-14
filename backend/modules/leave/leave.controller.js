@@ -12,6 +12,17 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'NOT_FOUND') {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'Leave record or employee not found.', 404);
     }
+    if (e.message === 'ALREADY_DECIDED' || e.code === 'P2034') {
+      return sendError(res, ERROR_CODES.DUPLICATE, 'Leave application changed concurrently. Refresh and retry.', 409);
+    }
+    if (e.message === 'OVERLAPPING_LEAVE') return sendError(res, ERROR_CODES.VALIDATION, 'Leave dates overlap an existing application.', 409);
+    if (e.message === 'INSUFFICIENT_BALANCE') return sendError(res, ERROR_CODES.VALIDATION, 'Insufficient leave balance.');
+    if (e.message === 'INVALID_LEAVE_TYPE') return sendError(res, ERROR_CODES.VALIDATION, 'Invalid or inactive leave type.');
+    if (e.message === 'NO_WORKING_DAYS') return sendError(res, ERROR_CODES.VALIDATION, 'Selected dates contain no working days.');
+    if (e.message === 'INVALID_DATES') return sendError(res, ERROR_CODES.VALIDATION, 'Invalid leave date range.');
+    if (e.message === 'REASON_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'A rejection reason is required.');
+    if (e.message === 'CANNOT_CANCEL') return sendError(res, ERROR_CODES.VALIDATION, 'This leave application cannot be cancelled.');
+    if (e.message === 'PAST_LEAVE') return sendError(res, ERROR_CODES.VALIDATION, 'Approved past leave cannot be cancelled.');
     console.error('[Leave]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
