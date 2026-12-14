@@ -47,6 +47,27 @@ export const useAuthStore = create(
 
       updateToken: (accessToken) => set({ accessToken }),
 
+      updateUser: (user) => set((state) => ({
+        user: {
+          id: user?.id ?? state.user?.id ?? null,
+          name: user?.name ?? state.user?.name ?? null,
+          email: user?.email ?? state.user?.email ?? null,
+          role: user?.role ?? state.user?.role ?? null,
+          employeeId: user?.employeeId ?? null,
+          employee: user?.employee ?? null,
+          permissions: user?.permissions ?? {},
+          is_platform_admin: user?.is_platform_admin ?? false,
+          plan: user?.plan ?? state.user?.plan ?? 'free',
+          isSetupComplete: user?.isSetupComplete ?? state.user?.isSetupComplete ?? true,
+          isFirstLogin: user?.isFirstLogin ?? state.user?.isFirstLogin ?? false,
+          planExpiresAt: user?.planExpiresAt ?? state.user?.planExpiresAt ?? null,
+          tenantId: user?.tenantId ?? state.user?.tenantId ?? null,
+          subdomain: user?.subdomain ?? state.user?.subdomain ?? null,
+          companyName: user?.companyName ?? state.user?.companyName ?? null,
+          companyLogoUrl: user?.companyLogoUrl ?? state.user?.companyLogoUrl ?? null,
+        },
+      })),
+
       logout: () => {
         // Remove any access token left by older versions; tokens are memory-only.
         localStorage.removeItem('accessToken');
