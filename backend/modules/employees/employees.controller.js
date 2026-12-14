@@ -194,6 +194,8 @@ module.exports = {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'Document file is unavailable.', 404);
     }
     res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     stream.on('error', (error) => {
       logger.error('[Employees/DocumentDownload] Stream failed', { documentId: document.id, error: error.message });
