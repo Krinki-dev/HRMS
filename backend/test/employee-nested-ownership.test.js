@@ -74,3 +74,42 @@ test('empty bulk replacements atomically clear education, family, and prior empl
   assert.deepEqual(await extended.prevEmploymentService.bulkReplace(db, COMPANY_A, 'employee-a', []), { count: 0 });
   assert.deepEqual(cleared, ['education', 'family', 'previous']);
 });
+
+
+test('onboarding draft saveStep rejects a foreign or inactive employee link before updating the draft', async () => {
+  let draftLookup = false;
+  let draftUpdate = false;
+  const db = {
+    employees: { findFirst: async () => null },
+    employee_onboarding_draft: {
+      findFirst: async () => { draftLookup = true; return { completed_steps: '[]' }; },
+      updateMany: async () => { draftUpdate = true; return { count: 1 }; },
+    },
+  };
+
+  await assert.rejects(
+    () => extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, FOREIGN_EMPLOYEE),
+    /NOT_FOUND/
+  );
+  assert.equal(draftLookup, false);
+  assert.equal(draftUpdate, false);
+});
+
+test('onboarding draft saveStep accepts only an active employee in the same company', async () => {
+  let update;
+  const db = {
+    employees: { findFirst: async ({ where }) => {
+      assert.equal(where.company_id, COMPANY_A);
+      assert.deepEqual(where.status, { in: ['active', 'probation', 'notice'] });
+      return { id: 'employee-a' };
+    } },
+    employee_onboarding_draft: {
+      findFirst: async () => ({ completed_steps: '[]' }),
+      updateMany: async (args) => { update = args; return { count: 1 }; },
+    },
+  };
+
+  await extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, 'employee-a');
+  assert.equal(update.data.employee_id, 'employee-a');
+  assert.equal(update.where.company_id, COMPANY_A);
+});
