@@ -422,7 +422,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   await t.test('concurrent publication calls claim each payslip email only once', async () => {
-    const concurrentRun = await payrollService.createRun(db, companyA.id, 4, YEAR);
+    const concurrentRun = await payrollService.createRun(db, companyA.id, 8, YEAR);
     await payrollService.processRun(db, concurrentRun.id, companyA.id, 'tester');
     await payrollService.lockRun(db, concurrentRun.id, companyA.id, 'tester');
 
