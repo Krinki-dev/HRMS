@@ -117,23 +117,74 @@ const payrollService = {
     const startDate = new Date(year, month - 1, 1);
     const endDate   = new Date(year, month - 1, daysInMonth, 23, 59, 59);
 
+    const holidayRows = await tx.holidays.findMany({
+      where: { company_id: companyId, deleted_at: null, date: { gte: startDate, lte: endDate } },
+      select: { date: true },
+    });
+    const holidayKeys = new Set(holidayRows.map((holiday) => new Date(holiday.date).toISOString().slice(0, 10)));
+    const workingDateKeys = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(Date.UTC(year, month - 1, day));
+      const dayOfWeek = date.getUTCDay();
+      const key = date.toISOString().slice(0, 10);
+      if (dayOfWeek !== 0 && dayOfWeek !== 6 && !holidayKeys.has(key)) workingDateKeys.push(key);
+    }
+
     const attendanceRecs = await tx.attendance.findMany({
       where: {
-        date:     { gte: startDate, lte: endDate },
-        employee: { company_id: companyId },
+        date: { gte: startDate, lte: endDate },
+        employee: { company_id: companyId, deleted_at: null },
       },
-      select: { employee_id: true, status: true, overtime_hours: true },
+      select: { employee_id: true, date: true, status: true, overtime_hours: true },
     });
 
     const attMap = {};
-    for (const r of attendanceRecs) {
-      if (!attMap[r.employee_id]) attMap[r.employee_id] = { present: 0, absent: 0, halfDayLop: 0, onLeave: 0, otHours: 0 };
-      const m = attMap[r.employee_id];
-      if      (r.status === 'present')  m.present++;
-      else if (r.status === 'absent')   m.absent++;
-      else if (r.status === 'half_day') { m.present += 0.5; m.halfDayLop += 0.5; }
-      else if (r.status === 'on_leave') { m.onLeave++; m.present++; } 
-      m.otHours += r.overtime_hours || 0;
+    for (const record of attendanceRecs) {
+      if (!attMap[record.employee_id]) attMap[record.employee_id] = { present: 0, onLeave: 0, otHours: 0, byDate: {} };
+      const employeeAttendance = attMap[record.employee_id];
+      const dateKey = new Date(record.date).toISOString().slice(0, 10);
+      employeeAttendance.byDate[dateKey] = record.status;
+      if (record.status === 'present') employeeAttendance.present++;
+      else if (record.status === 'half_day') employeeAttendance.present += 0.5;
+      else if (record.status === 'on_leave') employeeAttendance.onLeave++;
+      employeeAttendance.otHours += record.overtime_hours || 0;
+    }
+
+    const leaveApplications = await tx.leave_applications.findMany({
+      where: {
+        employee_id: { in: employees.map((employee) => employee.id) },
+        status: 'approved',
+        from_date: { lte: endDate },
+        to_date: { gte: startDate },
+        leave_type: { company_id: companyId, deleted_at: null },
+      },
+      select: {
+        employee_id: true,
+        from_date: true,
+        to_date: true,
+        days: true,
+        half_day: true,
+        leave_type: { select: { is_paid: true } },
+      },
+    });
+
+    const leaveByEmployeeDate = {};
+    for (const application of leaveApplications) {
+      const fromKey = new Date(application.from_date).toISOString().slice(0, 10);
+      const toKey = new Date(application.to_date).toISOString().slice(0, 10);
+      let remainingDays = Number(application.days) || 0;
+      if (application.half_day) remainingDays = Math.min(remainingDays, 0.5);
+      if (!leaveByEmployeeDate[application.employee_id]) leaveByEmployeeDate[application.employee_id] = {};
+      for (const dateKey of workingDateKeys) {
+        if (dateKey < fromKey || dateKey > toKey || remainingDays <= 0) continue;
+        const leaveDays = Math.min(1, remainingDays);
+        const previous = leaveByEmployeeDate[application.employee_id][dateKey];
+        leaveByEmployeeDate[application.employee_id][dateKey] = {
+          days: Math.max(previous?.days || 0, leaveDays),
+          isPaid: previous ? previous.isPaid && application.leave_type.is_paid : application.leave_type.is_paid,
+        };
+        remainingDays -= leaveDays;
+      }
     }
 
     const companyEmpIds = employees.map(e => e.id);
@@ -168,8 +219,20 @@ const payrollService = {
       const salary = emp.salaries[0];
       if (!salary) continue;
 
-      const att     = attMap[emp.id] || { present: workingDays, absent: 0, halfDayLop: 0, onLeave: 0, otHours: 0 };
-      const lopDays = Math.min(workingDays, Math.max(0, att.absent + (att.halfDayLop || 0)));
+      const att = attMap[emp.id] || { present: 0, onLeave: 0, otHours: 0, byDate: {} };
+      const approvedLeave = leaveByEmployeeDate[emp.id] || {};
+      let lopDays = 0;
+      for (const dateKey of workingDateKeys) {
+        const status = att.byDate[dateKey];
+        const leave = approvedLeave[dateKey];
+        const paidLeaveDays = leave?.isPaid ? leave.days : 0;
+        const unpaidLeaveDays = leave && !leave.isPaid ? leave.days : 0;
+        if (status === 'present') continue;
+        if (status === 'absent') lopDays += Math.max(0, 1 - paidLeaveDays);
+        else if (status === 'half_day') lopDays += Math.max(0, 0.5 - paidLeaveDays);
+        else if (status === 'on_leave' || !status) lopDays += unpaidLeaveDays;
+      }
+      lopDays = Math.min(workingDays, Math.max(0, lopDays));
       const paidDays = Math.max(0, workingDays - lopDays);
       const ratio    = workingDays > 0 ? paidDays / workingDays : 1;
 
