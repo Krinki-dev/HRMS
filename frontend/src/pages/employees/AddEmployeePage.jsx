@@ -1201,9 +1201,9 @@ export default function AddEmployeePage() {
             <StepHero icon="🏦" color="teal" title="Bank Account & Statutory IDs" subtitle="Salary account, PAN, UAN and ESI IP — all in one place" />
             <Section title="Salary Bank Account" emoji="💳" compact>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <F label="Bank Name"><TI placeholder="e.g., State Bank of India" value={bank.bankName} onChange={e => setBank(p => ({ ...p, bankName: e.target.value }))} /></F>
-                <F label="Account Number"><TI placeholder="Account number" value={bank.accountNumber} onChange={e => setBank(p => ({ ...p, accountNumber: e.target.value }))} /></F>
-                <F label="IFSC Code"><TI placeholder="e.g., SBIN0001234" value={bank.ifscCode} maxLength={11} onChange={e => setBank(p => ({ ...p, ifscCode: e.target.value.toUpperCase() }))} /></F>
+                <F label="Bank Name" error={errors.bankName}><TI placeholder="e.g., State Bank of India" value={bank.bankName} onChange={e => setBank(p => ({ ...p, bankName: e.target.value }))} /></F>
+                <F label="Account Number" error={errors.bankAccount}><TI placeholder="Account number" value={bank.accountNumber} onChange={e => setBank(p => ({ ...p, accountNumber: e.target.value }))} /></F>
+                <F label="IFSC Code" error={errors.bankIfsc}><TI placeholder="e.g., SBIN0001234" value={bank.ifscCode} maxLength={11} onChange={e => setBank(p => ({ ...p, ifscCode: e.target.value.toUpperCase() }))} /></F>
                 <F label="Account Type">
                   <SI value={bank.accountType} onChange={e => setBank(p => ({ ...p, accountType: e.target.value }))}
                     options={[{ value:'savings',label:'💰 Savings' },{ value:'current',label:'🔄 Current' },{ value:'salary',label:'💼 Salary Account' }]} />
