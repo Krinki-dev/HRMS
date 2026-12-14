@@ -201,6 +201,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       salaryStructureId: structA.id,
       ctcAnnual: 24000000,
       effectiveFrom: new Date(YEAR, 0, 1),
+      pt_monthly: 20000,
+      tds_monthly: 10000,
     });
     assert.equal(assigned.employee_id, emp3.id);
     assert.equal(assigned.salary_structure_id, structA.id);
@@ -209,6 +211,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(assigned.hra, Math.round(assigned.basic * 0.5));
     assert.equal(assigned.da, 10000);
     assert.equal(assigned.ta, 5000);
+    assert.equal(assigned.pt_monthly, 20000);
+    assert.equal(assigned.tds_monthly, 10000);
     assert.equal(assigned.basic + assigned.hra + assigned.da + assigned.ta + assigned.special_allowance, assigned.gross_monthly);
     assert.equal(assigned.net_monthly, assigned.gross_monthly - assigned.pf_employee - assigned.esi_employee - assigned.pt_monthly - assigned.tds_monthly);
 
@@ -217,6 +221,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       salaryStructureId: structA.id,
       ctcAnnual: 30000000,
       effectiveFrom: new Date(YEAR, 0, 1),
+      pt_monthly: 20000,
+      tds_monthly: 10000,
     });
     assert.equal(corrected.id, assigned.id, 'same-day correction updates the current salary row instead of creating overlapping history');
     assert.equal(corrected.ctc_annual, 30000000);
