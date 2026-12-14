@@ -1688,3 +1688,10 @@ Remaining Employee gates include GAP-0002/GAP-0046 company and relation isolatio
 **Disposition:** Source remediation + PostgreSQL rollback test committed; exact-head CI pending. GAP-0106 remains Open pending exact-head CI and concurrency/retry tests. See `cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md`.
 
 Payroll still has open GAP-0138 (manual LOP full recalculation), GAP-0081 (salary structure company ownership), GAP-0086 (payslip child-reader company integrity), GAP-0107 (encashment-to-payslip traceability), GAP-0139 (publication idempotency) and GAP-0145 (payslip email attachment/copy mismatch). Do not sign off Payroll yet. No production/customer data, payment/email provider or deployment was touched.
+
+
+## Phase 114 additional remediation — GAP-0081 Payroll salary structure ownership (2026-12-14)
+
+`setEmployeeSalary` now validates the active, non-deleted salary structure by `id + authenticated company_id` after verifying the Employee Master owner and before changing any salary history. The prior history close and new salary insert execute in one Serializable Prisma transaction. Added foreign employee, foreign/deleted salary structure and same-company success tests; controller maps `SALARY_STRUCTURE_NOT_FOUND` to 404.
+
+**Disposition:** Source remediation committed; exact-head CI pending. Keep GAP-0081 open until CI passes and the salary-history read path defensively validates relation ownership. See `cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md`.
