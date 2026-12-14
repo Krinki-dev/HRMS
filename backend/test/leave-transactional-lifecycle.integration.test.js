@@ -65,6 +65,22 @@ test('Leave application, approval, rejection and cancellation transitions are at
     assert.equal(balance.pending, 1);
   });
 
+  await t.test('concurrent overlapping applications reserve balance only once', async () => {
+    const outcomes = await Promise.allSettled([
+      apply(9, 'Concurrent application A'),
+      apply(9, 'Concurrent application B'),
+    ]);
+    assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
+    const applications = await db.leave_applications.findMany({
+      where: { employee_id: employee.id, from_date: new Date('2027-01-09T00:00:00.000Z') },
+    });
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    assert.equal(applications.length, 1);
+    assert.equal(balance.pending, 1);
+  });
+
   await t.test('concurrent approval has one winner and credits attendance/balance once', async () => {
     const application = await db.leave_applications.findFirst({
       where: { employee_id: employee.id, from_date: new Date('2027-01-05T00:00:00.000Z') },
