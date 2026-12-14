@@ -704,8 +704,19 @@ export default function AddEmployeePage() {
       }
 
       if (step === 2 && id) {
-        await employeeApi.upsertAddress(id, 'local',     localAddr).catch(() => {});
-        await employeeApi.upsertAddress(id, 'permanent', sameLocal ? localAddr : permAddr).catch(() => {});
+        const hasAddress = (address) => Object.values(address || {}).some((value) => String(value ?? '').trim() !== '');
+        if (hasAddress(localAddr)) await employeeApi.upsertAddress(id, 'local', localAddr);
+        const permanentAddress = sameLocal ? localAddr : permAddr;
+        if (hasAddress(permanentAddress)) await employeeApi.upsertAddress(id, 'permanent', permanentAddress);
+      }
+      // The employee row is created at step 3, after the address step.
+      // Persist the previously entered addresses now, and let failures block
+      // progression so the user can retry instead of silently losing data.
+      if (step === 3 && id) {
+        const hasAddress = (address) => Object.values(address || {}).some((value) => String(value ?? '').trim() !== '');
+        if (hasAddress(localAddr)) await employeeApi.upsertAddress(id, 'local', localAddr);
+        const permanentAddress = sameLocal ? localAddr : permAddr;
+        if (hasAddress(permanentAddress)) await employeeApi.upsertAddress(id, 'permanent', permanentAddress);
       }
       if (step === 4 && id) { const v = edu.filter(e => e.eduLevel); if (v.length) await employeeApi.bulkEducation(id, v); }
       if (step === 5 && id && family.length) await employeeApi.bulkFamily(id, family);
