@@ -121,3 +121,36 @@ test('employee update can explicitly clear nullable profile and identity fields'
   assert.equal(updateData.aadhaar_number, null);
   assert.equal(updateData.pan_number, null);
 });
+
+
+test('soft deleting an employee also disables their login in the same transaction', async () => {
+  let employeeUpdate;
+  let userUpdate;
+  const tx = {
+    employees: {
+      findFirst: async () => ({
+        id: 'employee-a', company_id: 'company-a', employee_code: 'A-001',
+        first_name: 'Asha', last_name: 'Rao', date_of_leaving: null,
+      }),
+      update: async ({ data }) => { employeeUpdate = data; return data; },
+    },
+    users: {
+      updateMany: async ({ where, data }) => {
+        userUpdate = { where, data };
+        return { count: 1 };
+      },
+    },
+    audit_logs: { create: async () => ({ id: 'audit-a' }) },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+
+  await employeeService.softDelete(db, 'company-a', 'employee-a');
+
+  assert.equal(employeeUpdate.status, 'terminated');
+  assert.ok(employeeUpdate.deleted_at instanceof Date);
+  assert.ok(employeeUpdate.date_of_leaving instanceof Date);
+  assert.deepEqual(userUpdate.where, {
+    employee_id: 'employee-a', company_id: 'company-a', deleted_at: null,
+  });
+  assert.deepEqual(userUpdate.data, { is_active: false });
+});
