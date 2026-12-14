@@ -82,13 +82,13 @@ test('regularization submission rejects an employee outside the company', async 
 test('regularization rejection verifies request employee ownership before update', async () => {
   let employeeQuery;
   let updateCalled = false;
-  const db = {
+  const tx = {
     regularization_requests: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, { id: 'request-b', status: 'pending' });
         return { id: 'request-b', employee_id: employeeB };
       },
-      update: async () => { updateCalled = true; },
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
     },
     employees: {
       findFirst: async ({ where }) => {
@@ -97,6 +97,7 @@ test('regularization rejection verifies request employee ownership before update
       },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
     service.rejectRegularization(db, 'request-b', companyA, 'manager-a', 'Invalid'),
     /NOT_FOUND/
@@ -113,4 +114,48 @@ test('today attendance rejects an employee outside the authenticated company', a
   };
   await assert.rejects(service.getToday(db, employeeB, companyA), /NOT_FOUND/);
   assert.equal(attendanceQueried, false);
+});
+
+test('regularization approval commits attendance and decision in one transaction', async () => {
+  const operations = [];
+  const tx = {
+    regularization_requests: {
+      findFirst: async () => ({
+        id: 'request-a', employee_id: 'employee-a', date: new Date('2026-12-01'),
+        requested_checkin: new Date('2026-12-01T03:30:00Z'),
+        requested_checkout: new Date('2026-12-01T12:30:00Z'),
+      }),
+      updateMany: async (args) => { operations.push(['claim', args]); return { count: 1 }; },
+    },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    attendance: { upsert: async (args) => { operations.push(['attendance', args]); } },
+  };
+  const db = { $transaction: async (callback, options) => {
+    assert.equal(options.isolationLevel, 'Serializable');
+    return callback(tx);
+  } };
+  await service.approveRegularization(db, 'request-a', companyA, 'manager-a');
+  assert.equal(operations.length, 2);
+  assert.equal(operations[0][0], 'claim');
+  assert.equal(operations[0][1].where.status, 'pending');
+  assert.equal(operations[1][0], 'attendance');
+  assert.equal(operations[1][1].create.regularized, true);
+});
+
+test('regularization approval does not apply attendance if the pending request was already decided', async () => {
+  let attendanceWrites = 0;
+  const tx = {
+    regularization_requests: {
+      findFirst: async () => ({
+        id: 'request-a', employee_id: 'employee-a', date: new Date('2026-12-01'),
+        requested_checkin: null, requested_checkout: null,
+      }),
+      updateMany: async () => ({ count: 0 }),
+    },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    attendance: { upsert: async () => { attendanceWrites++; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(service.approveRegularization(db, 'request-a', companyA, 'manager-a'), /ALREADY_DECIDED/);
+  assert.equal(attendanceWrites, 0);
 });
