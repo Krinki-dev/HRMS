@@ -363,7 +363,7 @@ export default function EmployeeProfilePage() {
                             : '🔓 View Numbers'
                           }
                         </button>
-                        {isHR && emp.aadhaarMasked && (
+                        {isHR && (emp.aadhaarMasked || emp.panMasked || emp.uanMasked || emp.esiIpMasked || emp.bankAccounts?.length) && (
                           <button onClick={() => setKycOpen(true)}
                             className="text-xs text-purple-600 hover:underline">
                             🪪 Verify via UIDAI
