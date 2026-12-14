@@ -15,7 +15,7 @@ async function requireCompanyEmployee(db, companyId, employeeId) {
   if (!employeeId) throw new Error('NOT_FOUND');
   const employee = await db.employees.findFirst({
     where: { id: employeeId, company_id: companyId, deleted_at: null },
-    select: { id: true, reporting_to: true },
+    select: { id: true, reporting_to: true, branch_id: true },
   });
   if (!employee) throw new Error('NOT_FOUND');
   return employee;
@@ -162,38 +162,63 @@ const leaveService = {
   },
 
   calculateDays: async (db, companyId, employeeId, { fromDate, toDate, halfDay }) => {
-    await requireCompanyEmployee(db, companyId, employeeId);
+    const employee = await requireCompanyEmployee(db, companyId, employeeId);
     if (halfDay) return { days: 0.5, workingDays: 0.5 };
     logger.debug(`${THEME.ICONS.PROCESS} Calculating leave days: ${fromDate} to ${toDate}`);
 
     const start = new Date(fromDate);
-    const end   = new Date(toDate);
+    const end = new Date(toDate);
     if (start > end) return { days: 0, workingDays: 0 };
 
-    const empShift = await db.employee_shifts.findFirst({
-      where:   { employee_id: employeeId, deleted_at: null },
-      include: { shift: true },
-    }).catch(() => null);
-
-    const weekOffs = (() => {
-      try { return JSON.parse(empShift?.shift?.week_offs || '["sunday"]'); }
-      catch { return ['sunday']; }
-    })();
+    const shiftAssignments = await db.employee_shifts.findMany({
+      where: {
+        employee_id: employeeId,
+        deleted_at: null,
+        effective_from: { lte: end },
+        OR: [{ effective_to: null }, { effective_to: { gte: start } }],
+        shift: { company_id: companyId, deleted_at: null, is_active: true },
+      },
+      include: { shift: { select: { week_offs: true } } },
+      orderBy: { effective_from: 'desc' },
+    });
 
     const holidays = await db.holidays.findMany({
       where: { company_id: companyId, deleted_at: null, date: { gte: start, lte: end } },
-      select: { date: true },
+      select: { date: true, applicable_branches: true },
     });
-    const holidayDates = new Set(holidays.map(h => h.date.toISOString().slice(0,10)));
+    const holidayDates = new Set(holidays
+      .filter((holiday) => {
+        let branches = [];
+        try { branches = JSON.parse(holiday.applicable_branches || '[]'); } catch {}
+        return !Array.isArray(branches) || branches.length === 0 || branches.includes(employee.branch_id);
+      })
+      .map((holiday) => holiday.date.toISOString().slice(0, 10)));
 
-    const DAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
-    let days = 0;
-    const cur = new Date(start);
-    while (cur <= end) {
-      if (!weekOffs.includes(DAYS[cur.getDay()]) && !holidayDates.has(cur.toISOString().slice(0,10))) {
-        days++;
+    const parseWeekOffs = (raw) => {
+      try {
+        const parsed = Array.isArray(raw) ? raw : JSON.parse(raw || '[0,6]');
+        if (!Array.isArray(parsed)) return [0, 6];
+        const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+        return parsed.map((day) => typeof day === 'string' ? names.indexOf(day.toLowerCase()) : Number(day))
+          .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
+      } catch {
+        return [0, 6];
       }
-      cur.setDate(cur.getDate() + 1);
+    };
+
+    let days = 0;
+    const cur = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+    const endKey = end.toISOString().slice(0, 10);
+    while (cur.toISOString().slice(0, 10) <= endKey) {
+      const dateKey = cur.toISOString().slice(0, 10);
+      const assignment = shiftAssignments.find((row) => {
+        const fromKey = new Date(row.effective_from).toISOString().slice(0, 10);
+        const toKey = row.effective_to ? new Date(row.effective_to).toISOString().slice(0, 10) : null;
+        return fromKey <= dateKey && (!toKey || toKey >= dateKey);
+      });
+      const weekOffs = assignment ? parseWeekOffs(assignment.shift?.week_offs) : [0, 6];
+      if (!weekOffs.includes(cur.getUTCDay()) && !holidayDates.has(dateKey)) days++;
+      cur.setUTCDate(cur.getUTCDate() + 1);
     }
     return { days, workingDays: days };
   },
