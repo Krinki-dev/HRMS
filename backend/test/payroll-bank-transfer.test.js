@@ -60,3 +60,10 @@ test('employee self-service payslips require an active employee bound to the aut
   const serializerEnd = routes.indexOf('async function requireActiveSessionEmployee', serializerStart);
   assert.doesNotMatch(routes.slice(serializerStart, serializerEnd), /pdf_url|employee_id|payroll_run_id|deleted_at/);
 });
+
+
+test('PF and ESI statutory reports require employee sensitive-data permission', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/payroll/payroll.routes.js'), 'utf8');
+  assert.match(routes, /router\.get\('\/reports\/pf-statement',\s*checkPermission\('payroll', 'view'\), checkSensitivePermission\('employees', 'view_sensitive'\), c\.pfStatement\)/);
+  assert.match(routes, /router\.get\('\/reports\/esi-statement',\s*checkPermission\('payroll', 'view'\), checkSensitivePermission\('employees', 'view_sensitive'\), c\.esiStatement\)/);
+});
