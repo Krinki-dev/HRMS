@@ -109,6 +109,24 @@ test('Leave application, approval, rejection and cancellation transitions are at
     );
   });
 
+  await t.test('half-day leave writes a half-day attendance status for payroll proration', async () => {
+    const application = await leaveService.apply(db, employee.id, company.id, {
+      leaveTypeId: leaveType.id,
+      fromDate: '2027-01-13',
+      toDate: '2027-01-13',
+      halfDay: true,
+      halfDaySession: 'first_half',
+      reason: 'Half-day leave',
+    });
+    assert.equal(application.days, 0.5);
+    await leaveService.approveLeave(db, application.id, company.id, 'approver', null, true);
+    const record = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: new Date('2027-01-13T00:00:00.000Z') } },
+    });
+    assert.equal(record.status, 'half_day');
+    assert.equal(record.leave_application_id, application.id);
+  });
+
   await t.test('rejection and pending cancellation release reserved balance exactly once', async () => {
     const rejected = await apply(6, 'Reject me');
     await leaveService.rejectLeave(db, rejected.id, company.id, 'approver', 'Not approved', null, true);
