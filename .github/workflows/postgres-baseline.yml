@@ -14,6 +14,8 @@ on:
       - "backend/test/payroll-publication-migration.test.js"
       - "backend/db-migrations/20261214_leave_attendance_provenance.sql"
       - "backend/test/leave-attendance-provenance-migration.test.js"
+      - "backend/db-migrations/20261214_employee_leave_locks.sql"
+      - "backend/test/employee-leave-locks-migration.test.js"
       - ".github/workflows/postgres-baseline.yml"
   pull_request:
     paths:
@@ -85,6 +87,8 @@ jobs:
         run: node --test test/payroll-publication-migration.test.js
       - name: Verify leave attendance provenance migration is idempotent
         run: node --test test/leave-attendance-provenance-migration.test.js
+      - name: Verify employee leave mutex migration is idempotent
+        run: node --test test/employee-leave-locks-migration.test.js
       - name: Verify generated schema matches the Prisma datamodel
         run: |
           npx prisma migrate diff \
