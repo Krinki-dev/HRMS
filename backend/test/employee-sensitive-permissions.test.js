@@ -70,7 +70,7 @@ test('sensitive payload gate checks bulk rows and permits ordinary non-sensitive
 
 
 test('employee document uploads are stored privately and downloads require sensitive permission', () => {
-  assert.match(routes, /PRIVATE_DOCUMENT_DIR = path\.join\(__dirname, '\.\.\/\.\.\/\.\.\/private-uploads\/employee-documents'\)/);
+  assert.match(routes, /storage: multer\.memoryStorage\(\)/);
   assert.match(routes, /documentUpload\.single\('document'\)/);
   const downloadStart = routes.indexOf("router.get(\n  '/:id/documents/:did/download'");
   const downloadEnd = routes.indexOf("\n);", downloadStart);
@@ -78,4 +78,7 @@ test('employee document uploads are stored privately and downloads require sensi
   assert.match(downloadRoute, /checkPermission\('employees', 'view'\)/);
   assert.match(downloadRoute, /checkSensitivePermission\('employees', 'view_sensitive'\)/);
   assert.match(downloadRoute, /ctrl\.downloadDocument/);
+  const controller = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.controller.js'), 'utf8');
+  assert.match(controller, /minio\.uploadFile\([\s\S]*'employee-documents'/);
+  assert.match(controller, /minio\.minioClient\.getObject/);
 });
