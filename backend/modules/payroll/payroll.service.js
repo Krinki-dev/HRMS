@@ -678,7 +678,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id },
+      where:   { payroll_run_id: run.id, employee: { company_id: companyId } },
       include: {
         employee: {
           select: {
