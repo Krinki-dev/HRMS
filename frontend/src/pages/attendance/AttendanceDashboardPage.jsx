@@ -75,6 +75,31 @@ export default function AttendanceDashboardPage() {
     refetchInterval: 60000,
   });
   const overtimeRecords = overtimeData?.data || [];
+  const { data: regularizationData, isLoading: regularizationLoading } = useQuery({
+    queryKey: ['attendance-regularization-pending'],
+    queryFn: attendanceApi.getPending,
+    enabled: canManageAttendance,
+    refetchInterval: 60000,
+  });
+  const regularizationRecords = regularizationData?.data || [];
+  const approveRegMutation = useMutation({
+    mutationFn: (id) => attendanceApi.approveReg(id),
+    onSuccess: () => {
+      toast.success('Attendance regularization approved');
+      queryClient.invalidateQueries({ queryKey: ['attendance-regularization-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance-dashboard'] });
+    },
+    onError: (error) => toast.error(error.response?.data?.message || 'Approval failed'),
+  });
+  const rejectRegMutation = useMutation({
+    mutationFn: ({ id, reason }) => attendanceApi.rejectReg(id, reason),
+    onSuccess: () => {
+      toast.success('Attendance regularization rejected');
+      setRejectReasons({});
+      queryClient.invalidateQueries({ queryKey: ['attendance-regularization-pending'] });
+    },
+    onError: (error) => toast.error(error.response?.data?.message || 'Rejection failed'),
+  });
   const approveOTMutation = useMutation({
     mutationFn: ({ id, type }) => attendanceApi.approveOT(id, type),
     onSuccess: () => {
@@ -329,6 +354,53 @@ export default function AttendanceDashboardPage() {
             </div>
           )}
         </>
+      )}
+
+      {canManageAttendance && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+          <div>
+            <h3 className="font-semibold text-gray-900 text-sm">Pending Attendance Regularizations</h3>
+            <p className="text-xs text-gray-500">Review employee-requested attendance corrections before they affect payroll.</p>
+          </div>
+          {regularizationLoading ? (
+            <div className="flex justify-center py-4"><Spinner /></div>
+          ) : regularizationRecords.length === 0 ? (
+            <p className="text-sm text-gray-500 py-2">No regularization requests pending.</p>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {regularizationRecords.map((record) => (
+                <div key={record.id} className="py-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{record.employee?.first_name} {record.employee?.last_name} <span className="text-xs text-gray-500">({record.employee?.employee_code})</span></p>
+                      <p className="text-xs text-gray-500">{new Date(record.date).toLocaleDateString('en-IN')} · {record.reason}</p>
+                      <p className="text-xs text-gray-500">Requested: {record.requested_checkin ? new Date(record.requested_checkin).toLocaleTimeString('en-IN') : '—'} to {record.requested_checkout ? new Date(record.requested_checkout).toLocaleTimeString('en-IN') : '—'}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" disabled={approveRegMutation.isPending} onClick={() => approveRegMutation.mutate(record.id)}>Approve</Button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      value={rejectReasons[record.id] || ''}
+                      onChange={(event) => setRejectReasons((previous) => ({ ...previous, [record.id]: event.target.value }))}
+                      placeholder="Reason for rejection (minimum 10 characters)"
+                      className="flex-1 min-w-56 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={(rejectReasons[record.id] || '').trim().length < 10 || rejectRegMutation.isPending}
+                      onClick={() => rejectRegMutation.mutate({ id: record.id, reason: rejectReasons[record.id].trim() })}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {canManageAttendance && (
