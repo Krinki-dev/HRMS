@@ -90,15 +90,50 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     },
   });
 
+  const emp3 = await db.employees.create({
+    data: { company_id: companyA.id, employee_code: 'A-003', first_name: 'Dev', last_name: 'Test', status: 'inactive' },
+  });
+
   t.after(async () => {
-    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
+    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
-    await db.employee_salaries.deleteMany({ where: { id: { in: [salary1.id, salary2.id, salaryB.id] } } });
+    await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+
+  await t.test('salary assignment rejects a foreign-company structure without closing current salary', async () => {
+    await assert.rejects(
+      () => payrollService.setEmployeeSalary(db, companyA.id, {
+        employee_id: emp1.id,
+        salary_structure_id: structB.id,
+        ctc_annual: 36000000,
+        effective_from: new Date(YEAR, 1, 1),
+      }),
+      /SALARY_STRUCTURE_NOT_FOUND/
+    );
+    const current = await db.employee_salaries.findFirst({
+      where: { employee_id: emp1.id, effective_to: null },
+    });
+    assert.equal(current.id, salary1.id, 'rejected foreign structure must not close the current salary row');
+  });
+
+  await t.test('salary assignment accepts the Salary Setup camelCase payload and derives a valid breakup', async () => {
+    const assigned = await payrollService.setEmployeeSalary(db, companyA.id, {
+      employeeId: emp3.id,
+      salaryStructureId: structA.id,
+      ctcAnnual: 24000000,
+      effectiveFrom: new Date(YEAR, 0, 1),
+    });
+    assert.equal(assigned.employee_id, emp3.id);
+    assert.equal(assigned.salary_structure_id, structA.id);
+    assert.ok(assigned.basic > 0);
+    assert.equal(assigned.basic + assigned.hra + assigned.da + assigned.ta + assigned.special_allowance, assigned.gross_monthly);
+    assert.equal(assigned.net_monthly, assigned.gross_monthly - assigned.pf_employee - assigned.esi_employee - assigned.pt_monthly - assigned.tds_monthly);
   });
 
   let run;
