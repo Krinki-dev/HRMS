@@ -6,11 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const requireSettingsAdminRole = require('../shared/middleware/requireSettingsAdminRole');
 
-function invoke(role) {
+function invoke(role, isPlatformAdmin = false) {
   let nextCalled = false;
   let statusCode;
   let body;
-  const req = { user: { role } };
+  const req = { user: { role, is_platform_admin: isPlatformAdmin } };
   const res = {
     status(code) { statusCode = code; return this; },
     json(value) { body = value; return this; },
@@ -23,6 +23,10 @@ test('shared Attendance settings guard accepts seeded HR admin labels and canoni
   for (const role of ['company_admin', 'Company Admin', 'hr_admin', 'HR Admin', 'hr_manager', 'HR Manager', 'super_admin', 'Super Admin', 'admin']) {
     assert.equal(invoke(role).nextCalled, true, role);
   }
+});
+
+test('trusted platform-admin context bypasses the tenant role label allowlist', () => {
+  assert.equal(invoke('Platform Operator', true).nextCalled, true);
 });
 
 test('shared Settings admin guard denies Manager and ordinary employee roles', () => {
