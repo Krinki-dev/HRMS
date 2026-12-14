@@ -77,3 +77,11 @@ test('password login blocks deleted and terminated employee accounts', () => {
   const method = service.slice(start, end);
   assert.match(method, /user\.employee_id && \(!user\.employee \|\| user\.employee\.deleted_at \|\| user\.employee\.status === 'terminated'\)/);
 });
+
+
+test('refresh token cannot renew a session for a deleted or terminated employee', () => {
+  const start = routes.indexOf("router.post('/refresh'");
+  const end = routes.indexOf("router.", start + 20);
+  const route = routes.slice(start, end > start ? end : undefined);
+  assert.match(route, /user\.employee_id && \(!user\.employee \|\| user\.employee\.deleted_at \|\| user\.employee\.status === 'terminated'\)/);
+});
