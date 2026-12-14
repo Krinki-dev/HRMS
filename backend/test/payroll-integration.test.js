@@ -111,6 +111,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   let run;
+  let foreignLinkedPayslip;
   await t.test('createRun + processRun computes gross/PF/ESI/net for Company A only', async () => {
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
     const result = await payrollService.processRun(db, run.id, companyA.id, 'tester');
@@ -140,6 +141,38 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     // Company B must be completely absent from Company A's run.
     const leaked = payslips.find((p) => p.employee_id === empB.id);
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
+  });
+
+  await t.test('payslip readers exclude a foreign employee linked to this company run', async () => {
+    foreignLinkedPayslip = await db.payslips.create({
+      data: {
+        payroll_run_id: run.id,
+        employee_id: empB.id,
+        month: MONTH,
+        year: YEAR,
+        working_days: 20,
+        present_days: 20,
+        paid_days: 20,
+        gross: 200000,
+        basic: 100000,
+        hra: 100000,
+        pf_employee: 12000,
+        esi_employee: 1500,
+        total_deductions: 13500,
+        net_salary: 186500,
+      },
+    });
+    const list = await payrollService.listPayslips(db, run.id, companyA.id);
+    const monthly = await payrollService.monthlyReport(db, companyA.id, MONTH, YEAR);
+    const bank = await payrollService.bankTransferReport(db, companyA.id, MONTH, YEAR);
+    const pf = await payrollService.pfStatement(db, companyA.id, MONTH, YEAR);
+    const esi = await payrollService.esiStatement(db, companyA.id, MONTH, YEAR);
+    assert.equal(list.data.length, 2);
+    assert.equal(monthly.payslips.length, 2);
+    assert.equal(bank.payslips.length, 2);
+    assert.equal(pf.payslips.length, 2);
+    assert.equal(esi.payslips.length, 1);
+    assert.equal(list.data.some((payslip) => payslip.employee_id === empB.id), false);
   });
 
   await t.test('foreign-company salary structure cannot mutate employee salary history in PostgreSQL', async () => {
@@ -191,7 +224,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(updated.total_deductions, expectedPf + expectedEsi + updated.pt + updated.tds + updated.other_deductions);
     assert.equal(updated.net_salary, Math.max(0, expectedGross + updated.other_earnings - updated.total_deductions));
 
-    const all = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
+    const all = await db.payslips.findMany({ where: { payroll_run_id: run.id, employee: { company_id: companyA.id } } });
     const refreshedRun = await db.payroll_runs.findFirst({ where: { id: run.id, company_id: companyA.id } });
     assert.equal(refreshedRun.total_employees, all.length);
     assert.equal(refreshedRun.total_gross, all.reduce((sum, row) => sum + row.gross + row.other_earnings, 0));
@@ -332,8 +365,12 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     const published = await payrollService.publishRun(db, run.id, companyA.id);
     assert.equal(published.published, true);
 
-    const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
+    const payslips = await db.payslips.findMany({
+      where: { payroll_run_id: run.id, employee: { company_id: companyA.id } },
+    });
     assert.ok(payslips.every((p) => p.is_published === true));
+    const foreignPayslipAfterPublish = await db.payslips.findFirst({ where: { id: foreignLinkedPayslip.id } });
+    assert.equal(foreignPayslipAfterPublish.is_published, false, 'foreign employee payslip must not be published by Company A');
   });
 
   await t.test('deleteRun refuses to delete a locked run', async () => {
