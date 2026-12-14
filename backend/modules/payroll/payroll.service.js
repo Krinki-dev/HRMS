@@ -100,7 +100,7 @@ const payrollService = {
     if (['locked', 'published'].includes(run.status)) throw new Error('ALREADY_LOCKED');
 
     const previousPayslips = await tx.payslips.findMany({
-      where: { payroll_run_id: runId },
+      where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
       select: { id: true },
     });
     if (previousPayslips.length > 0) {
@@ -307,7 +307,7 @@ const payrollService = {
       totalNet        += netSalary;
     }
 
-    await tx.payslips.deleteMany({ where: { payroll_run_id: runId } });
+    await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
     const createdPayslips = [];
     for (const payslip of payslips) {
       createdPayslips.push(await tx.payslips.create({
@@ -368,7 +368,7 @@ const payrollService = {
       if (claimed.count !== 1) throw new Error('NOT_LOCKED');
 
       await tx.payslips.updateMany({
-        where: { payroll_run_id: runId, employee: { company_id: companyId } },
+        where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
         data: { is_published: true },
       });
 
@@ -415,7 +415,7 @@ const payrollService = {
     if (['locked', 'published'].includes(run.status)) throw new Error('CANNOT_DELETE_LOCKED');
 
     const payslips = await tx.payslips.findMany({
-      where: { payroll_run_id: runId },
+      where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
       select: { id: true },
     });
     if (payslips.length > 0) {
@@ -424,7 +424,7 @@ const payrollService = {
         data: { status: 'approved', payslip_id: null },
       });
     }
-    await tx.payslips.deleteMany({ where: { payroll_run_id: runId } });
+    await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
     await tx.payroll_bonuses.deleteMany({ where: { payroll_run_id: runId } });
     await tx.payroll_runs.delete({ where: { id: runId } });
     return { deleted: true };
@@ -473,7 +473,7 @@ const payrollService = {
     const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
     if (!run) throw new Error('NOT_FOUND');
     const payslip = await db.payslips.findFirst({
-      where: { payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId } },
+      where: { payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId, deleted_at: null } },
       include: {
         payroll_run: true,
         employee: {
@@ -568,7 +568,7 @@ const payrollService = {
     });
 
     const totals = await tx.payslips.aggregate({
-      where: { payroll_run_id: runId },
+      where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
       _sum: { gross: true, other_earnings: true, total_deductions: true, net_salary: true },
       _count: { _all: true },
     });
@@ -802,7 +802,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id },
+      where:   { payroll_run_id: run.id, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: { select: { first_name: true, last_name: true, employee_code: true, department: { select: { name: true } } } },
       },
@@ -840,7 +840,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id, pf_employee: { gt: 0 } },
+      where:   { payroll_run_id: run.id, pf_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { first_name: true, last_name: true, employee_code: true, uan_number: true },
@@ -863,7 +863,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id, esi_employee: { gt: 0 } },
+      where:   { payroll_run_id: run.id, esi_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { first_name: true, last_name: true, employee_code: true, esi_ip_number: true },
