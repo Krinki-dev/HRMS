@@ -76,8 +76,8 @@ const payrollService = {
     return run;
   },
 
-  processRun: async (db, runId, companyId, processedBy) => {
-    const run = await db.payroll_runs.findFirst({
+  processRun: async (db, runId, companyId, processedBy) => tx.$transaction(async (tx) => {
+    const run = await tx.payroll_runs.findFirst({
       where: { id: runId, company_id: companyId },
     });
     if (!run)               throw new Error('NOT_FOUND');
@@ -85,7 +85,7 @@ const payrollService = {
 
     const { month, year } = run;
 
-    const employees = await db.employees.findMany({
+    const employees = await tx.employees.findMany({
       where: {
         company_id: companyId,
         status:     { in: ['active', 'probation', 'notice'] },
@@ -101,12 +101,12 @@ const payrollService = {
     });
 
     const daysInMonth = new Date(year, month, 0).getDate();
-    const workingDays = await payrollService._getWorkingDays(db, companyId, month, year, daysInMonth);
+    const workingDays = await payrollService._getWorkingDays(tx, companyId, month, year, daysInMonth);
 
     const startDate = new Date(year, month - 1, 1);
     const endDate   = new Date(year, month - 1, daysInMonth, 23, 59, 59);
 
-    const attendanceRecs = await db.attendance.findMany({
+    const attendanceRecs = await tx.attendance.findMany({
       where: {
         date:     { gte: startDate, lte: endDate },
         employee: { company_id: companyId },
@@ -116,18 +116,18 @@ const payrollService = {
 
     const attMap = {};
     for (const r of attendanceRecs) {
-      if (!attMap[r.employee_id]) attMap[r.employee_id] = { present: 0, absent: 0, onLeave: 0, otHours: 0 };
+      if (!attMap[r.employee_id]) attMap[r.employee_id] = { present: 0, absent: 0, halfDayLop: 0, onLeave: 0, otHours: 0 };
       const m = attMap[r.employee_id];
       if      (r.status === 'present')  m.present++;
       else if (r.status === 'absent')   m.absent++;
-      else if (r.status === 'half_day') m.present += 0.5;
+      else if (r.status === 'half_day') { m.present += 0.5; m.halfDayLop += 0.5; }
       else if (r.status === 'on_leave') { m.onLeave++; m.present++; } 
       m.otHours += r.overtime_hours || 0;
     }
 
     const companyEmpIds = employees.map(e => e.id);
     const encashments = companyEmpIds.length > 0
-      ? await db.leave_encashments.findMany({
+      ? await tx.leave_encashments.findMany({
           where: {
             employee_id:    { in: companyEmpIds },
             status:         'approved',
@@ -142,7 +142,7 @@ const payrollService = {
       encashMap[e.employee_id] = (encashMap[e.employee_id] || 0) + e.total_amount;
     }
 
-    const bonuses = await db.payroll_bonuses.findMany({
+    const bonuses = await tx.payroll_bonuses.findMany({
       where: { payroll_run_id: runId },
     });
     const bonusMap = {};
@@ -157,8 +157,8 @@ const payrollService = {
       const salary = emp.salaries[0];
       if (!salary) continue;
 
-      const att     = attMap[emp.id] || { present: workingDays, absent: 0, onLeave: 0, otHours: 0 };
-      const lopDays = Math.max(0, att.absent);
+      const att     = attMap[emp.id] || { present: workingDays, absent: 0, halfDayLop: 0, onLeave: 0, otHours: 0 };
+      const lopDays = Math.min(workingDays, Math.max(0, att.absent + (att.halfDayLop || 0)));
       const paidDays = Math.max(0, workingDays - lopDays);
       const ratio    = workingDays > 0 ? paidDays / workingDays : 1;
 
@@ -216,12 +216,12 @@ const payrollService = {
       totalNet        += netSalary;
     }
 
-    await db.payslips.deleteMany({ where: { payroll_run_id: runId } });
+    await tx.payslips.deleteMany({ where: { payroll_run_id: runId } });
     if (payslips.length > 0) {
-      await db.payslips.createMany({ data: payslips });
+      await tx.payslips.createMany({ data: payslips });
     }
 
-    const updatedRun = await db.payroll_runs.update({
+    const updatedRun = await tx.payroll_runs.update({
       where: { id: runId },
       data: {
         total_employees:  payslips.length,
@@ -235,14 +235,14 @@ const payrollService = {
     });
 
     if (encashments.length > 0) {
-      await db.leave_encashments.updateMany({
+      await tx.leave_encashments.updateMany({
         where: { id: { in: encashments.map(e => e.id) } },
         data:  { status: 'paid' },
       });
     }
 
     return { run: updatedRun, payslipCount: payslips.length };
-  },
+  }, { isolationLevel: 'Serializable' }),
 
   lockRun: async (db, runId, companyId, lockedBy) => {
     const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
