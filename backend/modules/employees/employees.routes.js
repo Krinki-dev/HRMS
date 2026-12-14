@@ -131,6 +131,7 @@ router.post(
   '/',
   requireSetupComplete,
   checkPermission('employees', 'create'),
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.create
 );
 
@@ -139,6 +140,7 @@ router.put(
   '/:id',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.update
 );
 router.delete(
@@ -175,12 +177,14 @@ router.post(
   '/:id/bank',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['accountNumber']),
   ctrl.addBankAccount
 );
 router.put(
   '/:id/bank/:bid',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['accountNumber']),
   ctrl.updateBankAccount
 );
 router.delete(
