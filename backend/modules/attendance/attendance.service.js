@@ -510,6 +510,7 @@ const attendanceService = {
   },
 
   approveOvertime: async (db, id, companyId, { type }) => db.$transaction(async (tx) => {
+    if (!['pay', 'comp_off'].includes(type)) throw new Error('INVALID_OVERTIME_TYPE');
     const record = await tx.attendance.findFirst({
       where: { id, employee: { company_id: companyId, deleted_at: null }, ot_status: 'pending' },
     });
@@ -525,23 +526,43 @@ const attendanceService = {
       const compOffType = await tx.leave_types.findFirst({
         where: { company_id: companyId, code: 'CO', deleted_at: null },
       });
-      if (compOffType) {
-        const year = new Date(record.date).getFullYear();
-        await tx.leave_balances.upsert({
-          where: {
-            employee_id_leave_type_id_year: {
-              employee_id: record.employee_id, leave_type_id: compOffType.id, year,
-            },
+      if (!compOffType) throw new Error('COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED');
+
+      const year = new Date(record.date).getFullYear();
+      await tx.leave_balances.upsert({
+        where: {
+          employee_id_leave_type_id_year: {
+            employee_id: record.employee_id, leave_type_id: compOffType.id, year,
           },
-          update: { accrued: { increment: record.overtime_hours >= 8 ? 1 : 0.5 } },
-          create: {
-            employee_id: record.employee_id,
-            leave_type_id: compOffType.id,
-            year,
-            opening: 0,
-            accrued: record.overtime_hours >= 8 ? 1 : 0.5,
-          },
-        });
+        },
+        update: { accrued: { increment: record.overtime_hours >= 8 ? 1 : 0.5 } },
+        create: {
+          employee_id: record.employee_id,
+          leave_type_id: compOffType.id,
+          year,
+          opening: 0,
+          accrued: record.overtime_hours >= 8 ? 1 : 0.5,
+        },
+      });
+    } else {
+      const salary = await tx.employee_salaries.findFirst({
+        where: {
+          employee_id: record.employee_id,
+          effective_from: { lte: record.date },
+          OR: [{ effective_to: null }, { effective_to: { gt: record.date } }],
+        },
+        include: { salary_structure: { select: { components: true } } },
+        orderBy: { effective_from: 'desc' },
+      });
+      let components = [];
+      try {
+        components = typeof salary?.salary_structure?.components === 'string'
+          ? JSON.parse(salary.salary_structure.components)
+          : salary?.salary_structure?.components || [];
+      } catch { components = []; }
+      const overtimeRule = Array.isArray(components) ? components.find((item) => item?.code === 'overtime') : null;
+      if (!Number.isFinite(Number(overtimeRule?.value)) || Number(overtimeRule.value) <= 0) {
+        throw new Error('OT_RATE_NOT_CONFIGURED');
       }
     }
   }),
