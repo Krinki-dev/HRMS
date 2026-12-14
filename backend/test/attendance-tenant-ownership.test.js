@@ -25,7 +25,7 @@ test('check-in does not persist location or IP until a privacy policy is approve
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     attendance: {
       findFirst: async () => null,
-      upsert: async (args) => { created = args.create; },
+      create: async ({ data }) => { created = data; },
     },
     employee_shifts: { findFirst: async () => null },
   };
