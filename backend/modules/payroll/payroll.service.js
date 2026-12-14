@@ -83,6 +83,13 @@ const payrollService = {
       });
       if (!run) throw new Error('NOT_FOUND');
       if (run.status === 'locked') throw new Error('ALREADY_LOCKED');
+      if (run.status !== 'draft') throw new Error('ALREADY_PROCESSED');
+
+      const claimed = await tx.payroll_runs.updateMany({
+        where: { id: runId, company_id: companyId, status: 'draft' },
+        data: { status: 'processing' },
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_PROCESSED');
 
       const { month, year } = run;
       const daysInMonth = new Date(year, month, 0).getDate();
