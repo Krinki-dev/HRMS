@@ -139,3 +139,25 @@ test('shift assignment rejects an empty employee list', async () => {
 
   assert.equal(db.calls.transaction, 0);
 });
+
+test('shift assignment refuses an effective date before the active assignment began', async () => {
+  const db = createDb({
+    employees: [{ id: EMPLOYEE_A }],
+    activeAssignments: [{
+      employee_id: EMPLOYEE_A,
+      effective_from: new Date('2026-12-01T00:00:00.000Z'),
+      shift: { company_id: COMPANY_A },
+    }],
+  });
+
+  await assert.rejects(
+    settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
+      employeeIds: [EMPLOYEE_A],
+      effectiveFrom: '2026-11-30',
+    }),
+    /INVALID_EFFECTIVE_DATE/
+  );
+
+  assert.equal(db.calls.updates.length, 0);
+  assert.equal(db.calls.creates.length, 0);
+});
