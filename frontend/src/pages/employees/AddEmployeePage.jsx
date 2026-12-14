@@ -656,6 +656,11 @@ export default function AddEmployeePage() {
     if (step === 3) {
       if (!p1b.dateOfJoining) e.dateOfJoining = 'Date of joining is required';
     }
+    if (step === 7 && [bank.bankName, bank.accountNumber, bank.ifscCode].some((value) => String(value || '').trim())) {
+      if (!bank.bankName.trim()) e.bankName = 'Bank name is required';
+      if (!bank.accountNumber.trim()) e.bankAccount = 'Account number is required';
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(bank.ifscCode || '').toUpperCase())) e.bankIfsc = 'Enter a valid 11-character IFSC code';
+    }
     if (step === 8) {
       docs.forEach((doc, index) => {
         if (doc.file && (!doc.documentType || !doc.documentName.trim())) e[`document_${index}`] = 'Select document type and enter a name before uploading';
