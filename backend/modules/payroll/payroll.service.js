@@ -81,7 +81,18 @@ const payrollService = {
       where: { id: runId, company_id: companyId },
     });
     if (!run)               throw new Error('NOT_FOUND');
-    if (run.status === 'locked') throw new Error('ALREADY_LOCKED');
+    if (['locked', 'published'].includes(run.status)) throw new Error('ALREADY_LOCKED');
+
+    const previousPayslips = await tx.payslips.findMany({
+      where: { payroll_run_id: runId },
+      select: { id: true },
+    });
+    if (previousPayslips.length > 0) {
+      await tx.leave_encashments.updateMany({
+        where: { payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
+        data: { status: 'approved', payslip_id: null },
+      });
+    }
 
     const { month, year } = run;
 
