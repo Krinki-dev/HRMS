@@ -89,6 +89,8 @@ api.interceptors.response.use(
       if (!newToken) throw new Error('No access token in refresh response');
 
       useAuthStore.getState().updateToken(newToken);
+      const refreshedUser = refreshRes.data?.data?.user || refreshRes.data?.user;
+      if (refreshedUser) useAuthStore.getState().updateUser(refreshedUser);
       api.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
 
       processQueue(null, newToken);
