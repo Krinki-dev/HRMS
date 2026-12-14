@@ -26,16 +26,17 @@ const employee = {
 test('ordinary employee detail response masks UAN and ESI identifiers', async () => {
   const db = { employees: { findFirst: async () => employee } };
   const result = await employeeService.getOne(db, 'company-a', 'employee-a');
-  assert.notEqual(result.uanNumber, employee.uan_number);
-  assert.notEqual(result.esiIpNumber, employee.esi_ip_number);
-  assert.equal(result.uanNumber.endsWith('9012'), true);
-  assert.equal(result.esiIpNumber.endsWith('1098'), true);
+  assert.notEqual(result.uanMasked, employee.uan_number);
+  assert.notEqual(result.esiIpMasked, employee.esi_ip_number);
+  assert.equal(result.uanMasked.endsWith('9012'), true);
+  assert.equal(result.esiIpMasked.endsWith('1098'), true);
 });
 
 test('sensitive unmask returns UAN and ESI only through the audited path', async () => {
   let auditEntry;
   const db = {
     employees: { findFirst: async () => employee },
+    employee_bank_accounts: { findMany: async () => [] },
     audit_logs: { create: async ({ data }) => { auditEntry = data; return { id: 'audit-a' }; } },
   };
   const result = await employeeService.unmask(db, 'company-a', 'employee-a', {
@@ -49,5 +50,6 @@ test('sensitive unmask returns UAN and ESI only through the audited path', async
     'pan_number',
     'uan_number',
     'esi_ip_number',
+    'bank_account_numbers',
   ]);
 });

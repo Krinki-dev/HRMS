@@ -11,6 +11,7 @@ const {
 test('education bulk replacement clears and recreates rows inside one transaction', async () => {
   const calls = [];
   const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
     employee_education: {
       updateMany: async (args) => { calls.push(['delete', args]); return { count: 1 }; },
       create: async ({ data }) => { calls.push(['create', data]); return { id: 'edu-new' }; },
@@ -18,7 +19,7 @@ test('education bulk replacement clears and recreates rows inside one transactio
   };
   let transactionCount = 0;
   const db = { $transaction: async (callback) => { transactionCount++; return callback(tx); } };
-  const result = await educationService.bulkReplace(db, 'employee-a', [{ eduLevel: 'graduate' }]);
+  const result = await educationService.bulkReplace(db, 'company-a', 'employee-a', [{ eduLevel: 'graduate' }]);
   assert.deepEqual(result, { count: 1 });
   assert.equal(transactionCount, 1);
   assert.equal(calls.length, 2);
@@ -28,6 +29,7 @@ test('education bulk replacement clears and recreates rows inside one transactio
 test('family bulk replacement clears and recreates rows inside one transaction', async () => {
   const calls = [];
   const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
     employee_family: {
       updateMany: async (args) => { calls.push(['delete', args]); return { count: 1 }; },
       create: async ({ data }) => { calls.push(['create', data]); return { id: 'family-new' }; },
@@ -35,7 +37,7 @@ test('family bulk replacement clears and recreates rows inside one transaction',
   };
   let transactionCount = 0;
   const db = { $transaction: async (callback) => { transactionCount++; return callback(tx); } };
-  const result = await familyService.bulkReplace(db, 'employee-a', [{ name: 'Asha', relationship: 'spouse' }]);
+  const result = await familyService.bulkReplace(db, 'company-a', 'employee-a', [{ name: 'Asha', relationship: 'spouse' }]);
   assert.deepEqual(result, { count: 1 });
   assert.equal(transactionCount, 1);
   assert.equal(calls.length, 2);
@@ -45,6 +47,7 @@ test('family bulk replacement clears and recreates rows inside one transaction',
 test('previous-employment bulk replacement clears and recreates rows inside one transaction', async () => {
   const calls = [];
   const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
     employee_prev_employment: {
       updateMany: async (args) => { calls.push(['delete', args]); return { count: 1 }; },
       create: async ({ data }) => { calls.push(['create', data]); return { id: 'prev-new' }; },
@@ -52,7 +55,7 @@ test('previous-employment bulk replacement clears and recreates rows inside one 
   };
   let transactionCount = 0;
   const db = { $transaction: async (callback) => { transactionCount++; return callback(tx); } };
-  const result = await prevEmploymentService.bulkReplace(db, 'employee-a', [{ companyName: 'Prior employer' }]);
+  const result = await prevEmploymentService.bulkReplace(db, 'company-a', 'employee-a', [{ companyName: 'Prior employer' }]);
   assert.deepEqual(result, { count: 1 });
   assert.equal(transactionCount, 1);
   assert.equal(calls.length, 2);
@@ -66,9 +69,9 @@ test('empty bulk replacement is an atomic clear rather than a silent no-op', asy
     [prevEmploymentService, 'employee_prev_employment'],
   ]) {
     let cleared = false;
-    const tx = { [model]: { updateMany: async () => { cleared = true; return { count: 2 }; } } };
+    const tx = { employees: { findFirst: async () => ({ id: 'employee-a' }) }, [model]: { updateMany: async () => { cleared = true; return { count: 2 }; } } };
     const db = { $transaction: async (callback) => callback(tx) };
-    const result = await service.bulkReplace(db, 'employee-a', []);
+    const result = await service.bulkReplace(db, 'company-a', 'employee-a', []);
     assert.deepEqual(result, { count: 0 });
     assert.equal(cleared, true);
   }
@@ -77,6 +80,7 @@ test('empty bulk replacement is an atomic clear rather than a silent no-op', asy
 test('bulk replacement propagates insert failures so the database transaction can roll back', async () => {
   let transactionEntered = false;
   const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
     employee_education: {
       updateMany: async () => ({ count: 1 }),
       create: async () => { throw new Error('INJECTED_INSERT_FAILURE'); },
@@ -89,7 +93,7 @@ test('bulk replacement propagates insert failures so the database transaction ca
     },
   };
   await assert.rejects(
-    educationService.bulkReplace(db, 'employee-a', [{ eduLevel: 'graduate' }]),
+    educationService.bulkReplace(db, 'company-a', 'employee-a', [{ eduLevel: 'graduate' }]),
     /INJECTED_INSERT_FAILURE/
   );
   assert.equal(transactionEntered, true);
