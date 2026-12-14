@@ -136,8 +136,9 @@ const attendanceService = {
         employee_id: employeeId,
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
+        shift: { company_id: companyId, deleted_at: null },
       },
-      include: { shift: { where: { company_id: companyId, deleted_at: null } } },
+      include: { shift: true },
       orderBy: { effective_from: 'desc' },
     }).catch(() => null);
 
@@ -196,8 +197,9 @@ const attendanceService = {
         employee_id: employeeId,
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
+        shift: { company_id: companyId, deleted_at: null },
       },
-      include: { shift: { where: { company_id: companyId, deleted_at: null } } },
+      include: { shift: true },
       orderBy: { effective_from: 'desc' },
     }).catch(() => null);
 
