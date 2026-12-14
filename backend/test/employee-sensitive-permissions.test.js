@@ -1,0 +1,33 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const routes = fs.readFileSync(
+  path.join(__dirname, '../modules/employees/employees.routes.js'),
+  'utf8'
+);
+
+test('employee create and update require sensitive permission for government identifiers', () => {
+  const createStart = routes.indexOf("router.post(\n  '/',");
+  const createEnd = routes.indexOf("\n);", createStart);
+  const createRoute = routes.slice(createStart, createEnd);
+  assert.match(createRoute, /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus'\]\)/);
+
+  const updateStart = routes.indexOf("router.put(\n  '/:id',");
+  const updateEnd = routes.indexOf("\n);", updateStart);
+  const updateRoute = routes.slice(updateStart, updateEnd);
+  assert.match(updateRoute, /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus'\]\)/);
+});
+
+test('employee bank account create and update require sensitive permission', () => {
+  const postStart = routes.indexOf("router.post(\n  '/:id/bank',");
+  const postEnd = routes.indexOf("\n);", postStart);
+  assert.match(routes.slice(postStart, postEnd), /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['accountNumber'\]\)/);
+
+  const putStart = routes.indexOf("router.put(\n  '/:id/bank/:bid',");
+  const putEnd = routes.indexOf("\n);", putStart);
+  assert.match(routes.slice(putStart, putEnd), /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['accountNumber'\]\)/);
+});
