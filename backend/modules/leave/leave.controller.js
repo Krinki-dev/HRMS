@@ -23,6 +23,7 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'REASON_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'A rejection reason is required.');
     if (e.message === 'CANNOT_CANCEL') return sendError(res, ERROR_CODES.VALIDATION, 'This leave application cannot be cancelled.');
     if (e.message === 'PAST_LEAVE') return sendError(res, ERROR_CODES.VALIDATION, 'Approved past leave cannot be cancelled.');
+    if (e.message === 'ATTENDANCE_ALREADY_LINKED_TO_LEAVE') return sendError(res, ERROR_CODES.DUPLICATE, 'Attendance is already linked to another approved leave.', 409);
     console.error('[Leave]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
