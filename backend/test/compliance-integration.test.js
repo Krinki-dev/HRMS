@@ -144,3 +144,37 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     assert.equal(result.payrollStats.totalPF, 72000, 'must be Company A\'s own PF total (36000+36000), not Company B\'s (144000)');
   });
 });
+
+
+test('compliance.updateUAN rolls back the entire batch when a later employee is foreign', { skip: !TENANT_DB_URL && 'COMPLIANCE_TEST_TENANT_DATABASE_URL not set — see backend/test/README.md' }, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const db = new PrismaClient({ datasources: { db: { url: TENANT_DB_URL } } });
+  const complianceService = require('../modules/compliance/compliance.service');
+  const { decrypt } = require('../shared/utils/encryption');
+  t.after(() => db.$disconnect());
+
+  const companyA = await db.companies.create({ data: { name: 'UAN Atomicity Company A' } });
+  const companyB = await db.companies.create({ data: { name: 'UAN Atomicity Company B' } });
+  const employeeA = await db.employees.create({
+    data: { company_id: companyA.id, employee_code: 'UAN-A-001', first_name: 'Asha', last_name: 'Rao', status: 'active', uan_number: '111122223333' },
+  });
+  const employeeB = await db.employees.create({
+    data: { company_id: companyB.id, employee_code: 'UAN-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active', uan_number: '444455556666' },
+  });
+
+  t.after(async () => {
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
+    await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await assert.rejects(
+    () => complianceService.updateUAN(db, companyA.id, [
+      { employeeId: employeeA.id, uanNumber: '999988887777' },
+      { employeeId: employeeB.id, uanNumber: '888877776666' },
+    ]),
+    /NOT_FOUND/
+  );
+
+  const unchanged = await db.employees.findUnique({ where: { id: employeeA.id }, select: { uan_number: true } });
+  assert.equal(decrypt(unchanged.uan_number) || unchanged.uan_number, '111122223333');
+});
