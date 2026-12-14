@@ -348,7 +348,7 @@ const employeeService = {
         uan_number:              data.uanNumber !== undefined ? data.uanNumber : emp.uan_number,
         esi_ip_number:           data.esiIpNumber !== undefined ? data.esiIpNumber : emp.esi_ip_number,
         date_of_joining:         data.dateOfJoining !== undefined ? (data.dateOfJoining ? new Date(data.dateOfJoining) : null) : emp.date_of_joining,
-        date_of_leaving:         data.dateOfLeaving !== undefined ? (data.dateOfLeaving ? new Date(data.dateOfLeaving) : null) : emp.date_of_leaving,
+        date_of_leaving:         data.dateOfLeaving !== undefined ? (data.dateOfLeaving ? new Date(data.dateOfLeaving) : null) : (data.status === 'terminated' ? (emp.date_of_leaving || new Date()) : emp.date_of_leaving),
         employment_type:         data.employmentType !== undefined ? data.employmentType : emp.employment_type,
         status:                  data.status !== undefined ? data.status : emp.status,
         department_id:           data.departmentId !== undefined ? data.departmentId : emp.department_id,
