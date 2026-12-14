@@ -10,9 +10,9 @@ const COMPANY_A = 'company-a';
 const FOREIGN_EMPLOYEE = 'employee-from-company-b';
 
 function foreignParentDb() {
-  return {
-    employees: { findFirst: async () => null },
-  };
+  const db = { employees: { findFirst: async () => null } };
+  db.$transaction = (callback) => callback(db);
+  return db;
 }
 
 test('all nested employee address, education, family, and previous-employment operations reject a foreign parent', async () => {
@@ -56,4 +56,21 @@ test('nested employee controllers pass the authenticated company to every child 
       assert.match(line, /req\.user\.companyId/, `${serviceName} call must pass authenticated companyId`);
     }
   }
+});
+
+
+test('empty bulk replacements atomically clear education, family, and prior employment records', async () => {
+  const cleared = [];
+  const db = {
+    employees: { findFirst: async () => ({ id: 'employee-a', company_id: COMPANY_A }) },
+    employee_education: { updateMany: async () => { cleared.push('education'); return { count: 2 }; } },
+    employee_family: { updateMany: async () => { cleared.push('family'); return { count: 2 }; } },
+    employee_prev_employment: { updateMany: async () => { cleared.push('previous'); return { count: 2 }; } },
+  };
+  db.$transaction = async (callback) => callback(db);
+
+  assert.deepEqual(await extended.educationService.bulkReplace(db, COMPANY_A, 'employee-a', []), { count: 0 });
+  assert.deepEqual(await extended.familyService.bulkReplace(db, COMPANY_A, 'employee-a', []), { count: 0 });
+  assert.deepEqual(await extended.prevEmploymentService.bulkReplace(db, COMPANY_A, 'employee-a', []), { count: 0 });
+  assert.deepEqual(cleared, ['education', 'family', 'previous']);
 });
