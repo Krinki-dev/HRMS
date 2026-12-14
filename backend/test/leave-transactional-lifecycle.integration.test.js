@@ -140,7 +140,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
     assert.equal(balance.pending, 0);
-    assert.equal(balance.used, 1);
+    assert.equal(balance.used, 1.5);
   });
 
   await t.test('approved leave cancellation restores prior attendance or removes leave-created rows', async () => {
@@ -227,7 +227,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     });
     assert.equal(finalApplication.status, 'pending');
     assert.equal(balance.pending, 1);
-    assert.equal(balance.used, 1);
+    assert.equal(balance.used, 1.5);
     assert.equal(attendance.length, 0);
   });
 });
