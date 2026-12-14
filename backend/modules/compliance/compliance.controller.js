@@ -64,6 +64,8 @@ const ctrl = {
       sendSuccess(res, await svc.updateUAN(req.db, req.user.companyId, updates), 'UAN updated.');
     } catch (e) {
       console.error('[Compliance/updateUAN]', e.message);
+      if (e.message === 'INVALID_UAN') return sendError(res, ERROR_CODES.VALIDATION, 'Each UAN must be a non-empty value.', 400);
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee not found for this company.', 404);
       sendError(res, ERROR_CODES.SERVER, 'Failed to update UAN.', 500);
     }
   },
