@@ -41,6 +41,7 @@ for (const [name, method, childModel, childId] of [
     let childQueried = false;
     let childWritten = false;
     const db = {
+      $transaction: (callback) => callback(db),
       employees: {
         findFirst: async ({ where }) => {
           assert.deepEqual(where, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
