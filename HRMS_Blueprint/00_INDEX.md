@@ -687,3 +687,5 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 
 - `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md` — Payroll GAP-0106 processRun transaction and PostgreSQL failure-injection rollback remediation (2026-12-14).
+
+- [Phase 115 — Attendance approvals and Payroll LOP recalculation](cycles/CYCLE-01-REMEDIATION-PHASE-115-ATTENDANCE-PAYROLL-LOP-AND-APPROVALS.md) — 2026-12-14.
