@@ -557,7 +557,7 @@ const employeeService = {
   },
 
   getDocuments: async (db, companyId, employeeId) => {
-    const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId } });
+    const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
     if (!emp) throw new Error('NOT_FOUND');
     logger.debug(`${THEME.ICONS.DOCUMENTS} Fetching documents for employee: ${employeeId}`);
     return db.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
