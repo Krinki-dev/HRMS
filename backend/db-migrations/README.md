@@ -52,6 +52,16 @@ The tenant Prisma schema is `backend/prisma/schema.prisma` and targets PostgreSQ
 
 Before creating tenant PostgreSQL migration SQL, establish the current tenant database schema and generate a PostgreSQL migration/baseline from the current tenant Prisma schema. Never use `migrate reset` on a database that may contain data. This tenant-schema work is separate from the central platform upgrade above.
 
+## Employee leave reservation mutex (2026-12-14)
+
+New tenant operational migration: `20261214_employee_leave_locks.sql`.
+
+- Creates one internal mutex row per employee. Leave applications upsert this row inside the same transaction before checking overlapping applications and available balance.
+- The row update serializes concurrent reservations for one employee without changing the employee profile's `updated_at`.
+- The table has an FK to `employees(id)` and a company index. It contains no personal data beyond employee/company identifiers and a lock version.
+- Apply only to tenant operational PostgreSQL databases after `employees` exists. Never apply to the Central / Platform database.
+- The Prisma model `employee_leave_locks` is included in `backend/prisma/schema.prisma`; the baseline workflow tests this SQL migration twice in an isolated PostgreSQL schema.
+
 ## Leave attendance provenance (2026-12-14)
 
 New tenant operational migration: `20261214_leave_attendance_provenance.sql`.
