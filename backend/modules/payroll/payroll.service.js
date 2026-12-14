@@ -154,7 +154,7 @@ const payrollService = {
             OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
             shift: { company_id: companyId, deleted_at: null },
           },
-          include: { shift: { select: { total_hours: true } } },
+          include: { shift: { select: { total_hours: true, week_offs: true } } },
           orderBy: { effective_from: 'desc' },
         })
       : [];
