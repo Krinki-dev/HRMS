@@ -21,10 +21,7 @@ databaseUrl.pathname = '/hrms_tenant_test';
       END
       $$;
     `);
-    await client.query(
-      'ALTER ROLE hrms_operational_app LOGIN PASSWORD $1 NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS',
-      ['app_pw']
-    );
+    await client.query("ALTER ROLE hrms_operational_app LOGIN PASSWORD 'app_pw' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS");
     await client.query('GRANT CONNECT ON DATABASE hrms_tenant_test TO hrms_operational_app');
     await client.query('GRANT USAGE ON SCHEMA public TO hrms_operational_app');
     await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hrms_operational_app');
