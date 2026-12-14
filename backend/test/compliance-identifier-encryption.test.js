@@ -35,7 +35,9 @@ test('compliance PF and ESI summaries decrypt encrypted statutory identifiers', 
       findFirst: async () => ({ id: 'run-a', status: 'locked' }),
     },
     payslips: {
-      findMany: async ({ where }) => [{
+      findMany: async ({ where }) => {
+        assert.deepEqual(where.employee, { company_id: 'company-a', deleted_at: null });
+        return [{
         employee_id: 'employee-a',
         basic: 2000000,
         gross: 3000000,
@@ -51,7 +53,8 @@ test('compliance PF and ESI summaries decrypt encrypted statutory identifiers', 
           uan_number: encrypt('100200300400'),
           esi_ip_number: encrypt('123456789012'),
         },
-      }],
+      }];
+      },
     },
   };
 
