@@ -128,17 +128,23 @@ module.exports = {
   uploadDocument: wrap(async (req, res) => {
     if (!req.file) return sendError(res, ERROR_CODES.VALIDATION, 'Select a PDF, JPEG, or PNG document.', 400);
     if (!req.body.documentType || !req.body.documentName?.trim()) {
+      fs.unlink(req.file.path, () => {});
       return sendError(res, ERROR_CODES.VALIDATION, 'Document type and name are required.', 400);
     }
-    const document = await svc.addDocument(req.db, req.user.companyId, req.params.id, {
-      documentType: req.body.documentType,
-      documentName: req.body.documentName.trim(),
-      documentNumber: req.body.documentNumber || null,
-      fileName: req.file.originalname,
-      fileUrl: `employee-documents/${req.file.filename}`,
-      expiryDate: req.body.expiryDate || null,
-    });
-    sendSuccess(res, document, 'Document uploaded.', 201);
+    try {
+      const document = await svc.addDocument(req.db, req.user.companyId, req.params.id, {
+        documentType: req.body.documentType,
+        documentName: req.body.documentName.trim(),
+        documentNumber: req.body.documentNumber || null,
+        fileName: req.file.originalname,
+        fileUrl: `employee-documents/${req.file.filename}`,
+        expiryDate: req.body.expiryDate || null,
+      });
+      sendSuccess(res, document, 'Document uploaded.', 201);
+    } catch (error) {
+      fs.unlink(req.file.path, () => {});
+      throw error;
+    }
   }),
 
   downloadDocument: wrap(async (req, res) => {
