@@ -352,7 +352,8 @@ const educationService = {
 
 const familyService = {
 
-  async list(db, employeeId) {
+  async list(db, companyId, employeeId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const rows = await db.employee_family.findMany({
       where: { employee_id: employeeId, deleted_at: null },
       orderBy: { relationship: 'asc' },
@@ -378,7 +379,8 @@ const familyService = {
     }));
   },
 
-  async create(db, employeeId, data) {
+  async create(db, companyId, employeeId, data) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const encAadhaar = data.aadhaarNumber
       ? encrypt(data.aadhaarNumber.replace(/\s/g, ''))
       : null;
@@ -456,7 +458,8 @@ const familyService = {
     return { total: rounded, valid: rounded === 0 || Math.abs(rounded - 100) < 0.01 };
   },
 
-  async bulkReplace(db, employeeId, rows) {
+  async bulkReplace(db, companyId, employeeId, rows) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     if (!rows || rows.length === 0) return { count: 0 };
 
     await db.employee_family.updateMany({
@@ -472,7 +475,8 @@ const familyService = {
 
 const prevEmploymentService = {
 
-  async list(db, employeeId) {
+  async list(db, companyId, employeeId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const rows = await db.employee_prev_employment.findMany({
       where: { employee_id: employeeId, deleted_at: null },
       orderBy: { leaving_date: 'desc' },
@@ -494,7 +498,8 @@ const prevEmploymentService = {
     }));
   },
 
-  async create(db, employeeId, data) {
+  async create(db, companyId, employeeId, data) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const row = await db.employee_prev_employment.create({
       data: {
         employee_id: employeeId,
@@ -551,7 +556,8 @@ const prevEmploymentService = {
     return { deleted: true };
   },
 
-  async bulkReplace(db, employeeId, rows) {
+  async bulkReplace(db, companyId, employeeId, rows) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     if (!rows || rows.length === 0) return { count: 0 };
 
     await db.employee_prev_employment.updateMany({
