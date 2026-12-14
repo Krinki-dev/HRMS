@@ -321,6 +321,53 @@ test('overtime comp-off creates leave balance using only declared fields', async
 });
 
 
+test('paid overtime approval requires a configured salary structure multiplier', async () => {
+  let claimed = false;
+  const db = {
+    $transaction: (callback) => callback(db),
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-pay',
+        employee_id: EMPLOYEE_A,
+        date: new Date('2026-11-28T00:00:00.000Z'),
+        overtime_hours: 2,
+      }),
+      updateMany: async () => { claimed = true; return { count: 1 }; },
+    },
+    employee_salaries: {
+      findFirst: async () => ({
+        salary_structure: { components: JSON.stringify([{ code: 'overtime', value: 1.5 }]) },
+      }),
+    },
+  };
+
+  await service.approveOvertime(db, 'attendance-pay', COMPANY_A, { type: 'pay' });
+  assert.equal(claimed, true);
+});
+
+test('paid overtime approval fails when no multiplier is configured', async () => {
+  const db = {
+    $transaction: (callback) => callback(db),
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-pay',
+        employee_id: EMPLOYEE_A,
+        date: new Date('2026-11-28T00:00:00.000Z'),
+        overtime_hours: 2,
+      }),
+      updateMany: async () => ({ count: 1 }),
+    },
+    employee_salaries: {
+      findFirst: async () => ({ salary_structure: { components: '[]' } }),
+    },
+  };
+
+  await assert.rejects(
+    service.approveOvertime(db, 'attendance-pay', COMPANY_A, { type: 'pay' }),
+    /OT_RATE_NOT_CONFIGURED/
+  );
+});
+
 test('pending regularization PostgreSQL join executes against the generated tenant schema', {
   skip: !process.env.DEV_TENANT_DATABASE_URL && 'DEV_TENANT_DATABASE_URL is not configured',
 }, async () => {
