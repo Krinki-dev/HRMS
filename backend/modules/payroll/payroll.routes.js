@@ -199,8 +199,8 @@ router.post(
 
 router.get('/reports/monthly',       checkPermission('payroll', 'view'), c.monthlyReport);
 router.get('/reports/bank-transfer', checkPermission('payroll', 'view'), checkSensitivePermission('employees', 'view_sensitive'), c.bankTransferReport);
-router.get('/reports/pf-statement',  checkPermission('payroll', 'view'), c.pfStatement);
-router.get('/reports/esi-statement', checkPermission('payroll', 'view'), c.esiStatement);
+router.get('/reports/pf-statement',  checkPermission('payroll', 'view'), checkSensitivePermission('employees', 'view_sensitive'), c.pfStatement);
+router.get('/reports/esi-statement', checkPermission('payroll', 'view'), checkSensitivePermission('employees', 'view_sensitive'), c.esiStatement);
 
 module.exports = router;
 
