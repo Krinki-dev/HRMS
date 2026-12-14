@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const complianceService = require('../modules/compliance/compliance.service');
 const { decrypt, encrypt } = require('../shared/utils/encryption');
+const fs = require('node:fs');
+const path = require('node:path');
 
 test('compliance UAN updates encrypt the identifier before database persistence', async () => {
   let saved;
@@ -57,4 +59,14 @@ test('compliance PF and ESI summaries decrypt encrypted statutory identifiers', 
   const esi = await complianceService.esiSummary(db, 'company-a', 11, 2026);
   assert.equal(pf.employees[0].uan, '100200300400');
   assert.equal(esi.employees[0].ipNumber, '123456789012');
+});
+
+
+test('compliance PF/ESI views and UAN writes require employee sensitive permissions', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/compliance/compliance.routes.js'), 'utf8');
+  assert.match(routes, /router\.get\s*\('\/pf',\s*can\('view'\),\s*perm\.checkSensitivePermission\('employees', 'view_sensitive'\)/);
+  assert.match(routes, /router\.post\('\/pf\/ecr',\s*can\('create'\),\s*perm\.checkSensitivePermission\('employees', 'view_sensitive'\)/);
+  assert.match(routes, /router\.put\s*\('\/pf\/uan',\s*can\('edit'\),\s*perm\.checkSensitivePermission\('employees', 'edit_sensitive'\)/);
+  assert.match(routes, /router\.get\s*\('\/esi',\s*can\('view'\),\s*perm\.checkSensitivePermission\('employees', 'view_sensitive'\)/);
+  assert.match(routes, /router\.post\('\/esi\/challan',\s*can\('create'\),\s*perm\.checkSensitivePermission\('employees', 'view_sensitive'\)/);
 });
