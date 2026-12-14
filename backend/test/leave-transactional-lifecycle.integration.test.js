@@ -124,6 +124,46 @@ test('Leave application, approval, rejection and cancellation transitions are at
     assert.equal(balance.used, 1);
   });
 
+  await t.test('approved leave cancellation restores prior attendance or removes leave-created rows', async () => {
+    const existingDate = new Date('2027-01-11T00:00:00.000Z');
+    await db.attendance.create({
+      data: {
+        employee_id: employee.id,
+        date: existingDate,
+        status: 'present',
+        check_in: new Date('2027-01-11T03:30:00.000Z'),
+      },
+    });
+    const existingApplication = await apply(11, 'Restore existing attendance');
+    await leaveService.approveLeave(db, existingApplication.id, company.id, 'approver', null, true);
+    const marked = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: existingDate } },
+    });
+    assert.equal(marked.status, 'on_leave');
+    assert.equal(marked.pre_leave_status, 'present');
+    assert.equal(marked.leave_application_id, existingApplication.id);
+
+    await leaveService.cancelLeave(db, existingApplication.id, employee.id, company.id);
+    const restored = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: existingDate } },
+    });
+    assert.equal(restored.status, 'present');
+    assert.equal(restored.leave_application_id, null);
+    assert.equal(restored.pre_leave_status, null);
+
+    const createdApplication = await apply(12, 'Remove leave-created attendance');
+    await leaveService.approveLeave(db, createdApplication.id, company.id, 'approver', null, true);
+    const created = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: new Date('2027-01-12T00:00:00.000Z') } },
+    });
+    assert.equal(created.status, 'on_leave');
+    await leaveService.cancelLeave(db, createdApplication.id, employee.id, company.id);
+    const removed = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: new Date('2027-01-12T00:00:00.000Z') } },
+    });
+    assert.equal(removed, null);
+  });
+
   await t.test('attendance write failure rolls back approval status and balance movement', async () => {
     const application = await apply(8, 'Rollback me');
     const functionName = `leave_fail_${suffix.replace(/[^a-z0-9]/gi, '')}`;
