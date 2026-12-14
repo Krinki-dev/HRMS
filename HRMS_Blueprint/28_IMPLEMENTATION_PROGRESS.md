@@ -1516,3 +1516,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Confirmed the existing Central RLS test does not prove Operational shared-public isolation. Added a required next tranche: two-company Operational PostgreSQL tests under a restricted application role, mandatory non-skippable CI execution, and coverage for relations, reports/exports, raw SQL and workers.
 - Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112-OPERATIONAL-POSTGRES-CI-COVERAGE.md`.
 - GAP-0002 remains P0 / OPEN. No app code, schema, database, production data or deployment was changed. PR #7 remains Draft; `main` untouched.
+
+
+## 2026-12-14 — Phase 112 restricted Operational PostgreSQL test role (verification pending)
+
+- Changed payroll and compliance PostgreSQL integration tests to connect as a dedicated `hrms_operational_app` role instead of the PostgreSQL superuser.
+- Added a CI setup script granting schema usage and table/sequence DML, with fail-closed checks for superuser, database/role creation and `BYPASSRLS` flags.
+- Added `backend/test/operational-restricted-role.integration.test.js` to verify the actual test connection is the expected non-owner role.
+- CI is queued on exact head `64a168fd0da4d2dd5083adb20a5487e54dcfebab`; verification is pending. GAP-0002 remains P0 / OPEN; this is a partial test-quality improvement, not proof of complete shared-schema isolation.
+- No production/customer DB or deployment was touched; PR #7 remains Draft and `main` untouched.
