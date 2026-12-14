@@ -100,6 +100,7 @@ const ctrl = {
       sendSuccess(res, null, 'Regularization approved.');
     } catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Request not found.', 404);
+      if (e.message === 'ALREADY_DECIDED') return sendError(res, ERROR_CODES.DUPLICATE, 'This request has already been decided.');
       sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
     }
   },
@@ -119,6 +120,7 @@ const ctrl = {
     } catch (e) {
       if (e.message === 'REASON_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'Rejection reason is required.');
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Request not found.', 404);
+      if (e.message === 'ALREADY_DECIDED') return sendError(res, ERROR_CODES.DUPLICATE, 'This request has already been decided.');
       sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
     }
   },
@@ -134,7 +136,11 @@ const ctrl = {
       if (!['pay', 'comp_off'].includes(type)) return sendError(res, ERROR_CODES.VALIDATION, 'Type must be pay or comp_off.');
       await svc.approveOvertime(req.db, req.params.id, req.user.companyId, { type });
       sendSuccess(res, null, `Overtime approved as ${type === 'pay' ? 'payment' : 'comp off'}.`);
-    } catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    } catch (e) {
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Pending overtime record not found.', 404);
+      if (e.message === 'ALREADY_DECIDED') return sendError(res, ERROR_CODES.DUPLICATE, 'Overtime has already been approved.');
+      sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
+    }
   },
 
   getShifts: async (req, res) => {
