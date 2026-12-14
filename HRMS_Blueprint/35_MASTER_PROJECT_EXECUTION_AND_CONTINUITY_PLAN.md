@@ -3,8 +3,7 @@
 > **Document ID:** HRMS-MASTER-PLAN-001  
 > **Purpose:** Single durable operating manual for full-project analysis, planning, plan verification, implementation, re-analysis and continuous improvement.  
 > **Repository:** `Krinki-dev/HRMS`  
-> **Working branch:** `architecture/postgres-tenant-isolation`  
-> **Protected branch:** `main` (never edit directly)  
+> **Canonical development branch:** `main` (single active development and release branch per the 2026-12-10 engineering handover). Do not create new branches for routine work.  
 > **Created:** 2026-11-27  
 > **Status:** Process adopted; first complete fresh audit and verified plan are pending.  
 > **Authority:** This document governs the project-wide development cycle. It does not silently override frozen product decisions or safety restrictions.
@@ -457,7 +456,7 @@ Pricing amounts, feature entitlements, fair-use thresholds and enterprise capaci
 
 Phase 32 should now be revised to reflect approved membership semantics, but remains design-first: define membership states, admin authority, invitation/approval, company switcher context, session/token invalidation, revoke/re-approve transfer, audit history and safe legacy backfill. GAP-0068 remains open until code and tests verify the complete flow. No DDL or production migration is authorized merely by this owner response.
 
-Continue to protect `main`; all work remains on `architecture/postgres-tenant-isolation`. Do not perform production SQL, database mutation, migration, deployment, payment or destructive customer-data action without the separately required approval and safety gates.
+The 2026-12-10 engineering handover supersedes this historical branch instruction: continue on canonical `main` only; retired branch names are not active development lines. Do not perform production SQL, database mutation, migration, deployment, payment or destructive customer-data action without the separately required approval and safety gates.
 
 
 ---
@@ -471,7 +470,7 @@ Continue to protect `main`; all work remains on `architecture/postgres-tenant-is
 - HRMS-D-004 remains In Progress. Resume the query-by-query ownership matrix across remaining operational modules, workers, reports/exports and WebSockets; then composite same-company FK feasibility and Central deployed-role/catalog proof.
 - GAP-0068 remains Open/Blocked on Central membership mapping and trusted legacy backfill. Phase 32 owner-approved membership semantics are documented; technical implementation remains gated by D-005 baseline.
 - HRMS-D-005 remains Blocked on the canonical PostgreSQL migration baseline. No DDL or production database work is authorized by these code changes.
-- Continue only on architecture/postgres-tenant-isolation; main untouched.
+- Historical instruction superseded by the 2026-12-10 engineering handover: continue on canonical `main` only.
 
 
 ## Phase 37 checkpoint — 2026-11-30
