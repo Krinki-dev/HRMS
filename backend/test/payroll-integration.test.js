@@ -227,6 +227,10 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       () => payrollService.deleteSalaryStructure(db, structA.id, companyA.id),
       /STRUCTURE_IN_USE/
     );
+    await assert.rejects(
+      () => payrollService.updateSalaryStructure(db, structA.id, companyA.id, { name: 'Changed' }),
+      /STRUCTURE_IN_USE/
+    );
   });
 
   let run;
