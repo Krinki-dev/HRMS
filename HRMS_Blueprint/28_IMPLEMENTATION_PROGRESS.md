@@ -1547,3 +1547,11 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Detailed report: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md`.
 - GAP-0106 remains P1 / OPEN pending exact-head CI and concurrent/retry acceptance. Payroll remains in assessment; GAP-0138, GAP-0081, GAP-0086, GAP-0107, GAP-0139 and GAP-0145 remain open.
 - No production salary/bank data, database, payment/email provider, migration or deployment was accessed or changed; PR #7 remains Draft; `main` untouched.
+
+
+## 2026-12-14 — Phase 114 Payroll salary-structure ownership (GAP-0081)
+
+- `setEmployeeSalary` now validates employee ownership and salary structure ownership (`salary_structures.id + company_id + deleted_at IS NULL`) before any salary-history mutation.
+- Salary validation, previous-history close and new salary insert now run in one Serializable Prisma transaction. Added controller mapping for the new foreign/deleted structure error.
+- Added `backend/test/payroll-salary-structure-ownership.test.js` covering foreign employee, foreign/deleted salary structure and successful company-scoped history write.
+- GAP-0081 remains P1 / OPEN pending exact-head CI and defensive salary-history read validation. Payroll GAP-0106 remains P1 / OPEN pending exact-head CI and concurrent/retry evidence.
