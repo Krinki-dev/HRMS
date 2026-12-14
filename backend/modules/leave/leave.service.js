@@ -400,6 +400,9 @@ const leaveService = {
         pendingDelta: app.status === 'pending' ? -app.days : 0,
         usedDelta: app.status === 'approved' ? -app.days : 0,
       });
+      if (app.status === 'approved') {
+        await leaveService._restoreAttendanceFromLeave(tx, employeeId, app.id);
+      }
       return { cancelled: true };
     }, { isolationLevel: 'Serializable' });
   },
@@ -616,13 +619,55 @@ const leaveService = {
   _markAttendanceOnLeave: async (db, companyId, employeeId, applicationId, fromDate, toDate) => {
     const dates = await getWorkingDates(db, companyId, employeeId, fromDate, toDate);
     for (const date of dates) {
-      await db.attendance.upsert({
+      const existing = await db.attendance.findUnique({
         where: { employee_id_date: { employee_id: employeeId, date } },
-        update: { status: 'on_leave' },
-        create: { employee_id: employeeId, date, status: 'on_leave' },
       });
+      if (existing?.leave_application_id && existing.leave_application_id !== applicationId) {
+        throw new Error('ATTENDANCE_ALREADY_LINKED_TO_LEAVE');
+      }
+      if (existing) {
+        await db.attendance.update({
+          where: { id: existing.id },
+          data: {
+            status: 'on_leave',
+            leave_application_id: applicationId,
+            pre_leave_status: existing.status,
+          },
+        });
+      } else {
+        await db.attendance.create({
+          data: {
+            employee_id: employeeId,
+            date,
+            status: 'on_leave',
+            leave_application_id: applicationId,
+            pre_leave_status: null,
+          },
+        });
+      }
     }
     return { marked: dates.length, applicationId };
+  },
+
+  _restoreAttendanceFromLeave: async (db, employeeId, applicationId) => {
+    const records = await db.attendance.findMany({
+      where: { employee_id: employeeId, leave_application_id: applicationId },
+    });
+    for (const record of records) {
+      if (record.pre_leave_status) {
+        await db.attendance.update({
+          where: { id: record.id },
+          data: {
+            status: record.pre_leave_status,
+            leave_application_id: null,
+            pre_leave_status: null,
+          },
+        });
+      } else {
+        await db.attendance.delete({ where: { id: record.id } });
+      }
+    }
+    return { restored: records.length };
   },
 
   _fmtBalance: (b) => ({
