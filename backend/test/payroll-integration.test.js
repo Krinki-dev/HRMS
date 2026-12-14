@@ -99,6 +99,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   t.after(async () => {
+    await db.payroll_publication_deliveries.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
