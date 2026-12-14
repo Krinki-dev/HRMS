@@ -638,7 +638,7 @@ const payrollService = {
   },
 
   createSalaryStructure: async (db, companyId, data) => {
-    if (!data.name) throw new Error('NAME_REQUIRED');
+    if (!data.name?.trim()) throw new Error('NAME_REQUIRED');
     const components = validateSalaryComponents(data.components || []);
     return db.salary_structures.create({
       data: { company_id: companyId, name: data.name.trim(), components: JSON.stringify(components) },
