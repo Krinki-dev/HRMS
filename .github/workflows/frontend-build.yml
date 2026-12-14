@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - feature/employee-joining-onboarding
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-build.yml'
