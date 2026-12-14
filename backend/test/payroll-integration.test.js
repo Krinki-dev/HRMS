@@ -41,7 +41,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const companyB = await db.companies.create({ data: { name: 'Company B' } });
 
   const structA = await db.salary_structures.create({
-    data: { company_id: companyA.id, name: 'Standard', components: JSON.stringify([{ code: 'basic', value: 40 }, { code: 'hra', value: 50 }, { code: 'da', value: 10000 }, { code: 'ta', value: 5000 }]) },
+    data: { company_id: companyA.id, name: 'Standard', components: JSON.stringify([{ code: 'basic', value: 40 }, { code: 'hra', value: 50 }, { code: 'da', value: 10000 }, { code: 'ta', value: 5000 }, { code: 'overtime', value: 1.5 }]) },
   });
   const structB = await db.salary_structures.create({
     data: { company_id: companyB.id, name: 'Standard', components: '{}' },
@@ -125,6 +125,17 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
         days: 1, status: 'approved',
       },
     ],
+  });
+
+  await db.attendance.create({
+    data: {
+      employee_id: emp1.id,
+      date: new Date(YEAR, MONTH - 1, 10),
+      status: 'present',
+      overtime_hours: 2,
+      ot_status: 'approved',
+      ot_type: 'pay',
+    },
   });
 
   // Employee in Company B — must never leak into Company A's payroll run.
@@ -237,6 +248,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(p1.pf_employee, Math.round(1500000 * 0.12), 'PF wage capped at statutory ceiling');
     assert.equal(p1.esi_employee, p1.gross > 2100000 ? 0 : Math.round(p1.gross * 0.0075));
     assert.equal(p1.net_salary, p1.gross + p1.other_earnings - p1.total_deductions);
+    const expectedPaidOvertime = Math.round((salary1.gross_monthly / (p1.working_days * 8)) * 2 * 1.5);
+    assert.equal(p1.other_earnings, 50000 + expectedPaidOvertime, 'approved paid overtime and leave encashment are included in other earnings');
 
     // Employee 2: 3 LOP days -> proration must reduce basic proportionally.
     assert.equal(p2.lop_days, 5.5, 'absent days, half-day attendance, unpaid leave and unapproved on-leave reduce paid days; approved paid leave does not');
@@ -273,7 +286,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.ok(firstPayslipId);
     const firstPayslip = await db.payslips.findUnique({ where: { id: firstPayslipId } });
     assert.equal(firstPayslip.employee_id, emp1.id);
-    assert.equal(firstPayslip.other_earnings, 50000);
+    assert.equal(firstPayslip.other_earnings, 50000 + expectedPaidOvertime);
 
     await payrollService.processRun(db, run.id, companyA.id, 'tester');
     const relinked = await db.leave_encashments.findUnique({ where: { id: encashment1.id } });
@@ -281,7 +294,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.ok(relinked.payslip_id);
     assert.notEqual(relinked.payslip_id, firstPayslipId);
     const relinkedPayslip = await db.payslips.findUnique({ where: { id: relinked.payslip_id } });
-    assert.equal(relinkedPayslip.other_earnings, 50000, 'reprocessing must not duplicate leave encashment');
+    assert.equal(relinkedPayslip.other_earnings, 50000 + expectedPaidOvertime, 'reprocessing must not duplicate leave encashment or overtime');
   });
 
   await t.test('Company B has no payroll run created as a side effect', async () => {
