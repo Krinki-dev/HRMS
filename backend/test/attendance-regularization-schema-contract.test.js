@@ -14,7 +14,7 @@ test('regularization submission uses only Prisma fields declared by the model', 
   let createData;
   const date = new Date('2026-11-28T00:00:00.000Z');
   const requestedCheckIn = new Date('2026-11-28T03:30:00.000Z');
-  const requestedCheckOut = new Date('2026-11-28T12:30:00.000Z');
+  const requestedCheckOut = new Date('2026-11-28T14:00:00.000Z');
 
   const db = {
     employees: {
@@ -143,6 +143,11 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
         return { id: EMPLOYEE_A };
       },
     },
+    employee_shifts: {
+      findFirst: async () => ({
+        shift: { total_hours: 9, start_time: '09:00', end_time: '18:00', late_grace_mins: 15, early_leave_mins: 15 },
+      }),
+    },
     attendance: {
       upsert: async (args) => { attendanceArgs = args; },
     },
@@ -154,6 +159,10 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   assert.equal(attendanceArgs.update.check_out, requestedCheckOut);
   assert.equal(attendanceArgs.create.check_in, requestedCheckIn);
   assert.equal(attendanceArgs.create.check_out, requestedCheckOut);
+  assert.equal(attendanceArgs.update.overtime_hours, 1.5);
+  assert.equal(attendanceArgs.update.ot_status, 'pending');
+  assert.equal(attendanceArgs.update.ot_type, null);
+  assert.equal(attendanceArgs.create.overtime_hours, 1.5);
   assert.deepEqual(updateArgs, {
     where: { id: 'request-a', status: 'pending' },
     data: { status: 'approved', approved_by: 'manager-a', approved_at: updateArgs.data.approved_at },
