@@ -82,6 +82,15 @@ export default function AttendanceDashboardPage() {
     refetchInterval: 60000,
   });
   const regularizationRecords = regularizationData?.data || [];
+  const submitRegularizationMutation = useMutation({
+    mutationFn: attendanceApi.submitRegularize,
+    onSuccess: () => {
+      toast.success('Attendance correction request submitted');
+      setRegularizationForm({ date: '', requestedCheckIn: '', requestedCheckOut: '', reason: '' });
+      queryClient.invalidateQueries({ queryKey: ['attendance-regularization-pending'] });
+    },
+    onError: (error) => toast.error(error.response?.data?.message || 'Could not submit attendance correction'),
+  });
   const approveRegMutation = useMutation({
     mutationFn: (id) => attendanceApi.approveReg(id),
     onSuccess: () => {
@@ -354,6 +363,51 @@ export default function AttendanceDashboardPage() {
             </div>
           )}
         </>
+      )}
+
+      {user?.employeeId && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+          <div>
+            <h3 className="font-semibold text-gray-900 text-sm">Request Attendance Correction</h3>
+            <p className="text-xs text-gray-500">Submit a past attendance correction for manager approval.</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">Attendance date</label>
+              <input type="date" max={new Date().toISOString().slice(0, 10)} value={regularizationForm.date} onChange={(event) => setRegularizationForm((previous) => ({ ...previous, date: event.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">Requested check-in (optional)</label>
+              <input type="datetime-local" value={regularizationForm.requestedCheckIn} onChange={(event) => setRegularizationForm((previous) => ({ ...previous, requestedCheckIn: event.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600 mb-1 block">Requested check-out (optional)</label>
+              <input type="datetime-local" value={regularizationForm.requestedCheckOut} onChange={(event) => setRegularizationForm((previous) => ({ ...previous, requestedCheckOut: event.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <textarea
+            rows={2}
+            value={regularizationForm.reason}
+            onChange={(event) => setRegularizationForm((previous) => ({ ...previous, reason: event.target.value }))}
+            placeholder="Explain why attendance needs correction (minimum 10 characters)"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+          />
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              disabled={!regularizationForm.date || regularizationForm.reason.trim().length < 10 || submitRegularizationMutation.isPending}
+              loading={submitRegularizationMutation.isPending}
+              onClick={() => submitRegularizationMutation.mutate({
+                date: regularizationForm.date,
+                requestedCheckIn: regularizationForm.requestedCheckIn || null,
+                requestedCheckOut: regularizationForm.requestedCheckOut || null,
+                reason: regularizationForm.reason.trim(),
+              })}
+            >
+              Submit for Approval
+            </Button>
+          </div>
+        </div>
       )}
 
       {canManageAttendance && (
