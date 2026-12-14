@@ -1656,3 +1656,10 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added `workflow_dispatch` to all five validation workflows and exposed them as reusable workflows.
 - Added `.github/workflows/full-validation.yml`, a one-click manual orchestrator that runs Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation on the selected branch.
 - GitHub Actions has not automatically produced a run for the latest bot-authored branch commits. One manual `Run workflow` action on `Full HRMS Validation` is required to verify the latest code/test head. Do not merge/deploy until it passes.
+
+
+### Phase 117 database overlap invariant — latest code/test head `87ef1d6650384aadf4c26eab647a05f7244cbe25`
+
+- Added `20261214_leave_overlap_exclusion.sql`: PostgreSQL `btree_gist` exclusion constraint prevents overlapping active leave ranges for the same employee, while rejected/cancelled applications do not block reapplication. SQLSTATE 23P01 maps to HTTP 409.
+- Added isolated PostgreSQL migration test for idempotency and overlap/non-overlap/status behavior. Lifecycle integration also tests concurrent non-overlapping requests against a one-day balance.
+- Exact-head Full HRMS Validation is running; GAP-0122 remains Open until all five checks pass and authenticated HTTP E2E is completed.
