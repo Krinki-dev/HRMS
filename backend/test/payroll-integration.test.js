@@ -142,6 +142,33 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
   });
 
+  await t.test('foreign-company salary structure cannot mutate employee salary history in PostgreSQL', async () => {
+    const before = await db.employee_salaries.findMany({
+      where: { employee_id: emp1.id },
+      orderBy: { effective_from: 'asc' },
+      select: { id: true, effective_to: true },
+    });
+    await assert.rejects(
+      payrollService.setEmployeeSalary(db, companyA.id, {
+        employee_id: emp1.id,
+        salary_structure_id: structB.id,
+        ctc_annual: 8400000,
+        basic: 4000000,
+        hra: 1600000,
+        gross_monthly: 5600000,
+        net_monthly: 5600000,
+        effective_from: new Date(YEAR, 5, 1),
+      }),
+      /SALARY_STRUCTURE_NOT_FOUND/
+    );
+    const after = await db.employee_salaries.findMany({
+      where: { employee_id: emp1.id },
+      orderBy: { effective_from: 'asc' },
+      select: { id: true, effective_to: true },
+    });
+    assert.deepEqual(after, before, 'foreign structure rejection must leave salary history unchanged');
+  });
+
   await t.test('manual LOP correction recalculates salary and reconciles payroll-run totals', async () => {
     const before = await db.payslips.findFirst({
       where: { payroll_run_id: run.id, employee_id: emp2.id },
