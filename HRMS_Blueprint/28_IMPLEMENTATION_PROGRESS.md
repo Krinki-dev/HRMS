@@ -1624,3 +1624,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Attendance HR-admin label normalization and consistent Attendance permission checks passed regression tests. Leave numeric week-off normalization passed regression test.
 - Subsequent commits through `760e534ff4a6ab31e1a9b235f8678eb518b68663` are documentation-only; executable source remains the verified code/test commit above.
 - GAP-0071/GAP-0073 remain open for complete compatibility and deployed-runtime role verification; Payroll GAP-0139 remains open for SMTP provider idempotency / crash-window acceptance and operational retry monitoring. Neither module production signed off.
+
+
+## Phase 117 — Leave atomicity and attendance provenance — 2026-12-14
+
+- GAP-0122 source remediation: apply/approve/reject/cancel now run as Serializable transactions with conditional status claims and balance changes in the same transaction. Approval attendance writes are part of the same transaction; attendance write failures are no longer swallowed.
+- Added `attendance.leave_application_id` + `pre_leave_status` with additive tenant migration `20261214_leave_attendance_provenance.sql`. Approved leave cancellation restores prior attendance or deletes rows created solely by the leave.
+- Leave working dates now use same-company effective shift + holidays; both numeric and named week-offs supported. Half-day leave writes `half_day` for Payroll proration.
+- Added disposable PostgreSQL lifecycle tests for concurrent application/approval, rejection/cancellation, attendance rollback injection, restoration, and half-day status. Added isolated-schema migration idempotency test.
+- Code/test head `71189227600d28d75d5fe8f3654a2a271bf93d57`; exact-head CI pending. See `cycles/CYCLE-01-REMEDIATION-PHASE-117-LEAVE-ATOMICITY-AND-ATTENDANCE-PROVENANCE.md`. GAP-0122 remains Open until CI and authenticated HTTP E2E pass. No production DB/deployment; main untouched.
