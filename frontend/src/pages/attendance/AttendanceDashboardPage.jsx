@@ -338,7 +338,7 @@ export default function AttendanceDashboardPage() {
               <h3 className="font-semibold text-gray-900 text-sm">Pending Overtime Approvals</h3>
               <p className="text-xs text-gray-500">Approved paid overtime is included in payroll using the employee salary structure multiplier.</p>
             </div>
-            <Badge color="warning">{overtimeRecords.length} pending</Badge>
+            <span className="text-xs rounded-full bg-amber-100 text-amber-800 px-2 py-1">{overtimeRecords.length} pending</span>
           </div>
           {overtimeLoading ? (
             <div className="flex justify-center py-4"><Spinner /></div>
