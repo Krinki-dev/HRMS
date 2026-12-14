@@ -108,7 +108,9 @@ test('employee PII and bank details stay masked until audited sensitive reveal',
   assert.match(service, /aadhaarMasked:\s+e\.aadhaar_number \? mask\(decrypt\(e\.aadhaar_number\)/);
   assert.match(service, /panMasked:\s+e\.pan_number \? mask\(decrypt\(e\.pan_number\)/);
   assert.match(service, /uanMasked:\s+e\.uan_number \? mask\(e\.uan_number, 4\)/);
-  assert.match(service, /esiIpMasked:\s+e\.esi_ip_number \? mask\(e\.esi_ip_number, 4\)/);
+  assert.match(service, /esiIpMasked:\s+e\.esi_ip_number \? mask\(decrypt\(e\.esi_ip_number\)/);
+  assert.match(service, /uan_number:\s+data\.uanNumber \? encrypt\(/);
+  assert.match(service, /esi_ip_number:\s+data\.esiIpNumber \? encrypt\(/);
   assert.match(service, /bankAccounts: bankAccounts\.map/);
   assert.match(service, /bank_account_numbers/);
 
@@ -131,8 +133,8 @@ test('audited employee sensitive reveal decrypts Aadhaar, PAN, and bank account 
         employee_code: 'A-001',
         aadhaar_number: encrypt('123456789012'),
         pan_number: encrypt('ABCDE1234F'),
-        uan_number: '100200300400',
-        esi_ip_number: '123456789012',
+        uan_number: encrypt('100200300400'),
+        esi_ip_number: encrypt('123456789012'),
       }),
     },
     employee_bank_accounts: {
