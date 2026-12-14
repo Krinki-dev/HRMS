@@ -147,6 +147,15 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.ok(assigned.basic > 0);
     assert.equal(assigned.basic + assigned.hra + assigned.da + assigned.ta + assigned.special_allowance, assigned.gross_monthly);
     assert.equal(assigned.net_monthly, assigned.gross_monthly - assigned.pf_employee - assigned.esi_employee - assigned.pt_monthly - assigned.tds_monthly);
+
+    const corrected = await payrollService.setEmployeeSalary(db, companyA.id, {
+      employeeId: emp3.id,
+      salaryStructureId: structA.id,
+      ctcAnnual: 30000000,
+      effectiveFrom: new Date(YEAR, 0, 1),
+    });
+    assert.equal(corrected.id, assigned.id, 'same-day correction updates the current salary row instead of creating overlapping history');
+    assert.equal(corrected.ctc_annual, 30000000);
   });
 
   let run;
