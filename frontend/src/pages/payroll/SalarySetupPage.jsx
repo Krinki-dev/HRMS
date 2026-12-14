@@ -141,7 +141,7 @@ export default function SalarySetupPage() {
                   <div key={structure.id} className="border border-gray-200 rounded-lg p-4 flex items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-gray-900">{structure.name}</p>
-                      <p className="text-xs text-gray-500 mt-1">Standard salary breakup · {structure.components?.length || 0} stored custom components</p>
+                      <p className="text-xs text-gray-500 mt-1">Standard salary breakup · standard salary breakup profile</p>
                     </div>
                     <div className="flex gap-2">
                       <Button size="sm" variant="outline" onClick={() => openEditStructure(structure)}>Edit</Button>
@@ -183,7 +183,7 @@ export default function SalarySetupPage() {
                 min="1"
                 placeholder="e.g. 360000"
                 value={ctcAnnual}
-                onChange={setCtcAnnual}
+                onChange={(event) => setCtcAnnual(event.target.value)}
               />
               <div>
                 <label className="text-xs font-medium text-gray-600 mb-1 block">Effective From</label>
