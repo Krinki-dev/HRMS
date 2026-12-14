@@ -59,6 +59,28 @@ test('Leave application, approval, rejection and cancellation transitions are at
   await t.test('application creation and pending-balance reservation commit together', async () => {
     const application = await apply(5, 'Atomic apply');
     assert.equal(application.status, 'pending');
+
+    // Prove the exact operational test database has the exclusion constraint
+    // before diagnosing the service-level concurrent reservation behavior.
+    const exclusion = await db.$queryRaw`
+      SELECT count(*)::int AS count
+      FROM pg_constraint
+      WHERE conname = 'leave_applications_employee_active_dates_excl'
+        AND conrelid = 'public.leave_applications'::regclass
+    `;
+    assert.equal(exclusion[0]?.count, 1, 'active leave overlap exclusion must exist on public.leave_applications');
+
+    await assert.rejects(
+      db.$executeRaw`
+        INSERT INTO public.leave_applications
+          (id, employee_id, leave_type_id, from_date, to_date, days, status)
+        VALUES
+          (${randomUUID()}, ${employee.id}, ${leaveType.id},
+           TIMESTAMP '2027-01-05 00:00:00', TIMESTAMP '2027-01-05 00:00:00', 1, 'pending')
+      `,
+      'database exclusion must reject a duplicate active date range'
+    );
+
     const balance = await db.leave_balances.findUnique({
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
