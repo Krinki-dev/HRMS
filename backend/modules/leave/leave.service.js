@@ -251,7 +251,6 @@ const leaveService = {
       const overlap = await tx.leave_applications.findFirst({
         where: {
           employee_id: employeeId,
-          employee: { company_id: companyId },
           status: { notIn: ['rejected', 'cancelled'] },
           AND: [
             { from_date: { lte: to } },
