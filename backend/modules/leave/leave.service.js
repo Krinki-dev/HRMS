@@ -244,7 +244,7 @@ const leaveService = {
         where: {
           employee_id: employeeId,
           employee: { company_id: companyId },
-          status: { not: 'rejected' },
+          status: { notIn: ['rejected', 'cancelled'] },
           AND: [
             { from_date: { lte: to } },
             { to_date: { gte: from } },
@@ -354,9 +354,10 @@ const leaveService = {
       logger.warn(`${THEME.ICONS.ERROR} Rejecting leave: ${applicationId}`);
       const ownership = { company_id: companyId, ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}) };
       const app = await tx.leave_applications.findFirst({
-        where: { id: applicationId, status: 'pending', employee: ownership },
+        where: { id: applicationId, employee: ownership },
       });
       if (!app) throw new Error('NOT_FOUND');
+      if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
         where: { id: applicationId, status: 'pending', employee: ownership },
