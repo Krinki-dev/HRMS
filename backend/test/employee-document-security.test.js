@@ -46,3 +46,12 @@ test('employee document creator cannot self-assert verification', async () => {
 
   assert.equal(created.is_verified, false);
 });
+
+
+test('employee bank account writes require the separate sensitive-edit permission', () => {
+  for (const route of [
+    /router\.post\(\s*'\/:id\/bank',\s*requireSetupComplete,\s*checkSensitivePermission\('employees', 'edit_sensitive'\),\s*ctrl\.addBankAccount\s*\)/,
+    /router\.put\(\s*'\/:id\/bank\/:bid',\s*requireSetupComplete,\s*checkSensitivePermission\('employees', 'edit_sensitive'\),\s*ctrl\.updateBankAccount\s*\)/,
+    /router\.delete\(\s*'\/:id\/bank\/:bid',\s*requireSetupComplete,\s*checkSensitivePermission\('employees', 'edit_sensitive'\),\s*ctrl\.deleteBankAccount\s*\)/,
+  ]) assert.match(routes, route);
+});
