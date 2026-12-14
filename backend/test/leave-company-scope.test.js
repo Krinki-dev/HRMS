@@ -13,7 +13,7 @@ const EMPLOYEE_A = '11111111-1111-4111-8111-111111111111';
 function baseDb(overrides = {}) {
   return {
     employees: {
-      findFirst: async () => ({ id: EMPLOYEE_A, reporting_to: null }),
+      findFirst: async () => ({ id: EMPLOYEE_A, reporting_to: null, branch_id: 'branch-a' }),
       ...overrides.employees,
     },
     leave_applications: {
@@ -31,7 +31,7 @@ function baseDb(overrides = {}) {
       update: async () => ({}),
       ...overrides.leave_types,
     },
-    employee_shifts: { findFirst: async () => null },
+    employee_shifts: { findMany: async () => [] },
     holidays: { findMany: async () => [] },
   };
 }
@@ -159,4 +159,38 @@ test('manager rejection lookup is limited to direct reports in the same company'
   );
   assert.equal(query.where.employee.company_id, COMPANY_A);
   assert.equal(query.where.employee.reporting_to, EMPLOYEE_A);
+});
+
+
+test('leave working-day calculation uses effective company shifts and branch-specific holidays', async () => {
+  let shiftQuery;
+  const db = baseDb({
+    employee_shifts: {
+      findMany: async (args) => {
+        shiftQuery = args;
+        return [{
+          effective_from: new Date('2026-11-01T00:00:00.000Z'),
+          effective_to: null,
+          shift: { week_offs: '[0]' },
+        }];
+      },
+    },
+    holidays: {
+      findMany: async () => [
+        { date: new Date('2026-11-03T00:00:00.000Z'), applicable_branches: '["branch-a"]' },
+        { date: new Date('2026-11-04T00:00:00.000Z'), applicable_branches: '["branch-b"]' },
+      ],
+    },
+  });
+
+  const result = await leaveService.calculateDays(db, COMPANY_A, EMPLOYEE_A, {
+    fromDate: '2026-11-01',
+    toDate: '2026-11-07',
+    halfDay: false,
+  });
+
+  assert.equal(result.days, 5, 'Sunday is the only weekly off and the matching branch holiday is excluded');
+  assert.equal(result.workingDays, 5);
+  assert.deepEqual(shiftQuery.where.shift, { company_id: COMPANY_A, deleted_at: null, is_active: true });
+  assert.equal(shiftQuery.where.effective_from.lte.toISOString(), '2026-11-07T00:00:00.000Z');
 });
