@@ -343,7 +343,7 @@ const leaveService = {
         pendingDelta: -app.days,
         usedDelta: app.days,
       });
-      await leaveService._markAttendanceOnLeave(tx, companyId, app.employee_id, app.id, app.from_date, app.to_date);
+      await leaveService._markAttendanceOnLeave(tx, companyId, app.employee_id, app.id, app.from_date, app.to_date, app.half_day);
       return { approved: true };
     }, { isolationLevel: 'Serializable' });
   },
@@ -617,7 +617,8 @@ const leaveService = {
     });
   },
 
-  _markAttendanceOnLeave: async (db, companyId, employeeId, applicationId, fromDate, toDate) => {
+  _markAttendanceOnLeave: async (db, companyId, employeeId, applicationId, fromDate, toDate, halfDay = false) => {
+    const leaveAttendanceStatus = halfDay ? 'half_day' : 'on_leave';
     const dates = await getWorkingDates(db, companyId, employeeId, fromDate, toDate);
     for (const date of dates) {
       const existing = await db.attendance.findUnique({
@@ -630,7 +631,7 @@ const leaveService = {
         await db.attendance.update({
           where: { id: existing.id },
           data: {
-            status: 'on_leave',
+            status: leaveAttendanceStatus,
             leave_application_id: applicationId,
             pre_leave_status: existing.status,
           },
@@ -640,7 +641,7 @@ const leaveService = {
           data: {
             employee_id: employeeId,
             date,
-            status: 'on_leave',
+            status: leaveAttendanceStatus,
             leave_application_id: applicationId,
             pre_leave_status: null,
           },
