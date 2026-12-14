@@ -363,6 +363,9 @@ const authService = {
     if (!user || !user.company?.is_active || user.company.deleted_at) {
       return { success: false, code: 'ACCOUNT_INACTIVE' };
     }
+    if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
+      return { success: false, code: 'ACCOUNT_INACTIVE' };
+    }
 
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) return { success: false, code: 'INVALID_CREDENTIALS' };
