@@ -80,7 +80,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     const balance = await db.leave_balances.findUnique({
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
-    assert.equal(applications.length, 1);
+    assert.equal(applications.length, 1, `outcomes: ${outcomes.map((result) => result.status === 'fulfilled' ? 'fulfilled' : String(result.reason?.message || result.reason)).join(' | ')}`);
     assert.equal(balance.pending, 1);
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
     assert.equal(mutex.lock_version, 2, 'only the successful reservation commits a mutex version increment');
