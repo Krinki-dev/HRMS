@@ -353,14 +353,16 @@ const educationService = {
   async bulkReplace(db, employeeId, rows) {
     if (!rows || rows.length === 0) return { count: 0 };
 
-    await db.employee_education.updateMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      data: { deleted_at: new Date() },
+    return db.$transaction(async (tx) => {
+      await tx.employee_education.updateMany({
+        where: { employee_id: employeeId, deleted_at: null },
+        data: { deleted_at: new Date() },
+      });
+      for (const row of rows) {
+        if (row.eduLevel) await educationService.create(tx, employeeId, row);
+      }
+      return { count: rows.filter(r => r.eduLevel).length };
     });
-    for (const row of rows) {
-      if (row.eduLevel) await educationService.create(db, employeeId, row);
-    }
-    return { count: rows.filter(r => r.eduLevel).length };
   },
 };
 
@@ -470,14 +472,16 @@ const familyService = {
   async bulkReplace(db, employeeId, rows) {
     if (!rows || rows.length === 0) return { count: 0 };
 
-    await db.employee_family.updateMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      data: { deleted_at: new Date() },
+    return db.$transaction(async (tx) => {
+      await tx.employee_family.updateMany({
+        where: { employee_id: employeeId, deleted_at: null },
+        data: { deleted_at: new Date() },
+      });
+      for (const row of rows) {
+        if (row.name && row.relationship) await familyService.create(tx, employeeId, row);
+      }
+      return { count: rows.filter(r => r.name && r.relationship).length };
     });
-    for (const row of rows) {
-      if (row.name && row.relationship) await familyService.create(db, employeeId, row);
-    }
-    return { count: rows.filter(r => r.name && r.relationship).length };
   },
 };
 
@@ -563,14 +567,16 @@ const prevEmploymentService = {
   async bulkReplace(db, employeeId, rows) {
     if (!rows || rows.length === 0) return { count: 0 };
 
-    await db.employee_prev_employment.updateMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      data: { deleted_at: new Date() },
+    return db.$transaction(async (tx) => {
+      await tx.employee_prev_employment.updateMany({
+        where: { employee_id: employeeId, deleted_at: null },
+        data: { deleted_at: new Date() },
+      });
+      for (const row of rows) {
+        await prevEmploymentService.create(tx, employeeId, row);
+      }
+      return { count: rows.length };
     });
-    for (const row of rows) {
-      await prevEmploymentService.create(db, employeeId, row);
-    }
-    return { count: rows.length };
   },
 };
 
