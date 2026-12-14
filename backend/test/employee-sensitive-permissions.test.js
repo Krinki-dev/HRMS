@@ -67,3 +67,15 @@ test('sensitive payload gate checks bulk rows and permits ordinary non-sensitive
   middleware({ body: { firstName: 'Asha' }, user: { permissions: {} } }, {}, () => { ordinaryNext = true; });
   assert.equal(ordinaryNext, true);
 });
+
+
+test('employee document uploads are stored privately and downloads require sensitive permission', () => {
+  assert.match(routes, /PRIVATE_DOCUMENT_DIR = path\.join\(__dirname, '\.\.\/\.\.\/\.\.\/private-uploads\/employee-documents'\)/);
+  assert.match(routes, /documentUpload\.single\('document'\)/);
+  const downloadStart = routes.indexOf("router.get(\n  '/:id/documents/:did/download'");
+  const downloadEnd = routes.indexOf("\n);", downloadStart);
+  const downloadRoute = routes.slice(downloadStart, downloadEnd);
+  assert.match(downloadRoute, /checkPermission\('employees', 'view'\)/);
+  assert.match(downloadRoute, /checkSensitivePermission\('employees', 'view_sensitive'\)/);
+  assert.match(downloadRoute, /ctrl\.downloadDocument/);
+});
