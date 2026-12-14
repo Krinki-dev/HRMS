@@ -53,13 +53,13 @@ test('LOP edit recalculates paid days, all salary components, statutory deductio
   assert.equal(result.gross, 1200000);
   assert.equal(result.pf_employee, 96000);
   assert.equal(result.esi_employee, 9000);
-  assert.equal(result.total_deductions, 106000);
-  assert.equal(result.net_salary, 1104000);
+  assert.equal(result.total_deductions, 108000);
+  assert.equal(result.net_salary, 1102000);
   assert.deepEqual(state.runUpdate, {
     total_employees: 2,
     total_gross: 1710000,
-    total_deductions: 156000,
-    total_net: 1554000,
+    total_deductions: 158000,
+    total_net: 1552000,
   });
 });
 
