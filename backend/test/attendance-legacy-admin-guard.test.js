@@ -48,4 +48,13 @@ test('legacy Attendance shift and holiday writes use setup and Settings admin gu
     /router\.post\s*\('\/holidays\/load-national',[^\n]*requireSetupComplete, requireSettingsAdminRole/,
   ];
   for (const pattern of guarded) assert.match(routes, pattern);
+
+  const controller = fs.readFileSync(
+    path.join(__dirname, '../modules/attendance/attendance.controller.js'),
+    'utf8'
+  );
+  assert.match(controller, /settingsService\.updateShift\(req\.db, req\.user\.companyId, req\.params\.id, req\.body\)/);
+  assert.match(controller, /settingsService\.deleteShift\(req\.db, req\.user\.companyId, req\.params\.id\)/);
+  assert.match(controller, /settingsService\.loadNationalHolidays\(req\.db, req\.user\.companyId, req\.body\.year\)/);
+  assert.doesNotMatch(controller, /svc\.(updateShift|deleteShift|loadNationalHolidays)\(/);
 });
