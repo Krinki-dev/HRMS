@@ -385,31 +385,99 @@ const payrollService = {
     return payslip;
   },
 
-  updatePayslip: async (db, runId, empId, data, companyId) => {
-    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
-    if (!run)               throw new Error('NOT_FOUND');
-    if (run.status === 'locked') throw new Error('RUN_LOCKED');
+  updatePayslip: async (db, runId, empId, data, companyId) => db.$transaction(async (tx) => {
+    const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+    if (!run) throw new Error('NOT_FOUND');
+    if (run.status !== 'processed') throw new Error('RUN_LOCKED');
 
-    const payslip = await db.payslips.findFirst({
+    const payslip = await tx.payslips.findFirst({
       where: { payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId } },
     });
     if (!payslip) throw new Error('NOT_FOUND');
 
-    const allowed = ['other_earnings', 'other_deductions', 'tds', 'lop_days'];
     const updateData = {};
-    for (const key of allowed) {
-      if (data[key] !== undefined) updateData[key] = parseInt(data[key]);
+    for (const key of ['other_earnings', 'other_deductions', 'tds']) {
+      if (data[key] === undefined) continue;
+      const value = Number(data[key]);
+      if (!Number.isSafeInteger(value) || value < 0) throw new Error('INVALID_PAYSLIP_INPUT');
+      updateData[key] = value;
     }
 
     const merged = { ...payslip, ...updateData };
-    const totalDeductions = merged.pf_employee + merged.esi_employee + merged.pt + merged.tds + merged.other_deductions;
-    const net_salary      = Math.max(0, merged.gross + merged.other_earnings - totalDeductions);
+    if (data.lop_days !== undefined) {
+      const lopDays = Number(data.lop_days);
+      if (!Number.isFinite(lopDays) || lopDays < 0 || lopDays > payslip.working_days) {
+        throw new Error('INVALID_PAYSLIP_INPUT');
+      }
 
-    return db.payslips.update({
+      const monthStart = new Date(run.year, run.month - 1, 1);
+      const monthEnd = new Date(run.year, run.month, 0, 23, 59, 59, 999);
+      const salary = await tx.employee_salaries.findFirst({
+        where: {
+          employee_id: empId,
+          effective_from: { lte: monthEnd },
+          OR: [{ effective_to: null }, { effective_to: { gt: monthStart } }],
+        },
+        orderBy: { effective_from: 'desc' },
+      });
+      if (!salary) throw new Error('NO_SALARY');
+
+      const paidDays = Math.max(0, payslip.working_days - lopDays);
+      const ratio = payslip.working_days > 0 ? paidDays / payslip.working_days : 1;
+      const basic = Math.round(salary.basic * ratio);
+      const hra = Math.round(salary.hra * ratio);
+      const da = Math.round((salary.da || 0) * ratio);
+      const ta = Math.round((salary.ta || 0) * ratio);
+      const special = Math.round((salary.special_allowance || 0) * ratio);
+      const gross = basic + hra + da + ta + special;
+      const pfEmployee = payrollService._calcPF(basic, salary.pf_employee);
+      const pfEmployer = payrollService._calcPF(basic, salary.pf_employer);
+      const esiEmployee = payrollService._calcESI(gross, salary.esi_employee);
+      const esiEmployer = payrollService._calcESI(gross, salary.esi_employer);
+
+      Object.assign(updateData, {
+        lop_days: lopDays,
+        paid_days: paidDays,
+        present_days: Math.min(payslip.present_days, paidDays),
+        basic,
+        hra,
+        da,
+        ta,
+        special_allowance: special,
+        gross,
+        pf_employee: pfEmployee,
+        pf_employer: pfEmployer,
+        esi_employee: esiEmployee,
+        esi_employer: esiEmployer,
+        pt: salary.pt_monthly || 0,
+      });
+    }
+
+    const finalValues = { ...payslip, ...updateData };
+    const totalDeductions = finalValues.pf_employee + finalValues.esi_employee + finalValues.pt + finalValues.tds + finalValues.other_deductions;
+    const netSalary = Math.max(0, finalValues.gross + finalValues.other_earnings - totalDeductions);
+    const updated = await tx.payslips.update({
       where: { id: payslip.id },
-      data:  { ...updateData, total_deductions: totalDeductions, net_salary },
+      data: { ...updateData, total_deductions: totalDeductions, net_salary: netSalary },
     });
-  },
+
+    const totals = await tx.payslips.aggregate({
+      where: { payroll_run_id: runId },
+      _sum: { gross: true, other_earnings: true, total_deductions: true, net_salary: true },
+      _count: { _all: true },
+    });
+    await tx.payroll_runs.update({
+      where: { id: runId },
+      data: {
+        total_employees: totals._count._all,
+        total_gross: (totals._sum.gross || 0) + (totals._sum.other_earnings || 0),
+        total_deductions: totals._sum.total_deductions || 0,
+        total_net: totals._sum.net_salary || 0,
+      },
+    });
+
+    return updated;
+  }),
 
   addBonus: async (db, runId, companyId, data) => {
     const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
