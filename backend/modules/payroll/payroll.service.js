@@ -482,38 +482,97 @@ const payrollService = {
     return { current, history };
   },
 
-  setEmployeeSalary: async (db, companyId, data) => {
-    const emp = await db.employees.findFirst({ where: { id: data.employee_id, company_id: companyId, deleted_at: null } });
+  setEmployeeSalary: async (db, companyId, data) => db.$transaction(async (tx) => {
+    const employeeId = data.employee_id || data.employeeId;
+    const salaryStructureId = data.salary_structure_id || data.salaryStructureId;
+    const ctcAnnual = Number(data.ctc_annual ?? data.ctcAnnual);
+    const effectiveFrom = new Date(data.effective_from || data.effectiveFrom);
+
+    const emp = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
     if (!emp) throw new Error('EMPLOYEE_NOT_FOUND');
 
-    await db.employee_salaries.updateMany({
-      where: { employee_id: data.employee_id, effective_to: null },
-      data:  { effective_to: new Date(data.effective_from) },
+    const structure = await tx.salary_structures.findFirst({
+      where: { id: salaryStructureId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!structure) throw new Error('SALARY_STRUCTURE_NOT_FOUND');
+
+    if (!Number.isSafeInteger(ctcAnnual) || ctcAnnual <= 0 || Number.isNaN(effectiveFrom.getTime())) {
+      throw new Error('INVALID_SALARY_INPUT');
+    }
+
+    const current = await tx.employee_salaries.findFirst({
+      where: { employee_id: employeeId, effective_to: null },
+      orderBy: { effective_from: 'desc' },
+    });
+    if (current && new Date(current.effective_from) >= effectiveFrom) {
+      throw new Error('INVALID_EFFECTIVE_DATE');
+    }
+
+    const monthlyCtc = Math.round(ctcAnnual / 12);
+    const basic = data.basic != null ? Number(data.basic) : Math.round(monthlyCtc * 0.4);
+    const hra = data.hra != null ? Number(data.hra) : Math.round(monthlyCtc * 0.2);
+    const pfEmployer = data.pf_employer != null ? Number(data.pf_employer) : payrollService._calcPF(basic, null);
+    let grossMonthly = data.gross_monthly != null ? Number(data.gross_monthly) : monthlyCtc - pfEmployer;
+    let esiEmployer = data.esi_employer != null
+      ? Number(data.esi_employer)
+      : (grossMonthly <= 2100000 ? Math.round(grossMonthly * 0.0325) : 0);
+    if (data.gross_monthly == null) {
+      grossMonthly = monthlyCtc - pfEmployer - esiEmployer;
+      esiEmployer = grossMonthly <= 2100000 ? Math.round(grossMonthly * 0.0325) : 0;
+      grossMonthly = monthlyCtc - pfEmployer - esiEmployer;
+    }
+    const specialAllowance = data.special_allowance != null
+      ? Number(data.special_allowance)
+      : Math.max(0, grossMonthly - basic - hra - Number(data.da || 0) - Number(data.ta || 0));
+    const pfEmployee = data.pf_employee != null ? Number(data.pf_employee) : payrollService._calcPF(basic, null);
+    const esiEmployee = data.esi_employee != null
+      ? Number(data.esi_employee)
+      : (grossMonthly <= 2100000 ? Math.round(grossMonthly * 0.0075) : 0);
+    const ptMonthly = Number(data.pt_monthly || 0);
+    const tdsMonthly = Number(data.tds_monthly || 0);
+    const da = Number(data.da || 0);
+    const ta = Number(data.ta || 0);
+    const netMonthly = data.net_monthly != null
+      ? Number(data.net_monthly)
+      : Math.max(0, grossMonthly - pfEmployee - esiEmployee - ptMonthly - tdsMonthly);
+
+    const amounts = [basic, hra, da, ta, specialAllowance, grossMonthly, pfEmployee, pfEmployer, esiEmployee, esiEmployer, ptMonthly, tdsMonthly, netMonthly];
+    if (amounts.some((value) => !Number.isSafeInteger(value) || value < 0) || basic + hra + da + ta + specialAllowance !== grossMonthly) {
+      throw new Error('INVALID_SALARY_INPUT');
+    }
+
+    await tx.employee_salaries.updateMany({
+      where: { employee_id: employeeId, effective_to: null },
+      data: { effective_to: effectiveFrom },
     });
 
-    return db.employee_salaries.create({
+    return tx.employee_salaries.create({
       data: {
-        employee_id:         data.employee_id,
-        salary_structure_id: data.salary_structure_id,
-        ctc_annual:          parseInt(data.ctc_annual),
-        basic:               parseInt(data.basic),
-        hra:                 parseInt(data.hra),
-        da:                  parseInt(data.da    || 0),
-        ta:                  parseInt(data.ta    || 0),
-        special_allowance:   parseInt(data.special_allowance || 0),
-        gross_monthly:       parseInt(data.gross_monthly),
-        pf_employee:         parseInt(data.pf_employee  || 0),
-        pf_employer:         parseInt(data.pf_employer  || 0),
-        esi_employee:        parseInt(data.esi_employee || 0),
-        esi_employer:        parseInt(data.esi_employer || 0),
-        pt_monthly:          parseInt(data.pt_monthly   || 0),
-        tds_monthly:         parseInt(data.tds_monthly  || 0),
-        net_monthly:         parseInt(data.net_monthly),
-        effective_from:      new Date(data.effective_from),
-        effective_to:        null,
+        employee_id: employeeId,
+        salary_structure_id: salaryStructureId,
+        ctc_annual: ctcAnnual,
+        basic,
+        hra,
+        da,
+        ta,
+        special_allowance: specialAllowance,
+        gross_monthly: grossMonthly,
+        pf_employee: pfEmployee,
+        pf_employer: pfEmployer,
+        esi_employee: esiEmployee,
+        esi_employer: esiEmployer,
+        pt_monthly: ptMonthly,
+        tds_monthly: tdsMonthly,
+        net_monthly: netMonthly,
+        effective_from: effectiveFrom,
+        effective_to: null,
       },
     });
-  },
+  }),
 
   monthlyReport: async (db, companyId, month, year) => {
     const run = await db.payroll_runs.findFirst({
