@@ -60,6 +60,18 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     },
   });
 
+  await db.employee_salaries.update({
+    where: { id: salary1.id },
+    data: { effective_to: new Date(YEAR, MONTH, 1) },
+  });
+  const futureSalary1 = await db.employee_salaries.create({
+    data: {
+      employee_id: emp1.id, salary_structure_id: structA.id,
+      ctc_annual: 7200000, basic: 3500000, hra: 1400000, gross_monthly: 4900000,
+      net_monthly: 4900000, effective_from: new Date(YEAR, MONTH, 1),
+    },
+  });
+
   const encashment1 = await db.leave_encashments.create({
     data: {
       employee_id: emp1.id,
@@ -169,7 +181,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     const current = await db.employee_salaries.findFirst({
       where: { employee_id: emp1.id, effective_to: null },
     });
-    assert.equal(current.id, salary1.id, 'rejected foreign structure must not close the current salary row');
+    assert.equal(current.id, futureSalary1.id, 'rejected foreign structure must not close the current salary row');
   });
 
   await t.test('salary assignment accepts the Salary Setup camelCase payload and derives a valid breakup', async () => {
