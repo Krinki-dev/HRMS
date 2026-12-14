@@ -536,7 +536,8 @@ const leaveService = {
           module: 'leave',
           action: 'manual_accrue',
           record_type: 'leave_balances',
-          meta: JSON.stringify({ year, processed: employees.length, accrued }),
+          record_id: String(year),
+          new_values: JSON.stringify({ year, processed: employees.length, accrued }),
         },
       });
     } catch (err) {
