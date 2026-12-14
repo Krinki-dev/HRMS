@@ -126,6 +126,7 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   const requestedCheckIn = new Date('2026-11-28T03:30:00.000Z');
   const requestedCheckOut = new Date('2026-11-28T12:30:00.000Z');
   const db = {
+    $transaction: (callback) => callback(db),
     regularization_requests: {
       findFirst: async () => ({
         id: 'request-a',
