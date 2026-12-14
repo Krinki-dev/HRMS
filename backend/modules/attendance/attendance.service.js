@@ -16,6 +16,16 @@ const calcWorkingHours = (checkIn, checkOut) => {
   return Math.round((new Date(checkOut) - new Date(checkIn)) / 1000 / 60) / 60;
 };
 
+const ALLOWED_ATTENDANCE_STATUSES = new Set(['present', 'absent', 'half_day', 'on_leave', 'week_off', 'holiday']);
+
+const validTimePair = (checkIn, checkOut) => {
+  if (!checkIn && !checkOut) return true;
+  if (!checkIn || !checkOut) return false;
+  const start = new Date(checkIn).getTime();
+  const end = new Date(checkOut).getTime();
+  return Number.isFinite(start) && Number.isFinite(end) && end > start;
+};
+
 const formatMinutes = (totalMinutes) => {
   const h = Math.floor(totalMinutes / 60);
   const m = Math.round(totalMinutes % 60);
@@ -28,7 +38,13 @@ const attendanceService = {
     const targetDate = date || todayIST();
     logger.debug(`${THEME.ICONS.INFO} Fetching attendance dashboard for ${targetDate}`);
 
-    const [totalActive, todayRecords, notMarked] = await Promise.all([
+    const notMarkedWhere = {
+      company_id: companyId,
+      status: 'active',
+      deleted_at: null,
+      attendance: { none: { date: new Date(targetDate) } },
+    };
+    const [totalActive, todayRecords, notMarked, notMarkedCount] = await Promise.all([
       db.employees.count({
         where: { company_id: companyId, status: 'active', deleted_at: null },
       }),
@@ -48,18 +64,14 @@ const attendanceService = {
         orderBy: { check_in: 'asc' },
       }),
       db.employees.findMany({
-        where: {
-          company_id: companyId,
-          status:     'active',
-          deleted_at: null,
-          attendance: { none: { date: new Date(targetDate) } },
-        },
+        where: notMarkedWhere,
         select: {
           id: true, first_name: true, last_name: true,
           employee_code: true, department: { select: { name: true } },
         },
         take: 100,
       }),
+      db.employees.count({ where: notMarkedWhere }),
     ]);
 
     const present   = todayRecords.filter(r => r.status === 'present').length;
@@ -70,7 +82,7 @@ const attendanceService = {
 
     return {
       date:      targetDate,
-      summary:   { totalActive, present, absent, onLeave, halfDay, notMarked: notMarked.length, lateCount },
+      summary:   { totalActive, present, absent, onLeave, halfDay, notMarked: notMarkedCount, lateCount },
       records:   todayRecords.map(attendanceService._fmt),
       notMarked,
     };
@@ -273,12 +285,15 @@ const attendanceService = {
   bulkMark: async (db, companyId, userId, { date, records }) => {
     const targetDate = new Date(date);
     const today      = new Date(todayIST());
+    if (!Number.isFinite(targetDate.getTime())) throw new Error('INVALID_DATE');
     if (targetDate > today) throw new Error('FUTURE_DATE');
 
     const results = { saved: 0, errors: [] };
 
     for (const rec of records) {
       try {
+        if (!ALLOWED_ATTENDANCE_STATUSES.has(rec.status || 'present')) throw new Error('INVALID_STATUS');
+        if (!validTimePair(rec.checkIn, rec.checkOut)) throw new Error('INVALID_TIME_RANGE');
         const employee = await db.employees.findFirst({
           where: { id: rec.employeeId, company_id: companyId, deleted_at: null },
           select: { id: true },
@@ -333,25 +348,31 @@ const attendanceService = {
     });
     if (!record) throw new Error('NOT_FOUND');
 
-    const workingHours = data.checkIn && data.checkOut
-      ? calcWorkingHours(data.checkIn, data.checkOut)
+    const nextCheckIn = data.checkIn ? new Date(data.checkIn) : record.check_in;
+    const nextCheckOut = data.checkOut ? new Date(data.checkOut) : record.check_out;
+    if (!validTimePair(nextCheckIn, nextCheckOut)) throw new Error('INVALID_TIME_RANGE');
+    if (data.status && !ALLOWED_ATTENDANCE_STATUSES.has(data.status)) throw new Error('INVALID_STATUS');
+    const workingHours = nextCheckIn && nextCheckOut
+      ? calcWorkingHours(nextCheckIn, nextCheckOut)
       : record.working_hours;
 
     return db.attendance.update({
       where: { id },
       data: {
-        check_in:      data.checkIn  ? new Date(data.checkIn)  : record.check_in,
-        check_out:     data.checkOut ? new Date(data.checkOut) : record.check_out,
-        status:        data.status   || record.status,
+        check_in: nextCheckIn,
+        check_out: nextCheckOut,
+        status: data.status || record.status,
         working_hours: workingHours,
-        regularized:   data.regularized ?? record.regularized,
+        regularized: data.regularized ?? record.regularized,
       },
     });
   },
 
   submitRegularization: async (db, employeeId, companyId, data) => {
     const { date, requestedCheckIn, requestedCheckOut, reason } = data;
-    if (!reason || reason.length < 5) throw new Error('REASON_TOO_SHORT');
+    if (!reason || reason.trim().length < 10) throw new Error('REASON_TOO_SHORT');
+    if (!date || !Number.isFinite(new Date(date).getTime()) || new Date(date) > new Date(todayIST())) throw new Error('INVALID_DATE');
+    if (!validTimePair(requestedCheckIn, requestedCheckOut)) throw new Error('INVALID_TIME_RANGE');
     const employee = await db.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
       select: { id: true },
