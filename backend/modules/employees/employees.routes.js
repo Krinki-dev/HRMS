@@ -164,7 +164,7 @@ router.delete(
   checkPermission('employees', 'delete'),
   ctrl.softDelete
 );
-router.get('/:id/unmask', checkSensitivePermission('employees', 'view_sensitive'), ctrl.unmask);
+router.get('/:id/unmask', checkPermission('employees', 'view'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.unmask);
 
 router.post(
   '/:id/restore',
