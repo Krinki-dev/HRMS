@@ -276,19 +276,31 @@ const payrollService = {
   }, { isolationLevel: 'Serializable' }),
 
   publishRun: async (db, runId, companyId) => {
-    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
-    if (!run) throw new Error('NOT_FOUND');
-    if (run.status !== 'locked') throw new Error('NOT_LOCKED');
-    await db.payslips.updateMany({ where: { payroll_run_id: runId }, data: { is_published: true } });
+    const publishedPayslips = await db.$transaction(async (tx) => {
+      const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+      if (!run) throw new Error('NOT_FOUND');
+      if (run.status !== 'locked') throw new Error('NOT_LOCKED');
 
-    const publishedPayslips = await db.payslips.findMany({
-      where: { payroll_run_id: runId, is_published: true },
-      include: {
-        employee: {
-          select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true },
+      const claimed = await tx.payroll_runs.updateMany({
+        where: { id: runId, company_id: companyId, status: 'locked' },
+        data: { status: 'published' },
+      });
+      if (claimed.count !== 1) throw new Error('NOT_LOCKED');
+
+      await tx.payslips.updateMany({
+        where: { payroll_run_id: runId, employee: { company_id: companyId } },
+        data: { is_published: true },
+      });
+
+      return tx.payslips.findMany({
+        where: { payroll_run_id: runId, employee: { company_id: companyId }, is_published: true },
+        include: {
+          employee: {
+            select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true },
+          },
         },
-      },
-    });
+      });
+    }, { isolationLevel: 'Serializable' });
 
     const emailTasks = publishedPayslips.map((p) => {
       const recipient = p.employee?.work_email || p.employee?.personal_email;
@@ -297,8 +309,8 @@ const payrollService = {
       return emailService.sendPayslip(db, companyId, {
         email: recipient,
         name,
-        month: run.month,
-        year:  run.year,
+        month: p.month,
+        year: p.year,
         netSalary: p.net_salary,
       });
     });
@@ -314,7 +326,7 @@ const payrollService = {
       }
     });
 
-    return { published: true };
+    return { published: true, emailsAttempted: emailTasks.length };
   },
 
   deleteRun: async (db, runId, companyId) => db.$transaction(async (tx) => {
