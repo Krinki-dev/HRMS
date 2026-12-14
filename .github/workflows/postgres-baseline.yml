@@ -24,6 +24,8 @@ on:
       - "backend/test/migrate-deploy-guard.test.js"
       - "backend/db-migrations/20261214_payroll_publication_delivery_ledger.sql"
       - "backend/test/payroll-publication-migration.test.js"
+      - "backend/db-migrations/20261214_leave_attendance_provenance.sql"
+      - "backend/test/leave-attendance-provenance-migration.test.js"
       - ".github/workflows/postgres-baseline.yml"
   workflow_dispatch:
 
