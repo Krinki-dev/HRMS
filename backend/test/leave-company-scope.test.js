@@ -183,3 +183,18 @@ test('leave day calculation uses an effective same-company shift assignment', as
   assert.deepEqual(shiftQuery.orderBy, { effective_from: 'desc' });
   assert.equal(result.days, 2);
 });
+
+test('manual leave accrual audit uses declared audit_logs fields', async () => {
+  let auditData;
+  const db = baseDb({
+    leave_types: { findMany: async () => [] },
+    employees: { findMany: async () => [] },
+  });
+  db.audit_logs = { create: async ({ data }) => { auditData = data; } };
+  const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
+  assert.deepEqual(result, { processed: 0, accrued: 0 });
+  assert.equal(Object.hasOwn(auditData, 'meta'), false);
+  assert.deepEqual(JSON.parse(auditData.new_values), {
+    year: new Date().getFullYear(), processed: 0, accrued: 0,
+  });
+});
