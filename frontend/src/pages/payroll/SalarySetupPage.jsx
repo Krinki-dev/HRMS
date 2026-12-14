@@ -174,7 +174,9 @@ export default function SalarySetupPage() {
                   <div key={structure.id} className="border border-gray-200 rounded-lg p-4 flex items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-gray-900">{structure.name}</p>
-                      <p className="text-xs text-gray-500 mt-1">Standard salary breakup · standard salary breakup profile</p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Basic {structure.components?.find((item) => item?.code === 'basic')?.value ?? 40}% of CTC · HRA {structure.components?.find((item) => item?.code === 'hra')?.value ?? 50}% of Basic
+                      </p>
                     </div>
                     <div className="flex gap-2">
                       <Button size="sm" variant="outline" onClick={() => openEditStructure(structure)}>Edit</Button>
