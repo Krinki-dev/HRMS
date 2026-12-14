@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import api from '../../services/api';
@@ -39,6 +39,8 @@ export default function SalarySetupPage() {
   const [ctcAnnual, setCtcAnnual] = useState('');
   const [structId, setStructId] = useState('');
   const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10));
+  const [ptMonthly, setPtMonthly] = useState('0');
+  const [tdsMonthly, setTdsMonthly] = useState('0');
 
   const { data: structuresRes, isLoading: structuresLoading } = useQuery({
     queryKey: ['salary-structures'],
@@ -57,6 +59,11 @@ export default function SalarySetupPage() {
   const structures = structuresRes?.data || [];
   const employees = employeesRes?.data || [];
   const currentSalary = salaryRes?.data?.current || null;
+
+  useEffect(() => {
+    setPtMonthly(String((Number(currentSalary?.pt_monthly) || 0) / 100));
+    setTdsMonthly(String((Number(currentSalary?.tds_monthly) || 0) / 100));
+  }, [assignEmp, currentSalary?.id]);
   const selectedStructure = structures.find((structure) => structure.id === structId);
   const selectedComponentValue = (code, fallback) => Number(selectedStructure?.components?.find((item) => item?.code === code)?.value ?? fallback);
   const previewMonthlyCtc = ctcAnnual ? Math.round(toPaise(ctcAnnual) / 12) : 0;
@@ -153,6 +160,8 @@ export default function SalarySetupPage() {
       salaryStructureId: structId,
       ctcAnnual: toPaise(ctcAnnual),
       effectiveFrom,
+      pt_monthly: toPaise(ptMonthly),
+      tds_monthly: toPaise(tdsMonthly),
     });
   };
 
@@ -206,7 +215,7 @@ export default function SalarySetupPage() {
         {tab === 'assign' && (
           <div className="space-y-5">
             <Alert type="info">
-              Annual CTC is entered in rupees and stored in paise. The selected structure controls Basic as a percentage of monthly CTC, HRA as a percentage of Basic, and fixed monthly DA/TA; Special Allowance is the remainder. Approved paid overtime is calculated using the configured multiplier (0 disables it). PF and ESI use statutory default rates; Professional Tax and TDS default to zero until configured.
+              Annual CTC is entered in rupees and stored in paise. The selected structure controls Basic as a percentage of monthly CTC, HRA as a percentage of Basic, and fixed monthly DA/TA; Special Allowance is the remainder. Approved paid overtime is calculated using the configured multiplier (0 disables it). PF and ESI use statutory default rates; Professional Tax and TDS are entered as monthly employee deductions below.
             </Alert>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Select
@@ -233,6 +242,20 @@ export default function SalarySetupPage() {
                 placeholder="e.g. 360000"
                 value={ctcAnnual}
                 onChange={(event) => setCtcAnnual(event.target.value)}
+              />
+              <Input
+                label="Professional Tax (monthly ₹)"
+                type="number"
+                min="0"
+                value={ptMonthly}
+                onChange={(event) => setPtMonthly(event.target.value)}
+              />
+              <Input
+                label="TDS (monthly ₹)"
+                type="number"
+                min="0"
+                value={tdsMonthly}
+                onChange={(event) => setTdsMonthly(event.target.value)}
               />
               <div>
                 <label className="text-xs font-medium text-gray-600 mb-1 block">Effective From</label>
