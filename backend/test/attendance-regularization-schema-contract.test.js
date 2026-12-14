@@ -321,6 +321,30 @@ test('overtime comp-off creates leave balance using only declared fields', async
 });
 
 
+test('comp-off accrual is proportional to overtime hours and shift length', async () => {
+  let balanceArgs;
+  const db = {
+    $transaction: (callback) => callback(db),
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-half',
+        employee_id: EMPLOYEE_A,
+        date: new Date('2026-11-28T00:00:00.000Z'),
+        overtime_hours: 4,
+      }),
+      updateMany: async () => ({ count: 1 }),
+    },
+    leave_types: { findFirst: async () => ({ id: 'comp-off-type-a' }) },
+    employee_shifts: {
+      findFirst: async () => ({ shift: { total_hours: 8 } }),
+    },
+    leave_balances: { upsert: async (args) => { balanceArgs = args; } },
+  };
+
+  await service.approveOvertime(db, 'attendance-half', COMPANY_A, { type: 'comp_off' });
+  assert.equal(balanceArgs.create.accrued, 0.5);
+});
+
 test('paid overtime approval requires a configured salary structure multiplier', async () => {
   let claimed = false;
   const db = {
