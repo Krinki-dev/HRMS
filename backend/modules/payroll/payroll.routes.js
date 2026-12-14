@@ -2,7 +2,7 @@
 const router   = express.Router();
 const auth     = require('../../shared/middleware/auth');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
-const { checkPermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
+const { checkPermission, checkSensitivePermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 const c        = require('./payroll.controller');
 
 router.use(auth);
@@ -176,7 +176,7 @@ router.post(
 );
 
 router.get('/reports/monthly',       checkPermission('payroll', 'view'), c.monthlyReport);
-router.get('/reports/bank-transfer', checkPermission('payroll', 'view'), c.bankTransferReport);
+router.get('/reports/bank-transfer', checkPermission('payroll', 'view'), checkSensitivePermission('employees', 'view_sensitive'), c.bankTransferReport);
 router.get('/reports/pf-statement',  checkPermission('payroll', 'view'), c.pfStatement);
 router.get('/reports/esi-statement', checkPermission('payroll', 'view'), c.esiStatement);
 
