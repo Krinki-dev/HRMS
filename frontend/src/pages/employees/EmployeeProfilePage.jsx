@@ -93,7 +93,7 @@ export default function EmployeeProfilePage() {
     }
   }
 
-  const [docForm,   setDocForm]  = useState({ documentType: '', documentName: '', fileUrl: '', documentNumber: '' });
+  const [docForm,   setDocForm]  = useState({ documentType: '', documentName: '', fileUrl: '', documentNumber: '', expiryDate: '', file: null });
   const [bankForm,  setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '', accountType: 'savings' });
   const [loginEmail, setLoginEmail] = useState('');
 
@@ -146,8 +146,8 @@ export default function EmployeeProfilePage() {
   });
 
   const addDocMutation = useMutation({
-    mutationFn: (d) => employeeApi.addDocument(id, d),
-    onSuccess:  ()  => { toast.success('Document added.'); inv(); setShowAddDoc(false); setDocForm({ documentType:'', documentName:'', fileUrl:'', documentNumber:'' }); },
+    mutationFn: (d) => d.file ? employeeApi.uploadDocument(id, d) : employeeApi.addDocument(id, d),
+    onSuccess:  ()  => { toast.success('Document added.'); inv(); setShowAddDoc(false); setDocForm({ documentType:'', documentName:'', fileUrl:'', documentNumber:'', expiryDate:'', file:null }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'Failed to add document.'),
   });
 
@@ -782,9 +782,8 @@ export default function EmployeeProfilePage() {
             <Button variant="outline" onClick={() => setShowAddDoc(false)}>Cancel</Button>
             <Button
               onClick={() => addDocMutation.mutate({
-                documentType: docForm.documentType,
+                ...docForm,
                 documentName: docForm.documentName || DOC_TYPE_LABELS[docForm.documentType] || docForm.documentType,
-                fileUrl:      docForm.fileUrl,
               })}
               loading={addDocMutation.isPending}
               disabled={!docForm.documentType}
@@ -805,8 +804,19 @@ export default function EmployeeProfilePage() {
             value={docForm.documentName}
             onChange={e => setDocForm(d => ({ ...d, documentName: e.target.value }))}
           />
-          <Input label="File URL"
-            placeholder="Paste MinIO / S3 URL (upload separately)"
+          <Input label="Document Number"
+            value={docForm.documentNumber}
+            onChange={e => setDocForm(d => ({ ...d, documentNumber: e.target.value }))}
+          />
+          <Input label="Expiry Date" type="date"
+            value={docForm.expiryDate}
+            onChange={e => setDocForm(d => ({ ...d, expiryDate: e.target.value }))}
+          />
+          <Input label="Upload File (PDF, JPEG, PNG; max 10 MB)" type="file" accept=".pdf,.jpg,.jpeg,.png"
+            onChange={e => setDocForm(d => ({ ...d, file: e.target.files?.[0] || null }))}
+          />
+          <Input label="External File URL (optional)"
+            placeholder="https://…"
             value={docForm.fileUrl}
             onChange={e => setDocForm(d => ({ ...d, fileUrl: e.target.value }))}
           />
