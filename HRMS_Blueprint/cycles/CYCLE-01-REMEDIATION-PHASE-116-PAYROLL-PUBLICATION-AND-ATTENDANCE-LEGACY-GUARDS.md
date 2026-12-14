@@ -23,7 +23,7 @@ Implemented:
 
 **Delivery guarantee:** This is durable, retry-safe **at-least-once** delivery, not mathematically exactly-once SMTP delivery. If the SMTP server accepts an email and the process crashes before the database records `sent`, a later lease recovery can send a duplicate. Eliminating that final ambiguity requires provider-side idempotency or an outbox/provider reconciliation mechanism. This limitation is documented in the migration README.
 
-**Disposition:** GAP-0139 is partially remediated. Do not close until the latest exact-head CI passes and operational retry/lease monitoring is reviewed. No migration has been applied to any customer or production tenant.
+**Disposition:** GAP-0139 is partially remediated and the retry/concurrent-claim behavior is verified by exact-head CI and disposable PostgreSQL. Keep the gap Open until provider-side idempotency or explicit acceptance of the documented at-least-once SMTP crash window, plus operational retry/lease monitoring, is addressed. No migration has been applied to any customer or production tenant.
 
 ## 2. Attendance legacy shift/holiday route hardening — GAP-0071 / GAP-0073
 
@@ -46,7 +46,15 @@ Previously verified code commit `96102a9e55c3b92f6b41616f6fbddddeaa2cb0fd` passe
 - Tenant PostgreSQL Baseline Generation: passed, including the new isolated-schema delivery migration idempotency test.
 - Infrastructure Compose Validation: passed.
 
-A further PostgreSQL concurrency test for simultaneous publication calls was added at code/test commit `8cfd72d5f3171717bc328eac5325586e2ce05cc6`. Its exact-head CI was running when this report was authored. Do not claim the new concurrency test passed until GitHub Actions reports success on that exact commit.
+The PostgreSQL concurrency test for simultaneous publication calls passed on code/test commit `29ff65aa0c991ec98b4b5b849a5704ca06b3e7c4`. Exact-head CI passed all five checks:
+
+- Backend Tests: **518 passed, 0 failed, 1 skipped**.
+- Frontend Build: passed.
+- Tenant Migration PostgreSQL Integration: passed.
+- Tenant PostgreSQL Baseline Generation, including isolated-schema delivery migration idempotency: passed.
+- Infrastructure Compose Validation: passed.
+
+The first CI attempt had one unrelated Central bootstrap test deadlock (PostgreSQL `40P01`); only the failed backend job was re-run, and the retry passed. The Payroll concurrent publication and Attendance legacy guard tests passed in the successful run.
 
 ## 4. Remaining release gates
 
