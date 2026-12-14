@@ -1614,3 +1614,13 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Canonical Settings shift/holiday routes now enforce Attendance permission keys together with setup and HR-admin role guards. This avoids over-granting the broad Settings module (including database configuration) just to administer shifts/holidays.
 - Leave day calculation now normalizes both named week-offs and numeric weekday values from Settings forms; regression test covers Saturday/Sunday as numeric values.
 - GAP-0071/GAP-0073 remain open pending exact-head CI and complete legacy API compatibility/runtime role verification. No production action; main untouched.
+
+
+### Phase 116 follow-up exact-head verification closeout
+
+- Verified code/test commit: `657ce472b872586bdf4e10f5785c1a5cad6d2f72`.
+- All five CI workflows passed: Backend Tests **519 passed / 0 failed / 1 skipped** (optional migration test is separately executed by the baseline workflow); Frontend Build passed; Tenant Migration PostgreSQL Integration passed; Tenant PostgreSQL Baseline Generation passed; Infrastructure Compose Validation passed.
+- Dedicated PostgreSQL baseline job applied `20261214_payroll_publication_delivery_ledger.sql` twice in an isolated schema and migration test passed **1/1**.
+- Attendance HR-admin label normalization and consistent Attendance permission checks passed regression tests. Leave numeric week-off normalization passed regression test.
+- Subsequent commits through `760e534ff4a6ab31e1a9b235f8678eb518b68663` are documentation-only; executable source remains the verified code/test commit above.
+- GAP-0071/GAP-0073 remain open for complete compatibility and deployed-runtime role verification; Payroll GAP-0139 remains open for SMTP provider idempotency / crash-window acceptance and operational retry monitoring. Neither module production signed off.
