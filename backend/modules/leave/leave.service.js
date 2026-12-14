@@ -231,7 +231,8 @@ const leaveService = {
     const to = new Date(toDate || fromDate);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) throw new Error('INVALID_DATES');
 
-    return db.$transaction(async (tx) => {
+    try {
+      return await db.$transaction(async (tx) => {
       await requireCompanyEmployee(tx, companyId, employeeId);
       // A unique per-employee mutex row serializes reservation checks. The
       // upsert waits for a concurrent holder; ReadCommitted then sees its commit.
@@ -299,7 +300,14 @@ const leaveService = {
         pendingDelta: days,
       });
       return application;
-    }, { isolationLevel: 'ReadCommitted' });
+      }, { isolationLevel: 'ReadCommitted' });
+    } catch (error) {
+      const details = `${error?.code || ''} ${error?.meta?.code || ''} ${error?.meta?.database_error || ''} ${error?.message || ''}`;
+      if (details.includes('23P01') || details.includes('leave_applications_employee_active_dates_excl')) {
+        throw new Error('OVERLAPPING_LEAVE');
+      }
+      throw error;
+    }
   },
 
   getPendingApprovals: async (db, companyId, isHR = false, managerId = null) => {
