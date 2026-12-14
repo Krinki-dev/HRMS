@@ -1633,3 +1633,11 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Leave working dates now use same-company effective shift + holidays; both numeric and named week-offs supported. Half-day leave writes `half_day` for Payroll proration.
 - Added disposable PostgreSQL lifecycle tests for concurrent application/approval, rejection/cancellation, attendance rollback injection, restoration, and half-day status. Added isolated-schema migration idempotency test.
 - Code/test head `71189227600d28d75d5fe8f3654a2a271bf93d57`; exact-head CI pending. See `cycles/CYCLE-01-REMEDIATION-PHASE-117-LEAVE-ATOMICITY-AND-ATTENDANCE-PROVENANCE.md`. GAP-0122 remains Open until CI and authenticated HTTP E2E pass. No production DB/deployment; main untouched.
+
+
+### Phase 117 concurrency-lock follow-up — latest code/test head `c317e6a09c8298524c568b4358243845b3826936`
+
+- Replaced the advisory-lock attempt after disposable PostgreSQL showed it did not serialize concurrent application checks reliably.
+- Added `employee_leave_locks` Prisma model + tenant migration `20261214_employee_leave_locks.sql`. The unique employee mutex row is upserted within the leave application transaction before overlap/balance checks.
+- Added isolated-schema migration idempotency test and baseline workflow coverage; lifecycle integration test asserts one overlapping application/reservation and the committed mutex version.
+- Exact-head CI has not yet appeared for `c317e6a09c8298524c568b4358243845b3826936`. GAP-0122 remains Open pending exact-head CI and authenticated HTTP E2E.
