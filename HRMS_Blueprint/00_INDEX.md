@@ -684,3 +684,6 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 
 - `HRMS_Blueprint/cycles/CYCLE-01-EMPLOYEE-MODULE-READINESS-PHASE-113.md` — Employee module completion assessment, remaining P1/P2 gates, and Phase 113 source remediations (2026-12-14).
+
+
+- `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md` — Payroll GAP-0106 processRun transaction and PostgreSQL failure-injection rollback remediation (2026-12-14).
