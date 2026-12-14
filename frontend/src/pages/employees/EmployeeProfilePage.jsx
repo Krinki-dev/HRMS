@@ -633,7 +633,7 @@ export default function EmployeeProfilePage() {
                       {doc.isVerified && (
                         <span className="text-xs text-green-600 bg-green-50 px-2 py-0.5 rounded">✓ Verified</span>
                       )}
-                      {doc.fileUrl?.startsWith('employee-documents/') ? (
+                      {doc.fileUrl?.includes('/employee-documents/') ? (
                         <button type="button" onClick={() => downloadEmployeeDocument(doc)}
                           className="text-xs text-blue-600 hover:underline">Download</button>
                       ) : doc.fileUrl ? (
