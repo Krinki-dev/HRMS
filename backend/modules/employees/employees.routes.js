@@ -212,19 +212,19 @@ router.get('/:id/bank', checkSensitivePermission('employees', 'view_sensitive'),
 router.post(
   '/:id/bank',
   requireSetupComplete,
-  checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   ctrl.addBankAccount
 );
 router.put(
   '/:id/bank/:bid',
   requireSetupComplete,
-  checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   ctrl.updateBankAccount
 );
 router.delete(
   '/:id/bank/:bid',
   requireSetupComplete,
-  checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   ctrl.deleteBankAccount
 );
 
