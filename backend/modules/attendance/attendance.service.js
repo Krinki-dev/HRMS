@@ -517,7 +517,7 @@ const attendanceService = {
     if (!record) throw new Error('NOT_FOUND');
 
     const claimed = await tx.attendance.updateMany({
-      where: { id, ot_status: 'pending', employee: { company_id: companyId } },
+      where: { id, ot_status: 'pending', employee: { company_id: companyId, deleted_at: null } },
       data: { ot_status: 'approved', ot_type: type },
     });
     if (claimed.count !== 1) throw new Error('NOT_FOUND');
