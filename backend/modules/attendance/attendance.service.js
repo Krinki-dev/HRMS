@@ -404,7 +404,8 @@ const attendanceService = {
           module:      'attendance',
           action:      'bulk_mark',
           record_type: 'attendance',
-          meta:        JSON.stringify({ date, count: results.saved }),
+          record_id:   String(date),
+          new_values:  JSON.stringify({ date, count: results.saved }),
         },
       });
     } catch {  }
