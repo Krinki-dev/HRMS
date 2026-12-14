@@ -67,3 +67,33 @@ test('PF and ESI statutory reports require employee sensitive-data permission', 
   assert.match(routes, /router\.get\('\/reports\/pf-statement',\s*checkPermission\('payroll', 'view'\), checkSensitivePermission\('employees', 'view_sensitive'\), c\.pfStatement\)/);
   assert.match(routes, /router\.get\('\/reports\/esi-statement',\s*checkPermission\('payroll', 'view'\), checkSensitivePermission\('employees', 'view_sensitive'\), c\.esiStatement\)/);
 });
+
+
+test('PF and ESI payroll statements decrypt statutory identifiers for protected exports', async () => {
+  const db = {
+    payroll_runs: {
+      findFirst: async () => ({ id: 'run-a', company_id: 'company-a', month: 11, year: 2026, status: 'locked' }),
+    },
+    payslips: {
+      findMany: async ({ where }) => [{
+        id: 'payslip-a',
+        pf_employee: where.pf_employee ? 1200 : 0,
+        pf_employer: where.pf_employee ? 1200 : 0,
+        esi_employee: where.esi_employee ? 500 : 0,
+        esi_employer: where.esi_employee ? 1000 : 0,
+        employee: {
+          first_name: 'Asha',
+          last_name: 'Rao',
+          employee_code: 'A-001',
+          uan_number: encrypt('100200300400'),
+          esi_ip_number: encrypt('123456789012'),
+        },
+      }],
+    },
+  };
+
+  const pf = await payrollService.pfStatement(db, 'company-a', 11, 2026);
+  const esi = await payrollService.esiStatement(db, 'company-a', 11, 2026);
+  assert.equal(pf.payslips[0].employee.uan_number, '100200300400');
+  assert.equal(esi.payslips[0].employee.esi_ip_number, '123456789012');
+});
