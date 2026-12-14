@@ -46,7 +46,8 @@ GAP-0046 is cross-cutting; do not split its same-company relation findings into 
 ## 4. CI and release status
 
 - The previous audited PR #7 head `68407ed753c04d812f441d2526e68616e83917a2` had all five required GitHub checks completed successfully.
-- Phase 113 source changes now supersede that head. Exact-head CI for this phase must pass before these changes are treated as verified.
+- Phase 113 source changes at exact commit `9265af70e85eec8be02b8fad7a625fc8c177e9fb` passed all five GitHub checks: Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Infrastructure Compose Validation and Tenant PostgreSQL Baseline Generation.
+- This verifies the source and unit/static regression changes in CI; it does not replace authenticated two-company API/PostgreSQL acceptance for GAP-0082, role-matrix proof for GAP-0136 or a real PostgreSQL bulk-replacement rollback test for GAP-0141.
 - PR #7 remains Draft. `main` is untouched.
 - No production/customer database, production data, migration, deployment, payment provider or object storage was accessed or changed.
 
