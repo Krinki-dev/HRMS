@@ -622,7 +622,7 @@ export default function AddEmployeePage() {
       case 5: return family;
       case 6: return prev;
       case 7: return bank;
-      case 8: return docs.map(d => ({ documentType: d.documentType, documentNumber: d.documentNumber }));
+      case 8: return docs.map(d => ({ documentType: d.documentType, documentName: d.documentName, documentNumber: d.documentNumber, expiryDate: d.expiryDate, fileName: d.fileName }));
       case 9: return login;
       default: return null;
     }
@@ -655,6 +655,11 @@ export default function AddEmployeePage() {
     }
     if (step === 3) {
       if (!p1b.dateOfJoining) e.dateOfJoining = 'Date of joining is required';
+    }
+    if (step === 8) {
+      docs.forEach((doc, index) => {
+        if (doc.file && (!doc.documentType || !doc.documentName.trim())) e[`document_${index}`] = 'Select document type and enter a name before uploading';
+      });
     }
     if (step === 5) {
       const epf = family.filter(f => f.isNominee && f.nomineeFor !== 'esi');
@@ -722,6 +727,25 @@ export default function AddEmployeePage() {
       if (step === 5 && id && family.length) await employeeApi.bulkFamily(id, family);
       if (step === 6 && id) await employeeApi.bulkPrevEmp(id, prev);
       if (step === 7 && id && bank.bankName) await employeeApi.addBankAccount(id, bank);
+      if (step === 8 && id) {
+        for (let index = 0; index < docs.length; index++) {
+          const doc = docs[index];
+          if (doc.savedDocument || !doc.documentType || !doc.documentName.trim()) continue;
+          if (doc.file) {
+            await employeeApi.uploadDocument(id, doc);
+          } else {
+            await employeeApi.addDocument(id, {
+              documentType: doc.documentType,
+              documentName: doc.documentName.trim(),
+              documentNumber: doc.documentNumber || null,
+              expiryDate: doc.expiryDate || null,
+            });
+          }
+          setDocs((current) => current.map((item, itemIndex) =>
+            itemIndex === index ? { ...item, file: undefined, savedDocument: true } : item
+          ));
+        }
+      }
 
       if (draftId) await employeeApi.saveDraftStep(draftId, step, getStepPayload(step), id);
       setCompleted(c => c.includes(step) ? c : [...c, step].sort((a, b) => a - b));
@@ -1219,7 +1243,7 @@ export default function AddEmployeePage() {
                   <F label="Expiry Date"><TI type="date" value={doc.expiryDate} onChange={e => setDocs(p => p.map((x, idx) => idx === i ? { ...x, expiryDate: e.target.value } : x))} /></F>
                   <F label="Upload File">
                     <TI type="file" accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={e => setDocs(p => p.map((x, idx) => idx === i ? { ...x, fileName: e.target.files?.[0]?.name || '' } : x))} />
+                      onChange={e => setDocs(p => p.map((x, idx) => idx === i ? { ...x, file: e.target.files?.[0] || null, fileName: e.target.files?.[0]?.name || '' } : x))} />
                   </F>
                 </div>
               </Section>
