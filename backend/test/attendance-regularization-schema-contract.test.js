@@ -88,7 +88,7 @@ test('approval rejects a foreign-company request before attendance or status wri
   let attendanceWrite = false;
   let requestWrite = false;
   let employeeQuery;
-  const db = {
+  const tx = {
     regularization_requests: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, { id: 'request-b', status: 'pending' });
@@ -100,7 +100,7 @@ test('approval rejects a foreign-company request before attendance or status wri
           requested_checkout: null,
         };
       },
-      update: async () => { requestWrite = true; },
+      updateMany: async () => { requestWrite = true; return { count: 1 }; },
     },
     employees: {
       findFirst: async ({ where }) => { employeeQuery = where; return null; },
@@ -109,6 +109,7 @@ test('approval rejects a foreign-company request before attendance or status wri
       upsert: async () => { attendanceWrite = true; },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await assert.rejects(
     service.approveRegularization(db, 'request-b', COMPANY_A, 'manager-a'),
@@ -124,7 +125,7 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   let updateArgs;
   const requestedCheckIn = new Date('2026-11-28T03:30:00.000Z');
   const requestedCheckOut = new Date('2026-11-28T12:30:00.000Z');
-  const db = {
+  const tx = {
     regularization_requests: {
       findFirst: async () => ({
         id: 'request-a',
@@ -133,7 +134,7 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
         requested_checkin: requestedCheckIn,
         requested_checkout: requestedCheckOut,
       }),
-      update: async (args) => { updateArgs = args; },
+      updateMany: async (args) => { updateArgs = args; return { count: 1 }; },
     },
     employees: {
       findFirst: async ({ where }) => {
@@ -145,6 +146,10 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
       upsert: async (args) => { attendanceArgs = args; },
     },
   };
+  const db = { $transaction: async (callback, options) => {
+    assert.equal(options.isolationLevel, 'Serializable');
+    return callback(tx);
+  } };
 
   await service.approveRegularization(db, 'request-a', COMPANY_A, 'manager-a');
 
@@ -152,10 +157,9 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   assert.equal(attendanceArgs.update.check_out, requestedCheckOut);
   assert.equal(attendanceArgs.create.check_in, requestedCheckIn);
   assert.equal(attendanceArgs.create.check_out, requestedCheckOut);
-  assert.deepEqual(updateArgs, {
-    where: { id: 'request-a' },
-    data: { status: 'approved', approved_by: 'manager-a', approved_at: updateArgs.data.approved_at },
-  });
+  assert.deepEqual(updateArgs.where, { id: 'request-a', status: 'pending' });
+  assert.equal(updateArgs.data.status, 'approved');
+  assert.equal(updateArgs.data.approved_by, 'manager-a');
   assert.ok(updateArgs.data.approved_at instanceof Date);
 });
 
@@ -214,7 +218,7 @@ test('check-in selects the effective employee shift using declared fields', asyn
     { effective_to: null },
     { effective_to: { gte: shiftQuery.where.effective_from.lte } },
   ]);
-  assert.equal(Object.hasOwn(shiftQuery.where, 'deleted_at'), false);
+  assert.deepEqual(shiftQuery.where.shift, { company_id: COMPANY_A, deleted_at: null });
   assert.deepEqual(shiftQuery.orderBy, { effective_from: 'desc' });
 });
 
@@ -242,7 +246,7 @@ test('check-out selects the effective employee shift using declared fields', asy
 
   assert.equal(shiftQuery.where.employee_id, EMPLOYEE_A);
   assert.ok(shiftQuery.where.effective_from.lte instanceof Date);
-  assert.equal(Object.hasOwn(shiftQuery.where, 'deleted_at'), false);
+  assert.deepEqual(shiftQuery.where.shift, { company_id: COMPANY_A, deleted_at: null });
 });
 
 test('shift creation writes the declared grace-period fields', async () => {
@@ -285,7 +289,7 @@ test('holiday creation supplies required year and declared recurrence/branch fie
 
 test('overtime comp-off creates leave balance using only declared fields', async () => {
   let balanceArgs;
-  const db = {
+  const tx = {
     attendance: {
       findFirst: async () => ({
         id: 'attendance-a',
@@ -293,7 +297,11 @@ test('overtime comp-off creates leave balance using only declared fields', async
         date: new Date('2026-11-28T00:00:00.000Z'),
         overtime_hours: 8,
       }),
-      update: async () => {},
+      updateMany: async ({ where, data }) => {
+        assert.equal(where.ot_status, 'pending');
+        assert.equal(data.ot_status, 'approved');
+        return { count: 1 };
+      },
     },
     leave_types: {
       findFirst: async ({ where }) => {
@@ -305,6 +313,10 @@ test('overtime comp-off creates leave balance using only declared fields', async
       upsert: async (args) => { balanceArgs = args; },
     },
   };
+  const db = { $transaction: async (callback, options) => {
+    assert.equal(options.isolationLevel, 'Serializable');
+    return callback(tx);
+  } };
 
   await service.approveOvertime(db, 'attendance-a', COMPANY_A, { type: 'comp_off' });
 
