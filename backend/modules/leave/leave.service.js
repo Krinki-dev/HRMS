@@ -181,9 +181,21 @@ const leaveService = {
       orderBy: { effective_from: 'desc' },
     });
 
+    const DAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
     const weekOffs = (() => {
-      try { return JSON.parse(empShift?.shift?.week_offs || '["sunday"]'); }
-      catch { return ['sunday']; }
+      let configured;
+      try { configured = JSON.parse(empShift?.shift?.week_offs || '["sunday"]'); }
+      catch { configured = ['sunday']; }
+      if (!Array.isArray(configured)) configured = ['sunday'];
+      return configured.map((day) => {
+        if (typeof day === 'number' && Number.isInteger(day)) return DAYS[day] || null;
+        if (typeof day === 'string') {
+          const normalized = day.trim().toLowerCase();
+          if (/^[0-6]$/.test(normalized)) return DAYS[Number(normalized)];
+          return DAYS.includes(normalized) ? normalized : null;
+        }
+        return null;
+      }).filter(Boolean);
     })();
 
     const holidays = await db.holidays.findMany({
@@ -192,7 +204,6 @@ const leaveService = {
     });
     const holidayDates = new Set(holidays.map(h => h.date.toISOString().slice(0,10)));
 
-    const DAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
     let days = 0;
     const cur = new Date(start);
     while (cur <= end) {
