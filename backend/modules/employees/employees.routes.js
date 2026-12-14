@@ -40,6 +40,30 @@ const photoUpload = multer({
   },
 });
 
+const PRIVATE_DOCUMENT_DIR = path.join(__dirname, '../../../private-uploads/employee-documents');
+fs.mkdirSync(PRIVATE_DOCUMENT_DIR, { recursive: true });
+const documentStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, PRIVATE_DOCUMENT_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `doc_${req.params.id}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}${ext}`);
+  },
+});
+const documentUpload = multer({
+  storage: documentStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const allowed = {
+      'application/pdf': ['.pdf'],
+      'image/jpeg': ['.jpg', '.jpeg'],
+      'image/png': ['.png'],
+    };
+    if (allowed[file.mimetype]?.includes(ext)) cb(null, true);
+    else cb(new Error('Only PDF, JPEG, or PNG employee documents are allowed.'));
+  },
+});
+
 router.use(auth);
 router.use(checkModuleEnabled('employees'));
 
@@ -195,6 +219,23 @@ router.delete(
 );
 
 router.get('/:id/documents', checkPermission('employees', 'view'), ctrl.getDocuments);
+router.post(
+  '/:id/documents/upload',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
+  (req, res, next) =>
+    documentUpload.single('document')(req, res, (err) => {
+      if (err) return sendError(res, 'VALIDATION', err.message || 'Document upload failed.', 400);
+      next();
+    }),
+  ctrl.uploadDocument
+);
+router.get(
+  '/:id/documents/:did/download',
+  checkSensitivePermission('employees', 'view_sensitive'),
+  ctrl.downloadDocument
+);
 router.post(
   '/:id/documents',
   requireSetupComplete,
