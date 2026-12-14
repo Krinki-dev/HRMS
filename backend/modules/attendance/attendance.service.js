@@ -6,6 +6,16 @@ const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
 const settingsService = require('../settings/settings.service');
 
+const WEEKDAY_INDEX = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+const normalizeShiftPayload = (data = {}) => ({
+  ...data,
+  lateGraceMins: data.lateGraceMins ?? data.lateGraceMinutes,
+  earlyLeaveMins: data.earlyLeaveMins ?? data.earlyGraceMinutes,
+  weekOffs: Array.isArray(data.weekOffs)
+    ? data.weekOffs.map((day) => typeof day === 'number' ? day : WEEKDAY_INDEX[String(day).toLowerCase()])
+    : data.weekOffs,
+});
+
 const todayIST = () => {
   const now = new Date();
   now.setMinutes(now.getMinutes() + 330);
@@ -588,9 +598,9 @@ const attendanceService = {
 
   getShifts: async (db, companyId) => settingsService.listShifts(db, companyId),
 
-  createShift: async (db, companyId, data) => settingsService.createShift(db, companyId, data),
+  createShift: async (db, companyId, data) => settingsService.createShift(db, companyId, normalizeShiftPayload(data)),
 
-  updateShift: async (db, id, companyId, data) => settingsService.updateShift(db, id, companyId, data),
+  updateShift: async (db, id, companyId, data) => settingsService.updateShift(db, id, companyId, normalizeShiftPayload(data)),
 
   deleteShift: async (db, id, companyId) => settingsService.deleteShift(db, id, companyId),
 
