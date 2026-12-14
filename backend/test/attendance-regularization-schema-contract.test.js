@@ -343,3 +343,127 @@ test('pending regularization PostgreSQL join executes against the generated tena
     await db.$disconnect();
   }
 });
+
+
+test('regularization and overtime approvals are atomic and replay-safe in disposable PostgreSQL', {
+  skip: !process.env.DEV_TENANT_DATABASE_URL && 'DEV_TENANT_DATABASE_URL is not configured',
+}, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const { randomUUID } = require('node:crypto');
+  const db = new PrismaClient({
+    datasources: { db: { url: process.env.DEV_TENANT_DATABASE_URL } },
+  });
+  const company = await db.companies.create({ data: { name: `Attendance Atomicity ${randomUUID()}` } });
+  const employee = await db.employees.create({
+    data: {
+      company_id: company.id,
+      employee_code: `ATT-${randomUUID().slice(0, 8)}`,
+      first_name: 'Attendance',
+      last_name: 'Integration',
+    },
+  });
+  const createdRequestIds = [];
+  const createdAttendanceIds = [];
+  let compOffType;
+  t.after(async () => {
+    await db.attendance.deleteMany({ where: { employee_id: employee.id } });
+    await db.regularization_requests.deleteMany({ where: { employee_id: employee.id } });
+    await db.leave_balances.deleteMany({ where: { employee_id: employee.id } });
+    if (compOffType) await db.leave_types.deleteMany({ where: { id: compOffType.id } });
+    await db.employees.deleteMany({ where: { id: employee.id } });
+    await db.companies.deleteMany({ where: { id: company.id } });
+    await db.$disconnect();
+  });
+
+  await t.test('attendance write failure rolls back the regularization decision', async () => {
+    const request = await db.regularization_requests.create({
+      data: {
+        employee_id: employee.id,
+        date: new Date('2027-01-11T00:00:00.000Z'),
+        requested_checkin: new Date('2027-01-11T03:30:00.000Z'),
+        requested_checkout: new Date('2027-01-11T12:30:00.000Z'),
+        reason: 'PostgreSQL rollback injection test',
+      },
+    });
+    createdRequestIds.push(request.id);
+    const failingDb = {
+      $transaction: (callback, options) => db.$transaction((tx) => {
+        const wrapped = new Proxy(tx, {
+          get(target, property) {
+            if (property === 'attendance') {
+              return new Proxy(target.attendance, {
+                get(delegate, method) {
+                  if (method === 'upsert') return async () => { throw new Error('INJECTED_ATTENDANCE_WRITE_FAILURE'); };
+                  const value = Reflect.get(delegate, method, delegate);
+                  return typeof value === 'function' ? value.bind(delegate) : value;
+                },
+              });
+            }
+            const value = Reflect.get(target, property, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+        return callback(wrapped);
+      }, options),
+    };
+    await assert.rejects(
+      service.approveRegularization(failingDb, request.id, company.id, randomUUID()),
+      /INJECTED_ATTENDANCE_WRITE_FAILURE/
+    );
+    const unchanged = await db.regularization_requests.findFirst({ where: { id: request.id } });
+    const attendance = await db.attendance.findFirst({ where: { employee_id: employee.id, date: request.date } });
+    assert.equal(unchanged.status, 'pending');
+    assert.equal(attendance, null);
+  });
+
+  await t.test('concurrent regularization replays produce one attendance decision', async () => {
+    const request = await db.regularization_requests.create({
+      data: {
+        employee_id: employee.id,
+        date: new Date('2027-01-12T00:00:00.000Z'),
+        requested_checkin: new Date('2027-01-12T03:30:00.000Z'),
+        requested_checkout: new Date('2027-01-12T12:30:00.000Z'),
+        reason: 'PostgreSQL concurrent approval test',
+      },
+    });
+    createdRequestIds.push(request.id);
+    const outcomes = await Promise.allSettled([
+      service.approveRegularization(db, request.id, company.id, randomUUID()),
+      service.approveRegularization(db, request.id, company.id, randomUUID()),
+    ]);
+    assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
+    const decided = await db.regularization_requests.findFirst({ where: { id: request.id } });
+    const attendance = await db.attendance.findFirst({ where: { employee_id: employee.id, date: request.date } });
+    assert.equal(decided.status, 'approved');
+    assert.ok(attendance?.regularized);
+  });
+
+  await t.test('concurrent overtime replays credit comp-off exactly once', async () => {
+    compOffType = await db.leave_types.create({
+      data: { company_id: company.id, name: 'Comp Off', code: `CO${randomUUID().slice(0, 6)}` },
+    });
+    // The service looks up the canonical CO code.
+    await db.leave_types.update({ where: { id: compOffType.id }, data: { code: 'CO' } });
+    const record = await db.attendance.create({
+      data: {
+        employee_id: employee.id,
+        date: new Date('2027-01-13T00:00:00.000Z'),
+        overtime_hours: 8,
+        ot_status: 'pending',
+      },
+    });
+    createdAttendanceIds.push(record.id);
+    const outcomes = await Promise.allSettled([
+      service.approveOvertime(db, record.id, company.id, { type: 'comp_off' }),
+      service.approveOvertime(db, record.id, company.id, { type: 'comp_off' }),
+    ]);
+    assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
+    const balance = await db.leave_balances.findFirst({
+      where: { employee_id: employee.id, leave_type_id: compOffType.id, year: 2027 },
+    });
+    assert.equal(balance.accrued, 1);
+    const decided = await db.attendance.findFirst({ where: { id: record.id } });
+    assert.equal(decided.ot_status, 'approved');
+    assert.equal(decided.ot_type, 'comp_off');
+  });
+});
