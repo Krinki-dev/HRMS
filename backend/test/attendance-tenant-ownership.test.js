@@ -17,17 +17,19 @@ test('check-in rejects an employee outside the authenticated company', async () 
   assert.equal(attendanceQueried, false);
 });
 
-test('check-in does not persist location or IP until a privacy policy is approved', async () => {
+test('check-in scopes assigned shift lookup to the authenticated company', async () => {
   let created;
+  let shiftQuery;
   const db = {
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     attendance: {
       findFirst: async () => null,
       upsert: async (args) => { created = args.create; },
     },
-    employee_shifts: { findFirst: async () => null },
+    employee_shifts: { findFirst: async (args) => { shiftQuery = args; return null; } },
   };
   await service.checkIn(db, companyA, 'employee-a');
+  assert.deepEqual(shiftQuery.where.shift, { company_id: companyA, deleted_at: null });
   assert.equal(created.location_lat, null);
   assert.equal(created.location_lng, null);
   assert.equal(created.ip_address, null);
