@@ -190,6 +190,22 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
   });
 
+  await t.test('manual LOP edits recalculate earnings and keep payroll run totals synchronized', async () => {
+    const edited = await payrollService.updatePayslip(db, run.id, emp2.id, { lop_days: 4 }, companyA.id);
+    assert.equal(edited.lop_days, 4);
+    assert.equal(edited.paid_days, edited.working_days - 4);
+    const ratio = edited.paid_days / edited.working_days;
+    assert.equal(edited.basic, Math.round(salary2.basic * ratio));
+    const totals = await db.payslips.aggregate({
+      where: { payroll_run_id: run.id },
+      _sum: { gross: true, other_earnings: true, total_deductions: true, net_salary: true },
+    });
+    const updatedRun = await db.payroll_runs.findUnique({ where: { id: run.id } });
+    assert.equal(updatedRun.total_gross, (totals._sum.gross || 0) + (totals._sum.other_earnings || 0));
+    assert.equal(updatedRun.total_deductions, totals._sum.total_deductions);
+    assert.equal(updatedRun.total_net, totals._sum.net_salary);
+  });
+
   await t.test('leave encashment is linked to its payslip and remains correct after reprocessing', async () => {
     const firstLink = await db.leave_encashments.findUnique({ where: { id: encashment1.id } });
     const firstPayslipId = firstLink.payslip_id;
