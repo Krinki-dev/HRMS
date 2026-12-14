@@ -1649,3 +1649,10 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added middleware/route tests proving ordinary edit and view-sensitive-only permissions do not grant writes to HR Admin/HR Manager/Super Admin/Manager/Employee; explicit sensitive editor and trusted platform-admin contexts are covered.
 - Remaining: audit actor/time and before/after metadata without plaintext account numbers; authenticated HTTP tests; API response masking; foreign child-ID and bank-transfer primary-account integration. GAP-0143 remains partially remediated pending exact-head CI.
 - Report: `cycles/CYCLE-01-REMEDIATION-PHASE-118-BANK-ACCOUNT-SENSITIVE-WRITE-AUTHORIZATION.md`. No real transfer/payment or production operation.
+
+
+### CI trigger support
+
+- Added `workflow_dispatch` to all five validation workflows and exposed them as reusable workflows.
+- Added `.github/workflows/full-validation.yml`, a one-click manual orchestrator that runs Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation on the selected branch.
+- GitHub Actions has not automatically produced a run for the latest bot-authored branch commits. One manual `Run workflow` action on `Full HRMS Validation` is required to verify the latest code/test head. Do not merge/deploy until it passes.
