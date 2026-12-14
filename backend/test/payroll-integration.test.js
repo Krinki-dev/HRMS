@@ -72,7 +72,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     },
   });
 
-  // Employee 2: 3 absent days plus one half-day -> tests fractional LOP proration.
+  // Employee 2: 3 absent days, one half-day, one unpaid leave day and one paid leave day.
   // Basic below the PF ceiling, so PF applies to the prorated basic wage.
   const emp2 = await db.employees.create({
     data: { company_id: companyA.id, employee_code: 'A-002', first_name: 'Bhavesh', last_name: 'Shah', status: 'active' },
@@ -84,10 +84,34 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       net_monthly: 1000000, effective_from: new Date(YEAR, 0, 1),
     },
   });
+  const unpaidLeaveType = await db.leave_types.create({
+    data: { company_id: companyA.id, name: 'Unpaid Leave', code: 'UL', is_paid: false },
+  });
+  const paidLeaveType = await db.leave_types.create({
+    data: { company_id: companyA.id, name: 'Paid Leave', code: 'PL', is_paid: true },
+  });
   await db.attendance.createMany({
     data: [1, 2, 3].map((d) => ({
       employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, d), status: 'absent',
-    })).concat([{ employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 4), status: 'half_day' }]),
+    })).concat([
+      { employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 4), status: 'half_day' },
+      { employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 5), status: 'on_leave' },
+      { employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 8), status: 'on_leave' },
+    ]),
+  });
+  await db.leave_applications.createMany({
+    data: [
+      {
+        employee_id: emp2.id, leave_type_id: unpaidLeaveType.id,
+        from_date: new Date(YEAR, MONTH - 1, 5), to_date: new Date(YEAR, MONTH - 1, 5),
+        days: 1, status: 'approved',
+      },
+      {
+        employee_id: emp2.id, leave_type_id: paidLeaveType.id,
+        from_date: new Date(YEAR, MONTH - 1, 8), to_date: new Date(YEAR, MONTH - 1, 8),
+        days: 1, status: 'approved',
+      },
+    ],
   });
 
   // Employee in Company B — must never leak into Company A's payroll run.
@@ -108,6 +132,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
   t.after(async () => {
     await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
+    await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
+    await db.leave_types.deleteMany({ where: { id: { in: [unpaidLeaveType.id, paidLeaveType.id] } } });
     await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
@@ -179,8 +205,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(p1.net_salary, p1.gross - p1.total_deductions);
 
     // Employee 2: 3 LOP days -> proration must reduce basic proportionally.
-    assert.equal(p2.lop_days, 3.5, 'half-day attendance contributes half a LOP day');
-    assert.equal(p2.paid_days, p2.working_days - 3.5);
+    assert.equal(p2.lop_days, 4.5, 'absent days, half-day attendance and approved unpaid leave reduce paid days; paid leave does not');
+    assert.equal(p2.paid_days, p2.working_days - 4.5);
     const expectedRatio = p2.paid_days / p2.working_days;
     assert.equal(p2.basic, Math.round(salary2.basic * expectedRatio), 'basic prorated by LOP ratio');
     assert.equal(p2.pf_employee, Math.round(p2.basic * 0.12), 'basic below PF ceiling -> PF on prorated basic');
