@@ -293,20 +293,24 @@ const attendanceService = {
       }
     }
 
+    let auditLogged = true;
     try {
       await db.audit_logs.create({
         data: {
-          company_id:  companyId,
-          user_id:     userId,
-          module:      'attendance',
-          action:      'bulk_mark',
+          company_id: companyId,
+          user_id: userId,
+          module: 'attendance',
+          action: 'bulk_mark',
           record_type: 'attendance',
-          meta:        JSON.stringify({ date, count: results.saved }),
+          new_values: JSON.stringify({ date, saved: results.saved, errorCount: results.errors.length }),
         },
       });
-    } catch {  }
+    } catch (error) {
+      auditLogged = false;
+      logger.error(`Attendance bulk-mark audit write failed: ${error.message}`);
+    }
 
-    return results;
+    return { ...results, auditLogged };
   },
 
   updateRecord: async (db, id, companyId, data) => {
