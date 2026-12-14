@@ -578,7 +578,7 @@ const employeeService = {
       file_name:      data.fileName || null,
       file_url:       data.fileUrl || '',
       expiry_date:    data.expiryDate ? new Date(data.expiryDate) : null,
-      is_verified:    data.isVerified || false,
+      is_verified:    false,
     },
   });
 },
