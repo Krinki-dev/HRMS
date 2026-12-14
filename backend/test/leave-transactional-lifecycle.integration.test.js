@@ -82,7 +82,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     assert.equal(applications.length, 1);
     assert.equal(balance.pending, 1);
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
-    assert.equal(mutex.lock_version, 3, 'both reservation attempts must serialize through the mutex row');
+    assert.equal(mutex.lock_version, 2, 'only the successful reservation commits a mutex version increment');
     await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
   });
 
