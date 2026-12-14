@@ -151,6 +151,62 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(februaryPayslip.gross, salary1.basic + salary1.hra);
   });
 
+  await t.test('processRun rolls back old payslips and run totals when replacement insertion fails', async () => {
+    const rollbackRun = await payrollService.createRun(db, companyA.id, 4, YEAR);
+    const previousPayslip = await db.payslips.create({
+      data: {
+        payroll_run_id: rollbackRun.id,
+        employee_id: emp1.id,
+        month: 4,
+        year: YEAR,
+        working_days: 22,
+        present_days: 22,
+        paid_days: 22,
+        gross: 123456,
+        basic: 100000,
+        total_deductions: 1000,
+        net_salary: 122456,
+        is_published: false,
+      },
+    });
+
+    const transact = db.$transaction.bind(db);
+    const failingTransactionDb = {
+      $transaction: (callback, options) => transact((tx) => {
+        const wrappedTx = new Proxy(tx, {
+          get(target, property) {
+            if (property === 'payslips') {
+              return new Proxy(target.payslips, {
+                get(delegate, method) {
+                  if (method === 'createMany') {
+                    return async () => { throw new Error('INJECTED_PAYSLIP_INSERT_FAILURE'); };
+                  }
+                  const value = Reflect.get(delegate, method, delegate);
+                  return typeof value === 'function' ? value.bind(delegate) : value;
+                },
+              });
+            }
+            const value = Reflect.get(target, property, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+        return callback(wrappedTx);
+      }, options),
+    };
+
+    await assert.rejects(
+      payrollService.processRun(failingTransactionDb, rollbackRun.id, companyA.id, 'tester'),
+      /INJECTED_PAYSLIP_INSERT_FAILURE/
+    );
+
+    const preserved = await db.payslips.findFirst({ where: { id: previousPayslip.id } });
+    const unchangedRun = await db.payroll_runs.findFirst({ where: { id: rollbackRun.id, company_id: companyA.id } });
+    assert.ok(preserved, 'previous payslip must survive the failed replacement transaction');
+    assert.equal(preserved.gross, 123456);
+    assert.equal(unchangedRun.status, 'draft');
+    assert.equal(unchangedRun.total_gross, 0);
+  });
+
   await t.test('Company B has no payroll run created as a side effect', async () => {
     const runB = await db.payroll_runs.findFirst({ where: { company_id: companyB.id, month: MONTH, year: YEAR } });
     assert.equal(runB, null);
