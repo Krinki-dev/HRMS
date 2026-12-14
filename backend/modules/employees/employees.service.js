@@ -156,6 +156,12 @@ const employeeInclude = {
   user:          { select: { id: true, email: true, is_active: true, is_first_login: true, last_login_at: true } },
 };
 
+async function lockEmployeeBankAccounts(tx, employeeId) {
+  if (typeof tx.$queryRaw === 'function') {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))`;
+  }
+}
+
 const employeeService = {
 
   list: async (db, companyId, { search, status, type: empType, cursor, limit = 20 } = {}) => {
@@ -503,6 +509,7 @@ const employeeService = {
       throw new Error('INVALID_BANK_ACCOUNT');
     }
     return db.$transaction(async (tx) => {
+      await lockEmployeeBankAccounts(tx, employeeId);
       const emp = await tx.employees.findFirst({
         where: { id: employeeId, company_id: companyId, deleted_at: null },
         select: { id: true },
@@ -536,6 +543,7 @@ const employeeService = {
       throw new Error('INVALID_BANK_ACCOUNT');
     }
     return db.$transaction(async (tx) => {
+      await lockEmployeeBankAccounts(tx, employeeId);
       const emp = await tx.employees.findFirst({
         where: { id: employeeId, company_id: companyId, deleted_at: null },
         select: { id: true },
@@ -566,6 +574,7 @@ const employeeService = {
   },
 
   deleteBankAccount: async (db, companyId, employeeId, bankId) => db.$transaction(async (tx) => {
+    await lockEmployeeBankAccounts(tx, employeeId);
     const emp = await tx.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
       select: { id: true },
