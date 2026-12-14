@@ -1525,3 +1525,15 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added `backend/test/operational-restricted-role.integration.test.js` to verify the actual test connection is the expected non-owner role.
 - CI is queued on exact head `64a168fd0da4d2dd5083adb20a5487e54dcfebab`; verification is pending. GAP-0002 remains P0 / OPEN; this is a partial test-quality improvement, not proof of complete shared-schema isolation.
 - No production/customer DB or deployment was touched; PR #7 remains Draft and `main` untouched.
+
+
+## 2026-12-14 — Phase 113 Employee module readiness and remediation
+
+- Employee module status: Implemented — verification and P1 remediation in progress; not signed off complete/production-ready.
+- Made education, family/nominee and previous-employment bulk replacement transactional; added success and injected-failure tests (GAP-0141 partial remediation).
+- Added company-owned active Employee parent guard to nested address, education, family and previous-employment route groups (GAP-0082 partial remediation).
+- Restricted Employee document metadata listing to `employees.view_sensitive` (GAP-0136 source remediation) and forced new document records to `is_verified=false` regardless of request payload (GAP-0137 partial remediation).
+- Added `employee-extended-bulk-replace.test.js`, `employee-parent-ownership-routes.test.js` and `employee-document-security.test.js`.
+- Detailed readiness report: `HRMS_Blueprint/cycles/CYCLE-01-EMPLOYEE-MODULE-READINESS-PHASE-113.md`.
+- Remaining: full Operational two-company PostgreSQL proof (GAP-0002/GAP-0046), Employee export permission (GAP-0096), public photo access decision/remediation (GAP-0037), dedicated document verifier workflow (GAP-0137), XLSX route wiring (GAP-0038), PII log redaction (GAP-0147), complete payload validation and real DB rollback proof (GAP-0141), candidate conversion concurrency/rollback proof (GAP-0132). Exact-head CI is pending.
+- Payroll may proceed in parallel; Employee-to-Payroll handoff gates remain open. No production DB/data/deployment changed; PR #7 remains Draft; `main` untouched.
