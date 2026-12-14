@@ -47,7 +47,17 @@ module.exports = {
 
   lockRun:      wrap(async (req, res) => sendSuccess(res, await svc.lockRun(req.db, req.params.runId, req.user.companyId, req.user.id), 'Payroll run locked.')),
 
-  publishRun:   wrap(async (req, res) => sendSuccess(res, await svc.publishRun(req.db, req.params.runId, req.user.companyId), 'Payslips published to employees.')),
+  publishRun:   wrap(async (req, res) => {
+    const result = await svc.publishRun(req.db, req.params.runId, req.user.companyId);
+    const failed = result.delivery?.failed || 0;
+    const inProgress = result.delivery?.inProgress || 0;
+    const message = failed
+      ? 'Payslips are published; some email deliveries failed and can be retried.'
+      : inProgress
+        ? 'Payslips are published; some email deliveries are still in progress.'
+        : 'Payslips published and email delivery queue processed.';
+    sendSuccess(res, result, message);
+  }),
 
   deleteRun:    wrap(async (req, res) => { await svc.deleteRun(req.db, req.params.runId, req.user.companyId); sendSuccess(res, null, 'Deleted.'); }),
 
