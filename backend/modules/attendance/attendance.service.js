@@ -140,7 +140,7 @@ const attendanceService = {
       },
       include: { shift: true },
       orderBy: { effective_from: 'desc' },
-    }).catch(() => null);
+    });
 
     if (empShift?.shift?.start_time) {
       const [sh, sm]   = empShift.shift.start_time.split(':').map(Number);
@@ -201,7 +201,7 @@ const attendanceService = {
       },
       include: { shift: true },
       orderBy: { effective_from: 'desc' },
-    }).catch(() => null);
+    });
 
     if (empShift?.shift) {
       overtimeHours = Math.max(0, workingHours - (empShift.shift.total_hours || 8));
