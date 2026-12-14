@@ -1555,3 +1555,9 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Salary validation, previous-history close and new salary insert now run in one Serializable Prisma transaction. Added controller mapping for the new foreign/deleted structure error.
 - Added `backend/test/payroll-salary-structure-ownership.test.js` covering foreign employee, foreign/deleted salary structure and successful company-scoped history write.
 - GAP-0081 remains P1 / OPEN pending exact-head CI and defensive salary-history read validation. Payroll GAP-0106 remains P1 / OPEN pending exact-head CI and concurrent/retry evidence.
+
+
+### Phase 113 exact-head verification addendum
+
+- Employee remediation source/tests at commit `9265af70e85eec8be02b8fad7a625fc8c177e9fb` passed all five GitHub checks (Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Infrastructure Compose Validation and Tenant PostgreSQL Baseline Generation).
+- This is CI verification of the committed changes, not closure of the underlying Employee gaps: authenticated A/B ownership/API proof, document role-matrix proof and real PostgreSQL rollback proof remain pending.
