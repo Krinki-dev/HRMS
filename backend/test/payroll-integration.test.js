@@ -41,7 +41,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const companyB = await db.companies.create({ data: { name: 'Company B' } });
 
   const structA = await db.salary_structures.create({
-    data: { company_id: companyA.id, name: 'Standard', components: '{}' },
+    data: { company_id: companyA.id, name: 'Standard', components: JSON.stringify([{ code: 'basic', value: 40 }, { code: 'hra', value: 50 }, { code: 'da', value: 10000 }, { code: 'ta', value: 5000 }]) },
   });
   const structB = await db.salary_structures.create({
     data: { company_id: companyB.id, name: 'Standard', components: '{}' },
@@ -171,6 +171,10 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(assigned.employee_id, emp3.id);
     assert.equal(assigned.salary_structure_id, structA.id);
     assert.ok(assigned.basic > 0);
+    assert.equal(assigned.basic, Math.round(Math.round(24000000 / 12) * 0.4));
+    assert.equal(assigned.hra, Math.round(assigned.basic * 0.5));
+    assert.equal(assigned.da, 10000);
+    assert.equal(assigned.ta, 5000);
     assert.equal(assigned.basic + assigned.hra + assigned.da + assigned.ta + assigned.special_allowance, assigned.gross_monthly);
     assert.equal(assigned.net_monthly, assigned.gross_monthly - assigned.pf_employee - assigned.esi_employee - assigned.pt_monthly - assigned.tds_monthly);
 
