@@ -1670,3 +1670,12 @@ All five PR #7 CI checks passed at the audited head, but the passing jobs do not
 A partial CI hardening change now runs payroll and compliance PostgreSQL integration tests through a dedicated non-owner `hrms_operational_app` role with DML-only table grants and no superuser/database-creation/role-creation/`BYPASSRLS` privileges. A dedicated integration test asserts the connected role and table ownership. Exact-head CI is pending at `64a168fd0da4d2dd5083adb20a5487e54dcfebab`.
 
 **Disposition:** This improves evidence quality but does not close GAP-0002. Full Operational two-company coverage across all modules, child relations, exports/reports, raw SQL and workers remains required. Do not claim shared-public production isolation. No production/customer DB was accessed or changed.
+
+
+## Phase 113 — Employee module readiness checkpoint (2026-12-14)
+
+**Disposition:** Employee module is implemented but not signed off complete / production-ready. See `cycles/CYCLE-01-EMPLOYEE-MODULE-READINESS-PHASE-113.md` for the current acceptance matrix.
+
+Source remediations on the feature branch: (1) GAP-0141 education/family/previous-employment bulk replacements now use Prisma transactions, with success and injected-failure unit tests; full payload validation and real PostgreSQL rollback remain open. (2) GAP-0082 nested address/education/family/previous-employment routes now validate the active parent employee against authenticated company before child access; authenticated two-company PostgreSQL/API proof remains open. (3) GAP-0136 employee document listing now requires `employees.view_sensitive`; role-matrix/response-minimization proof remains open. (4) GAP-0137 new document creation ignores caller-supplied verification and always stores `is_verified=false`; the dedicated reviewer workflow remains unimplemented.
+
+Remaining Employee gates include GAP-0002/GAP-0046 company and relation isolation proof, GAP-0096 export permission, GAP-0037 public photo delivery, GAP-0038 XLSX route wiring, GAP-0147 PII log redaction, GAP-0132 candidate-conversion concurrency/rollback evidence and reconciliation of GAP-0118/GAP-0039 against current source/tests. Exact-head CI pending. Payroll work may proceed in parallel; Employee-to-Payroll integration is not signed off. No production/customer DB or deployment was touched.
