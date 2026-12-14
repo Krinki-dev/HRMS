@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const service = require('../modules/attendance/attendance.service');
 const eventNotifier = require('../modules/notifications/event-notifier.service');
+const leaveService = require('../modules/leave/leave.service');
 
 const COMPANY_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const EMPLOYEE_A = '11111111-1111-4111-8111-111111111111';
@@ -466,4 +467,62 @@ test('regularization and overtime approvals are atomic and replay-safe in dispos
     assert.equal(decided.ot_status, 'approved');
     assert.equal(decided.ot_type, 'comp_off');
   });
+});
+
+
+test('Attendance and Leave ignore a foreign-company employee shift in disposable PostgreSQL', {
+  skip: !process.env.DEV_TENANT_DATABASE_URL && 'DEV_TENANT_DATABASE_URL is not configured',
+}, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const { randomUUID } = require('node:crypto');
+  const db = new PrismaClient({
+    datasources: { db: { url: process.env.DEV_TENANT_DATABASE_URL } },
+  });
+  const companyA = await db.companies.create({ data: { name: `Shift Reader A ${randomUUID()}` } });
+  const companyB = await db.companies.create({ data: { name: `Shift Reader B ${randomUUID()}` } });
+  const employee = await db.employees.create({
+    data: {
+      company_id: companyA.id,
+      employee_code: `SHIFT-${randomUUID().slice(0, 8)}`,
+      first_name: 'Shift',
+      last_name: 'Reader',
+    },
+  });
+  const foreignShift = await db.shifts.create({
+    data: {
+      company_id: companyB.id,
+      name: 'Foreign Monday Off',
+      start_time: '00:00',
+      end_time: '08:00',
+      late_grace_mins: 0,
+      week_offs: JSON.stringify(['monday']),
+    },
+  });
+  await db.employee_shifts.create({
+    data: { employee_id: employee.id, shift_id: foreignShift.id, effective_from: new Date('2020-01-01T00:00:00.000Z') },
+  });
+  t.after(async () => {
+    await db.attendance.deleteMany({ where: { employee_id: employee.id } });
+    await db.employee_shifts.deleteMany({ where: { employee_id: employee.id } });
+    await db.employees.deleteMany({ where: { id: employee.id } });
+    await db.shifts.deleteMany({ where: { id: foreignShift.id } });
+    await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+    await db.$disconnect();
+  });
+
+  await service.checkIn(db, companyA.id, employee.id);
+  const today = new Date();
+  today.setMinutes(today.getMinutes() + 330);
+  const todayKey = today.toISOString().slice(0, 10);
+  const todayRecord = await db.attendance.findFirst({
+    where: { employee_id: employee.id, date: new Date(todayKey) },
+  });
+  assert.equal(todayRecord.late_arrival, false, 'foreign-company midnight shift must not mark employee late');
+
+  const leaveDays = await leaveService.calculateDays(db, companyA.id, employee.id, {
+    fromDate: '2026-12-14',
+    toDate: '2026-12-14',
+    halfDay: false,
+  });
+  assert.equal(leaveDays.days, 1, 'foreign-company Monday-off rule must not reduce Company A leave days');
 });
