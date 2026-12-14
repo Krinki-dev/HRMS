@@ -23,8 +23,8 @@ test('active leave overlap exclusion migration is idempotent and rejects concurr
       CREATE TABLE leave_applications (
         id TEXT PRIMARY KEY,
         employee_id TEXT NOT NULL,
-        from_date TIMESTAMPTZ NOT NULL,
-        to_date TIMESTAMPTZ NOT NULL,
+        from_date TIMESTAMP NOT NULL,
+        to_date TIMESTAMP NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending'
       )
     `);
