@@ -8,59 +8,76 @@ const c        = require('./payroll.controller');
 router.use(auth);
 router.use(checkModuleEnabled('payroll'));
 
+function serializeSelfServicePayslip(p) {
+  return {
+    id: p.id,
+    month: p.month,
+    year: p.year,
+    workingDays: p.working_days,
+    presentDays: p.present_days,
+    lopDays: p.lop_days,
+    paidDays: p.paid_days,
+    basic: p.basic,
+    hra: p.hra,
+    da: p.da,
+    ta: p.ta,
+    specialAllowance: p.special_allowance,
+    otherEarnings: p.other_earnings,
+    gross: p.gross,
+    pfEmployee: p.pf_employee,
+    esiEmployee: p.esi_employee,
+    pt: p.pt,
+    tds: p.tds,
+    lwfEmployee: p.lwf_employee,
+    otherDeductions: p.other_deductions,
+    totalDeductions: p.total_deductions,
+    netSalary: p.net_salary,
+    pfEmployer: p.pf_employer,
+    esiEmployer: p.esi_employer,
+    isPublished: p.is_published,
+  };
+}
+
+async function requireActiveSessionEmployee(req, res) {
+  const employeeId = req.user?.employeeId;
+  if (!employeeId) {
+    res.status(400).json({ success: false, message: 'No employee linked to this account' });
+    return null;
+  }
+  const employee = await req.db.employees.findFirst({
+    where: {
+      id: employeeId,
+      company_id: req.user.companyId,
+      deleted_at: null,
+      status: { in: ['active', 'probation', 'notice'] },
+    },
+    select: { id: true },
+  });
+  if (!employee) {
+    res.status(403).json({ success: false, message: 'Employee account is not active for this company.' });
+    return null;
+  }
+  return employee.id;
+}
+
 router.get('/my-payslips', async (req, res) => {
   try {
-    const empId = req.user?.employeeId;
-    if (!empId) {
-      return res.status(400).json({ success: false, message: 'No employee linked to this account' });
-    }
+    const empId = await requireActiveSessionEmployee(req, res);
+    if (!empId) return;
 
     const payslips = await req.db.payslips.findMany({
       where: {
-        employee_id:  empId,
+        employee_id: empId,
         employee: { company_id: req.user.companyId, deleted_at: null },
         is_published: true,
-        deleted_at:   null,
+        deleted_at: null,
       },
       orderBy: [{ year: 'desc' }, { month: 'desc' }],
       take: 24,
-      include: {
-        payroll_run: {
-          select: { month: true, year: true, status: true },
-        },
-      },
+      include: { payroll_run: { select: { month: true, year: true, status: true } } },
     });
 
-    return res.json({
-      success: true,
-      data: payslips.map(p => ({
-        id:               p.id,
-        month:            p.month,
-        year:             p.year,
-        workingDays:      p.working_days,
-        presentDays:      p.present_days,
-        lopDays:          p.lop_days,
-        paidDays:         p.paid_days,
-        basic:            p.basic,
-        hra:              p.hra,
-        da:               p.da,
-        ta:               p.ta,
-        specialAllowance: p.special_allowance,
-        otherEarnings:    p.other_earnings,
-        gross:            p.gross,
-        pfEmployee:       p.pf_employee,
-        esiEmployee:      p.esi_employee,
-        pt:               p.pt,
-        tds:              p.tds,
-        lwfEmployee:      p.lwf_employee,
-        otherDeductions:  p.other_deductions,
-        totalDeductions:  p.total_deductions,
-        netSalary:        p.net_salary,
-        pfEmployer:       p.pf_employer,
-        esiEmployer:      p.esi_employer,
-        isPublished:      p.is_published,
-      })),
-    });
+    return res.json({ success: true, data: payslips.map(serializeSelfServicePayslip) });
   } catch (err) {
     console.error('[my-payslips]', err);
     return res.status(500).json({ success: false, message: 'Failed to fetch payslips' });
@@ -69,22 +86,27 @@ router.get('/my-payslips', async (req, res) => {
 
 router.get('/my-payslips/:month/:year', async (req, res) => {
   try {
-    const empId = req.user?.employeeId;
-    if (!empId) return res.status(400).json({ success: false, message: 'No employee linked' });
+    const empId = await requireActiveSessionEmployee(req, res);
+    if (!empId) return;
+    const month = Number(req.params.month);
+    const year = Number(req.params.year);
+    if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 2000 || year > 2200) {
+      return res.status(400).json({ success: false, message: 'Invalid payslip period.' });
+    }
 
     const payslip = await req.db.payslips.findFirst({
       where: {
-        employee_id:  empId,
+        employee_id: empId,
         employee: { company_id: req.user.companyId, deleted_at: null },
-        month:        Number(req.params.month),
-        year:         Number(req.params.year),
+        month,
+        year,
         is_published: true,
-        deleted_at:   null,
+        deleted_at: null,
       },
     });
 
     if (!payslip) return res.status(404).json({ success: false, message: 'Payslip not found' });
-    return res.json({ success: true, data: payslip });
+    return res.json({ success: true, data: serializeSelfServicePayslip(payslip) });
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Failed to fetch payslip' });
   }
