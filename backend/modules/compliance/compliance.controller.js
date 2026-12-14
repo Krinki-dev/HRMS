@@ -22,6 +22,8 @@ const ctrl = {
   },
 
   pfSummary: async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     try {
       const { month, year } = req.query;
       sendSuccess(res, await svc.pfSummary(req.db, req.user.companyId, parseInt(month), parseInt(year)));
@@ -32,6 +34,8 @@ const ctrl = {
   },
 
   generateECR: async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     try {
       const { month, year } = req.body;
       if (!month || !year) return sendError(res, ERROR_CODES.VALIDATION, 'Month and year required.');
@@ -65,6 +69,8 @@ const ctrl = {
   },
 
   esiSummary: async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     try {
       const { month, year } = req.query;
       sendSuccess(res, await svc.esiSummary(req.db, req.user.companyId, parseInt(month), parseInt(year)));
@@ -75,6 +81,8 @@ const ctrl = {
   },
 
   generateESIChallan: async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     try {
       const { month, year } = req.body;
       if (!month || !year) return sendError(res, ERROR_CODES.VALIDATION, 'Month and year required.');
