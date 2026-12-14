@@ -151,7 +151,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   const emp3 = await db.employees.create({
-    data: { company_id: companyA.id, employee_code: 'A-003', first_name: 'Dev', last_name: 'Test', status: 'inactive' },
+    data: { company_id: companyA.id, employee_code: 'A-003', first_name: 'Dev', last_name: 'Test', status: 'active' },
   });
 
   t.after(async () => {
@@ -162,6 +162,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
+    await db.employee_shifts.deleteMany({ where: { employee_id: emp3.id } });
+    await db.shifts.deleteMany({ where: { id: sixDayShift.id } });
     await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
@@ -239,6 +241,20 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     );
   });
 
+  const sixDayShift = await db.shifts.create({
+    data: {
+      company_id: companyA.id,
+      name: 'Six Day Week',
+      start_time: '09:00',
+      end_time: '18:00',
+      total_hours: 8,
+      week_offs: JSON.stringify([0]),
+    },
+  });
+  await db.employee_shifts.create({
+    data: { employee_id: emp3.id, shift_id: sixDayShift.id, effective_from: new Date(YEAR, 0, 1) },
+  });
+
   let run;
   await t.test('createRun + processRun computes gross/PF/ESI/net for Company A only', async () => {
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
@@ -311,6 +327,15 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.notEqual(relinked.payslip_id, firstPayslipId);
     const relinkedPayslip = await db.payslips.findUnique({ where: { id: relinked.payslip_id } });
     assert.equal(relinkedPayslip.other_earnings, expectedOtherEarnings, 'reprocessing must not duplicate leave encashment or overtime');
+  });
+
+  await t.test('employee working days honor assigned shift week-offs', async () => {
+    const slip = await db.payslips.findFirst({ where: { payroll_run_id: run.id, employee_id: emp3.id } });
+    const expected = Array.from({ length: new Date(YEAR, MONTH, 0).getDate() }, (_, index) => new Date(Date.UTC(YEAR, MONTH - 1, index + 1)))
+      .filter((date) => date.getUTCDay() !== 0)
+      .length;
+    assert.equal(slip.working_days, expected, 'six-day shift counts Saturdays as scheduled working days');
+    assert.equal(slip.lop_days, 0);
   });
 
   await t.test('Company B has no payroll run created as a side effect', async () => {
