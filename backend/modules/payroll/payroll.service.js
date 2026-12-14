@@ -1,5 +1,6 @@
 ﻿const logger = require('../../shared/utils/logger');
 const emailService = require('../../shared/utils/emailService');
+const { decrypt } = require('../../shared/utils/encryption');
 
 function validateSalaryComponents(components) {
   if (!Array.isArray(components)) throw new Error('INVALID_SALARY_COMPONENTS');
@@ -899,7 +900,17 @@ const payrollService = {
       },
     });
 
-    return { run, payslips };
+    const bankTransferRows = payslips.map((payslip) => ({
+      ...payslip,
+      employee: {
+        ...payslip.employee,
+        bank_accounts: (payslip.employee?.bank_accounts || []).map((account) => ({
+          ...account,
+          account_number: decrypt(account.account_number),
+        })),
+      },
+    }));
+    return { run, payslips: bankTransferRows };
   },
 
   pfStatement: async (db, companyId, month, year) => {
