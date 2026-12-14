@@ -299,7 +299,7 @@ const employeeService = {
     return formatEmployee(emp);
   }),
 
-  update: async (db, companyId, id, data, { userId, ip } = {}) => tx.$transaction(async (tx) => {
+  update: async (db, companyId, id, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
     const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
