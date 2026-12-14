@@ -74,14 +74,20 @@ const payrollService = {
   },
 
   createRun: async (db, companyId, month, year) => {
-    const existing = await db.payroll_runs.findFirst({
-      where: { company_id: companyId, month, year },
-    });
-    if (existing) throw new Error('ALREADY_EXISTS');
-
-    return db.payroll_runs.create({
-      data: { company_id: companyId, month, year, status: 'draft' },
-    });
+    try {
+      return await db.$transaction(async (tx) => {
+        const existing = await tx.payroll_runs.findFirst({
+          where: { company_id: companyId, month, year },
+        });
+        if (existing) throw new Error('ALREADY_EXISTS');
+        return tx.payroll_runs.create({
+          data: { company_id: companyId, month, year, status: 'draft' },
+        });
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      if (error.code === 'P2002' || error.code === 'P2034') throw new Error('ALREADY_EXISTS');
+      throw error;
+    }
   },
 
   getRun: async (db, runId, companyId) => {
