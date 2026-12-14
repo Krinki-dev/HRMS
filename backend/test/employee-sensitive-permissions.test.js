@@ -100,3 +100,20 @@ test('employee document upload invokes fail-closed malware scanning before MinIO
   assert.match(controller, /clamavScanner\.scanBuffer\(req\.file\.buffer\)/);
   assert.ok(controller.indexOf('clamavScanner.scanBuffer') < controller.indexOf('minio.uploadFile'));
 });
+
+
+test('employee PII and bank details stay masked until audited sensitive reveal', () => {
+  const service = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.service.js'), 'utf8');
+  assert.match(service, /accountMasked:\s+mask\(decrypt\(b\.account_number \|\| ''\)/);
+  assert.match(service, /aadhaarMasked:\s+e\.aadhaar_number \? mask\(decrypt\(e\.aadhaar_number\)/);
+  assert.match(service, /panMasked:\s+e\.pan_number \? mask\(decrypt\(e\.pan_number\)/);
+  assert.match(service, /uanMasked:\s+e\.uan_number \? mask\(e\.uan_number, 4\)/);
+  assert.match(service, /esiIpMasked:\s+e\.esi_ip_number \? mask\(e\.esi_ip_number, 4\)/);
+  assert.match(service, /bankAccounts: bankAccounts\.map/);
+  assert.match(service, /bank_account_numbers/);
+
+  const unmaskStart = routes.indexOf("router.get('/:id/unmask'");
+  const unmaskEnd = routes.indexOf('\n', unmaskStart);
+  assert.match(routes.slice(unmaskStart, unmaskEnd), /checkPermission\('employees', 'view'\)/);
+  assert.match(routes.slice(unmaskStart, unmaskEnd), /checkSensitivePermission\('employees', 'view_sensitive'\)/);
+});
