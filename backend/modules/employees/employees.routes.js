@@ -58,12 +58,12 @@ const requireCompanyEmployee = async (req, res, next) => {
       select: { id: true },
     });
     if (!employee) {
-      return sendError(res, 'NOT_FOUND', 'Employee not found.', 404);
+      return sendError(res, 'ERR_NOT_FOUND', 'Employee not found.', 404);
     }
     req.employee = employee;
     return next();
   } catch (error) {
-    return sendError(res, 'SERVER_ERROR', 'Unable to verify employee ownership.', 500);
+    return sendError(res, 'ERR_SERVER', 'Unable to verify employee ownership.', 500);
   }
 };
 
