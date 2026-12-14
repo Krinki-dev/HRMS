@@ -138,6 +138,7 @@ test('manager approval lookup is limited to direct reports in the same company',
       findFirst: async (args) => { query = args; return null; },
     },
   });
+  db.$transaction = async (callback) => callback(db);
   await assert.rejects(
     leaveService.approveLeave(db, 'application-id', COMPANY_A, 'user-id', EMPLOYEE_A, false),
     /NOT_FOUND/
@@ -153,6 +154,7 @@ test('manager rejection lookup is limited to direct reports in the same company'
       findFirst: async (args) => { query = args; return null; },
     },
   });
+  db.$transaction = async (callback) => callback(db);
   await assert.rejects(
     leaveService.rejectLeave(db, 'application-id', COMPANY_A, 'user-id', 'reason', EMPLOYEE_A, false),
     /NOT_FOUND/
