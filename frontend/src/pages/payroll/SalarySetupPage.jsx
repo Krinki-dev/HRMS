@@ -33,6 +33,7 @@ export default function SalarySetupPage() {
   const [hraPercent, setHraPercent] = useState('50');
   const [daMonthly, setDaMonthly] = useState('0');
   const [taMonthly, setTaMonthly] = useState('0');
+  const [overtimeMultiplier, setOvertimeMultiplier] = useState('0');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [assignEmp, setAssignEmp] = useState('');
   const [ctcAnnual, setCtcAnnual] = useState('');
@@ -99,6 +100,7 @@ export default function SalarySetupPage() {
     setHraPercent('50');
     setDaMonthly('0');
     setTaMonthly('0');
+    setOvertimeMultiplier('0');
     setStructureModal({ mode: 'create' });
   };
   const openEditStructure = (structure) => {
@@ -109,6 +111,7 @@ export default function SalarySetupPage() {
     setHraPercent(String(getValue('hra', 50)));
     setDaMonthly(String(Number(getValue('da', 0)) / 100));
     setTaMonthly(String(Number(getValue('ta', 0)) / 100));
+    setOvertimeMultiplier(String(getValue('overtime', 0)));
     setStructureModal({ id: structure.id, mode: 'edit' });
   };
   const saveStructureForm = () => {
@@ -116,6 +119,7 @@ export default function SalarySetupPage() {
     const hraPct = Number(hraPercent);
     const daRupees = Number(daMonthly || 0);
     const taRupees = Number(taMonthly || 0);
+    const otMultiplier = Number(overtimeMultiplier || 0);
     if (!structureName.trim()) {
       toast.error('Enter a salary structure name');
       return;
@@ -123,7 +127,8 @@ export default function SalarySetupPage() {
     if (!Number.isFinite(basicPct) || basicPct < 0 || basicPct > 100 ||
         !Number.isFinite(hraPct) || hraPct < 0 || hraPct > 100 ||
         !Number.isFinite(daRupees) || daRupees < 0 ||
-        !Number.isFinite(taRupees) || taRupees < 0) {
+        !Number.isFinite(taRupees) || taRupees < 0 ||
+        !Number.isFinite(otMultiplier) || otMultiplier < 0 || otMultiplier > 5) {
       toast.error('Enter valid salary component values');
       return;
     }
@@ -134,6 +139,7 @@ export default function SalarySetupPage() {
         { code: 'hra', value: hraPct },
         { code: 'da', value: toPaise(daRupees) },
         { code: 'ta', value: toPaise(taRupees) },
+        { code: 'overtime', value: otMultiplier },
       ],
     });
   };
@@ -196,7 +202,7 @@ export default function SalarySetupPage() {
         {tab === 'assign' && (
           <div className="space-y-5">
             <Alert type="info">
-              Annual CTC is entered in rupees and stored in paise. The selected structure controls Basic as a percentage of monthly CTC, HRA as a percentage of Basic, and fixed monthly DA/TA; Special Allowance is the remainder. PF and ESI use statutory default rates; Professional Tax and TDS default to zero until configured.
+              Annual CTC is entered in rupees and stored in paise. The selected structure controls Basic as a percentage of monthly CTC, HRA as a percentage of Basic, and fixed monthly DA/TA; Special Allowance is the remainder. Approved paid overtime is calculated using the configured multiplier (0 disables it). PF and ESI use statutory default rates; Professional Tax and TDS default to zero until configured.
             </Alert>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Select
@@ -293,6 +299,7 @@ export default function SalarySetupPage() {
               <Input label="HRA (% of Basic)" type="number" min="0" max="100" value={hraPercent} onChange={(event) => setHraPercent(event.target.value)} />
               <Input label="DA (fixed monthly ₹)" type="number" min="0" value={daMonthly} onChange={(event) => setDaMonthly(event.target.value)} />
               <Input label="TA (fixed monthly ₹)" type="number" min="0" value={taMonthly} onChange={(event) => setTaMonthly(event.target.value)} />
+              <Input label="Paid OT multiplier (0–5; 0 disables)" type="number" min="0" max="5" step="0.1" value={overtimeMultiplier} onChange={(event) => setOvertimeMultiplier(event.target.value)} />
             </div>
             <p className="text-xs text-gray-500">Special Allowance is calculated as the remaining gross amount after Basic, HRA, DA, TA and employer statutory contributions.</p>
           </div>
