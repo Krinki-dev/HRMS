@@ -42,7 +42,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     await db.attendance.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_applications.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_balances.deleteMany({ where: { employee_id: employee.id } });
-    await db.leave_types.deleteMany({ where: { id: leaveType.id } });
+    await db.leave_types.deleteMany({ where: { company_id: company.id } });
     await db.employees.deleteMany({ where: { id: employee.id } });
     await db.companies.deleteMany({ where: { id: company.id } });
     await db.$disconnect();
@@ -85,6 +85,44 @@ test('Leave application, approval, rejection and cancellation transitions are at
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
     assert.equal(mutex.lock_version, 2, 'only the successful reservation commits a mutex version increment');
     await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
+  });
+
+  await t.test('concurrent non-overlapping requests cannot over-reserve a one-day balance', async () => {
+    const limitedType = await db.leave_types.create({
+      data: { company_id: company.id, name: 'Limited Leave', code: `LL${suffix}` },
+    });
+    await db.leave_balances.create({
+      data: {
+        employee_id: employee.id,
+        leave_type_id: limitedType.id,
+        year: 2027,
+        opening: 1,
+        accrued: 0,
+        used: 0,
+        pending: 0,
+      },
+    });
+    const submit = (day) => leaveService.apply(db, employee.id, company.id, {
+      leaveTypeId: limitedType.id,
+      fromDate: `2027-01-${String(day).padStart(2, '0')}`,
+      toDate: `2027-01-${String(day).padStart(2, '0')}`,
+      halfDay: false,
+      reason: 'Limited balance concurrency',
+    });
+    const outcomes = await Promise.allSettled([submit(15), submit(16)]);
+    assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
+    const applications = await db.leave_applications.findMany({
+      where: { employee_id: employee.id, leave_type_id: limitedType.id },
+    });
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: limitedType.id, year: 2027 } },
+    });
+    assert.equal(applications.length, 1);
+    assert.equal(balance.pending, 1);
+    await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
+    assert.equal((await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: limitedType.id, year: 2027 } },
+    })).pending, 0);
   });
 
   await t.test('concurrent approval has one winner and credits attendance/balance once', async () => {
