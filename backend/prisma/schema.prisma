@@ -173,6 +173,7 @@ model employees {
   attendance         attendance[]
   leave_balances     leave_balances[]
   leave_applications leave_applications[]
+  leave_lock         employee_leave_locks?
   payslips           payslips[]
   transfers          employee_transfers[]
   exits              employee_exits[]
@@ -188,6 +189,18 @@ model employees {
   @@unique([company_id, id])
   @@index([company_id])
   @@index([status])
+}
+
+
+model employee_leave_locks {
+  employee_id String   @id
+  company_id  String
+  lock_version Int     @default(0)
+  updated_at  DateTime @updatedAt
+
+  employee employees @relation(fields: [employee_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([company_id])
 }
 
 model employee_documents {
