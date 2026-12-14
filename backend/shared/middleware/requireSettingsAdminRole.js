@@ -1,11 +1,28 @@
 'use strict';
 
-// Keep legacy Attendance shift/holiday writes aligned with the canonical
-// Settings administration boundary. Do not broaden this allowlist casually.
-const ADMIN_ROLES = ['company_admin', 'hr_manager', 'super_admin'];
+// Shift and holiday administration is an HR-admin capability. JWTs currently
+// carry both canonical slugs and seeded display labels, so normalize labels
+// before applying this allowlist. Do not use this guard for general Settings
+// or database-configuration endpoints.
+const ADMIN_ROLES = new Set([
+  'company_admin',
+  'hr_admin',
+  'hr_manager',
+  'super_admin',
+  'admin',
+]);
+
+function normalizeRole(role) {
+  return typeof role === 'string'
+    ? role.trim().toLowerCase().replace(/[\\s-]+/g, '_')
+    : '';
+}
 
 module.exports = function requireSettingsAdminRole(req, res, next) {
-  if (!ADMIN_ROLES.includes(req.user?.role)) {
+  if (req.user?.is_platform_admin === true) return next();
+
+  const role = normalizeRole(req.user?.role);
+  if (!ADMIN_ROLES.has(role)) {
     return res.status(403).json({
       success: false,
       code: 'FORBIDDEN',
