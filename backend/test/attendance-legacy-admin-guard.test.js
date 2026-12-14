@@ -19,14 +19,14 @@ function invoke(role) {
   return { nextCalled, statusCode, body };
 }
 
-test('shared Settings admin guard allows only canonical settings admin roles', () => {
-  for (const role of ['company_admin', 'hr_manager', 'super_admin']) {
+test('shared Attendance settings guard accepts seeded HR admin labels and canonical role slugs', () => {
+  for (const role of ['company_admin', 'Company Admin', 'hr_admin', 'HR Admin', 'hr_manager', 'HR Manager', 'super_admin', 'Super Admin', 'admin']) {
     assert.equal(invoke(role).nextCalled, true, role);
   }
 });
 
 test('shared Settings admin guard denies Manager and ordinary employee roles', () => {
-  for (const role of ['Manager', 'manager', 'employee', 'HR Admin', undefined]) {
+  for (const role of ['Manager', 'manager', 'employee', 'Recruiter', undefined]) {
     const result = invoke(role);
     assert.equal(result.nextCalled, false, String(role));
     assert.equal(result.statusCode, 403);
@@ -57,4 +57,15 @@ test('legacy Attendance shift and holiday writes use setup and Settings admin gu
   assert.match(controller, /settingsService\.deleteShift\(req\.db, req\.user\.companyId, req\.params\.id\)/);
   assert.match(controller, /settingsService\.loadNationalHolidays\(req\.db, req\.user\.companyId, req\.body\.year\)/);
   assert.doesNotMatch(controller, /svc\.(updateShift|deleteShift|loadNationalHolidays)\(/);
+
+  const settingsRoutes = fs.readFileSync(
+    path.join(__dirname, '../modules/settings/settings.routes.js'),
+    'utf8'
+  );
+  const settingsBoundary = settingsRoutes.slice(settingsRoutes.indexOf("router.get('/holidays'"), settingsRoutes.indexOf("router.get('/departments'"));
+  assert.match(settingsBoundary, /perm\.checkPermission\('attendance', 'view'\)/);
+  assert.match(settingsBoundary, /perm\.checkPermission\('attendance', 'create'\)/);
+  assert.match(settingsBoundary, /perm\.checkPermission\('attendance', 'edit'\)/);
+  assert.match(settingsBoundary, /perm\.checkPermission\('attendance', 'delete'\)/);
+  assert.doesNotMatch(settingsBoundary, /can\('(view|create|edit|delete)'\)/);
 });
