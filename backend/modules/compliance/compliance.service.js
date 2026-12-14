@@ -1,4 +1,5 @@
-﻿const toRupees = (paise)  => (paise / 100).toFixed(2);
+﻿const { encrypt, decrypt } = require('../../shared/utils/encryption');
+const toRupees = (paise)  => (paise / 100).toFixed(2);
 const toPaise  = (rupees) => Math.round(parseFloat(rupees) * 100);
 
 const currentMonth = () => new Date().getMonth() + 1;
@@ -202,7 +203,7 @@ const complianceService = {
       employeeId:   p.employee_id,
       employeeCode: p.employee.employee_code,
       name:         `${p.employee.first_name} ${p.employee.last_name}`,
-      uan:          p.employee.uan_number || '',
+      uan:          p.employee.uan_number ? (decrypt(p.employee.uan_number) || p.employee.uan_number) : '',
       basic:        p.basic,
       pfWages:      p.basic,
       pfEmployee:   p.pf_employee,
@@ -281,17 +282,19 @@ const complianceService = {
     });
   },
 
-  updateUAN: async (db, companyId, updates) => {
+  updateUAN: async (db, companyId, updates) => db.$transaction(async (tx) => {
     const results = [];
-    for (const u of updates) {
-      await db.employees.update({
-        where: { id: u.employeeId, company_id: companyId },
-        data:  { uan_number: u.uanNumber },
+    for (const update of updates) {
+      if (!update.uanNumber || !String(update.uanNumber).trim()) throw new Error('INVALID_UAN');
+      const result = await tx.employees.updateMany({
+        where: { id: update.employeeId, company_id: companyId, deleted_at: null },
+        data: { uan_number: encrypt(String(update.uanNumber).trim()) },
       });
-      results.push(u.employeeId);
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      results.push(update.employeeId);
     }
     return { updated: results.length };
-  },
+  }, { isolationLevel: 'Serializable' }),
 
   esiSummary: async (db, companyId, month, year) => {
     const m = month || currentMonth();
@@ -320,7 +323,7 @@ const complianceService = {
       employeeId:   p.employee_id,
       employeeCode: p.employee.employee_code,
       name:         `${p.employee.first_name} ${p.employee.last_name}`,
-      ipNumber:     p.employee.esi_ip_number || '',
+      ipNumber:     p.employee.esi_ip_number ? (decrypt(p.employee.esi_ip_number) || p.employee.esi_ip_number) : '',
       gross:        p.gross,
       esiEmployee:  p.esi_employee,
       esiEmployer:  p.esi_employer,
