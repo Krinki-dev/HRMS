@@ -86,15 +86,23 @@ module.exports = {
   }),
 
   monthlyReport:      wrap(async (req, res) => sendSuccess(res, await svc.monthlyReport(req.db, req.user.companyId, req.query.month, req.query.year))),
-  bankTransferReport: wrap(async (req, res) => sendSuccess(res, await svc.bankTransferReport(req.db, req.user.companyId, req.query.month, req.query.year))),
+  bankTransferReport: wrap(async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
+    sendSuccess(res, await svc.bankTransferReport(req.db, req.user.companyId, req.query.month, req.query.year));
+  }),
 
   pfStatement:  wrap(async (req, res) => {
     if (!req.query.month || !req.query.year) return sendError(res, ERROR_CODES.VALIDATION, 'month and year required.');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     sendSuccess(res, await svc.pfStatement(req.db, req.user.companyId, req.query.month, req.query.year));
   }),
 
   esiStatement: wrap(async (req, res) => {
     if (!req.query.month || !req.query.year) return sendError(res, ERROR_CODES.VALIDATION, 'month and year required.');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     sendSuccess(res, await svc.esiStatement(req.db, req.user.companyId, req.query.month, req.query.year));
   }),
 };
