@@ -65,6 +65,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     assert.equal(balance.pending, 1);
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
     assert.equal(mutex.lock_version, 1);
+    await assert.rejects(apply(5, 'Sequential overlap should be rejected'), /OVERLAPPING_LEAVE/);
   });
 
   await t.test('concurrent overlapping applications reserve balance only once', async () => {
