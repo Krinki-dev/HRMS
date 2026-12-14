@@ -197,6 +197,23 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(paidEncashment.payslip_id, payslip.id);
   });
 
+  await t.test('concurrent payroll processing claims a draft run only once', async () => {
+    const concurrentRun = await payrollService.createRun(db, companyA.id, 6, YEAR);
+    const outcomes = await Promise.allSettled([
+      payrollService.processRun(db, concurrentRun.id, companyA.id, 'processor-a'),
+      payrollService.processRun(db, concurrentRun.id, companyA.id, 'processor-b'),
+    ]);
+    assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
+    const finalRun = await db.payroll_runs.findFirst({
+      where: { id: concurrentRun.id, company_id: companyA.id },
+    });
+    const generated = await db.payslips.findMany({ where: { payroll_run_id: concurrentRun.id } });
+    assert.equal(finalRun.status, 'processed');
+    assert.equal(generated.length, 2);
+    assert.equal(finalRun.total_employees, generated.length);
+    assert.equal(finalRun.total_gross, generated.reduce((sum, row) => sum + row.gross + row.other_earnings, 0));
+  });
+
   await t.test('historical February payroll continues to use the salary effective in February', async () => {
     const februaryRun = await payrollService.createRun(db, companyA.id, 2, YEAR);
     await payrollService.processRun(db, februaryRun.id, companyA.id, 'tester');
