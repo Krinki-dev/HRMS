@@ -62,3 +62,15 @@ The first CI attempt had one unrelated Central bootstrap test deadlock (PostgreS
 - Attendance is not production signed off: role taxonomy reconciliation, legacy route inventory/compatibility and full Employee → Attendance → Leave → Payroll E2E remain open.
 - Shared Operational database two-company relational integrity and remaining cross-module release gates remain open.
 - No production/customer data, production migration, deployment, payment or real email delivery was performed. Protected `main` remains untouched.
+
+
+## 5. Phase 116 follow-up — role taxonomy and shift week-off compatibility
+
+After the previously verified commit, source review found two remaining integration inconsistencies and added a focused follow-up:
+
+- `requireSettingsAdminRole` now normalizes JWT role labels (`HR Admin`, `HR Manager`, `Super Admin`, and canonical underscore slugs) before allowlist evaluation. The ordinary `Manager`, Employee and Recruiter roles remain denied. Trusted platform-admin context is also accepted.
+- Canonical Settings shift/holiday routes now use the same Attendance permission keys as the legacy Attendance aliases, while retaining setup-complete and HR-admin role guards. This avoids granting broad Settings/database-configuration permissions merely to manage attendance shifts and holidays.
+- Leave day calculation now accepts both named week-off values (e.g. `saturday`, `sunday`) and numeric weekday values (`0`–`6`) emitted by canonical Settings shift forms. This prevents Saturday/Sunday from being incorrectly counted as leave days when a shift stores numeric week-offs.
+- Added/updated regression coverage in `attendance-legacy-admin-guard.test.js` and `leave-company-scope.test.js`.
+
+**Follow-up code head:** `657ce472b872586bdf4e10f5785c1a5cad6d2f72` (role normalization). The subsequent Leave week-off test commit is `1031d10f80bb74900832b5fb2e58f7a54d7a3221`; the role-normalization correction is at the follow-up head above. Exact-head CI for the follow-up is pending. Do not treat these follow-up changes as verified until all five checks pass on the exact latest branch head.
