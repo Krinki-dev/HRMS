@@ -12,6 +12,8 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found.', 404);
     if (e.message === 'NOT_FOUND_OR_NOT_DELETED')
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found in deleted records.', 404);
+    if (e.message === 'INVALID_REFERENCE')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Department, designation, branch, or reporting manager must belong to this company.', 400);
     if (e.message === 'DUPLICATE_CODE')
       return sendError(res, ERROR_CODES.VALIDATION, 'Employee code already exists. Leave blank for auto-generation.', 400);
     if (e.message === 'NO_EMAIL')
