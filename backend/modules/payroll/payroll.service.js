@@ -5,7 +5,7 @@ function validateSalaryComponents(components) {
   if (!Array.isArray(components)) throw new Error('INVALID_SALARY_COMPONENTS');
   const seen = new Set();
   for (const component of components) {
-    if (!component || !['basic', 'hra', 'da', 'ta'].includes(component.code) || seen.has(component.code)) {
+    if (!component || !['basic', 'hra', 'da', 'ta', 'overtime'].includes(component.code) || seen.has(component.code)) {
       throw new Error('INVALID_SALARY_COMPONENTS');
     }
     seen.add(component.code);
@@ -13,6 +13,7 @@ function validateSalaryComponents(components) {
     if (!Number.isFinite(value) || value < 0) throw new Error('INVALID_SALARY_COMPONENTS');
     if (['basic', 'hra'].includes(component.code) && value > 100) throw new Error('INVALID_SALARY_COMPONENTS');
     if (['da', 'ta'].includes(component.code) && !Number.isSafeInteger(value)) throw new Error('INVALID_SALARY_COMPONENTS');
+    if (component.code === 'overtime' && value > 5) throw new Error('INVALID_SALARY_COMPONENTS');
   }
   return components;
 }
@@ -129,6 +130,7 @@ const payrollService = {
       },
       include: {
         salaries: {
+          include: { salary_structure: { select: { components: true } } },
           where: {
             effective_from: { lte: endDate },
             OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
@@ -154,12 +156,32 @@ const payrollService = {
       if (dayOfWeek !== 0 && dayOfWeek !== 6 && !holidayKeys.has(key)) workingDateKeys.push(key);
     }
 
+    const companyEmpIds = employees.map((employee) => employee.id);
+    const shiftAssignments = companyEmpIds.length > 0
+      ? await tx.employee_shifts.findMany({
+          where: {
+            employee_id: { in: companyEmpIds },
+            effective_from: { lte: endDate },
+            OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
+            shift: { company_id: companyId, deleted_at: null },
+          },
+          include: { shift: { select: { total_hours: true } } },
+          orderBy: { effective_from: 'desc' },
+        })
+      : [];
+    const shiftHoursByEmployee = {};
+    for (const assignment of shiftAssignments) {
+      if (!shiftHoursByEmployee[assignment.employee_id] && assignment.shift?.total_hours > 0) {
+        shiftHoursByEmployee[assignment.employee_id] = assignment.shift.total_hours;
+      }
+    }
+
     const attendanceRecs = await tx.attendance.findMany({
       where: {
         date: { gte: startDate, lte: endDate },
         employee: { company_id: companyId, deleted_at: null },
       },
-      select: { employee_id: true, date: true, status: true, overtime_hours: true },
+      select: { employee_id: true, date: true, status: true, overtime_hours: true, ot_status: true, ot_type: true },
     });
 
     const attMap = {};
@@ -171,7 +193,7 @@ const payrollService = {
       if (record.status === 'present') employeeAttendance.present++;
       else if (record.status === 'half_day') employeeAttendance.present += 0.5;
       else if (record.status === 'on_leave') employeeAttendance.onLeave++;
-      employeeAttendance.otHours += record.overtime_hours || 0;
+      if (record.ot_status === 'approved' && record.ot_type === 'pay') employeeAttendance.otHours += record.overtime_hours || 0;
     }
 
     const leaveApplications = await tx.leave_applications.findMany({
@@ -211,7 +233,6 @@ const payrollService = {
       }
     }
 
-    const companyEmpIds = employees.map(e => e.id);
     const encashments = companyEmpIds.length > 0
       ? await tx.leave_encashments.findMany({
           where: {
@@ -275,7 +296,16 @@ const payrollService = {
       const pt          = salary.pt_monthly  || 0;
       const tds         = salary.tds_monthly || 0;
 
-      const otherEarnings   = (encashMap[emp.id] || 0) + (bonusMap[emp.id] || 0);
+      const salaryComponents = payrollService._parseJSON(salary.salary_structure?.components, []);
+      const overtimeRule = Array.isArray(salaryComponents)
+        ? salaryComponents.find((component) => component?.code === 'overtime')
+        : null;
+      const overtimeMultiplier = Math.max(0, Math.min(5, Number(overtimeRule?.value) || 0));
+      const scheduledHours = shiftHoursByEmployee[emp.id] || 8;
+      const overtimeAmount = att.otHours > 0 && overtimeMultiplier > 0 && workingDays > 0
+        ? Math.round((salary.gross_monthly / (workingDays * scheduledHours)) * att.otHours * overtimeMultiplier)
+        : 0;
+      const otherEarnings   = (encashMap[emp.id] || 0) + (bonusMap[emp.id] || 0) + overtimeAmount;
       const otherDeductions = 0;
       const totalDeduct     = pfEmployee + esiEmployee + pt + tds + otherDeductions;
       const netSalary       = Math.max(0, gross + otherEarnings - totalDeduct);
