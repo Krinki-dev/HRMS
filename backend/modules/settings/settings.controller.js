@@ -12,6 +12,9 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'HAS_EMPLOYEES')   return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete — employees are assigned to this.');
     if (e.message === 'SHIFT_IN_USE')    return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete — employees are on this shift.');
     if (e.message === 'MISSING_FIELDS')  return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time and end time are required.');
+    if (e.message === 'INVALID_SHIFT_TIME') return sendError(res, ERROR_CODES.VALIDATION, 'Shift times must use valid 24-hour HH:MM values.', 400);
+    if (e.message === 'INVALID_WEEK_OFFS') return sendError(res, ERROR_CODES.VALIDATION, 'Week-off days must be integers from 0 (Sunday) to 6 (Saturday).', 400);
+    if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A new shift assignment must start after the current assignment begins.', 400);
     console.error('[Settings]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
