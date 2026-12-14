@@ -376,8 +376,8 @@ export default function EmployeeProfilePage() {
                 </div>
                 <Row label="Aadhaar" value={unmasked ? unmasked.aadhaarNumber : emp.aadhaarMasked} mono />
                 <Row label="PAN"     value={unmasked ? unmasked.panNumber     : emp.panMasked}     mono />
-                <Row label="UAN (PF)"  value={emp.uanNumber} mono />
-                <Row label="ESI IP"    value={emp.esiIpNumber} mono />
+                <Row label="UAN (PF)" value={unmasked ? unmasked.uanNumber : emp.uanMasked} mono />
+                <Row label="ESI IP" value={unmasked ? unmasked.esiIpNumber : emp.esiIpMasked} mono />
                 {unmasked && (
                   <p className="text-xs text-red-500 mt-1">⚠ This view is audit-logged.</p>
                 )}
@@ -676,7 +676,7 @@ export default function EmployeeProfilePage() {
                           <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">Primary</span>
                         )}
                       </div>
-                      <p className="text-sm text-gray-600 font-mono mt-0.5">{b.accountMasked}</p>
+                      <p className="text-sm text-gray-600 font-mono mt-0.5">{unmasked?.bankAccounts?.find(account => account.id === b.id)?.accountNumber || b.accountMasked}</p>
                       <p className="text-xs text-gray-400">
                         IFSC: {b.ifscCode} · {b.accountType}
                       </p>
