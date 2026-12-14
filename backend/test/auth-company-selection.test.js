@@ -69,3 +69,11 @@ test('forgot-password UI submits the selected company ID', () => {
   assert.match(forgotPage, /companyId,/);
   assert.match(forgotPage, /Legal Company/);
 });
+
+
+test('password login blocks deleted and terminated employee accounts', () => {
+  const start = service.indexOf('async validateUserLogin(');
+  const end = service.indexOf('async isPlatformAdmin(', start);
+  const method = service.slice(start, end);
+  assert.match(method, /user\.employee_id && \(!user\.employee \|\| user\.employee\.deleted_at \|\| user\.employee\.status === 'terminated'\)/);
+});
