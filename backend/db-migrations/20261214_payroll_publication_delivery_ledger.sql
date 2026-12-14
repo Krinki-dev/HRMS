@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS payroll_publication_deliveries (
   sent_at TIMESTAMPTZ,
   last_error TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS payroll_publication_deliveries_company_run_status_idx
