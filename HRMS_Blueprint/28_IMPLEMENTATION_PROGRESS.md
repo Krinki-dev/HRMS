@@ -1507,3 +1507,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-111-RECRUITMENT-FEEDBACK-PERMISSION.md`.
 - Exact-head CI is rerunning; do not claim this latest change has passed until the new runs complete. GAP-0024 remains open pending authenticated route tests and disposable PostgreSQL A/B evidence.
 - No production DB/data/deployment operation; PR #7 remains Draft and `main` untouched.
+
+
+## 2026-12-14 — Phase 112 Operational PostgreSQL CI coverage audit
+
+- Rechecked all five PR #7 CI workflows at head `c650772811fedb5d1b05613b7d69d1b796a97ea0`; all completed successfully.
+- Distinguished Central RLS integration coverage from Operational company-ownership coverage. Operational payroll/compliance integration uses a disposable PostgreSQL database, while the workflow supplies its superuser URL; several module ownership suites are mock-based.
+- Confirmed the existing Central RLS test does not prove Operational shared-public isolation. Added a required next tranche: two-company Operational PostgreSQL tests under a restricted application role, mandatory non-skippable CI execution, and coverage for relations, reports/exports, raw SQL and workers.
+- Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112-OPERATIONAL-POSTGRES-CI-COVERAGE.md`.
+- GAP-0002 remains P0 / OPEN. No app code, schema, database, production data or deployment was changed. PR #7 remains Draft; `main` untouched.
