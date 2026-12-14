@@ -11,13 +11,13 @@ const can = (action) => perm.checkPermission('compliance', action);
 router.get('/dashboard',                    can('view'),   ctrl.dashboard);
 router.get('/calendar',                     can('view'),   ctrl.calendar);
 
-router.get ('/pf',                          can('view'),   ctrl.pfSummary);
-router.post('/pf/ecr',                      can('create'), ctrl.generateECR);
+router.get ('/pf',                          can('view'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.pfSummary);
+router.post('/pf/ecr',                      can('create'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.generateECR);
 router.get ('/pf/missing-uan',              can('view'),   ctrl.missingUAN);
-router.put ('/pf/uan',                      can('edit'),   ctrl.updateUAN);
+router.put ('/pf/uan',                      can('edit'), checkSensitivePermission('employees', 'edit_sensitive'), ctrl.updateUAN);
 
-router.get ('/esi',                         can('view'),   ctrl.esiSummary);
-router.post('/esi/challan',                 can('create'), ctrl.generateESIChallan);
+router.get ('/esi',                         can('view'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.esiSummary);
+router.post('/esi/challan',                 can('create'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.generateESIChallan);
 
 router.get ('/pt',                          can('view'),   ctrl.ptSummary);
 router.get ('/pt/slabs',                    can('view'),   ctrl.ptSlabs);
