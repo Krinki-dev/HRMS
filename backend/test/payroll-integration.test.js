@@ -224,7 +224,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(p1.gross, salary1.basic + salary1.hra);
     assert.equal(p1.pf_employee, Math.round(1500000 * 0.12), 'PF wage capped at statutory ceiling');
     assert.equal(p1.esi_employee, p1.gross > 2100000 ? 0 : Math.round(p1.gross * 0.0075));
-    assert.equal(p1.net_salary, p1.gross - p1.total_deductions);
+    assert.equal(p1.net_salary, p1.gross + p1.other_earnings - p1.total_deductions);
 
     // Employee 2: 3 LOP days -> proration must reduce basic proportionally.
     assert.equal(p2.lop_days, 5.5, 'absent days, half-day attendance, unpaid leave and unapproved on-leave reduce paid days; approved paid leave does not');
