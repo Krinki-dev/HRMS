@@ -61,6 +61,12 @@ test('legacy Attendance shift and holiday writes use setup and Settings admin gu
   assert.match(controller, /settingsService\.deleteHoliday\(req\.db, req\.user\.companyId, req\.params\.id\)/);
   assert.doesNotMatch(controller, /svc\.(createShift|updateShift|deleteShift|addHoliday|deleteHoliday|loadNationalHolidays)\(/);
 
+  const attendanceService = fs.readFileSync(
+    path.join(__dirname, '../modules/attendance/attendance.service.js'),
+    'utf8'
+  );
+  assert.doesNotMatch(attendanceService, /\b(createShift|addHoliday|deleteHoliday):\s*async/);
+
   const settingsRoutes = fs.readFileSync(
     path.join(__dirname, '../modules/settings/settings.routes.js'),
     'utf8'
