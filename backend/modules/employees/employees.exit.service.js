@@ -207,12 +207,15 @@ const employeeExitService = {
       const settlement = await tx.fnf_settlements.findFirst({ where: { exit_id: exit.id } });
       if (!settlement) throw new Error('SETTLEMENT_NOT_FOUND');
       if (settlement.status !== 'draft') throw new Error('SETTLEMENT_NOT_DRAFT');
+      assertSeparationOfDuties(settlement, actorId, 'approve');
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
       if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
-      return tx.fnf_settlements.update({
-        where: { id: settlement.id },
+      const claimed = await tx.fnf_settlements.updateMany({
+        where: { id: settlement.id, status: 'draft', created_by: { not: actorId } },
         data: { status: 'approved', approved_by: actorId, approved_at: new Date() },
       });
+      if (claimed.count !== 1) throw new Error('SETTLEMENT_NOT_DRAFT');
+      return tx.fnf_settlements.findFirst({ where: { id: settlement.id } });
     }, { isolationLevel: 'Serializable' });
   },
 
@@ -228,18 +231,14 @@ const employeeExitService = {
       const settlement = await tx.fnf_settlements.findFirst({ where: { exit_id: exit.id } });
       if (!settlement) throw new Error('SETTLEMENT_NOT_FOUND');
       if (settlement.status !== 'approved') throw new Error('SETTLEMENT_NOT_APPROVED');
+      assertSeparationOfDuties(settlement, actorId, 'pay');
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
-      const paid = await tx.fnf_settlements.update({
-        where: { id: settlement.id },
-        data: {
-          status: 'paid',
-          payment_reference: reference,
-          payment_date: paymentDate,
-          payment_notes: notes,
-          processed_by: actorId,
-          processed_at: new Date(),
-        },
+      const claimed = await tx.fnf_settlements.updateMany({
+        where: { id: settlement.id, status: 'approved', created_by: { not: actorId }, approved_by: { not: actorId } },
+        data: { status: 'paid', payment_reference: reference, payment_date: paymentDate, payment_notes: notes, processed_by: actorId, processed_at: new Date() },
       });
+      if (claimed.count !== 1) throw new Error('SETTLEMENT_NOT_APPROVED');
+      const paid = await tx.fnf_settlements.findFirst({ where: { id: settlement.id } });
       const terminalStatus = exit.separation_type === 'retirement' ? 'retired'
         : exit.separation_type === 'resignation' ? 'resigned' : 'terminated';
       await tx.employees.update({
