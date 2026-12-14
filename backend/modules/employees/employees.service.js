@@ -579,40 +579,35 @@ const employeeService = {
     return db.employee_documents.update({ where: { id: docId }, data: { deleted_at: new Date() } });
   },
 
-  createLogin: async (db, companyId, employeeId, data, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
+  createLogin: async (db, companyId, employeeId, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
 
-    const existingLogin = await db.users.findFirst({
-      where: { employee_id: employeeId, deleted_at: null },
+    const existingLogin = await tx.users.findFirst({
+      where: { employee_id: employeeId, company_id: companyId, deleted_at: null },
     });
     if (existingLogin) throw new Error('LOGIN_EXISTS');
 
     logger.info(`${THEME.ICONS.LOCK} Provisioning new login for employee: ${employeeId}`);
 
-    const emailToUse = data.email?.trim() || emp.work_email || emp.personal_email;
+    const emailToUse = (data.email?.trim() || emp.work_email || emp.personal_email || '').toLowerCase();
     if (!emailToUse) throw new Error('NO_EMAIL');
-
-    const emailUsed = await db.users.findFirst({ where: { email: emailToUse, deleted_at: null } });
+    const emailUsed = await tx.users.findFirst({
+      where: { email: { equals: emailToUse, mode: 'insensitive' }, deleted_at: null },
+    });
     if (emailUsed) throw new Error('EMAIL_EXISTS');
 
-    let tempPassword;
-    if (emp.pan_number) {
-      try { tempPassword = decrypt(emp.pan_number).toLowerCase(); }
-      catch { tempPassword = crypto.randomBytes(6).toString('base64').slice(0, 10); }
-    } else {
-      tempPassword = crypto.randomBytes(6).toString('base64').slice(0, 10);
-    }
+    // Never derive a login credential from Aadhaar/PAN or another employee identifier.
+    const tempPassword = crypto.randomBytes(18).toString('base64url');
     const passwordHash = await bcrypt.hash(tempPassword, 12);
 
-    let role = await db.roles.findFirst({
+    let role = await tx.roles.findFirst({
       where: { company_id: companyId, name: { in: ['Employee', 'employee', 'Staff', 'staff'] }, deleted_at: null },
     });
     if (!role) {
-      
-      const allRoles = await db.roles.findMany({
+      const allRoles = await tx.roles.findMany({
         where: { company_id: companyId, deleted_at: null },
       });
       if (!allRoles.length) throw new Error('NO_ROLE');
@@ -620,39 +615,39 @@ const employeeService = {
         const countPerms = (r) => {
           try {
             const p = typeof r.permissions === 'string' ? JSON.parse(r.permissions) : r.permissions;
-            return Object.values(p).reduce((s, m) => s + Object.values(m).filter(Boolean).length, 0);
+            return Object.values(p).reduce((sum, module) => sum + Object.values(module).filter(Boolean).length, 0);
           } catch { return 999; }
         };
         return countPerms(a) - countPerms(b);
       })[0];
     }
 
-    const user = await db.users.create({
+    const user = await tx.users.create({
       data: {
-        company_id:     companyId,
-        employee_id:    employeeId,
-        email:          emailToUse,
-        password_hash:  passwordHash,
-        role_id:        role.id,
-        is_active:      true,
+        company_id: companyId,
+        employee_id: employeeId,
+        email: emailToUse,
+        password_hash: passwordHash,
+        role_id: role.id,
+        is_active: true,
         is_first_login: true,
       },
     });
 
-    await db.employees.update({
-      where: { id: employeeId },
-      data:  { is_user_created: true },
+    await tx.employees.updateMany({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      data: { is_user_created: true },
     });
 
-    await writeAuditLog(db, {
+    await writeAuditLog(tx, {
       companyId, userId, ip,
-      action:    'create_login',
-      recordId:  employeeId,
+      action: 'create_login',
+      recordId: employeeId,
       newValues: { email: emailToUse, roleId: role.id, roleName: role.name },
     });
 
     return { userId: user.id, email: emailToUse, tempPassword, roleName: role.name };
-  },
+  }),
 
   toggleLogin: async (db, companyId, employeeId) => {
     const user = await db.users.findFirst({ where: { employee_id: employeeId, company_id: companyId } });
