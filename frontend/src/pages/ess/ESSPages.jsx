@@ -480,44 +480,65 @@ export function ESSPayslips() {
 
       {/* Payslip detail drawer */}
       {drawerPayslip && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', justifyContent: 'flex-end', zIndex: 50 }}>
-          <div style={{ width: 380, background: '#fff', height: '100%', overflowY: 'auto' }}>
-            <div style={{ padding: '14px 18px', borderBottom: '0.5px solid rgba(0,0,0,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>Payslip — {MONTHS[(drawerPayslip.month||1)-1]} {drawerPayslip.year}</div>
-              <button style={{ border: 'none', background: 'none', fontSize: 20, cursor: 'pointer', color: '#64748b' }} onClick={() => setDrawerPayslip(null)}>×</button>
-            </div>
-            <div style={{ padding: 18 }}>
-              {[
-                { label: 'Basic',           val: drawerPayslip.basic,            earning: true },
-                { label: 'HRA',             val: drawerPayslip.hra,              earning: true },
-                { label: 'Other earnings',  val: drawerPayslip.other_earnings,   earning: true },
-                { label: 'Gross',           val: drawerPayslip.gross,            bold: true },
-                { label: 'PF (employee)',   val: drawerPayslip.pf_employee,      deduct: true },
-                { label: 'ESI (employee)',  val: drawerPayslip.esi_employee,     deduct: true },
-                { label: 'PT',             val: drawerPayslip.pt,               deduct: true },
-                { label: 'TDS',            val: drawerPayslip.tds,              deduct: true },
-                { label: 'Total deductions',val: drawerPayslip.total_deductions, deduct: true, bold: true },
-              ].map((r, i) => r.val > 0 ? (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '0.5px solid rgba(0,0,0,0.05)', fontSize: r.bold ? 13 : 12, fontWeight: r.bold ? 700 : 400 }}>
-                  <span style={{ color: '#64748b' }}>{r.label}</span>
-                  <span style={{ color: r.deduct ? '#dc2626' : '#0f172a' }}>{r.deduct ? '−' : ''}{fmtINR(r.val)}</span>
+        <>
+          <style>{`@media print {
+            body * { visibility: hidden !important; }
+            .ess-payslip-print, .ess-payslip-print * { visibility: visible !important; }
+            .ess-payslip-print { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; box-shadow: none !important; background: #fff !important; color: #111827 !important; }
+            .ess-payslip-no-print { display: none !important; }
+          }`}</style>
+          <div className="ess-payslip-no-print" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', justifyContent: 'flex-end', zIndex: 50 }}>
+            <div className="ess-payslip-print" style={{ width: 420, maxWidth: '100%', background: '#fff', height: '100%', overflowY: 'auto' }}>
+              <div className="ess-payslip-no-print" style={{ padding: '14px 18px', borderBottom: '0.5px solid rgba(0,0,0,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>Payslip — {MONTHS[(drawerPayslip.month||1)-1]} {drawerPayslip.year}</div>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <button onClick={() => window.print()} style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '5px 10px', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Print / Save PDF</button>
+                  <button style={{ border: 'none', background: 'none', fontSize: 20, cursor: 'pointer', color: '#64748b' }} onClick={() => setDrawerPayslip(null)}>×</button>
                 </div>
-              ) : null)}
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', fontSize: 16, fontWeight: 800, marginTop: 4, borderTop: '2px solid #0f172a' }}>
-                <span>Net salary</span>
-                <span style={{ color: '#16a34a' }}>{fmtINR(drawerPayslip.net_salary)}</span>
               </div>
-              <div style={{ marginTop: 14, display: 'flex', gap: 8 }}>
-                <button
-                  style={{ flex: 1, padding: '8px', background: '#f1f5f9', border: 'none', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }}
-                  onClick={() => downloadCSV(drawerPayslip)}
-                >
-                  Download CSV
-                </button>
+              <div style={{ padding: 24 }}>
+                <div style={{ borderBottom: '2px solid #0f172a', paddingBottom: 14, marginBottom: 18 }}>
+                  <div style={{ fontSize: 19, fontWeight: 800 }}>Syntern HRMS</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>Salary Slip — {MONTHS[(drawerPayslip.month||1)-1]} {drawerPayslip.year}</div>
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>Employee: {user?.name || user?.email || 'Employee'} {user?.employeeId ? `· ID: ${user.employeeId}` : ''}</div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#64748b', marginBottom: 16 }}>
+                  <span>Working days: {drawerPayslip.working_days ?? '—'}</span>
+                  <span>Present days: {drawerPayslip.present_days ?? '—'}</span>
+                  <span>LOP days: {drawerPayslip.lop_days ?? 0}</span>
+                </div>
+                {[
+                  { label: 'Basic', val: drawerPayslip.basic },
+                  { label: 'HRA', val: drawerPayslip.hra },
+                  { label: 'DA', val: drawerPayslip.da },
+                  { label: 'TA', val: drawerPayslip.ta },
+                  { label: 'Special allowance', val: drawerPayslip.special_allowance },
+                  { label: 'Other earnings / bonus / overtime', val: drawerPayslip.other_earnings },
+                  { label: 'Gross', val: drawerPayslip.gross, bold: true },
+                  { label: 'PF (employee)', val: drawerPayslip.pf_employee, deduct: true },
+                  { label: 'ESI (employee)', val: drawerPayslip.esi_employee, deduct: true },
+                  { label: 'Professional tax', val: drawerPayslip.pt, deduct: true },
+                  { label: 'TDS', val: drawerPayslip.tds, deduct: true },
+                  { label: 'LWF (employee)', val: drawerPayslip.lwf_employee, deduct: true },
+                  { label: 'Other deductions', val: drawerPayslip.other_deductions, deduct: true },
+                  { label: 'Total deductions', val: drawerPayslip.total_deductions, deduct: true, bold: true },
+                ].map((row, index) => row.val > 0 || row.bold ? (
+                  <div key={index} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '0.5px solid #e5e7eb', fontSize: row.bold ? 13 : 12, fontWeight: row.bold ? 700 : 400 }}>
+                    <span style={{ color: '#64748b' }}>{row.label}</span>
+                    <span style={{ color: row.deduct ? '#dc2626' : '#0f172a' }}>{row.deduct ? '−' : ''}{fmtINR(row.val || 0)}</span>
+                  </div>
+                ) : null)}
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '14px 0', fontSize: 18, fontWeight: 800, marginTop: 6, borderTop: '2px solid #0f172a' }}>
+                  <span>Net salary</span>
+                  <span style={{ color: '#15803d' }}>{fmtINR(drawerPayslip.net_salary)}</span>
+                </div>
+                <div className="ess-payslip-no-print" style={{ marginTop: 14 }}>
+                  <button style={{ width: '100%', padding: '8px', background: '#f1f5f9', border: 'none', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }} onClick={() => downloadCSV(drawerPayslip)}>Download CSV</button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
