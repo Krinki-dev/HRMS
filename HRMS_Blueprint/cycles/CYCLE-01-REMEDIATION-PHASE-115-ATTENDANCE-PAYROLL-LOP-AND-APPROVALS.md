@@ -51,8 +51,18 @@ Tests added:
 - Attendance broader shared Operational schema tenant-isolation proof, Attendance bulk-mark audit metadata issue (GAP-0112), Attendance API/legacy route contract (GAP-0071), and Leave atomicity (GAP-0122) remain outside this phase.
 - CI must be checked against the final exact branch head before any readiness claim.
 
-## 4. Verification status at authoring
+## 4. Exact-head verification result
 
-- Backend Tests / Frontend Build / Tenant Migration PostgreSQL Integration / Tenant PostgreSQL Baseline Generation / Infrastructure Compose Validation were triggered for the latest code head `5a9cfeae87095d54dc25db68f7a047c33dfcf1b1`.
-- All five checks were still in progress when this report was authored. Do not mark them passed until GitHub Actions reports success on the exact head.
-- No production/customer data was accessed or changed; no migration was applied; no deployment occurred; `main` remains untouched.
+All five GitHub Actions checks passed on code/test commit `31590b58adc14d3bd30384b6480885e70790ea11`:
+
+- Backend Tests: **503 passed, 0 failed, 0 skipped**.
+- Frontend Build: **passed**.
+- Tenant Migration PostgreSQL Integration: **passed**.
+- Tenant PostgreSQL Baseline Generation: **passed**.
+- Infrastructure Compose Validation: **passed**.
+
+The Backend Tests job ran the new manual-LOP PostgreSQL integration subtest against the disposable PostgreSQL tenant database as part of the 503 passing tests. The attendance approval and audit regression tests also passed. Documentation-only updates may follow this verified code/test commit; no executable changes were made after it.
+
+**Remaining acceptance limits:** Attendance approval transaction concurrency/failure injection still needs a dedicated disposable PostgreSQL test. Full two-company Operational tenant isolation, all Attendance/Leave integrations, Payroll report/compliance child scoping, leave encashment traceability and publication idempotency remain separate gates.
+
+No production/customer data was accessed or changed; no production migration was applied; no deployment occurred; `main` remains untouched.
