@@ -141,6 +141,36 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
   });
 
+  await t.test('manual LOP correction recalculates salary and reconciles payroll-run totals', async () => {
+    const before = await db.payslips.findFirst({
+      where: { payroll_run_id: run.id, employee_id: emp2.id },
+    });
+    const updated = await payrollService.updatePayslip(
+      db, run.id, emp2.id, { lop_days: 5 }, companyA.id
+    );
+    const expectedPaidDays = before.working_days - 5;
+    const ratio = expectedPaidDays / before.working_days;
+    const expectedBasic = Math.round(salary2.basic * ratio);
+    const expectedGross = expectedBasic;
+    const expectedPf = Math.round(expectedBasic * 0.12);
+    const expectedEsi = Math.round(expectedGross * 0.0075);
+    assert.equal(updated.lop_days, 5);
+    assert.equal(updated.paid_days, expectedPaidDays);
+    assert.equal(updated.basic, expectedBasic);
+    assert.equal(updated.gross, expectedGross);
+    assert.equal(updated.pf_employee, expectedPf);
+    assert.equal(updated.esi_employee, expectedEsi);
+    assert.equal(updated.total_deductions, expectedPf + expectedEsi + updated.pt + updated.tds + updated.other_deductions);
+    assert.equal(updated.net_salary, Math.max(0, expectedGross + updated.other_earnings - updated.total_deductions));
+
+    const all = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
+    const refreshedRun = await db.payroll_runs.findFirst({ where: { id: run.id, company_id: companyA.id } });
+    assert.equal(refreshedRun.total_employees, all.length);
+    assert.equal(refreshedRun.total_gross, all.reduce((sum, row) => sum + row.gross + row.other_earnings, 0));
+    assert.equal(refreshedRun.total_deductions, all.reduce((sum, row) => sum + row.total_deductions, 0));
+    assert.equal(refreshedRun.total_net, all.reduce((sum, row) => sum + row.net_salary, 0));
+  });
+
   await t.test('historical February payroll continues to use the salary effective in February', async () => {
     const februaryRun = await payrollService.createRun(db, companyA.id, 2, YEAR);
     await payrollService.processRun(db, februaryRun.id, companyA.id, 'tester');
