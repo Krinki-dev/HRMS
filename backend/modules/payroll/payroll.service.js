@@ -246,7 +246,8 @@ const payrollService = {
         if (status === 'present') continue;
         if (status === 'absent') lopDays += Math.max(0, 1 - paidLeaveDays);
         else if (status === 'half_day') lopDays += Math.max(0, 0.5 - paidLeaveDays);
-        else if (status === 'on_leave' || !status) lopDays += unpaidLeaveDays;
+        else if (status === 'on_leave') lopDays += leave ? unpaidLeaveDays : 1;
+        else if (!status) lopDays += unpaidLeaveDays;
       }
       lopDays = Math.min(workingDays, Math.max(0, lopDays));
       const paidDays = Math.max(0, workingDays - lopDays);
