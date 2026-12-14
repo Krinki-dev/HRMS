@@ -347,24 +347,41 @@ const attendanceService = {
           select: { id: true },
         });
         if (!employee) throw new Error('NOT_FOUND');
-        const workingHours = rec.checkIn && rec.checkOut
-          ? calcWorkingHours(rec.checkIn, rec.checkOut) : 0;
+        const checkIn = rec.checkIn ? new Date(rec.checkIn) : null;
+        const checkOut = rec.checkOut ? new Date(rec.checkOut) : null;
+        if (!validTimePair(checkIn, checkOut)) throw new Error('INVALID_TIME_RANGE');
+        const workingHours = checkIn && checkOut ? calcWorkingHours(checkIn, checkOut) : 0;
+        const shift = await getEffectiveShift(db, employee.id, companyId, targetDate);
+        const overtimeHours = shift && workingHours > 0
+          ? Math.max(0, workingHours - (Number(shift.total_hours) || 8))
+          : 0;
+        const timingFlags = attendanceTimingFlags(checkIn, checkOut, shift);
 
         await db.attendance.upsert({
-          where:  { employee_id_date: { employee_id: rec.employeeId, date: targetDate } },
+          where: { employee_id_date: { employee_id: rec.employeeId, date: targetDate } },
           update: {
-            check_in:      rec.checkIn  ? new Date(rec.checkIn)  : undefined,
-            check_out:     rec.checkOut ? new Date(rec.checkOut) : undefined,
-            status:        rec.status   || 'present',
+            check_in: checkIn,
+            check_out: checkOut,
+            status: rec.status || 'present',
             working_hours: workingHours,
+            overtime_hours: overtimeHours,
+            ot_status: overtimeHours > 0 ? 'pending' : null,
+            ot_type: null,
+            late_arrival: timingFlags.late_arrival,
+            early_departure: timingFlags.early_departure,
           },
           create: {
-            employee_id:   rec.employeeId,
-            date:          targetDate,
-            check_in:      rec.checkIn  ? new Date(rec.checkIn)  : null,
-            check_out:     rec.checkOut ? new Date(rec.checkOut) : null,
-            status:        rec.status   || 'present',
+            employee_id: rec.employeeId,
+            date: targetDate,
+            check_in: checkIn,
+            check_out: checkOut,
+            status: rec.status || 'present',
             working_hours: workingHours,
+            overtime_hours: overtimeHours,
+            ot_status: overtimeHours > 0 ? 'pending' : null,
+            ot_type: null,
+            late_arrival: timingFlags.late_arrival,
+            early_departure: timingFlags.early_departure,
           },
         });
         results.saved++;
