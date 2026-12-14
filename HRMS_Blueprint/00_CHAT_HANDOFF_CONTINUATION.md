@@ -3292,3 +3292,9 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Exact audited SHA CI: Backend Tests run 48542040766 success; Tenant Migration PostgreSQL Integration run 48542040733 success. These are pre-Phase-142 docs-only runs and do not close the listed acceptance gaps.
 - Phase 142 was static source/schema/migration-history/test-inventory review only. No tests were executed in this session; no application source/test/schema/SQL/migration changed; no DB, backup, restore, deployment, payment/provider or customer-data operation. No module sign-off granted.
 - Next: continue HRMS-CORR-002 by generating and reviewing a candidate PostgreSQL baseline in an isolated disposable build, then add clean-install/upgrade tests and two-company isolation/lifecycle integration coverage. Never run legacy MSSQL history or an unreviewed migration against customer/production databases.
+
+
+## Phase 142 follow-up — baseline workflow and missing-model classification
+- Verified `.github/workflows/postgres-baseline.yml` already provides a manual review-only candidate generator: Prisma validate → `migrate diff --from-empty` → disposable PostgreSQL 16 apply → schema equivalence diff → artifact upload. It was not triggered for the audit SHA and no candidate SQL was inspected.
+- Refined the six-model legacy migration mismatch: `employee_addresses`, `employee_education`, `employee_family`, `employee_prev_employment`, and `employee_onboarding_draft` are referenced by active mounted Employee routes/services. The operational `backup_config` model is not used by the active backup service path reviewed, which queries Central `backup_config`; classify explicitly before baseline approval.
+- This addendum is source/test-inventory only. No tests, DB operations, migration, backup, restore or deployment were performed.

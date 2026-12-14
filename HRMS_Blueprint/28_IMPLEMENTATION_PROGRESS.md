@@ -1490,3 +1490,9 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Exact audited SHA CI: Backend Tests 48542040766 success; Tenant Migration PostgreSQL Integration 48542040733 success. No tests executed in this review; CI predates this docs-only update.
 - No app source/test/schema/SQL/migration or runtime data changed. No DB, migration, backup, restore, deployment, provider, payment or customer-data operation. No module status promoted.
 - Next: isolated candidate PostgreSQL baseline generation/review, clean-install + upgrade snapshots, then two-company and signup lifecycle disposable PostgreSQL tests.
+
+
+## Phase 142 follow-up — baseline workflow and missing-model classification
+- Verified `.github/workflows/postgres-baseline.yml` already provides a manual review-only candidate generator: Prisma validate → `migrate diff --from-empty` → disposable PostgreSQL 16 apply → schema equivalence diff → artifact upload. It was not triggered for the audit SHA and no candidate SQL was inspected.
+- Refined the six-model legacy migration mismatch: `employee_addresses`, `employee_education`, `employee_family`, `employee_prev_employment`, and `employee_onboarding_draft` are referenced by active mounted Employee routes/services. The operational `backup_config` model is not used by the active backup service path reviewed, which queries Central `backup_config`; classify explicitly before baseline approval.
+- This addendum is source/test-inventory only. No tests, DB operations, migration, backup, restore or deployment were performed.
