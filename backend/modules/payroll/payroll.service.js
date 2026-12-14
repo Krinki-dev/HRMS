@@ -470,12 +470,12 @@ const payrollService = {
     if (!emp) throw new Error('NOT_FOUND');
 
     const current = await db.employee_salaries.findFirst({
-      where:   { employee_id: empId, effective_to: null },
+      where: { employee_id: empId, effective_to: null, salary_structure: { company_id: companyId, deleted_at: null } },
       orderBy: { effective_from: 'desc' },
       include: { salary_structure: true },
     });
     const history = await db.employee_salaries.findMany({
-      where:   { employee_id: empId, effective_to: { not: null } },
+      where: { employee_id: empId, effective_to: { not: null }, salary_structure: { company_id: companyId, deleted_at: null } },
       orderBy: { effective_from: 'desc' },
       take:    5,
     });
