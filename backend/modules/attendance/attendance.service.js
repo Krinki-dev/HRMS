@@ -509,7 +509,7 @@ const attendanceService = {
   getPendingOvertime: async (db, companyId) => {
     return db.attendance.findMany({
       where: {
-        employee:      { company_id: companyId },
+        employee:      { company_id: companyId, deleted_at: null },
         overtime_hours: { gt: 0 },
         ot_status:     'pending',
       },
