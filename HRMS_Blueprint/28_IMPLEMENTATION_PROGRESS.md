@@ -1641,3 +1641,11 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added `employee_leave_locks` Prisma model + tenant migration `20261214_employee_leave_locks.sql`. The unique employee mutex row is upserted within the leave application transaction before overlap/balance checks.
 - Added isolated-schema migration idempotency test and baseline workflow coverage; lifecycle integration test asserts one overlapping application/reservation and the committed mutex version.
 - Exact-head CI has not yet appeared for `c317e6a09c8298524c568b4358243845b3826936`. GAP-0122 remains Open pending exact-head CI and authenticated HTTP E2E.
+
+
+## Phase 118 — Bank-account sensitive-write authorization — 2026-12-14
+
+- GAP-0143 source remediation: Employee bank-account POST/PUT/DELETE now require explicit `employees.edit_sensitive`, not ordinary `employees.edit`.
+- Added middleware/route tests proving ordinary edit and view-sensitive-only permissions do not grant writes to HR Admin/HR Manager/Super Admin/Manager/Employee; explicit sensitive editor and trusted platform-admin contexts are covered.
+- Remaining: audit actor/time and before/after metadata without plaintext account numbers; authenticated HTTP tests; API response masking; foreign child-ID and bank-transfer primary-account integration. GAP-0143 remains partially remediated pending exact-head CI.
+- Report: `cycles/CYCLE-01-REMEDIATION-PHASE-118-BANK-ACCOUNT-SENSITIVE-WRITE-AUTHORIZATION.md`. No real transfer/payment or production operation.
