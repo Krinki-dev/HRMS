@@ -121,3 +121,51 @@ test('today attendance rejects an employee outside the authenticated company', a
   await assert.rejects(service.getToday(db, employeeB, companyA), /NOT_FOUND/);
   assert.equal(attendanceQueried, false);
 });
+
+
+test('manual attendance time correction recalculates overtime and resets prior approval', async () => {
+  let updateData;
+  const recordDate = new Date('2026-11-28T00:00:00.000Z');
+  const tx = {
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-a',
+        employee_id: 'employee-a',
+        date: recordDate,
+        check_in: new Date('2026-11-28T03:30:00.000Z'),
+        check_out: new Date('2026-11-28T12:30:00.000Z'),
+        working_hours: 9,
+        overtime_hours: 0,
+        ot_status: null,
+        ot_type: null,
+        late_arrival: false,
+        early_departure: false,
+        status: 'present',
+        regularized: false,
+      }),
+      updateMany: async ({ data }) => { updateData = data; return { count: 1 }; },
+    },
+    employee_shifts: {
+      findFirst: async () => ({
+        shift: {
+          total_hours: 9,
+          start_time: '09:00',
+          end_time: '18:00',
+          late_grace_mins: 15,
+          early_leave_mins: 15,
+        },
+      }),
+    },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+
+  await service.updateRecord(db, 'attendance-a', companyA, {
+    checkOut: '2026-11-28T14:00:00.000Z',
+  });
+
+  assert.equal(updateData.working_hours, 10.5);
+  assert.equal(updateData.overtime_hours, 1.5);
+  assert.equal(updateData.ot_status, 'pending');
+  assert.equal(updateData.ot_type, null);
+  assert.equal(updateData.early_departure, false);
+});
