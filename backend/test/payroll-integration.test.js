@@ -358,12 +358,58 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     await assert.rejects(() => payrollService.publishRun(db, run.id, companyA.id), /NOT_LOCKED/);
   });
 
-  await t.test('lockRun then publishRun succeeds and marks payslips published', async () => {
+  await t.test('publication retries failed email once and never resends successful payslips', async () => {
     const locked = await payrollService.lockRun(db, run.id, companyA.id, 'tester');
     assert.equal(locked.status, 'locked');
 
-    const published = await payrollService.publishRun(db, run.id, companyA.id);
-    assert.equal(published.published, true);
+    await db.employees.update({ where: { id: emp1.id }, data: { work_email: 'asha.payroll@example.test' } });
+    await db.employees.update({ where: { id: emp2.id }, data: { work_email: 'bhavesh.payroll@example.test' } });
+
+    const emailService = require('../shared/utils/emailService');
+    const originalSendPayslip = emailService.sendPayslip;
+    let firstFailure = true;
+    let sendCalls = 0;
+    emailService.sendPayslip = async (_db, _companyId, args) => {
+      sendCalls += 1;
+      if (args.email === 'asha.payroll@example.test' && firstFailure) {
+        firstFailure = false;
+        throw new Error('SMTP_TEMPORARY_FAILURE');
+      }
+      return { success: true, messageId: `test-${sendCalls}` };
+    };
+
+    try {
+      const first = await payrollService.publishRun(db, run.id, companyA.id);
+      assert.equal(first.published, true);
+      assert.equal(first.delivery.failed, 1);
+      assert.equal(first.delivery.sent, 1);
+
+      const ledgerAfterFirst = await db.payroll_publication_deliveries.findMany({
+        where: { company_id: companyA.id, payroll_run_id: run.id },
+      });
+      assert.equal(ledgerAfterFirst.length, 2);
+      assert.equal(ledgerAfterFirst.filter((row) => row.status === 'failed').length, 1);
+      assert.equal(ledgerAfterFirst.filter((row) => row.status === 'sent').length, 1);
+
+      const second = await payrollService.publishRun(db, run.id, companyA.id);
+      assert.equal(second.delivery.sent, 1);
+      assert.equal(second.delivery.alreadySent, 1);
+      assert.equal(second.delivery.failed, 0);
+
+      const third = await payrollService.publishRun(db, run.id, companyA.id);
+      assert.equal(third.delivery.sent, 0);
+      assert.equal(third.delivery.alreadySent, 2);
+      assert.equal(sendCalls, 3, 'successful payslips must not be emailed again on retry');
+
+      const finalLedger = await db.payroll_publication_deliveries.findMany({
+        where: { company_id: companyA.id, payroll_run_id: run.id },
+      });
+      assert.equal(finalLedger.length, 2, 'one durable delivery row per payslip');
+      assert.ok(finalLedger.every((row) => row.status === 'sent'));
+      assert.equal(finalLedger.find((row) => row.payslip_id === (await db.payslips.findFirst({ where: { payroll_run_id: run.id, employee_id: emp1.id } })).id).attempt_count, 2);
+    } finally {
+      emailService.sendPayslip = originalSendPayslip;
+    }
 
     const payslips = await db.payslips.findMany({
       where: { payroll_run_id: run.id, employee: { company_id: companyA.id } },
