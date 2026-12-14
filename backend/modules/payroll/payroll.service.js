@@ -505,44 +505,50 @@ const payrollService = {
     return updated;
   }),
 
-  addBonus: async (db, runId, companyId, data) => {
-    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+  addBonus: async (db, runId, companyId, data) => db.$transaction(async (tx) => {
+    const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
     if (!run) throw new Error('NOT_FOUND');
-    if (run.status === 'locked') throw new Error('RUN_LOCKED');
-    const employee = await db.employees.findFirst({
+    if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_LOCKED');
+
+    const employee = await tx.employees.findFirst({
       where: { id: data.employee_id, company_id: companyId, deleted_at: null },
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
-    return db.payroll_bonuses.create({
+
+    const amount = Number(data.amount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('INVALID_BONUS_AMOUNT');
+
+    return tx.payroll_bonuses.create({
       data: {
         payroll_run_id: runId,
-        employee_id:    data.employee_id,
-        bonus_type:     data.bonus_type || 'adhoc',
-        amount:         parseInt(data.amount),
-        taxable:        data.taxable !== false,
-        notes:          data.notes || null,
-        created_by:     data.created_by || null,
+        employee_id: data.employee_id,
+        bonus_type: data.bonus_type || 'adhoc',
+        amount,
+        taxable: data.taxable !== false,
+        notes: data.notes || null,
+        created_by: data.created_by || null,
       },
     });
-  },
+  }, { isolationLevel: 'Serializable' }),
 
-  removeBonus: async (db, bonusId, runId, companyId) => {
-    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+  removeBonus: async (db, bonusId, runId, companyId) => db.$transaction(async (tx) => {
+    const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
     if (!run) throw new Error('NOT_FOUND');
-    if (run.status === 'locked') throw new Error('RUN_LOCKED');
-    const bonus = await db.payroll_bonuses.findFirst({
+    if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_LOCKED');
+
+    const bonus = await tx.payroll_bonuses.findFirst({
       where: { id: bonusId, payroll_run_id: runId },
     });
     if (!bonus) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({
+    const employee = await tx.employees.findFirst({
       where: { id: bonus.employee_id, company_id: companyId, deleted_at: null },
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
-    await db.payroll_bonuses.delete({ where: { id: bonus.id } });
+    await tx.payroll_bonuses.delete({ where: { id: bonus.id } });
     return { deleted: true };
-  },
+  }, { isolationLevel: 'Serializable' }),
 
   listSalaryStructures: async (db, companyId) => {
     const structures = await db.salary_structures.findMany({
