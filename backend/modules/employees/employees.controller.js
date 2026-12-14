@@ -100,6 +100,8 @@ module.exports = {
   }),
 
   unmask: wrap(async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     sendSuccess(res, await svc.unmask(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
 
