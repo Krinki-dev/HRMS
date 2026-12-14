@@ -10,6 +10,8 @@ on:
       - "backend/package.json"
       - "backend/scripts/migrate-deploy.js"
       - "backend/test/migrate-deploy-guard.test.js"
+      - "backend/db-migrations/20261214_payroll_publication_delivery_ledger.sql"
+      - "backend/test/payroll-publication-migration.test.js"
       - ".github/workflows/postgres-baseline.yml"
   pull_request:
     paths:
@@ -18,6 +20,8 @@ on:
       - "backend/package.json"
       - "backend/scripts/migrate-deploy.js"
       - "backend/test/migrate-deploy-guard.test.js"
+      - "backend/db-migrations/20261214_payroll_publication_delivery_ledger.sql"
+      - "backend/test/payroll-publication-migration.test.js"
       - ".github/workflows/postgres-baseline.yml"
   workflow_dispatch:
 
@@ -73,6 +77,8 @@ jobs:
       - name: Apply generated baseline to disposable PostgreSQL 16
         run: |
           node -e "const fs=require('node:fs'); const {Pool}=require('pg'); const pool=new Pool({connectionString:process.env.BASELINE_TEST_DATABASE_URL}); pool.query(fs.readFileSync('baseline-artifact/migration.sql','utf8')).then(()=>process.stdout.write('Baseline applied to disposable PostgreSQL.\\n')).catch((error)=>{console.error(error);process.exitCode=1}).finally(()=>pool.end())"
+      - name: Verify payroll publication ledger migration is idempotent
+        run: node --test test/payroll-publication-migration.test.js
       - name: Verify generated schema matches the Prisma datamodel
         run: |
           npx prisma migrate diff \
