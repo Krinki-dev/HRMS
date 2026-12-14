@@ -67,6 +67,23 @@ export default function AttendanceDashboardPage() {
     enabled:  showBulkMark,
   });
 
+  const canManageAttendance = user?.permissions?.attendance?.edit === true;
+  const { data: overtimeData, isLoading: overtimeLoading } = useQuery({
+    queryKey: ['attendance-overtime-pending'],
+    queryFn: attendanceApi.getOTPending,
+    enabled: canManageAttendance,
+    refetchInterval: 60000,
+  });
+  const overtimeRecords = overtimeData?.data || [];
+  const approveOTMutation = useMutation({
+    mutationFn: ({ id, type }) => attendanceApi.approveOT(id, type),
+    onSuccess: () => {
+      toast.success('Overtime approved');
+      queryClient.invalidateQueries({ queryKey: ['attendance-overtime-pending'] });
+    },
+    onError: (error) => toast.error(error.response?.data?.message || 'Overtime approval failed'),
+  });
+
   useEffect(() => {
     if (unmarkedData?.data && showBulkMark) {
       setBulkRecords(unmarkedData.data.map(e => ({
@@ -312,6 +329,38 @@ export default function AttendanceDashboardPage() {
             </div>
           )}
         </>
+      )}
+
+      {canManageAttendance && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-semibold text-gray-900 text-sm">Pending Overtime Approvals</h3>
+              <p className="text-xs text-gray-500">Approved paid overtime is included in payroll using the employee salary structure multiplier.</p>
+            </div>
+            <Badge color="warning">{overtimeRecords.length} pending</Badge>
+          </div>
+          {overtimeLoading ? (
+            <div className="flex justify-center py-4"><Spinner /></div>
+          ) : overtimeRecords.length === 0 ? (
+            <p className="text-sm text-gray-500 py-2">No overtime approvals pending.</p>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {overtimeRecords.map((record) => (
+                <div key={record.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">{record.employee?.first_name} {record.employee?.last_name}</p>
+                    <p className="text-xs text-gray-500">{new Date(record.date).toLocaleDateString('en-IN')} · {Number(record.overtime_hours || 0).toFixed(2)} overtime hours</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={approveOTMutation.isPending} onClick={() => approveOTMutation.mutate({ id: record.id, type: 'comp_off' })}>Comp Off</Button>
+                    <Button size="sm" disabled={approveOTMutation.isPending} onClick={() => approveOTMutation.mutate({ id: record.id, type: 'pay' })}>Approve for Pay</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {}
