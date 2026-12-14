@@ -50,6 +50,7 @@ export const employeeApi = {
     if (data.expiryDate) fd.append('expiryDate', data.expiryDate);
     return api.post(`/employees/${id}/documents/upload`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
   },
+  downloadDocument: (id, did) => api.get(`/employees/${id}/documents/${did}/download`, { responseType: 'blob' }).then(r => r.data),
   deleteDocument: (id, did) => api.delete(`/employees/${id}/documents/${did}`).then(r => r.data),
 
   createLogin: (id, data) => api.post(`/employees/${id}/create-login`, data).then(r => r.data),
