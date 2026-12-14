@@ -101,10 +101,10 @@ const formatEmployee = (e) => {
     emergencyContactName:  e.emergency_contact_name  || null,
     emergencyContactPhone: e.emergency_contact_phone || null,
     emergencyContactRel:   e.emergency_contact_rel   || null,
-    aadhaarMasked:    e.aadhaar_number ? mask(e.aadhaar_number)    : null,
-    panMasked:        e.pan_number     ? mask(e.pan_number, 4)     : null,
-    uanNumber:        e.uan_number     || null,
-    esiIpNumber:      e.esi_ip_number  || null,
+    aadhaarMasked:    e.aadhaar_number ? mask(decrypt(e.aadhaar_number) || e.aadhaar_number) : null,
+    panMasked:        e.pan_number ? mask(decrypt(e.pan_number) || e.pan_number, 4) : null,
+    uanMasked:        e.uan_number ? mask(e.uan_number, 4) : null,
+    esiIpMasked:      e.esi_ip_number ? mask(e.esi_ip_number, 4) : null,
     dateOfJoining:    e.date_of_joining    || null,
     dateOfLeaving:    e.date_of_leaving    || null,
     employmentType:   e.employment_type    || 'full_time',
@@ -123,7 +123,7 @@ const formatEmployee = (e) => {
     bankAccounts: (e.bank_accounts || []).map(b => ({
       id:            b.id,
       bankName:      b.bank_name,
-      accountMasked: mask(b.account_number || '', 4),
+      accountMasked: mask(decrypt(b.account_number || '') || b.account_number || '', 4),
       ifscCode:      b.ifsc_code,
       accountType:   b.account_type,
       isPrimary:     b.is_primary,
@@ -463,16 +463,28 @@ const employeeService = {
 
     logger.info(`${THEME.ICONS.LOCK} Unmasking sensitive PII for employee: ${emp.employee_code}`);
 
+    const bankAccounts = await db.employee_bank_accounts.findMany({
+      where: { employee_id: id, deleted_at: null },
+      select: { id: true, account_number: true, bank_name: true, ifsc_code: true },
+    });
     await writeAuditLog(db, {
       companyId, userId, ip,
-      action:    'view_sensitive',
-      recordId:  id,
-      newValues: { fieldsViewed: ['aadhaar_number', 'pan_number'] },
+      action: 'view_sensitive',
+      recordId: id,
+      newValues: { fieldsViewed: ['aadhaar_number', 'pan_number', 'uan_number', 'esi_ip_number', 'bank_account_numbers'] },
     });
 
     return {
-      aadhaarNumber: emp.aadhaar_number ? decrypt(emp.aadhaar_number) : null,
-      panNumber:     emp.pan_number     ? decrypt(emp.pan_number)     : null,
+      aadhaarNumber: emp.aadhaar_number ? (decrypt(emp.aadhaar_number) || emp.aadhaar_number) : null,
+      panNumber: emp.pan_number ? (decrypt(emp.pan_number) || emp.pan_number) : null,
+      uanNumber: emp.uan_number || null,
+      esiIpNumber: emp.esi_ip_number || null,
+      bankAccounts: bankAccounts.map((account) => ({
+        id: account.id,
+        bankName: account.bank_name,
+        ifscCode: account.ifsc_code,
+        accountNumber: decrypt(account.account_number) || null,
+      })),
     };
   },
 
