@@ -233,6 +233,9 @@ const leaveService = {
 
     return db.$transaction(async (tx) => {
       await requireCompanyEmployee(tx, companyId, employeeId);
+      // Serialize all leave reservations for this employee before checking overlap
+      // and balance, preventing two concurrent applications from both reserving.
+      await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} AND company_id = ${companyId} FOR UPDATE`;
       logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
 
       const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
