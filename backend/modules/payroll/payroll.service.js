@@ -77,7 +77,8 @@ const payrollService = {
   },
 
   processRun: async (db, runId, companyId, processedBy) => {
-    const run = await db.payroll_runs.findFirst({
+    return tx.$transaction(async (tx) => {
+    const run = await tx.payroll_runs.findFirst({
       where: { id: runId, company_id: companyId },
     });
     if (!run)               throw new Error('NOT_FOUND');
@@ -88,12 +89,13 @@ const payrollService = {
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month - 1, daysInMonth, 23, 59, 59, 999);
 
-    const employees = await db.employees.findMany({
+    const employees = await tx.employees.findMany({
       where: {
         company_id: companyId,
         status:     { in: ['active', 'probation', 'notice'] },
         deleted_at: null,
-      },
+        }, { isolationLevel: 'Serializable' });
+  },
       include: {
         salaries: {
           where: {
@@ -111,7 +113,7 @@ const payrollService = {
 
     const workingDays = await payrollService._getWorkingDays(db, companyId, month, year, daysInMonth);
 
-    const attendanceRecs = await db.attendance.findMany({
+    const attendanceRecs = await tx.attendance.findMany({
       where: {
         date:     { gte: startDate, lte: endDate },
         employee: { company_id: companyId },
@@ -132,7 +134,7 @@ const payrollService = {
 
     const companyEmpIds = employees.map(e => e.id);
     const encashments = companyEmpIds.length > 0
-      ? await db.leave_encashments.findMany({
+      ? await tx.leave_encashments.findMany({
           where: {
             employee_id:    { in: companyEmpIds },
             status:         'approved',
@@ -147,7 +149,7 @@ const payrollService = {
       encashMap[e.employee_id] = (encashMap[e.employee_id] || 0) + e.total_amount;
     }
 
-    const bonuses = await db.payroll_bonuses.findMany({
+    const bonuses = await tx.payroll_bonuses.findMany({
       where: { payroll_run_id: runId },
     });
     const bonusMap = {};
@@ -221,13 +223,13 @@ const payrollService = {
       totalNet        += netSalary;
     }
 
-    await db.payslips.deleteMany({ where: { payroll_run_id: runId } });
+    await tx.payslips.deleteMany({ where: { payroll_run_id: runId } });
     if (payslips.length > 0) {
-      await db.payslips.createMany({ data: payslips });
+      await tx.payslips.createMany({ data: payslips });
     }
 
-    const updatedRun = await db.payroll_runs.update({
-      where: { id: runId },
+    const updatedRun = await tx.payroll_runs.update({
+      where: { id: runId, company_id: companyId },
       data: {
         total_employees:  payslips.length,
         total_gross:      totalGross,
@@ -240,8 +242,8 @@ const payrollService = {
     });
 
     if (encashments.length > 0) {
-      await db.leave_encashments.updateMany({
-        where: { id: { in: encashments.map(e => e.id) } },
+      await tx.leave_encashments.updateMany({
+        where: { id: { in: encashments.map(e => e.id) }, employee_id: { in: companyEmpIds } },
         data:  { status: 'paid' },
       });
     }
