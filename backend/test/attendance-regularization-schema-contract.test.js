@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const service = require('../modules/attendance/attendance.service');
+const settingsService = require('../modules/settings/settings.service');
 const eventNotifier = require('../modules/notifications/event-notifier.service');
 const leaveService = require('../modules/leave/leave.service');
 
@@ -254,12 +255,12 @@ test('shift creation writes the declared grace-period fields', async () => {
   let createData;
   const db = { shifts: { create: async ({ data }) => { createData = data; return data; } } };
 
-  await service.createShift(db, COMPANY_A, {
+  await settingsService.createShift(db, COMPANY_A, {
     name: 'General',
     startTime: '09:00',
     endTime: '18:00',
-    lateGraceMinutes: 20,
-    earlyGraceMinutes: 10,
+    lateGraceMins: 20,
+    earlyLeaveMins: 10,
     weekOffs: ['sunday'],
   });
 
@@ -271,14 +272,19 @@ test('shift creation writes the declared grace-period fields', async () => {
 
 test('holiday creation supplies required year and declared recurrence/branch fields', async () => {
   let createData;
-  const db = { holidays: { create: async ({ data }) => { createData = data; return data; } } };
+  const db = {
+    holidays: {
+      findFirst: async () => null,
+      create: async ({ data }) => { createData = data; return data; },
+    },
+  };
 
-  await service.addHoliday(db, COMPANY_A, {
+  await settingsService.addHoliday(db, COMPANY_A, {
     date: '2026-08-15',
     name: 'Independence Day',
     type: 'national',
-    isRecurring: true,
-    branchIds: ['branch-a', 'branch-b'],
+    recurringYearly: true,
+    applicableBranches: ['branch-a', 'branch-b'],
   });
 
   assert.equal(createData.year, 2026);
