@@ -2,6 +2,15 @@
 const eventNotifier = require('../notifications/event-notifier.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
+function handleShiftError(res, error) {
+  if (error.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Shift not found.', 404);
+  if (error.message === 'SHIFT_IN_USE') return sendError(res, ERROR_CODES.VALIDATION, 'Shift has active employee assignments and cannot be deleted.', 409);
+  if (['MISSING_FIELDS', 'INVALID_SHIFT_TIME', 'INVALID_WEEK_OFFS', 'INVALID_EFFECTIVE_DATE'].includes(error.message)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'Check the shift name, 24-hour times, week-off days and effective date.', 400);
+  }
+  return sendError(res, ERROR_CODES.SERVER, 'Shift operation failed.', 500);
+}
+
 const ctrl = {
   dashboard: async (req, res) => {
     try { sendSuccess(res, await svc.dashboard(req.db, req.user.companyId, req.query.date)); }
@@ -160,17 +169,17 @@ const ctrl = {
       const { name, startTime, endTime } = req.body;
       if (!name || !startTime || !endTime) return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time, and end time are required.');
       sendSuccess(res, await svc.createShift(req.db, req.user.companyId, req.body), 'Shift created.', 201);
-    } catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    } catch (e) { return handleShiftError(res, e); }
   },
 
   updateShift: async (req, res) => {
     try { sendSuccess(res, await svc.updateShift(req.db, req.params.id, req.user.companyId, req.body)); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    catch (e) { return handleShiftError(res, e); }
   },
 
   deleteShift: async (req, res) => {
     try { sendSuccess(res, await svc.deleteShift(req.db, req.params.id, req.user.companyId), 'Shift deleted.'); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    catch (e) { return handleShiftError(res, e); }
   },
 
   getHolidays: async (req, res) => {
