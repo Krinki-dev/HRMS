@@ -97,6 +97,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       { employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 4), status: 'half_day' },
       { employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 5), status: 'on_leave' },
       { employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 8), status: 'on_leave' },
+      { employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 9), status: 'on_leave' },
     ]),
   });
   await db.leave_applications.createMany({
@@ -226,8 +227,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(p1.net_salary, p1.gross - p1.total_deductions);
 
     // Employee 2: 3 LOP days -> proration must reduce basic proportionally.
-    assert.equal(p2.lop_days, 4.5, 'absent days, half-day attendance and approved unpaid leave reduce paid days; paid leave does not');
-    assert.equal(p2.paid_days, p2.working_days - 4.5);
+    assert.equal(p2.lop_days, 5.5, 'absent days, half-day attendance, unpaid leave and unapproved on-leave reduce paid days; approved paid leave does not');
+    assert.equal(p2.paid_days, p2.working_days - 5.5);
     const expectedRatio = p2.paid_days / p2.working_days;
     assert.equal(p2.basic, Math.round(salary2.basic * expectedRatio), 'basic prorated by LOP ratio');
     assert.equal(p2.pf_employee, Math.round(p2.basic * 0.12), 'basic below PF ceiling -> PF on prorated basic');
