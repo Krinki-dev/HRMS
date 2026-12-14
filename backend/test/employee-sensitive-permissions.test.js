@@ -111,6 +111,8 @@ test('employee PII and bank details stay masked until audited sensitive reveal',
   assert.match(service, /esiIpMasked:\s+e\.esi_ip_number \? mask\(decrypt\(e\.esi_ip_number\)/);
   assert.match(service, /uan_number:\s+data\.uanNumber \? encrypt\(/);
   assert.match(service, /esi_ip_number:\s+data\.esiIpNumber \? encrypt\(/);
+  assert.match(service, /uan_number:\s+data\.uanNumber !== undefined \? \(data\.uanNumber \? encrypt\(/);
+  assert.match(service, /esi_ip_number:\s+data\.esiIpNumber !== undefined \? \(data\.esiIpNumber \? encrypt\(/);
   assert.match(service, /bankAccounts: bankAccounts\.map/);
   assert.match(service, /bank_account_numbers/);
 
