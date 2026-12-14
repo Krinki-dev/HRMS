@@ -73,12 +73,17 @@ test('Leave application, approval, rejection and cancellation transitions are at
     await assert.rejects(
       db.$executeRaw`
         INSERT INTO public.leave_applications
-          (id, employee_id, leave_type_id, from_date, to_date, days, status)
+          (id, employee_id, leave_type_id, from_date, to_date, days, status, created_at, updated_at)
         VALUES
           (${randomUUID()}, ${employee.id}, ${leaveType.id},
-           TIMESTAMP '2027-01-05 00:00:00', TIMESTAMP '2027-01-05 00:00:00', 1, 'pending')
+           TIMESTAMP '2027-01-05 00:00:00', TIMESTAMP '2027-01-05 00:00:00', 1, 'pending',
+           CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `,
-      'database exclusion must reject a duplicate active date range'
+      (error) => {
+        const postgresCode = error?.meta?.code || error?.cause?.code;
+        return postgresCode === '23P01';
+      },
+      'database exclusion must reject a duplicate active date range with PostgreSQL exclusion_violation (23P01)'
     );
 
     const balance = await db.leave_balances.findUnique({
