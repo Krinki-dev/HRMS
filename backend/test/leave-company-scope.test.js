@@ -184,6 +184,20 @@ test('leave day calculation uses an effective same-company shift assignment', as
   assert.equal(result.days, 2);
 });
 
+test('leave day calculation supports numeric week-off values from canonical Settings shifts', async () => {
+  const db = baseDb({
+    employee_shifts: {
+      findFirst: async () => ({ shift: { week_offs: JSON.stringify([0, 6]) } }),
+    },
+  });
+  const result = await leaveService.calculateDays(db, COMPANY_A, EMPLOYEE_A, {
+    fromDate: '2026-12-19',
+    toDate: '2026-12-20',
+    halfDay: false,
+  });
+  assert.equal(result.days, 0, 'Saturday and Sunday numeric week-offs must not count as leave days');
+});
+
 test('manual leave accrual audit uses declared audit_logs fields', async () => {
   let auditData;
   const db = baseDb({
