@@ -1,4 +1,5 @@
 ﻿const svc = require('./attendance.service');
+const settingsService = require('../settings/settings.service');
 const eventNotifier = require('../notifications/event-notifier.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
@@ -157,13 +158,23 @@ const ctrl = {
   },
 
   updateShift: async (req, res) => {
-    try { sendSuccess(res, await svc.updateShift(req.db, req.params.id, req.user.companyId, req.body)); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    try {
+      sendSuccess(res, await settingsService.updateShift(req.db, req.user.companyId, req.params.id, req.body), 'Shift updated.');
+    } catch (e) {
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Shift not found.', 404);
+      sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
+    }
   },
 
   deleteShift: async (req, res) => {
-    try { sendSuccess(res, await svc.deleteShift(req.db, req.params.id, req.user.companyId), 'Shift deleted.'); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    try {
+      await settingsService.deleteShift(req.db, req.user.companyId, req.params.id);
+      sendSuccess(res, null, 'Shift deleted.');
+    } catch (e) {
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Shift not found.', 404);
+      if (e.message === 'SHIFT_IN_USE') return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete a shift assigned to employees.');
+      sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
+    }
   },
 
   getHolidays: async (req, res) => {
@@ -188,8 +199,11 @@ const ctrl = {
   },
 
   loadNationalHolidays: async (req, res) => {
-    try { sendSuccess(res, await svc.loadNationalHolidays(req.db, req.user.companyId, req.body.year)); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    try {
+      sendSuccess(res, await settingsService.loadNationalHolidays(req.db, req.user.companyId, req.body.year));
+    } catch (e) {
+      sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
+    }
   },
 
   monthlyReport: async (req, res) => {
