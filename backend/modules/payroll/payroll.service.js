@@ -217,8 +217,22 @@ const payrollService = {
     }
 
     await tx.payslips.deleteMany({ where: { payroll_run_id: runId } });
-    if (payslips.length > 0) {
-      await tx.payslips.createMany({ data: payslips });
+    const createdPayslips = [];
+    for (const payslip of payslips) {
+      createdPayslips.push(await tx.payslips.create({
+        data: payslip,
+        select: { id: true, employee_id: true },
+      }));
+    }
+
+    const payslipByEmployee = new Map(createdPayslips.map((payslip) => [payslip.employee_id, payslip.id]));
+    for (const encashment of encashments) {
+      const payslipId = payslipByEmployee.get(encashment.employee_id);
+      if (!payslipId) continue;
+      await tx.leave_encashments.updateMany({
+        where: { id: encashment.id, status: 'approved', payslip_id: null },
+        data: { status: 'paid', payslip_id: payslipId },
+      });
     }
 
     const updatedRun = await tx.payroll_runs.update({
@@ -233,13 +247,6 @@ const payrollService = {
         processed_by:     processedBy,
       },
     });
-
-    if (encashments.length > 0) {
-      await tx.leave_encashments.updateMany({
-        where: { id: { in: encashments.map(e => e.id) } },
-        data:  { status: 'paid' },
-      });
-    }
 
     return { run: updatedRun, payslipCount: payslips.length };
   }, { isolationLevel: 'Serializable' }),
