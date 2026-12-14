@@ -179,7 +179,7 @@ const leaveService = {
       },
       include: { shift: true },
       orderBy: { effective_from: 'desc' },
-    }).catch(() => null);
+    });
 
     const weekOffs = (() => {
       try { return JSON.parse(empShift?.shift?.week_offs || '["sunday"]'); }
