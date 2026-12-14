@@ -161,3 +161,27 @@ test('shift assignment refuses an effective date before the active assignment be
   assert.equal(db.calls.updates.length, 0);
   assert.equal(db.calls.creates.length, 0);
 });
+
+test('shift creation rejects malformed time values and week-off days', async () => {
+  let createCalled = false;
+  const db = { shifts: { create: async () => { createCalled = true; } } };
+
+  await assert.rejects(
+    settingsService.createShift(db, COMPANY_A, {
+      name: 'Invalid',
+      startTime: '99:99',
+      endTime: '18:00',
+    }),
+    /INVALID_SHIFT_TIME/
+  );
+  await assert.rejects(
+    settingsService.createShift(db, COMPANY_A, {
+      name: 'Invalid',
+      startTime: '09:00',
+      endTime: '18:00',
+      weekOffs: [0, 7],
+    }),
+    /INVALID_WEEK_OFFS/
+  );
+  assert.equal(createCalled, false);
+});
