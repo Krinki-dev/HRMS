@@ -176,7 +176,7 @@ module.exports = {
     if (!document.file_url || /^https?:\/\//i.test(document.file_url)) {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'No private file is attached to this document.', 404);
     }
-    const fileName = path.basename(document.file_name || document.file_url).replace(/["\\\\]/g, '_');
+    const fileName = path.basename(document.file_name || document.file_url).replace(/["\\\\\r\n]/g, '_');
     const ext = path.extname(fileName).toLowerCase();
     const contentType = ext === '.pdf' ? 'application/pdf'
       : ['.jpg', '.jpeg'].includes(ext) ? 'image/jpeg'
