@@ -160,3 +160,26 @@ test('manager rejection lookup is limited to direct reports in the same company'
   assert.equal(query.where.employee.company_id, COMPANY_A);
   assert.equal(query.where.employee.reporting_to, EMPLOYEE_A);
 });
+
+test('leave day calculation uses an effective same-company shift assignment', async () => {
+  let shiftQuery;
+  const db = baseDb({
+    employee_shifts: {
+      findFirst: async (args) => {
+        shiftQuery = args;
+        return { shift: { week_offs: JSON.stringify(['saturday', 'sunday']) } };
+      },
+    },
+  });
+  const result = await leaveService.calculateDays(db, COMPANY_A, EMPLOYEE_A, {
+    fromDate: '2026-12-14',
+    toDate: '2026-12-15',
+    halfDay: false,
+  });
+  assert.equal(shiftQuery.where.employee_id, EMPLOYEE_A);
+  assert.equal(shiftQuery.where.effective_from.lte.toISOString().slice(0, 10), '2026-12-14');
+  assert.deepEqual(shiftQuery.where.shift, { company_id: COMPANY_A, deleted_at: null });
+  assert.equal(Object.hasOwn(shiftQuery.where, 'deleted_at'), false);
+  assert.deepEqual(shiftQuery.orderBy, { effective_from: 'desc' });
+  assert.equal(result.days, 2);
+});
