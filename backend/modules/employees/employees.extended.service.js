@@ -336,17 +336,18 @@ const educationService = {
   },
 
   async bulkReplace(db, companyId, employeeId, rows) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    if (!rows || rows.length === 0) return { count: 0 };
-
-    await db.employee_education.updateMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      data: { deleted_at: new Date() },
-    });
-    for (const row of rows) {
-      if (row.eduLevel) await educationService.create(db, companyId, employeeId, row);
-    }
-    return { count: rows.filter(r => r.eduLevel).length };
+    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      await tx.employee_education.updateMany({
+        where: { employee_id: employeeId, deleted_at: null },
+        data: { deleted_at: new Date() },
+      });
+      for (const row of rows) {
+      if (row.eduLevel) await educationService.create(tx, companyId, employeeId, row);
+      }
+      return { count: rows.filter(r => r.eduLevel).length };
+    }, { isolationLevel: 'Serializable' });
   },
 };
 
@@ -459,17 +460,18 @@ const familyService = {
   },
 
   async bulkReplace(db, companyId, employeeId, rows) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    if (!rows || rows.length === 0) return { count: 0 };
-
-    await db.employee_family.updateMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      data: { deleted_at: new Date() },
-    });
-    for (const row of rows) {
-      if (row.name && row.relationship) await familyService.create(db, companyId, employeeId, row);
-    }
-    return { count: rows.filter(r => r.name && r.relationship).length };
+    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      await tx.employee_family.updateMany({
+        where: { employee_id: employeeId, deleted_at: null },
+        data: { deleted_at: new Date() },
+      });
+      for (const row of rows) {
+      if (row.name && row.relationship) await familyService.create(tx, companyId, employeeId, row);
+      }
+      return { count: rows.filter(r => r.name && r.relationship).length };
+    }, { isolationLevel: 'Serializable' });
   },
 };
 
@@ -557,17 +559,18 @@ const prevEmploymentService = {
   },
 
   async bulkReplace(db, companyId, employeeId, rows) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    if (!rows || rows.length === 0) return { count: 0 };
-
-    await db.employee_prev_employment.updateMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      data: { deleted_at: new Date() },
-    });
-    for (const row of rows) {
-      await prevEmploymentService.create(db, companyId, employeeId, row);
-    }
-    return { count: rows.length };
+    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      await tx.employee_prev_employment.updateMany({
+        where: { employee_id: employeeId, deleted_at: null },
+        data: { deleted_at: new Date() },
+      });
+      for (const row of rows) {
+      await prevEmploymentService.create(tx, companyId, employeeId, row);
+      }
+      return { count: rows.length };
+    }, { isolationLevel: 'Serializable' });
   },
 };
 
