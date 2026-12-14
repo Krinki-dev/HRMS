@@ -141,7 +141,13 @@ const ctrl = {
       if (!['pay', 'comp_off'].includes(type)) return sendError(res, ERROR_CODES.VALIDATION, 'Type must be pay or comp_off.');
       await svc.approveOvertime(req.db, req.params.id, req.user.companyId, { type });
       sendSuccess(res, null, `Overtime approved as ${type === 'pay' ? 'payment' : 'comp off'}.`);
-    } catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
+    } catch (e) {
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Overtime record not found.', 404);
+      if (e.message === 'INVALID_OVERTIME_TYPE') return sendError(res, ERROR_CODES.VALIDATION, 'Overtime type must be pay or comp_off.', 400);
+      if (e.message === 'COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED') return sendError(res, ERROR_CODES.VALIDATION, 'Create an active CO leave type before approving comp-off.', 400);
+      if (e.message === 'OT_RATE_NOT_CONFIGURED') return sendError(res, ERROR_CODES.VALIDATION, 'Configure a paid overtime multiplier in the employee salary structure before approving paid overtime.', 400);
+      sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
+    }
   },
 
   getShifts: async (req, res) => {
