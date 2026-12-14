@@ -63,6 +63,8 @@ test('Leave application, approval, rejection and cancellation transitions are at
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
     assert.equal(balance.pending, 1);
+    const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
+    assert.equal(mutex.lock_version, 1);
   });
 
   await t.test('concurrent overlapping applications reserve balance only once', async () => {
@@ -79,6 +81,8 @@ test('Leave application, approval, rejection and cancellation transitions are at
     });
     assert.equal(applications.length, 1);
     assert.equal(balance.pending, 1);
+    const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
+    assert.equal(mutex.lock_version, 3, 'both reservation attempts must serialize through the mutex row');
     await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
   });
 
