@@ -3298,3 +3298,11 @@ This section supersedes older branch-head, audit-phase, next-action or implement
 - Verified `.github/workflows/postgres-baseline.yml` already provides a manual review-only candidate generator: Prisma validate → `migrate diff --from-empty` → disposable PostgreSQL 16 apply → schema equivalence diff → artifact upload. It was not triggered for the audit SHA and no candidate SQL was inspected.
 - Refined the six-model legacy migration mismatch: `employee_addresses`, `employee_education`, `employee_family`, `employee_prev_employment`, and `employee_onboarding_draft` are referenced by active mounted Employee routes/services. The operational `backup_config` model is not used by the active backup service path reviewed, which queries Central `backup_config`; classify explicitly before baseline approval.
 - This addendum is source/test-inventory only. No tests, DB operations, migration, backup, restore or deployment were performed.
+
+
+## Phase 142 CI follow-up — 2026-12-14
+- Documentation follow-up commit `05e7d50a7abedf9bc0a7e4d264f7aa3fddf9cbe3` preserved all application source/tests/schema/SQL; GitHub Actions ran on this code-identical source state.
+- Backend Tests run **49201689532**: **411 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run **49201689439**: success; PostgreSQL migration inventory integration, Platform Admin audit RLS integration and provisioning queue PostgreSQL integration steps all succeeded.
+- Subsequent commits `ddc42a803302a5d5be47872c2a1e5c462ce9cd26` and `92af2f5d622632581ee58f0b43c4da51d62dd02a` only align documentation/branch policy and refresh the index date; no application code changed after the tested commit.
+- These green suites are useful regression evidence, but they do not create the missing canonical tenant migration baseline, exhaustive two-company isolation suite, full signup/paid-promotion lifecycle proof or backup restore drill. GAP-0001–0006 dispositions remain unchanged.
