@@ -23,63 +23,63 @@ router.get('/db-config',        can('view'),   ctrl.getDbConfig);
 router.put('/db-config',        can('edit'),   ctrl.updateDbConfig);
 router.post('/db-config/test',  can('edit'),   ctrl.testDbConnection);
 
-router.get('/holidays',         can('view'),   ctrl.listHolidays);
+router.get('/holidays',         perm.checkPermission('attendance', 'view'), ctrl.listHolidays);
 router.post(
   '/holidays',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('create'),
+  perm.checkPermission('attendance', 'create'),
   ctrl.addHoliday
 );
 router.post(
   '/holidays/load-national',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('create'),
+  perm.checkPermission('attendance', 'create'),
   ctrl.loadNationalHolidays
 );
 router.put(
   '/holidays/:id',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('edit'),
+  perm.checkPermission('attendance', 'edit'),
   ctrl.updateHoliday
 );
 router.delete(
   '/holidays/:id',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('delete'),
+  perm.checkPermission('attendance', 'delete'),
   ctrl.deleteHoliday
 );
 
-router.get('/shifts',           can('view'),   ctrl.listShifts);
+router.get('/shifts',           perm.checkPermission('attendance', 'view'), ctrl.listShifts);
 router.post(
   '/shifts',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('create'),
+  perm.checkPermission('attendance', 'create'),
   ctrl.createShift
 );
 router.put(
   '/shifts/:id',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('edit'),
+  perm.checkPermission('attendance', 'edit'),
   ctrl.updateShift
 );
 router.delete(
   '/shifts/:id',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('delete'),
+  perm.checkPermission('attendance', 'delete'),
   ctrl.deleteShift
 );
 router.post(
   '/shifts/:id/assign',
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('edit'),
+  perm.checkPermission('attendance', 'edit'),
   ctrl.assignShift
 );
 
