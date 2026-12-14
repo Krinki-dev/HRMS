@@ -488,27 +488,6 @@ const attendanceService = {
     });
   },
 
-  createShift: async (db, companyId, data) => {
-    const [sh, sm] = data.startTime.split(':').map(Number);
-    const [eh, em] = data.endTime.split(':').map(Number);
-    let totalHours  = (eh * 60 + em - sh * 60 - sm) / 60;
-    if (totalHours < 0) totalHours += 24;
-
-    return db.shifts.create({
-      data: {
-        company_id:          companyId,
-        name:                data.name,
-        start_time:          data.startTime,
-        end_time:            data.endTime,
-        total_hours:         totalHours,
-        late_grace_mins:     data.lateGraceMinutes  || 15,
-        early_leave_mins:    data.earlyGraceMinutes || 15,
-        week_offs:           JSON.stringify(data.weekOffs || ['sunday']),
-        is_active:           true,
-      },
-    });
-  },
-
   getHolidays: async (db, companyId, year) => {
     const y = parseInt(year) || new Date().getFullYear();
     return db.holidays.findMany({
@@ -519,34 +498,6 @@ const attendanceService = {
       },
       orderBy: { date: 'asc' },
     });
-  },
-
-  addHoliday: async (db, companyId, data) => {
-    const holidayDate = new Date(data.date);
-    const branchIds = Array.isArray(data.branchIds)
-      ? data.branchIds
-      : (data.branchId ? [data.branchId] : []);
-
-    return db.holidays.create({
-      data: {
-        company_id:          companyId,
-        date:                holidayDate,
-        year:                holidayDate.getFullYear(),
-        name:                data.name,
-        type:                data.type || 'national',
-        recurring_yearly:    data.isRecurring || false,
-        applicable_branches: JSON.stringify(branchIds),
-      },
-    });
-  },
-
-  deleteHoliday: async (db, id, companyId) => {
-    const holiday = await db.holidays.findFirst({
-      where: { id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!holiday) throw new Error('NOT_FOUND');
-    return db.holidays.update({ where: { id: holiday.id }, data: { deleted_at: new Date() } });
   },
 
   monthlyReport: async (db, companyId, month, year) => {
