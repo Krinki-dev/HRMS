@@ -510,7 +510,8 @@ const payrollService = {
       where: { employee_id: employeeId, effective_to: null },
       orderBy: { effective_from: 'desc' },
     });
-    if (current && new Date(current.effective_from) >= effectiveFrom) {
+    const sameEffectiveDay = Boolean(current && new Date(current.effective_from).toISOString().slice(0, 10) === effectiveFrom.toISOString().slice(0, 10));
+    if (current && new Date(current.effective_from) >= effectiveFrom && !sameEffectiveDay) {
       throw new Error('INVALID_EFFECTIVE_DATE');
     }
 
@@ -548,33 +549,42 @@ const payrollService = {
       throw new Error('INVALID_SALARY_INPUT');
     }
 
-    await tx.employee_salaries.updateMany({
-      where: { employee_id: employeeId, effective_to: null },
-      data: { effective_to: effectiveFrom },
-    });
+    const salaryData = {
+      employee_id: employeeId,
+      salary_structure_id: salaryStructureId,
+      ctc_annual: ctcAnnual,
+      basic,
+      hra,
+      da,
+      ta,
+      special_allowance: specialAllowance,
+      gross_monthly: grossMonthly,
+      pf_employee: pfEmployee,
+      pf_employer: pfEmployer,
+      esi_employee: esiEmployee,
+      esi_employer: esiEmployer,
+      pt_monthly: ptMonthly,
+      tds_monthly: tdsMonthly,
+      net_monthly: netMonthly,
+      effective_from: sameEffectiveDay ? current.effective_from : effectiveFrom,
+      effective_to: null,
+    };
 
-    return tx.employee_salaries.create({
-      data: {
-        employee_id: employeeId,
-        salary_structure_id: salaryStructureId,
-        ctc_annual: ctcAnnual,
-        basic,
-        hra,
-        da,
-        ta,
-        special_allowance: specialAllowance,
-        gross_monthly: grossMonthly,
-        pf_employee: pfEmployee,
-        pf_employer: pfEmployer,
-        esi_employee: esiEmployee,
-        esi_employer: esiEmployer,
-        pt_monthly: ptMonthly,
-        tds_monthly: tdsMonthly,
-        net_monthly: netMonthly,
-        effective_from: effectiveFrom,
-        effective_to: null,
-      },
-    });
+    if (sameEffectiveDay) {
+      return tx.employee_salaries.update({
+        where: { id: current.id },
+        data: salaryData,
+      });
+    }
+
+    if (current) {
+      await tx.employee_salaries.updateMany({
+        where: { employee_id: employeeId, effective_to: null },
+        data: { effective_to: effectiveFrom },
+      });
+    }
+
+    return tx.employee_salaries.create({ data: salaryData });
   }),
 
   monthlyReport: async (db, companyId, month, year) => {
