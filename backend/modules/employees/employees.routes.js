@@ -40,17 +40,8 @@ const photoUpload = multer({
   },
 });
 
-const PRIVATE_DOCUMENT_DIR = path.join(__dirname, '../../../private-uploads/employee-documents');
-fs.mkdirSync(PRIVATE_DOCUMENT_DIR, { recursive: true });
-const documentStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, PRIVATE_DOCUMENT_DIR),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, `doc_${req.params.id}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}${ext}`);
-  },
-});
 const documentUpload = multer({
-  storage: documentStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
