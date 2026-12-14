@@ -117,3 +117,40 @@ test('employee PII and bank details stay masked until audited sensitive reveal',
   assert.match(routes.slice(unmaskStart, unmaskEnd), /checkPermission\('employees', 'view'\)/);
   assert.match(routes.slice(unmaskStart, unmaskEnd), /checkSensitivePermission\('employees', 'view_sensitive'\)/);
 });
+
+
+test('audited employee sensitive reveal decrypts Aadhaar, PAN, and bank account data', async () => {
+  const employeeService = require('../modules/employees/employees.service');
+  const { encrypt } = require('../shared/utils/encryption');
+  let audit;
+  const db = {
+    employees: {
+      findFirst: async () => ({
+        id: 'employee-a',
+        company_id: 'company-a',
+        employee_code: 'A-001',
+        aadhaar_number: encrypt('123456789012'),
+        pan_number: encrypt('ABCDE1234F'),
+        uan_number: '100200300400',
+        esi_ip_number: '123456789012',
+      }),
+    },
+    employee_bank_accounts: {
+      findMany: async () => [{
+        id: 'bank-a',
+        bank_name: 'State Bank',
+        ifsc_code: 'SBIN0001234',
+        account_number: encrypt('987654321012'),
+      }],
+    },
+    audit_logs: { create: async ({ data }) => { audit = data; return data; } },
+  };
+
+  const revealed = await employeeService.unmask(db, 'company-a', 'employee-a');
+  assert.equal(revealed.aadhaarNumber, '123456789012');
+  assert.equal(revealed.panNumber, 'ABCDE1234F');
+  assert.equal(revealed.uanNumber, '100200300400');
+  assert.equal(revealed.esiIpNumber, '123456789012');
+  assert.equal(revealed.bankAccounts[0].accountNumber, '987654321012');
+  assert.ok(audit.new_values || audit.newValues || audit.action === 'view_sensitive');
+});
