@@ -521,9 +521,10 @@ const payrollService = {
       ? Number(data.esi_employer)
       : (grossMonthly <= 2100000 ? Math.round(grossMonthly * 0.0325) : 0);
     if (data.gross_monthly == null) {
-      grossMonthly = monthlyCtc - pfEmployer - esiEmployer;
-      esiEmployer = grossMonthly <= 2100000 ? Math.round(grossMonthly * 0.0325) : 0;
-      grossMonthly = monthlyCtc - pfEmployer - esiEmployer;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        esiEmployer = grossMonthly <= 2100000 ? Math.round(grossMonthly * 0.0325) : 0;
+        grossMonthly = monthlyCtc - pfEmployer - esiEmployer;
+      }
     }
     const specialAllowance = data.special_allowance != null
       ? Number(data.special_allowance)
