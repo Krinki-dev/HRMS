@@ -1071,12 +1071,11 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 ## GAP-0122 — Leave application, balance and attendance transitions are not atomic
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed multi-write integrity defect; no runtime failure reproduced
-- **Module:** Leave / entitlement balance / attendance
-- **Evidence:** `backend/modules/leave/leave.service.js::apply`, `approveLeave`, `rejectLeave`, `cancelLeave`, `_updateBalance`, `_markAttendanceOnLeave`; Phase 88 report.
-- **Finding:** Apply creates a pending leave application then updates pending balance separately. Approve uses Promise.all for application status, balance pending→used delta and attendance on-leave writes. Reject/cancel use Promise.all for application status and balance delta. None are one transaction or guarded by a conditional prior-status transition. Failures or concurrent/replayed requests can leave application, entitlement balance and attendance inconsistent or apply duplicate deltas.
-- **Required fix:** Transactionally combine every application/status/balance/attendance mutation; conditional state transition from expected status; lock/serialize balance reservation under concurrent applications; make retries idempotent; retain company-scoped employee/leave-type checks.
-- **Acceptance:** Fault-injection rollback for each write boundary; concurrent balance reservation; concurrent approve/cancel; repeated state transition; two-company employee/leave type tests. Disposable PostgreSQL only after baseline approval.
+- **Status:** Partially remediated — exact-head CI pending; authenticated HTTP E2E still open.
+- **Module:** Leave / entitlement balance / attendance / Payroll input.
+- **Evidence:** `backend/modules/leave/leave.service.js::apply`, `approveLeave`, `rejectLeave`, `cancelLeave`, `_updateBalance`, `_markAttendanceOnLeave`, `_restoreAttendanceFromLeave`; `backend/prisma/schema.prisma`; migration `20261214_leave_attendance_provenance.sql`; Phase 117 report.
+- **Finding / remediation:** Apply/approve/reject/cancel now use Serializable transactions with conditional state claims and balance movements in the same transaction. Approval attendance writes are transactional and errors are no longer swallowed. Attendance rows carry leave-application provenance and prior status so approved future leave cancellation can restore the previous state or remove leave-created rows. Working-day marking respects same-company shift/holiday calendars and half-day leave maps to `half_day` for Payroll.
+- **Remaining acceptance:** Exact-head CI on code/test head `71189227600d28d75d5fe8f3654a2a271bf93d57`; injected PostgreSQL attendance-write rollback; concurrent application/approval; rejection/cancellation balance behavior; approved cancellation restoration; half-day payroll status; migration idempotency. Authenticated HTTP manager/HR flow and two-company API checks remain open. Do not mark Fixed until all checks pass.
 
 ## GAP-0123 — Attendance regularization and overtime approvals are not atomic
 
