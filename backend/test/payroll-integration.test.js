@@ -60,8 +60,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     },
   });
 
-  // Employee 2: 3 explicit absent days -> tests LOP proration. Basic below
-  // the PF ceiling, so PF applies to the full (unprorated) basic wage.
+  // Employee 2: 3 absent days plus one half-day -> tests fractional LOP proration.
+  // Basic below the PF ceiling, so PF applies to the prorated basic wage.
   const emp2 = await db.employees.create({
     data: { company_id: companyA.id, employee_code: 'A-002', first_name: 'Bhavesh', last_name: 'Shah', status: 'active' },
   });
@@ -75,7 +75,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   await db.attendance.createMany({
     data: [1, 2, 3].map((d) => ({
       employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, d), status: 'absent',
-    })),
+    })).concat([{ employee_id: emp2.id, date: new Date(YEAR, MONTH - 1, 4), status: 'half_day' }]),
   });
 
   // Employee in Company B — must never leak into Company A's payroll run.
@@ -122,8 +122,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(p1.net_salary, p1.gross - p1.total_deductions);
 
     // Employee 2: 3 LOP days -> proration must reduce basic proportionally.
-    assert.equal(p2.lop_days, 3);
-    assert.equal(p2.paid_days, p2.working_days - 3);
+    assert.equal(p2.lop_days, 3.5, 'half-day attendance contributes half a LOP day');
+    assert.equal(p2.paid_days, p2.working_days - 3.5);
     const expectedRatio = p2.paid_days / p2.working_days;
     assert.equal(p2.basic, Math.round(salary2.basic * expectedRatio), 'basic prorated by LOP ratio');
     assert.equal(p2.pf_employee, Math.round(p2.basic * 0.12), 'basic below PF ceiling -> PF on prorated basic');
