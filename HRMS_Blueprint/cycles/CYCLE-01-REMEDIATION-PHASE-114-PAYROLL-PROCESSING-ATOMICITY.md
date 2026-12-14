@@ -37,3 +37,11 @@ The previous `payrollService.processRun` flow read payroll inputs, then separate
 ## 5. Safety and release
 
 No production/customer database, salary data, bank data, payment provider, email provider, migration or deployment was accessed or changed. PR #7 remains Draft; `main` untouched. GAP-0106 remains Open until exact-head CI and repeat/concurrent processing acceptance pass.
+
+## 6. Additional Payroll P1 remediation — salary structure ownership (GAP-0081)
+
+- `setEmployeeSalary` now validates the target Employee Master and the selected salary structure against the authenticated `companyId`; salary structures with `deleted_at` set are rejected.
+- Validation, closing the previous salary-history row and inserting the new salary row now execute in one Serializable Prisma transaction.
+- Added `backend/test/payroll-salary-structure-ownership.test.js` for foreign employee rejection, foreign/deleted structure rejection before mutation, and successful same-company history write.
+- Added a controller mapping for `SALARY_STRUCTURE_NOT_FOUND` so a foreign/deleted structure returns 404 rather than a generic server error.
+- This closes the source-level write gap only. Defensive salary-history read relation filtering and exact-head CI remain required; keep GAP-0081 open pending verification.
