@@ -4,6 +4,7 @@
  */
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
+const settingsService = require('../settings/settings.service');
 
 const todayIST = () => {
   const now = new Date();
@@ -567,33 +568,13 @@ const attendanceService = {
     }
   }),
 
-  getShifts: async (db, companyId) => {
-    return db.shifts.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      orderBy: { name: 'asc' },
-    });
-  },
+  getShifts: async (db, companyId) => settingsService.listShifts(db, companyId),
 
-  createShift: async (db, companyId, data) => {
-    const [sh, sm] = data.startTime.split(':').map(Number);
-    const [eh, em] = data.endTime.split(':').map(Number);
-    let totalHours  = (eh * 60 + em - sh * 60 - sm) / 60;
-    if (totalHours < 0) totalHours += 24;
+  createShift: async (db, companyId, data) => settingsService.createShift(db, companyId, data),
 
-    return db.shifts.create({
-      data: {
-        company_id:          companyId,
-        name:                data.name,
-        start_time:          data.startTime,
-        end_time:            data.endTime,
-        total_hours:         totalHours,
-        late_grace_mins:     data.lateGraceMinutes  || 15,
-        early_leave_mins:    data.earlyGraceMinutes || 15,
-        week_offs:           JSON.stringify(data.weekOffs || ['sunday']),
-        is_active:           true,
-      },
-    });
-  },
+  updateShift: async (db, id, companyId, data) => settingsService.updateShift(db, id, companyId, data),
+
+  deleteShift: async (db, id, companyId) => settingsService.deleteShift(db, id, companyId),
 
   getHolidays: async (db, companyId, year) => {
     const y = parseInt(year) || new Date().getFullYear();
