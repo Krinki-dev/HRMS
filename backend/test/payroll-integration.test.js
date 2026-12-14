@@ -198,6 +198,13 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(corrected.ctc_annual, 30000000);
   });
 
+  await t.test('salary structure deletion is blocked while salary history references it', async () => {
+    await assert.rejects(
+      () => payrollService.deleteSalaryStructure(db, structA.id, companyA.id),
+      /STRUCTURE_IN_USE/
+    );
+  });
+
   let run;
   await t.test('createRun + processRun computes gross/PF/ESI/net for Company A only', async () => {
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
