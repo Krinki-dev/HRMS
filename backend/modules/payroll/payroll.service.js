@@ -276,7 +276,8 @@ const payrollService = {
         if (status === 'absent') lopDays += Math.max(0, 1 - paidLeaveDays);
         else if (status === 'half_day') lopDays += Math.max(0, 0.5 - paidLeaveDays);
         else if (status === 'on_leave') lopDays += leave ? unpaidLeaveDays : 1;
-        else if (!status) lopDays += unpaidLeaveDays;
+        // Missing attendance is not proof of absence. Only explicit absent/on-leave
+        // records or approved unpaid leave should reduce paid days.
       }
       lopDays = Math.min(workingDays, Math.max(0, lopDays));
       const paidDays = Math.max(0, workingDays - lopDays);
