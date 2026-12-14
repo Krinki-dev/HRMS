@@ -46,7 +46,7 @@ New isolated-schema migration test: `backend/test/leave-attendance-provenance-mi
 
 ## 4. Verification status
 
-**Code/test head:** `71189227600d28d75d5fe8f3654a2a271bf93d57`. Exact-head CI is pending at report creation. Do not mark GAP-0122 Fixed until Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation pass on the exact code/test head.
+**Latest code/test head:** `c317e6a09c8298524c568b4358243845b3826936`. Exact-head CI is pending; the earlier attempt on `d8aecce5127a17ccd0791411b65be056b6629f09` failed during the first concurrency-lock implementation and is not accepted as verification. Do not mark GAP-0122 Fixed until Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation pass on the exact code/test head.
 
 Remaining acceptance after CI: authenticated HTTP workflow from leave submission through manager/HR approval, cancellation, attendance views and Payroll run; verify actual role/tenant contexts and deployed migration rollout. No production sign-off is implied.
 
@@ -55,3 +55,11 @@ Remaining acceptance after CI: authenticated HTTP workflow from leave submission
 - No production/customer database migration or deployment.
 - No real email, payment, or payroll bank transfer.
 - Protected `main` untouched; work remains on feature branch / Draft PR #7.
+
+
+## 6. Concurrency lock hardening follow-up
+
+- The first PostgreSQL concurrency run demonstrated that the advisory-lock implementation did not serialize the concurrent reservation scenario reliably. It was removed rather than accepted.
+- Added the explicit `employee_leave_locks` model and tenant migration `20261214_employee_leave_locks.sql`. Each leave application upserts the employee's unique mutex row inside the same transaction before overlap and balance checks. The row's unique key and atomic upsert serialize concurrent applications; a rejected overlapping request rolls its mutex version increment back with the transaction.
+- Added `backend/test/employee-leave-locks-migration.test.js` and wired the migration test into the PostgreSQL baseline workflow. The lifecycle integration test asserts one application, one pending-balance reservation and the committed mutex version.
+- Latest code/test head is `c317e6a09c8298524c568b4358243845b3826936`. Exact-head CI has not yet appeared in GitHub Actions; do not mark GAP-0122 Fixed until backend tests and all applicable workflows pass on this head.
