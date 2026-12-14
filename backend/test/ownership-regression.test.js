@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const attendance = require('../modules/attendance/attendance.service');
+const settings = require('../modules/settings/settings.service');
 const employees = require('../modules/employees/employees.service');
 const payroll = require('../modules/payroll/payroll.service');
 const training = require('../modules/training/training.service');
@@ -28,7 +28,7 @@ test('holiday deletion refuses a holiday owned by another company', async () => 
       update: async () => { updateCalled = true; },
     },
   };
-  await assert.rejects(attendance.deleteHoliday(db, 'holiday-b', COMPANY_A), /NOT_FOUND/);
+  await assert.rejects(settings.deleteHoliday(db, COMPANY_A, 'holiday-b'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 
