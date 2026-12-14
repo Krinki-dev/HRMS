@@ -347,8 +347,14 @@ const attendanceService = {
           select: { id: true },
         });
         if (!employee) throw new Error('NOT_FOUND');
-        const checkIn = rec.checkIn ? new Date(rec.checkIn) : null;
-        const checkOut = rec.checkOut ? new Date(rec.checkOut) : null;
+        const attendanceKey = { employee_id: rec.employeeId, date: targetDate };
+        const existingAttendance = await db.attendance.findUnique({ where: { employee_id_date: attendanceKey } });
+        const checkIn = rec.checkIn !== undefined
+          ? (rec.checkIn ? new Date(rec.checkIn) : null)
+          : (existingAttendance?.check_in || null);
+        const checkOut = rec.checkOut !== undefined
+          ? (rec.checkOut ? new Date(rec.checkOut) : null)
+          : (existingAttendance?.check_out || null);
         if (!validTimePair(checkIn, checkOut)) throw new Error('INVALID_TIME_RANGE');
         const workingHours = checkIn && checkOut ? calcWorkingHours(checkIn, checkOut) : 0;
         const shift = await getEffectiveShift(db, employee.id, companyId, targetDate);
