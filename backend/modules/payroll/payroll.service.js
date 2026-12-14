@@ -275,7 +275,7 @@ const payrollService = {
     }
 
     const bonuses = await tx.payroll_bonuses.findMany({
-      where: { payroll_run_id: runId },
+      where: { payroll_run_id: runId, employee_id: { in: companyEmpIds } },
     });
     const bonusMap = {};
     for (const b of bonuses) {
@@ -563,7 +563,7 @@ const payrollService = {
     if (run.status !== 'processed') throw new Error('RUN_LOCKED');
 
     const payslip = await tx.payslips.findFirst({
-      where: { payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId } },
+      where: { payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId, deleted_at: null } },
     });
     if (!payslip) throw new Error('NOT_FOUND');
 
