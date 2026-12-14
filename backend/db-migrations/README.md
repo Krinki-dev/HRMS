@@ -52,6 +52,15 @@ The tenant Prisma schema is `backend/prisma/schema.prisma` and targets PostgreSQ
 
 Before creating tenant PostgreSQL migration SQL, establish the current tenant database schema and generate a PostgreSQL migration/baseline from the current tenant Prisma schema. Never use `migrate reset` on a database that may contain data. This tenant-schema work is separate from the central platform upgrade above.
 
+## Active leave overlap exclusion (2026-12-14)
+
+New tenant operational migration: `20261214_leave_overlap_exclusion.sql`.
+
+- Enables PostgreSQL `btree_gist` and adds an exclusion constraint on employee identity plus inclusive leave-date range, restricted to active statuses (anything other than `rejected` or `cancelled`).
+- This is the final database-level guard against overlapping active leave applications, including concurrent requests and alternate API writers. The application maps the named exclusion violation to a client conflict.
+- Before production rollout, run a read-only duplicate-range inventory. Resolve any existing overlapping active applications before applying the constraint; do not delete or auto-cancel historical leave records.
+- Apply only to tenant operational PostgreSQL databases after `leave_applications` exists. Never apply to the Central / Platform database. The migration test applies it twice and verifies active overlap rejection plus rejected/cancelled exceptions.
+
 ## Employee leave reservation mutex (2026-12-14)
 
 New tenant operational migration: `20261214_employee_leave_locks.sql`.
