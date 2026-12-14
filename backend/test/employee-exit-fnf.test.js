@@ -1,0 +1,62 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { _test } = require('../modules/employees/employees.exit.service');
+
+test('Full & Final total adds earnings and subtracts recoveries', () => {
+  assert.equal(_test.calculateTotal({
+    salaryAmount: 25000,
+    leaveEncashment: 5000,
+    gratuity: 0,
+    reimbursements: 1500,
+    noticeRecovery: 2000,
+    loanRecovery: 500,
+  }), 29000);
+});
+
+test('Full & Final accepts omitted optional components as zero', () => {
+  assert.equal(_test.calculateTotal({ salaryAmount: 10000 }), 10000);
+});
+
+test('Full & Final rejects negative, fractional and unsafe money values', () => {
+  assert.throws(() => _test.calculateTotal({ salaryAmount: -1 }), /INVALID_AMOUNT/);
+  assert.throws(() => _test.calculateTotal({ salaryAmount: 10.5 }), /INVALID_AMOUNT/);
+  assert.throws(() => _test.calculateTotal({ salaryAmount: Number.MAX_SAFE_INTEGER + 1 }), /INVALID_AMOUNT/);
+});
+
+test('Full & Final prevents recoveries exceeding earnings', () => {
+  assert.throws(() => _test.calculateTotal({ salaryAmount: 1000, loanRecovery: 1001 }), /RECOVERIES_EXCEED_EARNINGS/);
+});
+
+test('Full & Final caps individual rupee components to a safe operational limit', () => {
+  assert.throws(() => _test.calculateTotal({ salaryAmount: 1000000001 }), /INVALID_AMOUNT/);
+});
+
+test('employee lookup is constrained to the authenticated company and active records', async () => {
+  let captured;
+  const db = { employees: { findFirst: async args => { captured = args; return null; } } };
+  await assert.rejects(_test.findCompanyEmployee(db, 'company-A', 'employee-B'), /NOT_FOUND/);
+  assert.deepEqual(captured.where, { id: 'employee-B', company_id: 'company-A', deleted_at: null });
+});
+
+test('exit lookup is constrained through the employee company relation', async () => {
+  let captured;
+  const db = { employee_exits: { findFirst: async args => { captured = args; return null; } } };
+  await assert.rejects(_test.findCompanyExit(db, 'company-A', 'employee-B'), /EXIT_NOT_FOUND/);
+  assert.deepEqual(captured.where, {
+    employee_id: 'employee-B',
+    employee: { company_id: 'company-A', deleted_at: null },
+  });
+});
+
+test('Full & Final approval requires an actor other than the draft creator', () => {
+  assert.throws(() => _test.assertSeparationOfDuties({ created_by: 'hr-a' }, 'hr-a', 'approve'), /SEPARATION_OF_DUTIES_REQUIRED/);
+  assert.doesNotThrow(() => _test.assertSeparationOfDuties({ created_by: 'hr-a' }, 'hr-b', 'approve'));
+});
+
+test('Full & Final payment requires an actor distinct from both creator and approver', () => {
+  assert.throws(() => _test.assertSeparationOfDuties({ created_by: 'hr-a', approved_by: 'hr-b' }, 'hr-a', 'pay'), /SEPARATION_OF_DUTIES_REQUIRED/);
+  assert.throws(() => _test.assertSeparationOfDuties({ created_by: 'hr-a', approved_by: 'hr-b' }, 'hr-b', 'pay'), /SEPARATION_OF_DUTIES_REQUIRED/);
+  assert.doesNotThrow(() => _test.assertSeparationOfDuties({ created_by: 'hr-a', approved_by: 'hr-b' }, 'finance-c', 'pay'));
+});
