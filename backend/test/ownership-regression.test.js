@@ -86,13 +86,14 @@ test('payroll payslip retrieval filters the employee through the same company', 
   assert.deepEqual(payslipWhere, {
     payroll_run_id: RUN_A,
     employee_id: EMPLOYEE_A,
-    employee: { company_id: COMPANY_A },
+    employee: { company_id: COMPANY_A, deleted_at: null },
   });
 });
 
 test('payroll bonus creation refuses an employee outside the payroll company', async () => {
   let createCalled = false;
   const db = {
+    $transaction: (callback) => callback(db),
     payroll_runs: { findFirst: async () => ({ id: RUN_A, status: 'processed' }) },
     employees: { findFirst: async ({ where }) => {
       assert.deepEqual(where, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
@@ -108,6 +109,7 @@ test('payroll bonus deletion binds the bonus to the company-owned run and employ
   let deleteCalled = false;
   let bonusWhere;
   const db = {
+    $transaction: (callback) => callback(db),
     payroll_runs: { findFirst: async () => ({ id: RUN_A, status: 'processed' }) },
     payroll_bonuses: {
       findFirst: async ({ where }) => { bonusWhere = where; return null; },
