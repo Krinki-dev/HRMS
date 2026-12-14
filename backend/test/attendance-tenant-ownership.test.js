@@ -169,3 +169,40 @@ test('manual attendance time correction recalculates overtime and resets prior a
   assert.equal(updateData.ot_type, null);
   assert.equal(updateData.early_departure, false);
 });
+
+
+test('bulk attendance marking calculates shift overtime and resets approval state', async () => {
+  let upsertArgs;
+  const db = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    employee_shifts: {
+      findFirst: async () => ({
+        shift: {
+          total_hours: 9,
+          start_time: '09:00',
+          end_time: '18:00',
+          late_grace_mins: 15,
+          early_leave_mins: 15,
+        },
+      }),
+    },
+    attendance: { upsert: async (args) => { upsertArgs = args; } },
+    audit_logs: { create: async () => ({ id: 'audit-a' }) },
+  };
+
+  const result = await service.bulkMark(db, companyA, 'manager-a', {
+    date: '2026-11-28',
+    records: [{
+      employeeId: 'employee-a',
+      status: 'present',
+      checkIn: '2026-11-28T03:30:00.000Z',
+      checkOut: '2026-11-28T14:00:00.000Z',
+    }],
+  });
+
+  assert.equal(result.saved, 1);
+  assert.equal(upsertArgs.update.working_hours, 10.5);
+  assert.equal(upsertArgs.update.overtime_hours, 1.5);
+  assert.equal(upsertArgs.update.ot_status, 'pending');
+  assert.equal(upsertArgs.update.ot_type, null);
+});
