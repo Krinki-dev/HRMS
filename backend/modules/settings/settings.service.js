@@ -121,7 +121,7 @@
   },
 
   deleteHoliday: async (db, companyId, id) => {
-    const h = await db.holidays.findFirst({ where: { id, company_id: companyId } });
+    const h = await db.holidays.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!h) throw new Error('NOT_FOUND');
     return db.holidays.update({ where: { id }, data: { deleted_at: new Date() } });
   },
