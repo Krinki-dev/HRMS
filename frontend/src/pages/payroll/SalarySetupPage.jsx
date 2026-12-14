@@ -56,6 +56,10 @@ export default function SalarySetupPage() {
   const structures = structuresRes?.data || [];
   const employees = employeesRes?.data || [];
   const currentSalary = salaryRes?.data?.current || null;
+  const selectedStructure = structures.find((structure) => structure.id === structId);
+  const selectedComponentValue = (code, fallback) => Number(selectedStructure?.components?.find((item) => item?.code === code)?.value ?? fallback);
+  const previewMonthlyCtc = ctcAnnual ? Math.round(toPaise(ctcAnnual) / 12) : 0;
+  const previewBasic = Math.round(previewMonthlyCtc * selectedComponentValue('basic', 40) / 100);
 
   const saveStructure = useMutation({
     mutationFn: (data) => structureModal?.id
@@ -250,7 +254,10 @@ export default function SalarySetupPage() {
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
                   <div><p className="text-xs text-gray-500">Annual CTC</p><p className="font-semibold">{formatINR(toPaise(ctcAnnual))}</p></div>
                   <div><p className="text-xs text-gray-500">Monthly CTC</p><p className="font-semibold">{formatINR(Math.round(toPaise(ctcAnnual) / 12))}</p></div>
-                  <div><p className="text-xs text-gray-500">Basic (40%)</p><p className="font-semibold">{formatINR(Math.round(toPaise(ctcAnnual) / 12 * 0.4))}</p></div>
+                  <div><p className="text-xs text-gray-500">Basic</p><p className="font-semibold">{formatINR(previewBasic)}</p></div>
+                  <div><p className="text-xs text-gray-500">HRA</p><p className="font-semibold">{formatINR(Math.round(previewBasic * selectedComponentValue('hra', 50) / 100))}</p></div>
+                  <div><p className="text-xs text-gray-500">DA</p><p className="font-semibold">{formatINR(selectedComponentValue('da', 0))}</p></div>
+                  <div><p className="text-xs text-gray-500">TA</p><p className="font-semibold">{formatINR(selectedComponentValue('ta', 0))}</p></div>
                 </div>
               </div>
             )}
