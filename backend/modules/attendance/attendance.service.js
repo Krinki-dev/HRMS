@@ -20,10 +20,12 @@ const ALLOWED_ATTENDANCE_STATUSES = new Set(['present', 'absent', 'half_day', 'o
 
 const validTimePair = (checkIn, checkOut) => {
   if (!checkIn && !checkOut) return true;
-  if (!checkIn || !checkOut) return false;
+  if (!checkIn && checkOut) return false;
   const start = new Date(checkIn).getTime();
+  if (!Number.isFinite(start)) return false;
+  if (!checkOut) return true;
   const end = new Date(checkOut).getTime();
-  return Number.isFinite(start) && Number.isFinite(end) && end > start;
+  return Number.isFinite(end) && end > start;
 };
 
 const formatMinutes = (totalMinutes) => {
