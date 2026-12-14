@@ -483,7 +483,7 @@ const employeeService = {
         id: account.id,
         bankName: account.bank_name,
         ifscCode: account.ifsc_code,
-        accountNumber: decrypt(account.account_number) || null,
+        accountNumber: decrypt(account.account_number) || account.account_number || null,
       })),
     };
   },
