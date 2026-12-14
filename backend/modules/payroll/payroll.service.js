@@ -679,7 +679,7 @@ const payrollService = {
 
     const structure = await tx.salary_structures.findFirst({
       where: { id: salaryStructureId, company_id: companyId, deleted_at: null },
-      select: { id: true },
+      select: { id: true, components: true },
     });
     if (!structure) throw new Error('SALARY_STRUCTURE_NOT_FOUND');
 
@@ -697,8 +697,18 @@ const payrollService = {
     }
 
     const monthlyCtc = Math.round(ctcAnnual / 12);
-    const basic = data.basic != null ? Number(data.basic) : Math.round(monthlyCtc * 0.4);
-    const hra = data.hra != null ? Number(data.hra) : Math.round(monthlyCtc * 0.2);
+    const components = payrollService._parseJSON(structure.components, []);
+    const componentConfig = (code, field, fallback) => {
+      const component = Array.isArray(components) ? components.find((item) => item?.code === code) : null;
+      const value = component?.[field];
+      return value == null ? fallback : Number(value);
+    };
+    const basicPercent = componentConfig('basic', 'value', 40);
+    const hraPercent = componentConfig('hra', 'value', 50);
+    const basic = data.basic != null ? Number(data.basic) : Math.round(monthlyCtc * basicPercent / 100);
+    const hra = data.hra != null ? Number(data.hra) : Math.round(basic * hraPercent / 100);
+    const da = data.da != null ? Number(data.da) : componentConfig('da', 'value', 0);
+    const ta = data.ta != null ? Number(data.ta) : componentConfig('ta', 'value', 0);
     const pfEmployer = data.pf_employer != null ? Number(data.pf_employer) : payrollService._calcPF(basic, null);
     let grossMonthly = data.gross_monthly != null ? Number(data.gross_monthly) : monthlyCtc - pfEmployer;
     let esiEmployer = data.esi_employer != null
@@ -712,21 +722,19 @@ const payrollService = {
     }
     const specialAllowance = data.special_allowance != null
       ? Number(data.special_allowance)
-      : Math.max(0, grossMonthly - basic - hra - Number(data.da || 0) - Number(data.ta || 0));
+      : Math.max(0, grossMonthly - basic - hra - da - ta);
     const pfEmployee = data.pf_employee != null ? Number(data.pf_employee) : payrollService._calcPF(basic, null);
     const esiEmployee = data.esi_employee != null
       ? Number(data.esi_employee)
       : (grossMonthly <= 2100000 ? Math.round(grossMonthly * 0.0075) : 0);
     const ptMonthly = Number(data.pt_monthly || 0);
     const tdsMonthly = Number(data.tds_monthly || 0);
-    const da = Number(data.da || 0);
-    const ta = Number(data.ta || 0);
     const netMonthly = data.net_monthly != null
       ? Number(data.net_monthly)
       : Math.max(0, grossMonthly - pfEmployee - esiEmployee - ptMonthly - tdsMonthly);
 
     const amounts = [basic, hra, da, ta, specialAllowance, grossMonthly, pfEmployee, pfEmployer, esiEmployee, esiEmployer, ptMonthly, tdsMonthly, netMonthly];
-    if (amounts.some((value) => !Number.isSafeInteger(value) || value < 0) || basic + hra + da + ta + specialAllowance !== grossMonthly) {
+    if (amounts.some((value) => !Number.isSafeInteger(value) || value < 0) || !Number.isFinite(basicPercent) || basicPercent < 0 || basicPercent > 100 || !Number.isFinite(hraPercent) || hraPercent < 0 || hraPercent > 100 || basic + hra + da + ta + specialAllowance !== grossMonthly) {
       throw new Error('INVALID_SALARY_INPUT');
     }
 
