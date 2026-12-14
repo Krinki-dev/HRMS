@@ -13,6 +13,9 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'CANNOT_DELETE_LOCKED')   return sendError(res, ERROR_CODES.VALIDATION,  'Cannot delete a locked run.');
     if (e.message === 'NAME_REQUIRED')          return sendError(res, ERROR_CODES.VALIDATION,  'Name is required.');
     if (e.message === 'EMPLOYEE_NOT_FOUND')     return sendError(res, ERROR_CODES.NOT_FOUND,   'Employee not found.', 404);
+    if (e.message === 'SALARY_STRUCTURE_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Salary structure not found for this company.', 404);
+    if (e.message === 'INVALID_SALARY_INPUT') return sendError(res, ERROR_CODES.VALIDATION, 'Salary amounts and CTC must be valid non-negative whole paise values.', 400);
+    if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'New salary effective date must be later than the current salary effective date.', 400);
     console.error('[Payroll]', e.message, e.stack?.split('\n')[1]);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
@@ -69,8 +72,11 @@ module.exports = {
 
   getEmployeeSalary: wrap(async (req, res) => sendSuccess(res, await svc.getEmployeeSalary(req.db, req.params.empId, req.user.companyId))),
   setEmployeeSalary: wrap(async (req, res) => {
-    if (!req.body.employee_id || !req.body.salary_structure_id || !req.body.ctc_annual)
-      return sendError(res, ERROR_CODES.VALIDATION, 'employee_id, salary_structure_id, ctc_annual required.');
+    const employeeId = req.body.employee_id || req.body.employeeId;
+    const salaryStructureId = req.body.salary_structure_id || req.body.salaryStructureId;
+    const ctcAnnual = req.body.ctc_annual ?? req.body.ctcAnnual;
+    if (!employeeId || !salaryStructureId || ctcAnnual == null)
+      return sendError(res, ERROR_CODES.VALIDATION, 'Employee, salary structure, and annual CTC are required.', 400);
     sendSuccess(res, await svc.setEmployeeSalary(req.db, req.user.companyId, req.body), 'Salary set.', 201);
   }),
 
