@@ -1566,3 +1566,11 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 ### Phase 114 GAP-0081 read-path addendum
 
 - `getEmployeeSalary` now resolves the current salary structure separately using `id + authenticated company_id + deleted_at IS NULL`; mismatched/deleted structure metadata is returned as null. Added a negative read regression test. Exact-head CI pending.
+
+
+## 2026-12-14 — Phase 115 Attendance and Payroll remediation
+
+- Attendance GAP-0123: regularization approve/reject and overtime/comp-off approval now use Serializable transactions with conditional pending-state claims; repeated approvals cannot double-credit comp-off. Attendance shift readers constrain assigned shifts to the authenticated company and active shift rows.
+- Payroll GAP-0138: manual LOP edits now reload the month-effective company-owned salary, recalculate paid days, prorated earnings, gross, PF/ESI, PT, deductions and net, then reconcile parent payroll-run aggregates in one Serializable transaction.
+- Added regression tests: `attendance-approval-atomicity.test.js`, expanded `attendance-tenant-ownership.test.js`, and `payroll-lop-recalculation.test.js`.
+- Exact-head CI is pending; see `cycles/CYCLE-01-REMEDIATION-PHASE-115-ATTENDANCE-PAYROLL-LOP-AND-APPROVALS.md`. Neither Attendance nor Payroll is production signed off. No production DB/deployment action; main untouched.
