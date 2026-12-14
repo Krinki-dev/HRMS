@@ -115,6 +115,18 @@ const draftService = {
   },
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
+    if (employeeId) {
+      const linkedEmployee = await db.employees.findFirst({
+        where: {
+          id: employeeId,
+          company_id: companyId,
+          deleted_at: null,
+          status: { in: ['active', 'probation', 'notice'] },
+        },
+        select: { id: true },
+      });
+      if (!linkedEmployee) throw new Error('NOT_FOUND');
+    }
     const existing = await db.employee_onboarding_draft.findFirst({
       where: { id: draftId, company_id: companyId },
       select: { completed_steps: true },
