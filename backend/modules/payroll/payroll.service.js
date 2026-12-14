@@ -1,6 +1,22 @@
 ﻿const logger = require('../../shared/utils/logger');
 const emailService = require('../../shared/utils/emailService');
 
+function validateSalaryComponents(components) {
+  if (!Array.isArray(components)) throw new Error('INVALID_SALARY_COMPONENTS');
+  const seen = new Set();
+  for (const component of components) {
+    if (!component || !['basic', 'hra', 'da', 'ta'].includes(component.code) || seen.has(component.code)) {
+      throw new Error('INVALID_SALARY_COMPONENTS');
+    }
+    seen.add(component.code);
+    const value = Number(component.value);
+    if (!Number.isFinite(value) || value < 0) throw new Error('INVALID_SALARY_COMPONENTS');
+    if (['basic', 'hra'].includes(component.code) && value > 100) throw new Error('INVALID_SALARY_COMPONENTS');
+    if (['da', 'ta'].includes(component.code) && !Number.isSafeInteger(value)) throw new Error('INVALID_SALARY_COMPONENTS');
+  }
+  return components;
+}
+
 const payrollService = {
 
   getDashboard: async (db, companyId) => {
@@ -623,19 +639,21 @@ const payrollService = {
 
   createSalaryStructure: async (db, companyId, data) => {
     if (!data.name) throw new Error('NAME_REQUIRED');
+    const components = validateSalaryComponents(data.components || []);
     return db.salary_structures.create({
-      data: { company_id: companyId, name: data.name, components: JSON.stringify(data.components || []) },
+      data: { company_id: companyId, name: data.name.trim(), components: JSON.stringify(components) },
     });
   },
 
   updateSalaryStructure: async (db, id, companyId, data) => {
     const s = await db.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
+    const components = data.components === undefined ? s.components : JSON.stringify(validateSalaryComponents(data.components));
     return db.salary_structures.update({
       where: { id },
       data: {
-        name:       data.name       || s.name,
-        components: data.components ? JSON.stringify(data.components) : s.components,
+        name:       data.name?.trim() || s.name,
+        components,
       },
     });
   },
