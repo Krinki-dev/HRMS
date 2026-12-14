@@ -94,7 +94,7 @@ const complianceService = {
     let payrollStats = null;
     if (payrollRun) {
       const agg = await db.payslips.aggregate({
-        where: { payroll_run_id: payrollRun.id },
+        where: { payroll_run_id: payrollRun.id, employee: { company_id: companyId, deleted_at: null } },
         _sum: {
           pf_employee: true, pf_employer: true,
           esi_employee: true, esi_employer: true,
@@ -187,7 +187,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, pf_employee: { gt: 0 } },
+      where: { payroll_run_id: run.id, pf_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
@@ -305,7 +305,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, esi_employee: { gt: 0 } },
+      where: { payroll_run_id: run.id, esi_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
@@ -375,7 +375,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, pt: { gt: 0 } },
+      where: { payroll_run_id: run.id, pt: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { id: true, first_name: true, last_name: true, employee_code: true },
@@ -430,7 +430,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, tds: { gt: 0 } },
+      where: { payroll_run_id: run.id, tds: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
@@ -567,7 +567,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, lwf_employee: { gt: 0 } },
+      where: { payroll_run_id: run.id, lwf_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { id: true, first_name: true, last_name: true, employee_code: true },
