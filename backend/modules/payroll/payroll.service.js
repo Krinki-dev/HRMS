@@ -503,36 +503,51 @@ const payrollService = {
   },
 
   setEmployeeSalary: async (db, companyId, data) => {
-    const emp = await db.employees.findFirst({ where: { id: data.employee_id, company_id: companyId, deleted_at: null } });
-    if (!emp) throw new Error('EMPLOYEE_NOT_FOUND');
+    return db.$transaction(async (tx) => {
+      const emp = await tx.employees.findFirst({
+        where: { id: data.employee_id, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!emp) throw new Error('EMPLOYEE_NOT_FOUND');
 
-    await db.employee_salaries.updateMany({
-      where: { employee_id: data.employee_id, effective_to: null },
-      data:  { effective_to: new Date(data.effective_from) },
-    });
+      const salaryStructure = await tx.salary_structures.findFirst({
+        where: {
+          id: data.salary_structure_id,
+          company_id: companyId,
+          deleted_at: null,
+        },
+        select: { id: true },
+      });
+      if (!salaryStructure) throw new Error('SALARY_STRUCTURE_NOT_FOUND');
 
-    return db.employee_salaries.create({
-      data: {
-        employee_id:         data.employee_id,
-        salary_structure_id: data.salary_structure_id,
-        ctc_annual:          parseInt(data.ctc_annual),
-        basic:               parseInt(data.basic),
-        hra:                 parseInt(data.hra),
-        da:                  parseInt(data.da    || 0),
-        ta:                  parseInt(data.ta    || 0),
-        special_allowance:   parseInt(data.special_allowance || 0),
-        gross_monthly:       parseInt(data.gross_monthly),
-        pf_employee:         parseInt(data.pf_employee  || 0),
-        pf_employer:         parseInt(data.pf_employer  || 0),
-        esi_employee:        parseInt(data.esi_employee || 0),
-        esi_employer:        parseInt(data.esi_employer || 0),
-        pt_monthly:          parseInt(data.pt_monthly   || 0),
-        tds_monthly:         parseInt(data.tds_monthly  || 0),
-        net_monthly:         parseInt(data.net_monthly),
-        effective_from:      new Date(data.effective_from),
-        effective_to:        null,
-      },
-    });
+      await tx.employee_salaries.updateMany({
+        where: { employee_id: data.employee_id, effective_to: null },
+        data: { effective_to: new Date(data.effective_from) },
+      });
+
+      return tx.employee_salaries.create({
+        data: {
+          employee_id: data.employee_id,
+          salary_structure_id: salaryStructure.id,
+          ctc_annual: parseInt(data.ctc_annual),
+          basic: parseInt(data.basic),
+          hra: parseInt(data.hra),
+          da: parseInt(data.da || 0),
+          ta: parseInt(data.ta || 0),
+          special_allowance: parseInt(data.special_allowance || 0),
+          gross_monthly: parseInt(data.gross_monthly),
+          pf_employee: parseInt(data.pf_employee || 0),
+          pf_employer: parseInt(data.pf_employer || 0),
+          esi_employee: parseInt(data.esi_employee || 0),
+          esi_employer: parseInt(data.esi_employer || 0),
+          pt_monthly: parseInt(data.pt_monthly || 0),
+          tds_monthly: parseInt(data.tds_monthly || 0),
+          net_monthly: parseInt(data.net_monthly),
+          effective_from: new Date(data.effective_from),
+          effective_to: null,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   monthlyReport: async (db, companyId, month, year) => {
