@@ -100,7 +100,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
