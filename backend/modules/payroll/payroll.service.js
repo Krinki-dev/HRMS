@@ -672,6 +672,7 @@ const payrollService = {
     const structures = await db.salary_structures.findMany({
       where:   { company_id: companyId, deleted_at: null },
       orderBy: { created_at: 'desc' },
+      include: { _count: { select: { employee_salaries: true } } },
     });
     return structures.map(s => ({ ...s, components: payrollService._parseJSON(s.components, []) }));
   },
