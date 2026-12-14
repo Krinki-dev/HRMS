@@ -1,0 +1,33 @@
+name: Full HRMS Validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend Tests
+    uses: ./.github/workflows/backend-tests.yml
+    secrets: inherit
+
+  frontend-build:
+    name: Frontend Build
+    uses: ./.github/workflows/frontend-build.yml
+    secrets: inherit
+
+  tenant-migration-integration:
+    name: Tenant Migration PostgreSQL Integration
+    uses: ./.github/workflows/tenant-migration-integration.yml
+    secrets: inherit
+
+  postgres-baseline:
+    name: Tenant PostgreSQL Baseline Generation
+    uses: ./.github/workflows/postgres-baseline.yml
+    secrets: inherit
+
+  infrastructure-compose:
+    name: Infrastructure Compose Validation
+    uses: ./.github/workflows/infrastructure-compose-validation.yml
+    secrets: inherit
