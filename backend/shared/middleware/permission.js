@@ -62,12 +62,11 @@ const checkSensitivePayloadPermission = (module, action, fields) => {
   const sensitiveFields = Array.isArray(fields) ? fields : [];
   const requiredPermission = checkSensitivePermission(module, action);
   return (req, res, next) => {
-    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
-    const hasSensitiveValues = rows.some((row) => row && sensitiveFields.some((field) => {
-      const value = row[field];
-      return value !== undefined && value !== null && !(typeof value === 'string' && value.trim() === '');
-    }));
-    if (!hasSensitiveValues) return next();
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const rows = Array.isArray(body.rows) ? body.rows : [];
+    const hasSensitivePayload = sensitiveFields.some((field) => Object.prototype.hasOwnProperty.call(body, field))
+      || rows.some((row) => row && sensitiveFields.some((field) => Object.prototype.hasOwnProperty.call(row, field)));
+    if (!hasSensitivePayload) return next();
     return requiredPermission(req, res, next);
   };
 };
