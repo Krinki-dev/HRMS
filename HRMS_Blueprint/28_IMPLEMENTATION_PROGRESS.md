@@ -1574,3 +1574,15 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Payroll GAP-0138: manual LOP edits now reload the month-effective company-owned salary, recalculate paid days, prorated earnings, gross, PF/ESI, PT, deductions and net, then reconcile parent payroll-run aggregates in one Serializable transaction.
 - Added regression tests: `attendance-approval-atomicity.test.js`, expanded `attendance-tenant-ownership.test.js`, and `payroll-lop-recalculation.test.js`.
 - Exact-head CI is pending; see `cycles/CYCLE-01-REMEDIATION-PHASE-115-ATTENDANCE-PAYROLL-LOP-AND-APPROVALS.md`. Neither Attendance nor Payroll is production signed off. No production DB/deployment action; main untouched.
+
+
+### Phase 115 exact-head verification closeout — 2026-12-14
+
+- Verified code/test commit: `31590b58adc14d3bd30384b6480885e70790ea11`.
+- Backend Tests: **503 passed, 0 failed, 0 skipped**; includes the new real disposable PostgreSQL manual-LOP recalculation/aggregate test and Attendance approval/audit regressions.
+- Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation: **all passed** on the same exact code/test commit.
+- GAP-0138 manual LOP recalculation is now **Fixed — exact-head CI and disposable PostgreSQL integration verified**.
+- GAP-0018 Attendance approval permission/company-scope defect is **Fixed — exact-head CI verified**. GAP-0123 remains open pending dedicated PostgreSQL concurrency/failure-injection acceptance.
+- GAP-0106 transaction + rollback injection source/tests are CI verified; explicit concurrency/retry acceptance remains open. GAP-0081 source/tests are CI verified; authenticated API/two-company PostgreSQL acceptance remains open.
+- Attendance bulk-mark audit now writes declared `new_values` and surfaces audit persistence failure. GAP-0112 remains open for remaining Leave writers. GAP-0094 Attendance reader fixed; Leave reader remains open.
+- No production DB, migration, deployment, customer data or payment/email operation was touched. `main` remains untouched.
