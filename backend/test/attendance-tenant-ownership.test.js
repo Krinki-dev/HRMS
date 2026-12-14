@@ -186,7 +186,7 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
         },
       }),
     },
-    attendance: { upsert: async (args) => { upsertArgs = args; } },
+    attendance: { findUnique: async () => null, upsert: async (args) => { upsertArgs = args; } },
     audit_logs: { create: async () => ({ id: 'audit-a' }) },
   };
 
