@@ -95,6 +95,12 @@ AUTH_TEST_CENTRAL_DATABASE_URL="postgresql://postgres:test@localhost:55433/auth_
 docker rm -f hrms-auth-test
 ```
 
+# Restricted Operational PostgreSQL integration role
+
+GitHub Actions creates the disposable Operational schema as the database administrator, then runs the payroll and compliance PostgreSQL integration tests through `hrms_operational_app`. The role is deliberately not a superuser, database creator, role creator, table owner or `BYPASSRLS` role. It receives only schema usage and table/sequence DML privileges required by these tests. The CI setup script fails if elevated role flags or required grants are incorrect.
+
+This improves the quality of the existing company-scope integration tests. It does **not** create Operational RLS policies or replace the required full two-company coverage of every module, relation, export, raw SQL path and worker. GAP-0002 remains open until that matrix is implemented and required in CI.
+
 # Payroll integration test
 
 `payroll-integration.test.js` runs the real `modules/payroll/payroll.service.js`
