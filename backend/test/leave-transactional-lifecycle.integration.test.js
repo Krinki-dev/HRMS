@@ -1,0 +1,158 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+
+const databaseUrl = process.env.DEV_TENANT_DATABASE_URL;
+
+test('Leave application, approval, rejection and cancellation transitions are atomic and single-winner in PostgreSQL', {
+  skip: !databaseUrl && 'DEV_TENANT_DATABASE_URL is not configured',
+}, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  const leaveService = require('../modules/leave/leave.service');
+  const suffix = randomUUID().slice(0, 8);
+  const company = await db.companies.create({ data: { name: `Leave Atomic ${suffix}` } });
+  const employee = await db.employees.create({
+    data: {
+      company_id: company.id,
+      employee_code: `LV-${suffix}`,
+      first_name: 'Leave',
+      last_name: 'Atomic',
+      status: 'active',
+    },
+  });
+  const leaveType = await db.leave_types.create({
+    data: { company_id: company.id, name: 'Casual Leave', code: `CL${suffix}` },
+  });
+  await db.leave_balances.create({
+    data: {
+      employee_id: employee.id,
+      leave_type_id: leaveType.id,
+      year: 2027,
+      opening: 10,
+      accrued: 0,
+      used: 0,
+      pending: 0,
+    },
+  });
+
+  t.after(async () => {
+    await db.attendance.deleteMany({ where: { employee_id: employee.id } });
+    await db.leave_applications.deleteMany({ where: { employee_id: employee.id } });
+    await db.leave_balances.deleteMany({ where: { employee_id: employee.id } });
+    await db.leave_types.deleteMany({ where: { id: leaveType.id } });
+    await db.employees.deleteMany({ where: { id: employee.id } });
+    await db.companies.deleteMany({ where: { id: company.id } });
+    await db.$disconnect();
+  });
+
+  const apply = (day, reason) => leaveService.apply(db, employee.id, company.id, {
+    leaveTypeId: leaveType.id,
+    fromDate: `2027-01-${String(day).padStart(2, '0')}`,
+    toDate: `2027-01-${String(day).padStart(2, '0')}`,
+    halfDay: false,
+    reason,
+  });
+
+  await t.test('application creation and pending-balance reservation commit together', async () => {
+    const application = await apply(5, 'Atomic apply');
+    assert.equal(application.status, 'pending');
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    assert.equal(balance.pending, 1);
+  });
+
+  await t.test('concurrent approval has one winner and credits attendance/balance once', async () => {
+    const application = await db.leave_applications.findFirst({
+      where: { employee_id: employee.id, from_date: new Date('2027-01-05T00:00:00.000Z') },
+    });
+    const outcomes = await Promise.allSettled([
+      leaveService.approveLeave(db, application.id, company.id, 'approver-a', null, true),
+      leaveService.approveLeave(db, application.id, company.id, 'approver-b', null, true),
+    ]);
+    assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
+    const finalApplication = await db.leave_applications.findUnique({ where: { id: application.id } });
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    const attendance = await db.attendance.findMany({
+      where: { employee_id: employee.id, date: new Date('2027-01-05T00:00:00.000Z') },
+    });
+    assert.equal(finalApplication.status, 'approved');
+    assert.equal(balance.pending, 0);
+    assert.equal(balance.used, 1);
+    assert.equal(attendance.length, 1);
+    assert.equal(attendance[0].status, 'on_leave');
+    await assert.rejects(
+      leaveService.approveLeave(db, application.id, company.id, 'approver-c', null, true),
+      /ALREADY_DECIDED/
+    );
+  });
+
+  await t.test('rejection and pending cancellation release reserved balance exactly once', async () => {
+    const rejected = await apply(6, 'Reject me');
+    await leaveService.rejectLeave(db, rejected.id, company.id, 'approver', 'Not approved', null, true);
+    assert.equal((await db.leave_applications.findUnique({ where: { id: rejected.id } })).status, 'rejected');
+
+    const cancelled = await apply(7, 'Cancel me');
+    await leaveService.cancelLeave(db, cancelled.id, employee.id, company.id);
+    assert.equal((await db.leave_applications.findUnique({ where: { id: cancelled.id } })).status, 'cancelled');
+
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    assert.equal(balance.pending, 0);
+    assert.equal(balance.used, 1);
+  });
+
+  await t.test('attendance write failure rolls back approval status and balance movement', async () => {
+    const application = await apply(8, 'Rollback me');
+    const functionName = `leave_fail_${suffix.replace(/[^a-z0-9]/gi, '')}`;
+    const triggerName = `leave_fail_trg_${suffix.replace(/[^a-z0-9]/gi, '')}`;
+    let triggerCreated = false;
+    try {
+      await db.$executeRawUnsafe(`
+        CREATE FUNCTION public."${functionName}"() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.employee_id = '${employee.id}' AND NEW.status = 'on_leave' THEN
+            RAISE EXCEPTION 'INJECTED_LEAVE_ATTENDANCE_FAILURE';
+          END IF;
+          RETURN NEW;
+        END;
+        $$;
+      `);
+      await db.$executeRawUnsafe(`
+        CREATE TRIGGER "${triggerName}"
+        BEFORE INSERT OR UPDATE ON attendance
+        FOR EACH ROW EXECUTE FUNCTION public."${functionName}"()
+      `);
+      triggerCreated = true;
+
+      await assert.rejects(
+        leaveService.approveLeave(db, application.id, company.id, 'approver', null, true),
+        /INJECTED_LEAVE_ATTENDANCE_FAILURE/
+      );
+    } finally {
+      if (triggerCreated) {
+        await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON attendance`).catch(() => {});
+      }
+      await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS public."${functionName}"()`).catch(() => {});
+    }
+
+    const finalApplication = await db.leave_applications.findUnique({ where: { id: application.id } });
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    const attendance = await db.attendance.findMany({
+      where: { employee_id: employee.id, date: new Date('2027-01-08T00:00:00.000Z') },
+    });
+    assert.equal(finalApplication.status, 'pending');
+    assert.equal(balance.pending, 1);
+    assert.equal(balance.used, 1);
+    assert.equal(attendance.length, 0);
+  });
+});
