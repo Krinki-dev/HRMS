@@ -145,6 +145,16 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
 
+  await t.test('salary structures reject invalid component templates', async () => {
+    await assert.rejects(
+      () => payrollService.createSalaryStructure(db, companyA.id, {
+        name: 'Invalid Structure',
+        components: [{ code: 'basic', value: 150 }],
+      }),
+      /INVALID_SALARY_COMPONENTS/
+    );
+  });
+
   await t.test('salary assignment rejects a foreign-company structure without closing current salary', async () => {
     await assert.rejects(
       () => payrollService.setEmployeeSalary(db, companyA.id, {
