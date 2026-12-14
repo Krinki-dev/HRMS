@@ -262,15 +262,18 @@ const payrollService = {
     return { run: updatedRun, payslipCount: payslips.length };
   }, { isolationLevel: 'Serializable' }),
 
-  lockRun: async (db, runId, companyId, lockedBy) => {
-    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+  lockRun: async (db, runId, companyId, lockedBy) => db.$transaction(async (tx) => {
+    const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
     if (!run) throw new Error('NOT_FOUND');
     if (run.status !== 'processed') throw new Error('NOT_PROCESSED');
-    return db.payroll_runs.update({
-      where: { id: runId },
-      data:  { status: 'locked', locked_at: new Date(), locked_by: lockedBy },
+
+    const locked = await tx.payroll_runs.updateMany({
+      where: { id: runId, company_id: companyId, status: 'processed' },
+      data: { status: 'locked', locked_at: new Date(), locked_by: lockedBy },
     });
-  },
+    if (locked.count !== 1) throw new Error('RUN_LOCKED');
+    return tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+  }, { isolationLevel: 'Serializable' }),
 
   publishRun: async (db, runId, companyId) => {
     const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
@@ -314,15 +317,26 @@ const payrollService = {
     return { published: true };
   },
 
-  deleteRun: async (db, runId, companyId) => {
-    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+  deleteRun: async (db, runId, companyId) => db.$transaction(async (tx) => {
+    const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
     if (!run) throw new Error('NOT_FOUND');
-    if (run.status === 'locked') throw new Error('CANNOT_DELETE_LOCKED');
-    await db.payslips.deleteMany({ where: { payroll_run_id: runId } });
-    await db.payroll_bonuses.deleteMany({ where: { payroll_run_id: runId } });
-    await db.payroll_runs.delete({ where: { id: runId } });
+    if (['locked', 'published'].includes(run.status)) throw new Error('CANNOT_DELETE_LOCKED');
+
+    const payslips = await tx.payslips.findMany({
+      where: { payroll_run_id: runId },
+      select: { id: true },
+    });
+    if (payslips.length > 0) {
+      await tx.leave_encashments.updateMany({
+        where: { payslip_id: { in: payslips.map((payslip) => payslip.id) }, status: 'paid' },
+        data: { status: 'approved', payslip_id: null },
+      });
+    }
+    await tx.payslips.deleteMany({ where: { payroll_run_id: runId } });
+    await tx.payroll_bonuses.deleteMany({ where: { payroll_run_id: runId } });
+    await tx.payroll_runs.delete({ where: { id: runId } });
     return { deleted: true };
-  },
+  }, { isolationLevel: 'Serializable' }),
 
   listPayslips: async (db, runId, companyId, query = {}) => {
     const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
