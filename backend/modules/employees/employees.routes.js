@@ -8,6 +8,7 @@ const ctrl    = require('./employees.controller');
 const extCtrl = require('./employees.extended.controller');
 const reqCtrl = require('./employees.update-request');
 const exitCtrl = require('./employees.exit.controller');
+const lifecycleCtrl = require('./employees.lifecycle.controller');
 const auth    = require('../../shared/middleware/auth');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
@@ -157,6 +158,15 @@ router.post(
   checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.create
 );
+
+const requirePayrollRevisionAccess = (req, res, next) => {
+  if (!req.body?.salaryRevision) return next();
+  return checkModuleEnabled('payroll')(req, res, () => checkPermission('payroll', 'edit')(req, res, next));
+};
+
+router.post('/:id/confirm-probation', requireSetupComplete, checkPermission('employees', 'edit'), lifecycleCtrl.confirmProbation);
+router.get('/:id/transfers', checkPermission('employees', 'view'), lifecycleCtrl.listTransfers);
+router.post('/:id/transfer', requireSetupComplete, checkPermission('employees', 'edit'), requirePayrollRevisionAccess, lifecycleCtrl.transfer);
 
 router.get('/:id/exit', checkPermission('employees', 'view'), checkModuleEnabled('payroll'), checkPermission('payroll', 'view'), exitCtrl.get);
 router.post('/:id/exit', requireSetupComplete, checkPermission('employees', 'edit'), exitCtrl.initiate);
