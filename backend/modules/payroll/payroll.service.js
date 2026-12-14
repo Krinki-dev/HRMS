@@ -486,20 +486,34 @@ const payrollService = {
   },
 
   getEmployeeSalary: async (db, empId, companyId) => {
-    const emp = await db.employees.findFirst({ where: { id: empId, company_id: companyId, deleted_at: null } });
+    const emp = await db.employees.findFirst({
+      where: { id: empId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
     if (!emp) throw new Error('NOT_FOUND');
 
     const current = await db.employee_salaries.findFirst({
-      where:   { employee_id: empId, effective_to: null },
+      where: { employee_id: empId, effective_to: null },
       orderBy: { effective_from: 'desc' },
-      include: { salary_structure: true },
     });
+    const currentStructure = current
+      ? await db.salary_structures.findFirst({
+          where: {
+            id: current.salary_structure_id,
+            company_id: companyId,
+            deleted_at: null,
+          },
+        })
+      : null;
     const history = await db.employee_salaries.findMany({
-      where:   { employee_id: empId, effective_to: { not: null } },
+      where: { employee_id: empId, effective_to: { not: null } },
       orderBy: { effective_from: 'desc' },
-      take:    5,
+      take: 5,
     });
-    return { current, history };
+    return {
+      current: current ? { ...current, salary_structure: currentStructure } : null,
+      history,
+    };
   },
 
   setEmployeeSalary: async (db, companyId, data) => {
