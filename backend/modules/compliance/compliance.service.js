@@ -188,7 +188,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, pf_employee: { gt: 0 } },
+      where: { payroll_run_id: run.id, pf_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
@@ -308,7 +308,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, esi_employee: { gt: 0 } },
+      where: { payroll_run_id: run.id, esi_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
