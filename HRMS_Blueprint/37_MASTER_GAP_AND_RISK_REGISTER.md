@@ -1747,3 +1747,12 @@ Verified code/test commit: `31590b58adc14d3bd30384b6480885e70790ea11`.
 - **GAP-0073 P1 — Partially remediated, Open.** Legacy Attendance shift/holiday writes now require setup completion, the same shared Settings admin-role guard as canonical Settings routes, and the corresponding Attendance permission. The role taxonomy/seed/template/auth-token naming mismatch remains open pending an explicit canonical role decision and runtime verification; no live exploit is asserted.
 - **Verification:** code commit `96102a9e55c3b92f6b41616f6fbddddeaa2cb0fd` passed all five CI checks (Backend Tests **517 passed, 0 failed, 1 skipped**; Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation including isolated-schema delivery migration idempotency, Infrastructure Compose Validation all passed). New concurrent Publish test commit `8cfd72d5f3171717bc328eac5325586e2ce05cc6` awaits exact-head CI.
 - Payroll and Attendance remain not production signed off. No production/customer database, migration, deployment, payment or real email delivery was performed; protected `main` untouched.
+
+
+## Phase 116 follow-up verification — 2026-12-14
+
+- Verified code/test commit `657ce472b872586bdf4e10f5785c1a5cad6d2f72`: all five CI workflows passed. Backend Tests **519 passed, 0 failed, 1 skipped**; Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation passed. The dedicated baseline workflow ran the payroll publication migration twice in an isolated PostgreSQL schema; migration test **1/1 passed**.
+- HR Admin / HR Manager / Super Admin seeded display labels and canonical role slugs are now normalized in the Attendance shift/holiday admin guard. Manager/Employee/Recruiter remain denied. Canonical Settings shift/holiday endpoints now use Attendance permission keys with the same setup/admin guards as legacy aliases.
+- Leave day calculation supports both named and numeric week-off values. Numeric Saturday/Sunday regression passed.
+- GAP-0071 remains Open pending full legacy route/client compatibility inventory. GAP-0073 remains Open pending deployed JWT/runtime verification and broader role taxonomy reconciliation. GAP-0139 remains Open for SMTP provider idempotency or explicit acceptance of at-least-once crash-window semantics plus operational monitoring.
+- No production/customer DB migration, deployment, payment, or real email operation. `main` remains untouched.
