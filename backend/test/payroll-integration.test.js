@@ -328,12 +328,15 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
     const published = await payrollService.publishRun(db, run.id, companyA.id);
     assert.equal(published.published, true);
+    const publishedRun = await db.payroll_runs.findUnique({ where: { id: run.id } });
+    assert.equal(publishedRun.status, 'published');
+    await assert.rejects(() => payrollService.publishRun(db, run.id, companyA.id), /NOT_LOCKED/);
 
     const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
     assert.ok(payslips.every((p) => p.is_published === true));
   });
 
-  await t.test('deleteRun refuses to delete a locked run', async () => {
+  await t.test('deleteRun refuses to delete a published run', async () => {
     await assert.rejects(() => payrollService.deleteRun(db, run.id, companyA.id), /CANNOT_DELETE_LOCKED/);
   });
 });
