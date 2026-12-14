@@ -1,6 +1,7 @@
 name: Tenant PostgreSQL Baseline Generation
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
