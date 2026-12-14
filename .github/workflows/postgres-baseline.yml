@@ -32,7 +32,6 @@ on:
       - "backend/db-migrations/20261214_leave_attendance_provenance.sql"
       - "backend/test/leave-attendance-provenance-migration.test.js"
       - ".github/workflows/postgres-baseline.yml"
-  workflow_dispatch:
 
 permissions:
   contents: read
