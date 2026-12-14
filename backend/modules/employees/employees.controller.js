@@ -16,7 +16,7 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found.', 404);
     if (e.message === 'MALWARE_DETECTED')
       return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded document failed malware scanning.', 422);
-    if (['MALWARE_SCANNER_NOT_CONFIGURED', 'MALWARE_SCANNER_TIMEOUT', 'MALWARE_SCANNER_INVALID_RESPONSE'].includes(e.message))
+    if (['MALWARE_SCANNER_NOT_CONFIGURED', 'MALWARE_SCANNER_TIMEOUT', 'MALWARE_SCANNER_INVALID_RESPONSE', 'MALWARE_SCANNER_UNAVAILABLE'].includes(e.message))
       return sendError(res, ERROR_CODES.SERVER, 'Secure document scanning is temporarily unavailable. Try again later.', 503);
     if (e.message === 'NOT_FOUND_OR_NOT_DELETED')
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found in deleted records.', 404);
@@ -139,7 +139,14 @@ module.exports = {
     if (!validateEmployeeDocumentBuffer(req.file.buffer, req.file.mimetype)) {
       return sendError(res, ERROR_CODES.VALIDATION, 'The file content does not match an allowed PDF, JPEG, or PNG document.', 400);
     }
-    await clamavScanner.scanBuffer(req.file.buffer);
+    try {
+      await clamavScanner.scanBuffer(req.file.buffer);
+    } catch (error) {
+      if (error.message === 'MALWARE_DETECTED') throw error;
+      const scannerError = new Error('MALWARE_SCANNER_UNAVAILABLE');
+      scannerError.cause = error;
+      throw scannerError;
+    }
     const objectName = await minio.uploadFile(
       req.user.companyId,
       'employee-documents',
