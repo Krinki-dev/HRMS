@@ -46,7 +46,7 @@ New isolated-schema migration test: `backend/test/leave-attendance-provenance-mi
 
 ## 4. Verification status
 
-**Latest code/test head:** `c317e6a09c8298524c568b4358243845b3826936`. Exact-head CI is pending; the earlier attempt on `d8aecce5127a17ccd0791411b65be056b6629f09` failed during the first concurrency-lock implementation and is not accepted as verification. Do not mark GAP-0122 Fixed until Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation pass on the exact code/test head.
+**Latest code/test head:** `87ef1d6650384aadf4c26eab647a05f7244cbe25`. Exact-head CI is pending; earlier attempts exposed overlap-query and lock serialization gaps and are not accepted as verification. Do not mark GAP-0122 Fixed until Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation pass on the exact code/test head.
 
 Remaining acceptance after CI: authenticated HTTP workflow from leave submission through manager/HR approval, cancellation, attendance views and Payroll run; verify actual role/tenant contexts and deployed migration rollout. No production sign-off is implied.
 
@@ -63,3 +63,13 @@ Remaining acceptance after CI: authenticated HTTP workflow from leave submission
 - Added the explicit `employee_leave_locks` model and tenant migration `20261214_employee_leave_locks.sql`. Each leave application upserts the employee's unique mutex row inside the same transaction before overlap and balance checks. The row's unique key and atomic upsert serialize concurrent applications; a rejected overlapping request rolls its mutex version increment back with the transaction.
 - Added `backend/test/employee-leave-locks-migration.test.js` and wired the migration test into the PostgreSQL baseline workflow. The lifecycle integration test asserts one application, one pending-balance reservation and the committed mutex version.
 - Latest code/test head is `c317e6a09c8298524c568b4358243845b3826936`. Exact-head CI has not yet appeared in GitHub Actions; do not mark GAP-0122 Fixed until backend tests and all applicable workflows pass on this head.
+
+
+## 7. Database-level overlap invariant
+
+- Added tenant migration `20261214_leave_overlap_exclusion.sql`, which enables `btree_gist` and adds a PostgreSQL GiST exclusion constraint over employee ID and inclusive leave date range for active statuses.
+- The constraint is the final defense against overlapping active leave applications, including concurrent requests and alternate writers. Rejected/cancelled records do not block future applications.
+- The application maps SQLSTATE `23P01` / the named exclusion violation to `OVERLAPPING_LEAVE` (HTTP 409).
+- Added `backend/test/leave-overlap-exclusion-migration.test.js` to verify idempotency, overlap rejection, non-overlap acceptance, and rejected/cancelled exceptions.
+- The lifecycle integration test also covers concurrent non-overlapping requests against a one-day balance to verify the employee mutex prevents over-reservation.
+- Latest code/test head: `87ef1d6650384aadf4c26eab647a05f7244cbe25`. Exact-head CI is now running; GAP-0122 remains Open until all five workflows pass.
