@@ -14,6 +14,9 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'NAME_REQUIRED')          return sendError(res, ERROR_CODES.VALIDATION,  'Name is required.');
     if (e.message === 'EMPLOYEE_NOT_FOUND')     return sendError(res, ERROR_CODES.NOT_FOUND,   'Employee not found.', 404);
     if (e.message === 'SALARY_STRUCTURE_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Salary structure not found for this company.', 404);
+    if (e.message === 'INVALID_LOP_DAYS') return sendError(res, ERROR_CODES.VALIDATION, 'LOP days must be between zero and working days, in increments of 0.01.');
+    if (e.message === 'INVALID_PAYSLIP_AMOUNT') return sendError(res, ERROR_CODES.VALIDATION, 'Payroll amounts must be non-negative whole paise values.');
+    if (e.message === 'SALARY_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Effective salary record not found.', 404);
     console.error('[Payroll]', e.message, e.stack?.split('\n')[1]);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
