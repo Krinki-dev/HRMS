@@ -135,7 +135,7 @@ exports.checkAadhaar = async (req, res) => {
 
 exports.getAddresses = async (req, res) => {
   try {
-    return sendSuccess(res, await addressService.getAll(req.db, req.params.id));
+    return sendSuccess(res, await addressService.getAll(req.db, req.user.companyId, req.params.id));
   } catch (e) {
     console.error('[getAddresses] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to get addresses', 500);
@@ -147,7 +147,7 @@ exports.upsertAddress = async (req, res) => {
     const { type } = req.params;
     if (!['local', 'permanent'].includes(type))
       return sendError(res, ERROR_CODES.VALIDATION, 'Address type must be local or permanent', 400);
-    return sendSuccess(res, await addressService.upsert(req.db, req.params.id, type, req.body), 'Address saved');
+    return sendSuccess(res, await addressService.upsert(req.db, req.user.companyId, req.params.id, type, req.body), 'Address saved');
   } catch (e) {
     console.error('[upsertAddress] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to save address', 500);
@@ -156,7 +156,7 @@ exports.upsertAddress = async (req, res) => {
 
 exports.copyLocalAddress = async (req, res) => {
   try {
-    return sendSuccess(res, await addressService.copyLocalToPermanent(req.db, req.params.id), 'Copied');
+    return sendSuccess(res, await addressService.copyLocalToPermanent(req.db, req.user.companyId, req.params.id), 'Copied');
   } catch (e) {
     console.error('[copyLocalAddress] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to copy address', 500);
@@ -165,7 +165,7 @@ exports.copyLocalAddress = async (req, res) => {
 
 exports.listEducation = async (req, res) => {
   try {
-    return sendSuccess(res, await educationService.list(req.db, req.params.id));
+    return sendSuccess(res, await educationService.list(req.db, req.user.companyId, req.params.id));
   } catch (e) {
     console.error('[listEducation] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to list education', 500);
@@ -176,7 +176,7 @@ exports.createEducation = async (req, res) => {
   try {
     if (!req.body.eduLevel)
       return sendError(res, ERROR_CODES.VALIDATION, 'eduLevel is required', 400);
-    return sendSuccess(res, await educationService.create(req.db, req.params.id, req.body), 'Education added');
+    return sendSuccess(res, await educationService.create(req.db, req.user.companyId, req.params.id, req.body), 'Education added');
   } catch (e) {
     console.error('[createEducation] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to add education', 500);
@@ -185,7 +185,7 @@ exports.createEducation = async (req, res) => {
 
 exports.updateEducation = async (req, res) => {
   try {
-    return sendSuccess(res, await educationService.update(req.db, req.params.id, req.params.eid, req.body), 'Updated');
+    return sendSuccess(res, await educationService.update(req.db, req.user.companyId, req.params.id, req.params.eid, req.body), 'Updated');
   } catch (e) {
     console.error('[updateEducation] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to update education', 500);
@@ -194,7 +194,7 @@ exports.updateEducation = async (req, res) => {
 
 exports.deleteEducation = async (req, res) => {
   try {
-    return sendSuccess(res, await educationService.remove(req.db, req.params.id, req.params.eid), 'Deleted');
+    return sendSuccess(res, await educationService.remove(req.db, req.user.companyId, req.params.id, req.params.eid), 'Deleted');
   } catch (e) {
     console.error('[deleteEducation] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to delete education', 500);
@@ -206,7 +206,7 @@ exports.bulkReplaceEducation = async (req, res) => {
     const { rows } = req.body;
     if (!Array.isArray(rows))
       return sendError(res, ERROR_CODES.VALIDATION, 'rows must be an array', 400);
-    return sendSuccess(res, await educationService.bulkReplace(req.db, req.params.id, rows), `${rows.length} rows saved`);
+    return sendSuccess(res, await educationService.bulkReplace(req.db, req.user.companyId, req.params.id, rows), `${rows.length} rows saved`);
   } catch (e) {
     console.error('[bulkReplaceEducation] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to save education', 500);
@@ -215,7 +215,7 @@ exports.bulkReplaceEducation = async (req, res) => {
 
 exports.listFamily = async (req, res) => {
   try {
-    return sendSuccess(res, await familyService.list(req.db, req.params.id));
+    return sendSuccess(res, await familyService.list(req.db, req.user.companyId, req.params.id));
   } catch (e) {
     console.error('[listFamily] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to list family', 500);
@@ -226,7 +226,7 @@ exports.createFamilyMember = async (req, res) => {
   try {
     if (!req.body.name || !req.body.relationship)
       return sendError(res, ERROR_CODES.VALIDATION, 'name and relationship are required', 400);
-    return sendSuccess(res, await familyService.create(req.db, req.params.id, req.body), 'Member added');
+    return sendSuccess(res, await familyService.create(req.db, req.user.companyId, req.params.id, req.body), 'Member added');
   } catch (e) {
     console.error('[createFamilyMember] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to add family member', 500);
@@ -235,7 +235,7 @@ exports.createFamilyMember = async (req, res) => {
 
 exports.updateFamilyMember = async (req, res) => {
   try {
-    return sendSuccess(res, await familyService.update(req.db, req.params.id, req.params.mid, req.body), 'Updated');
+    return sendSuccess(res, await familyService.update(req.db, req.user.companyId, req.params.id, req.params.mid, req.body), 'Updated');
   } catch (e) {
     console.error('[updateFamilyMember] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to update member', 500);
@@ -244,7 +244,7 @@ exports.updateFamilyMember = async (req, res) => {
 
 exports.deleteFamilyMember = async (req, res) => {
   try {
-    return sendSuccess(res, await familyService.remove(req.db, req.params.id, req.params.mid), 'Removed');
+    return sendSuccess(res, await familyService.remove(req.db, req.user.companyId, req.params.id, req.params.mid), 'Removed');
   } catch (e) {
     console.error('[deleteFamilyMember] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to remove member', 500);
@@ -256,7 +256,7 @@ exports.bulkReplaceFamily = async (req, res) => {
     const { rows } = req.body;
     if (!Array.isArray(rows))
       return sendError(res, ERROR_CODES.VALIDATION, 'rows must be an array', 400);
-    return sendSuccess(res, await familyService.bulkReplace(req.db, req.params.id, rows), `${rows.length} members saved`);
+    return sendSuccess(res, await familyService.bulkReplace(req.db, req.user.companyId, req.params.id, rows), `${rows.length} members saved`);
   } catch (e) {
     console.error('[bulkReplaceFamily] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to save family', 500);
@@ -265,7 +265,7 @@ exports.bulkReplaceFamily = async (req, res) => {
 
 exports.checkNomineeTotal = async (req, res) => {
   try {
-    return sendSuccess(res, await familyService.validateNomineeTotal(req.db, req.params.id));
+    return sendSuccess(res, await familyService.validateNomineeTotal(req.db, req.user.companyId, req.params.id));
   } catch (e) {
     console.error('[checkNomineeTotal] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to check nominees', 500);
@@ -274,7 +274,7 @@ exports.checkNomineeTotal = async (req, res) => {
 
 exports.listPrevEmployment = async (req, res) => {
   try {
-    return sendSuccess(res, await prevEmploymentService.list(req.db, req.params.id));
+    return sendSuccess(res, await prevEmploymentService.list(req.db, req.user.companyId, req.params.id));
   } catch (e) {
     console.error('[listPrevEmployment] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to list employment', 500);
@@ -283,7 +283,7 @@ exports.listPrevEmployment = async (req, res) => {
 
 exports.createPrevEmployment = async (req, res) => {
   try {
-    return sendSuccess(res, await prevEmploymentService.create(req.db, req.params.id, req.body), 'Added');
+    return sendSuccess(res, await prevEmploymentService.create(req.db, req.user.companyId, req.params.id, req.body), 'Added');
   } catch (e) {
     console.error('[createPrevEmployment] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to add employment', 500);
@@ -292,7 +292,7 @@ exports.createPrevEmployment = async (req, res) => {
 
 exports.updatePrevEmployment = async (req, res) => {
   try {
-    return sendSuccess(res, await prevEmploymentService.update(req.db, req.params.id, req.params.pid, req.body), 'Updated');
+    return sendSuccess(res, await prevEmploymentService.update(req.db, req.user.companyId, req.params.id, req.params.pid, req.body), 'Updated');
   } catch (e) {
     console.error('[updatePrevEmployment] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to update employment', 500);
@@ -301,7 +301,7 @@ exports.updatePrevEmployment = async (req, res) => {
 
 exports.deletePrevEmployment = async (req, res) => {
   try {
-    return sendSuccess(res, await prevEmploymentService.remove(req.db, req.params.id, req.params.pid), 'Removed');
+    return sendSuccess(res, await prevEmploymentService.remove(req.db, req.user.companyId, req.params.id, req.params.pid), 'Removed');
   } catch (e) {
     console.error('[deletePrevEmployment] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to remove employment', 500);
@@ -313,7 +313,7 @@ exports.bulkReplacePrevEmployment = async (req, res) => {
     const { rows } = req.body;
     if (!Array.isArray(rows))
       return sendError(res, ERROR_CODES.VALIDATION, 'rows must be an array', 400);
-    return sendSuccess(res, await prevEmploymentService.bulkReplace(req.db, req.params.id, rows), `${rows.length} records saved`);
+    return sendSuccess(res, await prevEmploymentService.bulkReplace(req.db, req.user.companyId, req.params.id, rows), `${rows.length} records saved`);
   } catch (e) {
     console.error('[bulkReplacePrevEmployment] ERROR:', e.message);
     return sendError(res, ERROR_CODES.SERVER, e.message || 'Failed to save employment', 500);
