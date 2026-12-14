@@ -251,13 +251,25 @@ const payrollService = {
       });
 
       if (encashments.length > 0) {
-        await tx.leave_encashments.updateMany({
-          where: {
-            id: { in: encashments.map((encashment) => encashment.id) },
-            employee_id: { in: companyEmpIds },
-          },
-          data: { status: 'paid' },
+        const generatedPayslips = await tx.payslips.findMany({
+          where: { payroll_run_id: runId, employee_id: { in: companyEmpIds } },
+          select: { id: true, employee_id: true },
         });
+        const payslipByEmployee = new Map(generatedPayslips.map((payslip) => [payslip.employee_id, payslip.id]));
+        for (const encashment of encashments) {
+          const payslipId = payslipByEmployee.get(encashment.employee_id);
+          // Do not mark an encashment paid when its employee has no generated payslip.
+          if (!payslipId) continue;
+          await tx.leave_encashments.updateMany({
+            where: {
+              id: encashment.id,
+              employee_id: encashment.employee_id,
+              status: 'approved',
+              payslip_id: null,
+            },
+            data: { status: 'paid', payslip_id: payslipId },
+          });
+        }
       }
 
       return { run: updatedRun, payslipCount: payslips.length };
