@@ -164,6 +164,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
         paid_days: 22,
         gross: 123456,
         basic: 100000,
+        hra: 0,
         total_deductions: 1000,
         net_salary: 122456,
         is_published: false,
