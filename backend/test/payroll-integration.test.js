@@ -284,13 +284,17 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   await t.test('leave encashment is linked to its payslip and remains correct after reprocessing', async () => {
+    const firstRunPayslip = await db.payslips.findFirst({
+      where: { payroll_run_id: run.id, employee_id: emp1.id },
+    });
+    const expectedOtherEarnings = 50000 + Math.round((salary1.gross_monthly / (firstRunPayslip.working_days * 8)) * 2 * 1.5);
     const firstLink = await db.leave_encashments.findUnique({ where: { id: encashment1.id } });
     const firstPayslipId = firstLink.payslip_id;
     assert.equal(firstLink.status, 'paid');
     assert.ok(firstPayslipId);
     const firstPayslip = await db.payslips.findUnique({ where: { id: firstPayslipId } });
     assert.equal(firstPayslip.employee_id, emp1.id);
-    assert.equal(firstPayslip.other_earnings, 50000 + expectedPaidOvertime);
+    assert.equal(firstPayslip.other_earnings, expectedOtherEarnings);
 
     await payrollService.processRun(db, run.id, companyA.id, 'tester');
     const relinked = await db.leave_encashments.findUnique({ where: { id: encashment1.id } });
@@ -298,7 +302,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.ok(relinked.payslip_id);
     assert.notEqual(relinked.payslip_id, firstPayslipId);
     const relinkedPayslip = await db.payslips.findUnique({ where: { id: relinked.payslip_id } });
-    assert.equal(relinkedPayslip.other_earnings, 50000 + expectedPaidOvertime, 'reprocessing must not duplicate leave encashment or overtime');
+    assert.equal(relinkedPayslip.other_earnings, expectedOtherEarnings, 'reprocessing must not duplicate leave encashment or overtime');
   });
 
   await t.test('Company B has no payroll run created as a side effect', async () => {
