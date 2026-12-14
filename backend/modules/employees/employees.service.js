@@ -33,20 +33,41 @@ async function writeAuditLog(db, { companyId, userId, module = 'employees', acti
 
 async function generateEmployeeCode(db, companyId) {
   logger.debug(`${THEME.ICONS.PROCESS} Generating new unique employee code for company ${companyId}`);
-  return db.$transaction(async (tx) => {
-    const last = await tx.employees.findFirst({
-      where:   { company_id: companyId },
-      orderBy: { employee_code: 'desc' },
-      select:  { employee_code: true },
-    });
-
-    let nextNum = 1;
-    if (last?.employee_code) {
-      const match = last.employee_code.match(/(\d+)$/);
-      if (match) nextNum = parseInt(match[1], 10) + 1;
-    }
-    return `EMP${String(nextNum).padStart(4, '0')}`;
+  const existingCodes = await db.employees.findMany({
+    where: { company_id: companyId },
+    select: { employee_code: true },
+    take: 10000,
   });
+  const maxNumber = existingCodes.reduce((max, row) => {
+    const match = String(row.employee_code || '').match(/(\d+)$/);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `EMP${String(maxNumber + 1).padStart(4, '0')}`;
+}
+
+async function assertCompanyReferences(db, companyId, data, currentEmployeeId = null) {
+  const checks = [
+    ['departmentId', 'departments'],
+    ['designationId', 'designations'],
+    ['branchId', 'branches'],
+  ];
+  for (const [field, model] of checks) {
+    const id = data[field];
+    if (id === undefined || id === null || id === '') continue;
+    const row = await db[model].findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!row) throw new Error('INVALID_REFERENCE');
+  }
+  if (data.reportingTo !== undefined && data.reportingTo !== null && data.reportingTo !== '') {
+    if (currentEmployeeId && data.reportingTo === currentEmployeeId) throw new Error('INVALID_REFERENCE');
+    const manager = await db.employees.findFirst({
+      where: { id: data.reportingTo, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!manager) throw new Error('INVALID_REFERENCE');
+  }
 }
 
 const formatEmployee = (e) => {
@@ -211,70 +232,79 @@ const employeeService = {
     return formatEmployee(emp);
   },
 
-  create: async (db, companyId, data, { userId, ip } = {}) => {
-  const employeeCode = data.employeeCode?.trim() || await generateEmployeeCode(db, companyId);
+  create: async (db, companyId, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const employeeCode = data.employeeCode?.trim() || await generateEmployeeCode(tx, companyId);
+    await assertCompanyReferences(tx, companyId, data);
 
-  logger.info(`${THEME.ICONS.USER} Creating employee: ${data.firstName} ${data.lastName} (${employeeCode})`);
+    logger.info(`${THEME.ICONS.USER} Creating employee: ${data.firstName} ${data.lastName} (${employeeCode})`);
 
-  const existing = await db.employees.findFirst({
-    where: { company_id: companyId, employee_code: employeeCode, deleted_at: null },
-  });
-  if (existing) throw new Error('DUPLICATE_CODE');
+    const existing = await tx.employees.findFirst({
+      where: { company_id: companyId, employee_code: employeeCode, deleted_at: null },
+    });
+    if (existing) throw new Error('DUPLICATE_CODE');
 
-  const emp = await db.employees.create({
-    data: {
-      company_id:              companyId,
-      employee_code:           employeeCode,
-      first_name:              data.firstName?.trim()  || '',
-      last_name:               data.lastName?.trim()   || '',
-      middle_name:             data.middleName         || null,
-      father_name:             data.fatherName         || null,
-      mother_name:             data.motherName         || null,
-      spouse_name:             data.spouseName         || null,
-      disability_status:       data.disabilityStatus   || false,
-      date_of_birth:           data.dateOfBirth   ? new Date(data.dateOfBirth)   : null,
-      gender:                  data.gender         || null,
-      marital_status:          data.maritalStatus  || null,
-      blood_group:             data.bloodGroup     || null,
-      phone:                   data.phone          || null,
-      personal_email:          data.personalEmail  || null,
-      work_email:              data.workEmail       || null,
-      emergency_contact_name:  data.emergencyContactName  || null,
-      emergency_contact_phone: data.emergencyContactPhone || null,
-      emergency_contact_rel:   data.emergencyContactRel   || null,
-      aadhaar_number:          data.aadhaarNumber ? encrypt(data.aadhaarNumber.replace(/\s/g, '')) : null,
-      pan_number:              data.panNumber     ? encrypt(data.panNumber.toUpperCase())          : null,
-      uan_number:              data.uanNumber     || null,
-      esi_ip_number:           data.esiIpNumber   || null,
-      date_of_joining:         data.dateOfJoining  ? new Date(data.dateOfJoining)  : new Date(),
-      employment_type:         data.employmentType || 'full_time',
-      status:                  data.status         || 'active',
-      department_id:           data.departmentId   || null,
-      designation_id:          data.designationId  || null,
-      branch_id:               data.branchId       || null,
-      reporting_to:            data.reportingTo    || null,
-      probation_end_date:      data.probationEndDate ? new Date(data.probationEndDate) : null,
-      central_kyc_id:          data.kycId || null,               
-      photo_url:               data.kycPhoto || null,            
-    },
-    include: employeeInclude,
-  });
+    let emp;
+    try {
+      emp = await tx.employees.create({
+        data: {
+          company_id: companyId,
+          employee_code: employeeCode,
+          first_name: data.firstName?.trim() || '',
+          last_name: data.lastName?.trim() || '',
+          middle_name: data.middleName || null,
+          father_name: data.fatherName || null,
+          mother_name: data.motherName || null,
+          spouse_name: data.spouseName || null,
+          disability_status: data.disabilityStatus || false,
+          date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+          gender: data.gender || null,
+          marital_status: data.maritalStatus || null,
+          blood_group: data.bloodGroup || null,
+          phone: data.phone || null,
+          personal_email: data.personalEmail || null,
+          work_email: data.workEmail || null,
+          emergency_contact_name: data.emergencyContactName || null,
+          emergency_contact_phone: data.emergencyContactPhone || null,
+          emergency_contact_rel: data.emergencyContactRel || null,
+          aadhaar_number: data.aadhaarNumber ? encrypt(data.aadhaarNumber.replace(/\s/g, '')) : null,
+          pan_number: data.panNumber ? encrypt(data.panNumber.toUpperCase()) : null,
+          uan_number: data.uanNumber || null,
+          esi_ip_number: data.esiIpNumber || null,
+          date_of_joining: data.dateOfJoining ? new Date(data.dateOfJoining) : new Date(),
+          employment_type: data.employmentType || 'full_time',
+          status: data.status || 'active',
+          department_id: data.departmentId || null,
+          designation_id: data.designationId || null,
+          branch_id: data.branchId || null,
+          reporting_to: data.reportingTo || null,
+          probation_end_date: data.probationEndDate ? new Date(data.probationEndDate) : null,
+          central_kyc_id: data.kycId || null,
+          photo_url: data.kycPhoto || null,
+        },
+        include: employeeInclude,
+      });
+    } catch (error) {
+      if (error.code === 'P2002' && String(error.meta?.target || '').includes('employee_code')) {
+        throw new Error('DUPLICATE_CODE');
+      }
+      throw error;
+    }
 
-  await writeAuditLog(db, {
-    companyId, userId, ip,
-    action:    'create',
-    recordId:  emp.id,
-    newValues: { employeeCode: emp.employee_code, name: `${emp.first_name} ${emp.last_name}` },
-  });
+    await writeAuditLog(tx, {
+      companyId, userId, ip,
+      action: 'create',
+      recordId: emp.id,
+      newValues: { employeeCode: emp.employee_code, name: `${emp.first_name} ${emp.last_name}` },
+    });
+    return formatEmployee(emp);
+  }),
 
-  return formatEmployee(emp);
-},
-
-  update: async (db, companyId, id, data, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
+  update: async (db, companyId, id, data, { userId, ip } = {}) => tx.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
+    await assertCompanyReferences(tx, companyId, data, id);
 
     logger.info(`${THEME.ICONS.PROCESS} Updating employee record: ${emp.employee_code}`);
 
@@ -284,7 +314,7 @@ const employeeService = {
       departmentId: emp.department_id, designationId: emp.designation_id,
     };
 
-    const updated = await db.employees.update({
+    const updated = await tx.employees.update({
       where:   { id },
       include: employeeInclude,
       data: {
@@ -334,7 +364,7 @@ const employeeService = {
     });
 
     return formatEmployee(updated);
-  },
+  }),
 
   softDelete: async (db, companyId, id, { userId, ip } = {}) => {
     const emp = await db.employees.findFirst({
