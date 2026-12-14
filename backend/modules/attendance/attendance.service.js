@@ -529,6 +529,24 @@ const attendanceService = {
       });
       if (!compOffType) throw new Error('COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED');
 
+      const shiftAssignment = tx.employee_shifts?.findFirst
+        ? await tx.employee_shifts.findFirst({
+            where: {
+              employee_id: record.employee_id,
+              effective_from: { lte: record.date },
+              OR: [{ effective_to: null }, { effective_to: { gte: record.date } }],
+              shift: { company_id: companyId, deleted_at: null },
+            },
+            include: { shift: { select: { total_hours: true } } },
+            orderBy: { effective_from: 'desc' },
+          })
+        : null;
+      const scheduledHours = Number(shiftAssignment?.shift?.total_hours) > 0
+        ? Number(shiftAssignment.shift.total_hours)
+        : 8;
+      const compOffDays = Math.round((Number(record.overtime_hours || 0) / scheduledHours) * 100) / 100;
+      if (compOffDays <= 0) throw new Error('INVALID_OVERTIME_HOURS');
+
       const year = new Date(record.date).getFullYear();
       await tx.leave_balances.upsert({
         where: {
@@ -536,13 +554,13 @@ const attendanceService = {
             employee_id: record.employee_id, leave_type_id: compOffType.id, year,
           },
         },
-        update: { accrued: { increment: record.overtime_hours >= 8 ? 1 : 0.5 } },
+        update: { accrued: { increment: compOffDays } },
         create: {
           employee_id: record.employee_id,
           leave_type_id: compOffType.id,
           year,
           opening: 0,
-          accrued: record.overtime_hours >= 8 ? 1 : 0.5,
+          accrued: compOffDays,
         },
       });
     } else {
