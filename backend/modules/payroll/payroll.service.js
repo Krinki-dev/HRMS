@@ -928,9 +928,18 @@ const payrollService = {
       },
     });
 
+    const reportPayslips = payslips.map((payslip) => ({
+      ...payslip,
+      employee: {
+        ...payslip.employee,
+        uan_number: payslip.employee?.uan_number
+          ? (decrypt(payslip.employee.uan_number) || payslip.employee.uan_number)
+          : null,
+      },
+    }));
     return {
       run,
-      payslips,
+      payslips: reportPayslips,
       totalEmployee: payslips.reduce((s, p) => s + p.pf_employee, 0),
       totalEmployer: payslips.reduce((s, p) => s + p.pf_employer, 0),
     };
@@ -951,9 +960,18 @@ const payrollService = {
       },
     });
 
+    const reportPayslips = payslips.map((payslip) => ({
+      ...payslip,
+      employee: {
+        ...payslip.employee,
+        esi_ip_number: payslip.employee?.esi_ip_number
+          ? (decrypt(payslip.employee.esi_ip_number) || payslip.employee.esi_ip_number)
+          : null,
+      },
+    }));
     return {
       run,
-      payslips,
+      payslips: reportPayslips,
       totalEmployee: payslips.reduce((s, p) => s + p.esi_employee, 0),
       totalEmployer: payslips.reduce((s, p) => s + p.esi_employer, 0),
     };
