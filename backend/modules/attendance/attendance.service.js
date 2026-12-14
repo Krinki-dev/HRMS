@@ -137,7 +137,7 @@ const attendanceService = {
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
       },
-      include: { shift: true },
+      include: { shift: { where: { company_id: companyId, deleted_at: null } } },
       orderBy: { effective_from: 'desc' },
     }).catch(() => null);
 
@@ -197,7 +197,7 @@ const attendanceService = {
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
       },
-      include: { shift: true },
+      include: { shift: { where: { company_id: companyId, deleted_at: null } } },
       orderBy: { effective_from: 'desc' },
     }).catch(() => null);
 
@@ -391,64 +391,45 @@ const attendanceService = {
   },
 
   approveRegularization: async (db, requestId, companyId, approverId) => {
-    const req = await db.regularization_requests.findFirst({
-      where: { id: requestId, status: 'pending' },
-    });
-    if (!req) throw new Error('NOT_FOUND');
-
-    const employee = await db.employees.findFirst({
-      where: { id: req.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
-
-    const workingHours = req.requested_checkin && req.requested_checkout
-      ? calcWorkingHours(req.requested_checkin, req.requested_checkout) : 0;
-
-    await Promise.all([
-      db.attendance.upsert({
-        where:  { employee_id_date: { employee_id: req.employee_id, date: req.date } },
-        update: {
-          check_in:      req.requested_checkin,
-          check_out:     req.requested_checkout,
-          status:        'present',
-          working_hours: workingHours,
-          regularized:   true,
-        },
-        create: {
-          employee_id:   req.employee_id,
-          date:          req.date,
-          check_in:      req.requested_checkin,
-          check_out:     req.requested_checkout,
-          status:        'present',
-          working_hours: workingHours,
-          regularized:   true,
-        },
-      }),
-      db.regularization_requests.update({
-        where: { id: requestId },
-        data:  { status: 'approved', approved_by: approverId, approved_at: new Date() },
-      }),
-    ]);
+    return db.$transaction(async (tx) => {
+      const req = await tx.regularization_requests.findFirst({ where: { id: requestId, status: 'pending' } });
+      if (!req) throw new Error('NOT_FOUND');
+      const employee = await tx.employees.findFirst({
+        where: { id: req.employee_id, company_id: companyId, deleted_at: null }, select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
+      const claimed = await tx.regularization_requests.updateMany({
+        where: { id: requestId, status: 'pending' },
+        data: { status: 'approved', approved_by: approverId, approved_at: new Date() },
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
+      const workingHours = req.requested_checkin && req.requested_checkout
+        ? calcWorkingHours(req.requested_checkin, req.requested_checkout) : 0;
+      await tx.attendance.upsert({
+        where: { employee_id_date: { employee_id: req.employee_id, date: req.date } },
+        update: { check_in: req.requested_checkin, check_out: req.requested_checkout, status: 'present', working_hours: workingHours, regularized: true },
+        create: { employee_id: req.employee_id, date: req.date, check_in: req.requested_checkin, check_out: req.requested_checkout, status: 'present', working_hours: workingHours, regularized: true },
+      });
+      return { id: requestId, status: 'approved' };
+    }, { isolationLevel: 'Serializable' });
   },
 
   rejectRegularization: async (db, requestId, companyId, approverId, reason) => {
     if (!reason) throw new Error('REASON_REQUIRED');
-    const request = await db.regularization_requests.findFirst({
-      where: { id: requestId, status: 'pending' },
-    });
-    if (!request) throw new Error('NOT_FOUND');
-
-    const employee = await db.employees.findFirst({
-      where: { id: request.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
-
-    return db.regularization_requests.update({
-      where: { id: request.id },
-      data:  { status: 'rejected', approved_by: approverId, rejection_reason: reason },
-    });
+    return db.$transaction(async (tx) => {
+      const request = await tx.regularization_requests.findFirst({ where: { id: requestId, status: 'pending' } });
+      if (!request) throw new Error('NOT_FOUND');
+      const employee = await tx.employees.findFirst({
+        where: { id: request.employee_id, company_id: companyId, deleted_at: null }, select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
+      const claimed = await tx.regularization_requests.updateMany({
+        where: { id: request.id, status: 'pending' },
+        data: { status: 'rejected', approved_by: approverId, rejection_reason: reason },
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
+      return { id: request.id, status: 'rejected' };
+    }, { isolationLevel: 'Serializable' });
   },
 
   getPendingOvertime: async (db, companyId) => {
@@ -466,39 +447,32 @@ const attendanceService = {
   },
 
   approveOvertime: async (db, id, companyId, { type }) => {
-    const record = await db.attendance.findFirst({
-      where: { id, employee: { company_id: companyId } },
-    });
-    if (!record) throw new Error('NOT_FOUND');
-
-    await db.attendance.update({
-      where: { id },
-      data:  { ot_status: 'approved', ot_type: type },
-    });
-
-    if (type === 'comp_off') {
-      const compOffType = await db.leave_types.findFirst({
-        where: { company_id: companyId, code: 'CO', deleted_at: null },
+    if (!['paid', 'comp_off'].includes(type)) throw new Error('INVALID_OVERTIME_TYPE');
+    return db.$transaction(async (tx) => {
+      const record = await tx.attendance.findFirst({
+        where: { id, employee: { company_id: companyId }, ot_status: 'pending', overtime_hours: { gt: 0 } },
       });
-      if (compOffType) {
-        const year = new Date(record.date).getFullYear();
-        await db.leave_balances.upsert({
-          where: {
-            employee_id_leave_type_id_year: {
-              employee_id: record.employee_id, leave_type_id: compOffType.id, year,
-            },
-          },
-          update: { accrued: { increment: record.overtime_hours >= 8 ? 1 : 0.5 } },
-          create: {
-            employee_id:   record.employee_id,
-            leave_type_id: compOffType.id,
-            year,
-            opening: 0,
-            accrued: record.overtime_hours >= 8 ? 1 : 0.5,
-          },
+      if (!record) throw new Error('NOT_FOUND');
+      const claimed = await tx.attendance.updateMany({
+        where: { id, ot_status: 'pending', employee: { company_id: companyId } },
+        data: { ot_status: 'approved', ot_type: type },
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
+      if (type === 'comp_off') {
+        const compOffType = await tx.leave_types.findFirst({
+          where: { company_id: companyId, code: 'CO', deleted_at: null },
         });
+        if (compOffType) {
+          const year = new Date(record.date).getFullYear();
+          await tx.leave_balances.upsert({
+            where: { employee_id_leave_type_id_year: { employee_id: record.employee_id, leave_type_id: compOffType.id, year } },
+            update: { accrued: { increment: record.overtime_hours >= 8 ? 1 : 0.5 } },
+            create: { employee_id: record.employee_id, leave_type_id: compOffType.id, year, opening: 0, accrued: record.overtime_hours >= 8 ? 1 : 0.5 },
+          });
+        }
       }
-    }
+      return { id, otStatus: 'approved', otType: type };
+    }, { isolationLevel: 'Serializable' });
   },
 
   getShifts: async (db, companyId) => {
