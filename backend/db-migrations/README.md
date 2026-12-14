@@ -52,6 +52,16 @@ The tenant Prisma schema is `backend/prisma/schema.prisma` and targets PostgreSQ
 
 Before creating tenant PostgreSQL migration SQL, establish the current tenant database schema and generate a PostgreSQL migration/baseline from the current tenant Prisma schema. Never use `migrate reset` on a database that may contain data. This tenant-schema work is separate from the central platform upgrade above.
 
+## Leave attendance provenance (2026-12-14)
+
+New tenant operational migration: `20261214_leave_attendance_provenance.sql`.
+
+- Adds nullable `attendance.leave_application_id` and `attendance.pre_leave_status` columns plus a foreign key/index.
+- Approved leave attendance marks retain the prior status and owning leave application. Cancelling an approved future leave can therefore restore the previous attendance state, or remove an attendance row created solely for that leave.
+- Apply only to tenant operational PostgreSQL databases after `leave_applications` and `attendance` exist. Never apply to the Central / Platform database.
+- The matching Prisma relation is included in `backend/prisma/schema.prisma`; regenerate the Prisma client after schema changes.
+- No production/customer database has been migrated by this code change. The baseline workflow tests this SQL migration twice in an isolated PostgreSQL schema.
+
 ## Payroll publication delivery ledger (2026-12-14)
 
 New tenant operational migration: `20261214_payroll_publication_delivery_ledger.sql`.
