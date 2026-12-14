@@ -44,6 +44,34 @@ const photoUpload = multer({
 router.use(auth);
 router.use(checkModuleEnabled('employees'));
 
+// Extended profile services operate on child tables keyed by employee_id.
+// Bind the parent Employee Master record to the authenticated company before
+// any nested address, education, family or previous-employment read/write.
+const requireCompanyEmployee = async (req, res, next) => {
+  try {
+    const employee = await req.db.employees.findFirst({
+      where: {
+        id: req.params.id,
+        company_id: req.user.companyId,
+        deleted_at: null,
+      },
+      select: { id: true },
+    });
+    if (!employee) {
+      return sendError(res, 'NOT_FOUND', 'Employee not found.', 404);
+    }
+    req.employee = employee;
+    return next();
+  } catch (error) {
+    return sendError(res, 'SERVER_ERROR', 'Unable to verify employee ownership.', 500);
+  }
+};
+
+router.use('/:id/addresses', requireCompanyEmployee);
+router.use('/:id/education', requireCompanyEmployee);
+router.use('/:id/family', requireCompanyEmployee);
+router.use('/:id/prev-employment', requireCompanyEmployee);
+
 let extLoaded = true;
 try {
   require('./employees.extended.controller');
