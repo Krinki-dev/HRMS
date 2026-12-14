@@ -48,7 +48,7 @@ These are inherited from prior source-audit notes and must be rechecked against 
 | GAP-0015 | E | Tenant-domain HR frontend uses legacy /hr API endpoints not mounted by current backend | P1 | Open | HRDashboard, HREmployees, HRAttendance, HRLeaves, HRPayroll versus server.js route mounts |
 | GAP-0016 | E | Tenant HR sidebar links and active App route paths are inconsistent | P1 | Open | /leave vs /leaves and visible links without tenant route declarations |
 | GAP-0017 | E | ESS nested absolute child routes do not begin with /ess | P1 | Open — Runtime Verify | App.jsx ESS route tree; reproduce with React Router v6 build/runtime test |
-| GAP-0018 | A | Attendance approval endpoints lack explicit permission checks; reject mutation omits company scope | P1 | Open | attendance.routes.js, attendance.controller.js and attendance.service.js approval/rejection paths |
+| GAP-0018 | A | Attendance approval endpoints lack explicit permission checks; reject mutation omits company scope | P1 | Fixed — exact-head CI verified | Approval/rejection routes enforce attendance.edit; service verifies employee company and uses conditional transactional decision writes |
 | GAP-0019 | F | CI has frontend build but lacks browser E2E and does not execute optional DB integration tests | P1 | Open | frontend-build.yml exists; add browser E2E and DB jobs that prove tests ran rather than skipped |
 | GAP-0020 | B/F | Company WebSocket broadcast ignores companyId and sends to every connected socket | P0 | Open | notifications.service.js pushToCompany and server.js socket registration; cross-company disclosure risk |
 | GAP-0021 | C/F | Subscription route registers paymentController.handleWebhook, which is not exported | P0 | Open — Boot Verify | subscription.routes.js + payment.controller.js exports; backend startup smoke test required |
@@ -1704,3 +1704,18 @@ Payroll still has open GAP-0138 (manual LOP full recalculation), GAP-0081 (salar
 - **GAP-0138 Payroll:** manual LOP edits now reload the effective month salary and recalculate paid days, all prorated salary components, gross, PF/ESI, PT, deductions, net and parent run aggregates transactionally. Added mathematical unit tests. Status: Open pending exact-head CI and disposable PostgreSQL integration acceptance.
 - Existing Payroll GAP-0106 and GAP-0081 source remediations remain pending exact-head CI/runtime acceptance; GAP-0086, GAP-0107, GAP-0139 and GAP-0145 remain separate open items. Do not sign off Payroll.
 - Evidence: `cycles/CYCLE-01-REMEDIATION-PHASE-115-ATTENDANCE-PAYROLL-LOP-AND-APPROVALS.md`. No production/customer DB, migration or deployment action; main untouched.
+
+
+## Phase 115 exact-head verification closeout — 2026-12-14
+
+Verified code/test commit: `31590b58adc14d3bd30384b6480885e70790ea11`.
+
+- **CI:** Backend Tests **503/503 passed, 0 failed, 0 skipped**; Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation all passed on this exact code/test commit.
+- **GAP-0018 P1 — Fixed, exact-head CI verified.** Approval/rejection endpoints have explicit `attendance.edit` route guards; service ownership checks bind requests to the authenticated company; state transitions use conditional writes inside a transaction.
+- **GAP-0123 P2 — Open, partially remediated.** Regularization approve/reject and overtime/comp-off approval are now Serializable transactions with pending-state claims. Unit regressions pass. Dedicated disposable PostgreSQL concurrent replay and injected rollback acceptance is still required before closure.
+- **GAP-0094 P2 — Open, partially remediated.** Attendance check-in/check-out now filter the related shift by company and active state. Leave `calculateDays` still needs the same correction and deliberate mismatched-assignment test.
+- **GAP-0112 P2 — Open, partially remediated.** Attendance bulk-mark now writes schema-declared `new_values` and returns `auditLogged: false` if audit persistence fails. Remaining Leave audit writers still require remediation.
+- **GAP-0138 P1 — Fixed, exact-head CI and disposable PostgreSQL integration verified.** Manual LOP edits recalculate paid days, all prorated salary components, gross, PF/ESI, PT, deductions, net and payroll-run aggregates in one Serializable transaction. Added unit arithmetic tests and real PostgreSQL aggregate reconciliation coverage.
+- **GAP-0106 P1 — Source remediation and PostgreSQL rollback test CI verified; Open pending explicit concurrency/retry acceptance.**
+- **GAP-0081 P1 — Source remediation/tests CI verified; Open pending authenticated API and adversarial two-company PostgreSQL acceptance.** GAP-0086, GAP-0107, GAP-0139 and GAP-0145 remain open and separate. Payroll is not production signed off.
+- No production/customer DB, migration, deployment, payment/email operation or protected `main` modification was performed.
