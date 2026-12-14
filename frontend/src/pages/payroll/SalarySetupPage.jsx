@@ -151,7 +151,7 @@ export default function SalarySetupPage() {
     });
   };
   const submitSalary = () => {
-    if (!assignEmp || !structId || !ctcAnnual || Number(ctcAnnual) <= 0) {
+    if (!assignEmp || !structId || !ctcAnnual || Number(ctcAnnual) <= 0 || !Number.isFinite(Number(ptMonthly)) || Number(ptMonthly) < 0 || !Number.isFinite(Number(tdsMonthly)) || Number(tdsMonthly) < 0) {
       toast.error('Select an employee, salary structure and valid annual CTC');
       return;
     }
@@ -272,11 +272,13 @@ export default function SalarySetupPage() {
             {currentSalary && (
               <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
                 <h3 className="font-semibold text-blue-900 mb-3">Current salary</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
                   <div><p className="text-xs text-blue-600">Annual CTC</p><p className="font-semibold">{formatINR(currentSalary.ctc_annual)}</p></div>
                   <div><p className="text-xs text-blue-600">Gross monthly</p><p className="font-semibold">{formatINR(currentSalary.gross_monthly)}</p></div>
                   <div><p className="text-xs text-blue-600">Net monthly</p><p className="font-semibold">{formatINR(currentSalary.net_monthly)}</p></div>
                   <div><p className="text-xs text-blue-600">Effective from</p><p className="font-semibold">{new Date(currentSalary.effective_from).toLocaleDateString('en-IN')}</p></div>
+                  <div><p className="text-xs text-blue-600">PT monthly</p><p className="font-semibold">{formatINR(currentSalary.pt_monthly)}</p></div>
+                  <div><p className="text-xs text-blue-600">TDS monthly</p><p className="font-semibold">{formatINR(currentSalary.tds_monthly)}</p></div>
                 </div>
               </div>
             )}
