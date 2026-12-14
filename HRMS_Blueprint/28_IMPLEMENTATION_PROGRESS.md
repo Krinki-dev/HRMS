@@ -1561,3 +1561,8 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 
 - Employee remediation source/tests at commit `9265af70e85eec8be02b8fad7a625fc8c177e9fb` passed all five GitHub checks (Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Infrastructure Compose Validation and Tenant PostgreSQL Baseline Generation).
 - This is CI verification of the committed changes, not closure of the underlying Employee gaps: authenticated A/B ownership/API proof, document role-matrix proof and real PostgreSQL rollback proof remain pending.
+
+
+### Phase 114 GAP-0081 read-path addendum
+
+- `getEmployeeSalary` now resolves the current salary structure separately using `id + authenticated company_id + deleted_at IS NULL`; mismatched/deleted structure metadata is returned as null. Added a negative read regression test. Exact-head CI pending.
