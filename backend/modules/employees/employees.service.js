@@ -565,19 +565,37 @@ const employeeService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  deleteBankAccount: async (db, companyId, employeeId, bankId) => {
-    const emp = await db.employees.findFirst({
+  deleteBankAccount: async (db, companyId, employeeId, bankId) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
       select: { id: true },
     });
     if (!emp) throw new Error('NOT_FOUND');
-    const bank = await db.employee_bank_accounts.findFirst({
+    const bank = await tx.employee_bank_accounts.findFirst({
       where: { id: bankId, employee_id: emp.id, deleted_at: null },
     });
     if (!bank) throw new Error('NOT_FOUND');
+
+    await tx.employee_bank_accounts.update({
+      where: { id: bankId },
+      data: { deleted_at: new Date(), is_primary: false },
+    });
+
+    if (bank.is_primary) {
+      const replacement = await tx.employee_bank_accounts.findFirst({
+        where: { employee_id: emp.id, id: { not: bankId }, deleted_at: null },
+        orderBy: { created_at: 'desc' },
+      });
+      if (replacement) {
+        await tx.employee_bank_accounts.updateMany({
+          where: { id: replacement.id, employee_id: emp.id, deleted_at: null },
+          data: { is_primary: true },
+        });
+      }
+    }
     logger.warn(`${THEME.ICONS.LOCK} Deleting bank account ${bankId} for employee: ${employeeId}`);
-    return db.employee_bank_accounts.update({ where: { id: bankId }, data: { deleted_at: new Date() } });
-  },
+    return { deleted: true };
+  }),
 
   getDocuments: async (db, companyId, employeeId) => {
     const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
