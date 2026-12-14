@@ -564,7 +564,7 @@ const employeeService = {
   },
 
   addDocument: async (db, companyId, employeeId, data) => {
-  const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId } });
+  const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
   if (!emp) throw new Error('NOT_FOUND');
   logger.info(`${THEME.ICONS.FILE} Uploading document "${data.documentType}" for employee: ${employeeId}`);
   return db.employee_documents.create({
@@ -580,6 +580,19 @@ const employeeService = {
     },
   });
 },
+
+  getDocumentFile: async (db, companyId, employeeId, docId) => {
+    const emp = await db.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!emp) throw new Error('NOT_FOUND');
+    const document = await db.employee_documents.findFirst({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+    });
+    if (!document) throw new Error('NOT_FOUND');
+    return document;
+  },
 
   deleteDocument: async (db, companyId, employeeId, docId) => {
     const emp = await db.employees.findFirst({
