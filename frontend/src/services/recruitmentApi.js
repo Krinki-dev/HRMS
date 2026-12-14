@@ -20,6 +20,8 @@ export const recruitmentApi = {
 
   listCandidates:   (params)          => api.get(`${BASE}/candidates`, { params }).then(r => r.data),
   getCandidate:     (id)              => api.get(`${BASE}/candidates/${id}`).then(r => r.data),
+  createCandidateVerificationLink: (id) => api.post(`${BASE}/candidates/${id}/verification-link`).then(r => r.data),
+  revokeCandidateVerificationLink: (id) => api.post(`${BASE}/candidates/${id}/verification-link/revoke`).then(r => r.data),
   addCandidate:     (data)            => api.post(`${BASE}/candidates`, data).then(r => r.data),
   updateCandidate:  (id, data)        => api.put(`${BASE}/candidates/${id}`, data).then(r => r.data),
   moveStage:        (id, data)        => api.put(`${BASE}/candidates/${id}/stage`, data).then(r => r.data),
