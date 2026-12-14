@@ -72,6 +72,18 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     },
   });
 
+  // Malformed cross-company child row: Company B employee linked to Company A's run.
+  // Every compliance reader must still filter by employee.company_id.
+  await db.payslips.create({
+    data: {
+      payroll_run_id: runA.id, employee_id: empB.id, month: MONTH, year: YEAR,
+      working_days: 22, present_days: 22, paid_days: 22,
+      gross: 900000, basic: 600000, hra: 300000,
+      pf_employee: 72000, pf_employer: 72000, esi_employee: 2500, esi_employer: 5000,
+      pt: 2500, tds: 15000, total_deductions: 92000, net_salary: 808000,
+    },
+  });
+
   t.after(async () => {
     await db.payslips.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { id: { in: [runA.id, runB.id] } } });
@@ -132,6 +144,15 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
         gross: 900000, basic: 600000, hra: 300000,
         pf_employee: 72000, pf_employer: 72000, esi_employee: 0, esi_employer: 0,
         pt: 2500, tds: 15000, total_deductions: 89500, net_salary: 810500,
+      },
+    });
+    await db.payslips.create({
+      data: {
+        payroll_run_id: curRunA.id, employee_id: empB.id, month: curMonth, year: curYear,
+        working_days: 22, present_days: 22, paid_days: 22,
+        gross: 900000, basic: 600000, hra: 300000,
+        pf_employee: 72000, pf_employer: 72000, esi_employee: 2500, esi_employer: 5000,
+        pt: 2500, tds: 15000, total_deductions: 92000, net_salary: 808000,
       },
     });
     t.after(async () => {
