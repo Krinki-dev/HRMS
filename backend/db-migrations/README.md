@@ -52,6 +52,16 @@ The tenant Prisma schema is `backend/prisma/schema.prisma` and targets PostgreSQ
 
 Before creating tenant PostgreSQL migration SQL, establish the current tenant database schema and generate a PostgreSQL migration/baseline from the current tenant Prisma schema. Never use `migrate reset` on a database that may contain data. This tenant-schema work is separate from the central platform upgrade above.
 
+## Payroll publication delivery ledger (2026-12-14)
+
+New tenant operational migration: `20261214_payroll_publication_delivery_ledger.sql`.
+
+- Adds one durable delivery record per payslip, with recipient, status, attempt count, claim token, lease expiry, sent timestamp and bounded error text.
+- Apply only to a tenant operational PostgreSQL database after the canonical tenant baseline and the `payroll_runs` / `payslips` tables exist. Never apply it to the Central / Platform database.
+- The matching Prisma model is `payroll_publication_deliveries` in `backend/prisma/schema.prisma`; regenerate the Prisma client after schema changes.
+- Publication is at-least-once around an ambiguous SMTP/network crash window: normal retries do not resend rows marked sent, concurrent workers use a conditional lease claim, and expired sending leases can be retried. SMTP acceptance followed by a process crash before recording `sent` can still produce a duplicate on retry; exactly-once delivery cannot be guaranteed by the database ledger alone.
+- No migration has been applied to a customer or production database by this code change. Verify backup/restore and tenant-specific rollout before deployment.
+
 ## Security notes
 
 - The application must set `app.current_tenant` inside the same transaction as tenant-scoped central queries; platform-admin operations must use the platform-admin RLS context.
