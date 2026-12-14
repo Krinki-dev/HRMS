@@ -633,7 +633,9 @@ export default function AddEmployeePage() {
     try {
       await employeeApi.saveDraftStep(draftId, step, getStepPayload(step), empId);
       if (show) toast.success('Draft saved', { id: 'ds' });
-    } catch {}
+    } catch (error) {
+      if (show) toast.error(error.response?.data?.message || error.message || 'Draft could not be saved. Please retry.');
+    }
   }
 
   // ─── Validation ───────────────────────────────────────────────────
