@@ -1537,3 +1537,13 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Detailed readiness report: `HRMS_Blueprint/cycles/CYCLE-01-EMPLOYEE-MODULE-READINESS-PHASE-113.md`.
 - Remaining: full Operational two-company PostgreSQL proof (GAP-0002/GAP-0046), Employee export permission (GAP-0096), public photo access decision/remediation (GAP-0037), dedicated document verifier workflow (GAP-0137), XLSX route wiring (GAP-0038), PII log redaction (GAP-0147), complete payload validation and real DB rollback proof (GAP-0141), candidate conversion concurrency/rollback proof (GAP-0132). Exact-head CI is pending.
 - Payroll may proceed in parallel; Employee-to-Payroll handoff gates remain open. No production DB/data/deployment changed; PR #7 remains Draft; `main` untouched.
+
+
+## 2026-12-14 — Phase 114 Payroll processing atomicity remediation
+
+- Moved Payroll `processRun` source reads, calculation, old-payslip deletion, replacement insertion, payroll-run totals/status update and leave-encashment paid-state update into one Prisma interactive transaction at Serializable isolation.
+- Constrained payroll-run update by run ID + authenticated company ID and encashment finalization by the selected company employee ID set.
+- Added a real PostgreSQL integration failure-injection case: force replacement payslip insert to fail after delete and verify old payslip + draft run state/totals survive rollback.
+- Detailed report: `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md`.
+- GAP-0106 remains P1 / OPEN pending exact-head CI and concurrent/retry acceptance. Payroll remains in assessment; GAP-0138, GAP-0081, GAP-0086, GAP-0107, GAP-0139 and GAP-0145 remain open.
+- No production salary/bank data, database, payment/email provider, migration or deployment was accessed or changed; PR #7 remains Draft; `main` untouched.
