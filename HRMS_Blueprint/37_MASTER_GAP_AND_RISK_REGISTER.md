@@ -1656,3 +1656,10 @@ Source changes now scope interview detail/update/cancel and offer accept/decline
 Focused route review found that the interview-feedback POST route relied on router-wide authentication/module enablement and did not require the Recruitment `edit` permission. The route now uses `can('edit')`, with a regression assertion in `backend/test/recruitment-ownership.test.js`. See `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-111-RECRUITMENT-FEEDBACK-PERMISSION.md`.
 
 **Disposition:** Source remediation committed; exact-head CI pending. GAP-0024 remains open until authenticated route-level authorization tests and real disposable PostgreSQL two-company tests pass. No production data or database was accessed.
+
+
+## Phase 112 — Operational PostgreSQL isolation CI evidence (2026-12-14)
+
+All five PR #7 CI checks passed at the audited head, but the passing jobs do not close GAP-0002. Central RLS tests use a restricted `hrms_app` role and cover Central tables. Operational payroll/compliance PostgreSQL tests use the disposable Operational database URL configured as PostgreSQL superuser; selected module ownership tests use mocked Prisma delegates. This is useful service-level regression evidence, not a complete shared-public two-company isolation proof or least-privilege Operational role validation.
+
+**Disposition:** GAP-0002 remains P0 / OPEN. Require a dedicated, mandatory Operational A/B PostgreSQL integration suite under a restricted non-owner application role; assert that it cannot skip; cover reads, writes, child relations, joins, exports/reports, raw SQL and background workers. See `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112-OPERATIONAL-POSTGRES-CI-COVERAGE.md`. No production/customer DB was accessed or changed.
