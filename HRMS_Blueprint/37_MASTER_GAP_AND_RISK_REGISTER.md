@@ -1719,3 +1719,22 @@ Verified code/test commit: `31590b58adc14d3bd30384b6480885e70790ea11`.
 - **GAP-0106 P1 — Source remediation and PostgreSQL rollback test CI verified; Open pending explicit concurrency/retry acceptance.**
 - **GAP-0081 P1 — Source remediation/tests CI verified; Open pending authenticated API and adversarial two-company PostgreSQL acceptance.** GAP-0086, GAP-0107, GAP-0139 and GAP-0145 remain open and separate. Payroll is not production signed off.
 - No production/customer DB, migration, deployment, payment/email operation or protected `main` modification was performed.
+
+
+## Phase 115 final verification — 2026-12-14
+
+**Verified code/test commit:** `4373e3519c08544b53de68b58515cc5a5e3b8793` — all five CI checks passed. Backend Tests: **514 passed, 0 failed, 0 skipped**; Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation also passed.
+
+- **GAP-0018 P1 — Fixed, exact-head CI verified:** attendance approval/rejection route permission guards and authenticated-company employee ownership checks.
+- **GAP-0094 P2 — Fixed, exact-head CI and disposable PostgreSQL verified:** Attendance check-in/check-out and Leave day calculation now apply effective-date and same-company active-shift predicates; foreign-company shift fixture is ignored.
+- **GAP-0112 P2 — Fixed, exact-head CI verified for Attendance and Leave:** audit writes use declared `new_values`; Attendance surfaces audit persistence failure.
+- **GAP-0123 P2 — Fixed for transactional replay/rollback behavior, exact-head CI and disposable PostgreSQL verified:** regularization approve/reject and overtime/comp-off approval are Serializable transactions with conditional pending-state claims; injected attendance-write failure rolls back request status; concurrent replays yield one decision and one comp-off credit. Dedicated PG foreign-request ownership scenario remains a possible additional hardening test.
+- **GAP-0106 P1 — Fixed, exact-head CI and disposable PostgreSQL verified:** processRun is transactionally atomic, claims only draft runs, and concurrent processors have a single winner; injected replacement-payslip failure rolls back old payslips and run totals.
+- **GAP-0107 P2 — Fixed, exact-head CI and disposable PostgreSQL verified:** paid leave encashments are linked to their generated payslip and are not marked paid without one.
+- **GAP-0138 P1 — Fixed, exact-head CI and disposable PostgreSQL verified:** manual LOP edits recalculate paid days, prorated components, statutory bases/deductions, net salary and run aggregates.
+- **GAP-0081 P1 — Fixed for salary-structure writer/read paths, exact-head CI and PostgreSQL foreign-structure rejection verified:** foreign/deleted structures are rejected before salary-history mutation.
+- **GAP-0086 P2 — Fixed for Payroll and Compliance child readers, exact-head CI and disposable PostgreSQL verified:** malformed foreign employee payslips linked to a company run are excluded from reports, aggregates and publication.
+- **GAP-0145 P2 — Fixed in source and exact-head CI verified:** email copy claims a PDF attachment only when a PDF buffer is supplied; otherwise it directs to the portal.
+- **GAP-0139 P2 remains Open:** no durable per-recipient publication delivery/idempotency ledger; repeated/partial email delivery still needs a deliberate safe retry design.
+- Attendance broader legacy API duplication/role-policy findings GAP-0071/GAP-0073 and full HR workflow E2E GAP-0007 remain open. Payroll is not production signed off while GAP-0139 and shared Operational DB/company integrity gates remain open.
+- No production/customer DB, migration, deployment, payment/email operation or protected `main` modification was performed.
