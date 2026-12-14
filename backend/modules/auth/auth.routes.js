@@ -498,6 +498,11 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'User not found.', 401);
     }
+    if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Employee account is no longer active.', 401);
+    }
     if (decoded.companyId && user.company_id && decoded.companyId !== user.company_id) {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
