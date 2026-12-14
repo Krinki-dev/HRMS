@@ -77,6 +77,22 @@ export default function EmployeeProfilePage() {
   const [photoUploading, setPhotoUploading]   = useState(false);
   const photoInputRef = React.useRef(null);
 
+  async function downloadEmployeeDocument(doc) {
+    try {
+      const blob = await employeeApi.downloadDocument(id, doc.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = doc.fileName || doc.documentName || 'employee-document';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to download this document.');
+    }
+  }
+
   const [docForm,   setDocForm]  = useState({ documentType: '', documentName: '', fileUrl: '', documentNumber: '' });
   const [bankForm,  setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '', accountType: 'savings' });
   const [loginEmail, setLoginEmail] = useState('');
@@ -617,10 +633,13 @@ export default function EmployeeProfilePage() {
                       {doc.isVerified && (
                         <span className="text-xs text-green-600 bg-green-50 px-2 py-0.5 rounded">✓ Verified</span>
                       )}
-                      {doc.fileUrl && (
+                      {doc.fileUrl?.startsWith('employee-documents/') ? (
+                        <button type="button" onClick={() => downloadEmployeeDocument(doc)}
+                          className="text-xs text-blue-600 hover:underline">Download</button>
+                      ) : doc.fileUrl ? (
                         <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer"
                           className="text-xs text-blue-600 hover:underline">View</a>
-                      )}
+                      ) : null}
                       {isHR && (
                         <button onClick={() => setDelDocId(doc.id)}
                           className="text-xs text-red-400 hover:text-red-600 px-1.5 py-0.5 rounded hover:bg-red-50">
