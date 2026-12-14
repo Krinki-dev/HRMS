@@ -245,7 +245,8 @@ const payrollService = {
       let remainingDays = Number(application.days) || 0;
       if (application.half_day) remainingDays = Math.min(remainingDays, 0.5);
       if (!leaveByEmployeeDate[application.employee_id]) leaveByEmployeeDate[application.employee_id] = {};
-      for (const dateKey of workingDateKeys) {
+      const applicationWorkingDates = workingDateKeysByEmployee[application.employee_id] || [];
+      for (const dateKey of applicationWorkingDates) {
         if (dateKey < fromKey || dateKey > toKey || remainingDays <= 0) continue;
         const leaveDays = Math.min(1, remainingDays);
         const previous = leaveByEmployeeDate[application.employee_id][dateKey];
