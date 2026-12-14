@@ -398,12 +398,16 @@ model attendance {
   ip_address      String?
   ot_status       String?
   ot_type         String?
+  leave_application_id String?
+  pre_leave_status String?
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
 
   employee employees @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  leave_application leave_applications? @relation(fields: [leave_application_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([employee_id, date])
+  @@index([leave_application_id])
   @@index([employee_id])
   @@index([date])
 }
@@ -519,6 +523,7 @@ model leave_applications {
 
   employee   employees   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attendance_records attendance[]
 
   @@index([employee_id])
   @@index([status])
