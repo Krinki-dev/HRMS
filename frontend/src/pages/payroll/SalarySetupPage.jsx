@@ -185,7 +185,7 @@ export default function SalarySetupPage() {
                     <div>
                       <p className="font-semibold text-gray-900">{structure.name}</p>
                       <p className="text-xs text-gray-500 mt-1">
-                        Basic {structure.components?.find((item) => item?.code === 'basic')?.value ?? 40}% of CTC · HRA {structure.components?.find((item) => item?.code === 'hra')?.value ?? 50}% of Basic
+                        Basic {structure.components?.find((item) => item?.code === 'basic')?.value ?? 40}% of CTC · HRA {structure.components?.find((item) => item?.code === 'hra')?.value ?? 50}% of Basic · Paid OT ×{structure.components?.find((item) => item?.code === 'overtime')?.value ?? 0}
                       </p>
                       <p className="text-xs text-gray-500 mt-1">
                         {structure._count?.employee_salaries || 0} salary assignments
