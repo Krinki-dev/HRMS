@@ -29,7 +29,7 @@ BEGIN
          ADD CONSTRAINT leave_applications_employee_active_dates_excl
          EXCLUDE USING gist (
            employee_id %I.gist_text_ops WITH =,
-           daterange(from_date::date, to_date::date, ''[]'') WITH &&
+           tsrange(from_date, to_date, ''[]'') WITH &&
          )
          WHERE (status NOT IN (''rejected'', ''cancelled''))',
       opclass_schema
