@@ -499,47 +499,70 @@ const employeeService = {
   },
 
   addBankAccount: async (db, companyId, employeeId, data) => {
-    const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId } });
-    if (!emp) throw new Error('NOT_FOUND');
-    logger.info(`${THEME.ICONS.BANK} Adding new bank account for employee: ${employeeId}`);
-    if (data.isPrimary !== false) {
-      await db.employee_bank_accounts.updateMany({
-        where: { employee_id: employeeId, deleted_at: null },
-        data:  { is_primary: false },
-      });
+    if (!data.bankName?.trim() || !data.accountNumber?.trim() || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(data.ifscCode || '').toUpperCase())) {
+      throw new Error('INVALID_BANK_ACCOUNT');
     }
-    return db.employee_bank_accounts.create({
-      data: {
-        employee_id:    employeeId,
-        bank_name:      data.bankName,
-        account_number: encrypt(data.accountNumber),
-        ifsc_code:      data.ifscCode.toUpperCase(),
-        account_type:   data.accountType || 'savings',
-        is_primary:     data.isPrimary !== false,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      const emp = await tx.employees.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!emp) throw new Error('NOT_FOUND');
+      logger.info(`${THEME.ICONS.BANK} Adding new bank account for employee: ${employeeId}`);
+      if (data.isPrimary !== false) {
+        await tx.employee_bank_accounts.updateMany({
+          where: { employee_id: employeeId, deleted_at: null },
+          data: { is_primary: false },
+        });
+      }
+      return tx.employee_bank_accounts.create({
+        data: {
+          employee_id: employeeId,
+          bank_name: data.bankName.trim(),
+          account_number: encrypt(data.accountNumber.trim()),
+          ifsc_code: data.ifscCode.toUpperCase(),
+          account_type: data.accountType || 'savings',
+          is_primary: data.isPrimary !== false,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   updateBankAccount: async (db, companyId, employeeId, bankId, data) => {
-    const emp = await db.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!emp) throw new Error('NOT_FOUND');
-    const bank = await db.employee_bank_accounts.findFirst({
-      where: { id: bankId, employee_id: emp.id, deleted_at: null },
-    });
-    if (!bank) throw new Error('NOT_FOUND');
-    logger.info(`${THEME.ICONS.PROCESS} Updating bank account ${bankId} for employee: ${employeeId}`);
-    return db.employee_bank_accounts.update({
-      where: { id: bankId },
-      data: {
-        bank_name:    data.bankName    ?? bank.bank_name,
-        ifsc_code:    data.ifscCode    ? data.ifscCode.toUpperCase() : bank.ifsc_code,
-        account_type: data.accountType ?? bank.account_type,
-        is_primary:   data.isPrimary   ?? bank.is_primary,
-      },
-    });
+    if (data.ifscCode !== undefined && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(data.ifscCode || '').toUpperCase())) {
+      throw new Error('INVALID_BANK_ACCOUNT');
+    }
+    if (data.accountNumber !== undefined && !String(data.accountNumber || '').trim()) {
+      throw new Error('INVALID_BANK_ACCOUNT');
+    }
+    return db.$transaction(async (tx) => {
+      const emp = await tx.employees.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!emp) throw new Error('NOT_FOUND');
+      const bank = await tx.employee_bank_accounts.findFirst({
+        where: { id: bankId, employee_id: emp.id, deleted_at: null },
+      });
+      if (!bank) throw new Error('NOT_FOUND');
+      logger.info(`${THEME.ICONS.PROCESS} Updating bank account ${bankId} for employee: ${employeeId}`);
+      if (data.isPrimary === true) {
+        await tx.employee_bank_accounts.updateMany({
+          where: { employee_id: employeeId, id: { not: bankId }, deleted_at: null },
+          data: { is_primary: false },
+        });
+      }
+      return tx.employee_bank_accounts.update({
+        where: { id: bankId },
+        data: {
+          bank_name: data.bankName !== undefined ? data.bankName.trim() : bank.bank_name,
+          account_number: data.accountNumber !== undefined ? encrypt(String(data.accountNumber).trim()) : bank.account_number,
+          ifsc_code: data.ifscCode !== undefined ? data.ifscCode.toUpperCase() : bank.ifsc_code,
+          account_type: data.accountType ?? bank.account_type,
+          is_primary: data.isPrimary ?? bank.is_primary,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   deleteBankAccount: async (db, companyId, employeeId, bankId) => {
