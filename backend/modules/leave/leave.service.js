@@ -240,6 +240,7 @@ const leaveService = {
         update: { company_id: companyId, lock_version: { increment: 1 } },
         create: { employee_id: employeeId, company_id: companyId, lock_version: 1 },
       });
+      await tx.$queryRaw`SELECT employee_id FROM employee_leave_locks WHERE employee_id = ${employeeId} FOR UPDATE`;
       logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
 
       const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
