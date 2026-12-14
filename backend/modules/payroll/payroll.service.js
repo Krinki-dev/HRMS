@@ -141,21 +141,10 @@ const payrollService = {
       },
     });
 
-    const workingDays = await payrollService._getWorkingDays(tx, companyId, month, year, daysInMonth);
-
     const holidayRows = await tx.holidays.findMany({
       where: { company_id: companyId, deleted_at: null, date: { gte: startDate, lte: endDate } },
-      select: { date: true },
+      select: { date: true, applicable_branches: true },
     });
-    const holidayKeys = new Set(holidayRows.map((holiday) => new Date(holiday.date).toISOString().slice(0, 10)));
-    const workingDateKeys = [];
-    for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(Date.UTC(year, month - 1, day));
-      const dayOfWeek = date.getUTCDay();
-      const key = date.toISOString().slice(0, 10);
-      if (dayOfWeek !== 0 && dayOfWeek !== 6 && !holidayKeys.has(key)) workingDateKeys.push(key);
-    }
-
     const companyEmpIds = employees.map((employee) => employee.id);
     const shiftAssignments = companyEmpIds.length > 0
       ? await tx.employee_shifts.findMany({
@@ -169,11 +158,42 @@ const payrollService = {
           orderBy: { effective_from: 'desc' },
         })
       : [];
-    const shiftHoursByEmployee = {};
+    const shiftByEmployeeDate = {};
     for (const assignment of shiftAssignments) {
-      if (!shiftHoursByEmployee[assignment.employee_id] && assignment.shift?.total_hours > 0) {
-        shiftHoursByEmployee[assignment.employee_id] = assignment.shift.total_hours;
+      const from = new Date(assignment.effective_from).toISOString().slice(0, 10);
+      const to = assignment.effective_to ? new Date(assignment.effective_to).toISOString().slice(0, 10) : null;
+      if (!shiftByEmployeeDate[assignment.employee_id]) shiftByEmployeeDate[assignment.employee_id] = [];
+      shiftByEmployeeDate[assignment.employee_id].push({
+        from,
+        to,
+        totalHours: Number(assignment.shift?.total_hours) > 0 ? Number(assignment.shift.total_hours) : 8,
+        weekOffs: payrollService._parseJSON(assignment.shift?.week_offs, [0, 6]).map(Number),
+      });
+    }
+    const workingDateKeysByEmployee = {};
+    const scheduledHoursByEmployee = {};
+    for (const employee of employees) {
+      const employeeShiftRows = shiftByEmployeeDate[employee.id] || [];
+      const applicableHolidayKeys = new Set(holidayRows
+        .filter((holiday) => {
+          const branches = payrollService._parseJSON(holiday.applicable_branches, []);
+          return !Array.isArray(branches) || branches.length === 0 || branches.includes(employee.branch_id);
+        })
+        .map((holiday) => new Date(holiday.date).toISOString().slice(0, 10)));
+      const workingDates = [];
+      let scheduledHoursTotal = 0;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(Date.UTC(year, month - 1, day));
+        const key = date.toISOString().slice(0, 10);
+        if (applicableHolidayKeys.has(key)) continue;
+        const assignment = employeeShiftRows.find((row) => row.from <= key && (!row.to || row.to >= key));
+        const weekOffs = assignment?.weekOffs || [0, 6];
+        if (weekOffs.includes(date.getUTCDay())) continue;
+        workingDates.push(key);
+        scheduledHoursTotal += assignment?.totalHours || 8;
       }
+      workingDateKeysByEmployee[employee.id] = workingDates;
+      scheduledHoursByEmployee[employee.id] = workingDates.length > 0 ? scheduledHoursTotal / workingDates.length : 8;
     }
 
     const attendanceRecs = await tx.attendance.findMany({
@@ -266,6 +286,8 @@ const payrollService = {
 
       const att = attMap[emp.id] || { present: 0, onLeave: 0, otHours: 0, byDate: {} };
       const approvedLeave = leaveByEmployeeDate[emp.id] || {};
+      const workingDateKeys = workingDateKeysByEmployee[emp.id] || [];
+      const workingDays = workingDateKeys.length;
       let lopDays = 0;
       for (const dateKey of workingDateKeys) {
         const status = att.byDate[dateKey];
@@ -302,7 +324,7 @@ const payrollService = {
         ? salaryComponents.find((component) => component?.code === 'overtime')
         : null;
       const overtimeMultiplier = Math.max(0, Math.min(5, Number(overtimeRule?.value) || 0));
-      const scheduledHours = shiftHoursByEmployee[emp.id] || 8;
+      const scheduledHours = scheduledHoursByEmployee[emp.id] || 8;
       const overtimeAmount = att.otHours > 0 && overtimeMultiplier > 0 && workingDays > 0
         ? Math.round((salary.gross_monthly / (workingDays * scheduledHours)) * att.otHours * overtimeMultiplier)
         : 0;
