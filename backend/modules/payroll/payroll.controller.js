@@ -14,8 +14,9 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'NAME_REQUIRED')          return sendError(res, ERROR_CODES.VALIDATION,  'Name is required.');
     if (e.message === 'EMPLOYEE_NOT_FOUND')     return sendError(res, ERROR_CODES.NOT_FOUND,   'Employee not found.', 404);
     if (e.message === 'SALARY_STRUCTURE_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Salary structure not found for this company.', 404);
+    if (e.message === 'STRUCTURE_IN_USE') return sendError(res, ERROR_CODES.VALIDATION, 'This salary structure is assigned to salary history and cannot be deleted.', 409);
     if (e.message === 'INVALID_SALARY_INPUT') return sendError(res, ERROR_CODES.VALIDATION, 'Salary amounts and CTC must be valid non-negative whole paise values.', 400);
-    if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'New salary effective date must be later than the current salary effective date.', 400);
+    if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'New salary effective date must not be earlier than the current salary effective date.', 400);
     console.error('[Payroll]', e.message, e.stack?.split('\n')[1]);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
