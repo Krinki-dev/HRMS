@@ -61,3 +61,10 @@ The CI test runner invokes `npm test`, so the workflow's successful status alone
 ## 5. Release decision
 
 GAP-0002 remains P0 / OPEN. Shared Operational `public` schema must not be represented as production-safe until the complete two-company PostgreSQL matrix passes. The baseline-generation workflow remains review-only; its generated Prisma SQL does not supply RLS policies, functions, triggers, grants, extensions or custom types. No production/customer database was accessed or changed. PR #7 remains Draft; `main` is untouched.
+
+
+## 6. Partial remediation started — restricted Operational role
+
+On 2026-12-14, CI was changed so the payroll and compliance PostgreSQL integration tests connect as `hrms_operational_app`, not the PostgreSQL superuser. The new setup script grants schema usage and table/sequence DML, then asserts the role is not superuser, database/role creator or `BYPASSRLS`. Added `backend/test/operational-restricted-role.integration.test.js` to verify the actual test connection is the expected non-owner role and has only the intended runtime-level access.
+
+Commits: `3af5ac4` (role setup), `cd745cd` (workflow wiring), `e02aec6` (operator test documentation), `64a168f` (role assertion integration test). CI on head `64a168fd0da4d2dd5083adb20a5487e54dcfebab` is queued; do not mark this tranche verified until all checks complete. This improves least-privilege test realism but does not add Operational RLS or close GAP-0002.
