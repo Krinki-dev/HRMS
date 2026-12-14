@@ -327,9 +327,10 @@ const leaveService = {
       logger.info(`${THEME.ICONS.SUCCESS} Approving leave: ${applicationId} by ${approverId}`);
       const ownership = { company_id: companyId, ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}) };
       const app = await tx.leave_applications.findFirst({
-        where: { id: applicationId, status: 'pending', employee: ownership },
+        where: { id: applicationId, employee: ownership },
       });
       if (!app) throw new Error('NOT_FOUND');
+      if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
         where: { id: applicationId, status: 'pending', employee: ownership },
