@@ -406,7 +406,8 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       });
       assert.equal(finalLedger.length, 2, 'one durable delivery row per payslip');
       assert.ok(finalLedger.every((row) => row.status === 'sent'));
-      assert.equal(finalLedger.find((row) => row.payslip_id === (await db.payslips.findFirst({ where: { payroll_run_id: run.id, employee_id: emp1.id } })).id).attempt_count, 2);
+      const emp1Payslip = await db.payslips.findFirst({ where: { payroll_run_id: run.id, employee_id: emp1.id } });
+      assert.equal(finalLedger.find((row) => row.payslip_id === emp1Payslip.id).attempt_count, 2);
     } finally {
       emailService.sendPayslip = originalSendPayslip;
     }
