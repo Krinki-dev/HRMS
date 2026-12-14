@@ -16,7 +16,7 @@ test('regularization submission uses only Prisma fields declared by the model', 
   const requestedCheckIn = new Date('2026-11-28T03:30:00.000Z');
   const requestedCheckOut = new Date('2026-11-28T14:00:00.000Z');
 
-  const db = {
+  const tx = {
     employees: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, { id: EMPLOYEE_A, company_id: COMPANY_A, deleted_at: null });
@@ -28,6 +28,10 @@ test('regularization submission uses only Prisma fields declared by the model', 
       create: async ({ data }) => { createData = data; return data; },
     },
   };
+  const db = { $transaction: async (callback, options) => {
+    assert.deepEqual(options, { isolationLevel: 'Serializable' });
+    return callback(tx);
+  } };
 
   await service.submitRegularization(db, EMPLOYEE_A, COMPANY_A, {
     date: '2026-11-28',

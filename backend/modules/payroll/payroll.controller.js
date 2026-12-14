@@ -7,6 +7,8 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'NOT_FOUND')              return sendError(res, ERROR_CODES.NOT_FOUND,   'Not found.', 404);
     if (e.message === 'ALREADY_EXISTS')         return sendError(res, ERROR_CODES.VALIDATION,  'Payroll run already exists for this month.');
     if (e.message === 'ALREADY_LOCKED')         return sendError(res, ERROR_CODES.VALIDATION,  'Payroll run is locked.');
+    if (e.message === 'RUN_ALREADY_PROCESSING') return sendError(res, ERROR_CODES.VALIDATION, 'Payroll run is already being processed. Retry shortly.', 409);
+    if (e.message === 'RUN_NOT_PROCESSABLE') return sendError(res, ERROR_CODES.VALIDATION, 'Payroll run is not in a processable state.', 409);
     if (e.message === 'NOT_PROCESSED')          return sendError(res, ERROR_CODES.VALIDATION,  'Run must be processed before locking.');
     if (e.message === 'NOT_LOCKED')             return sendError(res, ERROR_CODES.VALIDATION,  'Run must be locked before publishing.');
     if (e.message === 'RUN_LOCKED')             return sendError(res, ERROR_CODES.VALIDATION,  'Cannot edit a locked payroll run.');

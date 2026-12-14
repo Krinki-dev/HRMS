@@ -100,314 +100,330 @@ const payrollService = {
     return run;
   },
 
-  processRun: async (db, runId, companyId, processedBy) => db.$transaction(async (tx) => {
-    const run = await tx.payroll_runs.findFirst({
-      where: { id: runId, company_id: companyId },
-    });
-    if (!run)               throw new Error('NOT_FOUND');
-    if (['locked', 'published'].includes(run.status)) throw new Error('ALREADY_LOCKED');
+  processRun: async (db, runId, companyId, processedBy) => {
+    try {
+      return await db.$transaction(async (tx) => {
+        const run = await tx.payroll_runs.findFirst({
+          where: { id: runId, company_id: companyId },
+        });
+        if (!run) throw new Error('NOT_FOUND');
+        if (['locked', 'published'].includes(run.status)) throw new Error('ALREADY_LOCKED');
+        if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_NOT_PROCESSABLE');
 
-    const previousPayslips = await tx.payslips.findMany({
-      where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
-      select: { id: true },
-    });
-    if (previousPayslips.length > 0) {
-      await tx.leave_encashments.updateMany({
-        where: { payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
-        data: { status: 'approved', payslip_id: null },
-      });
-    }
+        // Claim the exact observed state before any replacement writes. The claim,
+        // payslip replacement, encashment linkage and totals all commit together.
+        const claimed = await tx.payroll_runs.updateMany({
+          where: { id: runId, company_id: companyId, status: run.status },
+          data: { status: 'processing' },
+        });
+        if (claimed.count !== 1) throw new Error('RUN_ALREADY_PROCESSING');
 
-    const { month, year } = run;
-    const daysInMonth = new Date(year, month, 0).getDate();
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month - 1, daysInMonth, 23, 59, 59, 999);
+        const previousPayslips = await tx.payslips.findMany({
+          where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
+          select: { id: true },
+        });
+        if (previousPayslips.length > 0) {
+          await tx.leave_encashments.updateMany({
+            where: { payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
+            data: { status: 'approved', payslip_id: null },
+          });
+        }
 
-    const employees = await tx.employees.findMany({
-      where: {
-        company_id: companyId,
-        status: { in: ['active', 'probation', 'notice'] },
-        deleted_at: null,
-      },
-      include: {
-        salaries: {
-          include: { salary_structure: { select: { components: true } } },
+        const { month, year } = run;
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const startDate = new Date(year, month - 1, 1);
+        const endDate = new Date(year, month - 1, daysInMonth, 23, 59, 59, 999);
+
+        const employees = await tx.employees.findMany({
           where: {
-            effective_from: { lte: endDate },
-            OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
+            company_id: companyId,
+            status: { in: ['active', 'probation', 'notice'] },
+            deleted_at: null,
           },
-          orderBy: { effective_from: 'desc' },
-          take: 1,
-        },
-      },
-    });
+          include: {
+            salaries: {
+              include: { salary_structure: { select: { components: true } } },
+              where: {
+                effective_from: { lte: endDate },
+                OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
+              },
+              orderBy: { effective_from: 'desc' },
+              take: 1,
+            },
+          },
+        });
 
-    const holidayRows = await tx.holidays.findMany({
-      where: { company_id: companyId, deleted_at: null, date: { gte: startDate, lte: endDate } },
-      select: { date: true, applicable_branches: true },
-    });
-    const companyEmpIds = employees.map((employee) => employee.id);
-    const shiftAssignments = companyEmpIds.length > 0
-      ? await tx.employee_shifts.findMany({
+        const holidayRows = await tx.holidays.findMany({
+          where: { company_id: companyId, deleted_at: null, date: { gte: startDate, lte: endDate } },
+          select: { date: true, applicable_branches: true },
+        });
+        const companyEmpIds = employees.map((employee) => employee.id);
+        const shiftAssignments = companyEmpIds.length > 0
+          ? await tx.employee_shifts.findMany({
+              where: {
+                employee_id: { in: companyEmpIds },
+                effective_from: { lte: endDate },
+                OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
+                shift: { company_id: companyId, deleted_at: null },
+              },
+              include: { shift: { select: { total_hours: true, week_offs: true } } },
+              orderBy: { effective_from: 'desc' },
+            })
+          : [];
+        const shiftByEmployeeDate = {};
+        for (const assignment of shiftAssignments) {
+          const from = new Date(assignment.effective_from).toISOString().slice(0, 10);
+          const to = assignment.effective_to ? new Date(assignment.effective_to).toISOString().slice(0, 10) : null;
+          if (!shiftByEmployeeDate[assignment.employee_id]) shiftByEmployeeDate[assignment.employee_id] = [];
+          const configuredWeekOffs = payrollService._parseJSON(assignment.shift?.week_offs, [0, 6]);
+          const weekOffs = Array.isArray(configuredWeekOffs)
+            ? configuredWeekOffs.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+            : [0, 6];
+          shiftByEmployeeDate[assignment.employee_id].push({
+            from,
+            to,
+            totalHours: Number(assignment.shift?.total_hours) > 0 ? Number(assignment.shift.total_hours) : 8,
+            weekOffs: weekOffs.length > 0 ? weekOffs : [0, 6],
+          });
+        }
+        const workingDateKeysByEmployee = {};
+        const scheduledHoursByEmployee = {};
+        for (const employee of employees) {
+          const employeeShiftRows = shiftByEmployeeDate[employee.id] || [];
+          const applicableHolidayKeys = new Set(holidayRows
+            .filter((holiday) => {
+              const branches = payrollService._parseJSON(holiday.applicable_branches, []);
+              return !Array.isArray(branches) || branches.length === 0 || branches.includes(employee.branch_id);
+            })
+            .map((holiday) => new Date(holiday.date).toISOString().slice(0, 10)));
+          const workingDates = [];
+          let scheduledHoursTotal = 0;
+          for (let day = 1; day <= daysInMonth; day++) {
+            const date = new Date(Date.UTC(year, month - 1, day));
+            const key = date.toISOString().slice(0, 10);
+            if (applicableHolidayKeys.has(key)) continue;
+            const assignment = employeeShiftRows.find((row) => row.from <= key && (!row.to || row.to >= key));
+            const weekOffs = assignment?.weekOffs || [0, 6];
+            if (weekOffs.includes(date.getUTCDay())) continue;
+            workingDates.push(key);
+            scheduledHoursTotal += assignment?.totalHours || 8;
+          }
+          workingDateKeysByEmployee[employee.id] = workingDates;
+          scheduledHoursByEmployee[employee.id] = workingDates.length > 0 ? scheduledHoursTotal / workingDates.length : 8;
+        }
+
+        const attendanceRecs = await tx.attendance.findMany({
           where: {
-            employee_id: { in: companyEmpIds },
-            effective_from: { lte: endDate },
-            OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
-            shift: { company_id: companyId, deleted_at: null },
+            date: { gte: startDate, lte: endDate },
+            employee: { company_id: companyId, deleted_at: null },
           },
-          include: { shift: { select: { total_hours: true, week_offs: true } } },
-          orderBy: { effective_from: 'desc' },
-        })
-      : [];
-    const shiftByEmployeeDate = {};
-    for (const assignment of shiftAssignments) {
-      const from = new Date(assignment.effective_from).toISOString().slice(0, 10);
-      const to = assignment.effective_to ? new Date(assignment.effective_to).toISOString().slice(0, 10) : null;
-      if (!shiftByEmployeeDate[assignment.employee_id]) shiftByEmployeeDate[assignment.employee_id] = [];
-      const configuredWeekOffs = payrollService._parseJSON(assignment.shift?.week_offs, [0, 6]);
-      const weekOffs = Array.isArray(configuredWeekOffs)
-        ? configuredWeekOffs.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
-        : [0, 6];
-      shiftByEmployeeDate[assignment.employee_id].push({
-        from,
-        to,
-        totalHours: Number(assignment.shift?.total_hours) > 0 ? Number(assignment.shift.total_hours) : 8,
-        weekOffs: weekOffs.length > 0 ? weekOffs : [0, 6],
-      });
-    }
-    const workingDateKeysByEmployee = {};
-    const scheduledHoursByEmployee = {};
-    for (const employee of employees) {
-      const employeeShiftRows = shiftByEmployeeDate[employee.id] || [];
-      const applicableHolidayKeys = new Set(holidayRows
-        .filter((holiday) => {
-          const branches = payrollService._parseJSON(holiday.applicable_branches, []);
-          return !Array.isArray(branches) || branches.length === 0 || branches.includes(employee.branch_id);
-        })
-        .map((holiday) => new Date(holiday.date).toISOString().slice(0, 10)));
-      const workingDates = [];
-      let scheduledHoursTotal = 0;
-      for (let day = 1; day <= daysInMonth; day++) {
-        const date = new Date(Date.UTC(year, month - 1, day));
-        const key = date.toISOString().slice(0, 10);
-        if (applicableHolidayKeys.has(key)) continue;
-        const assignment = employeeShiftRows.find((row) => row.from <= key && (!row.to || row.to >= key));
-        const weekOffs = assignment?.weekOffs || [0, 6];
-        if (weekOffs.includes(date.getUTCDay())) continue;
-        workingDates.push(key);
-        scheduledHoursTotal += assignment?.totalHours || 8;
-      }
-      workingDateKeysByEmployee[employee.id] = workingDates;
-      scheduledHoursByEmployee[employee.id] = workingDates.length > 0 ? scheduledHoursTotal / workingDates.length : 8;
-    }
+          select: { employee_id: true, date: true, status: true, overtime_hours: true, ot_status: true, ot_type: true },
+        });
 
-    const attendanceRecs = await tx.attendance.findMany({
-      where: {
-        date: { gte: startDate, lte: endDate },
-        employee: { company_id: companyId, deleted_at: null },
-      },
-      select: { employee_id: true, date: true, status: true, overtime_hours: true, ot_status: true, ot_type: true },
-    });
+        const attMap = {};
+        for (const record of attendanceRecs) {
+          if (!attMap[record.employee_id]) attMap[record.employee_id] = { present: 0, onLeave: 0, otHours: 0, byDate: {} };
+          const employeeAttendance = attMap[record.employee_id];
+          const dateKey = new Date(record.date).toISOString().slice(0, 10);
+          employeeAttendance.byDate[dateKey] = record.status;
+          if (record.status === 'present') employeeAttendance.present++;
+          else if (record.status === 'half_day') employeeAttendance.present += 0.5;
+          else if (record.status === 'on_leave') employeeAttendance.onLeave++;
+          if (record.ot_status === 'approved' && record.ot_type === 'pay') employeeAttendance.otHours += record.overtime_hours || 0;
+        }
 
-    const attMap = {};
-    for (const record of attendanceRecs) {
-      if (!attMap[record.employee_id]) attMap[record.employee_id] = { present: 0, onLeave: 0, otHours: 0, byDate: {} };
-      const employeeAttendance = attMap[record.employee_id];
-      const dateKey = new Date(record.date).toISOString().slice(0, 10);
-      employeeAttendance.byDate[dateKey] = record.status;
-      if (record.status === 'present') employeeAttendance.present++;
-      else if (record.status === 'half_day') employeeAttendance.present += 0.5;
-      else if (record.status === 'on_leave') employeeAttendance.onLeave++;
-      if (record.ot_status === 'approved' && record.ot_type === 'pay') employeeAttendance.otHours += record.overtime_hours || 0;
-    }
-
-    const leaveApplications = await tx.leave_applications.findMany({
-      where: {
-        employee_id: { in: employees.map((employee) => employee.id) },
-        status: 'approved',
-        from_date: { lte: endDate },
-        to_date: { gte: startDate },
-        leave_type: { company_id: companyId, deleted_at: null },
-      },
-      select: {
-        employee_id: true,
-        from_date: true,
-        to_date: true,
-        days: true,
-        half_day: true,
-        leave_type: { select: { is_paid: true } },
-      },
-    });
-
-    const leaveByEmployeeDate = {};
-    for (const application of leaveApplications) {
-      const fromKey = new Date(application.from_date).toISOString().slice(0, 10);
-      const toKey = new Date(application.to_date).toISOString().slice(0, 10);
-      let remainingDays = Number(application.days) || 0;
-      if (application.half_day) remainingDays = Math.min(remainingDays, 0.5);
-      if (!leaveByEmployeeDate[application.employee_id]) leaveByEmployeeDate[application.employee_id] = {};
-      const applicationWorkingDates = workingDateKeysByEmployee[application.employee_id] || [];
-      for (const dateKey of applicationWorkingDates) {
-        if (dateKey < fromKey || dateKey > toKey || remainingDays <= 0) continue;
-        const leaveDays = Math.min(1, remainingDays);
-        const previous = leaveByEmployeeDate[application.employee_id][dateKey];
-        leaveByEmployeeDate[application.employee_id][dateKey] = {
-          days: Math.max(previous?.days || 0, leaveDays),
-          isPaid: previous ? previous.isPaid && application.leave_type.is_paid : application.leave_type.is_paid,
-        };
-        remainingDays -= leaveDays;
-      }
-    }
-
-    const encashments = companyEmpIds.length > 0
-      ? await tx.leave_encashments.findMany({
+        const leaveApplications = await tx.leave_applications.findMany({
           where: {
-            employee_id:    { in: companyEmpIds },
-            status:         'approved',
-            add_to_payroll: true,
-            payslip_id:     null,
+            employee_id: { in: employees.map((employee) => employee.id) },
+            status: 'approved',
+            from_date: { lte: endDate },
+            to_date: { gte: startDate },
+            leave_type: { company_id: companyId, deleted_at: null },
           },
-        })
-      : [];
+          select: {
+            employee_id: true,
+            from_date: true,
+            to_date: true,
+            days: true,
+            half_day: true,
+            leave_type: { select: { is_paid: true } },
+          },
+        });
 
-    const encashMap = {};
-    for (const e of encashments) {
-      encashMap[e.employee_id] = (encashMap[e.employee_id] || 0) + e.total_amount;
+        const leaveByEmployeeDate = {};
+        for (const application of leaveApplications) {
+          const fromKey = new Date(application.from_date).toISOString().slice(0, 10);
+          const toKey = new Date(application.to_date).toISOString().slice(0, 10);
+          let remainingDays = Number(application.days) || 0;
+          if (application.half_day) remainingDays = Math.min(remainingDays, 0.5);
+          if (!leaveByEmployeeDate[application.employee_id]) leaveByEmployeeDate[application.employee_id] = {};
+          const applicationWorkingDates = workingDateKeysByEmployee[application.employee_id] || [];
+          for (const dateKey of applicationWorkingDates) {
+            if (dateKey < fromKey || dateKey > toKey || remainingDays <= 0) continue;
+            const leaveDays = Math.min(1, remainingDays);
+            const previous = leaveByEmployeeDate[application.employee_id][dateKey];
+            leaveByEmployeeDate[application.employee_id][dateKey] = {
+              days: Math.max(previous?.days || 0, leaveDays),
+              isPaid: previous ? previous.isPaid && application.leave_type.is_paid : application.leave_type.is_paid,
+            };
+            remainingDays -= leaveDays;
+          }
+        }
+
+        const encashments = companyEmpIds.length > 0
+          ? await tx.leave_encashments.findMany({
+              where: {
+                employee_id:    { in: companyEmpIds },
+                status:         'approved',
+                add_to_payroll: true,
+                payslip_id:     null,
+              },
+            })
+          : [];
+
+        const encashMap = {};
+        for (const e of encashments) {
+          encashMap[e.employee_id] = (encashMap[e.employee_id] || 0) + e.total_amount;
+        }
+
+        const bonuses = await tx.payroll_bonuses.findMany({
+          where: { payroll_run_id: runId, employee_id: { in: companyEmpIds } },
+        });
+        const bonusMap = {};
+        for (const b of bonuses) {
+          bonusMap[b.employee_id] = (bonusMap[b.employee_id] || 0) + b.amount;
+        }
+
+        let totalGross = 0, totalDeductions = 0, totalNet = 0;
+        const payslips = [];
+
+        for (const emp of employees) {
+          const salary = emp.salaries[0];
+          if (!salary) continue;
+
+          const att = attMap[emp.id] || { present: 0, onLeave: 0, otHours: 0, byDate: {} };
+          const approvedLeave = leaveByEmployeeDate[emp.id] || {};
+          const workingDateKeys = workingDateKeysByEmployee[emp.id] || [];
+          const workingDays = workingDateKeys.length;
+          let lopDays = 0;
+          for (const dateKey of workingDateKeys) {
+            const status = att.byDate[dateKey];
+            const leave = approvedLeave[dateKey];
+            const paidLeaveDays = leave?.isPaid ? leave.days : 0;
+            const unpaidLeaveDays = leave && !leave.isPaid ? leave.days : 0;
+            if (status === 'present') continue;
+            if (status === 'absent') lopDays += Math.max(0, 1 - paidLeaveDays);
+            else if (status === 'half_day') lopDays += Math.max(0, 0.5 - paidLeaveDays);
+            else if (status === 'on_leave') lopDays += leave ? unpaidLeaveDays : 1;
+            // Missing attendance is not proof of absence. Only explicit absent/on-leave
+            // records or approved unpaid leave should reduce paid days.
+          }
+          lopDays = Math.min(workingDays, Math.max(0, lopDays));
+          const paidDays = Math.max(0, workingDays - lopDays);
+          const ratio    = workingDays > 0 ? paidDays / workingDays : 1;
+
+          const basic   = Math.round(salary.basic * ratio);
+          const hra     = Math.round(salary.hra   * ratio);
+          const da      = Math.round((salary.da    || 0) * ratio);
+          const ta      = Math.round((salary.ta    || 0) * ratio);
+          const special = Math.round((salary.special_allowance || 0) * ratio);
+          const gross   = basic + hra + da + ta + special;
+
+          const pfEmployee  = payrollService._calcPF(basic,  salary.pf_employee);
+          const pfEmployer  = payrollService._calcPF(basic,  salary.pf_employer);
+          const esiEmployee = payrollService._calcESI(gross, salary.esi_employee);
+          const esiEmployer = payrollService._calcESI(gross, salary.esi_employer);
+          const pt          = salary.pt_monthly  || 0;
+          const tds         = salary.tds_monthly || 0;
+
+          const salaryComponents = payrollService._parseJSON(salary.salary_structure?.components, []);
+          const overtimeRule = Array.isArray(salaryComponents)
+            ? salaryComponents.find((component) => component?.code === 'overtime')
+            : null;
+          const overtimeMultiplier = Math.max(0, Math.min(5, Number(overtimeRule?.value) || 0));
+          const scheduledHours = scheduledHoursByEmployee[emp.id] || 8;
+          const overtimeAmount = att.otHours > 0 && overtimeMultiplier > 0 && workingDays > 0
+            ? Math.round((salary.gross_monthly / (workingDays * scheduledHours)) * att.otHours * overtimeMultiplier)
+            : 0;
+          const otherEarnings   = (encashMap[emp.id] || 0) + (bonusMap[emp.id] || 0) + overtimeAmount;
+          const otherDeductions = 0;
+          const totalDeduct     = pfEmployee + esiEmployee + pt + tds + otherDeductions;
+          const netSalary       = Math.max(0, gross + otherEarnings - totalDeduct);
+
+          payslips.push({
+            payroll_run_id:    runId,
+            employee_id:       emp.id,
+            month,
+            year,
+            working_days:      workingDays,
+            present_days:      att.present,
+            lop_days:          lopDays,
+            paid_days:         paidDays,
+            gross,
+            basic,
+            hra,
+            da,
+            ta,
+            special_allowance: special,
+            other_earnings:    otherEarnings,
+            pf_employee:       pfEmployee,
+            pf_employer:       pfEmployer,
+            esi_employee:      esiEmployee,
+            esi_employer:      esiEmployer,
+            pt,
+            tds,
+            lwf_employee:      0,
+            lwf_employer:      0,
+            other_deductions:  otherDeductions,
+            total_deductions:  totalDeduct,
+            net_salary:        netSalary,
+            is_published:      false,
+          });
+
+          totalGross      += gross + otherEarnings;
+          totalDeductions += totalDeduct;
+          totalNet        += netSalary;
+        }
+
+        await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
+        const createdPayslips = [];
+        for (const payslip of payslips) {
+          createdPayslips.push(await tx.payslips.create({
+            data: payslip,
+            select: { id: true, employee_id: true },
+          }));
+        }
+
+        const payslipByEmployee = new Map(createdPayslips.map((payslip) => [payslip.employee_id, payslip.id]));
+        for (const encashment of encashments) {
+          const payslipId = payslipByEmployee.get(encashment.employee_id);
+          if (!payslipId) continue;
+          await tx.leave_encashments.updateMany({
+            where: { id: encashment.id, status: 'approved', payslip_id: null },
+            data: { status: 'paid', payslip_id: payslipId },
+          });
+        }
+
+        const updatedRun = await tx.payroll_runs.update({
+          where: { id: runId },
+          data: {
+            total_employees:  payslips.length,
+            total_gross:      totalGross,
+            total_deductions: totalDeductions,
+            total_net:        totalNet,
+            status:           'processed',
+            processed_at:     new Date(),
+            processed_by:     processedBy,
+          },
+        });
+
+        return { run: updatedRun, payslipCount: payslips.length };
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      if (error.code === 'P2034') throw new Error('RUN_ALREADY_PROCESSING');
+      throw error;
     }
-
-    const bonuses = await tx.payroll_bonuses.findMany({
-      where: { payroll_run_id: runId, employee_id: { in: companyEmpIds } },
-    });
-    const bonusMap = {};
-    for (const b of bonuses) {
-      bonusMap[b.employee_id] = (bonusMap[b.employee_id] || 0) + b.amount;
-    }
-
-    let totalGross = 0, totalDeductions = 0, totalNet = 0;
-    const payslips = [];
-
-    for (const emp of employees) {
-      const salary = emp.salaries[0];
-      if (!salary) continue;
-
-      const att = attMap[emp.id] || { present: 0, onLeave: 0, otHours: 0, byDate: {} };
-      const approvedLeave = leaveByEmployeeDate[emp.id] || {};
-      const workingDateKeys = workingDateKeysByEmployee[emp.id] || [];
-      const workingDays = workingDateKeys.length;
-      let lopDays = 0;
-      for (const dateKey of workingDateKeys) {
-        const status = att.byDate[dateKey];
-        const leave = approvedLeave[dateKey];
-        const paidLeaveDays = leave?.isPaid ? leave.days : 0;
-        const unpaidLeaveDays = leave && !leave.isPaid ? leave.days : 0;
-        if (status === 'present') continue;
-        if (status === 'absent') lopDays += Math.max(0, 1 - paidLeaveDays);
-        else if (status === 'half_day') lopDays += Math.max(0, 0.5 - paidLeaveDays);
-        else if (status === 'on_leave') lopDays += leave ? unpaidLeaveDays : 1;
-        // Missing attendance is not proof of absence. Only explicit absent/on-leave
-        // records or approved unpaid leave should reduce paid days.
-      }
-      lopDays = Math.min(workingDays, Math.max(0, lopDays));
-      const paidDays = Math.max(0, workingDays - lopDays);
-      const ratio    = workingDays > 0 ? paidDays / workingDays : 1;
-
-      const basic   = Math.round(salary.basic * ratio);
-      const hra     = Math.round(salary.hra   * ratio);
-      const da      = Math.round((salary.da    || 0) * ratio);
-      const ta      = Math.round((salary.ta    || 0) * ratio);
-      const special = Math.round((salary.special_allowance || 0) * ratio);
-      const gross   = basic + hra + da + ta + special;
-
-      const pfEmployee  = payrollService._calcPF(basic,  salary.pf_employee);
-      const pfEmployer  = payrollService._calcPF(basic,  salary.pf_employer);
-      const esiEmployee = payrollService._calcESI(gross, salary.esi_employee);
-      const esiEmployer = payrollService._calcESI(gross, salary.esi_employer);
-      const pt          = salary.pt_monthly  || 0;
-      const tds         = salary.tds_monthly || 0;
-
-      const salaryComponents = payrollService._parseJSON(salary.salary_structure?.components, []);
-      const overtimeRule = Array.isArray(salaryComponents)
-        ? salaryComponents.find((component) => component?.code === 'overtime')
-        : null;
-      const overtimeMultiplier = Math.max(0, Math.min(5, Number(overtimeRule?.value) || 0));
-      const scheduledHours = scheduledHoursByEmployee[emp.id] || 8;
-      const overtimeAmount = att.otHours > 0 && overtimeMultiplier > 0 && workingDays > 0
-        ? Math.round((salary.gross_monthly / (workingDays * scheduledHours)) * att.otHours * overtimeMultiplier)
-        : 0;
-      const otherEarnings   = (encashMap[emp.id] || 0) + (bonusMap[emp.id] || 0) + overtimeAmount;
-      const otherDeductions = 0;
-      const totalDeduct     = pfEmployee + esiEmployee + pt + tds + otherDeductions;
-      const netSalary       = Math.max(0, gross + otherEarnings - totalDeduct);
-
-      payslips.push({
-        payroll_run_id:    runId,
-        employee_id:       emp.id,
-        month,
-        year,
-        working_days:      workingDays,
-        present_days:      att.present,
-        lop_days:          lopDays,
-        paid_days:         paidDays,
-        gross,
-        basic,
-        hra,
-        da,
-        ta,
-        special_allowance: special,
-        other_earnings:    otherEarnings,
-        pf_employee:       pfEmployee,
-        pf_employer:       pfEmployer,
-        esi_employee:      esiEmployee,
-        esi_employer:      esiEmployer,
-        pt,
-        tds,
-        lwf_employee:      0,
-        lwf_employer:      0,
-        other_deductions:  otherDeductions,
-        total_deductions:  totalDeduct,
-        net_salary:        netSalary,
-        is_published:      false,
-      });
-
-      totalGross      += gross + otherEarnings;
-      totalDeductions += totalDeduct;
-      totalNet        += netSalary;
-    }
-
-    await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
-    const createdPayslips = [];
-    for (const payslip of payslips) {
-      createdPayslips.push(await tx.payslips.create({
-        data: payslip,
-        select: { id: true, employee_id: true },
-      }));
-    }
-
-    const payslipByEmployee = new Map(createdPayslips.map((payslip) => [payslip.employee_id, payslip.id]));
-    for (const encashment of encashments) {
-      const payslipId = payslipByEmployee.get(encashment.employee_id);
-      if (!payslipId) continue;
-      await tx.leave_encashments.updateMany({
-        where: { id: encashment.id, status: 'approved', payslip_id: null },
-        data: { status: 'paid', payslip_id: payslipId },
-      });
-    }
-
-    const updatedRun = await tx.payroll_runs.update({
-      where: { id: runId },
-      data: {
-        total_employees:  payslips.length,
-        total_gross:      totalGross,
-        total_deductions: totalDeductions,
-        total_net:        totalNet,
-        status:           'processed',
-        processed_at:     new Date(),
-        processed_by:     processedBy,
-      },
-    });
-
-    return { run: updatedRun, payslipCount: payslips.length };
-  }, { isolationLevel: 'Serializable' }),
+  },
 
   lockRun: async (db, runId, companyId, lockedBy) => db.$transaction(async (tx) => {
     const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });

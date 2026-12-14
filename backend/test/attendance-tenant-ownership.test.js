@@ -94,7 +94,7 @@ test('regularization rejection verifies request employee ownership before update
         assert.deepEqual(where, { id: 'request-b', status: 'pending' });
         return { id: 'request-b', employee_id: employeeB };
       },
-      update: async () => { updateCalled = true; },
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
     },
     employees: {
       findFirst: async ({ where }) => {
@@ -221,4 +221,114 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
   });
   assert.deepEqual(upsertArgs.update.check_in, existingAttendance.check_in);
   assert.deepEqual(upsertArgs.update.check_out, existingAttendance.check_out);
+});
+
+test('regularization rejection performs ownership check and compare-and-set in one transaction', async () => {
+  const calls = [];
+  const tx = {
+    regularization_requests: {
+      findFirst: async ({ where }) => {
+        calls.push(['find', where]);
+        return { id: 'request-a', employee_id: 'employee-a' };
+      },
+      updateMany: async ({ where, data }) => {
+        calls.push(['update', where, data]);
+        return { count: 1 };
+      },
+    },
+    employees: {
+      findFirst: async ({ where }) => {
+        calls.push(['employee', where]);
+        return { id: 'employee-a' };
+      },
+    },
+  };
+  let transactionStarted = false;
+  const db = {
+    $transaction: async (callback) => {
+      transactionStarted = true;
+      return callback(tx);
+    },
+  };
+
+  const result = await service.rejectRegularization(db, 'request-a', companyA, 'manager-a', 'Duplicate entry');
+  assert.deepEqual(result, { rejected: true });
+  assert.equal(transactionStarted, true);
+  assert.deepEqual(calls[2][1], { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
+  assert.deepEqual(calls[2][2], {
+    status: 'rejected',
+    approved_by: 'manager-a',
+    rejection_reason: 'Duplicate entry',
+  });
+});
+
+test('regularization rejection fails closed when another approver already decided the request', async () => {
+  let updateWhere;
+  const tx = {
+    regularization_requests: {
+      findFirst: async () => ({ id: 'request-a', employee_id: 'employee-a' }),
+      updateMany: async ({ where }) => { updateWhere = where; return { count: 0 }; },
+    },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    service.rejectRegularization(db, 'request-a', companyA, 'manager-a', 'Duplicate entry'),
+    /NOT_FOUND/
+  );
+  assert.deepEqual(updateWhere, { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
+});
+
+test('regularization submission uses a Serializable transaction for duplicate protection', async () => {
+  let transactionOptions;
+  let createData;
+  const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    regularization_requests: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          employee_id: 'employee-a',
+          date: new Date('2026-11-28'),
+          status: 'pending',
+        });
+        return null;
+      },
+      create: async ({ data }) => { createData = data; return { id: 'request-a' }; },
+    },
+  };
+  const db = {
+    $transaction: async (callback, options) => {
+      transactionOptions = options;
+      return callback(tx);
+    },
+  };
+  const result = await service.submitRegularization(db, 'employee-a', companyA, {
+    date: '2026-11-28',
+    requestedCheckIn: '2026-11-28T03:00:00.000Z',
+    requestedCheckOut: '2026-11-28T12:00:00.000Z',
+    reason: 'Please correct the attendance record',
+  });
+  assert.equal(result.id, 'request-a');
+  assert.deepEqual(transactionOptions, { isolationLevel: 'Serializable' });
+  assert.equal(createData.reason, 'Please correct the attendance record');
+});
+
+test('regularization submission fails closed when a concurrent duplicate is detected', async () => {
+  let createCalled = false;
+  const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    regularization_requests: {
+      findFirst: async () => ({ id: 'existing-request' }),
+      create: async () => { createCalled = true; },
+    },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    service.submitRegularization(db, 'employee-a', companyA, {
+      date: '2026-11-28',
+      reason: 'Please correct the attendance record',
+    }),
+    /DUPLICATE_REQUEST/
+  );
+  assert.equal(createCalled, false);
 });

@@ -33,7 +33,20 @@ test('employee bank account create and update require sensitive permission', () 
 });
 
 
-const { checkSensitivePayloadPermission } = require('../shared/middleware/permission');
+test('all employee bank-account mutations require strict sensitive-write permission', () => {
+  for (const [method, route] of [
+    ['post', "'/:id/bank'"],
+    ['put', "'/:id/bank/:bid'"],
+    ['delete', "'/:id/bank/:bid'"],
+  ]) {
+    const start = routes.indexOf(`router.${method}(\n  ${route},`);
+    const end = routes.indexOf("\n);", start);
+    assert.notEqual(start, -1, `missing bank ${method.toUpperCase()} route`);
+    assert.match(routes.slice(start, end), /checkSensitivePermission\('employees', 'edit_sensitive'\)/);
+  }
+});
+
+const { checkSensitivePayloadPermission, checkSensitivePermission } = require('../shared/middleware/permission');
 
 test('sensitive payload gate checks top-level fields, including explicit clears', () => {
   const middleware = checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber']);
@@ -99,6 +112,22 @@ test('employee document upload invokes fail-closed malware scanning before MinIO
   const controller = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.controller.js'), 'utf8');
   assert.match(controller, /clamavScanner\.scanBuffer\(req\.file\.buffer\)/);
   assert.ok(controller.indexOf('clamavScanner.scanBuffer') < controller.indexOf('minio.uploadFile'));
+});
+
+test('tenant admin role does not bypass strict sensitive bank-write permission', () => {
+  const middleware = checkSensitivePermission('employees', 'edit_sensitive');
+  let nextCalled = false;
+  const res = {
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return body; },
+  };
+  middleware({ user: { role: 'admin', permissions: {} } }, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 403);
+
+  let explicitlyAllowed = false;
+  middleware({ user: { role: 'admin', permissions: { employees: { edit_sensitive: true } } } }, {}, () => { explicitlyAllowed = true; });
+  assert.equal(explicitlyAllowed, true);
 });
 
 
