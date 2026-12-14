@@ -117,53 +117,67 @@ const attendanceService = {
     return record ? attendanceService._fmt(record) : null;
   },
 
-  checkIn: async (db, companyId, employeeId) => {
-    const employee = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null }, select: { id: true } });
+  checkIn: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    const employee = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
     if (!employee) throw new Error('NOT_FOUND');
+
     const today = todayIST();
-    const now   = new Date();
+    const now = new Date();
     logger.info(`${THEME.ICONS.WAIT} Check-in attempt: ${employeeId} at ${now.toISOString()}`);
 
-    const existing = await db.attendance.findFirst({
+    const existing = await tx.attendance.findFirst({
       where: { employee_id: employee.id, date: new Date(today), employee: { company_id: companyId } },
     });
     if (existing?.check_in) throw new Error('ALREADY_CHECKED_IN');
 
     let isLate = false;
     const shiftDate = new Date(today);
-    const empShift = await db.employee_shifts.findFirst({
+    const empShift = await tx.employee_shifts.findFirst({
       where: {
         employee_id: employeeId,
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
+        shift: { company_id: companyId, deleted_at: null, is_active: true },
       },
       include: { shift: true },
       orderBy: { effective_from: 'desc' },
-    }).catch(() => null);
+    });
 
     if (empShift?.shift?.start_time) {
-      const [sh, sm]   = empShift.shift.start_time.split(':').map(Number);
-      const grace      = empShift.shift.late_grace_mins || 15;
-      const istNow     = new Date(now.getTime() + 330 * 60000);
-      const nowMin     = istNow.getHours() * 60 + istNow.getMinutes();
+      const [sh, sm] = empShift.shift.start_time.split(':').map(Number);
+      const grace = empShift.shift.late_grace_mins || 15;
+      const istNow = new Date(now.getTime() + 330 * 60000);
+      const nowMin = istNow.getHours() * 60 + istNow.getMinutes();
       isLate = nowMin > (sh * 60 + sm + grace);
     }
 
-    await db.attendance.upsert({
-      where:  { employee_id_date: { employee_id: employeeId, date: new Date(today) } },
-      update: { check_in: now, status: 'present', late_arrival: isLate },
-      create: {
-        employee_id:  employeeId,
-        date:         new Date(today),
-        check_in:     now,
-        status:       'present',
-        late_arrival: isLate,
-        // Location and IP collection is disabled until an explicit privacy/consent policy is approved.
-        location_lat: null,
-        location_lng: null,
-        ip_address:   null,
-      },
-    });
+    const attendanceData = {
+      check_in: now,
+      status: 'present',
+      late_arrival: isLate,
+      location_lat: null,
+      location_lng: null,
+      ip_address: null,
+    };
+    if (existing) {
+      const updated = await tx.attendance.updateMany({
+        where: { id: existing.id, check_in: null },
+        data: attendanceData,
+      });
+      if (updated.count !== 1) throw new Error('ALREADY_CHECKED_IN');
+    } else {
+      try {
+        await tx.attendance.create({
+          data: { employee_id: employeeId, date: new Date(today), ...attendanceData },
+        });
+      } catch (error) {
+        if (error.code === 'P2002') throw new Error('ALREADY_CHECKED_IN');
+        throw error;
+      }
+    }
 
     logger.info(`${THEME.ICONS.SUCCESS} Check-in confirmed: ${employeeId}`);
     return {
@@ -171,67 +185,72 @@ const attendanceService = {
       isLate,
       message: isLate ? 'Checked in (late arrival)' : 'Checked in successfully',
     };
-  },
+  }),
 
-  checkOut: async (db, companyId, employeeId) => {
-    const employee = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null }, select: { id: true } });
+  checkOut: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    const employee = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
     if (!employee) throw new Error('NOT_FOUND');
-    const today  = todayIST();
-    const now    = new Date();
+
+    const today = todayIST();
+    const now = new Date();
     logger.info(`${THEME.ICONS.WAIT} Check-out attempt: ${employeeId}`);
 
-    const record = await db.attendance.findFirst({
+    const record = await tx.attendance.findFirst({
       where: { employee_id: employee.id, date: new Date(today), employee: { company_id: companyId } },
     });
     if (!record?.check_in) throw new Error('NOT_CHECKED_IN');
-    if (record.check_out)  throw new Error('ALREADY_CHECKED_OUT');
+    if (record.check_out) throw new Error('ALREADY_CHECKED_OUT');
 
     const workingHours = calcWorkingHours(record.check_in, now);
-
-    let overtimeHours    = 0;
+    let overtimeHours = 0;
     let isEarlyDeparture = false;
     const shiftDate = new Date(today);
-    const empShift = await db.employee_shifts.findFirst({
+    const empShift = await tx.employee_shifts.findFirst({
       where: {
         employee_id: employeeId,
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
+        shift: { company_id: companyId, deleted_at: null, is_active: true },
       },
       include: { shift: true },
       orderBy: { effective_from: 'desc' },
-    }).catch(() => null);
+    });
 
     if (empShift?.shift) {
       overtimeHours = Math.max(0, workingHours - (empShift.shift.total_hours || 8));
       if (empShift.shift.end_time) {
-        const [eh, em]  = empShift.shift.end_time.split(':').map(Number);
-        const grace      = empShift.shift.early_leave_mins || 15;
-        const istNow    = new Date(now.getTime() + 330 * 60000);
+        const [eh, em] = empShift.shift.end_time.split(':').map(Number);
+        const grace = empShift.shift.early_leave_mins || 15;
+        const istNow = new Date(now.getTime() + 330 * 60000);
         isEarlyDeparture = (istNow.getHours() * 60 + istNow.getMinutes()) < (eh * 60 + em - grace);
       }
     }
 
-    await db.attendance.update({
-      where: { id: record.id },
+    const updated = await tx.attendance.updateMany({
+      where: { id: record.id, check_out: null },
       data: {
-        check_out:       now,
-        working_hours:   workingHours,
-        overtime_hours:  overtimeHours,
+        check_out: now,
+        working_hours: workingHours,
+        overtime_hours: overtimeHours,
         early_departure: isEarlyDeparture,
-        ot_status:       overtimeHours > 0 ? 'pending' : null,
+        ot_status: overtimeHours > 0 ? 'pending' : null,
       },
     });
+    if (updated.count !== 1) throw new Error('ALREADY_CHECKED_OUT');
 
     logger.info(`${THEME.ICONS.SUCCESS} Check-out confirmed: ${employeeId} (Hrs: ${workingHours.toFixed(2)})`);
     const workingMinutes = workingHours * 60;
     return {
-      checkOutTime:  now.toISOString(),
-      workingHours:  workingHours.toFixed(2),
-      workingTime:   formatMinutes(workingMinutes),
+      checkOutTime: now.toISOString(),
+      workingHours: workingHours.toFixed(2),
+      workingTime: formatMinutes(workingMinutes),
       overtimeHours: overtimeHours.toFixed(2),
-      message:       `Checked out. Total: ${formatMinutes(workingMinutes)}`,
+      message: `Checked out. Total: ${formatMinutes(workingMinutes)}`,
     };
-  },
+  }),
 
   getUnmarked: async (db, companyId, date) => {
     const targetDate = date || todayIST();
