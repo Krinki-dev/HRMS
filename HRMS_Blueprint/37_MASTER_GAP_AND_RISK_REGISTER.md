@@ -1695,3 +1695,12 @@ Payroll still has open GAP-0138 (manual LOP full recalculation), GAP-0081 (salar
 `setEmployeeSalary` now validates the active, non-deleted salary structure by `id + authenticated company_id` after verifying the Employee Master owner and before changing any salary history. The prior history close and new salary insert execute in one Serializable Prisma transaction. Added foreign employee, foreign/deleted salary structure and same-company success tests; controller maps `SALARY_STRUCTURE_NOT_FOUND` to 404.
 
 **Disposition:** Source remediation committed; exact-head CI pending. Keep GAP-0081 open until CI passes and the salary-history read path defensively validates relation ownership. See `cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md`.
+
+
+## Phase 115 remediation update — 2026-12-14
+
+- **GAP-0123 Attendance:** implemented Serializable transactions for regularization approval/rejection and overtime/comp-off approval, with conditional pending-state claims to prevent duplicate decisions and duplicate comp-off accrual. Added unit regression coverage. Status: Open pending exact-head CI and disposable PostgreSQL concurrency/failure-injection acceptance.
+- **GAP-0094 Attendance/Leave:** Attendance check-in/check-out employee-shift reads now constrain the related shift to the authenticated company and exclude deleted shifts. Leave `calculateDays` reader still requires the same defensive predicate and tests; keep GAP-0094 Open.
+- **GAP-0138 Payroll:** manual LOP edits now reload the effective month salary and recalculate paid days, all prorated salary components, gross, PF/ESI, PT, deductions, net and parent run aggregates transactionally. Added mathematical unit tests. Status: Open pending exact-head CI and disposable PostgreSQL integration acceptance.
+- Existing Payroll GAP-0106 and GAP-0081 source remediations remain pending exact-head CI/runtime acceptance; GAP-0086, GAP-0107, GAP-0139 and GAP-0145 remain separate open items. Do not sign off Payroll.
+- Evidence: `cycles/CYCLE-01-REMEDIATION-PHASE-115-ATTENDANCE-PAYROLL-LOP-AND-APPROVALS.md`. No production/customer DB, migration or deployment action; main untouched.
