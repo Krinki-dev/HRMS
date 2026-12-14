@@ -73,3 +73,49 @@ test('employee login credentials are random and never derived from PAN', async (
   assert.notEqual(result.tempPassword, 'PAN-CIPHER-TEXT');
   assert.ok(result.tempPassword.length >= 20);
 });
+
+
+test('employee update can explicitly clear nullable profile and identity fields', async () => {
+  const existing = {
+    id: 'employee-a', company_id: 'company-a', employee_code: 'A-001',
+    first_name: 'Asha', last_name: 'Rao',
+    middle_name: 'K', father_name: 'Father', phone: '9999999999',
+    personal_email: 'asha@example.test', address: 'Old address',
+    date_of_birth: new Date('1990-01-01T00:00:00.000Z'),
+    aadhaar_number: 'encrypted-aadhaar', pan_number: 'encrypted-pan',
+    department_id: null, designation_id: null, branch_id: null, reporting_to: null,
+    status: 'active', employment_type: 'full_time',
+  };
+  let updateData;
+  const db = {
+    $transaction: (callback) => callback(db),
+    employees: {
+      findFirst: async () => existing,
+      update: async ({ data }) => {
+        updateData = data;
+        return { ...existing, ...data, bank_accounts: [], documents: [] };
+      },
+    },
+    audit_logs: { create: async () => ({ id: 'audit-a' }) },
+  };
+
+  await employeeService.update(db, 'company-a', 'employee-a', {
+    middleName: null,
+    fatherName: null,
+    phone: null,
+    personalEmail: null,
+    address: null,
+    dateOfBirth: null,
+    aadhaarNumber: null,
+    panNumber: null,
+  });
+
+  assert.equal(updateData.middle_name, null);
+  assert.equal(updateData.father_name, null);
+  assert.equal(updateData.phone, null);
+  assert.equal(updateData.personal_email, null);
+  assert.equal(updateData.address, null);
+  assert.equal(updateData.date_of_birth, null);
+  assert.equal(updateData.aadhaar_number, null);
+  assert.equal(updateData.pan_number, null);
+});
