@@ -117,27 +117,29 @@ const payrollService = {
     }
 
     const { month, year } = run;
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month - 1, daysInMonth, 23, 59, 59, 999);
 
     const employees = await tx.employees.findMany({
       where: {
         company_id: companyId,
-        status:     { in: ['active', 'probation', 'notice'] },
+        status: { in: ['active', 'probation', 'notice'] },
         deleted_at: null,
       },
       include: {
         salaries: {
-          where:   { effective_to: null },
+          where: {
+            effective_from: { lte: endDate },
+            OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
+          },
           orderBy: { effective_from: 'desc' },
-          take:    1,
+          take: 1,
         },
       },
     });
 
-    const daysInMonth = new Date(year, month, 0).getDate();
     const workingDays = await payrollService._getWorkingDays(tx, companyId, month, year, daysInMonth);
-
-    const startDate = new Date(year, month - 1, 1);
-    const endDate   = new Date(year, month - 1, daysInMonth, 23, 59, 59);
 
     const holidayRows = await tx.holidays.findMany({
       where: { company_id: companyId, deleted_at: null, date: { gte: startDate, lte: endDate } },
