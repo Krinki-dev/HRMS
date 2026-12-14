@@ -1595,3 +1595,13 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Attendance scoped remediation: GAP-0018 approval permission/company guard; GAP-0094 Attendance + Leave shift reader company scoping; GAP-0112 Attendance + Leave audit schema fields; GAP-0123 transactional regularization/overtime approvals with PostgreSQL rollback/concurrency replay tests. The broader Attendance legacy route/role-policy and HR workflow E2E remain open.
 - Payroll scoped remediation: GAP-0106 draft-run claim + transaction rollback/concurrency tests; GAP-0107 encashment-to-payslip linkage; GAP-0138 full manual LOP recalculation + PostgreSQL aggregate reconciliation; GAP-0081 foreign salary-structure ownership; GAP-0086 Payroll and Compliance child-reader company scope; GAP-0145 conditional payslip email copy. GAP-0139 publication delivery idempotency remains open.
 - Payroll and Attendance are not production signed off; shared Operational DB two-company relational integrity and other cross-module gates remain open. PR #7 remains Draft; protected `main` untouched; no production DB/deployment/migration action.
+
+
+### Phase 116 — Payroll publication delivery and Attendance legacy guards — 2026-12-14
+
+- Payroll GAP-0139: added `payroll_publication_deliveries` Prisma model + additive tenant SQL migration, per-payslip unique ledger, conditional claim tokens, five-minute leases, attempt tracking, sent/failed/skipped states, and retry counts in Publish API response. Successful rows are not resent on normal retry; SMTP-unconfigured/failed delivery remains retryable. Documented at-least-once guarantee and ambiguous SMTP-accepted/process-crash duplicate window.
+- Added PostgreSQL isolated-schema migration test that runs the new migration twice; passed on code commit `96102a9e55c3b92f6b41616f6fbddddeaa2cb0fd` as part of all five passing CI checks.
+- Payroll disposable PostgreSQL test verifies one transient email failure can be retried without resending successful payslips. Additional concurrent Publish test added at `8cfd72d5f3171717bc328eac5325586e2ce05cc6`; exact-head CI pending.
+- Attendance GAP-0071/GAP-0073: extracted shared Settings admin-role guard, applied setup + role + Attendance permission checks to legacy shift/holiday writes, and delegated missing updateShift/deleteShift/loadNationalHolidays handlers to canonical Settings service. Tests cover role allowlist, Manager/employee denial, route guard presence and service delegation.
+- Exact-head CI at `96102a9e55c3b92f6b41616f6fbddddeaa2cb0fd`: all five checks passed; Backend Tests **517 passed, 0 failed, 1 skipped**. Latest concurrency test commit is awaiting CI.
+- No production/customer DB migration, deployment, payment or email delivery; `main` untouched.
