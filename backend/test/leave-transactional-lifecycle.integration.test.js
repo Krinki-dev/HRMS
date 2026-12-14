@@ -79,6 +79,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     });
     assert.equal(applications.length, 1);
     assert.equal(balance.pending, 1);
+    await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
   });
 
   await t.test('concurrent approval has one winner and credits attendance/balance once', async () => {
