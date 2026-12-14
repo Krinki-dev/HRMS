@@ -173,6 +173,7 @@ test('manual attendance time correction recalculates overtime and resets prior a
 
 test('bulk attendance marking calculates shift overtime and resets approval state', async () => {
   let upsertArgs;
+  let auditData;
   let existingAttendance = null;
   const db = {
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
@@ -188,7 +189,7 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
       }),
     },
     attendance: { findUnique: async () => existingAttendance, upsert: async (args) => { upsertArgs = args; } },
-    audit_logs: { create: async () => ({ id: 'audit-a' }) },
+    audit_logs: { create: async ({ data }) => { auditData = data; return { id: 'audit-a' }; } },
   };
 
   const result = await service.bulkMark(db, companyA, 'manager-a', {
@@ -202,6 +203,9 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
   });
 
   assert.equal(result.saved, 1);
+  assert.ok(auditData.new_values);
+  assert.equal(Object.hasOwn(auditData, 'meta'), false);
+  assert.deepEqual(JSON.parse(auditData.new_values), { date: '2026-11-28', count: 1 });
   assert.equal(upsertArgs.update.working_hours, 10.5);
   assert.equal(upsertArgs.update.overtime_hours, 1.5);
   assert.equal(upsertArgs.update.ot_status, 'pending');
