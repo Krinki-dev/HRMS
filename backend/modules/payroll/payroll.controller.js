@@ -17,6 +17,8 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'STRUCTURE_IN_USE') return sendError(res, ERROR_CODES.VALIDATION, 'This salary structure is assigned to salary history and cannot be deleted.', 409);
     if (e.message === 'INVALID_SALARY_INPUT') return sendError(res, ERROR_CODES.VALIDATION, 'Salary amounts and CTC must be valid non-negative whole paise values.', 400);
     if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'New salary effective date must not be earlier than the current salary effective date.', 400);
+    if (e.message === 'INVALID_PAYSLIP_INPUT') return sendError(res, ERROR_CODES.VALIDATION, 'Payslip amounts and LOP days must be valid non-negative values within the working-day limit.', 400);
+    if (e.message === 'NO_SALARY') return sendError(res, ERROR_CODES.NOT_FOUND, 'No effective salary record was found for this payroll period.', 404);
     console.error('[Payroll]', e.message, e.stack?.split('\n')[1]);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
