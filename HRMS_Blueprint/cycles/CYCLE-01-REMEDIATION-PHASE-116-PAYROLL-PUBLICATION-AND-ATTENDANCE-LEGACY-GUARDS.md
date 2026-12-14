@@ -74,3 +74,18 @@ After the previously verified commit, source review found two remaining integrat
 - Added/updated regression coverage in `attendance-legacy-admin-guard.test.js` and `leave-company-scope.test.js`.
 
 **Follow-up code head:** `657ce472b872586bdf4e10f5785c1a5cad6d2f72` (role normalization). The subsequent Leave week-off test commit is `1031d10f80bb74900832b5fb2e58f7a54d7a3221`; the role-normalization correction is at the follow-up head above. Exact-head CI for the follow-up is pending. Do not treat these follow-up changes as verified until all five checks pass on the exact latest branch head.
+
+
+## 6. Follow-up exact-head verification closeout
+
+The Attendance role/permission and Leave week-off follow-up passed all five CI workflows on code/test commit `657ce472b872586bdf4e10f5785c1a5cad6d2f72`:
+
+- Backend Tests: **519 passed, 0 failed, 1 skipped**. The single skip is the optional duplicate migration test in the general backend job because that job does not set `BASELINE_TEST_DATABASE_URL`; the dedicated Tenant PostgreSQL Baseline workflow runs that test separately.
+- Frontend Build: passed.
+- Tenant Migration PostgreSQL Integration: passed.
+- Tenant PostgreSQL Baseline Generation: passed; the payroll publication delivery migration ran twice in an isolated PostgreSQL schema and its test reported **1 passed, 0 failed**.
+- Infrastructure Compose Validation: passed.
+
+The exact verified code/test commit is `657ce472b872586bdf4e10f5785c1a5cad6d2f72`. Subsequent commits `85efb11f9db2ff0ebed9d793be7482358ea7ce89`, `fc7eebcdfdde4a78426549d528eb95750c5e6f27` and `20373c92a23fe6f173375db558672b051d8edaee` update documentation only; no executable source changed after the verified code/test commit.
+
+GAP-0073 remains Open pending deployed JWT/runtime verification and broader role-taxonomy reconciliation. GAP-0071 remains Open pending complete legacy API compatibility/caller inventory. Numeric Settings week-off compatibility is code/test verified; it does not sign off the entire Leave/Attendance workflow.
