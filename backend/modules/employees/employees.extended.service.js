@@ -182,9 +182,20 @@ const draftService = {
   },
 };
 
+async function requireCompanyEmployee(db, companyId, employeeId) {
+  if (!employeeId || !companyId) throw new Error('NOT_FOUND');
+  const employee = await db.employees.findFirst({
+    where: { id: employeeId, company_id: companyId, deleted_at: null },
+    select: { id: true, company_id: true },
+  });
+  if (!employee) throw new Error('NOT_FOUND');
+  return employee;
+}
+
 const addressService = {
 
-  async getAll(db, employeeId) {
+  async getAll(db, companyId, employeeId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const rows = await db.employee_addresses.findMany({
       where: { employee_id: employeeId, deleted_at: null },
       orderBy: { address_type: 'asc' },
@@ -202,7 +213,8 @@ const addressService = {
     }));
   },
 
-  async upsert(db, employeeId, type, data) {
+  async upsert(db, companyId, employeeId, type, data) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const existing = await db.employee_addresses.findFirst({
       where: { employee_id: employeeId, address_type: type, deleted_at: null },
     });
@@ -226,12 +238,13 @@ const addressService = {
     return { id: created.id, created: true };
   },
 
-  async copyLocalToPermanent(db, employeeId) {
+  async copyLocalToPermanent(db, companyId, employeeId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const local = await db.employee_addresses.findFirst({
       where: { employee_id: employeeId, address_type: 'local', deleted_at: null },
     });
     if (!local) throw new Error('No local address found');
-    return addressService.upsert(db, employeeId, 'permanent', {
+    return addressService.upsert(db, companyId, employeeId, 'permanent', {
       houseNo: local.house_no,
       street: local.street,
       villageCity: local.village_city,
@@ -245,7 +258,8 @@ const addressService = {
 
 const educationService = {
 
-  async list(db, employeeId) {
+  async list(db, companyId, employeeId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const rows = await db.employee_education.findMany({
       where: { employee_id: employeeId, deleted_at: null },
       orderBy: [{ passing_year: 'desc' }],
@@ -267,7 +281,8 @@ const educationService = {
     }));
   },
 
-  async create(db, employeeId, data) {
+  async create(db, companyId, employeeId, data) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const row = await db.employee_education.create({
       data: {
         employee_id: employeeId,
@@ -288,7 +303,8 @@ const educationService = {
     return { id: row.id };
   },
 
-  async update(db, employeeId, eduId, data) {
+  async update(db, companyId, employeeId, eduId, data) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     await db.employee_education.updateMany({
       where: { id: eduId, employee_id: employeeId, deleted_at: null },
       data: {
@@ -310,7 +326,8 @@ const educationService = {
     return { updated: true };
   },
 
-  async remove(db, employeeId, eduId) {
+  async remove(db, companyId, employeeId, eduId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     await db.employee_education.updateMany({
       where: { id: eduId, employee_id: employeeId },
       data: { deleted_at: new Date() },
@@ -318,7 +335,8 @@ const educationService = {
     return { deleted: true };
   },
 
-  async bulkReplace(db, employeeId, rows) {
+  async bulkReplace(db, companyId, employeeId, rows) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     if (!rows || rows.length === 0) return { count: 0 };
 
     await db.employee_education.updateMany({
@@ -326,7 +344,7 @@ const educationService = {
       data: { deleted_at: new Date() },
     });
     for (const row of rows) {
-      if (row.eduLevel) await educationService.create(db, employeeId, row);
+      if (row.eduLevel) await educationService.create(db, companyId, employeeId, row);
     }
     return { count: rows.filter(r => r.eduLevel).length };
   },
@@ -387,7 +405,8 @@ const familyService = {
     return { id: row.id };
   },
 
-  async update(db, employeeId, memberId, data) {
+  async update(db, companyId, employeeId, memberId, data) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const encAadhaar = data.aadhaarNumber
       ? encrypt(data.aadhaarNumber.replace(/\s/g, ''))
       : undefined;
@@ -417,7 +436,8 @@ const familyService = {
     return { updated: true };
   },
 
-  async remove(db, employeeId, memberId) {
+  async remove(db, companyId, employeeId, memberId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     await db.employee_family.updateMany({
       where: { id: memberId, employee_id: employeeId },
       data: { deleted_at: new Date() },
@@ -425,7 +445,8 @@ const familyService = {
     return { deleted: true };
   },
 
-  async validateNomineeTotal(db, employeeId) {
+  async validateNomineeTotal(db, companyId, employeeId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     const nominees = await db.employee_family.findMany({
       where: { employee_id: employeeId, is_nominee: true, deleted_at: null },
       select: { nominee_percentage: true },
@@ -443,7 +464,7 @@ const familyService = {
       data: { deleted_at: new Date() },
     });
     for (const row of rows) {
-      if (row.name && row.relationship) await familyService.create(db, employeeId, row);
+      if (row.name && row.relationship) await familyService.create(db, companyId, employeeId, row);
     }
     return { count: rows.filter(r => r.name && r.relationship).length };
   },
@@ -496,7 +517,8 @@ const prevEmploymentService = {
     return { id: row.id };
   },
 
-  async update(db, employeeId, prevId, data) {
+  async update(db, companyId, employeeId, prevId, data) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     await db.employee_prev_employment.updateMany({
       where: { id: prevId, employee_id: employeeId, deleted_at: null },
       data: {
@@ -520,7 +542,8 @@ const prevEmploymentService = {
     return { updated: true };
   },
 
-  async remove(db, employeeId, prevId) {
+  async remove(db, companyId, employeeId, prevId) {
+    await requireCompanyEmployee(db, companyId, employeeId);
     await db.employee_prev_employment.updateMany({
       where: { id: prevId, employee_id: employeeId },
       data: { deleted_at: new Date() },
@@ -536,7 +559,7 @@ const prevEmploymentService = {
       data: { deleted_at: new Date() },
     });
     for (const row of rows) {
-      await prevEmploymentService.create(db, employeeId, row);
+      await prevEmploymentService.create(db, companyId, employeeId, row);
     }
     return { count: rows.length };
   },
