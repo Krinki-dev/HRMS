@@ -645,9 +645,32 @@ model payslips {
 
   payroll_run payroll_runs @relation(fields: [payroll_run_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   employee    employees    @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  publication_delivery payroll_publication_deliveries?
 
   @@unique([payroll_run_id, employee_id])
   @@index([employee_id])
+}
+
+
+model payroll_publication_deliveries {
+  id              String    @id @default(uuid())
+  company_id      String
+  payroll_run_id  String
+  payslip_id      String    @unique
+  recipient_email String?
+  status          String    @default("pending")
+  attempt_count   Int       @default(0)
+  claim_token     String?
+  locked_until    DateTime?
+  sent_at         DateTime?
+  last_error      String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  payslip payslips @relation(fields: [payslip_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, payroll_run_id, status])
+  @@index([status, locked_until])
 }
 
 model payroll_bonuses {
