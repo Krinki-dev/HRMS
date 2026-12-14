@@ -99,6 +99,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   t.after(async () => {
+    await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
@@ -169,6 +170,31 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(refreshedRun.total_gross, all.reduce((sum, row) => sum + row.gross + row.other_earnings, 0));
     assert.equal(refreshedRun.total_deductions, all.reduce((sum, row) => sum + row.total_deductions, 0));
     assert.equal(refreshedRun.total_net, all.reduce((sum, row) => sum + row.net_salary, 0));
+  });
+
+  await t.test('approved leave encashment is paid only with a generated payslip and linked to it', async () => {
+    const encashment = await db.leave_encashments.create({
+      data: {
+        employee_id: emp1.id,
+        leave_type_id: 'integration-test-leave-type',
+        days: 1,
+        per_day_value: 5000,
+        total_amount: 5000,
+        status: 'approved',
+        add_to_payroll: true,
+        payslip_id: null,
+      },
+    });
+    const encashmentRun = await payrollService.createRun(db, companyA.id, 5, YEAR);
+    await payrollService.processRun(db, encashmentRun.id, companyA.id, 'tester');
+    const payslip = await db.payslips.findFirst({
+      where: { payroll_run_id: encashmentRun.id, employee_id: emp1.id },
+    });
+    const paidEncashment = await db.leave_encashments.findFirst({ where: { id: encashment.id } });
+    assert.ok(payslip);
+    assert.equal(payslip.other_earnings, 5000);
+    assert.equal(paidEncashment.status, 'paid');
+    assert.equal(paidEncashment.payslip_id, payslip.id);
   });
 
   await t.test('historical February payroll continues to use the salary effective in February', async () => {
