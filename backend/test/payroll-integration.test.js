@@ -421,6 +421,38 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(foreignPayslipAfterPublish.is_published, false, 'foreign employee payslip must not be published by Company A');
   });
 
+  await t.test('concurrent publication calls claim each payslip email only once', async () => {
+    const concurrentRun = await payrollService.createRun(db, companyA.id, 4, YEAR);
+    await payrollService.processRun(db, concurrentRun.id, companyA.id, 'tester');
+    await payrollService.lockRun(db, concurrentRun.id, companyA.id, 'tester');
+
+    const emailService = require('../shared/utils/emailService');
+    const originalSendPayslip = emailService.sendPayslip;
+    const sendsByRecipient = new Map();
+    emailService.sendPayslip = async (_db, _companyId, args) => {
+      sendsByRecipient.set(args.email, (sendsByRecipient.get(args.email) || 0) + 1);
+      await new Promise((resolve) => setTimeout(resolve, 75));
+      return { success: true, messageId: `concurrent-${args.email}` };
+    };
+
+    try {
+      const outcomes = await Promise.allSettled([
+        payrollService.publishRun(db, concurrentRun.id, companyA.id),
+        payrollService.publishRun(db, concurrentRun.id, companyA.id),
+      ]);
+      assert.ok(outcomes.some((outcome) => outcome.status === 'fulfilled'));
+      assert.equal(sendsByRecipient.get('asha.payroll@example.test'), 1);
+      assert.equal(sendsByRecipient.get('bhavesh.payroll@example.test'), 1);
+      const ledger = await db.payroll_publication_deliveries.findMany({
+        where: { company_id: companyA.id, payroll_run_id: concurrentRun.id },
+      });
+      assert.equal(ledger.length, 2);
+      assert.ok(ledger.every((row) => row.status === 'sent'));
+    } finally {
+      emailService.sendPayslip = originalSendPayslip;
+    }
+  });
+
   await t.test('deleteRun refuses to delete a locked run', async () => {
     await assert.rejects(() => payrollService.deleteRun(db, run.id, companyA.id), /CANNOT_DELETE_LOCKED/);
   });
