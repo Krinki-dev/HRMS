@@ -10,6 +10,7 @@ const employeeB = 'employee-b';
 test('check-in rejects an employee outside the authenticated company', async () => {
   let attendanceQueried = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => null },
     attendance: { findFirst: async () => { attendanceQueried = true; return null; } },
   };
@@ -20,6 +21,7 @@ test('check-in rejects an employee outside the authenticated company', async () 
 test('check-in does not persist location or IP until a privacy policy is approved', async () => {
   let created;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     attendance: {
       findFirst: async () => null,
@@ -36,6 +38,7 @@ test('check-in does not persist location or IP until a privacy policy is approve
 test('check-out rejects an employee outside the authenticated company', async () => {
   let attendanceQueried = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => null },
     attendance: { findFirst: async () => { attendanceQueried = true; return null; } },
   };
@@ -47,6 +50,7 @@ test('check-out rejects an employee outside the authenticated company', async ()
 test('bulk attendance marking skips employees outside the company', async () => {
   let upsertCalled = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => null },
     attendance: { upsert: async () => { upsertCalled = true; } },
     audit_logs: { create: async () => {} },
@@ -63,6 +67,7 @@ test('bulk attendance marking skips employees outside the company', async () => 
 test('regularization submission rejects an employee outside the company', async () => {
   let createCalled = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => null },
     regularization_requests: {
       findFirst: async () => null,
@@ -83,6 +88,7 @@ test('regularization rejection verifies request employee ownership before update
   let employeeQuery;
   let updateCalled = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     regularization_requests: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, { id: 'request-b', status: 'pending' });
@@ -108,6 +114,7 @@ test('regularization rejection verifies request employee ownership before update
 test('today attendance rejects an employee outside the authenticated company', async () => {
   let attendanceQueried = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => null },
     attendance: { findFirst: async () => { attendanceQueried = true; return null; } },
   };
