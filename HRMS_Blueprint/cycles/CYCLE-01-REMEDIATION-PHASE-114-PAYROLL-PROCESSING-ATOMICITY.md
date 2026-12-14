@@ -44,4 +44,5 @@ No production/customer database, salary data, bank data, payment provider, email
 - Validation, closing the previous salary-history row and inserting the new salary row now execute in one Serializable Prisma transaction.
 - Added `backend/test/payroll-salary-structure-ownership.test.js` for foreign employee rejection, foreign/deleted structure rejection before mutation, and successful same-company history write.
 - Added a controller mapping for `SALARY_STRUCTURE_NOT_FOUND` so a foreign/deleted structure returns 404 rather than a generic server error.
-- This closes the source-level write gap only. Defensive salary-history read relation filtering and exact-head CI remain required; keep GAP-0081 open pending verification.
+- Salary-history reads now fetch the current salary structure separately using `id + authenticated company_id + deleted_at IS NULL`; a foreign/deleted relation is returned as null rather than exposed. Added a regression test for this read boundary.
+- GAP-0081 remains open pending exact-head CI and authenticated API/PostgreSQL verification.
