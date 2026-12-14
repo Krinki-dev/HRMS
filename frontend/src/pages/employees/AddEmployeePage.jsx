@@ -780,7 +780,10 @@ export default function AddEmployeePage() {
     setSaving(true);
     try {
       const res = await employeeApi.createLogin(empId, { email, sendCredentials: login.sendCredentials });
-      if (draftId) await employeeApi.completeDraft(draftId).catch(() => {});
+      if (draftId) {
+        try { await employeeApi.completeDraft(draftId); }
+        catch { toast.error('Login was created, but the onboarding draft could not be closed. Ask an administrator to review the draft.'); }
+      }
       qc.invalidateQueries({ queryKey: ['employees'] });
       setTempModal({ open: true, password: res?.tempPassword, email: res?.email });
     } catch (err) {
@@ -793,7 +796,10 @@ export default function AddEmployeePage() {
   }
 
   async function skipLogin() {
-    if (draftId) await employeeApi.completeDraft(draftId).catch(() => {});
+    if (draftId) {
+      try { await employeeApi.completeDraft(draftId); }
+      catch (error) { toast.error(error.response?.data?.message || 'Draft could not be completed. Please retry.'); return; }
+    }
     qc.invalidateQueries({ queryKey: ['employees'] });
     toast.success('Employee added successfully — login can be set up later');
     navigate('/employees');
