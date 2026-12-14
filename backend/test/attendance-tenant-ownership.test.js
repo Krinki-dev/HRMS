@@ -161,3 +161,36 @@ test('regularization approval does not apply attendance if the pending request w
   await assert.rejects(service.approveRegularization(db, 'request-a', companyA, 'manager-a'), /ALREADY_DECIDED/);
   assert.equal(attendanceWrites, 0);
 });
+
+test('bulk attendance audit uses declared schema fields and reports audit failure', async () => {
+  let auditData;
+  const db = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    attendance: { upsert: async () => ({ id: 'attendance-a' }) },
+    audit_logs: { create: async ({ data }) => { auditData = data; } },
+  };
+  const result = await service.bulkMark(db, companyA, 'manager-a', {
+    date: new Date().toISOString().slice(0, 10),
+    records: [{ employeeId: 'employee-a', status: 'present' }],
+  });
+  assert.equal(result.saved, 1);
+  assert.equal(result.auditLogged, true);
+  assert.equal(Object.hasOwn(auditData, 'meta'), false);
+  assert.deepEqual(JSON.parse(auditData.new_values), {
+    date: new Date().toISOString().slice(0, 10), saved: 1, errorCount: 0,
+  });
+});
+
+test('bulk attendance exposes audit persistence failure instead of silently hiding it', async () => {
+  const db = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    attendance: { upsert: async () => ({ id: 'attendance-a' }) },
+    audit_logs: { create: async () => { throw new Error('audit unavailable'); } },
+  };
+  const result = await service.bulkMark(db, companyA, 'manager-a', {
+    date: new Date().toISOString().slice(0, 10),
+    records: [{ employeeId: 'employee-a', status: 'present' }],
+  });
+  assert.equal(result.saved, 1);
+  assert.equal(result.auditLogged, false);
+});
