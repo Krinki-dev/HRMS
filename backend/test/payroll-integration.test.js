@@ -260,10 +260,10 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
     const result = await payrollService.processRun(db, run.id, companyA.id, 'tester');
 
-    assert.equal(result.payslipCount, 2, 'only Company A employees should be included');
+    assert.equal(result.payslipCount, 3, 'all active Company A employees should be included');
 
     const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id }, orderBy: { employee: { employee_code: 'asc' } } });
-    assert.equal(payslips.length, 2);
+    assert.equal(payslips.length, 3);
 
     const [p1, p2] = payslips;
 
@@ -285,6 +285,13 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     const expectedRatio = p2.paid_days / p2.working_days;
     assert.equal(p2.basic, Math.round(salary2.basic * expectedRatio), 'basic prorated by LOP ratio');
     assert.equal(p2.pf_employee, Math.round(p2.basic * 0.12), 'basic below PF ceiling -> PF on prorated basic');
+
+    const p3 = payslips.find((slip) => slip.employee_id === emp3.id);
+    const expectedSixDayWorkingDays = Array.from({ length: new Date(YEAR, MONTH, 0).getDate() }, (_, index) => new Date(Date.UTC(YEAR, MONTH - 1, index + 1)))
+      .filter((date) => date.getUTCDay() !== 0)
+      .length;
+    assert.equal(p3.working_days, expectedSixDayWorkingDays, 'six-day shift counts Saturdays as scheduled working days');
+    assert.equal(p3.lop_days, 0);
 
     // Company B must be completely absent from Company A's run.
     const leaked = payslips.find((p) => p.employee_id === empB.id);
