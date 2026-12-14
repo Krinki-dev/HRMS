@@ -1,4 +1,6 @@
-﻿const svc  = require('./employees.service');
+﻿const fs = require('fs');
+const path = require('path');
+const svc  = require('./employees.service');
 const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
 const logger = require('../../shared/utils/logger');
@@ -123,6 +125,38 @@ module.exports = {
       return sendError(res, ERROR_CODES.VALIDATION, 'Document type and name are required.', 400);
     sendSuccess(res, await svc.addDocument(req.db, req.user.companyId, req.params.id, req.body), 'Document added.');
   }),
+  uploadDocument: wrap(async (req, res) => {
+    if (!req.file) return sendError(res, ERROR_CODES.VALIDATION, 'Select a PDF, JPEG, or PNG document.', 400);
+    if (!req.body.documentType || !req.body.documentName?.trim()) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Document type and name are required.', 400);
+    }
+    const document = await svc.addDocument(req.db, req.user.companyId, req.params.id, {
+      documentType: req.body.documentType,
+      documentName: req.body.documentName.trim(),
+      documentNumber: req.body.documentNumber || null,
+      fileName: req.file.originalname,
+      fileUrl: `employee-documents/${req.file.filename}`,
+      expiryDate: req.body.expiryDate || null,
+    });
+    sendSuccess(res, document, 'Document uploaded.', 201);
+  }),
+
+  downloadDocument: wrap(async (req, res) => {
+    const document = await svc.getDocumentFile(req.db, req.user.companyId, req.params.id, req.params.did);
+    if (!document.file_url) return sendError(res, ERROR_CODES.NOT_FOUND, 'No file is attached to this document.', 404);
+    const privateRoot = path.resolve(__dirname, '../../../private-uploads');
+    const filePath = path.resolve(privateRoot, document.file_url);
+    if (!filePath.startsWith(privateRoot + path.sep) || !fs.existsSync(filePath)) {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Document file is unavailable.', 404);
+    }
+    return res.download(filePath, document.file_name || path.basename(filePath), (error) => {
+      if (error && !res.headersSent) {
+        logger.error('[Employees/DocumentDownload] Failed', { documentId: document.id, error: error.message });
+        res.status(500).end();
+      }
+    });
+  }),
+
   deleteDocument: wrap(async (req, res) => {
     await svc.deleteDocument(req.db, req.user.companyId, req.params.id, req.params.did);
     sendSuccess(res, null, 'Document removed.');
