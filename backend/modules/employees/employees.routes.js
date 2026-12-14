@@ -233,6 +233,7 @@ router.post(
 );
 router.get(
   '/:id/documents/:did/download',
+  checkPermission('employees', 'view'),
   checkSensitivePermission('employees', 'view_sensitive'),
   ctrl.downloadDocument
 );
