@@ -22,7 +22,7 @@ test('nested employee profile route groups validate the parent against authentic
   assert.match(guard, /return next\(\)/);
 
   for (const group of ['addresses', 'education', 'family', 'prev-employment']) {
-    assert.match(guard, new RegExp(`router\\.use\\('/:\\id/${group}', requireCompanyEmployee\\)`));
+    assert.ok(guard.includes(`router.use('/:id/${group}', requireCompanyEmployee);`));
   }
 });
 
