@@ -360,6 +360,13 @@ const employeeService = {
       },
     });
 
+    if (data.status === 'terminated') {
+      await tx.users.updateMany({
+        where: { employee_id: id, company_id: companyId, deleted_at: null },
+        data: { is_active: false },
+      });
+    }
+
     await writeAuditLog(db, {
       companyId, userId, ip,
       action:    'update',
@@ -371,28 +378,32 @@ const employeeService = {
     return formatEmployee(updated);
   }),
 
-  softDelete: async (db, companyId, id, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
+  softDelete: async (db, companyId, id, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
 
     logger.warn(`${THEME.ICONS.LOCK} Terminating/Deleting employee: ${emp.employee_code}`);
 
-    const result = await db.employees.update({
+    const result = await tx.employees.update({
       where: { id },
-      data:  { deleted_at: new Date(), status: 'terminated' },
+      data: { deleted_at: new Date(), status: 'terminated', date_of_leaving: emp.date_of_leaving || new Date() },
+    });
+    await tx.users.updateMany({
+      where: { employee_id: id, company_id: companyId, deleted_at: null },
+      data: { is_active: false },
     });
 
-    await writeAuditLog(db, {
+    await writeAuditLog(tx, {
       companyId, userId, ip,
-      action:    'delete',
-      recordId:  id,
+      action: 'delete',
+      recordId: id,
       oldValues: { name: `${emp.first_name} ${emp.last_name}`, code: emp.employee_code },
     });
 
     return result;
-  },
+  }),
 
   restore: async (db, companyId, id, { userId, ip } = {}) => {
     const emp = await db.employees.findFirst({
@@ -654,14 +665,25 @@ const employeeService = {
     return { userId: user.id, email: emailToUse, tempPassword, roleName: role.name };
   }),
 
-  toggleLogin: async (db, companyId, employeeId) => {
-    const user = await db.users.findFirst({ where: { employee_id: employeeId, company_id: companyId } });
+  toggleLogin: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    const employee = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { not: 'terminated' } },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+    const user = await tx.users.findFirst({
+      where: { employee_id: employeeId, company_id: companyId, deleted_at: null },
+    });
     if (!user) throw new Error('NO_LOGIN');
     const action = user.is_active ? 'Deactivating' : 'Activating';
     logger.info(`${THEME.ICONS.LOCK} ${action} login access for employee: ${employeeId}`);
-    const updated = await db.users.update({ where: { id: user.id }, data: { is_active: !user.is_active } });
-    return { isActive: updated.is_active };
-  },
+    const updated = await tx.users.updateMany({
+      where: { id: user.id, company_id: companyId, deleted_at: null, is_active: user.is_active },
+      data: { is_active: !user.is_active },
+    });
+    if (updated.count !== 1) throw new Error('NO_LOGIN');
+    return { isActive: !user.is_active };
+  }),
 
   bulkImport: async (db, companyId, rows, { userId, ip } = {}) => {
     const results = { success: 0, failed: 0, errors: [] };
