@@ -163,11 +163,15 @@ const payrollService = {
       const from = new Date(assignment.effective_from).toISOString().slice(0, 10);
       const to = assignment.effective_to ? new Date(assignment.effective_to).toISOString().slice(0, 10) : null;
       if (!shiftByEmployeeDate[assignment.employee_id]) shiftByEmployeeDate[assignment.employee_id] = [];
+      const configuredWeekOffs = payrollService._parseJSON(assignment.shift?.week_offs, [0, 6]);
+      const weekOffs = Array.isArray(configuredWeekOffs)
+        ? configuredWeekOffs.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+        : [0, 6];
       shiftByEmployeeDate[assignment.employee_id].push({
         from,
         to,
         totalHours: Number(assignment.shift?.total_hours) > 0 ? Number(assignment.shift.total_hours) : 8,
-        weekOffs: payrollService._parseJSON(assignment.shift?.week_offs, [0, 6]).map(Number),
+        weekOffs: weekOffs.length > 0 ? weekOffs : [0, 6],
       });
     }
     const workingDateKeysByEmployee = {};
