@@ -669,6 +669,7 @@ model payroll_publication_deliveries {
   payroll_run payroll_runs @relation(fields: [company_id, payroll_run_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   payslip     payslips     @relation(fields: [payroll_run_id, payslip_id], references: [payroll_run_id, id], onDelete: Restrict, onUpdate: Cascade)
 
+  @@unique([payroll_run_id, payslip_id])
   @@index([company_id, payroll_run_id, status])
   @@index([status, locked_until])
 }
