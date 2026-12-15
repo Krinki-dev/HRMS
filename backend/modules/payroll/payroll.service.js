@@ -439,14 +439,14 @@ const payrollService = {
     return tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
   }, { isolationLevel: 'Serializable' }),
 
-  publishRun: async (db, runId, companyId) => {
+  publishRun: async (db, runId, companyId, allowPublished = false) => {
     let publication;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         publication = await db.$transaction(async (tx) => {
           const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
           if (!run) throw new Error('NOT_FOUND');
-          if (!['locked', 'published'].includes(run.status)) throw new Error('NOT_LOCKED');
+          if (run.status !== 'locked' && !(allowPublished && run.status === 'published')) throw new Error('NOT_LOCKED');
 
           if (run.status === 'locked') {
             const claimedRun = await tx.payroll_runs.updateMany({
@@ -576,6 +576,10 @@ const payrollService = {
 
     return { published: true, emailsAttempted: summary.attempted, delivery: summary };
   },
+
+  retryPublicationDeliveries: async (db, runId, companyId) => (
+    payrollService.publishRun(db, runId, companyId, true)
+  ),
 
   deleteRun: async (db, runId, companyId) => db.$transaction(async (tx) => {
     const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
