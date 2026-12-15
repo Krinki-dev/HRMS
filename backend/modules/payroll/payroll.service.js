@@ -577,9 +577,12 @@ const payrollService = {
     return { published: true, emailsAttempted: summary.attempted, delivery: summary };
   },
 
-  retryPublicationDeliveries: async (db, runId, companyId) => (
-    payrollService.publishRun(db, runId, companyId, true)
-  ),
+  retryPublicationDeliveries: async (db, runId, companyId) => {
+    const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+    if (!run) throw new Error('NOT_FOUND');
+    if (run.status !== 'published') throw new Error('RUN_NOT_PUBLISHED');
+    return payrollService.publishRun(db, runId, companyId, true);
+  },
 
   deleteRun: async (db, runId, companyId) => db.$transaction(async (tx) => {
     const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
