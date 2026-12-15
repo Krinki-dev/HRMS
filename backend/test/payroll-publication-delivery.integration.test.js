@@ -72,6 +72,10 @@ test('payroll publication delivery ledger retries failures and claims concurrent
 
   await t.test('transient failure is retried without resending already-sent payslips', async () => {
     const run = await createLockedRun(7);
+    await assert.rejects(
+      payrollService.retryPublicationDeliveries(db, run.id, company.id),
+      /RUN_NOT_PUBLISHED/
+    );
     let failAshaOnce = true;
     let sendCalls = 0;
     emailService.sendPayslip = async (_db, _companyId, args) => {
