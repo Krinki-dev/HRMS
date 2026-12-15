@@ -72,6 +72,7 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
       [schema, 'payroll_publication_deliveries']
     );
     const names = new Set(indexes.rows.map((row) => row.indexname));
+    assert.ok(names.has('payroll_publication_deliveries_payroll_run_id_payslip_id_key'));
     assert.ok(names.has('payroll_publication_deliveries_company_run_status_idx'));
     assert.ok(names.has('payroll_publication_deliveries_status_lease_idx'));
 
