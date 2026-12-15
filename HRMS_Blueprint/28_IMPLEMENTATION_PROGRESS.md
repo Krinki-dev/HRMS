@@ -1504,3 +1504,10 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Tenant Migration PostgreSQL Integration run **49201689439**: success; PostgreSQL migration inventory integration, Platform Admin audit RLS integration and provisioning queue PostgreSQL integration steps all succeeded.
 - Subsequent commits `ddc42a803302a5d5be47872c2a1e5c462ce9cd26` and `92af2f5d622632581ee58f0b43c4da51d62dd02a` only align documentation/branch policy and refresh the index date; no application code changed after the tested commit.
 - These green suites are useful regression evidence, but they do not create the missing canonical tenant migration baseline, exhaustive two-company isolation suite, full signup/paid-promotion lifecycle proof or backup restore drill. GAP-0001–0006 dispositions remain unchanged.
+
+## Branch reconciliation audit — 2026-12-15
+
+- Phase 121: feature/employee-lifecycle-exit-fnf is superseded by main. The old branch removes separation-of-duties controls, weakens single-winner state transitions and uses broader route permissions. Do not merge or cherry-pick its service/migration.
+- Phase 122: PR #7 / feature/employee-joining-onboarding is 462 commits ahead and 227 behind main. Its candidate onboarding, company-scoped candidate conversion, payroll publication and employee lifecycle capabilities should be ported as independent main-based slices; do not merge wholesale. Its reviewed head passed all five Full HRMS Validation jobs (backend 540/540, zero skips).
+- Phase 124: PR #6 / gpt-edited/hrms-consolidated is 203 commits ahead and 227 behind main. XLSX workbook support is preview-only with no commit endpoint; extended employee detail services lack authenticated company scoping. Do not merge wholesale.
+- Reports: Phase 121, Phase 122 and Phase 124 files under HRMS_Blueprint/cycles.
