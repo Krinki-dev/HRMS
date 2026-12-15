@@ -680,3 +680,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - [44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md](./44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md)
 - [45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md](./45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md) — P0 sequencing decision and complete Platform Admin vertical-slice scope, current fixes, acceptance gates, and Talent pause. — full-stack parallel module delivery gates, active Employee CSV import work, and highlighted owner-only actions to complete on arrival home.
+
+## Branch reconciliation audit reports — 2026-12-15
+
+- cycles/CYCLE-01-REMEDIATION-PHASE-121-EXIT-FNF-BRANCH-RECONCILIATION-REVIEW.md — legacy Exit/FnF branch is superseded by main and weakens separation of duties, status guards and Payroll permissions; do not merge.
+- cycles/CYCLE-01-REMEDIATION-PHASE-122-EMPLOYEE-JOINING-BRANCH-RECONCILIATION-REVIEW.md — PR #7 is 462 commits ahead / 227 behind; preserve candidate onboarding and other capabilities as separate main-based slices; do not merge wholesale.
+- cycles/CYCLE-01-REMEDIATION-PHASE-124-EMPLOYEE-WORKBOOK-BRANCH-REVIEW.md — PR #6 is 203 commits ahead / 227 behind; XLSX import is preview-only and extended employee detail services lack company-scoped ownership; do not merge wholesale.
