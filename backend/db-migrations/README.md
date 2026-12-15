@@ -135,3 +135,21 @@ The intended production database engine is standard PostgreSQL on the customer's
 - Configure automated encrypted backups, off-server retention, restore drills, disk/connection monitoring, PostgreSQL log rotation, patching, and a documented recovery objective before production launch.
 - Keep all tenant routing fail-closed. Do not classify legacy rows or mark a tenant `ready` until its actual database/schema and data ownership have been verified.
 - Standard PostgreSQL compatibility is the application target. Supabase Auth, Storage, Edge Functions, or other Supabase-only services must not be required by the production HRMS runtime unless separately approved and replaced/planned for self-hosting.
+
+
+## Candidate onboarding and conversion relational-integrity migration — 2026-12-15
+
+`20261210_candidate_employee_conversion.sql` adds the candidate self-service onboarding invitation, consent and private-document tables and strengthens company-scoped relationships across the Recruitment → Employee conversion flow.
+
+It adds/replaces composite foreign keys for:
+- `job_postings(company_id, requisition_id)` → `job_requisitions(company_id, id)`;
+- `candidates(company_id, job_id)` → `job_postings(company_id, id)`;
+- `candidates(company_id, converted_employee_id)` → `employees(company_id, id)`;
+- candidate onboarding invitations, consents and documents back to their company-owned candidate/invite;
+- candidate documents to the converted company-owned employee.
+
+The migration preflights existing cross-company references and fails closed before applying the composite constraints. It is idempotent and is applied twice in CI; the isolated PostgreSQL migration integration test verifies same-company references succeed and cross-company references are rejected.
+
+Candidate ZIP uploads require explicit versioned consent, use ClamAV scanning, reject unsafe/encrypted/oversized archives, and store files in private MinIO. Final document metadata persistence locks invitation, candidate and active consent, then rechecks document count and storage quota under the candidate lock. Failed finalization cleans up uploaded objects.
+
+Do not run this migration on production/customer databases until the canonical Operational PostgreSQL baseline, populated-data preflight, migration/runtime roles, backup/restore plan and retention policy are reviewed and approved. No production/customer migration was performed.
