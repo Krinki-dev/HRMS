@@ -63,7 +63,7 @@ test('Recruitment candidate/job ownership is enforced by service and PostgreSQL 
 
     await assert.rejects(
       sql.query(
-        'INSERT INTO job_postings (id, company_id, requisition_id) VALUES ($1, $2, $3)',
+        'INSERT INTO job_postings (id, company_id, requisition_id, updated_at) VALUES ($1, $2, $3, CURRENT_TIMESTAMP)',
         [randomUUID(), companyA.id, requisitionB.id],
       ),
       (error) => error.code === '23503' && error.constraint === 'job_postings_company_id_requisition_id_fkey',
@@ -71,7 +71,7 @@ test('Recruitment candidate/job ownership is enforced by service and PostgreSQL 
 
     await assert.rejects(
       sql.query(
-        'INSERT INTO candidates (id, company_id, job_id, first_name) VALUES ($1, $2, $3, $4)',
+        'INSERT INTO candidates (id, company_id, job_id, first_name, updated_at) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)',
         [randomUUID(), companyA.id, jobB.id, 'Foreign'],
       ),
       (error) => error.code === '23503' && error.constraint === 'candidates_company_id_job_id_fkey',
