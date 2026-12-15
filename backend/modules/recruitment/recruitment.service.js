@@ -616,6 +616,10 @@ const recruitmentService = {
         if (!reference) throw new Error('REQUISITION_ORG_ASSIGNMENT_INVALID');
       }
 
+      // Share the Employee Master allocator lock so candidate conversion cannot
+      // race a normal employee creation for the same company employee code.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))`;
+
       const employeeCodeRows = await tx.$queryRaw`
         SELECT COALESCE(
           MAX((regexp_match(employee_code, '([0-9]+)$'))[1]::bigint),
