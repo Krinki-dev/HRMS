@@ -871,7 +871,7 @@ const recruitmentService = {
       if (!offer) throw new Error('NOT_FOUND');
       if (offer.status !== 'generated') throw new Error('OFFER_ALREADY_DECIDED');
       const claimed = await tx.offers.updateMany({
-        where: { id: offer.id, status: 'generated' },
+        where: { id: offer.id, status: 'generated', candidate: { company_id: companyId, deleted_at: null } },
         data: { status: 'accepted', accepted_at: new Date() },
       });
       if (claimed.count !== 1) throw new Error('OFFER_ALREADY_DECIDED');
@@ -887,14 +887,14 @@ const recruitmentService = {
       });
       if (!offer) throw new Error('NOT_FOUND');
       if (offer.status !== 'generated') throw new Error('OFFER_ALREADY_DECIDED');
-      if (offer.candidate.stage === 'joined') throw new Error('CANDIDATE_ALREADY_JOINED');
+      if (['joined', 'rejected'].includes(offer.candidate.stage)) throw new Error('CANDIDATE_ALREADY_JOINED');
       const claimed = await tx.offers.updateMany({
         where: { id: offer.id, status: 'generated' },
         data: { status: 'declined' },
       });
       if (claimed.count !== 1) throw new Error('OFFER_ALREADY_DECIDED');
       const candidateUpdate = await tx.candidates.updateMany({
-        where: { id: offer.candidate.id, company_id: companyId, stage: { not: 'joined' } },
+        where: { id: offer.candidate.id, company_id: companyId, deleted_at: null, stage: { notIn: ['joined', 'rejected'] } },
         data: { stage: 'rejected' },
       });
       if (candidateUpdate.count !== 1) throw new Error('CANDIDATE_ALREADY_JOINED');
