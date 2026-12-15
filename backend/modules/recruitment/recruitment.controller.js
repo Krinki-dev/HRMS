@@ -16,6 +16,12 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'ALREADY_CONVERTED') return sendError(res, ERROR_CODES.VALIDATION, 'This candidate has already been converted to an employee.', 409);
     if (e.message === 'INVALID_CANDIDATE_JOB') return sendError(res, ERROR_CODES.VALIDATION, 'Candidate job does not belong to this tenant.', 400);
     if (e.message === 'INVALID_JOINING_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Joining date is invalid.', 400);
+    if (e.message === 'JOB_NOT_FOUND_OR_NOT_IN_COMPANY') return sendError(res, ERROR_CODES.NOT_FOUND, 'The selected job is not available.', 404);
+    if (e.message === 'ACTIVE_INVITE_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'No active candidate invitation was found.', 404);
+    if (e.message === 'CANDIDATE_REJECTED' || e.message === 'OFFER_NOT_ACCEPTED' || e.message === 'REQUISITION_CLOSED') return sendError(res, ERROR_CODES.CONFLICT, 'Candidate is not eligible for conversion in the current state.', 409);
+    if (e.message === 'REQUISITION_ORG_ASSIGNMENT_INVALID') return sendError(res, ERROR_CODES.VALIDATION, 'The requisition contains an invalid department, designation or branch.', 409);
+    if (e.message === 'CANDIDATE_CONVERSION_RETRY_EXHAUSTED') return sendError(res, ERROR_CODES.CONFLICT, 'Another employee conversion is being processed. Refresh and retry.', 409);
+    if (e.message === 'CONVERSION_LINK_INVALID' || e.message === 'DOCUMENT_STORAGE_OWNERSHIP_INVALID' || e.message === 'DOCUMENT_ACCESS_AUDIT_FAILED') return sendError(res, ERROR_CODES.SERVER, 'Candidate onboarding data could not be safely accessed.', 500);
     if (e.message === 'CANDIDATE_SESSION_UNAVAILABLE' || e.message === 'CANDIDATE_SESSION_EXPIRED' || e.message === 'CANDIDATE_SESSION_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'This candidate verification link is invalid, expired or already used.', 410);
     if (e.message === 'CANDIDATE_CONSENT_REQUIRED' || e.message === 'INVALID_CANDIDATE_METHOD' || e.message === 'INVALID_CANDIDATE_CONSENT' || e.message === 'INVALID_CANDIDATE_SESSION') return sendError(res, ERROR_CODES.VALIDATION, 'Please review the consent and choose a valid verification method.', 400);
     console.error('[Recruitment]', e.message);
