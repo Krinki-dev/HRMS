@@ -1511,3 +1511,9 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Phase 122: PR #7 / feature/employee-joining-onboarding is 462 commits ahead and 227 behind main. Its candidate onboarding, company-scoped candidate conversion, payroll publication and employee lifecycle capabilities should be ported as independent main-based slices; do not merge wholesale. Its reviewed head passed all five Full HRMS Validation jobs (backend 540/540, zero skips).
 - Phase 124: PR #6 / gpt-edited/hrms-consolidated is 203 commits ahead and 227 behind main. XLSX workbook support is preview-only with no commit endpoint; extended employee detail services lack authenticated company scoping. Do not merge wholesale.
 - Reports: Phase 121, Phase 122 and Phase 124 files under HRMS_Blueprint/cycles.
+
+## Mainline integration evidence — 2026-12-15
+
+- Phase 120 leave lifecycle integration: exact source head eb428b9ca994340bd7cec00e4da9e13997330eb7 passed Backend 525/525, zero failures/skips, and Tenant Migration PostgreSQL Integration. Draft PR #13 remains open pending release gates.
+- Phase 123 candidate onboarding integration: exact source head ac34e82f1b51f2dc9ce1ec8cb6c10cd418860fd3 passed Backend 545/545, zero failures/skips, Tenant Migration PostgreSQL Integration and Frontend Build. Draft PR #14 remains open pending restricted-role route tests and release gates.
+- Full branch reconciliation reports are tracked in Phases 121, 122 and 124. See the corresponding cycle reports for decisions and outstanding work.
