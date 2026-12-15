@@ -29,7 +29,7 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
     await client.query(migration);
 
     await client.query('INSERT INTO payroll_runs (id, company_id) VALUES ($1, $2), ($3, $4)', ['run-a', 'company-a', 'run-b', 'company-b']);
-    await client.query('INSERT INTO payslips (id, payroll_run_id) VALUES ($1, $2), ($3, $4)', ['slip-a', 'run-a', 'slip-b', 'run-b']);
+    await client.query('INSERT INTO payslips (id, payroll_run_id) VALUES ($1, $2), ($3, $4), ($5, $6), ($7, $8)', ['slip-a', 'run-a', 'slip-b', 'run-b', 'slip-c', 'run-b', 'slip-d', 'run-a']);
 
     await client.query(
       `INSERT INTO payroll_publication_deliveries (id, company_id, payroll_run_id, payslip_id)
@@ -54,7 +54,7 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
       client.query(
         `INSERT INTO payroll_publication_deliveries (id, company_id, payroll_run_id, payslip_id)
          VALUES ($1, $2, $3, $4)`,
-        [randomUUID(), 'company-a', 'run-a', 'slip-b']
+        [randomUUID(), 'company-a', 'run-a', 'slip-c']
       ),
       (error) => error.code === '23503' && error.constraint === 'payroll_publication_deliveries_payroll_run_id_payslip_id_fkey'
     );
@@ -62,7 +62,7 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
       client.query(
         `INSERT INTO payroll_publication_deliveries (id, company_id, payroll_run_id, payslip_id)
          VALUES ($1, $2, $3, $4)`,
-        [randomUUID(), 'company-b', 'run-a', 'slip-a']
+        [randomUUID(), 'company-b', 'run-a', 'slip-d']
       ),
       (error) => error.code === '23503' && error.constraint === 'payroll_publication_deliveries_company_id_payroll_run_id_fkey'
     );
