@@ -886,6 +886,7 @@ model job_requisitions {
   job_postings job_postings[]
 
   @@index([company_id])
+  @@unique([company_id, id])
 }
 
 model job_postings {
@@ -903,10 +904,11 @@ model job_postings {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
-  requisition job_requisitions @relation(fields: [requisition_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requisition job_requisitions @relation(fields: [company_id, requisition_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   candidates  candidates[]
 
   @@index([company_id])
+  @@unique([company_id, id])
 }
 
 model candidates {
@@ -931,7 +933,7 @@ model candidates {
   updated_at       DateTime  @updatedAt
   deleted_at       DateTime?
 
-  job                job_postings            @relation(fields: [job_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  job                job_postings            @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   converted_employee employees?               @relation("CandidateEmployee", fields: [company_id, converted_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   stage_history      candidate_stage_history[]
   interviews         interviews[]
@@ -941,6 +943,7 @@ model candidates {
   documents          candidate_documents[]
 
   @@unique([company_id, converted_employee_id])
+  @@unique([company_id, id])
   @@index([company_id])
 }
 
@@ -1017,11 +1020,12 @@ model candidate_onboarding_invites {
   created_by        String
   created_at        DateTime  @default(now())
 
-  candidate candidates @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidate candidates @relation(fields: [company_id, candidate_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   consents  candidate_onboarding_consents[]
   documents candidate_documents[]
 
   @@index([company_id, candidate_id])
+  @@unique([company_id, id])
   @@index([expires_at])
 }
 
@@ -1039,8 +1043,8 @@ model candidate_onboarding_consents {
   user_agent     String?
   created_at     DateTime  @default(now())
 
-  candidate candidates                   @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  invite    candidate_onboarding_invites @relation(fields: [invite_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidate candidates                   @relation(fields: [company_id, candidate_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  invite    candidate_onboarding_invites @relation(fields: [company_id, invite_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([company_id, candidate_id, consented_at])
   @@index([invite_id, method])
@@ -1058,8 +1062,8 @@ model candidate_documents {
   size_bytes    Int
   created_at    DateTime  @default(now())
 
-  candidate candidates                   @relation(fields: [candidate_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  invite    candidate_onboarding_invites @relation(fields: [invite_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidate candidates                   @relation(fields: [company_id, candidate_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  invite    candidate_onboarding_invites @relation(fields: [company_id, invite_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   employee  employees?                   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([company_id, candidate_id])
