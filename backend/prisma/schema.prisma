@@ -165,6 +165,8 @@ model employees {
   designation designations? @relation(fields: [designation_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   manager        employees?  @relation("ReportingHierarchy", fields: [reporting_to], references: [id], onDelete: Restrict, onUpdate: Cascade)
   direct_reports employees[] @relation("ReportingHierarchy")
+  candidate_documents candidate_documents[]
+  source_candidate candidates? @relation("CandidateEmployee")
 
   documents          employee_documents[]
   bank_accounts      employee_bank_accounts[]
@@ -183,6 +185,7 @@ model employees {
   onboarding_drafts  employee_onboarding_draft[]
 
   @@unique([company_id, employee_code])
+  @@unique([company_id, id])
   @@index([company_id])
   @@index([status])
 }
@@ -852,6 +855,7 @@ model job_requisitions {
 
   job_postings job_postings[]
 
+  @@unique([company_id, id])
   @@index([company_id])
 }
 
@@ -870,39 +874,111 @@ model job_postings {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
-  requisition job_requisitions @relation(fields: [requisition_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requisition job_requisitions @relation(fields: [company_id, requisition_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   candidates  candidates[]
 
+  @@unique([company_id, id])
   @@index([company_id])
 }
 
 model candidates {
-  id               String    @id @default(uuid())
-  company_id       String
-  job_id           String
-  first_name       String
-  last_name        String?
-  email            String?
-  phone            String?
-  resume_url       String?
-  experience_years Float?
-  current_ctc      Int?
-  expected_ctc     Int?
-  notice_period    Int?
-  source           String    @default("other")
-  source_detail    String?
-  stage            String    @default("applied")
-  is_duplicate     Boolean   @default(false)
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
-  deleted_at       DateTime?
+  id                    String    @id @default(uuid())
+  company_id            String
+  job_id                String
+  first_name            String
+  last_name             String?
+  email                 String?
+  phone                 String?
+  resume_url            String?
+  experience_years      Float?
+  current_ctc           Int?
+  expected_ctc          Int?
+  notice_period         Int?
+  source                String    @default("other")
+  source_detail         String?
+  stage                 String    @default("applied")
+  is_duplicate          Boolean   @default(false)
+  converted_employee_id String?   @unique
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+  deleted_at            DateTime?
 
-  job           job_postings            @relation(fields: [job_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  stage_history candidate_stage_history[]
-  interviews    interviews[]
-  offers        offers[]
+  job                 job_postings             @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  converted_employee  employees?               @relation("CandidateEmployee", fields: [company_id, converted_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  stage_history       candidate_stage_history[]
+  interviews          interviews[]
+  offers              offers[]
+  onboarding_invites  candidate_onboarding_invites[]
+  onboarding_consents candidate_onboarding_consents[]
+  documents           candidate_documents[]
 
+  @@unique([company_id, converted_employee_id])
+  @@unique([company_id, id])
   @@index([company_id])
+}
+
+model candidate_onboarding_invites {
+  id                 String   @id @default(uuid())
+  company_id         String
+  candidate_id       String
+  token_hash         String   @unique
+  expires_at         DateTime
+  revoked_at         DateTime?
+  last_accessed_at   DateTime?
+  selected_method    String?
+  method_selected_at DateTime?
+  created_by         String
+  created_at         DateTime @default(now())
+
+  candidate candidates                   @relation(fields: [company_id, candidate_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  consents  candidate_onboarding_consents[]
+  documents candidate_documents[]
+
+  @@index([company_id, candidate_id])
+  @@unique([company_id, id])
+  @@index([expires_at])
+}
+
+model candidate_onboarding_consents {
+  id             String   @id @default(uuid())
+  company_id     String
+  candidate_id   String
+  invite_id      String
+  method         String
+  scope_summary  String?
+  notice_version String
+  consented_at   DateTime @default(now())
+  withdrawn_at   DateTime?
+  ip_address     String?
+  user_agent     String?
+  created_at     DateTime @default(now())
+
+  candidate candidates                   @relation(fields: [company_id, candidate_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  invite    candidate_onboarding_invites @relation(fields: [company_id, invite_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, candidate_id, consented_at])
+  @@index([invite_id, method])
+}
+
+model candidate_documents {
+  id            String   @id @default(uuid())
+  company_id    String
+  candidate_id  String
+  invite_id     String
+  employee_id   String?
+  original_name String
+  object_key    String   @unique
+  mime_type     String
+  size_bytes    Int
+  created_at    DateTime @default(now())
+
+  candidate candidates                   @relation(fields: [company_id, candidate_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  invite    candidate_onboarding_invites @relation(fields: [company_id, invite_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  employee  employees?                   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, candidate_id])
+  @@index([employee_id])
+  @@index([invite_id])
 }
 
 model candidate_stage_history {
