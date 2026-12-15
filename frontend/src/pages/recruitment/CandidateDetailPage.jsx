@@ -27,6 +27,8 @@ export default function CandidateDetailPage() {
   const [convertModal,   setConvertModal]   = useState(false);
   const [rejectModal,    setRejectModal]    = useState(false);
   const [verificationLink, setVerificationLink] = useState(null);
+  const [candidateInviteUrl, setCandidateInviteUrl] = useState('');
+  const [showCandidateDocs, setShowCandidateDocs] = useState(false);
 
   const [iForm, setIForm] = useState({
     roundNumber: 1, interviewType: 'in_person',
@@ -41,6 +43,12 @@ export default function CandidateDetailPage() {
   const [fbComments, setFbComments] = useState('');
 
   const [convJoinDate, setConvJoinDate] = useState('');
+
+  const candidateDocsQuery = useQuery({
+    queryKey: ['candidate-onboarding-documents', id],
+    queryFn: () => recruitmentApi.listCandidateOnboardingDocuments(id),
+    enabled: showCandidateDocs,
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ['candidate', id],
@@ -85,6 +93,31 @@ export default function CandidateDetailPage() {
     onError: (e) => toast.error(e.response?.data?.message || 'Could not create verification link.'),
   });
 
+  const inviteMutation = useMutation({
+    mutationFn: () => recruitmentApi.createCandidateOnboardingInvite(id),
+    onSuccess: async (result) => {
+      const payload = result?.data || result;
+      const link = window.location.origin + payload.candidatePortalPath;
+      setCandidateInviteUrl(link);
+      try {
+        await navigator.clipboard.writeText(link);
+        toast.success('Candidate onboarding link copied. Share it securely.');
+      } catch {
+        toast.success('Candidate onboarding link created. Copy it from the link shown below.');
+      }
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not create onboarding link.'),
+  });
+
+  const revokeInviteMutation = useMutation({
+    mutationFn: () => recruitmentApi.revokeCandidateOnboardingInvite(id),
+    onSuccess: () => {
+      setCandidateInviteUrl('');
+      toast.success('Candidate onboarding invitation revoked.');
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not revoke onboarding invitation.'),
+  });
+
   const moveMutation = useMutation({
     mutationFn: ({ toStage }) => recruitmentApi.moveStage(id, { toStage }),
     onSuccess: () => { toast.success('Stage updated.'); queryClient.invalidateQueries(['candidate', id]); setRejectModal(false); },
@@ -107,6 +140,11 @@ export default function CandidateDetailPage() {
             <Button variant="outline" onClick={() => verificationLinkMutation.mutate()} loading={verificationLinkMutation.isPending}>
               Create candidate verification link
             </Button>
+            {c.stage === 'offer' && offer?.status === 'accepted' && (
+              <Button variant="outline" disabled={inviteMutation.isPending} onClick={() => inviteMutation.mutate()}>
+                {inviteMutation.isPending ? 'Creating onboarding link…' : 'Create onboarding link'}
+              </Button>
+            )}
             {c.stage !== 'rejected' && c.stage !== 'joined' && (
               <Button variant="outline" className="text-red-600 border-red-200"
                 onClick={() => setRejectModal(true)}>
@@ -126,6 +164,20 @@ export default function CandidateDetailPage() {
         }
       />
 
+      {candidateInviteUrl && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <p className="text-sm font-semibold text-blue-900">Candidate onboarding link created</p>
+          <p className="mt-1 break-all text-xs text-blue-800">{candidateInviteUrl}</p>
+          <p className="mt-2 text-xs text-blue-800">This is a personal bearer link. Share it only with the candidate. Creating a new link revokes the previous active link.</p>
+          <div className="mt-3 flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(candidateInviteUrl).then(() => toast.success('Link copied.')).catch(() => toast.error('Copy failed; select and copy manually.'))}>Copy link</Button>
+            <Button size="sm" variant="outline" disabled={revokeInviteMutation.isPending} onClick={() => revokeInviteMutation.mutate()}>
+              {revokeInviteMutation.isPending ? 'Revoking…' : 'Revoke link'}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {verificationLink?.linkUrl && (
         <div className="mb-5 rounded-xl border border-blue-200 bg-blue-50 p-4">
           <p className="font-semibold text-blue-900">Candidate link created</p>
@@ -135,6 +187,29 @@ export default function CandidateDetailPage() {
             <Button size="sm" onClick={() => navigator.clipboard.writeText(verificationLink.linkUrl).then(() => toast.success('Link copied.')).catch(() => toast.error('Copy failed; select and copy the link manually.'))}>Copy link</Button>
             <Button size="sm" variant="outline" onClick={() => recruitmentApi.revokeCandidateVerificationLink(id).then((result) => { const payload = result?.data || result; if (Number(payload?.revoked || 0) > 0) { setVerificationLink(null); toast.success('Unused link revoked.'); } else { toast.success('This link has already been used. The candidate can still withdraw their consent from the same link.'); } }).catch(e => toast.error(e.response?.data?.message || 'Could not revoke link.'))}>Revoke</Button>
           </div>
+        </div>
+      )}
+
+      {c.stage === 'joined' && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+          <button type="button" className="text-sm font-semibold text-blue-700 underline" onClick={() => setShowCandidateDocs(value => !value)}>
+            {showCandidateDocs ? 'Hide uploaded onboarding documents' : 'View uploaded onboarding documents'}
+          </button>
+          {showCandidateDocs && (
+            <div className="mt-3 space-y-2">
+              {candidateDocsQuery.isLoading && <p className="text-sm text-gray-500">Loading documents…</p>}
+              {candidateDocsQuery.isError && <p className="text-sm text-red-600">{candidateDocsQuery.error.response?.data?.message || 'Document access denied or unavailable.'}</p>}
+              {(Array.isArray(candidateDocsQuery.data) ? candidateDocsQuery.data : candidateDocsQuery.data?.data || []).map(doc => (
+                <div key={doc.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+                  <span className="min-w-0 truncate">{doc.fileName}</span>
+                  <a href={doc.downloadUrl} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-blue-700 underline">Download</a>
+                </div>
+              ))}
+              {!candidateDocsQuery.isLoading && !candidateDocsQuery.isError && (Array.isArray(candidateDocsQuery.data) ? candidateDocsQuery.data : candidateDocsQuery.data?.data || []).length === 0 && (
+                <p className="text-sm text-gray-500">No candidate documents uploaded yet.</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
