@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { tenantSubdomain } from '../../utils/tenantDomain';
 
@@ -8,10 +8,11 @@ const candidateApi = axios.create({
 });
 
 export default function CandidateOnboardingPage() {
-  const token = useMemo(
-    () => new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token'),
-    [],
-  );
+  const [token] = useState(() => (
+    new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token')
+    || window.sessionStorage.getItem('candidate-onboarding-token')
+    || ''
+  ));
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -36,6 +37,9 @@ export default function CandidateOnboardingPage() {
       setSession(response.data.data);
       setError('');
     } catch (err) {
+      if ([401, 404].includes(err.response?.status)) {
+        window.sessionStorage.removeItem('candidate-onboarding-token');
+      }
       setError(err.response?.data?.message || 'This onboarding link is invalid or expired.');
     } finally {
       setLoading(false);
@@ -43,7 +47,9 @@ export default function CandidateOnboardingPage() {
   }
 
   useEffect(() => {
-    // The bearer token is read from the fragment and then removed from browser history.
+    // Keep the short-lived bearer token only in this tab so refresh works; never use localStorage.
+    if (token) window.sessionStorage.setItem('candidate-onboarding-token', token);
+    // The fragment is not sent to the server or referrers and is removed from the address bar.
     if (window.location.hash.includes('token=')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
