@@ -454,7 +454,11 @@ const payrollService = {
               where: { id: runId, company_id: companyId, status: 'locked' },
               data: { status: 'published' },
             });
-            if (claimedRun.count !== 1) throw new Error('NOT_LOCKED');
+            if (claimedRun.count !== 1) {
+              const conflict = new Error('PAYROLL_PUBLICATION_CONCURRENT');
+              conflict.code = 'P2034';
+              throw conflict;
+            }
           }
 
           const payslips = await tx.payslips.findMany({
