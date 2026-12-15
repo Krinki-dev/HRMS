@@ -4,7 +4,7 @@
 **Repository:** Krinki-dev/HRMS  
 **Branch:** feature/employee-joining-onboarding  
 **Scope:** GAP-0121 candidate-to-job company ownership; composite company-scoped references for candidate onboarding; consent/revocation/quota race protection.  
-**Status:** Source remediation committed; latest exact-head Full HRMS Validation is running. Do not close GAP-0121 or approve release from source changes alone.
+**Status:** Source remediation and exact-head CI verified; authenticated route tests and release gates remain open. Do not close GAP-0121 or approve release from source changes alone.
 
 ## 1. Findings
 
@@ -68,7 +68,8 @@ The public candidate onboarding router now rejects requests when the tenant's Re
 - Schema generation and disposable tenant schema push passed on the earlier exact head containing the composite Prisma relations.
 - Candidate onboarding migration integration passed after applying the updated SQL twice; all same-company/cross-company assertions passed.
 - Full HRMS Validation on exact head `e8bb00e4ca055c6e9af49211b206da18e824d941`: all five jobs passed; Backend Tests **536 passed, 0 failed, 0 skipped**; Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation passed.
-- Subsequent commits add fail-closed entitlement handling and transaction-locked consent/quota finalization. Exact-head validation for `a163496e39f12d9229556c4ac65479e76a097219` is running as Full HRMS Validation run `49435000628`; Backend Tests are still executing. Do not treat the earlier green run as verification of these later changes.
+- Exact-head Full HRMS Validation run `49435000628` on `a163496e39f12d9229556c4ac65479e76a097219`: **all five jobs passed**. Backend Tests: **539 passed, 0 failed, 0 skipped**; Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation all passed.
+- This verifies the source changes through `a163496e39f12d9229556c4ac65479e76a097219`. Subsequent commits are documentation-only; keep the PR draft until branch reconciliation, authenticated route tests and P0 release gates are complete.
 
 ## 4. Remaining acceptance gates
 
