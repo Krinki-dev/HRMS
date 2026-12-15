@@ -37,4 +37,5 @@ test('public candidate onboarding router is mounted before authenticated recruit
   const publicMount = server.indexOf("app.use('/api/v1/recruitment/candidate-onboarding'");
   const authenticatedMount = server.indexOf("app.use('/api/v1/recruitment',");
   assert.ok(publicMount >= 0 && authenticatedMount >= 0 && publicMount < authenticatedMount);
+  assert.match(server, /publicPrefixes\s*=\s*\[[\s\S]*'\/api\/v1\/recruitment\/candidate-onboarding\/'/);
 });
