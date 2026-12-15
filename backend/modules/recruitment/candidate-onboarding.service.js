@@ -36,10 +36,16 @@ async function resolveInvite(db, token) {
       || invite.company_id !== invite.candidate.company_id) {
     throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
   }
-  await db.candidate_onboarding_invites.update({
-    where: { id: invite.id },
+  const touched = await db.candidate_onboarding_invites.updateMany({
+    where: {
+      id: invite.id,
+      company_id: invite.company_id,
+      revoked_at: null,
+      expires_at: { gt: new Date() },
+    },
     data: { last_accessed_at: new Date() },
   });
+  if (touched.count !== 1) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
   return { invite, candidate: invite.candidate };
 }
 
@@ -69,47 +75,85 @@ async function getSession(db, token) {
 
 async function selectMethod(db, token, method) {
   if (!['zip_upload', 'web_automation'].includes(method)) throw new Error('INVALID_ONBOARDING_METHOD');
-  const { invite } = await resolveInvite(db, token);
-  await db.candidate_onboarding_invites.update({
-    where: { id: invite.id },
-    data: { selected_method: method, method_selected_at: new Date() },
-  });
-  if (method === 'web_automation') {
-    // No external website is opened and no data is collected until approved
-    // sites, fields, and a separate specific consent notice are configured.
-    return { selectedMethod: method, status: 'pending_configuration', automationStarted: false };
-  }
-  return { selectedMethod: method, status: 'consent_required', uploadEnabled: false };
+  return db.$transaction(async tx => {
+    const { invite } = await resolveInvite(tx, token);
+    const locked = await tx.$queryRaw`
+      SELECT id FROM candidate_onboarding_invites
+      WHERE id = ${invite.id}
+        AND company_id = ${invite.company_id}
+        AND revoked_at IS NULL
+        AND expires_at > NOW()
+      FOR UPDATE
+    `;
+    if (!locked.length) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
+    const updated = await tx.candidate_onboarding_invites.updateMany({
+      where: {
+        id: invite.id,
+        company_id: invite.company_id,
+        revoked_at: null,
+        expires_at: { gt: new Date() },
+      },
+      data: { selected_method: method, method_selected_at: new Date() },
+    });
+    if (updated.count !== 1) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
+    if (method === 'web_automation') {
+      // No external website is opened and no data is collected until approved
+      // sites, fields, and a separate specific consent notice are configured.
+      return { selectedMethod: method, status: 'pending_configuration', automationStarted: false };
+    }
+    return { selectedMethod: method, status: 'consent_required', uploadEnabled: false };
+  }, { isolationLevel: 'ReadCommitted' });
 }
 
 async function recordZipConsent(db, token, accepted, metadata = {}) {
   if (accepted !== true) throw new Error('CONSENT_REQUIRED');
-  const { invite, candidate } = await resolveInvite(db, token);
-  if (invite.selected_method !== 'zip_upload') throw new Error('ZIP_UPLOAD_NOT_SELECTED');
-
-  const consent = await db.candidate_onboarding_consents.create({
-    data: {
-      company_id: invite.company_id,
-      candidate_id: candidate.id,
-      invite_id: invite.id,
-      method: 'zip_upload',
-      scope_summary: "Candidate-selected ZIP upload. Files are extracted, checked for allowed file types, malware-scanned, and stored in private company storage for HR onboarding review under the employer's applicable records-retention policy.",
-      notice_version: CONSENT_NOTICE_VERSION,
-      ip_address: metadata.ip || null,
-      user_agent: metadata.userAgent ? String(metadata.userAgent).slice(0, 500) : null,
-    },
-  });
-  return { consentRecorded: true, noticeVersion: consent.notice_version, uploadEnabled: true };
+  return db.$transaction(async tx => {
+    const { invite, candidate } = await resolveInvite(tx, token);
+    const locked = await tx.$queryRaw`
+      SELECT id FROM candidate_onboarding_invites
+      WHERE id = ${invite.id}
+        AND company_id = ${invite.company_id}
+        AND revoked_at IS NULL
+        AND expires_at > NOW()
+      FOR UPDATE
+    `;
+    if (!locked.length) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
+    if (invite.selected_method !== 'zip_upload') throw new Error('ZIP_UPLOAD_NOT_SELECTED');
+    const consent = await tx.candidate_onboarding_consents.create({
+      data: {
+        company_id: invite.company_id,
+        candidate_id: candidate.id,
+        invite_id: invite.id,
+        method: 'zip_upload',
+        scope_summary: "Candidate-selected ZIP upload. Files are extracted, checked for allowed file types, malware-scanned, and stored in private company storage for HR onboarding review under the employer's applicable records-retention policy.",
+        notice_version: CONSENT_NOTICE_VERSION,
+        ip_address: metadata.ip || null,
+        user_agent: metadata.userAgent ? String(metadata.userAgent).slice(0, 500) : null,
+      },
+    });
+    return { consentRecorded: true, noticeVersion: consent.notice_version, uploadEnabled: true };
+  }, { isolationLevel: 'ReadCommitted' });
 }
 
 async function withdrawConsent(db, token) {
-  const { invite } = await resolveInvite(db, token);
-  const result = await db.candidate_onboarding_consents.updateMany({
-    where: { invite_id: invite.id, method: 'zip_upload', withdrawn_at: null },
-    data: { withdrawn_at: new Date() },
-  });
-  if (!result.count) throw new Error('ACTIVE_CONSENT_NOT_FOUND');
-  return { consentWithdrawn: true, furtherUploadsDisabled: true };
+  return db.$transaction(async tx => {
+    const { invite } = await resolveInvite(tx, token);
+    const locked = await tx.$queryRaw`
+      SELECT id FROM candidate_onboarding_invites
+      WHERE id = ${invite.id}
+        AND company_id = ${invite.company_id}
+        AND revoked_at IS NULL
+        AND expires_at > NOW()
+      FOR UPDATE
+    `;
+    if (!locked.length) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
+    const result = await tx.candidate_onboarding_consents.updateMany({
+      where: { invite_id: invite.id, company_id: invite.company_id, method: 'zip_upload', withdrawn_at: null },
+      data: { withdrawn_at: new Date() },
+    });
+    if (!result.count) throw new Error('ACTIVE_CONSENT_NOT_FOUND');
+    return { consentWithdrawn: true, furtherUploadsDisabled: true };
+  }, { isolationLevel: 'ReadCommitted' });
 }
 
 function detectAllowedDocument(buffer, extension) {
