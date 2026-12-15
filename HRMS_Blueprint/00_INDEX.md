@@ -691,3 +691,5 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - cycles/CYCLE-01-REMEDIATION-PHASE-120-POSTGRES-LEAVE-LIFECYCLE-MAINLINE-INTEGRATION.md — PostgreSQL leave mutex, overlap exclusion, atomic decisions and attendance provenance; exact-head CI green (525 backend tests, zero skips).
 - cycles/CYCLE-01-REMEDIATION-PHASE-123-CANDIDATE-ONBOARDING-MAINLINE-INTEGRATION.md — candidate onboarding, consent/private documents, company-scoped conversion and Recruitment boundary hardening; exact-head CI green (545 backend tests, zero skips, tenant migration and frontend build).
+
+- cycles/CYCLE-01-REMEDIATION-PHASE-125-PAYROLL-PUBLICATION-LEDGER-REVIEW.md — delivery ledger has useful retry/lease semantics but lacks company-scoped composite FKs and a complete publish/retry state machine; do not port as-is.
