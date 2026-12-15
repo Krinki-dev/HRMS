@@ -11,6 +11,7 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'RUN_NOT_PROCESSABLE') return sendError(res, ERROR_CODES.VALIDATION, 'Payroll run is not in a processable state.', 409);
     if (e.message === 'NOT_PROCESSED')          return sendError(res, ERROR_CODES.VALIDATION,  'Run must be processed before locking.');
     if (e.message === 'NOT_LOCKED')             return sendError(res, ERROR_CODES.VALIDATION,  'Run must be locked before publishing.');
+    if (e.message === 'RUN_NOT_PUBLISHED') return sendError(res, ERROR_CODES.CONFLICT, 'Only a published payroll run can retry email delivery.', 409);
     if (e.message === 'PAYROLL_PUBLICATION_RETRY_EXHAUSTED' || e.code === 'P2034') return sendError(res, ERROR_CODES.CONFLICT, 'Payroll publication changed concurrently. Retry shortly.', 409);
     if (e.message === 'RUN_LOCKED')             return sendError(res, ERROR_CODES.VALIDATION,  'Cannot edit a locked payroll run.');
     if (e.message === 'INVALID_BONUS_AMOUNT') return sendError(res, ERROR_CODES.VALIDATION, 'Bonus amount must be a positive whole paise value.', 400);
