@@ -10,6 +10,7 @@ const wrap = (fn) => async (req, res) => {
     await fn(req, res);
   } catch (e) {
     if (e.message === 'NOT_FOUND')              return sendError(res, ERROR_CODES.NOT_FOUND, 'Not found.', 404);
+    if (e.code === 'P2034') return sendError(res, ERROR_CODES.CONFLICT, 'This Recruitment record changed concurrently. Refresh and retry.', 409);
     if (e.message === 'CANNOT_EDIT')            return sendError(res, ERROR_CODES.VALIDATION, 'Cannot edit in current status.');
     if (e.message === 'INVALID_STAGE')          return sendError(res, ERROR_CODES.VALIDATION, 'Invalid pipeline stage.');
     if (e.message === 'REQUISITION_NOT_APPROVED') return sendError(res, ERROR_CODES.VALIDATION, 'Requisition must be approved before posting.');
