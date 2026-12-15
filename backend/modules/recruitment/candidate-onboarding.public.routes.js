@@ -38,6 +38,12 @@ function requireRecruitmentEntitlement(req, res, next) {
 }
 
 // Bearer token is sent in Authorization, never in URL/query strings.
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set('X-Content-Type-Options', 'nosniff');
+  next();
+});
 router.use(requireRecruitmentEntitlement);
 
 router.get('/session', controller.getSession);
