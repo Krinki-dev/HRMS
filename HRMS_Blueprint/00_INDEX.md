@@ -680,3 +680,7 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 
 - [44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md](./44_FULL_STACK_PARALLEL_DELIVERY_AND_OWNER_ACTIONS.md)
 - [45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md](./45_PLATFORM_ADMIN_COMPLETE_VERTICAL_SLICE_PLAN.md) — P0 sequencing decision and complete Platform Admin vertical-slice scope, current fixes, acceptance gates, and Talent pause. — full-stack parallel module delivery gates, active Employee CSV import work, and highlighted owner-only actions to complete on arrival home.
+
+## Candidate onboarding mainline integration — Phase 123
+
+- cycles/CYCLE-01-REMEDIATION-PHASE-123-CANDIDATE-ONBOARDING-MAINLINE-INTEGRATION.md — isolated main-based candidate onboarding and conversion PR #14; exact-head CI green (545 backend tests, tenant migration and frontend build). Keep Draft pending restricted-role route tests and canonical migration-baseline review.
