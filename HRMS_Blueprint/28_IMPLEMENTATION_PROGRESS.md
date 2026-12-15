@@ -1516,3 +1516,12 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Exact-head CI at ac34e82f1b51f2dc9ce1ec8cb6c10cd418860fd3: Backend 545 passed, 0 failed, 0 skipped; Tenant Migration PostgreSQL Integration passed; Frontend Build passed. Runs 49440966101, 49440966109 and 49440966420.
 - PR #14 remains Draft. Restricted Operational-role HTTP tests, canonical PostgreSQL baseline/populated-data review, shared-schema isolation and tenant storage lifecycle remain release gates.
 - Report: cycles/CYCLE-01-REMEDIATION-PHASE-123-CANDIDATE-ONBOARDING-MAINLINE-INTEGRATION.md.
+
+## Phase 124 — Employee workbook branch review — 2026-12-15
+
+- Reviewed PR #6 / gpt-edited/hrms-consolidated: 203 commits ahead, 227 behind main, 52 changed files.
+- Unique XLSX schema/template/export/preview capability has bounded archive parsing and formula-cell rejection, and excludes raw Aadhaar/OTP/XML data. Sensitive export is permission-gated and BankDetails is omitted by default.
+- The import path is preview-only; there is no commit endpoint or transactional write path. KYC reference IDs must be revalidated at commit time.
+- Extended address, education, family and previous-employment services query by employee ID without authenticated company scope; expired/completed draft writes also need stronger guards.
+- Decision: do not merge PR #6 wholesale. If required, port workbook template/export first and design a company-bound preview/commit workflow; fix employee ownership checks before extended services.
+- Report: cycles/CYCLE-01-REMEDIATION-PHASE-124-EMPLOYEE-WORKBOOK-BRANCH-REVIEW.md.
