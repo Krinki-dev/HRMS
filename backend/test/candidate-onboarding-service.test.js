@@ -100,3 +100,86 @@ test('withdrawing ZIP consent disables every previously active ZIP consent', asy
   assert.equal(updatedWhere.where.withdrawn_at, null);
   assert.ok(updatedWhere.data.withdrawn_at instanceof Date);
 });
+
+
+function mockFinalizationDb({ inviteRows = [{ id: 'invite-1' }], candidateRows = [{ id: 'candidate-1' }], consentRows = [{ id: 'consent-1' }], existingDocuments = [] } = {}) {
+  const calls = { queries: [], quotaQuery: null, creates: [], transactions: 0 };
+  const tx = {
+    $queryRaw: async (strings, ...values) => {
+      const sql = strings.join('?');
+      calls.queries.push({ sql, values });
+      if (sql.includes('candidate_onboarding_invites')) return inviteRows;
+      if (sql.includes('FROM candidates')) return candidateRows;
+      if (sql.includes('candidate_onboarding_consents')) return consentRows;
+      throw new Error('Unexpected row-lock query');
+    },
+    candidate_documents: {
+      findMany: async (args) => {
+        calls.quotaQuery = args;
+        return existingDocuments;
+      },
+      create: async ({ data }) => {
+        const row = { id: 'document-' + (calls.creates.length + 1), ...data };
+        calls.creates.push(row);
+        return row;
+      },
+    },
+  };
+  return {
+    calls,
+    db: {
+      $transaction: async (callback) => {
+        calls.transactions += 1;
+        return callback(tx);
+      },
+    },
+  };
+}
+
+test('final document persistence locks invite, candidate and active consent in one transaction', async () => {
+  const { db, calls } = mockFinalizationDb();
+  const uploaded = [{
+    company_id: invite.company_id,
+    candidate_id: invite.candidate_id,
+    invite_id: invite.id,
+    original_name: 'identity.pdf',
+    object_key: 'company-1/candidate-documents/identity.pdf',
+    mime_type: 'application/pdf',
+    size_bytes: 1024,
+  }];
+  const result = await onboarding._test.persistUploadedDocuments(db, invite, invite.candidate, uploaded);
+  assert.equal(calls.transactions, 1);
+  assert.equal(calls.queries.length, 3);
+  assert.ok(calls.queries.every(query => /FOR UPDATE/i.test(query.sql)));
+  assert.equal(calls.creates.length, 1);
+  assert.equal(result[0].object_key, uploaded[0].object_key);
+  assert.deepEqual(calls.quotaQuery.where, { company_id: invite.company_id, candidate_id: invite.candidate_id });
+});
+
+test('final document persistence rejects consent withdrawn before the commit lock', async () => {
+  const { db, calls } = mockFinalizationDb({ consentRows: [] });
+  await assert.rejects(
+    onboarding._test.persistUploadedDocuments(db, invite, invite.candidate, [{
+      company_id: invite.company_id, candidate_id: invite.candidate_id, invite_id: invite.id,
+      original_name: 'identity.pdf', object_key: 'company-1/candidate-documents/identity.pdf',
+      mime_type: 'application/pdf', size_bytes: 1024,
+    }]),
+    { message: 'ACTIVE_ZIP_CONSENT_REQUIRED' },
+  );
+  assert.equal(calls.creates.length, 0);
+  assert.equal(calls.queries.length, 3);
+});
+
+test('final document persistence rechecks document count under the candidate lock', async () => {
+  const existingDocuments = Array.from({ length: 49 }, () => ({ size_bytes: 100 }));
+  const { db, calls } = mockFinalizationDb({ existingDocuments });
+  await assert.rejects(
+    onboarding._test.persistUploadedDocuments(db, invite, invite.candidate, [
+      { company_id: invite.company_id, candidate_id: invite.candidate_id, invite_id: invite.id, size_bytes: 100 },
+      { company_id: invite.company_id, candidate_id: invite.candidate_id, invite_id: invite.id, size_bytes: 100 },
+    ]),
+    { message: 'INVITE_DOCUMENT_COUNT_LIMIT' },
+  );
+  assert.equal(calls.creates.length, 0);
+  assert.ok(calls.queries[1].sql.includes('FOR UPDATE'));
+});
