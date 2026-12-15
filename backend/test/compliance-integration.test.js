@@ -73,6 +73,7 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
   });
 
   t.after(async () => {
+    await db.payroll_publication_deliveries.deleteMany({ where: { payroll_run_id: { in: [runA.id, runB.id] } } }).catch(() => {});
     await db.payslips.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { id: { in: [runA.id, runB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [empA.id, empB.id] } } });
@@ -135,6 +136,7 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
       },
     });
     t.after(async () => {
+      await db.payroll_publication_deliveries.deleteMany({ where: { payroll_run_id: { in: [curRunA.id, curRunB.id] } } }).catch(() => {});
       await db.payslips.deleteMany({ where: { payroll_run_id: { in: [curRunA.id, curRunB.id] } } });
       await db.payroll_runs.deleteMany({ where: { id: { in: [curRunA.id, curRunB.id] } } });
     });

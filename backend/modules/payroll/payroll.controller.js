@@ -11,6 +11,8 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'RUN_NOT_PROCESSABLE') return sendError(res, ERROR_CODES.VALIDATION, 'Payroll run is not in a processable state.', 409);
     if (e.message === 'NOT_PROCESSED')          return sendError(res, ERROR_CODES.VALIDATION,  'Run must be processed before locking.');
     if (e.message === 'NOT_LOCKED')             return sendError(res, ERROR_CODES.VALIDATION,  'Run must be locked before publishing.');
+    if (e.message === 'RUN_NOT_PUBLISHED') return sendError(res, ERROR_CODES.CONFLICT, 'Only a published payroll run can retry email delivery.', 409);
+    if (e.message === 'PAYROLL_PUBLICATION_RETRY_EXHAUSTED' || e.code === 'P2034') return sendError(res, ERROR_CODES.CONFLICT, 'Payroll publication changed concurrently. Retry shortly.', 409);
     if (e.message === 'RUN_LOCKED')             return sendError(res, ERROR_CODES.VALIDATION,  'Cannot edit a locked payroll run.');
     if (e.message === 'INVALID_BONUS_AMOUNT') return sendError(res, ERROR_CODES.VALIDATION, 'Bonus amount must be a positive whole paise value.', 400);
     if (e.message === 'CANNOT_DELETE_LOCKED')   return sendError(res, ERROR_CODES.VALIDATION,  'Cannot delete a locked run.');
@@ -52,7 +54,19 @@ module.exports = {
 
   lockRun:      wrap(async (req, res) => sendSuccess(res, await svc.lockRun(req.db, req.params.runId, req.user.companyId, req.user.id), 'Payroll run locked.')),
 
-  publishRun:   wrap(async (req, res) => sendSuccess(res, await svc.publishRun(req.db, req.params.runId, req.user.companyId), 'Payslips published to employees.')),
+  publishRun:   wrap(async (req, res) => {
+    const result = await svc.publishRun(req.db, req.params.runId, req.user.companyId);
+    if (result.alreadyPublished) {
+      return sendSuccess(res, result, 'Payroll run is already published. Use Retry Email Delivery to retry outstanding messages.');
+    }
+    const delivery = result.delivery || {};
+    sendSuccess(res, result, `Payroll published. Email delivery: ${delivery.sent || 0} sent, ${delivery.alreadySent || 0} already sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
+  }),
+  retryPublicationDeliveries: wrap(async (req, res) => {
+    const result = await svc.retryPublicationDeliveries(req.db, req.params.runId, req.user.companyId);
+    const delivery = result.delivery || {};
+    sendSuccess(res, result, `Delivery retry completed. ${delivery.sent || 0} sent, ${delivery.alreadySent || 0} already sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
+  }),
 
   deleteRun:    wrap(async (req, res) => { await svc.deleteRun(req.db, req.params.runId, req.user.companyId); sendSuccess(res, null, 'Deleted.'); }),
 
