@@ -57,12 +57,12 @@ module.exports = {
   publishRun:   wrap(async (req, res) => {
     const result = await svc.publishRun(req.db, req.params.runId, req.user.companyId);
     const delivery = result.delivery || {};
-    sendSuccess(res, result, `Payroll published. Email delivery: ${delivery.sent || 0} sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
+    sendSuccess(res, result, `Payroll published. Email delivery: ${delivery.sent || 0} sent, ${delivery.alreadySent || 0} already sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
   }),
   retryPublicationDeliveries: wrap(async (req, res) => {
     const result = await svc.retryPublicationDeliveries(req.db, req.params.runId, req.user.companyId);
     const delivery = result.delivery || {};
-    sendSuccess(res, result, `Delivery retry completed. ${delivery.sent || 0} sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
+    sendSuccess(res, result, `Delivery retry completed. ${delivery.sent || 0} sent, ${delivery.alreadySent || 0} already sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
   }),
 
   deleteRun:    wrap(async (req, res) => { await svc.deleteRun(req.db, req.params.runId, req.user.companyId); sendSuccess(res, null, 'Deleted.'); }),
