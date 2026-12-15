@@ -56,6 +56,9 @@ module.exports = {
 
   publishRun:   wrap(async (req, res) => {
     const result = await svc.publishRun(req.db, req.params.runId, req.user.companyId);
+    if (result.alreadyPublished) {
+      return sendSuccess(res, result, 'Payroll run is already published. Use Retry Email Delivery to retry outstanding messages.');
+    }
     const delivery = result.delivery || {};
     sendSuccess(res, result, `Payroll published. Email delivery: ${delivery.sent || 0} sent, ${delivery.alreadySent || 0} already sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
   }),
