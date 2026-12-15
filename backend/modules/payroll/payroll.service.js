@@ -466,7 +466,7 @@ const payrollService = {
           }
 
           const payslips = await tx.payslips.findMany({
-            where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
+            where: { payroll_run_id: runId, employee: { company_id: companyId } },
             include: { employee: { select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true } } },
           });
           await tx.payslips.updateMany({
