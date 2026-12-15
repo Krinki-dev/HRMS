@@ -90,12 +90,12 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     const publishedRun = await db.payroll_runs.findFirst({ where: { id: run.id, company_id: company.id } });
     assert.equal(publishedRun.status, 'published');
 
-    const second = await payrollService.publishRun(db, run.id, company.id);
+    const second = await payrollService.retryPublicationDeliveries(db, run.id, company.id);
     assert.equal(second.delivery.sent, 1);
     assert.equal(second.delivery.alreadySent, 1);
     assert.equal(second.delivery.failed, 0);
 
-    const third = await payrollService.publishRun(db, run.id, company.id);
+    const third = await payrollService.retryPublicationDeliveries(db, run.id, company.id);
     assert.equal(third.delivery.sent, 0);
     assert.equal(third.delivery.alreadySent, 2);
     assert.equal(sendCalls, 3);
