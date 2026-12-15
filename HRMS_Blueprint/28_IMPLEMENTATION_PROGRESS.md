@@ -1672,5 +1672,5 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Candidate document finalization now locks invitation, candidate and active consent in one transaction, rechecks count/storage quotas under the candidate lock, and writes document metadata atomically. Existing MinIO cleanup handles transaction failure.
 - Public candidate onboarding now fails closed if Recruitment entitlement context is absent or Recruitment is not enabled.
 - Report: `cycles/CYCLE-01-REMEDIATION-PHASE-119-CANDIDATE-ONBOARDING-RELATIONAL-INTEGRITY-AND-CONSENT-RACE.md`.
-- Exact-head CI for `a163496e39f12d9229556c4ac65479e76a097219` is running; do not mark these later changes verified until all five checks complete. GAP-0121 remains open; GAP-0002/GAP-0003/GAP-0004 remain open P0 gates.
+- Exact-head Full HRMS Validation run `49435000628` on `a163496e39f12d9229556c4ac65479e76a097219`: all five jobs passed; Backend Tests **539 passed, 0 failed, 0 skipped**. The candidate migration integration, baseline generation, frontend build and infrastructure validation passed. GAP-0121 remains open pending authenticated route tests; GAP-0002/GAP-0003/GAP-0004 remain open P0 gates.
 - No production/customer database, deployment or live migration operation.
