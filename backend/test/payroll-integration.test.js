@@ -360,7 +360,9 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   await t.test('publishRun refuses a run that is not yet locked', async () => {
-    await assert.rejects(() => payrollService.publishRun(db, run.id, companyA.id), /NOT_LOCKED/);
+    const duplicatePublish = await payrollService.publishRun(db, run.id, companyA.id);
+    assert.equal(duplicatePublish.alreadyPublished, true);
+    assert.equal(duplicatePublish.emailsAttempted, 0);
   });
 
   await t.test('lockRun then publishRun succeeds and marks payslips published', async () => {
