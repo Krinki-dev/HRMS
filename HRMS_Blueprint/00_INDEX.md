@@ -691,3 +691,9 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - [Phase 115 — Attendance approvals and Payroll LOP recalculation](cycles/CYCLE-01-REMEDIATION-PHASE-115-ATTENDANCE-PAYROLL-LOP-AND-APPROVALS.md) — 2026-12-14.
 
 - [Phase 116 — Payroll publication delivery and Attendance legacy guards](cycles/CYCLE-01-REMEDIATION-PHASE-116-PAYROLL-PUBLICATION-AND-ATTENDANCE-LEGACY-GUARDS.md) — 2026-12-14.
+
+
+## Latest Cycle 01 remediation — Phase 119
+
+- `cycles/CYCLE-01-REMEDIATION-PHASE-119-CANDIDATE-ONBOARDING-RELATIONAL-INTEGRITY-AND-CONSENT-RACE.md` — company-scoped composite foreign keys for Recruitment/candidate onboarding, fail-closed entitlement, and transaction-locked consent/quota checks.
+- GAP-0121 remains open pending latest exact-head CI, authenticated route tests and canonical migration-baseline review. GAP-0002/GAP-0003/GAP-0004 remain P0 release gates.
