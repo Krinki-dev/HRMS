@@ -146,6 +146,7 @@ app.use('/api/v1/assets',               require('./modules/assets/assets.routes'
 app.use('/api/v1/expenses',             require('./modules/expenses/expenses.routes'));
 app.use('/api/v1/reports',              require('./modules/reports/reports.routes'));
 app.use('/api/v1/notifications',        require('./modules/notifications/notifications.routes'));
+app.use('/api/v1/recruitment/candidate-onboarding', require('./modules/recruitment/candidate-onboarding.public.routes'));
 app.use('/api/v1/roles',                require('./modules/roles/roles.routes'));
 app.use('/api/v1/settings',             require('./modules/settings/settings.routes'));
 app.use('/api/v1/config/notifications', require('./modules/notifications/notification.routes'));
