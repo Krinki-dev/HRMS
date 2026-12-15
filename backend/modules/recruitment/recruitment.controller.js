@@ -89,6 +89,31 @@ module.exports = {
     const tenantId = await resolveCompanyId(req);
     sendSuccess(res, await svc.getCandidate(req.db, tenantId, req.params.id));
   }),
+  listCandidateOnboardingDocuments: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const documents = await svc.listCandidateOnboardingDocuments(req.db, tenantId, req.params.id, {
+      userId: req.user.id,
+      ip: req.ip,
+    });
+    sendSuccess(res, documents);
+  }),
+  createCandidateOnboardingInvite: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const result = await svc.createCandidateOnboardingInvite(req.db, tenantId, req.params.id, req.user.id);
+    sendSuccess(res, {
+      ...result,
+      candidatePortalPath: `/candidate-onboarding#token=${result.candidateToken}`,
+    }, 'Candidate onboarding invitation created. Share the link securely with the candidate.', 201);
+  }),
+  revokeCandidateOnboardingInvite: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const result = await svc.revokeCandidateOnboardingInvite(req.db, tenantId, req.params.id, req.user.id);
+    sendSuccess(res, result, 'Candidate onboarding invitation revoked.');
+  }),
   createCandidateVerificationLink: wrap(async (req, res) => {
     const companyId = resolveCompanyId(req);
     const centralTenantId = resolveCentralTenantId(req);
@@ -193,7 +218,7 @@ module.exports = {
   }),
   convertToEmployee: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
-    sendSuccess(res, await svc.convertToEmployee(req.db, tenantId, req.params.id, req.body), 'Candidate converted to employee!');
+    sendSuccess(res, await svc.convertToEmployee(req.db, tenantId, req.params.id, { ...req.body, convertedBy: req.user.id }), 'Candidate converted to Employee Master and onboarding draft created.');
   }),
   deleteCandidate: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
