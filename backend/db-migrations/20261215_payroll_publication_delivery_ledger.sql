@@ -72,11 +72,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conname = 'payroll_publication_deliveries_company_run_fkey'
+    WHERE conname = 'payroll_publication_deliveries_company_id_payroll_run_id_fkey'
       AND conrelid = 'payroll_publication_deliveries'::regclass
   ) THEN
     ALTER TABLE payroll_publication_deliveries
-      ADD CONSTRAINT payroll_publication_deliveries_company_run_fkey
+      ADD CONSTRAINT payroll_publication_deliveries_company_id_payroll_run_id_fkey
       FOREIGN KEY (company_id, payroll_run_id)
       REFERENCES payroll_runs(company_id, id)
       ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -84,11 +84,11 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conname = 'payroll_publication_deliveries_run_payslip_fkey'
+    WHERE conname = 'payroll_publication_deliveries_payroll_run_id_payslip_id_fkey'
       AND conrelid = 'payroll_publication_deliveries'::regclass
   ) THEN
     ALTER TABLE payroll_publication_deliveries
-      ADD CONSTRAINT payroll_publication_deliveries_run_payslip_fkey
+      ADD CONSTRAINT payroll_publication_deliveries_payroll_run_id_payslip_id_fkey
       FOREIGN KEY (payroll_run_id, payslip_id)
       REFERENCES payslips(payroll_run_id, id)
       ON DELETE RESTRICT ON UPDATE CASCADE;
