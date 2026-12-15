@@ -89,6 +89,11 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     assert.equal(first.delivery.sent, 1);
     const publishedRun = await db.payroll_runs.findFirst({ where: { id: run.id, company_id: company.id } });
     assert.equal(publishedRun.status, 'published');
+    await assert.rejects(
+      payrollService.publishRun(db, run.id, company.id),
+      /NOT_LOCKED/,
+      'the publish operation must not be reused as a retry endpoint'
+    );
 
     const second = await payrollService.retryPublicationDeliveries(db, run.id, company.id);
     assert.equal(second.delivery.sent, 1);
