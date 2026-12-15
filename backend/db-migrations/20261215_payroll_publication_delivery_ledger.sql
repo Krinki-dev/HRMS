@@ -37,7 +37,7 @@ ALTER TABLE payroll_publication_deliveries
 ALTER TABLE payroll_publication_deliveries
   DROP CONSTRAINT IF EXISTS payroll_publication_deliveries_payslip_id_fkey;
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -48,9 +48,9 @@ BEGIN
       ADD CONSTRAINT payroll_publication_deliveries_status_check
       CHECK (status IN ('pending', 'sending', 'sent', 'failed', 'skipped'));
   END IF;
-END $;
+END $$;
 
-DO $
+DO $$
 DECLARE
   mismatched_run_count BIGINT;
   mismatched_payslip_count BIGINT;
