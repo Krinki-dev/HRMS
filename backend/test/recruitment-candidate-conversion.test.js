@@ -31,10 +31,10 @@ function candidate(overrides = {}) {
   };
 }
 
-function conversionDb(candidateRow) {
+function conversionDb(candidateRow, lastNumber = 4) {
   const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0, candidateDocumentLink: 0 };
   const tx = {
-    $queryRaw: async () => [{ last_number: 4 }],
+    $queryRaw: async () => [{ last_number: lastNumber }],
     candidates: {
       findFirst: async () => candidateRow,
       update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
@@ -87,6 +87,12 @@ test('candidate conversion atomically creates Employee Master and onboarding dra
   assert.equal(calls.documentLinkWhere.candidate_id, 'candidate-1');
   assert.equal(calls.documentLinkData.employee_id, 'employee-1');
   assert.equal(calls.transactionOptions.isolationLevel, 'Serializable');
+});
+
+test('candidate conversion allocates employee codes using numeric suffixes beyond four digits', async () => {
+  const { db } = conversionDb(candidate(), 10000);
+  const result = await recruitmentService.convertToEmployee(db, 'company-1', 'candidate-1', {});
+  assert.equal(result.employeeCode, 'EMP10001');
 });
 
 test('candidate conversion rejects a job requisition owned by another company', async () => {
