@@ -46,7 +46,7 @@ router.use((req, res, next) => {
 });
 router.use(requireRecruitmentEntitlement);
 
-router.get('/session', controller.getSession);
+router.get('/session', uploadLimiter, controller.getSession);
 router.post('/method', uploadLimiter, controller.selectMethod);
 router.post('/consent', uploadLimiter, controller.recordConsent);
 router.post('/consent/withdraw', uploadLimiter, controller.withdrawConsent);
