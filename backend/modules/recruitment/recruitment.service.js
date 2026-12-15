@@ -618,7 +618,14 @@ const recruitmentService = {
 
       const employeeCodeRows = await tx.$queryRaw`
         SELECT COALESCE(
-          MAX((regexp_match(employee_code, '([0-9]+)      const code = `EMP${String(lastNumber + 1).padStart(4, '0')}`;
+          MAX((regexp_match(employee_code, '([0-9]+)$'))[1]::bigint),
+          0
+        ) AS last_number
+        FROM employees
+        WHERE company_id = ${companyId}
+      `;
+      const lastNumber = Number(employeeCodeRows[0]?.last_number || 0);
+      const code = `EMP${String(lastNumber + 1).padStart(4, '0')}`;
       const joiningDate = data.joiningDate ? new Date(data.joiningDate) : new Date();
       if (Number.isNaN(joiningDate.getTime())) throw new Error('INVALID_JOINING_DATE');
 
