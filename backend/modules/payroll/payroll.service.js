@@ -509,7 +509,7 @@ const payrollService = {
             company_id: companyId,
             OR: [
               { status: { in: ['pending', 'failed', 'skipped'] } },
-              { status: 'sending', locked_until: { lt: now } },
+              { status: 'sending', OR: [{ locked_until: { lt: now } }, { locked_until: null }] },
             ],
           },
           data: { status: 'skipped', recipient_email: null, claim_token: null, locked_until: null, last_error: 'NO_EMPLOYEE_EMAIL' },
@@ -526,7 +526,7 @@ const payrollService = {
           company_id: companyId,
           OR: [
             { status: { in: ['pending', 'failed', 'skipped'] } },
-            { status: 'sending', locked_until: { lt: now } },
+            { status: 'sending', OR: [{ locked_until: { lt: now } }, { locked_until: null }] },
           ],
         },
         data: {
