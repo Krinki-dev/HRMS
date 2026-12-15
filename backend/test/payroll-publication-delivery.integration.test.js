@@ -127,6 +127,25 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     assert.equal(ledger.find((row) => row.recipient_email === 'asha.delivery@example.test').attempt_count, 2);
   });
 
+  await t.test('publication ledger includes payslips for employees soft-deleted after payroll processing', async () => {
+    const run = await createLockedRun(9);
+    await db.employees.update({
+      where: { id: employees[1] },
+      data: { deleted_at: new Date() },
+    });
+
+    const result = await payrollService.publishRun(db, run.id, company.id);
+    assert.equal(result.published, true);
+
+    const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
+    const ledger = await db.payroll_publication_deliveries.findMany({
+      where: { company_id: company.id, payroll_run_id: run.id },
+    });
+    assert.equal(ledger.length, payslips.length);
+    assert.equal(ledger.length, 2, 'every payslip in the run must have a delivery ledger row');
+    assert.ok(payslips.every((payslip) => ledger.some((row) => row.payslip_id === payslip.id)));
+  });
+
   await t.test('concurrent publish calls claim each payslip delivery only once', async () => {
     const run = await createLockedRun(8);
     const sendsByRecipient = new Map();
