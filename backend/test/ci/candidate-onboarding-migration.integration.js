@@ -27,9 +27,19 @@ async function main() {
         company_id TEXT NOT NULL
       );
       CREATE UNIQUE INDEX employees_company_id_id_key ON employees(company_id, id);
-      CREATE TABLE candidates (
+      CREATE TABLE job_requisitions (
         id TEXT PRIMARY KEY,
         company_id TEXT NOT NULL
+      );
+      CREATE TABLE job_postings (
+        id TEXT PRIMARY KEY,
+        company_id TEXT NOT NULL,
+        requisition_id TEXT NOT NULL REFERENCES job_requisitions(id)
+      );
+      CREATE TABLE candidates (
+        id TEXT PRIMARY KEY,
+        company_id TEXT NOT NULL,
+        job_id TEXT NOT NULL REFERENCES job_postings(id)
       );
     `);
 
@@ -58,17 +68,43 @@ async function main() {
         WHERE connamespace = $1::regnamespace
           AND conname IN (
             'candidates_company_id_converted_employee_id_fkey',
+            'job_postings_company_id_requisition_id_fkey',
+            'candidates_company_id_job_id_fkey',
+            'candidate_onboarding_invites_company_id_candidate_id_fkey',
+            'candidate_onboarding_consents_company_id_candidate_id_fkey',
+            'candidate_onboarding_consents_company_id_invite_id_fkey',
+            'candidate_documents_company_id_candidate_id_fkey',
+            'candidate_documents_company_id_invite_id_fkey',
             'candidate_documents_company_id_employee_id_fkey'
           )`,
       [schema]
     );
-    assert.equal(constraints.rowCount, 2);
+    assert.equal(constraints.rowCount, 9);
 
     await client.query(
       `INSERT INTO employees (id, company_id) VALUES ('employee-a', 'company-a'), ('employee-b', 'company-b')`
     );
-    await client.query(
-      `INSERT INTO candidates (id, company_id) VALUES ('candidate-a', 'company-a'), ('candidate-b', 'company-a')`
+    await client.query(`
+      INSERT INTO job_requisitions (id, company_id)
+      VALUES ('requisition-a', 'company-a'), ('requisition-b', 'company-b')
+    `);
+    await client.query(`
+      INSERT INTO job_postings (id, company_id, requisition_id)
+      VALUES ('job-a', 'company-a', 'requisition-a'), ('job-b', 'company-b', 'requisition-b')
+    `);
+    await client.query(`
+      INSERT INTO candidates (id, company_id, job_id)
+      VALUES ('candidate-a', 'company-a', 'job-a'),
+             ('candidate-b', 'company-a', 'job-a'),
+             ('candidate-c', 'company-b', 'job-b')
+    `);
+    await assert.rejects(
+      client.query(`INSERT INTO job_postings (id, company_id, requisition_id) VALUES ('job-cross', 'company-a', 'requisition-b')`),
+      (error) => error.code === '23503'
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO candidates (id, company_id, job_id) VALUES ('candidate-cross', 'company-a', 'job-b')`),
+      (error) => error.code === '23503'
     );
 
     await client.query(
@@ -84,6 +120,32 @@ async function main() {
         (id, company_id, candidate_id, token_hash, expires_at, created_by)
       VALUES ('invite-a', 'company-a', 'candidate-a', 'token-hash-a', NOW() + INTERVAL '1 day', 'hr-user')
     `);
+    await client.query(`
+      INSERT INTO candidate_onboarding_invites
+        (id, company_id, candidate_id, token_hash, expires_at, created_by)
+      VALUES ('invite-b', 'company-b', 'candidate-c', 'token-hash-b', NOW() + INTERVAL '1 day', 'hr-user-b')
+    `);
+    await assert.rejects(
+      client.query(`
+        INSERT INTO candidate_onboarding_invites
+          (id, company_id, candidate_id, token_hash, expires_at, created_by)
+        VALUES ('invite-cross', 'company-b', 'candidate-a', 'token-hash-cross', NOW() + INTERVAL '1 day', 'hr-user-b')
+      `),
+      (error) => error.code === '23503'
+    );
+    await client.query(`
+      INSERT INTO candidate_onboarding_consents
+        (id, company_id, candidate_id, invite_id, method, notice_version)
+      VALUES ('consent-a', 'company-a', 'candidate-a', 'invite-a', 'zip_upload', 'v1')
+    `);
+    await assert.rejects(
+      client.query(`
+        INSERT INTO candidate_onboarding_consents
+          (id, company_id, candidate_id, invite_id, method, notice_version)
+        VALUES ('consent-cross', 'company-a', 'candidate-a', 'invite-b', 'zip_upload', 'v1')
+      `),
+      (error) => error.code === '23503'
+    );
     await client.query(`
       INSERT INTO candidate_documents
         (id, company_id, candidate_id, invite_id, employee_id, original_name, object_key, mime_type, size_bytes)
@@ -101,8 +163,28 @@ async function main() {
       `),
       (error) => error.code === '23503'
     );
+    await assert.rejects(
+      client.query(`
+        INSERT INTO candidate_documents
+          (id, company_id, candidate_id, invite_id, original_name, object_key, mime_type, size_bytes)
+        VALUES
+          ('document-cross-invite', 'company-a', 'candidate-a', 'invite-b',
+           'foreign-invite.pdf', 'company-a/candidate-documents/foreign-invite.pdf', 'application/pdf', 100)
+      `),
+      (error) => error.code === '23503'
+    );
+    await assert.rejects(
+      client.query(`
+        INSERT INTO candidate_documents
+          (id, company_id, candidate_id, invite_id, original_name, object_key, mime_type, size_bytes)
+        VALUES
+          ('document-cross-candidate', 'company-a', 'candidate-c', 'invite-a',
+           'foreign-candidate.pdf', 'company-a/candidate-documents/foreign-candidate.pdf', 'application/pdf', 100)
+      `),
+      (error) => error.code === '23503'
+    );
 
-    process.stdout.write('Candidate onboarding migration applied twice; same-company links accepted and cross-company links rejected.\\n');
+    process.stdout.write('Candidate onboarding migration applied twice; same-company links accepted and cross-company job, candidate, invite, consent, document and employee references rejected.\\n');
   } finally {
     await client.query('RESET search_path').catch(() => {});
     await client.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(schema)} CASCADE`).catch(() => {});
