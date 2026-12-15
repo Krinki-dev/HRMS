@@ -144,6 +144,8 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     assert.equal(ledger.length, payslips.length);
     assert.equal(ledger.length, 2, 'every payslip in the run must have a delivery ledger row');
     assert.ok(payslips.every((payslip) => ledger.some((row) => row.payslip_id === payslip.id)));
+    // Restore the shared fixture before the next subtest creates its payroll run.
+    await db.employees.update({ where: { id: employees[1] }, data: { deleted_at: null } });
   });
 
   await t.test('concurrent publish calls claim each payslip delivery only once', async () => {
@@ -166,9 +168,5 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     });
     assert.equal(ledger.length, 2);
     assert.ok(ledger.every((row) => row.status === 'sent'));
-
-    // The preceding soft-delete scenario shares this fixture; restore the employee
-    // so the concurrency scenario still exercises two independently deliverable payslips.
-    await db.employees.update({ where: { id: employees[1] }, data: { deleted_at: null } });
   });
 });
