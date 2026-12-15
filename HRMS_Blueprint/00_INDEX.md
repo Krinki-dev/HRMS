@@ -684,3 +684,7 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 ## Candidate onboarding mainline integration — Phase 123
 
 - cycles/CYCLE-01-REMEDIATION-PHASE-123-CANDIDATE-ONBOARDING-MAINLINE-INTEGRATION.md — isolated main-based candidate onboarding and conversion PR #14; exact-head CI green (545 backend tests, tenant migration and frontend build). Keep Draft pending restricted-role route tests and canonical migration-baseline review.
+
+## Employee workbook branch review — Phase 124
+
+- cycles/CYCLE-01-REMEDIATION-PHASE-124-EMPLOYEE-WORKBOOK-BRANCH-REVIEW.md — PR #6 is 203 commits ahead / 227 behind. Workbook XLSX preview/export is useful, but import has no commit endpoint and extended employee detail services lack company-scoped ownership. Do not merge wholesale.
