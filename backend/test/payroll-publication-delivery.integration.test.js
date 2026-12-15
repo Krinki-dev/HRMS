@@ -35,7 +35,19 @@ test('payroll publication delivery ledger retries failures and claims concurrent
 
   const company = await db.companies.create({ data: { name: `Payroll Delivery ${Date.now()}` } });
   companies.push(company.id);
-  const structure = await db.salary_structures.create({ data: { company_id: company.id, name: 'Delivery Test', components: '{}' } });
+  const structure = await db.salary_structures.create({
+    data: {
+      company_id: company.id,
+      name: 'Delivery Test',
+      components: JSON.stringify([
+        { code: 'basic', value: 40 },
+        { code: 'hra', value: 50 },
+        { code: 'da', value: 10000 },
+        { code: 'ta', value: 5000 },
+        { code: 'overtime', value: 1.5 },
+      ]),
+    },
+  });
   salaryStructures.push(structure.id);
   const createdEmployees = [];
   for (const [code, firstName, email] of [
