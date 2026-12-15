@@ -42,7 +42,13 @@ export default function CandidateOnboardingPage() {
     }
   }
 
-  useEffect(() => { loadSession(); }, []);
+  useEffect(() => {
+    // The bearer token is read from the fragment and then removed from browser history.
+    if (window.location.hash.includes('token=')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    loadSession();
+  }, []);
 
   async function chooseMethod(method) {
     setBusy(true);
