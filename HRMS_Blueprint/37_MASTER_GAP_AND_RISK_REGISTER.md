@@ -1755,3 +1755,13 @@ Verified code/test commit: `31590b58adc14d3bd30384b6480885e70790ea11`.
 - Leave day calculation supports both named and numeric week-off values. Numeric Saturday/Sunday regression passed.
 - GAP-0071 remains Open pending full legacy route/client compatibility inventory. GAP-0073 remains Open pending deployed JWT/runtime verification and broader role taxonomy reconciliation. GAP-0139 remains Open for SMTP provider idempotency or explicit acceptance of at-least-once crash-window semantics plus operational monitoring.
 - No production/customer DB migration, deployment, payment, or real email operation. `main` remains untouched.
+
+
+## Phase 119 remediation status — GAP-0121 and candidate onboarding integrity — 2026-12-15
+
+- **GAP-0121 remains Open — Fixed Awaiting Verification.** Candidate creation already resolves the active job posting and requisition using the authenticated company. The Prisma schema and draft operational migration now additionally enforce company-scoped composite relations for job posting → requisition and candidate → job posting.
+- Candidate onboarding invite, consent and document rows now have company-scoped composite foreign keys to their candidate/invite parents; candidate documents retain the company-scoped employee link. Migration preflight rejects existing cross-company references before constraints are applied.
+- Disposable PostgreSQL migration integration applies the migration twice and tests same-company success plus cross-company FK rejection. The exact head containing the schema/migration/integration test passed the migration job and full CI on `e8bb00e4ca055c6e9af49211b206da18e824d941` (Backend 536/536, 0 skipped).
+- Later commits add fail-closed Recruitment entitlement and transaction-locked invitation/candidate/consent plus quota checks for candidate uploads. Full validation for `a163496e39f12d9229556c4ac65479e76a097219` is running; these later changes are not yet verified.
+- This does not close GAP-0046 or GAP-0002. The operational PostgreSQL baseline and populated-data review remain mandatory before deployment migration. Authenticated route-level A/B tests remain outstanding.
+- Report: `cycles/CYCLE-01-REMEDIATION-PHASE-119-CANDIDATE-ONBOARDING-RELATIONAL-INTEGRITY-AND-CONSENT-RACE.md`.
