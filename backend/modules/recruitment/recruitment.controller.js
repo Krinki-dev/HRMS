@@ -10,12 +10,21 @@ const wrap = (fn) => async (req, res) => {
     await fn(req, res);
   } catch (e) {
     if (e.message === 'NOT_FOUND')              return sendError(res, ERROR_CODES.NOT_FOUND, 'Not found.', 404);
+    if (e.code === 'P2034') return sendError(res, ERROR_CODES.CONFLICT, 'This Recruitment record changed concurrently. Refresh and retry.', 409);
     if (e.message === 'CANNOT_EDIT')            return sendError(res, ERROR_CODES.VALIDATION, 'Cannot edit in current status.');
     if (e.message === 'INVALID_STAGE')          return sendError(res, ERROR_CODES.VALIDATION, 'Invalid pipeline stage.');
     if (e.message === 'REQUISITION_NOT_APPROVED') return sendError(res, ERROR_CODES.VALIDATION, 'Requisition must be approved before posting.');
     if (e.message === 'ALREADY_CONVERTED') return sendError(res, ERROR_CODES.VALIDATION, 'This candidate has already been converted to an employee.', 409);
     if (e.message === 'INVALID_CANDIDATE_JOB') return sendError(res, ERROR_CODES.VALIDATION, 'Candidate job does not belong to this tenant.', 400);
     if (e.message === 'INVALID_JOINING_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Joining date is invalid.', 400);
+    if (e.message === 'JOB_NOT_FOUND_OR_NOT_IN_COMPANY') return sendError(res, ERROR_CODES.NOT_FOUND, 'The selected job is not available.', 404);
+    if (e.message === 'ACTIVE_INVITE_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'No active candidate invitation was found.', 404);
+    if (e.message === 'CANDIDATE_REJECTED' || e.message === 'OFFER_NOT_ACCEPTED' || e.message === 'REQUISITION_CLOSED') return sendError(res, ERROR_CODES.CONFLICT, 'Candidate is not eligible for conversion in the current state.', 409);
+    if (e.message === 'REQUISITION_ORG_ASSIGNMENT_INVALID') return sendError(res, ERROR_CODES.VALIDATION, 'The requisition contains an invalid department, designation or branch.', 409);
+    if (e.message === 'CANDIDATE_CONVERSION_RETRY_EXHAUSTED') return sendError(res, ERROR_CODES.CONFLICT, 'Another employee conversion is being processed. Refresh and retry.', 409);
+    if (e.message === 'OFFER_ALREADY_DECIDED' || e.message === 'CANDIDATE_ALREADY_JOINED') return sendError(res, ERROR_CODES.CONFLICT, 'This offer or candidate has already moved to a final state.', 409);
+    if (e.message === 'INTERVIEWER_NOT_ASSIGNED') return sendError(res, ERROR_CODES.FORBIDDEN, 'You are not assigned to this interview.', 403);
+    if (e.message === 'CONVERSION_LINK_INVALID' || e.message === 'DOCUMENT_STORAGE_OWNERSHIP_INVALID' || e.message === 'DOCUMENT_ACCESS_AUDIT_FAILED') return sendError(res, ERROR_CODES.SERVER, 'Candidate onboarding data could not be safely accessed.', 500);
     if (e.message === 'CANDIDATE_SESSION_UNAVAILABLE' || e.message === 'CANDIDATE_SESSION_EXPIRED' || e.message === 'CANDIDATE_SESSION_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'This candidate verification link is invalid, expired or already used.', 410);
     if (e.message === 'CANDIDATE_CONSENT_REQUIRED' || e.message === 'INVALID_CANDIDATE_METHOD' || e.message === 'INVALID_CANDIDATE_CONSENT' || e.message === 'INVALID_CANDIDATE_SESSION') return sendError(res, ERROR_CODES.VALIDATION, 'Please review the consent and choose a valid verification method.', 400);
     console.error('[Recruitment]', e.message);
@@ -88,6 +97,31 @@ module.exports = {
   getCandidate: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
     sendSuccess(res, await svc.getCandidate(req.db, tenantId, req.params.id));
+  }),
+  listCandidateOnboardingDocuments: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const documents = await svc.listCandidateOnboardingDocuments(req.db, tenantId, req.params.id, {
+      userId: req.user.id,
+      ip: req.ip,
+    });
+    sendSuccess(res, documents);
+  }),
+  createCandidateOnboardingInvite: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const result = await svc.createCandidateOnboardingInvite(req.db, tenantId, req.params.id, req.user.id);
+    sendSuccess(res, {
+      ...result,
+      candidatePortalPath: `/candidate-onboarding#token=${result.candidateToken}`,
+    }, 'Candidate onboarding invitation created. Share the link securely with the candidate.', 201);
+  }),
+  revokeCandidateOnboardingInvite: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const result = await svc.revokeCandidateOnboardingInvite(req.db, tenantId, req.params.id, req.user.id);
+    sendSuccess(res, result, 'Candidate onboarding invitation revoked.');
   }),
   createCandidateVerificationLink: wrap(async (req, res) => {
     const companyId = resolveCompanyId(req);
@@ -193,7 +227,7 @@ module.exports = {
   }),
   convertToEmployee: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
-    sendSuccess(res, await svc.convertToEmployee(req.db, tenantId, req.params.id, req.body), 'Candidate converted to employee!');
+    sendSuccess(res, await svc.convertToEmployee(req.db, tenantId, req.params.id, { ...req.body, convertedBy: req.user.id }), 'Candidate converted to Employee Master and onboarding draft created.');
   }),
   deleteCandidate: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
@@ -207,7 +241,8 @@ module.exports = {
     sendSuccess(res, await svc.listInterviews(req.db, tenantId, { candidateId, upcoming: upcoming === 'true' }));
   }),
   getInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getInterview(req.params.id));
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.getInterview(req.db, companyId, req.params.id));
   }),
   scheduleInterview: wrap(async (req, res) => {
     if (!req.body.candidateId || !req.body.scheduledAt) return sendError(res, ERROR_CODES.VALIDATION, 'Candidate and schedule required.');
@@ -215,14 +250,17 @@ module.exports = {
     sendSuccess(res, await svc.scheduleInterview(req.db, tenantId, req.body), 'Interview scheduled.', 201);
   }),
   updateInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.updateInterview(req.params.id, req.body), 'Interview updated.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.updateInterview(req.db, companyId, req.params.id, req.body), 'Interview updated.');
   }),
   cancelInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.cancelInterview(req.params.id), 'Interview cancelled.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.cancelInterview(req.db, companyId, req.params.id), 'Interview cancelled.');
   }),
   submitFeedback: wrap(async (req, res) => {
-    if (!req.user.id) return sendError(res, ERROR_CODES.AUTH, 'Not authenticated.', 401);
-    sendSuccess(res, await svc.submitFeedback(req.params.id, req.user.id, req.body), 'Feedback submitted.');
+    if (!req.user.id) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Not authenticated.', 401);
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.submitFeedback(req.db, companyId, req.params.id, req.user.id, req.body), 'Feedback submitted.');
   }),
 
   createOffer: wrap(async (req, res) => {
@@ -231,10 +269,12 @@ module.exports = {
     sendSuccess(res, await svc.createOffer(req.db, tenantId, { ...req.body, createdBy: req.user.id }), 'Offer created.', 201);
   }),
   acceptOffer: wrap(async (req, res) => {
-    sendSuccess(res, await svc.acceptOffer(req.params.id), 'Offer accepted.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.acceptOffer(req.db, companyId, req.params.id), 'Offer accepted.');
   }),
   declineOffer: wrap(async (req, res) => {
-    sendSuccess(res, await svc.declineOffer(req.params.id), 'Offer declined.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.declineOffer(req.db, companyId, req.params.id), 'Offer declined.');
   }),
 };
 

@@ -65,6 +65,10 @@ jobs:
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
       - name: Apply payroll publication delivery migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261215_payroll_publication_delivery_ledger.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261215_payroll_publication_delivery_ledger.sql
+      - name: Apply candidate employee conversion migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_candidate_employee_conversion.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_candidate_employee_conversion.sql
+      - name: Run isolated candidate onboarding migration integration
+        run: node scripts/ci/candidate-onboarding-migration.integration.js
       - name: Apply Employee Full and Final approval/payment migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_employee_fnf_approval_payment.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_employee_fnf_approval_payment.sql
       - name: Apply tenant refresh-token replay guard
