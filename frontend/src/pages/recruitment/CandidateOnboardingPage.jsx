@@ -8,11 +8,15 @@ const candidateApi = axios.create({
 });
 
 export default function CandidateOnboardingPage() {
-  const [token] = useState(() => (
-    new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token')
-    || window.sessionStorage.getItem('candidate-onboarding-token')
-    || ''
-  ));
+  const [token] = useState(() => {
+    const fragmentToken = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token');
+    if (fragmentToken) return fragmentToken;
+    try {
+      return window.sessionStorage.getItem('candidate-onboarding-token') || '';
+    } catch {
+      return '';
+    }
+  });
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -38,7 +42,7 @@ export default function CandidateOnboardingPage() {
       setError('');
     } catch (err) {
       if ([401, 404].includes(err.response?.status)) {
-        window.sessionStorage.removeItem('candidate-onboarding-token');
+        try { window.sessionStorage.removeItem('candidate-onboarding-token'); } catch {}
       }
       setError(err.response?.data?.message || 'This onboarding link is invalid or expired.');
     } finally {
@@ -48,7 +52,7 @@ export default function CandidateOnboardingPage() {
 
   useEffect(() => {
     // Keep the short-lived bearer token only in this tab so refresh works; never use localStorage.
-    if (token) window.sessionStorage.setItem('candidate-onboarding-token', token);
+    try { if (token) window.sessionStorage.setItem('candidate-onboarding-token', token); } catch {}
     // The fragment is not sent to the server or referrers and is removed from the address bar.
     if (window.location.hash.includes('token=')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
