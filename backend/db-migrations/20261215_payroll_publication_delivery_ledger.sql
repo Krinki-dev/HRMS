@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS payroll_publication_deliveries (
 
 -- Upgrade safely if an earlier single-column ledger migration was applied.
 ALTER TABLE payroll_publication_deliveries
+  ALTER COLUMN created_at SET DEFAULT NOW(),
+  ALTER COLUMN updated_at SET DEFAULT NOW();
+
+ALTER TABLE payroll_publication_deliveries
   DROP CONSTRAINT IF EXISTS payroll_publication_deliveries_payroll_run_id_fkey;
 ALTER TABLE payroll_publication_deliveries
   DROP CONSTRAINT IF EXISTS payroll_publication_deliveries_payslip_id_fkey;
