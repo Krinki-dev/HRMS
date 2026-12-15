@@ -239,7 +239,8 @@ module.exports = {
     sendSuccess(res, await svc.listInterviews(req.db, tenantId, { candidateId, upcoming: upcoming === 'true' }));
   }),
   getInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getInterview(req.params.id));
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.getInterview(req.db, companyId, req.params.id));
   }),
   scheduleInterview: wrap(async (req, res) => {
     if (!req.body.candidateId || !req.body.scheduledAt) return sendError(res, ERROR_CODES.VALIDATION, 'Candidate and schedule required.');
@@ -247,14 +248,17 @@ module.exports = {
     sendSuccess(res, await svc.scheduleInterview(req.db, tenantId, req.body), 'Interview scheduled.', 201);
   }),
   updateInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.updateInterview(req.params.id, req.body), 'Interview updated.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.updateInterview(req.db, companyId, req.params.id, req.body), 'Interview updated.');
   }),
   cancelInterview: wrap(async (req, res) => {
-    sendSuccess(res, await svc.cancelInterview(req.params.id), 'Interview cancelled.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.cancelInterview(req.db, companyId, req.params.id), 'Interview cancelled.');
   }),
   submitFeedback: wrap(async (req, res) => {
-    if (!req.user.id) return sendError(res, ERROR_CODES.AUTH, 'Not authenticated.', 401);
-    sendSuccess(res, await svc.submitFeedback(req.params.id, req.user.id, req.body), 'Feedback submitted.');
+    if (!req.user.id) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Not authenticated.', 401);
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.submitFeedback(req.db, companyId, req.params.id, req.user.id, req.body), 'Feedback submitted.');
   }),
 
   createOffer: wrap(async (req, res) => {
@@ -263,10 +267,12 @@ module.exports = {
     sendSuccess(res, await svc.createOffer(req.db, tenantId, { ...req.body, createdBy: req.user.id }), 'Offer created.', 201);
   }),
   acceptOffer: wrap(async (req, res) => {
-    sendSuccess(res, await svc.acceptOffer(req.params.id), 'Offer accepted.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.acceptOffer(req.db, companyId, req.params.id), 'Offer accepted.');
   }),
   declineOffer: wrap(async (req, res) => {
-    sendSuccess(res, await svc.declineOffer(req.params.id), 'Offer declined.');
+    const companyId = await resolveCompanyId(req);
+    sendSuccess(res, await svc.declineOffer(req.db, companyId, req.params.id), 'Offer declined.');
   }),
 };
 
