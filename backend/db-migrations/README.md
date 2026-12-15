@@ -135,3 +135,13 @@ The intended production database engine is standard PostgreSQL on the customer's
 - Configure automated encrypted backups, off-server retention, restore drills, disk/connection monitoring, PostgreSQL log rotation, patching, and a documented recovery objective before production launch.
 - Keep all tenant routing fail-closed. Do not classify legacy rows or mark a tenant `ready` until its actual database/schema and data ownership have been verified.
 - Standard PostgreSQL compatibility is the application target. Supabase Auth, Storage, Edge Functions, or other Supabase-only services must not be required by the production HRMS runtime unless separately approved and replaced/planned for self-hosting.
+
+## Payroll publication delivery ledger migration — 2026-12-15
+
+`20261215_payroll_publication_delivery_ledger.sql` adds durable per-payslip email delivery state. It is designed for at-least-once SMTP delivery with conditional row claims, random claim tokens and a five-minute lease; it does not claim exactly-once delivery.
+
+Company/run ownership is enforced by a composite FK `(company_id, payroll_run_id) → payroll_runs(company_id, id)`. Payslip/run ownership is enforced by `(payroll_run_id, payslip_id) → payslips(payroll_run_id, id)`. The migration preflights existing mismatched references and fails closed, is idempotent, and adds indexes/status checks.
+
+The application marks the payroll run and payslips published in one transaction, then attempts email delivery from the ledger. Failed or expired-lease deliveries can be retried through the dedicated authorized retry route; already-sent payslips are not resent during normal retry. Missing email is recorded as skipped and can be retried if an address is later added.
+
+CI applies the migration twice and runs an isolated PostgreSQL test for same-company success, cross-company run/payslip rejection, unique payslip delivery and status constraints. Do not run against production/customer databases until canonical baseline, populated-data, role and backup reviews are approved.
