@@ -136,20 +136,20 @@ The intended production database engine is standard PostgreSQL on the customer's
 - Keep all tenant routing fail-closed. Do not classify legacy rows or mark a tenant `ready` until its actual database/schema and data ownership have been verified.
 - Standard PostgreSQL compatibility is the application target. Supabase Auth, Storage, Edge Functions, or other Supabase-only services must not be required by the production HRMS runtime unless separately approved and replaced/planned for self-hosting.
 
+## Payroll publication delivery ledger migration — 2026-12-15
 
+`20261215_payroll_publication_delivery_ledger.sql` adds durable per-payslip email delivery state. It is designed for at-least-once SMTP delivery with conditional row claims, random claim tokens and a five-minute lease; it does not claim exactly-once delivery.
+Company/run ownership is enforced by a composite FK `(company_id, payroll_run_id) → payroll_runs(company_id, id)`. Payslip/run ownership is enforced by `(payroll_run_id, payslip_id) → payslips(payroll_run_id, id)`. The migration preflights existing mismatched references and fails closed, is idempotent, and adds indexes/status checks.
+The application marks the payroll run and payslips published in one transaction, then attempts email delivery from the ledger. Failed or expired-lease deliveries can be retried through the dedicated authorized retry route; already-sent payslips are not resent during normal retry. Missing email is recorded as skipped and can be retried if an address is later added.
+CI applies the migration twice and runs an isolated PostgreSQL test for same-company success, cross-company run/payslip rejection, unique payslip delivery and status constraints. Do not run against production/customer databases until canonical baseline, populated-data, role and backup reviews are approved.
 ## Candidate onboarding and conversion relational-integrity migration — 2026-12-15
-
 `20261210_candidate_employee_conversion.sql` adds the candidate self-service onboarding invitation, consent and private-document tables and strengthens company-scoped relationships across the Recruitment → Employee conversion flow.
-
 It adds/replaces composite foreign keys for:
 - `job_postings(company_id, requisition_id)` → `job_requisitions(company_id, id)`;
 - `candidates(company_id, job_id)` → `job_postings(company_id, id)`;
 - `candidates(company_id, converted_employee_id)` → `employees(company_id, id)`;
 - candidate onboarding invitations, consents and documents back to their company-owned candidate/invite;
 - candidate documents to the converted company-owned employee.
-
 The migration preflights existing cross-company references and fails closed before applying the composite constraints. It is idempotent and is applied twice in CI; the isolated PostgreSQL migration integration test verifies same-company references succeed and cross-company references are rejected.
-
 Candidate ZIP uploads require explicit versioned consent, use ClamAV scanning, reject unsafe/encrypted/oversized archives, and store files in private MinIO. Final document metadata persistence locks invitation, candidate and active consent, then rechecks document count and storage quota under the candidate lock. Failed finalization cleans up uploaded objects.
-
 Do not run this migration on production/customer databases until the canonical Operational PostgreSQL baseline, populated-data preflight, migration/runtime roles, backup/restore plan and retention policy are reviewed and approved. No production/customer migration was performed.

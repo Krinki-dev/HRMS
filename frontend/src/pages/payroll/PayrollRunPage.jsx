@@ -8,6 +8,7 @@ import {
   processPayrollRun,
   lockPayrollRun,
   publishPayrollRun,
+  retryPayrollPublicationDeliveries,
   formatINR,
   monthName,
 } from '../../services/payrollApi';
@@ -45,6 +46,7 @@ export default function PayrollRunPage() {
       if (action === 'process') return processPayrollRun(id);
       if (action === 'lock') return lockPayrollRun(id);
       if (action === 'publish') return publishPayrollRun(id);
+      if (action === 'retry') return retryPayrollPublicationDeliveries(id);
     },
     onSuccess: (_, { action }) => {
       toast.success(`Payroll run ${action}ed successfully`);
@@ -108,6 +110,15 @@ export default function PayrollRunPage() {
                 onClick={() => runAction.mutate({ action: 'publish', id: runId })}
               >
                 Publish Payslips
+              </Button>
+            )}
+            {run?.status === 'published' && (
+              <Button
+                variant="outline"
+                loading={runAction.isPending && runAction.variables?.action === 'retry'}
+                onClick={() => runAction.mutate({ action: 'retry', id: runId })}
+              >
+                Retry Email Delivery
               </Button>
             )}
             {(run?.status === 'locked' || run?.status === 'published') && (

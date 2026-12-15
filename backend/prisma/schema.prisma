@@ -605,8 +605,10 @@ model payroll_runs {
   updated_at       DateTime  @updatedAt
 
   payslips payslips[]
+  publication_deliveries payroll_publication_deliveries[]
 
   @@unique([company_id, month, year])
+  @@unique([company_id, id])
   @@index([company_id])
 }
 
@@ -645,9 +647,34 @@ model payslips {
 
   payroll_run payroll_runs @relation(fields: [payroll_run_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   employee    employees    @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  publication_delivery payroll_publication_deliveries?
 
   @@unique([payroll_run_id, employee_id])
+  @@unique([payroll_run_id, id])
   @@index([employee_id])
+}
+
+model payroll_publication_deliveries {
+  id              String    @id @default(uuid())
+  company_id      String
+  payroll_run_id  String
+  payslip_id      String    @unique
+  recipient_email String?
+  status          String    @default("pending")
+  attempt_count   Int       @default(0)
+  claim_token     String?
+  locked_until    DateTime?
+  sent_at         DateTime?
+  last_error      String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  payroll_run payroll_runs @relation(fields: [company_id, payroll_run_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  payslip     payslips     @relation(fields: [payroll_run_id, payslip_id], references: [payroll_run_id, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([payroll_run_id, payslip_id])
+  @@index([company_id, payroll_run_id, status])
+  @@index([status, locked_until])
 }
 
 model payroll_bonuses {

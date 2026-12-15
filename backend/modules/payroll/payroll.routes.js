@@ -140,6 +140,12 @@ router.post(
   checkPermission('payroll', 'create'),
   c.publishRun
 );
+router.post(
+  '/runs/:runId/retry-deliveries',
+  requireSetupComplete,
+  checkPermission('payroll', 'create'),
+  c.retryPublicationDeliveries
+);
 router.delete(
   '/runs/:runId',
   requireSetupComplete,

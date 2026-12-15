@@ -158,6 +158,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.leave_types.deleteMany({ where: { id: { in: [unpaidLeaveType.id, paidLeaveType.id] } } });
+    await db.payroll_publication_deliveries.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } }).catch(() => {});
     await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
@@ -370,7 +371,9 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(published.published, true);
     const publishedRun = await db.payroll_runs.findUnique({ where: { id: run.id } });
     assert.equal(publishedRun.status, 'published');
-    await assert.rejects(() => payrollService.publishRun(db, run.id, companyA.id), /NOT_LOCKED/);
+    const duplicatePublish = await payrollService.publishRun(db, run.id, companyA.id);
+    assert.equal(duplicatePublish.alreadyPublished, true);
+    assert.equal(duplicatePublish.emailsAttempted, 0);
 
     const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
     assert.ok(payslips.every((p) => p.is_published === true));

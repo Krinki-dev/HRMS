@@ -29,6 +29,8 @@ export const lockPayrollRun     = (runId) =>
 
 export const publishPayrollRun  = (runId) =>
   api.post(`/payroll/runs/${runId}/publish`).then(r => r.data);
+export const retryPayrollPublicationDeliveries = (runId) =>
+  api.post(`/payroll/runs/${runId}/retry-deliveries`).then(r => r.data);
 
 export const deletePayrollRun   = (runId) =>
   api.delete(`/payroll/runs/${runId}`).then(r => r.data);
