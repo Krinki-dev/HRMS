@@ -59,7 +59,7 @@ module.exports = {
     sendSuccess(res, result, `Payroll published. Email delivery: ${delivery.sent || 0} sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
   }),
   retryPublicationDeliveries: wrap(async (req, res) => {
-    const result = await svc.publishRun(req.db, req.params.runId, req.user.companyId);
+    const result = await svc.retryPublicationDeliveries(req.db, req.params.runId, req.user.companyId);
     const delivery = result.delivery || {};
     sendSuccess(res, result, `Delivery retry completed. ${delivery.sent || 0} sent, ${delivery.failed || 0} failed, ${delivery.skipped || 0} skipped, ${delivery.inProgress || 0} in progress.`);
   }),
