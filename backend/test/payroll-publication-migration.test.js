@@ -41,6 +41,14 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
        VALUES ($1, $2, $3, $4)`,
       [randomUUID(), 'company-b', 'run-b', 'slip-b']
     );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO payroll_publication_deliveries (id, company_id, payroll_run_id, payslip_id)
+         VALUES ($1, $2, $3, $4)`,
+        [randomUUID(), 'company-a', 'run-a', 'slip-a']
+      ),
+      (error) => error.code === '23505'
+    );
 
     await assert.rejects(
       client.query(
@@ -75,6 +83,14 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
       [schema, 'payroll_publication_deliveries']
     );
     assert.equal(foreignKeys.rows[0].count, 2);
+    const statusCheck = await client.query(
+      `SELECT count(*)::int AS count FROM pg_constraint c
+       JOIN pg_class t ON t.oid = c.conrelid
+       JOIN pg_namespace n ON n.oid = t.relnamespace
+       WHERE n.nspname = $1 AND t.relname = $2 AND c.conname = 'payroll_publication_deliveries_status_check'`,
+      [schema, 'payroll_publication_deliveries']
+    );
+    assert.equal(statusCheck.rows[0].count, 1);
   } finally {
     await client.query('RESET search_path').catch(() => {});
     await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`).catch(() => {});
