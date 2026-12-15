@@ -1,0 +1,108 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const recruitment = require('../modules/recruitment/recruitment.service');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const COMPANY_A = 'company-a';
+const COMPANY_B = 'company-b';
+const INTERVIEW_ID = 'interview-b';
+const OFFER_ID = 'offer-b';
+
+test('interview detail refuses an interview belonging to another company', async () => {
+  let where;
+  const db = { interviews: { findFirst: async (args) => { where = args.where; return null; } } };
+  await assert.rejects(recruitment.getInterview(db, COMPANY_A, INTERVIEW_ID), /NOT_FOUND/);
+  assert.deepEqual(where, { id: INTERVIEW_ID, candidate: { company_id: COMPANY_A, deleted_at: null } });
+});
+
+test('interview update refuses a foreign-company interview before writing', async () => {
+  let updateCalled = false;
+  const db = {
+    interviews: {
+      findFirst: async () => null,
+      update: async () => { updateCalled = true; },
+    },
+  };
+  await assert.rejects(recruitment.updateInterview(db, COMPANY_A, INTERVIEW_ID, { venue: 'A' }), /NOT_FOUND/);
+  assert.equal(updateCalled, false);
+});
+
+test('interview cancellation refuses a foreign-company interview before writing', async () => {
+  let updateCalled = false;
+  const db = {
+    interviews: {
+      findFirst: async () => null,
+      update: async () => { updateCalled = true; },
+    },
+  };
+  await assert.rejects(recruitment.cancelInterview(db, COMPANY_A, INTERVIEW_ID), /NOT_FOUND/);
+  assert.equal(updateCalled, false);
+});
+
+test('feedback refuses a foreign-company interview before checking or writing feedback', async () => {
+  let feedbackQueried = false;
+  const db = {
+    interviews: { findFirst: async () => null },
+    interview_feedback: { findFirst: async () => { feedbackQueried = true; } },
+  };
+  await assert.rejects(recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'user-a', {}), /NOT_FOUND/);
+  assert.equal(feedbackQueried, false);
+});
+
+test('feedback is limited to an interviewer assigned to the company-owned interview', async () => {
+  let feedbackWritten = false;
+  const db = {
+    interviews: {
+      findFirst: async () => ({ id: INTERVIEW_ID, interviewer_ids: JSON.stringify(['assigned-user']) }),
+    },
+    interview_feedback: {
+      findFirst: async () => null,
+      create: async ({ data }) => { feedbackWritten = true; return data; },
+    },
+  };
+  await assert.rejects(recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'other-user', {}), /INTERVIEWER_NOT_ASSIGNED/);
+  assert.equal(feedbackWritten, false);
+  const result = await recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'assigned-user', { overallRating: 4 });
+  assert.equal(feedbackWritten, true);
+  assert.equal(result.interviewer_id, 'assigned-user');
+});
+
+test('offer acceptance refuses an offer belonging to another company', async () => {
+  let updateCalled = false;
+  let where;
+  const db = {
+    offers: {
+      findFirst: async (args) => { where = args.where; return null; },
+      update: async () => { updateCalled = true; },
+    },
+  };
+  await assert.rejects(recruitment.acceptOffer(db, COMPANY_A, OFFER_ID), /NOT_FOUND/);
+  assert.deepEqual(where, { id: OFFER_ID, candidate: { company_id: COMPANY_A, deleted_at: null } });
+  assert.equal(updateCalled, false);
+});
+
+test('offer decline refuses a foreign-company offer before any write', async () => {
+  let updateCalled = false;
+  const tx = {
+    offers: { findFirst: async () => null, update: async () => { updateCalled = true; } },
+    candidates: { update: async () => { updateCalled = true; } },
+  };
+  const db = { $transaction: async (fn) => fn(tx) };
+  await assert.rejects(recruitment.declineOffer(db, COMPANY_A, OFFER_ID), /NOT_FOUND/);
+  assert.equal(updateCalled, false);
+});
+
+test('recruitment controller passes authenticated company context to interview and offer operations', () => {
+  const controller = fs.readFileSync(path.join(__dirname, '../modules/recruitment/recruitment.controller.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/recruitment/recruitment.routes.js'), 'utf8');
+  assert.match(routes, /router\.post\('\/interviews\/:id\/feedback',\s*can\('edit'\),\s*ctrl\.submitFeedback\)/);
+  assert.match(controller, /svc\.getInterview\(req\.db, companyId, req\.params\.id\)/);
+  assert.match(controller, /svc\.updateInterview\(req\.db, companyId, req\.params\.id, req\.body\)/);
+  assert.match(controller, /svc\.cancelInterview\(req\.db, companyId, req\.params\.id\)/);
+  assert.match(controller, /svc\.submitFeedback\(req\.db, companyId, req\.params\.id, req\.user\.id, req\.body\)/);
+  assert.match(controller, /svc\.acceptOffer\(req\.db, companyId, req\.params\.id\)/);
+  assert.match(controller, /svc\.declineOffer\(req\.db, companyId, req\.params\.id\)/);
+});
