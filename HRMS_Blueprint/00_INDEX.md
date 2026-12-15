@@ -686,3 +686,8 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - cycles/CYCLE-01-REMEDIATION-PHASE-121-EXIT-FNF-BRANCH-RECONCILIATION-REVIEW.md — legacy Exit/FnF branch is superseded by main and weakens separation of duties, status guards and Payroll permissions; do not merge.
 - cycles/CYCLE-01-REMEDIATION-PHASE-122-EMPLOYEE-JOINING-BRANCH-RECONCILIATION-REVIEW.md — PR #7 is 462 commits ahead / 227 behind; preserve candidate onboarding and other capabilities as separate main-based slices; do not merge wholesale.
 - cycles/CYCLE-01-REMEDIATION-PHASE-124-EMPLOYEE-WORKBOOK-BRANCH-REVIEW.md — PR #6 is 203 commits ahead / 227 behind; XLSX import is preview-only and extended employee detail services lack company-scoped ownership; do not merge wholesale.
+
+## Mainline integration reports — 2026-12-15
+
+- cycles/CYCLE-01-REMEDIATION-PHASE-120-POSTGRES-LEAVE-LIFECYCLE-MAINLINE-INTEGRATION.md — PostgreSQL leave mutex, overlap exclusion, atomic decisions and attendance provenance; exact-head CI green (525 backend tests, zero skips).
+- cycles/CYCLE-01-REMEDIATION-PHASE-123-CANDIDATE-ONBOARDING-MAINLINE-INTEGRATION.md — candidate onboarding, consent/private documents, company-scoped conversion and Recruitment boundary hardening; exact-head CI green (545 backend tests, zero skips, tenant migration and frontend build).
