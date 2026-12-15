@@ -166,5 +166,9 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     });
     assert.equal(ledger.length, 2);
     assert.ok(ledger.every((row) => row.status === 'sent'));
+
+    // The preceding soft-delete scenario shares this fixture; restore the employee
+    // so the concurrency scenario still exercises two independently deliverable payslips.
+    await db.employees.update({ where: { id: employees[1] }, data: { deleted_at: null } });
   });
 });
