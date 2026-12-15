@@ -446,6 +446,7 @@ const payrollService = {
         publication = await db.$transaction(async (tx) => {
           const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
           if (!run) throw new Error('NOT_FOUND');
+          if (run.status === 'published' && !allowPublished) return null;
           if (run.status !== 'locked' && !(allowPublished && run.status === 'published')) throw new Error('NOT_LOCKED');
 
           if (run.status === 'locked') {
@@ -483,6 +484,14 @@ const payrollService = {
         if (error?.code === 'P2034' && attempt < 2) continue;
         throw error;
       }
+    }
+    if (publication === null) {
+      return {
+        published: true,
+        alreadyPublished: true,
+        emailsAttempted: 0,
+        delivery: { sent: 0, failed: 0, skipped: 0, alreadySent: 0, inProgress: 0, attempted: 0 },
+      };
     }
     if (!publication) throw new Error('PAYROLL_PUBLICATION_RETRY_EXHAUSTED');
 
