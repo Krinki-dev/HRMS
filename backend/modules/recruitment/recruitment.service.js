@@ -863,15 +863,20 @@ const recruitmentService = {
   },
 
   acceptOffer: async (db, companyId, id) => {
-    const offer = await db.offers.findFirst({
-      where: { id, candidate: { company_id: companyId, deleted_at: null } },
-      select: { id: true },
-    });
-    if (!offer) throw new Error('NOT_FOUND');
-    return db.offers.update({
-      where: { id: offer.id },
-      data: { status: 'accepted', accepted_at: new Date() },
-    });
+    return db.$transaction(async (tx) => {
+      const offer = await tx.offers.findFirst({
+        where: { id, candidate: { company_id: companyId, deleted_at: null } },
+        select: { id: true, status: true },
+      });
+      if (!offer) throw new Error('NOT_FOUND');
+      if (offer.status !== 'generated') throw new Error('OFFER_ALREADY_DECIDED');
+      const claimed = await tx.offers.updateMany({
+        where: { id: offer.id, status: 'generated' },
+        data: { status: 'accepted', accepted_at: new Date() },
+      });
+      if (claimed.count !== 1) throw new Error('OFFER_ALREADY_DECIDED');
+      return tx.offers.findUnique({ where: { id: offer.id } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   declineOffer: async (db, companyId, id) => {
@@ -881,11 +886,30 @@ const recruitmentService = {
         include: { candidate: { select: { id: true, stage: true } } },
       });
       if (!offer) throw new Error('NOT_FOUND');
-      await tx.offers.update({ where: { id: offer.id }, data: { status: 'declined' } });
-      await tx.candidates.update({ where: { id: offer.candidate.id }, data: { stage: 'rejected' } });
+      if (offer.status !== 'generated') throw new Error('OFFER_ALREADY_DECIDED');
+      if (offer.candidate.stage === 'joined') throw new Error('CANDIDATE_ALREADY_JOINED');
+      const claimed = await tx.offers.updateMany({
+        where: { id: offer.id, status: 'generated' },
+        data: { status: 'declined' },
+      });
+      if (claimed.count !== 1) throw new Error('OFFER_ALREADY_DECIDED');
+      const candidateUpdate = await tx.candidates.updateMany({
+        where: { id: offer.candidate.id, company_id: companyId, stage: { not: 'joined' } },
+        data: { stage: 'rejected' },
+      });
+      if (candidateUpdate.count !== 1) throw new Error('CANDIDATE_ALREADY_JOINED');
+      await tx.candidate_stage_history.create({
+        data: {
+          candidate_id: offer.candidate.id,
+          from_stage: offer.candidate.stage,
+          to_stage: 'rejected',
+          notes: 'Offer declined',
+        },
+      });
       return { declined: true };
-    });
+    }, { isolationLevel: 'Serializable' });
   },
+
 };
 
 module.exports = recruitmentService;
