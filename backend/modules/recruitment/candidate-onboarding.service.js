@@ -129,6 +129,63 @@ function validateEntryPath(entryName) {
   return !parts.some(part => part === '..' || part === '.' || part === '');
 }
 
+async function persistUploadedDocuments(db, invite, candidate, uploaded) {
+  return db.$transaction(async tx => {
+    // Serialize upload finalization against HR revocation and candidate consent withdrawal.
+    const lockedInvite = await tx.$queryRaw`
+      SELECT id
+      FROM candidate_onboarding_invites
+      WHERE id = ${invite.id}
+        AND company_id = ${invite.company_id}
+        AND revoked_at IS NULL
+        AND expires_at > NOW()
+        AND selected_method = 'zip_upload'
+      FOR UPDATE
+    `;
+    if (!lockedInvite.length) throw new Error('ACTIVE_ZIP_CONSENT_REQUIRED');
+
+    // Serialize quota checks across multiple invitations for the same candidate.
+    const lockedCandidate = await tx.$queryRaw`
+      SELECT id
+      FROM candidates
+      WHERE id = ${candidate.id}
+        AND company_id = ${invite.company_id}
+        AND deleted_at IS NULL
+      FOR UPDATE
+    `;
+    if (!lockedCandidate.length) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
+
+    const lockedConsent = await tx.$queryRaw`
+      SELECT id
+      FROM candidate_onboarding_consents
+      WHERE invite_id = ${invite.id}
+        AND company_id = ${invite.company_id}
+        AND candidate_id = ${candidate.id}
+        AND method = 'zip_upload'
+        AND withdrawn_at IS NULL
+      ORDER BY consented_at DESC
+      LIMIT 1
+      FOR UPDATE
+    `;
+    if (!lockedConsent.length) throw new Error('ACTIVE_ZIP_CONSENT_REQUIRED');
+
+    const existingDocuments = await tx.candidate_documents.findMany({
+      where: { company_id: invite.company_id, candidate_id: candidate.id },
+      select: { size_bytes: true },
+    });
+    const existingBytes = existingDocuments.reduce((sum, item) => sum + Number(item.size_bytes || 0), 0);
+    const incomingBytes = uploaded.reduce((sum, item) => sum + Number(item.size_bytes || 0), 0);
+    if (existingDocuments.length + uploaded.length > 50) throw new Error('INVITE_DOCUMENT_COUNT_LIMIT');
+    if (existingBytes + incomingBytes > 50 * 1024 * 1024) throw new Error('INVITE_DOCUMENT_STORAGE_LIMIT');
+
+    const created = [];
+    for (const item of uploaded) {
+      created.push(await tx.candidate_documents.create({ data: item }));
+    }
+    return created;
+  });
+}
+
 async function uploadZip(db, token, buffer, originalName, metadata = {}) {
   const { invite, candidate } = await resolveInvite(db, token);
   if (invite.selected_method !== 'zip_upload') throw new Error('ZIP_UPLOAD_NOT_SELECTED');
@@ -211,32 +268,9 @@ async function uploadZip(db, token, buffer, originalName, metadata = {}) {
       });
     }
 
-    // Re-check invitation and consent after scanning/storage so a withdrawal
-    // or HR revocation during a long scan prevents the documents being committed.
-    const latestInvite = await db.candidate_onboarding_invites.findFirst({
-      where: {
-        id: invite.id,
-        company_id: invite.company_id,
-        revoked_at: null,
-        expires_at: { gt: new Date() },
-        selected_method: 'zip_upload',
-      },
-      select: { id: true },
-    });
-    const latestConsent = await db.candidate_onboarding_consents.findFirst({
-      where: { invite_id: invite.id, method: 'zip_upload', withdrawn_at: null },
-      orderBy: { consented_at: 'desc' },
-      select: { id: true },
-    });
-    if (!latestInvite || !latestConsent) throw new Error('ACTIVE_ZIP_CONSENT_REQUIRED');
-
-    const created = await db.$transaction(async tx => {
-      const rows = [];
-      for (const item of uploaded) {
-        rows.push(await tx.candidate_documents.create({ data: item }));
-      }
-      return rows;
-    });
+    // Re-check invitation, candidate and consent under row locks after scanning/storage.
+    // Quota enforcement is repeated under the candidate lock to prevent concurrent over-allocation.
+    const created = await persistUploadedDocuments(db, invite, candidate, uploaded);
     return {
       uploadedCount: created.length,
       documents: created.map(row => ({ id: row.id, fileName: row.original_name, mimeType: row.mime_type, sizeBytes: row.size_bytes })),
@@ -255,4 +289,5 @@ module.exports = {
   recordZipConsent,
   withdrawConsent,
   uploadZip,
+  _test: { persistUploadedDocuments },
 };
