@@ -48,7 +48,7 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
          VALUES ($1, $2, $3, $4)`,
         [randomUUID(), 'company-a', 'run-a', 'slip-b']
       ),
-      (error) => error.code === '23503' && error.constraint === 'payroll_publication_deliveries_run_payslip_fkey'
+      (error) => error.code === '23503' && error.constraint === 'payroll_publication_deliveries_payroll_run_id_payslip_id_fkey'
     );
     await assert.rejects(
       client.query(
@@ -56,7 +56,7 @@ test('payroll publication delivery migration is idempotent and company-scoped', 
          VALUES ($1, $2, $3, $4)`,
         [randomUUID(), 'company-b', 'run-a', 'slip-a']
       ),
-      (error) => error.code === '23503' && error.constraint === 'payroll_publication_deliveries_company_run_fkey'
+      (error) => error.code === '23503' && error.constraint === 'payroll_publication_deliveries_company_id_payroll_run_id_fkey'
     );
 
     const indexes = await client.query(
