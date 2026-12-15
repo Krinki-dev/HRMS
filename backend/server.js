@@ -90,6 +90,7 @@ app.use((req, res, next) => {
     '/api/v1/auth/refresh',
   ];
   const publicPrefixes = [
+    '/api/v1/recruitment/candidate-onboarding/',
     '/api/v1/gst/central/',
     '/api/v1/gst/automation/trigger/',
     '/api/v1/gst/automation/status/',
