@@ -34,6 +34,7 @@ function candidate(overrides = {}) {
 function conversionDb(candidateRow) {
   const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0, candidateDocumentLink: 0 };
   const tx = {
+    $queryRaw: async () => [{ last_number: 4 }],
     candidates: {
       findFirst: async () => candidateRow,
       update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
