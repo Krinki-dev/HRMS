@@ -1663,3 +1663,14 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Added `20261214_leave_overlap_exclusion.sql`: PostgreSQL `btree_gist` exclusion constraint prevents overlapping active leave ranges for the same employee, while rejected/cancelled applications do not block reapplication. SQLSTATE 23P01 maps to HTTP 409.
 - Added isolated PostgreSQL migration test for idempotency and overlap/non-overlap/status behavior. Lifecycle integration also tests concurrent non-overlapping requests against a one-day balance.
 - Exact-head Full HRMS Validation is running; GAP-0122 remains Open until all five checks pass and authenticated HTTP E2E is completed.
+
+
+## Phase 119 — Candidate onboarding relational integrity and consent-safe upload finalization — 2026-12-15
+
+- Added company-scoped composite unique keys and foreign keys for job requisition → posting → candidate and candidate → invite/consent/document references, including document → employee provenance.
+- Migration fails closed on existing cross-company rows and replaces legacy single-column relations idempotently. Disposable PostgreSQL integration applies it twice and tests positive same-company plus negative cross-company references.
+- Candidate document finalization now locks invitation, candidate and active consent in one transaction, rechecks count/storage quotas under the candidate lock, and writes document metadata atomically. Existing MinIO cleanup handles transaction failure.
+- Public candidate onboarding now fails closed if Recruitment entitlement context is absent or Recruitment is not enabled.
+- Report: `cycles/CYCLE-01-REMEDIATION-PHASE-119-CANDIDATE-ONBOARDING-RELATIONAL-INTEGRITY-AND-CONSENT-RACE.md`.
+- Exact-head CI for `a163496e39f12d9229556c4ac65479e76a097219` is running; do not mark these later changes verified until all five checks complete. GAP-0121 remains open; GAP-0002/GAP-0003/GAP-0004 remain open P0 gates.
+- No production/customer database, deployment or live migration operation.
