@@ -2,19 +2,28 @@
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 const logger = require('./logger');
+const { validateMinioCredentials } = require('./minioConfig');
 
+const isLocalEnvironment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
 const minioClient = new Minio.Client({
   endPoint: process.env.MINIO_ENDPOINT || 'localhost',
   port: parseInt(process.env.MINIO_PORT || '9000'),
   useSSL: process.env.MINIO_USE_SSL === 'true',
-  accessKey: process.env.MINIO_ACCESS_KEY || 'minioadmin',
-  secretKey: process.env.MINIO_SECRET_KEY || 'minioadmin',
+  // Local defaults are intentionally limited to development/test. Deployed
+  // environments receive inert placeholders until ensureBucket validates secrets.
+  accessKey: process.env.MINIO_ACCESS_KEY || (isLocalEnvironment ? 'minioadmin' : 'CONFIGURATION_REQUIRED'),
+  secretKey: process.env.MINIO_SECRET_KEY || (isLocalEnvironment ? 'minioadmin' : 'CONFIGURATION_REQUIRED'),
 });
 
 const BUCKET_NAME = process.env.MINIO_BUCKET || 'hrms-files';
 let storageReady = false;
 
 async function ensureBucket() {
+  validateMinioCredentials({
+    nodeEnv: process.env.NODE_ENV,
+    accessKey: process.env.MINIO_ACCESS_KEY,
+    secretKey: process.env.MINIO_SECRET_KEY,
+  });
   try {
     const exists = await minioClient.bucketExists(BUCKET_NAME);
     if (!exists) {
