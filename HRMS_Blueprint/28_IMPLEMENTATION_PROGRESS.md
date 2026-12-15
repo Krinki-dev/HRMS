@@ -1517,3 +1517,11 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - Phase 120 leave lifecycle integration: exact source head eb428b9ca994340bd7cec00e4da9e13997330eb7 passed Backend 525/525, zero failures/skips, and Tenant Migration PostgreSQL Integration. Draft PR #13 remains open pending release gates.
 - Phase 123 candidate onboarding integration: exact source head ac34e82f1b51f2dc9ce1ec8cb6c10cd418860fd3 passed Backend 545/545, zero failures/skips, Tenant Migration PostgreSQL Integration and Frontend Build. Draft PR #14 remains open pending restricted-role route tests and release gates.
 - Full branch reconciliation reports are tracked in Phases 121, 122 and 124. See the corresponding cycle reports for decisions and outstanding work.
+
+## Phase 125 — Payroll publication delivery ledger review — 2026-12-15
+
+- The source branch includes a durable per-payslip delivery ledger with claim-token/lease concurrency, retry after transient failure and documented at-least-once SMTP semantics; source branch full CI passed.
+- The ledger's company_id is not bound to payroll_runs/payslips by composite foreign keys. The SQL migration uses single-column FKs; Prisma omits the payroll-run relation; current migration tests do not reject cross-company ledger links.
+- publishRun does not clearly transition the run to published after successful delivery; retry and run-state semantics need an explicit state machine and potentially a dedicated retry endpoint.
+- Decision: do not port as-is. Build a fresh main-based payroll slice with composite company-scoped FKs, aligned Prisma/migration schema, cross-company PostgreSQL tests and explicit retry/terminal-state semantics.
+- Report: cycles/CYCLE-01-REMEDIATION-PHASE-125-PAYROLL-PUBLICATION-LEDGER-REVIEW.md.
