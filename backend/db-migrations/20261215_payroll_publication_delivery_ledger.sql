@@ -99,6 +99,9 @@ BEGIN
   END IF;
 END $$;
 
+CREATE UNIQUE INDEX IF NOT EXISTS payroll_publication_deliveries_payroll_run_id_payslip_id_key
+  ON payroll_publication_deliveries(payroll_run_id, payslip_id);
+
 CREATE INDEX IF NOT EXISTS payroll_publication_deliveries_company_run_status_idx
   ON payroll_publication_deliveries(company_id, payroll_run_id, status);
 CREATE INDEX IF NOT EXISTS payroll_publication_deliveries_status_lease_idx
