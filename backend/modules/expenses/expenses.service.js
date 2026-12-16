@@ -1,11 +1,17 @@
-﻿const expensesService = {
+'use strict';
+
+const expensesService = {
 
   listClaims: async (db, employeeId, companyId, { status, mine } = {}) => {
-    
-    const where = mine
-      ? { employee_id: employeeId, employee: { company_id: companyId } }
-      : { employee: { company_id: companyId } };
+    const companyEmployees = await db.employees.findMany({
+      where: { company_id: companyId, deleted_at: null },
+      select: { id: true, first_name: true, last_name: true, employee_code: true },
+    });
+    const companyEmployeeIds = companyEmployees.map((employee) => employee.id);
+    if (mine && !companyEmployeeIds.includes(employeeId)) return [];
 
+    const where = { employee_id: { in: companyEmployeeIds } };
+    if (mine) where.employee_id = employeeId;
     if (status) where.status = status;
 
     const claims = await db.expense_claims.findMany({
@@ -13,15 +19,8 @@
       include: { items: true },
       orderBy: { created_at: 'desc' },
     });
-
-    const empIds = [...new Set(claims.map(c => c.employee_id))];
-    const emps   = empIds.length ? await db.employees.findMany({
-      where:  { id: { in: empIds } },
-      select: { id: true, first_name: true, last_name: true, employee_code: true },
-    }) : [];
-    const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
-
-    return claims.map(c => ({ ...c, employee: empMap[c.employee_id] || null }));
+    const empMap = Object.fromEntries(companyEmployees.map((employee) => [employee.id, employee]));
+    return claims.map((claim) => ({ ...claim, employee: empMap[claim.employee_id] || null }));
   },
 
   pendingApprovals: async (db, companyId) => {
@@ -29,40 +28,43 @@
   },
 
   getClaim: async (db, id, employeeId, companyId) => {
-    const c = await db.expense_claims.findFirst({
-      where: {
-        id,
-        OR: [
-          { employee_id: employeeId },
-          { employee: { company_id: companyId } },
-        ],
-      },
+    const claim = await db.expense_claims.findFirst({
+      where: { id },
       include: { items: true },
     });
-    if (!c) throw new Error('NOT_FOUND');
-    return c;
+    if (!claim) throw new Error('NOT_FOUND');
+    const employee = await db.employees.findFirst({
+      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+    return claim;
   },
 
-  createClaim: async (db, employeeId, data) => {
+  createClaim: async (db, employeeId, companyId, data) => {
+    const employee = await db.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
     if (!data.items?.length) throw new Error('NO_ITEMS');
 
-    const items = data.items.map(i => ({
-      category:     i.category,
-      description:  i.description  || null,
-      expense_date: new Date(i.expenseDate),
-      amount:       parseInt(i.amount),
-      receipt_url:  i.receiptUrl   || null,
+    const items = data.items.map((item) => ({
+      category: item.category,
+      description: item.description || null,
+      expense_date: new Date(item.expenseDate),
+      amount: parseInt(item.amount),
+      receipt_url: item.receiptUrl || null,
     }));
-
-    const total = items.reduce((s, i) => s + i.amount, 0);
+    const total = items.reduce((sum, item) => sum + item.amount, 0);
 
     return db.expense_claims.create({
       data: {
-        employee_id:  employeeId,
+        employee_id: employee.id,
         total_amount: total,
-        status:       'pending',
-        notes:        data.notes || null,
-        items:        { create: items },
+        status: 'pending',
+        notes: data.notes || null,
+        items: { create: items },
       },
       include: { items: true },
     });
@@ -70,76 +72,91 @@
 
   approveClaim: async (db, companyId, claimId, approverId, { approveItems, notes } = {}) => {
     const claim = await db.expense_claims.findFirst({
-      where:   { id: claimId, employee: { company_id: companyId } },
+      where: { id: claimId },
       include: { items: true },
     });
     if (!claim) throw new Error('NOT_FOUND');
+    const employee = await db.employees.findFirst({
+      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
 
     let approvedAmount = 0;
-
     if (approveItems?.length) {
-      for (const ai of approveItems) {
-        await db.expense_items.update({
-          where: { id: ai.itemId },
+      for (const item of approveItems) {
+        const updated = await db.expense_items.updateMany({
+          where: { id: item.itemId, claim_id: claimId },
           data: {
-            is_approved:      ai.approved,
-            approved_amount:  ai.approved ? parseInt(ai.approvedAmount || 0) : 0,
-            rejection_reason: ai.approved ? null : (ai.reason || null),
+            is_approved: item.approved,
+            approved_amount: item.approved ? parseInt(item.approvedAmount || 0) : 0,
+            rejection_reason: item.approved ? null : (item.reason || null),
           },
         });
-        if (ai.approved) approvedAmount += parseInt(ai.approvedAmount || 0);
+        if (updated.count !== 1) throw new Error('ITEM_NOT_FOUND');
+        if (item.approved) approvedAmount += parseInt(item.approvedAmount || 0);
       }
     } else {
       approvedAmount = claim.total_amount;
       await db.expense_items.updateMany({
         where: { claim_id: claimId },
-        data:  { is_approved: true },
+        data: { is_approved: true },
       });
     }
 
     return db.expense_claims.update({
       where: { id: claimId },
       data: {
-        status:          'approved',
+        status: 'approved',
         approved_amount: approvedAmount,
-        approved_by:     approverId,
-        approved_at:     new Date(),
-        notes:           notes || claim.notes,
+        approved_by: approverId,
+        approved_at: new Date(),
+        notes: notes || claim.notes,
       },
     });
   },
 
   rejectClaim: async (db, companyId, claimId, approverId, { reason } = {}) => {
-    const claim = await db.expense_claims.findFirst({
-      where: { id: claimId, employee: { company_id: companyId } },
-    });
+    const claim = await db.expense_claims.findFirst({ where: { id: claimId } });
     if (!claim) throw new Error('NOT_FOUND');
+    const employee = await db.employees.findFirst({
+      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
 
     return db.expense_claims.update({
       where: { id: claimId },
       data: {
-        status:      'rejected',
+        status: 'rejected',
         approved_by: approverId,
         approved_at: new Date(),
-        notes:       reason || null,
+        notes: reason || null,
       },
     });
   },
 
-  deleteClaim: async (db, employeeId, claimId) => {
-    const claim = await db.expense_claims.findFirst({
-      where: { id: claimId, employee_id: employeeId },
-    });
-    if (!claim)                     throw new Error('NOT_FOUND');
-    if (claim.status !== 'pending') throw new Error('CANNOT_DELETE');
+  deleteClaim: async (db, employeeId, companyId, claimId) => {
+    return db.$transaction(async (tx) => {
+      const claim = await tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: employeeId },
+      });
+      if (!claim) throw new Error('NOT_FOUND');
+      const employee = await tx.employees.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee || claim.employee_id !== employee.id) throw new Error('NOT_FOUND');
+      if (claim.status !== 'pending') throw new Error('CANNOT_DELETE');
 
-    await db.expense_items.deleteMany({ where: { claim_id: claimId } });
-    return db.expense_claims.delete({ where: { id: claimId } });
+      await tx.expense_items.deleteMany({ where: { claim_id: claimId } });
+      return tx.expense_claims.delete({ where: { id: claimId } });
+    });
   },
 
   listPolicies: async (db, companyId) => {
     return db.expense_policies.findMany({
-      where:   { company_id: companyId, is_active: true },
+      where: { company_id: companyId, is_active: true },
       orderBy: { category: 'asc' },
     });
   },
@@ -147,25 +164,25 @@
   createPolicy: async (db, companyId, data) => {
     return db.expense_policies.create({
       data: {
-        company_id:              companyId,
-        category:                data.category,
-        max_amount:              data.maxAmount              ? parseInt(data.maxAmount)              : null,
-        receipt_required_above:  data.receiptRequiredAbove   ? parseInt(data.receiptRequiredAbove)   : null,
-        is_active:               true,
+        company_id: companyId,
+        category: data.category,
+        max_amount: data.maxAmount ? parseInt(data.maxAmount) : null,
+        receipt_required_above: data.receiptRequiredAbove ? parseInt(data.receiptRequiredAbove) : null,
+        is_active: true,
       },
     });
   },
 
   updatePolicy: async (db, companyId, id, data) => {
-    const p = await db.expense_policies.findFirst({ where: { id, company_id: companyId } });
-    if (!p) throw new Error('NOT_FOUND');
+    const policy = await db.expense_policies.findFirst({ where: { id, company_id: companyId } });
+    if (!policy) throw new Error('NOT_FOUND');
 
     return db.expense_policies.update({
       where: { id },
       data: {
-        max_amount:             data.maxAmount             != null ? parseInt(data.maxAmount)             : p.max_amount,
-        receipt_required_above: data.receiptRequiredAbove  != null ? parseInt(data.receiptRequiredAbove)  : p.receipt_required_above,
-        is_active:              data.isActive              ?? p.is_active,
+        max_amount: data.maxAmount != null ? parseInt(data.maxAmount) : policy.max_amount,
+        receipt_required_above: data.receiptRequiredAbove != null ? parseInt(data.receiptRequiredAbove) : policy.receipt_required_above,
+        is_active: data.isActive ?? policy.is_active,
       },
     });
   },
@@ -174,17 +191,16 @@
     try {
       const minio = require('../../shared/utils/minio');
       const objectName = await minio.uploadFile(companyId, 'expenses', file.buffer, file.originalname, file.mimetype);
-      const url        = await minio.getPresignedUrl(objectName);
+      const url = await minio.getPresignedUrl(objectName);
       return { objectName, url };
-    } catch (e) {
-      if (e.code === 'MODULE_NOT_FOUND' || e.message?.includes('not configured')) {
+    } catch (error) {
+      if (error.code === 'MODULE_NOT_FOUND' || error.message?.includes('not configured')) {
         throw new Error('FILE_STORAGE_NOT_CONFIGURED');
       }
-      throw e;
+      throw error;
     }
   },
 
 };
 
 module.exports = expensesService;
-
