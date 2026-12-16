@@ -46,16 +46,16 @@ test('every mounted Operational router is either company-guarded or explicitly e
   const serverSource = fs.readFileSync(path.join(backendRoot, 'server.js'), 'utf8');
   const automationIndex = fs.readFileSync(path.join(backendRoot, 'modules/automation/index.js'), 'utf8');
 
-  const directModules = [...serverSource.matchAll(/require\\(['"]\\.\\/(modules\\/[^'"]+)['"]\\)/g)]
+  const directModules = [...serverSource.matchAll(/require\(['"]\.\/(modules\/[^'"]+)['"]\)/g)]
     .map((match) => match[1]);
-  const safeUseModules = [...serverSource.matchAll(/safeUse\\([^,]+,\\s*['"]\\.\\/(modules\\/[^'"]+)['"]\\)/g)]
+  const safeUseModules = [...serverSource.matchAll(/safeUse\([^,]+,\s*['"]\.\/(modules\/[^'"]+)['"]\)/g)]
     .map((match) => match[1]);
-  const nestedAutomationModules = [...automationIndex.matchAll(/router\\.use\\([^,]+,\\s*require\\(['"]\\.\\/([^'"]+)['"]\\)\\)/g)]
-    .map((match) => `modules/automation/${match[1]}`);
+  const nestedAutomationModules = [...automationIndex.matchAll(/router\.use\([^,]+,\s*require\(['"]\.\/([^'"]+)['"]\)\)/g)]
+    .map((match) => \`modules/automation/\${match[1]}\`);
 
   const mountedRouteModules = [...directModules, ...safeUseModules, ...nestedAutomationModules]
     .filter((modulePath) => modulePath.endsWith('.routes'))
-    .map((modulePath) => modulePath.replace(/\\.js$/, ''));
+    .map((modulePath) => modulePath.replace(/\.js$/, ''));
 
   // These routes intentionally use a different trust boundary: platform identity,
   // login/session bootstrap, or signed candidate sessions. GST is public by current
@@ -70,13 +70,13 @@ test('every mounted Operational router is either company-guarded or explicitly e
     'modules/recruitment/candidate-onboarding.public.routes',
     'modules/automation/gst/gst.routes',
   ]);
-  const guarded = new Set(protectedRoutes.map((modulePath) => modulePath.replace(/\\.js$/, '')));
+  const guarded = new Set(protectedRoutes.map((modulePath) => modulePath.replace(/\.js$/, '')));
 
   for (const modulePath of mountedRouteModules) {
     if (explicitPublicOrPlatformExemptions.has(modulePath)) continue;
     assert.ok(
       guarded.has(modulePath),
-      `${modulePath} is mounted by server.js/automation index but is missing from the company-context guard inventory`,
+      \`\${modulePath} is mounted by server.js/automation index but is missing from the company-context guard inventory\`,
     );
   }
 });
