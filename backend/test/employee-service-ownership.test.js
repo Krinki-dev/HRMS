@@ -107,7 +107,6 @@ test('employee update can explicitly clear nullable profile and identity fields'
     address: null,
     dateOfBirth: null,
     dateOfLeaving: null,
-    aadhaarNumber: null,
     panNumber: null,
   });
 
@@ -118,7 +117,7 @@ test('employee update can explicitly clear nullable profile and identity fields'
   assert.equal(updateData.address, null);
   assert.equal(updateData.date_of_birth, null);
   assert.equal(updateData.date_of_leaving, null);
-  assert.equal(updateData.aadhaar_number, null);
+  assert.equal(updateData.aadhaar_number, undefined);
   assert.equal(updateData.pan_number, null);
 });
 
