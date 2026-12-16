@@ -39,6 +39,16 @@ async function assertCompanyLeaveEncashments(tx, companyId, encashments) {
   }
 }
 
+async function assertCompanyPayrollBonuses(tx, companyId, bonuses) {
+  if (!bonuses.length) return;
+  const employeeIds = [...new Set(bonuses.map((row) => row.employee_id))];
+  const employees = await tx.employees.findMany({
+    where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+    select: { id: true },
+  });
+  if (employees.length !== employeeIds.length) throw new Error('INVALID_PAYROLL_BONUS_OWNERSHIP');
+}
+
 const payrollService = {
 
   getDashboard: async (db, companyId) => {
@@ -313,8 +323,9 @@ const payrollService = {
         }
 
         const bonuses = await tx.payroll_bonuses.findMany({
-          where: { payroll_run_id: runId, employee_id: { in: companyEmpIds } },
+          where: { payroll_run_id: runId },
         });
+        await assertCompanyPayrollBonuses(tx, companyId, bonuses);
         const bonusMap = {};
         for (const b of bonuses) {
           bonusMap[b.employee_id] = (bonusMap[b.employee_id] || 0) + b.amount;
@@ -652,7 +663,9 @@ const payrollService = {
       });
     }
     await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
-    await tx.payroll_bonuses.deleteMany({ where: { payroll_run_id: runId } });
+    const runBonuses = await tx.payroll_bonuses.findMany({ where: { payroll_run_id: runId } });
+    await assertCompanyPayrollBonuses(tx, companyId, runBonuses);
+    await tx.payroll_bonuses.deleteMany({ where: { id: { in: runBonuses.map((bonus) => bonus.id) } } });
     await tx.payroll_runs.delete({ where: { id: runId } });
     return { deleted: true };
   }, { isolationLevel: 'Serializable' }),
