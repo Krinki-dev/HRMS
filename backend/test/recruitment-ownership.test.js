@@ -62,6 +62,10 @@ test('feedback is limited to an interviewer assigned to the company-owned interv
       findFirst: async () => null,
       create: async ({ data }) => { feedbackWritten = true; return data; },
     },
+    users: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'assigned-user', company_id: COMPANY_A, is_active: true, deleted_at: null });
+      return { id: 'assigned-user' };
+    } },
   };
   await assert.rejects(recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'other-user', {}), /INTERVIEWER_NOT_ASSIGNED/);
   assert.equal(feedbackWritten, false);
