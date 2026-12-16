@@ -68,3 +68,31 @@ test('employee asset history verifies employee company and filters parent assets
   await assert.rejects(service.byEmployee(db, companyA, employeeB), /NOT_FOUND/);
   assert.equal(allocationsQueried, false);
 });
+
+test('asset detail hides allocation records linked to employees from another company', async () => {
+  const db = {
+    assets: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null });
+        return {
+          id: assetA,
+          allocations: [
+            { id: 'allocation-a', employee_id: 'employee-a', deduction_amount: 100 },
+            { id: 'allocation-b', employee_id: employeeB, deduction_amount: 9000 },
+          ],
+        };
+      },
+    },
+    employees: {
+      findMany: async ({ where }) => {
+        assert.equal(where.company_id, companyA);
+        assert.deepEqual(new Set(where.id.in), new Set(['employee-a', employeeB]));
+        return [{ id: 'employee-a', first_name: 'A', last_name: 'Employee', employee_code: 'A001' }];
+      },
+    },
+  };
+
+  const result = await service.get(db, companyA, assetA);
+  assert.deepEqual(result.allocations.map((row) => row.id), ['allocation-a']);
+  assert.equal(result.allocations[0].employee.id, 'employee-a');
+});
