@@ -18,11 +18,11 @@ test('payroll publication delivery migration creates tenant ledger and is idempo
   try {
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET search_path TO "${schema}"`);
-    await client.query('CREATE TABLE payroll_runs (id TEXT PRIMARY KEY)');
-    await client.query('CREATE TABLE payslips (id TEXT PRIMARY KEY)');
+    await client.query('CREATE TABLE payroll_runs (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, UNIQUE(company_id, id))');
+    await client.query('CREATE TABLE payslips (id TEXT PRIMARY KEY, payroll_run_id TEXT NOT NULL, UNIQUE(payroll_run_id, id))');
 
     const migration = fs.readFileSync(
-      path.join(__dirname, '../db-migrations/20261214_payroll_publication_delivery_ledger.sql'),
+      path.join(__dirname, '../db-migrations/20261215_payroll_publication_delivery_ledger.sql'),
       'utf8'
     );
     await client.query(migration);
