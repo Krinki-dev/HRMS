@@ -15,7 +15,6 @@ const controller = rb('modules/employees/employees.extended.controller.js');
 const draftService = rb('modules/employees/employees.extended.service.js');
 const employeeService = rb('modules/employees/employees.service.js');
 const migration = rb('db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql');
-const { stripSensitiveAadhaarFields } = require('../modules/employees/employees.extended.service');
 
 test('HR employee onboarding does not collect Aadhaar or start legacy KYC', () => {
   assert.ok(page.includes('Aadhaar is optional and is not collected on this HR screen'));
