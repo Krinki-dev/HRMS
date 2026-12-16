@@ -51,7 +51,7 @@ test('every mounted Operational router is either company-guarded or explicitly e
   const safeUseModules = [...serverSource.matchAll(/safeUse\([^,]+,\s*['"]\.\/(modules\/[^'"]+)['"]\)/g)]
     .map((match) => match[1]);
   const nestedAutomationModules = [...automationIndex.matchAll(/router\.use\([^,]+,\s*require\(['"]\.\/([^'"]+)['"]\)\)/g)]
-    .map((match) => \`modules/automation/\${match[1]}\`);
+    .map((match) => 'modules/automation/' + match[1]);
 
   const mountedRouteModules = [...directModules, ...safeUseModules, ...nestedAutomationModules]
     .filter((modulePath) => modulePath.endsWith('.routes'))
@@ -76,7 +76,7 @@ test('every mounted Operational router is either company-guarded or explicitly e
     if (explicitPublicOrPlatformExemptions.has(modulePath)) continue;
     assert.ok(
       guarded.has(modulePath),
-      \`\${modulePath} is mounted by server.js/automation index but is missing from the company-context guard inventory\`,
+      modulePath + ' is mounted by server.js/automation index but is missing from the company-context guard inventory',
     );
   }
 });
