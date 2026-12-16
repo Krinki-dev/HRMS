@@ -9,6 +9,7 @@ function isBlank(value) {
 
 function validateField(value, rule) {
   if (isBlank(value)) return rule.required ? 'Required value is missing' : null;
+  if (rule.readOnly) return 'This column is read-only and cannot be imported';
   // Excel formula cells are never accepted as authoritative import values.
   if (value && typeof value === 'object' && !(rule.type === 'date' && value instanceof Date)) return 'Formula or non-primitive cell values are not accepted';
   const v = typeof value === 'string' ? value.trim() : value;
@@ -48,6 +49,18 @@ function validateWorkbookData(schema, sheets, options = {}) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) {
         errors.push({ sheet: definition.name, row: rowNumber, field: '', message: 'Row must contain named columns' });
         return;
+      }
+      const allowedFields = new Set(Object.keys(definition.fields));
+      for (const suppliedField of Object.keys(row)) {
+        if (suppliedField.startsWith('_')) continue;
+        if (!allowedFields.has(suppliedField)) {
+          errors.push({
+            sheet: definition.name,
+            row: rowNumber,
+            field: suppliedField,
+            message: 'Unknown column is not allowed in this worksheet',
+          });
+        }
       }
       for (const [field, rule] of Object.entries(definition.fields)) {
         const message = validateField(row[field], rule);
