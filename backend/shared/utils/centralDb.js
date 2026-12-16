@@ -4,7 +4,7 @@ const crypto = require('crypto');
 
 function legacyHashAadhaar(plain) {
   return crypto.createHash('sha256')
-    .update(String(plain || '').replace(/\\s/g, ''))
+    .update(String(plain || '').replace(/\s/g, ''))
     .digest('hex');
 }
 
@@ -13,7 +13,7 @@ function legacyHashAadhaar(plain) {
 function hashAadhaar(plain, tenantId) {
   const clean = String(plain || '').replace(/\\s/g, '');
   const key = process.env.AADHAAR_HMAC_KEY;
-  if (!/^\\d{12}$/.test(clean)) throw new Error('A valid 12-digit Aadhaar number is required.');
+  if (!/^\d{12}$/.test(clean)) throw new Error('A valid 12-digit Aadhaar number is required.');
   if (!tenantId) throw new Error('Tenant identity is required for Aadhaar HMAC.');
   if (!key || Buffer.byteLength(key, 'utf8') < 32) {
     throw new Error('AADHAAR_HMAC_KEY must be configured with at least 32 bytes before Aadhaar processing.');
