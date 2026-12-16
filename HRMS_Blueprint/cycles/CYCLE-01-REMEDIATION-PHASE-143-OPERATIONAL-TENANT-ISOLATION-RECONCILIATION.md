@@ -144,4 +144,19 @@ The follow-up implementation on the isolated branch `fix/role-tenant-isolation-c
 
 ### Remaining P0 work
 
-Issue #18 remains **OPEN**. This follow-up does not certify the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Remaining work includes the unlinked-model disposition and path proof, remaining parent-only child paths (including address, education, family and previous-employment), all raw SQL and background/import/export consumers, missing/forged company context, and adversarial coverage of every mounted Operational path. PR #24 is not merged; the verified code head is pending review/merge.
+Issue #18 remains **OPEN**. This follow-up does not certify the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Remaining work includes complete path proof for every unlinked model, parent-only child paths outside the Employee nested set covered above, all raw SQL and background/import/export consumers, missing/forged company context, and adversarial coverage of every mounted Operational path. PR #24 is not merged; the verified code head is pending review/merge.
+
+### Disposition of the 15 models without direct `company_id` or a declared Prisma relation
+
+- `companies`: root tenant/company identity table; not a company-owned child record.
+- `otp_store`: active auth path; key is built from tenant ID + operational company ID + normalized email (`buildOtpIdentifier`).
+- `regularization_requests`: active attendance path; ownership is resolved through the employee. PR #24 adds two-company restricted-role list/submit/approve/reject coverage.
+- `leave_encashments`: active payroll input; payroll selects only employees belonging to the run's company. PR #24 seeds a deliberately foreign-company row and proves it is excluded.
+- `payroll_bonuses`: active payroll input; writes validate both payroll-run and employee company, removal validates employee ownership, and processing limits employees to the run's company. PR #24 adds a corrupted foreign-employee regression fixture.
+- `fnf_settlements`: active employee-exit path; PR #24 now verifies settlement `employee_id` matches the company-scoped exit employee, and scopes salary-structure and leave-type inputs to the same company. A restricted-role PostgreSQL test covers corrupted settlement, salary and leave references.
+- `tds_declarations`: active compliance path; access is resolved through a company-scoped employee; existing Compliance PostgreSQL coverage remains.
+- `expense_claims`: active expenses path; claims are resolved through company-scoped employee ownership; existing Expenses PostgreSQL coverage remains.
+- `pt_slabs` and `lwf_rules`: shared statutory reference catalogues keyed by state; intentionally global, not tenant-owned operational records.
+- `temp_auth_tokens`, `compoff_records`, `portal_urls`, `sync_conflict_logs`, and `system_logs`: no active mounted backend consumer was found in the reviewed repository paths; treat as dormant/unmounted until a consumer is introduced. Any future activation must define ownership and company scoping first.
+
+This is a source-level disposition, not a substitute for the full model × route/job matrix. The global and dormant classifications must be revisited if new consumers are added.
