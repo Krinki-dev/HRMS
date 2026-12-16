@@ -1,10 +1,11 @@
 ﻿const express = require('express');
 const router  = express.Router();
 const auth    = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission } = require('../../shared/middleware/permission');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 
 const ADMIN_ROLES = ['super_admin', 'admin', 'hr_admin', 'Super Admin', 'Admin'];
 
