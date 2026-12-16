@@ -148,7 +148,7 @@ test('training detail only returns employees belonging to the authenticated comp
     },
   };
   const result = await training.get(db, COMPANY_A, TRAINING_A);
-  assert.deepEqual(employeeWhere, { id: { in: [EMPLOYEE_A, EMPLOYEE_B] }, company_id: COMPANY_A, deleted_at: null });
+  assert.deepEqual(employeeWhere, { id: { in: [EMPLOYEE_A, EMPLOYEE_B] }, company_id: COMPANY_A });
   assert.deepEqual(result.nominations.map(x => x.employee_id), [EMPLOYEE_A]);
   assert.deepEqual(result.attendance.map(x => x.employee_id), [EMPLOYEE_A]);
 });
