@@ -142,6 +142,7 @@ model employees {
   state                   String?
   pincode                 String?
   central_kyc_id          String?
+  aadhaar_verification_requested Boolean @default(false)
   date_of_joining         DateTime?
   date_of_leaving         DateTime?
   employment_type         String    @default("full_time")
