@@ -169,7 +169,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0127 | P1 | Open — concurrent OTP verification can consume one-time code more than once | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0128 | P1 | Open — SMTP TLS certificate verification disabled in shared and test-email transports | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0129 | P2 | Open — SMTP transporter cache omits password/TLS mode and is not invalidated on settings update | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0130 | P1 | Open — Dashboard statistics and birthdays lack authenticated company scoping | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0130 | P1 | Fixed in PR #24 for the mounted Dashboard statistics/activity paths — all employee, attendance, leave and requisition queries are company-scoped; approved/pending leave counts additionally require a same-company leave type. Two-company PostgreSQL integration fixture includes deliberately corrupted foreign leave-type references. Exact code head `b90f6d516229e8a9899254d98dbfe437a28c8d07` passed Backend Tests 706/706 (run 3663) and Tenant Migration PostgreSQL Integration (run 3004); pending merge. | Self | `backend/modules/dashboard/dashboard.routes.js`; `backend/test/dashboard-company-ownership.integration.test.js`. Birthday query also filters `company_id`, active and non-deleted employees. |
 | GAP-0131 | P2 | Open — Dashboard frontend calls API methods that are not exported; panels silently empty | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0132 | P1 | Open — candidate conversion writes a field absent from Employee Prisma model | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0133 | P2 | Open — concurrent appraisal submissions can create duplicate records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
@@ -351,7 +351,7 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0127 | Authentication / Authorization | Inherited stream/register summary |
 | GAP-0128 | Notifications | Inherited stream/register summary |
 | GAP-0129 | Notifications | Inherited stream/register summary |
-| GAP-0130 | Dashboard / Reports | Inherited stream/register summary |
+| GAP-0130 | Dashboard / Reports | Phase 144 source + PostgreSQL proof — stats query scopes all employee/attendance/leave/requisition data by authenticated company; leave counts also verify leave_type.company_id to exclude corrupt cross-company references; birthdays filter company, active status and deleted_at |
 | GAP-0131 | Dashboard / Reports | Inherited stream/register summary |
 | GAP-0132 | Recruitment / employee conversion | Inherited stream/register summary |
 | GAP-0133 | Performance | Inherited stream/register summary |
