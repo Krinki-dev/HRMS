@@ -97,7 +97,7 @@
     });
   }),
 
-  get: async  get: async (db, companyId, id) => {
+  get: async (db, companyId, id) => {
     const a = await db.assets.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
       include: {
