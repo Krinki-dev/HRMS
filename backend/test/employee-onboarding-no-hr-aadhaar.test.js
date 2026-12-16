@@ -48,7 +48,9 @@ test('onboarding drafts are Aadhaar-free and sanitize legacy payloads', () => {
   assert.ok(draft.includes('async createDraft(db, companyId, createdBy)'));
   assert.ok(draft.includes('aadhaar_hash: null'));
   assert.ok(draft.includes('delete step1.aadhaarRaw'));
-  assert.ok(draft.includes('const { aadhaarRaw, ...safeStepData } = data'));
+  assert.ok(draft.includes('stripSensitiveAadhaarFields(safeJson(d.step2_data, {}))'));
+  assert.ok(draft.includes('data = stripSensitiveAadhaarFields(data)'));
+  assert.ok(draft.includes('INVALID_DRAFT_DATA'));
   assert.ok(!draft.includes('hashAadhaar'));
   assert.ok(api.includes("createDraft: () => api.post('/employees/drafts', {})"));
   assert.ok(!api.includes('checkDuplicate'));
