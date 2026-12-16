@@ -37,8 +37,15 @@ test('training nominations and attendance cannot reference another company emplo
   const nominationB = await db.training_nominations.create({
     data: { training_id: training.id, employee_id: employeeB.id, status: 'nominated' },
   });
+  const feedbackA = await db.training_feedback.create({
+    data: { training_id: training.id, employee_id: employeeA.id, overall_rating: 5, comments: 'Company A feedback' },
+  });
+  const feedbackB = await db.training_feedback.create({
+    data: { training_id: training.id, employee_id: employeeB.id, overall_rating: 1, comments: 'Company B private feedback' },
+  });
 
   t.after(async () => {
+    await db.training_feedback.deleteMany({ where: { id: { in: [feedbackA.id, feedbackB.id] } } });
     await db.training_nominations.deleteMany({ where: { id: { in: [nominationA.id, nominationB.id] } } });
     await db.trainings.deleteMany({ where: { company_id: companyA.id } });
     await db.departments.deleteMany({ where: { id: { in: [departmentA.id, departmentB.id] } } });
@@ -48,6 +55,12 @@ test('training nominations and attendance cannot reference another company emplo
 
   const nominations = await trainingService.listNominations(db, companyA.id, training.id);
   assert.deepEqual(nominations.map((row) => row.employee_id), [employeeA.id]);
+
+  await t.test('training detail hides feedback authored by a foreign-company employee', async () => {
+    const detail = await trainingService.get(db, companyA.id, training.id);
+    assert.deepEqual(detail.feedback.map((row) => row.id), [feedbackA.id]);
+    assert.equal(detail.feedback.some((row) => row.comments === 'Company B private feedback'), false);
+  });
 
   await assert.rejects(
     () => trainingService.nominate(db, companyA.id, training.id, { employeeIds: [employeeB.id], nominatedBy: 'test-admin' }),
