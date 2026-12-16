@@ -13,6 +13,26 @@ const safeJson = (str) => {
   try { return JSON.parse(str); } catch { return str; }
 };
 
+async function attachCompanyActors(db, companyId, rows) {
+  const userIds = [...new Set(rows.map((row) => row.user_id).filter(Boolean))];
+  const users = userIds.length ? await db.users.findMany({
+    where: { id: { in: userIds }, company_id: companyId, deleted_at: null },
+    select: { id: true, email: true, employee_id: true },
+  }) : [];
+  const employeeIds = [...new Set(users.map((user) => user.employee_id).filter(Boolean))];
+  const employees = employeeIds.length ? await db.employees.findMany({
+    where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+    select: { id: true, work_email: true, first_name: true, last_name: true },
+  }) : [];
+  const userMap = new Map(users.map((user) => [user.id, user]));
+  const employeeMap = new Map(employees.map((employee) => [employee.id, employee]));
+  return rows.map((row) => {
+    const user = userMap.get(row.user_id) || null;
+    const employee = user?.employee_id ? employeeMap.get(user.employee_id) || null : null;
+    return { ...row, user, employee };
+  });
+}
+
 const fmt = (row, canSeeSensitive) => {
   const isSensitive = row.action === 'view_sensitive';
   return {
@@ -49,6 +69,7 @@ router.get('/', checkPermission('settings', 'view'), async (req, res) => {
     const take            = Math.min(parseInt(limit, 10) || 50, 200);
 
     const where = {
+      company_id: companyId,
       ...(mod      && { module:      mod }),
       ...(action   && { action }),
       ...(userId   && { user_id:     userId }),
@@ -75,20 +96,13 @@ router.get('/', checkPermission('settings', 'view'), async (req, res) => {
     const rows = await prisma.audit_logs.findMany({
       where,
       orderBy: { created_at: 'desc' },
-      take:    take + 1,
-      cursor:  cursor ? { id: cursor } : undefined,
-      include: {
-        employee: {
-          select: {
-            id: true, work_email: true,
-            first_name: true, last_name: true,
-          },
-        },
-      },
+      take: take + 1,
+      cursor: cursor ? { id: cursor } : undefined,
     });
+    const hydratedRows = await attachCompanyActors(prisma, companyId, rows);
 
-    const hasMore    = rows.length > take;
-    const data       = hasMore ? rows.slice(0, -1) : rows;
+    const hasMore = hydratedRows.length > take;
+    const data = hasMore ? hydratedRows.slice(0, -1) : hydratedRows;
     const nextCursor = hasMore ? data[data.length - 1].id : null;
 
     return sendSuccess(res, {
@@ -124,20 +138,13 @@ router.get('/export', checkPermission('settings', 'export'), async (req, res) =>
     const rows = await prisma.audit_logs.findMany({
       where,
       orderBy: { created_at: 'desc' },
-      take:    5000,
-      include: {
-        user: {
-          select: {
-            email: true,
-            employee: { select: { first_name: true, last_name: true } },
-          },
-        },
-      },
+      take: 5000,
     });
+    const hydratedRows = await attachCompanyActors(prisma, companyId, rows);
 
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const headers = ['Date & Time', 'Module', 'Action', 'Actor', 'Email', 'Record ID', 'IP Address', 'Details'];
-    const csvRows = rows.map(r => {
+    const csvRows = hydratedRows.map(r => {
       const actor = r.user
         ? (r.user.employee ? `${r.user.employee.first_name} ${r.user.employee.last_name}`.trim() : r.user.email)
         : 'System';
@@ -172,17 +179,10 @@ router.get('/:id', checkPermission('settings', 'view'), async (req, res) => {
     const canSeeSensitive = ADMIN_ROLES.includes(req.user.role);
     const row = await prisma.audit_logs.findFirst({
       where: { id: req.params.id, company_id: req.user.companyId },
-      include: {
-        user: {
-          select: {
-            id: true, email: true,
-            employee: { select: { first_name: true, last_name: true } },
-          },
-        },
-      },
     });
     if (!row) return sendError(res, ERROR_CODES.NOT_FOUND, 'Log entry not found', 404);
-    return sendSuccess(res, fmt(row, canSeeSensitive));
+    const [hydratedRow] = await attachCompanyActors(prisma, req.user.companyId, [row]);
+    return sendSuccess(res, fmt(hydratedRow, canSeeSensitive));
   } catch (e) {
     console.error('[AuditLog.getOne]', e.message);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to load entry', 500);
