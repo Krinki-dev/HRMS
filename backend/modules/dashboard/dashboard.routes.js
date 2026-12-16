@@ -4,7 +4,8 @@ const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { sendSuccess, sendError } = require('../../shared/utils/response');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 
 router.get('/stats', async (req, res) => {
   try {
