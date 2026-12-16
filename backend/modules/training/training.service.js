@@ -75,14 +75,15 @@
       ...t.feedback.map(f => f.employee_id),
     ])];
     const emps = await db.employees.findMany({
-      where: { id: { in: empIds }, company_id: companyId, deleted_at: null },
-      select: { id: true, first_name: true, last_name: true, employee_code: true },
+      where: { id: { in: empIds }, company_id: companyId },
+      select: { id: true, first_name: true, last_name: true, employee_code: true, deleted_at: true },
     });
-    const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
-    const ownedNominations = t.nominations.filter(n => empMap[n.employee_id]);
-    const ownedAttendance = t.attendance.filter(a => empMap[a.employee_id]);
-    // Feedback contains employee-authored comments and ratings. Its only declared
-    // parent FK is training_id, so independently enforce the employee's company.
+    const empMap = Object.fromEntries(emps.map(({ deleted_at, ...employee }) => [employee.id, employee]));
+    const activeEmployeeIds = new Set(emps.filter((employee) => !employee.deleted_at).map((employee) => employee.id));
+    const ownedNominations = t.nominations.filter(n => activeEmployeeIds.has(n.employee_id));
+    const ownedAttendance = t.attendance.filter(a => activeEmployeeIds.has(a.employee_id));
+    // Feedback is historical employee-authored data: retain soft-deleted authors
+    // from this company, but never expose feedback linked to a foreign employee.
     const ownedFeedback = t.feedback.filter(f => empMap[f.employee_id]);
 
     return {
