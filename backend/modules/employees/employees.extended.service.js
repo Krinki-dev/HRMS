@@ -1,6 +1,6 @@
 ﻿const { encrypt, decrypt } = require('../../shared/utils/encryption');
 
-const SENSITIVE_AADHAAR_FIELDS = new Set(['aadhaarRaw', 'aadhaarNumber', 'aadhaar_number', 'aadhaarHash', 'kycId', 'kycPhoto', 'centralKycId']);
+const SENSITIVE_AADHAAR_FIELDS = new Set(['aadhaar', 'aadhar', 'aadhaarraw', 'aadharraw', 'aadhaarnumber', 'aadharnumber', 'aadhaar_number', 'aadhar_number', 'aadhaarhash', 'aadharhash', 'kycid', 'kycphoto', 'centralkycid']);
 
 function stripSensitiveAadhaarFields(value) {
   const blocked = new Set(['aadhaarRaw', 'aadhaarNumber', 'aadhaar_number', 'aadhaarHash', 'kycId', 'kycPhoto', 'centralKycId']);
@@ -8,7 +8,7 @@ function stripSensitiveAadhaarFields(value) {
   if (!value || typeof value !== 'object') return value;
   const safe = {};
   for (const [key, child] of Object.entries(value)) {
-    if (!blocked.has(key)) safe[key] = stripSensitiveAadhaarFields(child);
+    if (!blocked.has(String(key).toLowerCase())) safe[key] = stripSensitiveAadhaarFields(child);
   }
   return safe;
 }
