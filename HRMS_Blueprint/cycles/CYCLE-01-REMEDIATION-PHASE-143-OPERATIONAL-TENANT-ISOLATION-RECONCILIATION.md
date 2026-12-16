@@ -12,7 +12,7 @@ The current frozen Operational design does **not** select Operational PostgreSQL
 
 Central database RLS is a separate control and is not evidence that the shared Operational schema is isolated.
 
-The company identity is taken from the signed access-token claim (`req.user.companyId`), not from arbitrary request body/query/header values. A non-platform authenticated user without a company identity now fails closed in `backend/shared/middleware/auth.js`. All authenticated Operational route groups then run `requireCompanyContext` after authentication; this also blocks a platform administrator who has not explicitly selected an Operational company. Candidate self-service routes are a separate signed-session flow and resolve company ownership from the Central candidate session. Platform-admin Central operations remain a separate path.
+The company identity is taken from the signed access-token claim (`req.user.companyId`), not from arbitrary request body/query/header values. A non-platform authenticated user without a company identity now fails closed in `backend/shared/middleware/auth.js`. All authenticated Operational route groups then run `requireCompanyContext` after authentication. The guard verifies the signed company identity against an active Operational `users` row and verifies the user's role is either system-wide or owned by that same company; it overwrites the employee ID from the current database row. It blocks platform administrators who have not explicitly selected a company or do not have a valid Operational membership. Candidate self-service routes are a separate signed-session flow and resolve company ownership from the Central candidate session. Platform-admin Central operations remain a separate path.
 
 Because Operational RLS is not selected, a no-op Operational session/RLS middleware is not an isolation control and is not counted as proof. The proof must come from complete company scoping and real two-company tests.
 
@@ -76,6 +76,7 @@ The no-consumer findings are repository-search results, not permission to drop t
 - Expenses validates Employee company ownership for claim create/detail/approval/rejection/deletion, scopes claim lists to company employees, and binds every item approval to both `item_id` and `claim_id`.
 - Compliance scopes PT/TDS/LWF and dashboard payslip aggregation to company-owned Employees. TDS self-service validates the signed Employee and company before reading/writing declarations.
 - Performance filters goals/appraisals by Employee IDs belonging to the authenticated company, and validates Employee ownership before goal approval/appraisal finalization.
+- Training nomination lists now filter scalar Employee references against active Employees in the authenticated company; nomination, removal and attendance writes validate the same company.
 - Assets validates the allocated Employee belongs to the asset's company before return/settlement actions.
 - Automation task update/log/screenshot/poll operations now require both task ID and company ID. Worker execution fails closed if tenant DB URL or company context is absent; it no longer falls back to a default Prisma database. HR task controls also require HR role and company-scoped updates.
 - Both KYC employee-link route variants validate the Employee against the authenticated company before linking.
@@ -93,6 +94,8 @@ The following new integration suites use `OPERATIONAL_RESTRICTED_TEST_DATABASE_U
 - `assets-company-ownership.integration.test.js`
 - `expenses-company-ownership.integration.test.js`
 - `automation-task-company-ownership.integration.test.js`
+- `training-company-ownership.integration.test.js`
+- `operational-auth-company-membership.integration.test.js`
 - `audit-company-ownership.integration.test.js`
 - `notifications-company-ownership.integration.test.js`
 
@@ -102,7 +105,7 @@ Additional static/unit guards:
 - `auth-company-context.test.js` verifies missing company identity fails closed and signed company identity is preserved.
 - `operational-route-company-context.test.js` verifies every authenticated Operational router executes the company-context guard after authentication.
 
-The existing Payroll and Compliance integration tests were switched to the restricted role. Exact-head CI for `771cae560a0146ef1e46c1e3e625bc635253633f` completed successfully: **671 Backend tests passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration passed; Supabase Preview passed. This is evidence for the current selected module subset, not proof for every model and path.
+The existing Payroll and Compliance integration tests were switched to the restricted role. At checkpoint commit `771cae560a0146ef1e46c1e3e625bc635253633f`, CI completed successfully: **671 Backend tests passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration and Supabase Preview passed. Subsequent additions (active user/role membership verification, Audit/Notification and Training coverage) require a fresh exact-head CI run before recording a current pass. This remains evidence for a selected module subset, not proof for every model and path.
 
 ## 5. Remaining P0 closure gates
 
