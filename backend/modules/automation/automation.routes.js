@@ -255,6 +255,15 @@ router.post('/kyc/start-otp', requireUidaiPortalRelease, async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
     const companyId = req.user.companyId;
+    const dbUrl = req.db?._datasources?.db?.url;
+    if (!dbUrl) {
+      return sendError(
+        res,
+        ERROR_CODES.SERVER,
+        'The resolved tenant database URL is unavailable for this automation task.',
+        503,
+      );
+    }
 
     const running = await req.db.automation_tasks.findFirst({
       where: {
@@ -276,8 +285,6 @@ router.post('/kyc/start-otp', requireUidaiPortalRelease, async (req, res) => {
         input_data:   JSON.stringify({ mode }),
       },
     });
-
-    const dbUrl = req.db._datasources?.db?.url || process.env.DEV_TENANT_DATABASE_URL;
 
     await enqueue('aadhaar_kyc', task.id, {
       aadhaarNumber: clean,
