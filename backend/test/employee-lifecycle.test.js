@@ -102,6 +102,25 @@ test('promotion salary revision updates history atomically with promotion and au
   assert.equal(db.calls.audits[0].new_values.includes('salaryRevisionId'), true);
 });
 
+test('promotion salary revision rejects a current salary linked to another company structure', async () => {
+  const db = dbFactory({
+    employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
+    refs: { d1: true, b1: true, g1: true, g2: true },
+    currentSalary: {
+      id: 'salary-old',
+      effective_from: new Date('2026-01-01'),
+      salary_structure: { company_id: 'company-b', deleted_at: null },
+    },
+  });
+  await assert.rejects(lifecycleService.transferEmployee(db, 'c1', 'e1', {
+    type: 'promotion', designationId: 'g2', effectiveDate: '2026-12-01',
+    salaryRevision: { salaryStructureId: 'structure-1', ctcAnnual: 900000, basic: 30000, grossMonthly: 60000, netMonthly: 54000 },
+  }), { message: 'INVALID_CURRENT_SALARY_OWNERSHIP' });
+  assert.equal(db.calls.salaryUpdates.length, 0);
+  assert.equal(db.calls.salaryCreates.length, 0);
+  assert.equal(db.calls.transferCreates.length, 0);
+});
+
 test('promotion salary revision rejects a salary structure from outside the company', async () => {
   const db = dbFactory({
     employee: { id: 'e1', status: 'active', department_id: 'd1', branch_id: 'b1', designation_id: 'g1', reporting_to: null },
