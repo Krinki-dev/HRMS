@@ -33,6 +33,8 @@ test('employee APIs reject Aadhaar and client-supplied KYC references', () => {
   assert.ok(routes.includes('function rejectAadhaarDocumentType'));
   const uploadRoute = routes.slice(routes.indexOf("'/:id/documents/upload'"), routes.indexOf('ctrl.uploadDocument'));
   assert.ok(uploadRoute.includes('rejectAadhaarDocumentType'));
+  assert.ok(uploadRoute.indexOf('documentUpload.single') < uploadRoute.indexOf('rejectAadhaarDocumentType'));
+  assert.ok(routes.includes('fs.unlinkSync(req.file.path)'));
   assert.ok((routes.match(/rejectAadhaarNumberInput/g) || []).length >= 5);
   assert.ok(!routes.includes("'/check-aadhaar'"));
   assert.ok(!routes.includes("'/drafts/check-duplicate'"));
