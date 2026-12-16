@@ -4,7 +4,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const perm   = require('../../shared/middleware/permission');
 const ctrl   = require('./roles.controller');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 const can = (a) => perm.checkPermission('settings', a);
 
 router.get   ('/',          can('view'),   ctrl.list);
