@@ -140,4 +140,6 @@ test('candidate verification sessions and consent events have tenant-scoped RLS 
   }
   assert.ok(candidateVerificationRlsMigration.includes("current_setting('jwt.claims.is_platform_admin', true) = 'true'"));
   assert.ok(candidateVerificationRlsMigration.includes("tenant_id::text = current_setting('app.current_tenant', true)"));
+  assert.ok(!candidateVerificationRlsMigration.includes('FOR ALL'));
+  assert.ok(!candidateVerificationRlsMigration.includes('FOR DELETE'));
 });
