@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
 const auth = require('../shared/middleware/auth');
+const requireCompanyContext = require('../shared/middleware/requireCompanyContext');
 
 function responseRecorder() {
   return {
@@ -58,4 +59,24 @@ test('signed operational company identity is preserved as the trusted company co
     if (oldCentralUrl === undefined) delete process.env.CENTRAL_DATABASE_URL;
     else process.env.CENTRAL_DATABASE_URL = oldCentralUrl;
   }
+});
+
+
+test('Operational route guard rejects platform administrators without an explicit company selection', () => {
+  const req = { user: { is_platform_admin: true, companyId: null } };
+  const res = responseRecorder();
+  let nextCalled = false;
+  requireCompanyContext(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 403);
+});
+
+test('Operational route guard binds the verified company identity to the request', () => {
+  const companyId = '55555555-5555-4555-8555-555555555555';
+  const req = { user: { companyId } };
+  const res = responseRecorder();
+  let nextCalled = false;
+  requireCompanyContext(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+  assert.equal(req.operationalCompanyId, companyId);
 });
