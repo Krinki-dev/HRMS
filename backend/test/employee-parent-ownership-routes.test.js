@@ -57,7 +57,7 @@ test('parent ownership middleware blocks foreign or deleted employees', async ()
   await requireCompanyEmployee(req, res, () => { nextCalled = true; });
   assert.equal(nextCalled, false);
   assert.equal(statusCode, 404);
-  assert.equal(response.code, 'NOT_FOUND');
+  assert.equal(response.code, 'ERR_NOT_FOUND');
 });
 
 test('parent ownership middleware fails closed without authenticated company context', async () => {
