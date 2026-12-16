@@ -66,7 +66,7 @@ function validateWorkbookData(schema, sheets, options = {}) {
         const message = validateField(row[field], rule);
         if (message) errors.push({ sheet: definition.name, row: rowNumber, field, message });
       }
-      if (definition.parent) {
+      if (definition.parent && Object.prototype.hasOwnProperty.call(definition.fields, 'recordId')) {
         const hasRecordId = !isBlank(row.recordId);
         if (mode === 'create-only' && hasRecordId) {
           errors.push({ sheet: definition.name, row: rowNumber, field: 'recordId', message: 'Record ID is not allowed in create-only mode' });
