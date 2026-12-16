@@ -31,6 +31,7 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: TENANT_DB_URL } } });
   const complianceService = require('../modules/compliance/compliance.service');
+  const reportsController = require('../modules/reports/reports.controller');
   t.after(() => db.$disconnect());
 
   const MONTH = 5;
@@ -156,6 +157,19 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     assert.equal(result.employees[0].pan, 'AAAAA1111A');
     assert.ok(!result.employees.some((e) => e.pan === 'BBBBB2222B'));
     assert.equal(result.employees.length, 1);
+  });
+
+  await t.test('Reports payroll summary excludes a foreign employee linked to the company payroll run', async () => {
+    const req = { db, user: { companyId: companyA.id }, query: { month: String(MONTH), year: String(YEAR) } };
+    const res = {
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; },
+    };
+    await reportsController.getPayrollSummary(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.data.summary.totalRecords, 1);
+    assert.equal(res.body.data.records.length, 1);
+    assert.equal(res.body.data.records[0].employeeId, empA.id);
   });
 
   await t.test('dashboard payrollStats reflect the requesting company only', async () => {
