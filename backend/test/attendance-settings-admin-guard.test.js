@@ -48,7 +48,8 @@ test('Attendance shift and holiday mutations require setup completion and HR-adm
   const routes = fs.readFileSync(
     path.join(__dirname, '../modules/attendance/attendance.routes.js'),
     'utf8'
-  ).replace(/\\s+/g, ' ');
+  );
+  const normalized = routes.replace(/\s+/g, ' ');
 
   const expected = [
     "router.post ('/shifts', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.createShift);",
@@ -58,8 +59,8 @@ test('Attendance shift and holiday mutations require setup completion and HR-adm
     "router.delete('/holidays/:id', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','delete'), ctrl.deleteHoliday);",
     "router.post ('/holidays/load-national', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.loadNationalHolidays);",
   ];
-  for (const route of expected) assert.ok(routes.includes(route), route);
+  for (const route of expected) assert.ok(normalized.includes(route), route);
 
-  assert.ok(routes.includes("router.get ('/shifts', checkPermission('attendance','view'), ctrl.getShifts);"));
-  assert.ok(routes.includes("router.get ('/holidays', checkPermission('attendance','view'), ctrl.getHolidays);"));
+  assert.ok(normalized.includes("router.get ('/shifts', checkPermission('attendance','view'), ctrl.getShifts);"));
+  assert.ok(normalized.includes("router.get ('/holidays', checkPermission('attendance','view'), ctrl.getHolidays);"));
 });
