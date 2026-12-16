@@ -82,6 +82,7 @@ async function findKycById(tenantId, id) {
 
 async function createKycRecord(tenantId, data) {
   if (!tenantId) throw new Error('Central tenant ID is required to create a KYC record.');
+  if (!/^v2:[a-f0-9]{64}$/.test(String(data.aadhaarHash || ''))) throw new Error('A versioned tenant-scoped Aadhaar HMAC is required.');
   const {
     aadhaarHash, method = 'otp_based',
     kycTimestamp,
@@ -112,6 +113,7 @@ async function createKycRecord(tenantId, data) {
 
 async function upsertKycRecord(tenantId, aadhaarHash, data) {
   if (!tenantId) throw new Error('Central tenant ID is required to upsert a KYC record.');
+  if (!/^v2:[a-f0-9]{64}$/.test(String(aadhaarHash || ''))) throw new Error('A versioned tenant-scoped Aadhaar HMAC is required.');
   let existing = await findKycByHash(tenantId, aadhaarHash);
 
   // Optional one-time upgrade of a legacy unkeyed row. The Aadhaar value is
