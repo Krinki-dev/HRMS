@@ -11,6 +11,8 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 const { EMPLOYEE_WORKBOOK_SCHEMA } = require('./employee-workbook.schema');
 const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('./employeeWorkbookXlsx');
 const { validateWorkbookData, IMPORT_MODES } = require('../../shared/import-export/workbookSchema');
+const candidateVerification = require('../recruitment/candidateVerification.service');
+const { resolveCompanyId, resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -60,6 +62,39 @@ module.exports = {
 
   getOne: wrap(async (req, res) => {
     sendSuccess(res, await svc.getOne(req.db, req.user.companyId, req.params.id));
+  }),
+
+  createVerificationLink: wrap(async (req, res) => {
+    const configuredFrontendUrl = process.env.FRONTEND_URL || process.env.APP_URL;
+    let baseUrl;
+    try {
+      const parsedUrl = new URL(configuredFrontendUrl);
+      if (process.env.NODE_ENV === 'production' && parsedUrl.protocol !== 'https:') throw new Error('HTTPS_REQUIRED');
+      baseUrl = parsedUrl.origin;
+    } catch {
+      return sendError(res, ERROR_CODES.SERVER, 'A valid HTTPS frontend URL must be configured for employee links.', 500);
+    }
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const result = await candidateVerification.issueEmployeeVerificationLink({
+      db: req.db,
+      companyId: resolveCompanyId(req),
+      centralTenantId: resolveCentralTenantId(req),
+      employeeId: req.params.id,
+      issuedBy: req.user.id,
+      baseUrl,
+    });
+    sendSuccess(res, result, 'Employee verification link created. Share it directly with the employee.', 201);
+  }),
+
+  revokeVerificationLink: wrap(async (req, res) => {
+    const revoked = await candidateVerification.revokeEmployeeVerificationLink({
+      db: req.db,
+      companyId: resolveCompanyId(req),
+      centralTenantId: resolveCentralTenantId(req),
+      employeeId: req.params.id,
+    });
+    sendSuccess(res, { revoked }, 'Unused employee verification link revoked.');
   }),
 
   create: wrap(async (req, res) => {
