@@ -20,7 +20,7 @@ const empId = (req) => req.user.employeeId;
 
 module.exports = {
   listClaims:       h(async (req, res) => sendSuccess(res, await svc.listClaims(req.db, empId(req), req.user.companyId, { ...req.query, mine: req.query.mine === 'true' }))),
-  createClaim:      h(async (req, res) => sendSuccess(res, await svc.createClaim(req.db, empId(req), req.body), 'Claim submitted.', 201)),
+  createClaim:      h(async (req, res) => sendSuccess(res, await svc.createClaim(req.db, empId(req), req.user.companyId, req.body), 'Claim submitted.', 201)),
   pendingApprovals: h(async (req, res) => sendSuccess(res, await svc.pendingApprovals(req.db, req.user.companyId))),
   getClaim:         h(async (req, res) => sendSuccess(res, await svc.getClaim(req.db, req.params.id, empId(req), req.user.companyId))),
   approveClaim:     h(async (req, res) => {
@@ -46,7 +46,7 @@ module.exports = {
     }).catch(() => {});
     sendSuccess(res, claim, 'Claim rejected.');
   }),
-  deleteClaim:      h(async (req, res) => sendSuccess(res, await svc.deleteClaim(req.db, empId(req), req.params.id), 'Claim deleted.')),
+  deleteClaim:      h(async (req, res) => sendSuccess(res, await svc.deleteClaim(req.db, empId(req), req.user.companyId, req.params.id), 'Claim deleted.')),
   listPolicies:     h(async (req, res) => sendSuccess(res, await svc.listPolicies(req.db, req.user.companyId))),
   createPolicy:     h(async (req, res) => sendSuccess(res, await svc.createPolicy(req.db, req.user.companyId, req.body), 'Policy created.', 201)),
   updatePolicy:     h(async (req, res) => sendSuccess(res, await svc.updatePolicy(req.db, req.user.companyId, req.params.id, req.body))),
