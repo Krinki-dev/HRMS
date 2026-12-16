@@ -8,6 +8,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const routes = fs.readFileSync(path.join(root, 'modules/automation/automation.routes.js'), 'utf8');
 const worker = fs.readFileSync(path.join(root, 'modules/automation/kyc/kyc.worker.js'), 'utf8');
+const nestedRoutes = fs.readFileSync(path.join(root, 'modules/automation/kyc/kyc.routes.js'), 'utf8');
 const automationUi = fs.readFileSync(path.join(root, '../frontend/src/pages/automation/AutomationPage.jsx'), 'utf8');
 
 test('UIDAI portal automation is hard-disabled in the route layer', () => {
@@ -18,6 +19,11 @@ test('UIDAI portal automation is hard-disabled in the route layer', () => {
   for (const route of ['/kyc/check-duplicate', '/kyc/start-otp', '/kyc/upload-xml', '/kyc/save-after-review', '/task/:taskId/captcha', '/task/:taskId/otp']) {
     assert.ok(routes.includes(route), `expected gated route ${route}`);
   }
+});
+
+test('the nested KYC router is also hard-disabled before any Aadhaar endpoint or upload middleware', () => {
+  assert.match(nestedRoutes, /const UIDAI_PORTAL_AUTOMATION_RELEASED = false/);
+  assert.ok(nestedRoutes.includes('router.use(requireUidaiPortalRelease)'));
 });
 
 test('UIDAI portal automation is independently hard-disabled in the worker', () => {
