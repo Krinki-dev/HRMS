@@ -1,11 +1,12 @@
 ﻿const express  = require('express');
 const router   = express.Router();
 const auth     = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 const c        = require('./payroll.controller');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 router.use(checkModuleEnabled('payroll'));
 
 function serializeSelfServicePayslip(p) {
