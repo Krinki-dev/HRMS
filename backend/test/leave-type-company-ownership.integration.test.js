@@ -106,7 +106,7 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     );
     assert.equal(
       await db.leave_applications.count({ where: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, from_date: new Date('2026-12-17T00:00:00.000Z') } }),
-      1,
+      0,
     );
   });
 });
