@@ -1,0 +1,90 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const DATABASE_URL = process.env.OPERATIONAL_RESTRICTED_TEST_DATABASE_URL;
+
+test('expenses service enforces company ownership on claims and claim items', {
+  skip: !DATABASE_URL && 'OPERATIONAL_RESTRICTED_TEST_DATABASE_URL is not configured',
+}, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
+  const expenses = require('../modules/expenses/expenses.service');
+  t.after(() => db.$disconnect());
+
+  const companyA = await db.companies.create({ data: { name: 'Expense Isolation A' } });
+  const companyB = await db.companies.create({ data: { name: 'Expense Isolation B' } });
+  const employeeA = await db.employees.create({
+    data: { company_id: companyA.id, employee_code: 'EXP-A-001', first_name: 'Asha', last_name: 'Rao', status: 'active' },
+  });
+  const employeeB = await db.employees.create({
+    data: { company_id: companyB.id, employee_code: 'EXP-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
+  });
+
+  const item = (category) => ({
+    category,
+    description: 'Isolation fixture',
+    expenseDate: '2026-12-16',
+    amount: 12500,
+  });
+  const claimA = await expenses.createClaim(db, employeeA.id, companyA.id, { items: [item('travel')] });
+  const claimB = await expenses.createClaim(db, employeeB.id, companyB.id, { items: [item('meals')] });
+  const claimBItem = claimB.items[0];
+
+  t.after(async () => {
+    await db.expense_items.deleteMany({ where: { claim_id: { in: [claimA.id, claimB.id] } } });
+    await db.expense_claims.deleteMany({ where: { id: { in: [claimA.id, claimB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
+    await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('claim creation rejects an employee from another company', async () => {
+    await assert.rejects(
+      () => expenses.createClaim(db, employeeB.id, companyA.id, { items: [item('travel')] }),
+      { message: 'NOT_FOUND' },
+    );
+    assert.equal(await db.expense_claims.count({ where: { employee_id: employeeB.id } }), 1);
+  });
+
+  await t.test('company list and claim detail do not return another company claim', async () => {
+    const claims = await expenses.listClaims(db, null, companyA.id);
+    assert.deepEqual(claims.map((claim) => claim.id), [claimA.id]);
+    await assert.rejects(
+      () => expenses.getClaim(db, claimB.id, employeeA.id, companyA.id),
+      { message: 'NOT_FOUND' },
+    );
+  });
+
+  await t.test('employee cannot delete another company claim', async () => {
+    await assert.rejects(
+      () => expenses.deleteClaim(db, employeeA.id, companyA.id, claimB.id),
+      { message: 'NOT_FOUND' },
+    );
+    assert.equal(await db.expense_claims.count({ where: { id: claimB.id } }), 1);
+  });
+
+  await t.test('approver cannot mutate an item belonging to another claim/company', async () => {
+    await assert.rejects(
+      () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+        approveItems: [{ itemId: claimBItem.id, approved: true, approvedAmount: 12500 }],
+      }),
+      { message: 'ITEM_NOT_FOUND' },
+    );
+    const unchanged = await db.expense_items.findUnique({
+      where: { id: claimBItem.id },
+      select: { is_approved: true, claim_id: true },
+    });
+    assert.equal(unchanged.claim_id, claimB.id);
+    assert.equal(unchanged.is_approved, null);
+  });
+
+  await t.test('rejection cannot target another company claim', async () => {
+    await assert.rejects(
+      () => expenses.rejectClaim(db, companyA.id, claimB.id, 'expense-approver-a', { reason: 'not authorised' }),
+      { message: 'NOT_FOUND' },
+    );
+    const unchanged = await db.expense_claims.findUnique({ where: { id: claimB.id }, select: { status: true } });
+    assert.equal(unchanged.status, 'pending');
+  });
+});
