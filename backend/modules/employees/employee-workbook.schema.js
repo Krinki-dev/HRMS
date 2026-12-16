@@ -43,9 +43,6 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
       fields: {
         employeeCode: { type: 'string', required: true, maxLength: 50, reference: 'Employees.employeeCode' },
-        // Opaque server-issued KYC reference only. Never import Aadhaar number,
-        // OTP, share phrase, raw XML, UID hash or a client-declared verified flag.
-        kycReferenceId: { type: 'uuid', required: false },
         // This is a request flag, not a verified-status assertion.
         aadhaarVerificationRequested: { type: 'boolean', required: false, default: false },
       },
