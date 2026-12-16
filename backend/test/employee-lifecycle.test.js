@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { lifecycleService } = require('../modules/employees/employees.lifecycle.service');
 
-function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1, currentSalary = { id: 'salary-old' }, salaryStructure = true, payrollRun = null } = {}) {
+function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1, currentSalary = { id: 'salary-old', effective_from: new Date('2026-01-01'), salary_structure: { company_id: 'c1', deleted_at: null } }, salaryStructure = true, payrollRun = null } = {}) {
   const calls = { employeeUpdates: [], transferCreates: [], exitCreates: [], checklistCreates: [], userUpdates: [], audits: [], fnfCreates: [], salaryUpdates: [], salaryCreates: [] };
   const tx = {
     employees: {
