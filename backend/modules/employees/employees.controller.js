@@ -8,6 +8,7 @@ const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
 const logger = require('../../shared/utils/logger');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { escapeCsvCell: escapeCsv } = require('../../shared/utils/csvSafety');
 const { EMPLOYEE_WORKBOOK_SCHEMA } = require('./employee-workbook.schema');
 const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('./employeeWorkbookXlsx');
 const { validateWorkbookData, IMPORT_MODES } = require('../../shared/import-export/workbookSchema');
@@ -169,6 +170,9 @@ module.exports = {
 
   getDocuments: wrap(async (req, res) => {
     sendSuccess(res, await svc.getDocuments(req.db, req.user.companyId, req.params.id));
+  }),
+  getCandidateOnboardingDocuments: wrap(async (req, res) => {
+    sendSuccess(res, await svc.getCandidateOnboardingDocuments(req.db, req.user.companyId, req.params.id, { userId: req.user.id, ip: req.ip }));
   }),
   addDocument: wrap(async (req, res) => {
     if (!req.body.documentType || !req.body.documentName)
@@ -390,11 +394,6 @@ module.exports = {
       'departmentName', 'designationName', 'branchName',
       'managerName', 'reportingTo',
     ];
-
-    const escapeCsv = (value) => {
-      const text = value == null ? '' : String(value);
-      return `"${text.replace(/"/g, '""')}"`;
-    };
 
     const rows = employees.map((employee) => {
       const managerName = employee.manager ? `${employee.manager.firstName || ''} ${employee.manager.lastName || ''}`.trim() : '';
