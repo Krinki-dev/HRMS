@@ -68,9 +68,8 @@ const SAMPLE_EMPLOYEE_CODE = 'EMP-SAMPLE-001';
 const SAMPLE_ROWS = Object.freeze({
   Employees: [{
     employeeCode: SAMPLE_EMPLOYEE_CODE, firstName: 'Asha', lastName: 'Sharma',
-    dateOfJoining: '2026-01-15', employmentType: 'full_time', status: 'active',
+    dateOfJoining: '2026-01-15', employmentType: 'full_time',
   }],
-  IdentityVerification: [{ employeeCode: SAMPLE_EMPLOYEE_CODE, aadhaarVerificationRequested: false }],
   ContactDetails: [{
     employeeCode: SAMPLE_EMPLOYEE_CODE, phone: '9999999999',
     personalEmail: 'asha@example.test', emergencyContactName: 'Sample Contact',
