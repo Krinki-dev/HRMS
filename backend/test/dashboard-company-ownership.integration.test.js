@@ -1,0 +1,97 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const DATABASE_URL = process.env.OPERATIONAL_RESTRICTED_TEST_DATABASE_URL;
+
+function responseRecorder() {
+  return {
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+}
+
+test('dashboard statistics and activity are isolated by authenticated company', {
+  skip: !DATABASE_URL && 'OPERATIONAL_RESTRICTED_TEST_DATABASE_URL is not configured',
+}, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
+  const router = require('../modules/dashboard/dashboard.routes');
+  const statsHandler = router.stack.find((layer) => layer.route?.path === '/stats')?.route?.stack?.[0]?.handle;
+  const activityHandler = router.stack.find((layer) => layer.route?.path === '/activity')?.route?.stack?.[0]?.handle;
+  assert.equal(typeof statsHandler, 'function');
+  assert.equal(typeof activityHandler, 'function');
+  t.after(() => db.$disconnect());
+
+  const companyA = await db.companies.create({ data: { name: 'Dashboard Isolation A' } });
+  const companyB = await db.companies.create({ data: { name: 'Dashboard Isolation B' } });
+  const today = new Date();
+  const todayDate = today.toISOString().split('T')[0];
+  const attendanceDate = new Date(todayDate + 'T12:00:00.000Z');
+  const birthdayTarget = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const birthDate = new Date(1990, birthdayTarget.getMonth(), birthdayTarget.getDate());
+
+  const employeeA = await db.employees.create({
+    data: {
+      company_id: companyA.id, employee_code: 'DASH-A-001', first_name: 'Asha', last_name: 'Rao',
+      status: 'active', date_of_birth: birthDate,
+    },
+  });
+  const employeeB = await db.employees.create({
+    data: {
+      company_id: companyB.id, employee_code: 'DASH-B-001', first_name: 'Bilal', last_name: 'Khan',
+      status: 'active', date_of_birth: birthDate,
+    },
+  });
+  const leaveTypeA = await db.leave_types.create({ data: { company_id: companyA.id, name: 'Annual A', code: 'DA' } });
+  const leaveTypeB = await db.leave_types.create({ data: { company_id: companyB.id, name: 'Annual B', code: 'DB' } });
+
+  await db.attendance.create({ data: { employee_id: employeeA.id, date: attendanceDate, status: 'present' } });
+  await db.attendance.create({ data: { employee_id: employeeB.id, date: attendanceDate, status: 'present' } });
+  await db.leave_applications.create({
+    data: { employee_id: employeeA.id, leave_type_id: leaveTypeA.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'approved' },
+  });
+  await db.leave_applications.create({
+    data: { employee_id: employeeB.id, leave_type_id: leaveTypeB.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'approved' },
+  });
+  await db.leave_applications.create({
+    data: { employee_id: employeeA.id, leave_type_id: leaveTypeA.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'pending' },
+  });
+  await db.leave_applications.create({
+    data: { employee_id: employeeB.id, leave_type_id: leaveTypeB.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'pending' },
+  });
+  await db.job_requisitions.create({ data: { company_id: companyA.id, job_title: 'A open role', status: 'open' } });
+  await db.job_requisitions.create({ data: { company_id: companyB.id, job_title: 'B open role', status: 'open' } });
+  await db.audit_logs.create({ data: { company_id: companyA.id, module: 'dashboard-test', action: 'company_a_activity' } });
+  await db.audit_logs.create({ data: { company_id: companyB.id, module: 'dashboard-test', action: 'company_b_activity' } });
+
+  t.after(async () => {
+    await db.audit_logs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
+    await db.job_requisitions.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
+    await db.attendance.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.leave_applications.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.leave_types.deleteMany({ where: { id: { in: [leaveTypeA.id, leaveTypeB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
+    await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('stats return only the authenticated company employees, attendance, leave and requisitions', async () => {
+    const res = responseRecorder();
+    await statsHandler({ db, user: { companyId: companyA.id } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.data.totalEmployees, 1);
+    assert.equal(res.body.data.presentToday, 1);
+    assert.equal(res.body.data.onLeaveToday, 1);
+    assert.equal(res.body.data.openPositions, 1);
+    assert.equal(res.body.data.pendingLeaves, 1);
+    assert.deepEqual(res.body.data.upcomingBirthdays.map((employee) => employee.id), [employeeA.id]);
+  });
+
+  await t.test('activity feed returns only audit rows and actors from the authenticated company', async () => {
+    const res = responseRecorder();
+    await activityHandler({ db, user: { companyId: companyA.id } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.data.logs.map((log) => log.action), ['company_a_activity']);
+  });
+});
