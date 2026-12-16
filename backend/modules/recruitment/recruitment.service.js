@@ -24,6 +24,23 @@ const parseJSON = (str, fallback = []) => {
   try { return JSON.parse(str); } catch { return fallback; }
 };
 
+async function assertRequisitionReferences(db, companyId, data) {
+  const references = [
+    ['departmentId', 'departments'],
+    ['designationId', 'designations'],
+    ['branchId', 'branches'],
+  ];
+  for (const [field, model] of references) {
+    const id = data[field];
+    if (id === undefined || id === null || id === '') continue;
+    const reference = await db[model].findFirst({
+      where: { id, company_id: companyId, is_active: true, deleted_at: null },
+      select: { id: true },
+    });
+    if (!reference) throw new Error('REQUISITION_ORG_ASSIGNMENT_INVALID');
+  }
+}
+
 const recruitmentService = {
   listCandidateOnboardingDocuments: async (db, companyId, candidateId, { userId, ip } = {}) => {
     const candidate = await db.candidates.findFirst({
@@ -255,54 +272,70 @@ const recruitmentService = {
 
   createRequisition: async (db, companyId, userId, data) => {
     logger.info(`${THEME.ICONS.PROCESS} Creating job requisition: ${data.jobTitle} (positions: ${data.positions})`);
-    return db.job_requisitions.create({
-      data: {
-        company_id:      companyId,
-        created_by:      userId,
-        job_title:       data.jobTitle,
-        department_id:   data.departmentId   || null,
-        designation_id:  data.designationId  || null,
-        positions:       data.positions       || 1,
-        employment_type: data.employmentType  || null,
-        experience_min:  data.experienceMin   || null,
-        experience_max:  data.experienceMax   || null,
-        salary_min:      data.salaryMin ? Math.round(data.salaryMin * 100) : null,
-        salary_max:      data.salaryMax ? Math.round(data.salaryMax * 100) : null,
-        job_description: data.jobDescription  || null,
-        skills_required: JSON.stringify(data.skillsRequired || []),
-        branch_id:       data.branchId        || null,
-        target_date:     data.targetDate ? new Date(data.targetDate) : null,
-        priority:        data.priority         || 'medium',
-        status:          'pending_approval',
-      },
+    return db.$transaction(async (tx) => {
+      await assertRequisitionReferences(tx, companyId, {
+        departmentId: data.departmentId,
+        designationId: data.designationId,
+        branchId: data.branchId,
+      });
+      return tx.job_requisitions.create({
+        data: {
+          company_id:      companyId,
+          created_by:      userId,
+          job_title:       data.jobTitle,
+          department_id:   data.departmentId   || null,
+          designation_id:  data.designationId  || null,
+          positions:       data.positions       || 1,
+          employment_type: data.employmentType  || null,
+          experience_min:  data.experienceMin   || null,
+          experience_max:  data.experienceMax   || null,
+          salary_min:      data.salaryMin ? Math.round(data.salaryMin * 100) : null,
+          salary_max:      data.salaryMax ? Math.round(data.salaryMax * 100) : null,
+          job_description: data.jobDescription  || null,
+          skills_required: JSON.stringify(data.skillsRequired || []),
+          branch_id:       data.branchId        || null,
+          target_date:     data.targetDate ? new Date(data.targetDate) : null,
+          priority:        data.priority         || 'medium',
+          status:          'pending_approval',
+        },
+      });
     });
   },
 
   updateRequisition: async (db, companyId, id, data) => {
     logger.info(`${THEME.ICONS.EDIT} Updating job requisition: ${id}`);
-    const existing = await db.job_requisitions.findFirst({
-      where: { id, company_id: companyId, deleted_at: null },
-    });
-    if (!existing) throw new Error('NOT_FOUND');
-    if (!['pending_approval','approved'].includes(existing.status)) throw new Error('CANNOT_EDIT');
+    return db.$transaction(async (tx) => {
+      const existing = await tx.job_requisitions.findFirst({
+        where: { id, company_id: companyId, deleted_at: null },
+      });
+      if (!existing) throw new Error('NOT_FOUND');
+      if (!['pending_approval','approved'].includes(existing.status)) throw new Error('CANNOT_EDIT');
 
-    return db.job_requisitions.update({
-      where: { id },
-      data: {
-        job_title:       data.jobTitle       || existing.job_title,
-        department_id:   data.departmentId   ?? existing.department_id,
-        designation_id:  data.designationId  ?? existing.designation_id,
-        positions:       data.positions      ?? existing.positions,
-        employment_type: data.employmentType ?? existing.employment_type,
-        experience_min:  data.experienceMin  ?? existing.experience_min,
-        experience_max:  data.experienceMax  ?? existing.experience_max,
-        salary_min:      data.salaryMin ? Math.round(data.salaryMin * 100) : existing.salary_min,
-        salary_max:      data.salaryMax ? Math.round(data.salaryMax * 100) : existing.salary_max,
-        job_description: data.jobDescription ?? existing.job_description,
-        skills_required: data.skillsRequired ? JSON.stringify(data.skillsRequired) : existing.skills_required,
-        target_date:     data.targetDate ? new Date(data.targetDate) : existing.target_date,
-        priority:        data.priority       || existing.priority,
-      },
+      await assertRequisitionReferences(tx, companyId, {
+        departmentId: data.departmentId !== undefined ? data.departmentId : existing.department_id,
+        designationId: data.designationId !== undefined ? data.designationId : existing.designation_id,
+        branchId: data.branchId !== undefined ? data.branchId : existing.branch_id,
+      });
+
+      return tx.job_requisitions.update({
+        where: { id },
+        data: {
+          job_title:       data.jobTitle       || existing.job_title,
+          department_id:   data.departmentId   !== undefined ? data.departmentId : existing.department_id,
+          designation_id:  data.designationId  !== undefined ? data.designationId : existing.designation_id,
+          branch_id:       data.branchId       !== undefined ? data.branchId : existing.branch_id,
+          positions:       data.positions      ?? existing.positions,
+          employment_type: data.employmentType ?? existing.employment_type,
+          experience_min:  data.experienceMin  ?? existing.experience_min,
+          experience_max:  data.experienceMax  ?? existing.experience_max,
+          salary_min:      data.salaryMin ? Math.round(data.salaryMin * 100) : existing.salary_min,
+          salary_max:      data.salaryMax ? Math.round(data.salaryMax * 100) : existing.salary_max,
+          job_description: data.jobDescription ?? existing.job_description,
+          skills_required: data.skillsRequired ? JSON.stringify(data.skillsRequired) : existing.skills_required,
+          target_date:     data.targetDate ? new Date(data.targetDate) : existing.target_date,
+          priority:        data.priority       || existing.priority,
+        },
+      });
     });
   },
 
