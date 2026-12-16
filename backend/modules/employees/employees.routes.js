@@ -72,7 +72,8 @@ router.use(checkModuleEnabled('employees'));
 function rejectAadhaarDocumentType(req, res, next) {
   const documentType = String(req.body?.documentType || '').toLowerCase();
   const documentName = String(req.body?.documentName || '').toLowerCase();
-  if (/(aadhaar|aadhar)/i.test(documentType) || /(aadhaar|aadhar)/i.test(documentName)) {
+  const fileName = String(req.file?.originalname || '').toLowerCase();
+  if (/(aadhaar|aadhar)/i.test(documentType) || /(aadhaar|aadhar)/i.test(documentName) || /(aadhaar|aadhar)/i.test(fileName)) {
     if (req.file?.path) {
       try { fs.unlinkSync(req.file.path); } catch (cleanupError) {
         console.error('[employee-document] failed to remove rejected upload:', cleanupError.message);
