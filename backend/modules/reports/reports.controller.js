@@ -14,13 +14,15 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
     const endDate   = new Date(targetYear, targetMonth, 0, 23, 59, 59);
 
     const where = {
-      company_id: companyId,
-      date:       { gte: startDate, lte: endDate },
-      deleted_at: null,
+      date: { gte: startDate, lte: endDate },
+      employee: {
+        is: {
+          company_id: companyId,
+          deleted_at: null,
+          ...(departmentId ? { department_id: departmentId } : {}),
+        },
+      },
     };
-    if (departmentId) {
-      where.employee = { department_id: departmentId };
-    }
 
     const records = await db.attendance.findMany({
       where,
@@ -57,7 +59,7 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
       if (record.status === 'present')   s.presentDays++;
       else if (record.status === 'absent')   s.absentDays++;
       else if (record.status === 'half_day') s.halfDays++;
-      if (record.is_late) s.lateDays++;
+      if (record.late_arrival) s.lateDays++;
       if (record.check_in && record.check_out) {
         s.workHours += (new Date(record.check_out) - new Date(record.check_in)) / 3600000;
       }
