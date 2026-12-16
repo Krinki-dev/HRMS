@@ -3,7 +3,7 @@
 const express    = require('express');
 const router     = express.Router();
 const auth       = require('../../shared/middleware/auth');
-const requireCompanyContext = require('../../../shared/middleware/requireCompanyContext');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission } = require('../../shared/middleware/permission');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
