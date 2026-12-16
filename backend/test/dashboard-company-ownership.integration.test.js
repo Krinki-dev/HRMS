@@ -18,6 +18,7 @@ test('dashboard statistics and activity are isolated by authenticated company', 
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
   const router = require('../modules/dashboard/dashboard.routes');
+  const reportsController = require('../modules/reports/reports.controller');
   const statsHandler = router.stack.find((layer) => layer.route?.path === '/stats')?.route?.stack?.[0]?.handle;
   const activityHandler = router.stack.find((layer) => layer.route?.path === '/activity')?.route?.stack?.[0]?.handle;
   assert.equal(typeof statsHandler, 'function');
@@ -94,5 +95,18 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     await activityHandler({ db, user: { companyId: companyA.id } }, res);
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body.data.logs.map((log) => log.action), ['company_a_activity']);
+  });
+
+  await t.test('attendance report returns only the authenticated company attendance records', async () => {
+    const res = responseRecorder();
+    const req = {
+      db,
+      user: { companyId: companyA.id },
+      query: { month: String(today.getMonth() + 1), year: String(today.getFullYear()) },
+    };
+    await reportsController.getMonthlyAttendanceSummary(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.data.totalEmployees, 1);
+    assert.deepEqual(res.body.data.summary.map((row) => row.employeeId), [employeeA.id]);
   });
 });
