@@ -107,7 +107,6 @@ exports.getPayrollSummary = async (req, res) => {
         company_id: companyId,
         month:      targetMonth,
         year:       targetYear,
-        deleted_at: null,
         ...(status && { status }),
       },
       orderBy: { created_at: 'desc' },
