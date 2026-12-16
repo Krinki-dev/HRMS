@@ -7,7 +7,7 @@ const router   = express.Router();
 const { enqueue }        = require('./automation.queue');
 const { encrypt }        = require('../../shared/utils/encryption');
 const {
-  findKycByHash,
+  findKycByAadhaar,
   findKycById,
   createKycRecord,
   upsertKycRecord,
@@ -114,7 +114,7 @@ router.post('/kyc/check-duplicate', requireUidaiPortalRelease, async (req, res) 
     if (!/^\d{12}$/.test(clean))
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
-    const existing = await findKycByHash(resolveCentralTenantId(req), hashAadhaar(clean));
+    const existing = await findKycByAadhaar(resolveCentralTenantId(req), clean);
     if (existing) {
       return sendSuccess(res, {
         isDuplicate:  true,
@@ -273,7 +273,7 @@ router.post('/kyc/start-otp', requireUidaiPortalRelease, async (req, res) => {
     });
 
     await audit(req.db, companyId, req.user.id, 'kyc_otp_started',
-      { mode, aadhaarHash: hashAadhaar(clean), taskId: task.id }, req.ip);
+      { mode, aadhaarHash: hashAadhaar(clean, resolveCentralTenantId(req)), taskId: task.id }, req.ip);
 
     return sendSuccess(res, { taskId: task.id, mode }, 'KYC started');
   } catch (e) {
