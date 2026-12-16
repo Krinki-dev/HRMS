@@ -4,7 +4,7 @@
 // independent of the XLSX library so every module can reuse the import engine.
 const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
   module: 'employees',
-  version: 2,
+  version: 3,
   filename: 'employees_import_template.xlsx',
   sheets: Object.freeze([
     {
@@ -14,7 +14,7 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       key: 'employeeCode',
       required: ['employeeCode', 'firstName', 'lastName'],
       fields: {
-        employeeCode: { type: 'string', required: true, maxLength: 50, immutable: true },
+        employeeCode: { type: 'string', required: true, maxLength: 50, immutable: true, readOnly: true },
         firstName: { type: 'string', required: true, maxLength: 100 },
         lastName: { type: 'string', required: true, maxLength: 100 },
         middleName: { type: 'string', maxLength: 100 },
@@ -22,15 +22,15 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
         motherName: { type: 'string', maxLength: 150 },
         spouseName: { type: 'string', maxLength: 150 },
         dateOfBirth: { type: 'date' },
-        dateOfJoining: { type: 'date' },
-        dateOfLeaving: { type: 'date' },
+        dateOfJoining: { type: 'date', createOnly: true },
+        dateOfLeaving: { type: 'date', readOnly: true },
         probationEndDate: { type: 'date' },
-        confirmationDate: { type: 'date' },
+        confirmationDate: { type: 'date', readOnly: true },
         gender: { type: 'string', enum: ['male', 'female', 'other'] },
         maritalStatus: { type: 'string', enum: ['single', 'married', 'divorced', 'widowed'] },
         bloodGroup: { type: 'string', enum: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] },
         employmentType: { type: 'string', enum: ['full_time', 'part_time', 'contract', 'intern'] },
-        status: { type: 'string', enum: ['active', 'probation', 'notice', 'terminated'] },
+        status: { type: 'string', enum: ['active', 'probation', 'notice', 'terminated'], readOnly: true },
         departmentName: { type: 'string', maxLength: 120 },
         designationName: { type: 'string', maxLength: 120 },
         branchName: { type: 'string', maxLength: 120 },
@@ -43,9 +43,9 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       key: 'employeeCode',
       parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
       fields: {
-        employeeCode: { type: 'string', required: true, maxLength: 50, reference: 'Employees.employeeCode' },
-        // This is a request flag, not a verified-status assertion.
-        aadhaarVerificationRequested: { type: 'boolean', required: false, default: false },
+        employeeCode: { type: 'string', required: true, maxLength: 50, reference: 'Employees.employeeCode', readOnly: true },
+        // Candidate-led identity request/consent must never be asserted by an HR workbook.
+        aadhaarVerificationRequested: { type: 'boolean', required: false, default: false, readOnly: true },
       },
     },
     {
@@ -69,7 +69,7 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       key: 'recordId',
       parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
       fields: {
-        recordId: { type: 'uuid', optional: true },
+        recordId: { type: 'uuid', optional: true, readOnly: true },
         employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode' },
         addressType: { type: 'string', required: true, enum: ['local', 'permanent'] },
         houseNo: { type: 'string', maxLength: 120 },
@@ -133,13 +133,13 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       fields: {
         recordId: { type: 'uuid', optional: true },
         employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode' },
-        eventType: { type: 'string', required: true, enum: ['transfer', 'exit', 'rehire'] },
-        effectiveDate: { type: 'date', required: true },
-        fromDepartmentName: { type: 'string', maxLength: 120 },
-        toDepartmentName: { type: 'string', maxLength: 120 },
-        fromDesignationName: { type: 'string', maxLength: 120 },
-        toDesignationName: { type: 'string', maxLength: 120 },
-        reason: { type: 'string', maxLength: 1000 },
+        eventType: { type: 'string', required: true, enum: ['transfer', 'exit', 'rehire'], readOnly: true },
+        effectiveDate: { type: 'date', required: true, readOnly: true },
+        fromDepartmentName: { type: 'string', maxLength: 120, readOnly: true },
+        toDepartmentName: { type: 'string', maxLength: 120, readOnly: true },
+        fromDesignationName: { type: 'string', maxLength: 120, readOnly: true },
+        toDesignationName: { type: 'string', maxLength: 120, readOnly: true },
+        reason: { type: 'string', maxLength: 1000, readOnly: true },
       },
     },
     {
