@@ -219,7 +219,7 @@ function readCell(cell, sharedStrings, dateStyles) {
 function parseWorksheet(xml, sharedStrings, dateStyles) {
   const doc = parser.parse(xml).worksheet;
   const rows = asArray(doc?.sheetData?.row);
-  if (!rows.length) return [];
+  if (!rows.length) throw new Error('XLSX worksheet is missing its header row');
   if (rows.length > MAX_SHEET_ROWS + 1) throw new Error(`Worksheet exceeds ${MAX_SHEET_ROWS} data rows`);
 
   const cellRows = rows.map((row) => {
@@ -290,7 +290,21 @@ function parseEmployeeWorkbook(buffer, schema) {
     target = path.posix.normalize(target);
     if (!target.startsWith('xl/worksheets/') || target.includes('..')) throw new Error('XLSX worksheet path is invalid');
     const rows = parseWorksheet(readZipEntry(zip, target), sharedStrings, dateStyles);
-    if (name !== 'Instructions') sheets[name] = rows;
+    if (name !== 'Instructions') {
+      const definition = schema.sheets.find((item) => item.name === name);
+      if (definition) {
+        const headerDoc = parser.parse(readZipEntry(zip, target)).worksheet;
+        const headerRow = asArray(headerDoc?.sheetData?.row)[0];
+        const headers = new Set(asArray(headerRow?.c).map((cell) => {
+          const column = columnIndex(cell['@_r']);
+          return String(readCell(cell, sharedStrings, dateStyles) ?? '').trim();
+        }).filter(Boolean));
+        for (const [field, rule] of Object.entries(definition.fields)) {
+          if (rule.required && !headers.has(field)) throw new Error(`Worksheet ${name} is missing required column ${field}`);
+        }
+      }
+      sheets[name] = rows;
+    }
   }
 
   const knownSheets = new Set(schema.sheets.map((sheet) => sheet.name));
