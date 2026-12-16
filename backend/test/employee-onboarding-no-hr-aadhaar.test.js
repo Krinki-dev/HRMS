@@ -14,6 +14,7 @@ const controller = rb('modules/employees/employees.extended.controller.js');
 const draftService = rb('modules/employees/employees.extended.service.js');
 const employeeService = rb('modules/employees/employees.service.js');
 const migration = rb('db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql');
+const { stripSensitiveAadhaarFields } = require('../modules/employees/employees.extended.service');
 
 test('HR employee onboarding does not collect Aadhaar or start legacy KYC', () => {
   assert.ok(page.includes('Aadhaar is optional and is not collected on this HR screen'));
@@ -47,7 +48,7 @@ test('onboarding drafts are Aadhaar-free and sanitize legacy payloads', () => {
   const draft = draftService.slice(draftService.indexOf('const draftService = {'), draftService.indexOf('const addressService ='));
   assert.ok(draft.includes('async createDraft(db, companyId, createdBy)'));
   assert.ok(draft.includes('aadhaar_hash: null'));
-  assert.ok(draft.includes('delete step1.aadhaarRaw'));
+  assert.ok(draft.includes('stripSensitiveAadhaarFields(safeJson(d.step1_data, {}))'));
   assert.ok(draft.includes('stripSensitiveAadhaarFields(safeJson(d.step2_data, {}))'));
   assert.ok(draft.includes('data = stripSensitiveAadhaarFields(data)'));
   assert.ok(draft.includes('INVALID_DRAFT_DATA'));
@@ -63,4 +64,19 @@ test('legacy cleanup clears only Aadhaar identifiers and fails closed on malform
   assert.ok(migration.includes('RAISE EXCEPTION'));
   assert.ok(migration.includes('manual review is required'));
   assert.ok(!migration.includes('SET step1_data = NULL'));
+});
+
+
+test('legacy Aadhaar draft sanitizer removes case-insensitive identifiers recursively', () => {
+  const input = {
+    personal: { firstName: 'Asha', aadhaarRaw: '123456789012', AadhaarNumber: '123456789012' },
+    aadhaar_number: 'legacy',
+    identity: { aadharHash: 'legacy-hash', kycId: 'legacy-id', safeField: 'keep' },
+    children: [{ centralKycId: 'legacy-central-id', name: 'Child' }],
+  };
+  assert.deepEqual(stripSensitiveAadhaarFields(input), {
+    personal: { firstName: 'Asha' },
+    identity: { safeField: 'keep' },
+    children: [{ name: 'Child' }],
+  });
 });
