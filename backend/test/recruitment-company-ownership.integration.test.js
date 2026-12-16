@@ -49,6 +49,43 @@ test('recruitment requisitions reject foreign-company department, designation an
     assert.equal(rows, 0);
   });
 
+  await t.test('approval and posting revalidate legacy requisitions with corrupted foreign references', async () => {
+    const corruptApproval = await db.job_requisitions.create({
+      data: {
+        company_id: companyA.id,
+        job_title: 'Legacy foreign department requisition',
+        department_id: departmentB.id,
+        status: 'pending_approval',
+      },
+    });
+    await assert.rejects(
+      () => recruitment.approveRequisition(db, companyA.id, corruptApproval.id, 'recruitment-test-user'),
+      { message: 'REQUISITION_ORG_ASSIGNMENT_INVALID' },
+    );
+
+    const corruptPosting = await db.job_requisitions.create({
+      data: {
+        company_id: companyA.id,
+        job_title: 'Legacy foreign branch requisition',
+        branch_id: branchB.id,
+        status: 'approved',
+      },
+    });
+    await assert.rejects(
+      () => recruitment.postJob(db, companyA.id, { requisitionId: corruptPosting.id }),
+      { message: 'REQUISITION_ORG_ASSIGNMENT_INVALID' },
+    );
+
+    const unchanged = await db.job_requisitions.findMany({
+      where: { id: { in: [corruptApproval.id, corruptPosting.id] } },
+      select: { id: true, status: true },
+      orderBy: { id: 'asc' },
+    });
+    assert.equal(unchanged.length, 2);
+    assert.ok(unchanged.every((row) => row.status === 'pending_approval' || row.status === 'approved'));
+    assert.equal(await db.job_postings.count({ where: { requisition_id: corruptPosting.id } }), 0);
+  });
+
   await t.test('same-company references are accepted and foreign updates leave the row unchanged', async () => {
     requisitionA = await recruitment.createRequisition(db, companyA.id, 'recruitment-test-user', {
       jobTitle: 'Company A requisition',
