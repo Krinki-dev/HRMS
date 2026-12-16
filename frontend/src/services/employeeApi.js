@@ -67,6 +67,28 @@ export const employeeApi = {
 
   submitUpdateRequest: (id, data) => api.post(`/employees/${id}/update-request`, data).then(r => r.data),
 
+  downloadWorkbookTemplate: async () => {
+    const res = await api.get('/employees/bulk-import/template.xlsx', { responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'employee_workbook_template.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return res.data;
+  },
+  previewWorkbook: async (file, mode = 'create-only') => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mode', mode);
+    const res = await api.post('/employees/bulk-import/xlsx/preview', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data?.data || res.data;
+  },
+
   bulkImport: (rows) => api.post('/employees/bulk-import', { rows }).then(r => r.data),
 
   getAddresses: (id) => api.get(`/employees/${id}/addresses`).then(r => r.data),
