@@ -55,4 +55,9 @@ test('Operational route guard verifies the authenticated user is active in the s
   const inactive = await runGuard(userA.id, companyA.id);
   assert.equal(inactive.nextCalled, false);
   assert.equal(inactive.res.statusCode, 403);
+
+  await db.users.update({ where: { id: userA.id }, data: { is_active: true, role_id: roleB.id } });
+  const foreignRole = await runGuard(userA.id, companyA.id);
+  assert.equal(foreignRole.nextCalled, false);
+  assert.equal(foreignRole.res.statusCode, 403);
 });
