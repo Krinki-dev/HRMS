@@ -167,8 +167,6 @@ const employeeExitService = {
       include: { leave_type: true },
     });
     const settlement = await findCompanySettlement(db, exit.id, employeeId);
-      select: { id: true, status: true, total_payable: true, approved_at: true, payment_date: true, processed_at: true },
-    });
     return {
       employee: { id: employee.id, employeeCode: employee.employee_code, name: [employee.first_name, employee.last_name].filter(Boolean).join(' ') },
       exit: { id: exit.id, separationType: exit.separation_type, lastWorkingDate: exit.last_working_date, noticePeriodDays: exit.notice_period_days, noticeServed: exit.notice_served, status: exit.status },
