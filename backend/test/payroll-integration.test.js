@@ -172,17 +172,17 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
   t.after(async () => {
     await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
-    await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
+    await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.leave_types.deleteMany({ where: { id: { in: [annualLeaveType.id, foreignLeaveType.id, unpaidLeaveType.id, paidLeaveType.id] } } });
     await db.payroll_publication_deliveries.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } }).catch(() => {});
-    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
+    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.employee_shifts.deleteMany({ where: { employee_id: emp3.id } });
     await db.shifts.deleteMany({ where: { id: sixDayShift.id } });
-    await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
+    await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
