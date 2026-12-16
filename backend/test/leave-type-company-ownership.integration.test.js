@@ -1,0 +1,112 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const DATABASE_URL = process.env.OPERATIONAL_RESTRICTED_TEST_DATABASE_URL;
+
+test('Leave applications and balances cannot expose or mutate foreign-company leave types in PostgreSQL', {
+  skip: !DATABASE_URL && 'OPERATIONAL_RESTRICTED_TEST_DATABASE_URL is not configured',
+}, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
+  const leave = require('../modules/leave/leave.service');
+  t.after(() => db.$disconnect());
+
+  const companyA = await db.companies.create({ data: { name: 'Leave Type Isolation A' } });
+  const companyB = await db.companies.create({ data: { name: 'Leave Type Isolation B' } });
+  const employeeA = await db.employees.create({
+    data: { company_id: companyA.id, employee_code: 'LEAVE-A-001', first_name: 'Asha', last_name: 'Rao', status: 'active' },
+  });
+  const employeeB = await db.employees.create({
+    data: { company_id: companyB.id, employee_code: 'LEAVE-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
+  });
+  const leaveTypeA = await db.leave_types.create({
+    data: { company_id: companyA.id, name: 'Company A Annual Leave', code: 'A-ANNUAL' },
+  });
+  const leaveTypeB = await db.leave_types.create({
+    data: { company_id: companyB.id, name: 'Company B Confidential Leave', code: 'B-CONFIDENTIAL' },
+  });
+  const corruptBalance = await db.leave_balances.create({
+    data: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, year: 2026, opening: 50 },
+  });
+  const corruptApplication = await db.leave_applications.create({
+    data: {
+      employee_id: employeeA.id,
+      leave_type_id: leaveTypeB.id,
+      from_date: new Date('2026-12-20T00:00:00.000Z'),
+      to_date: new Date('2026-12-20T00:00:00.000Z'),
+      days: 1,
+      reason: 'Legacy foreign leave type reference',
+      status: 'pending',
+    },
+  });
+
+  t.after(async () => {
+    await db.leave_applications.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.leave_balances.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.employee_leave_locks.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.attendance.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
+    await db.leave_types.deleteMany({ where: { id: { in: [leaveTypeA.id, leaveTypeB.id] } } });
+    await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('all company A leave reads exclude company B leave type references', async () => {
+    assert.deepEqual(await leave.getBalances(db, employeeA.id, companyA.id, 2026), []);
+    assert.deepEqual(await leave.getAllBalances(db, companyA.id, 2026), []);
+    assert.deepEqual(await leave.list(db, companyA.id, { employeeId: employeeA.id }), []);
+    assert.deepEqual(await leave.myApplications(db, employeeA.id, companyA.id), []);
+    assert.deepEqual(await leave.getPendingApprovals(db, companyA.id, true), []);
+    assert.deepEqual(await leave.report(db, companyA.id, { employeeId: employeeA.id }), []);
+    assert.deepEqual((await leave.calendar(db, companyA.id, 12, 2026)).leaves, []);
+
+    const dashboard = await leave.dashboard(db, employeeA.id, companyA.id, true);
+    assert.deepEqual(dashboard.balances, []);
+    assert.deepEqual(dashboard.myPending, []);
+    assert.equal(dashboard.pendingApprovals, 0);
+  });
+
+  await t.test('company A cannot approve, reject, cancel or adjust a foreign leave-type record', async () => {
+    await assert.rejects(
+      () => leave.approveLeave(db, corruptApplication.id, companyA.id, 'company-a-approver', null, true),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => leave.rejectLeave(db, corruptApplication.id, companyA.id, 'company-a-approver', 'Not a Company A leave type', null, true),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => leave.cancelLeave(db, corruptApplication.id, employeeA.id, companyA.id),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => leave._updateBalance(db, employeeA.id, leaveTypeB.id, 2026, companyA.id, { pendingDelta: 1 }),
+      { message: 'INVALID_LEAVE_TYPE' },
+    );
+
+    const [application, balance] = await Promise.all([
+      db.leave_applications.findUnique({ where: { id: corruptApplication.id }, select: { status: true } }),
+      db.leave_balances.findUnique({ where: { id: corruptBalance.id }, select: { opening: true, pending: true } }),
+    ]);
+    assert.equal(application.status, 'pending');
+    assert.equal(balance.opening, 50);
+    assert.equal(balance.pending, 0);
+  });
+
+  await t.test('company A cannot submit a new application using Company B leave type', async () => {
+    await assert.rejects(
+      () => leave.apply(db, employeeA.id, companyA.id, {
+        leaveTypeId: leaveTypeB.id,
+        fromDate: '2026-12-17',
+        toDate: '2026-12-17',
+        reason: 'Attempt to use a foreign leave type',
+      }),
+      { message: 'INVALID_LEAVE_TYPE' },
+    );
+    assert.equal(
+      await db.leave_applications.count({ where: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, from_date: new Date('2026-12-17T00:00:00.000Z') } }),
+      1,
+    );
+  });
+});
