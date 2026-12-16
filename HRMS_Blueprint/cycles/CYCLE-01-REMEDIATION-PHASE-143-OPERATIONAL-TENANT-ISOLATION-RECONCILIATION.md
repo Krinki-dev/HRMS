@@ -1,0 +1,110 @@
+# Phase 143 — Operational Tenant Isolation Reconciliation
+
+**Date:** 2026-12-16  
+**Target:** Issue #18 — P0: Prove tenant isolation for the shared Operational PostgreSQL schema  
+**Status:** IN PROGRESS — NOT CLOSED  
+**Working ref:** `main` only; no branch or PR created  
+**Database scope:** Disposable CI PostgreSQL only. No customer/production database was queried, migrated, or changed.
+
+## 1. Frozen enforcement decision
+
+The current frozen Operational design does **not** select Operational PostgreSQL RLS. Tenant database/schema routing is separate from company isolation inside a shared Operational `public` schema. Company isolation is enforced at the application/service boundary using the authenticated company identity, mandatory company-scoped predicates, parent-record ownership validation, and transactions for multi-step writes.
+
+Central database RLS is a separate control and is not evidence that the shared Operational schema is isolated.
+
+The company identity is taken from the signed access-token claim (`req.user.companyId`), not from arbitrary request body/query/header values. A non-platform authenticated user without a company identity now fails closed in `backend/shared/middleware/auth.js`. Platform-admin Central operations remain a separate path; an Operational endpoint must still have an explicit company context before returning company data.
+
+Because Operational RLS is not selected, a no-op Operational session/RLS middleware is not an isolation control and is not counted as proof. The proof must come from complete company scoping and real two-company tests.
+
+## 2. Current Prisma model inventory
+
+The earlier Phase 142 source audit counted 82 Operational models. The current `backend/prisma/schema.prisma` contains **87**. Five models were added after that inventory:
+
+- `employee_leave_locks`
+- `payroll_publication_deliveries`
+- `candidate_onboarding_invites`
+- `candidate_onboarding_consents`
+- `candidate_documents`
+
+Current static classification (each model appears in exactly one category):
+
+| Ownership shape | Count | Meaning |
+|---|---:|---|
+| Direct `company_id` | 38 | Row carries its own company scope. |
+| Parent relation only | 34 | Ownership must be inherited and validated through the owning parent (Employee, Candidate, Cycle, Training, Asset, Claim, Task, User, etc.). A single-column foreign key alone does not prove same-company ownership. |
+| No direct company field or Prisma relation | 15 | Root/global/legacy or scalar parent references. Each requires explicit service validation or a documented global/unused disposition. |
+| **Total** | **87** | Static schema inventory; not by itself an isolation proof. |
+
+### 2.1 Direct `company_id` models (38)
+
+`branches`, `departments`, `designations`, `employees`, `employee_leave_locks`, `users`, `roles`, `shifts`, `holidays`, `leave_types`, `salary_structures`, `payroll_runs`, `payroll_publication_deliveries`, `compliance_filings`, `compliance_files`, `job_requisitions`, `job_postings`, `candidates`, `candidate_onboarding_invites`, `candidate_onboarding_consents`, `candidate_documents`, `appraisal_cycles`, `trainings`, `assets`, `expense_policies`, `automation_tasks`, `automation_credentials`, `automation_schedules`, `notification_config`, `accounting_integrations`, `backup_config`, `tenant_db_config`, `tenant_branding`, `audit_logs`, `temp_exports`, `announcements`, `surveys`, `employee_onboarding_draft`.
+
+### 2.2 Parent-relation models (34)
+
+`employee_documents`, `employee_bank_accounts`, `password_resets`, `token_blacklist`, `employee_shifts`, `attendance`, `leave_balances`, `leave_applications`, `employee_salaries`, `payslips`, `employee_transfers`, `employee_exits`, `exit_checklist_items`, `candidate_stage_history`, `interviews`, `interview_feedback`, `offers`, `performance_goals`, `appraisals`, `training_nominations`, `training_attendance`, `training_feedback`, `training_certificates`, `asset_allocations`, `expense_items`, `automation_logs`, `automation_screenshots`, `announcement_reads`, `survey_questions`, `survey_responses`, `employee_addresses`, `employee_education`, `employee_family`, `employee_prev_employment`.
+
+### 2.3 No direct company field or Prisma relation (15)
+
+| Model | Ownership disposition / required control |
+|---|---|
+| `companies` | Root company record; its primary `id` is the company identity. |
+| `otp_store` | Authentication support/legacy table; confirm key namespace and active runtime consumer before relying on it. |
+| `temp_auth_tokens` | Scalar `user_id`; no active module consumer found in current code search. Treat as legacy until confirmed unused and separately retired. |
+| `regularization_requests` | Scalar `employee_id`; Attendance service must resolve the Employee under authenticated `company_id` before read/write. |
+| `compoff_records` | Scalar `employee_id`; no active module consumer found in current code search. Treat as legacy pending owner confirmation. |
+| `leave_encashments` | Scalar `employee_id`; Payroll selects eligible employees under the authenticated company before processing. |
+| `payroll_bonuses` | Scalar `employee_id` and `payroll_run_id`; Payroll validates the run and employee against the same company. |
+| `fnf_settlements` | Scalar Employee/Exit references; Employee Exit service validates the company-owned Exit and Employee before processing. |
+| `tds_declarations` | Scalar `employee_id`; Compliance now verifies Employee `id + company_id + active state` before self-service read/write. |
+| `pt_slabs` | Global statutory reference data; no tenant-owned employee data. |
+| `lwf_rules` | Global statutory reference data; no tenant-owned employee data. |
+| `expense_claims` | Scalar `employee_id`; Expenses now verifies Employee `id + company_id + active state` before read/write. |
+| `portal_urls` | No active module consumer found in current code search; legacy/global configuration pending owner confirmation. |
+| `sync_conflict_logs` | No active module consumer found in current code search; legacy/global table pending owner confirmation. |
+| `system_logs` | No active module consumer found in current code search; legacy/global table pending owner confirmation. |
+
+The no-consumer findings are repository-search results, not permission to drop tables. No table or column has been removed.
+
+## 3. Source changes made on main during this P0 work
+
+- Backend CI now runs Payroll and Compliance PostgreSQL integration suites using the restricted `hrms_operational_app` role instead of the database owner.
+- Auth rejects non-platform authenticated users when the signed token has no Operational company identity.
+- Dashboard statistics now scope employee, attendance, leave, requisition, birthday and activity queries to the authenticated company. Audit actors are loaded through company-scoped User and Employee lookups rather than an invalid unscoped relation include.
+- Reports payroll and attendance summaries now scope child payslips/attendance through company-owned Employees. Invalid `payroll_runs.deleted_at` and `attendance.company_id/deleted_at` filters were removed; attendance late counts use the schema field `late_arrival`.
+- Expenses validates Employee company ownership for claim create/detail/approval/rejection/deletion, scopes claim lists to company employees, and binds every item approval to both `item_id` and `claim_id`.
+- Compliance scopes PT/TDS/LWF and dashboard payslip aggregation to company-owned Employees. TDS self-service validates the signed Employee and company before reading/writing declarations.
+- Performance filters goals/appraisals by Employee IDs belonging to the authenticated company, and validates Employee ownership before goal approval/appraisal finalization.
+- Assets validates the allocated Employee belongs to the asset's company before return/settlement actions.
+- Automation task update/log/screenshot/poll operations now require both task ID and company ID. Worker execution fails closed if tenant DB URL or company context is absent; it no longer falls back to a default Prisma database. HR task controls also require HR role and company-scoped updates.
+- Both KYC employee-link route variants validate the Employee against the authenticated company before linking.
+
+## 4. Restricted-role PostgreSQL tests added
+
+The following new integration suites use `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL` (restricted `hrms_operational_app`, not owner/superuser/BYPASSRLS):
+
+- `dashboard-company-ownership.integration.test.js`
+- `reports` payroll and attendance ownership assertions in `compliance-integration.test.js` and `dashboard-company-ownership.integration.test.js`
+- `performance-company-ownership.integration.test.js`
+- `assets-company-ownership.integration.test.js`
+- `expenses-company-ownership.integration.test.js`
+- `automation-task-company-ownership.integration.test.js`
+
+Additional static/unit guards:
+
+- `operational-model-ownership-inventory.test.js` fails if the schema model set or ownership classification changes without updating the inventory.
+- `auth-company-context.test.js` verifies missing company identity fails closed and signed company identity is preserved.
+
+The existing Payroll and Compliance integration tests were switched to the restricted role. The earlier restricted-role run passed 649 tests with 0 failures and 0 skipped before the latest Dashboard/Performance/Assets/Automation additions. The latest exact-head Backend Tests and Tenant Migration PostgreSQL Integration results must be checked before claiming a pass.
+
+## 5. Remaining P0 closure gates
+
+Issue #18 remains OPEN until all of these are complete:
+
+1. Reconcile all 87 models against every mounted API, service method, controller, nested child reference, worker, queue, import, export, report and raw SQL path. Reuse prior Phase 1–142 audits; only revalidate changed/current source and uncovered paths.
+2. Verify every parent-only/scalar child write checks that the referenced Employee/User/Candidate/Task/Asset/Claim/Run/Exit belongs to the authenticated company. Add composite database constraints where the current schema can safely support them; where not, prove service validation and document the limitation.
+3. Verify all raw SQL and background workers carry the same authenticated company context. Confirm there is no fallback to an unscoped/default Operational client.
+4. Run adversarial Company A / Company B tests under the restricted application role for every module and all critical read/write/export paths, including foreign IDs supplied through path/body/query and missing company context. Tests must not be skipped in required CI.
+5. Reconcile global/legacy tables with an owner and documented usage decision. Do not delete them as part of this issue without a separate migration and retention review.
+6. Update the final 87-model × API/service/job coverage matrix and only then close Issue #18.
+
+No Operational RLS policy was added. No production/customer database migration was executed. The current tests prove only the modules explicitly covered above; they do not yet prove complete isolation for all 87 models.
