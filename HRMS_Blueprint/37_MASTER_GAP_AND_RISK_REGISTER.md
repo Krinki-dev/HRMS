@@ -1642,3 +1642,21 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 - Phase 138's GAP-0154 is not an independent defect. Phase 42 and subsequent reviews already record the same KYC automation task cancellation endpoint updating by task ID without company/actor predicates under GAP-0089 P1.
 - GAP-0089 additionally records CAPTCHA/OTP/confirmation writes that pre-read by company and then update by task ID only. Keep the broader GAP-0089 scope and extend its acceptance to company-scoped conditional writes, permission checks, cancellable-state transitions, replay/terminal-state behavior and worker cleanup.
 - Preserve GAP-0154 as a historical alias with its original P2 observation; current disposition is Superseded duplicate/subset. One remediation task only: GAP-0089. No cross-company runtime test or task mutation was performed.
+
+
+## Mainline status reconciliation — 2026-12-16
+
+The following dispositions supersede older snapshot statements above where they conflict. Historical findings are retained for audit traceability.
+
+- **GAP-0002 / Issue #18 — OPEN P0.** Shared Operational-schema tenant isolation is not signed off. A complete 82-model/API/service/raw-SQL/worker/export audit and adversarial two-company PostgreSQL tests under the restricted application role remain required.
+- **GAP-0018 — FIXED (source + exact-head CI).** Attendance approval/rejection routes enforce Attendance permissions; service checks authenticated company ownership and uses conditional transactional state claims.
+- **GAP-0071 — PARTIALLY REMEDIATED / OPEN.** Legacy Attendance shift/holiday handlers now delegate to company-scoped Settings service operations. Duplicate route compatibility and full external-caller inventory remain.
+- **GAP-0073 — PARTIALLY REMEDIATED / OPEN.** Legacy and canonical shift/holiday writes share the setup-complete and HR-admin guard plus Attendance permission. Broader role taxonomy and deployed-JWT/runtime verification remain.
+- **GAP-0081 — FIXED for salary-structure writer/read ownership (source + PostgreSQL rejection tests).** Salary structure is checked by ID, company and active/deleted state before salary-history mutation.
+- **GAP-0082 — SOURCE REMEDIATION PRESENT / API ACCEPTANCE OPEN.** Nested Employee services validate the parent Employee against authenticated company before child reads/writes. Authenticated two-company API/PostgreSQL proof remains.
+- **GAP-0123 — TRANSACTIONAL REPLAY/ROLLBACK FIX VERIFIED in prior exact-head CI and disposable PostgreSQL tests.** Conditional claims prevent duplicate regularization/overtime decisions and comp-off credits. The additional HTTP conflict-response mapping is now on main; latest Backend CI is pending.
+- **GAP-0138 — FIXED (source + exact-head CI and disposable PostgreSQL).** Manual LOP edits recalculate payslip components and payroll-run aggregates transactionally.
+- **GAP-0141 — PARTIALLY REMEDIATED.** Employee education/family/previous-employment bulk replacements use transactions and regression tests; full payload validation and real PostgreSQL rollback acceptance remain.
+- **GAP-0136 / GAP-0137 — SOURCE GUARDS PRESENT; ROLE/RESPONSE ACCEPTANCE OPEN.** Sensitive employee-document listing is permission-gated and callers cannot self-assert document verification. Complete authenticated role-matrix, response-minimization and audit verification remains.
+- **GAP-0139 — DELIVERY LEDGER IMPLEMENTED on main with the newer 20261215 migration and PostgreSQL migration/integration tests.** SMTP semantics remain at-least-once, not exactly-once; operational monitoring and production rollout are separate gates.
+- Payroll, Employee, Recruitment and Attendance are not globally production-signed-off by these scoped fixes. No production/customer database was accessed or migrated.

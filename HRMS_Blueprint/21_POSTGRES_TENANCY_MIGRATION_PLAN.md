@@ -214,3 +214,16 @@ After inventorying all call sites and tests:
 - How are file storage, Redis queues, scheduled jobs, WebSockets and report exports routed by tenant?
 - Which payment webhook path is authoritative, idempotent and safe to enqueue promotion from?
 - How will local installations receive software/schema updates and license validation while disconnected?
+
+
+## Current source-of-truth topology — 2026-12-16
+
+This section supersedes older multi-engine and local/cloud-sync assumptions in historical planning notes.
+
+- PostgreSQL is the only supported database engine for both Central and Operational Prisma roles. Supabase is an optional PostgreSQL hosting provider, not a separate engine.
+- Free/Trial SaaS uses the shared Operational `public` schema; Paid SaaS uses a UUID-derived dedicated schema. Separately approved customer-hosted deployments use customer-managed PostgreSQL.
+- Offline means an independent installation with the HRMS backend and PostgreSQL on the customer's local server/network. It is not an offline cache or failover replica of SaaS.
+- Cloud/local data synchronization is not implemented. No primary-wins, background sync or conflict-resolution behavior is promised.
+- Legacy Central `local_db_*`, `db_mode`, `cloud_db_url` and sync fields remain compatibility metadata. Do not remove or backfill them until every reader/writer and existing Central record is reconciled.
+- The Operational baseline workflow is review-only. The canonical Prisma migration history/lock is not yet ready for customer upgrades; the generated empty-schema artifact is not a complete RLS/security bootstrap.
+- A complete standalone bootstrap, customer installer and tested Windows/offline package are not delivered. No production/customer database migration or deployment is authorized by this note.

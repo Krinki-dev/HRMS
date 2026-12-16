@@ -1525,3 +1525,61 @@ The Phase 77 cycle report is now present and re-fetched on the current branch (`
 - publishRun does not clearly transition the run to published after successful delivery; retry and run-state semantics need an explicit state machine and potentially a dedicated retry endpoint.
 - Decision: do not port as-is. Build a fresh main-based payroll slice with composite company-scoped FKs, aligned Prisma/migration schema, cross-company PostgreSQL tests and explicit retry/terminal-state semantics.
 - Report: cycles/CYCLE-01-REMEDIATION-PHASE-125-PAYROLL-PUBLICATION-LEDGER-REVIEW.md.
+
+## PR #1–#23 and branch closure register — 2026-12-16
+
+**Legend:** `MERGED` = GitHub PR merged; `CLOSED / SELECTIVE IMPORT` = PR itself not merged, but selected useful content landed through later PRs; `SUPERSEDED` = main has a newer/safer implementation; `NO PR` = no PR record found; `ISSUE` = issue, not PR.
+
+| # | GitHub status | Mainline content disposition |
+|---:|---|---|
+| 1 | MERGED | Merged. |
+| 2 | CLOSED, NOT MERGED | Head commit `60686511b738ba836826d78c134a20f5848c5785` is already an ancestor of main; no unique commit remains. Both referenced branch refs are absent. |
+| 3 | MERGED | Merged. |
+| 4 | NO PR | No PR record found for #4. |
+| 5 | CLOSED, NOT MERGED | Head commit `dbf9814fe400089a291745eb78cc232d2fa08972` is already an ancestor of main; no unique commit remains. Head branch ref is absent. |
+| 6 | CLOSED, NOT MERGED — SELECTIVE IMPORT | Useful workbook/verification foundations were selectively integrated through #11, #14, #20 and #21. No wholesale merge. Preview-only XLSX design did not contain a transactional import-commit endpoint; current main has the newer preview/template implementation and company-scoped Employee services. Old HR-operated Aadhaar automation queue was intentionally not revived. The old Aadhaar-first contract is superseded; the signature-attestation migration has no current runtime consumer and its fields are already in the fresh Central schema. |
+| 7 | CLOSED, NOT MERGED — SELECTIVE IMPORT | Candidate onboarding/ownership via #14; leave lifecycle via #13; payroll delivery via #16; candidate integrity tests via #22; Attendance/admin, CSV and deployment/security hardening via #23 and current main. No wholesale merge. Six branch-only paths are obsolete/replaced: 20261214 payroll ledger replaced by 20261215; old Attendance guard, candidate migration, Employee bulk/draft and salary-structure tests have newer equivalents. A remaining Attendance duplicate-decision response mismatch was corrected on main; latest CI is pending. |
+| 8 | MERGED | Merged. |
+| 9 | MERGED | Merged; current Employee Exit/FnF implementation is the source of truth. |
+| 10 | MERGED | Merged. |
+| 11 | MERGED | Merged; candidate verification/consent work is part of current main. |
+| 12 | CLOSED, NOT MERGED — SUPERSEDED | Same legacy Employee Exit/FnF branch/head as #19. Main has stronger separation-of-duties, conditional state transitions, Payroll permissions and migration guards. Do not cherry-pick. |
+| 13 | MERGED | Leave lifecycle/mainline integration merged. |
+| 14 | MERGED | Candidate onboarding mainline integration merged. |
+| 15 | MERGED | Branch audit reports merged; all eight changed-file blobs match the merge commit. |
+| 16 | MERGED | Payroll publication ledger merged; all 16 changed-file blobs match the merge commit. |
+| 17 | NO PR | No PR record found for #17. |
+| 18 | ISSUE — OPEN P0 | Shared Operational PostgreSQL tenant-isolation tracking issue, not a PR. Remains a separate release blocker. |
+| 19 | CLOSED, NOT MERGED — SUPERSEDED | Duplicate of #12 (same head/branch); no separate import. Main implementation is stronger. |
+| 20 | MERGED | Employee workbook foundation merged; branch tree matches merge commit. |
+| 21 | MERGED | Selective PR6 workbook/import foundation merged; branch tree matches merge commit. |
+| 22 | MERGED | Selective PR7 candidate-onboarding integrity tests merged; branch tree matches merge commit. |
+| 23 | MERGED | PR7 Attendance/admin and security consolidation merged; branch tree matches merge commit. |
+
+**Overall PR count:** 14 merged; 6 closed unmerged (#2, #5, #6, #7, #12, #19); #4 and #17 have no PR record; #18 is an open P0 issue, not a PR. There are no open PRs in the #1–#23 set.
+
+### Current non-main branches — cleanup disposition
+
+All 12 listed non-main branches are safe to delete after preserving the closed PR records; deletion does not delete the PR/commit audit history. Merged-PR branches were checked against their merge commit (tree equality for #13–#15 and #20–#23; all 16 changed-file blobs identical for #16). PR6/PR7 source branches were content-audited and their useful content is either in main or explicitly superseded/deferred.
+
+| Branch | Related work | Cleanup disposition |
+|---|---|---|
+| `docs/hrms-branch-audit-2026-12-15` | PR #15 | SAFE TO DELETE — branch files match merge commit. |
+| `feature/employee-joining-onboarding` | PR #7 | SAFE TO DELETE — selective imports complete; remaining legacy snapshots/tests replaced or superseded. |
+| `feature/employee-lifecycle-exit-fnf` | PR #12/#19 | SAFE TO DELETE — superseded by stronger mainline implementation. |
+| `feature/employee-xlsx-workbook-foundation` | PR #20 | SAFE TO DELETE — merged tree matches. |
+| `feature/operational-tenant-isolation` | No PR | SAFE TO DELETE — assistant-created by mistake; one documentation-only commit `93a7a094a8f74b76d645adbccb4d7a5d619ad86c`, not on main; no application source, test, Prisma or SQL change. |
+| `feature/pr6-employee-workbook-import` | PR #21 | SAFE TO DELETE — merged tree matches. |
+| `feature/pr7-attendance-settings-admin-guard` | PR #23 | SAFE TO DELETE — merged tree matches. |
+| `feature/pr7-candidate-onboarding-integrity` | PR #22 | SAFE TO DELETE — merged tree matches. |
+| `gpt-edited/hrms-consolidated` | PR #6 | SAFE TO DELETE — selected content imported; remaining items are replaced, deferred or unused. |
+| `integration/hrms-candidate-onboarding-2026-12-15` | PR #14 | SAFE TO DELETE — merged tree matches. |
+| `integration/hrms-mainline-2026-12-15` | PR #13 | SAFE TO DELETE — merged tree matches. |
+| `integration/hrms-payroll-delivery-ledger-2026-12-15` | PR #16 | SAFE TO DELETE — all changed-file blobs match merge commit. |
+
+The PR2/PR5 branch refs are already absent. The GitHub connector available for this session has no branch-delete/ref-delete action, so no branch deletion is claimed. No new branch was created for this reconciliation.
+
+### Latest mainline Attendance follow-up
+
+- Commits: `feebd54629ea2ecbfa9a83b28e70d0b1f1879a0e` (conditional-claim conflict code), `b3bb7400984616c84bc8c0711af9bf458349c7c4` (HTTP duplicate-response mapping), `c3db2a98c5473959e31a9b6daab5b038b539b537` (initial test update), `1ee9fdbd08a54732b5614d2d74d409e7446b5725` (follow-up existing test expectation).
+- Tenant Migration PostgreSQL Integration passed on the prior exact code commit. Backend Tests initially found one outdated assertion expecting `NOT_FOUND`; it was updated to expect `ALREADY_DECIDED` on the latest commit. Recheck latest Backend Tests before recording final pass.

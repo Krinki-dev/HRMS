@@ -56,3 +56,12 @@ Baseline generation is read-only with respect to databases. It does not connect 
 modify any database. A schema migration is not safely reversible by generic down SQL;
 release planning must specify a tested forward-fix or a verified restore procedure.
 No production database is accessed by this workflow.
+
+
+## Pull-request baseline validation and security scope — 2026-12-16
+
+- The PostgreSQL baseline workflow runs on relevant pull requests and generates a review-only SQL artifact against disposable PostgreSQL 16; it does not commit or deploy that SQL.
+- Historical PR validation run **48940237416** generated a 67,692-byte artifact, applied it to disposable PostgreSQL 16 and verified schema equivalence: 85 tables, 73 indexes and 62 foreign keys; no SQL Server syntax was found. The artifact included source/checksum metadata and 14-day retention.
+- **Security limitation:** the Prisma-generated baseline contained zero RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom PostgreSQL types. It validates relational datamodel equivalence only; it is not a complete production bootstrap or tenant-isolation proof.
+- A separate reviewed Operational security/bootstrap layer and restricted-role tenant A/B tests are mandatory. The canonical Operational migration history/lock is not ready for customer deployment; the guarded deploy command must continue to fail closed.
+- No customer/production database was accessed or changed by this validation.

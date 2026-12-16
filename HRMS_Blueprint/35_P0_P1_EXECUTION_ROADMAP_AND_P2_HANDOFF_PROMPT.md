@@ -285,3 +285,15 @@ First inspect latest branch head and confirm P0/P1 exit criteria from code, docs
 ## P0 update — provisioning recovery groundwork (2026-11-26)
 
 The Central schema now has a reviewed implementation foundation for retry claims: `storage_lease_token`, `storage_lease_expires_at`, and `provisioning_attempts`, delivered through the additive Central-only migration `backend/db-migrations/20261126_tenant_provisioning_leases.sql` and mirrored in the Prisma and fresh-install schemas. A static schema test was added. The exact test commit has not yet produced visible CI checks, and no DB migration was run. This is **not** a functioning retry feature; P0 remains open until lease claim/reclaim, identity/configuration matching, idempotent seed recovery, and concurrency/crash-window tests are implemented and verified. Do not run the migration in production yet.
+
+
+## Owner delivery rule — code and operator documentation together (2026-12-16)
+
+Deployment-related implementation and its operator documentation are one deliverable. Update `HRMS_Blueprint/43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md` in the same reviewed change as deployment code.
+
+- Keep the initial product web-first; a packaged Electron/Tauri desktop application is not delivered unless separately implemented, signed, updated and tested.
+- Browser/desktop clients call the HRMS API and never contain PostgreSQL credentials or connect directly to PostgreSQL.
+- A real offline installation runs the backend and PostgreSQL on the customer's local server/network. A desktop wrapper alone does not provide offline operation.
+- Maintain an acceptance matrix for managed SaaS, customer cloud, office/local, isolated offline and desktop access. Do not claim a topology supported until clean install, upgrade, isolation, core HR smoke tests and restore drills pass.
+- Document prerequisites, ports/firewall, secrets, Central/Operational setup, migrations, storage/scanning, service supervision, health checks, backup/restore, upgrade/rollback, troubleshooting, tests and limitations.
+- Never request production credentials in chat; use protected secret storage and redacted diagnostics.
