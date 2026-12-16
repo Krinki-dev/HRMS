@@ -71,48 +71,70 @@ const expensesService = {
   },
 
   approveClaim: async (db, companyId, claimId, approverId, { approveItems, notes } = {}) => {
-    const claim = await db.expense_claims.findFirst({
-      where: { id: claimId },
-      include: { items: true },
-    });
-    if (!claim) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({
-      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
-
-    let approvedAmount = 0;
-    if (approveItems?.length) {
-      for (const item of approveItems) {
-        const updated = await db.expense_items.updateMany({
-          where: { id: item.itemId, claim_id: claimId },
-          data: {
-            is_approved: item.approved,
-            approved_amount: item.approved ? parseInt(item.approvedAmount || 0) : 0,
-            rejection_reason: item.approved ? null : (item.reason || null),
-          },
-        });
-        if (updated.count !== 1) throw new Error('ITEM_NOT_FOUND');
-        if (item.approved) approvedAmount += parseInt(item.approvedAmount || 0);
-      }
-    } else {
-      approvedAmount = claim.total_amount;
-      await db.expense_items.updateMany({
-        where: { claim_id: claimId },
-        data: { is_approved: true },
+    return db.$transaction(async (tx) => {
+      const claim = await tx.expense_claims.findFirst({
+        where: { id: claimId },
+        include: { items: true },
       });
-    }
+      if (!claim) throw new Error('NOT_FOUND');
+      const employee = await tx.employees.findFirst({
+        where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
+      if (claim.status !== 'pending') throw new Error('CLAIM_NOT_PENDING');
 
-    return db.expense_claims.update({
-      where: { id: claimId },
-      data: {
-        status: 'approved',
-        approved_amount: approvedAmount,
-        approved_by: approverId,
-        approved_at: new Date(),
-        notes: notes || claim.notes,
-      },
+      let approvedAmount = 0;
+      if (approveItems?.length) {
+        const itemIds = approveItems.map((item) => item.itemId);
+        const uniqueItemIds = [...new Set(itemIds)];
+        if (uniqueItemIds.length !== itemIds.length) throw new Error('ITEM_NOT_FOUND');
+
+        // Validate the complete caller-supplied set before any write. A mixed
+        // valid/foreign list must not leave a partial decision behind.
+        const ownedItems = await tx.expense_items.findMany({
+          where: { id: { in: uniqueItemIds }, claim_id: claimId },
+          select: { id: true },
+        });
+        if (ownedItems.length !== uniqueItemIds.length) throw new Error('ITEM_NOT_FOUND');
+
+        for (const item of approveItems) {
+          const updated = await tx.expense_items.updateMany({
+            where: { id: item.itemId, claim_id: claimId },
+            data: {
+              is_approved: item.approved,
+              approved_amount: item.approved ? parseInt(item.approvedAmount || 0) : 0,
+              rejection_reason: item.approved ? null : (item.reason || null),
+            },
+          });
+          if (updated.count !== 1) throw new Error('ITEM_NOT_FOUND');
+          if (item.approved) approvedAmount += parseInt(item.approvedAmount || 0);
+        }
+      } else {
+        approvedAmount = claim.total_amount;
+        await tx.expense_items.updateMany({
+          where: { claim_id: claimId },
+          data: { is_approved: true },
+        });
+      }
+
+      // Bind the state transition to the exact employee/company ownership
+      // observed above and prevent stale/concurrent approvals.
+      const claimed = await tx.expense_claims.updateMany({
+        where: { id: claimId, employee_id: employee.id, status: 'pending' },
+        data: {
+          status: 'approved',
+          approved_amount: approvedAmount,
+          approved_by: approverId,
+          approved_at: new Date(),
+          notes: notes || claim.notes,
+        },
+      });
+      if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
+      return tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: employee.id },
+        include: { items: true },
+      });
     });
   },
 
