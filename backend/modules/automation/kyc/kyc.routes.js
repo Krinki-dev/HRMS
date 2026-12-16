@@ -8,6 +8,7 @@ const { enqueue }        = require('../automation.queue');
 const { encrypt }        = require('../../../shared/utils/encryption');
 const {
   findKycByHash,
+  findKycByAadhaar,
   findKycById,
   createKycRecord,
   upsertKycRecord,
@@ -21,8 +22,18 @@ const { resolveCentralTenantId } = require('../../../shared/utils/tenantResolver
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
 
 router.use(auth);
+router.use(requireUidaiPortalRelease);
 
 const HR = ['super_admin', 'admin', 'hr_admin', 'hr', 'Super Admin', 'Admin', 'HR'];
+
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
+function requireUidaiPortalRelease(_req, res, next) {
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
+    return sendError(res, ERROR_CODES.SERVER, 'Aadhaar portal automation is not released. Use the candidate-led identity process.', 503);
+  }
+  return next();
+}
+
 
 const uploadDir = path.join(__dirname, '../../../../uploads/kyc_temp');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
@@ -76,11 +87,14 @@ router.post('/check-duplicate', async (req, res) => {
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { aadhaarHash, aadhaarNumber } = req.body;
-    const hash = aadhaarHash || (aadhaarNumber ? hashAadhaar(aadhaarNumber) : null);
+    const centralTenantId = resolveCentralTenantId(req);
+    const hash = aadhaarHash || (aadhaarNumber ? hashAadhaar(aadhaarNumber, centralTenantId) : null);
     if (!hash)
       return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarHash or aadhaarNumber required', 400);
 
-    const existing = await findKycByHash(resolveCentralTenantId(req), hash);
+    const existing = aadhaarNumber
+      ? await findKycByAadhaar(centralTenantId, aadhaarNumber)
+      : await findKycByHash(centralTenantId, hash);
     if (!existing)
       return sendSuccess(res, { exists: false }, 'No duplicate found');
 
@@ -262,7 +276,7 @@ router.post('/start-otp', async (req, res) => {
     });
 
     await audit(db, companyId, req.user.id, 'kyc_otp_started',
-      { mode, aadhaarHash: hashAadhaar(clean), taskId: task.id }, req.ip);
+      { mode, aadhaarHash: hashAadhaar(clean, resolveCentralTenantId(req)), taskId: task.id }, req.ip);
 
     return sendSuccess(res, { taskId: task.id, mode }, 'KYC started');
   } catch (e) {
@@ -314,7 +328,7 @@ router.post('/upload-xml',
 
       const kycData     = parseKycXml(xmlContent, cleanAadhaar);
       const photoUrl    = encodePhoto(kycData.photoBase64);
-      const aadhaarHash = kycData.aadhaarHash || hashAadhaar(kycData.uid || '');
+      const aadhaarHash = kycData.aadhaarHash || hashAadhaar(kycData.uid || '', resolveCentralTenantId(req));
 
       await audit(req.db, companyId, req.user.id, 'kyc_xml_parsed',
         { method: 'xml_upload', mode, aadhaarHash }, req.ip);

@@ -71,3 +71,28 @@ test('candidate link URLs come from configured frontend origin, not the request 
   assert.match(controller, /FRONTEND_URL/);
   assert.doesNotMatch(controller, /req\.get\('host'\)/);
 });
+
+
+test('public candidate session header is permitted by backend CORS', () => {
+  const server = read('server.js');
+  assert.ok(server.includes('X-Candidate-Session'));
+});
+
+test('employee identity links reuse the candidate-led tenant-scoped session and trusted frontend origin', () => {
+  const employeeRoutes = read('modules/employees/employees.routes.js');
+  const employeeController = read('modules/employees/employees.controller.js');
+  const employeeProfile = fs.readFileSync(path.join(root, '../frontend/src/pages/employees/EmployeeProfilePage.jsx'), 'utf8');
+  assert.match(service, /async function issueEmployeeVerificationLink/);
+  assert.match(service, /async function revokeEmployeeVerificationLink/);
+  assert.match(employeeRoutes, /router\.post\('\/:id\/verification-link'/);
+  assert.match(employeeRoutes, /router\.post\('\/:id\/verification-link\/revoke'/);
+  assert.match(employeeController, /candidateVerification\.issueEmployeeVerificationLink/);
+  assert.match(employeeController, /candidateVerification\.revokeEmployeeVerificationLink/);
+  assert.match(employeeController, /FRONTEND_URL/);
+  assert.ok(employeeController.includes("['http:', 'https:'].includes(parsedUrl.protocol)"));
+  assert.ok(employeeController.includes('parsedUrl.username || parsedUrl.password'));
+  assert.doesNotMatch(employeeController, /req\.get\('host'\)/);
+  assert.match(employeeProfile, /Request identity choice/);
+  assert.match(employeeProfile, /employeeApi\.createVerificationLink/);
+  assert.match(employeeProfile, /employeeApi\.revokeVerificationLink/);
+});

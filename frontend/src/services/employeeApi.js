@@ -5,6 +5,8 @@ export const employeeApi = {
   getEmployees: (params) => api.get('/employees', { params }).then(r => r.data),
   listDeleted: (params) => api.get('/employees/deleted', { params }).then(r => r.data),
   getOne: (id) => api.get(`/employees/${id}`).then(r => r.data),
+  createVerificationLink: (id) => api.post(`/employees/${id}/verification-link`).then(r => r.data),
+  revokeVerificationLink: (id) => api.post(`/employees/${id}/verification-link/revoke`).then(r => r.data),
   create: (data) => api.post('/employees', data).then(r => r.data),
   update: (id, data) => api.put(`/employees/${id}`, data).then(r => r.data),
   updateEmployee: (id, data) => api.put(`/employees/${id}`, data).then(r => r.data),
@@ -31,8 +33,7 @@ export const employeeApi = {
 
   getPincode: (pincode) => api.get(`/platform/pincode/${pincode}`).then(r => r.data),
 
-  createDraft: (aadhaarNumber) => api.post('/employees/drafts', { aadhaarNumber }).then(r => r.data),
-  checkDuplicate: (aadhaarNumber) => api.post('/employees/drafts/check-duplicate', { aadhaarNumber }).then(r => r.data),
+  createDraft: () => api.post('/employees/drafts', {}).then(r => r.data),
   getDraft: (draftId) => api.get(`/employees/drafts/${draftId}`).then(r => r.data),
   saveDraftStep: (draftId, step, data, employeeId = null) => api.put(`/employees/drafts/${draftId}/step/${step}`, { data, employeeId }).then(r => r.data),
   completeDraft: (draftId) => api.post(`/employees/drafts/${draftId}/complete`).then(r => r.data),
@@ -65,6 +66,28 @@ export const employeeApi = {
   unmask: (id) => api.post(`/employees/${id}/unmask`).then(r => r.data),
 
   submitUpdateRequest: (id, data) => api.post(`/employees/${id}/update-request`, data).then(r => r.data),
+
+  downloadWorkbookTemplate: async () => {
+    const res = await api.get('/employees/bulk-import/template.xlsx', { responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'employee_workbook_template.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return res.data;
+  },
+  previewWorkbook: async (file, mode = 'create-only') => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mode', mode);
+    const res = await api.post('/employees/bulk-import/xlsx/preview', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data?.data || res.data;
+  },
 
   bulkImport: (rows) => api.post('/employees/bulk-import', { rows }).then(r => r.data),
 

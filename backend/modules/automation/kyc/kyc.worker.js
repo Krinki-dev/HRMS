@@ -2,11 +2,15 @@
 const fs   = require('fs');
 const os   = require('os');
 const crypto = require('crypto');
+const { XMLParser, XMLValidator } = require('fast-xml-parser');
 const { PrismaClient } = require('@prisma/client');
 const { upsertKycRecord } = require('../../../shared/utils/centralDb');
 const { encrypt }         = require('../../../shared/utils/encryption');
 const logger = require('../../../shared/utils/logger');
 const { THEME } = require('../../../shared/utils/uiConstants');
+
+// Hard release gate: HR-operated UIDAI portal automation stays disabled until compliance approval.
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
 
 const T = {
   CHAR_MIN:        80,   
@@ -207,67 +211,87 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
   throw new Error(`Timeout: "${key}" not submitted within ${timeoutMs/60000} min`);
 }
 
-function parseKycXml(xmlString, aadhaarNumber = null) {
-  const a = (tag, key) => {
-    const m = xmlString.match(new RegExp(`<${tag}[^>]+\\s${key}="([^"]*)"`, 'i'));
-    return (m && m[1].trim()) ? m[1].trim() : null;
+function parseKycXml(xmlString) {
+  const validation = XMLValidator.validate(xmlString);
+  if (validation !== true) throw new Error('UIDAI XML is not well-formed');
+  const parsed = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '@_',
+    parseAttributeValue: false,
+    trimValues: true,
+  }).parse(xmlString);
+
+  const findNode = (node, key) => {
+    if (!node || typeof node !== 'object') return null;
+    if (node[key] !== undefined) return Array.isArray(node[key]) ? node[key][0] : node[key];
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          const found = findNode(item, key);
+          if (found) return found;
+        }
+      } else if (value && typeof value === 'object') {
+        const found = findNode(value, key);
+        if (found) return found;
+      }
+    }
+    return null;
   };
-  const t = (tag) => {
-    const m = xmlString.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-    return (m && m[1].trim()) ? m[1].trim() : null;
+  const root = findNode(parsed, 'OfflinePaperlessKyc') || findNode(parsed, 'OfflinePaperlessKycVer2');
+  if (!root || typeof root !== 'object') throw new Error('Unsupported UIDAI Offline e-KYC XML format');
+  const attr = (node, key) => {
+    const value = node?.[`@_${key}`] ?? node?.[`@${key}`] ?? node?.[key];
+    return value === undefined || value === null || typeof value === 'object' || String(value).trim() === '' ? null : String(value).trim();
   };
-  const any = (key) => {
-    const m = xmlString.match(new RegExp(`\\b${key}="([^"]+)"`, 'i'));
-    return m ? m[1].trim() : null;
-  };
-  const status = (xmlString.match(/Status="(\d+)"/i) || [])[1];
+  const status = attr(root, 'Status') || attr(root, 'status');
   if (status && status !== '1') throw new Error(`UIDAI Status=${status} — KYC verification failed`);
-  const referenceId = a('OfflinePaperlessKyc', 'referenceId') || a('OfflinePaperlessKycVer2', 'referenceId') || a('KycRes', 'referenceId') || a('UidData', 'referenceId') || any('referenceId') || null;
-  const uid = a('UidData', 'uid') || any('uid') || null;
-  const kycTimestamp = any('ts') || null;
-  const aadhaarHash = (() => {
-    if (aadhaarNumber) return crypto.createHash('sha256').update(String(aadhaarNumber).replace(/\s/g, '')).digest('hex');
-    if (referenceId) return crypto.createHash('sha256').update(referenceId).digest('hex');
-    if (uid) return crypto.createHash('sha256').update(uid+(kycTimestamp||Date.now())).digest('hex');
-    return crypto.createHash('sha256').update(xmlString.slice(0,500)).digest('hex');
-  })();
-  const name = a('Poi', 'name') || null;
-  const gender = a('Poi', 'gender') || null;
-  const careof = a('Poi', 'co') || null;
-  const m = a('Poi', 'm') || null;
-  const e = a('Poi', 'e') || null;
-  const dobRaw = a('Poi', 'dob') || null;
-  const yob = a('Poi', 'yob') || null; 
-  const dob = dobRaw || (yob ? `01-01-${yob}` : null);
-  const house = a('Poa', 'house') || null;
-  const street = a('Poa', 'street') || null;
-  const loc = a('Poa', 'lm') || null;
-  const vtc = a('Poa', 'vtc') || null;
-  const pc = a('Poa', 'pc') || null;
-  const photoBase64 = t('Pht') || null;
-  const parts = (name||'').trim().split(/\s+/);
+
+  const uidData = findNode(root, 'UidData') || root;
+  const poi = findNode(uidData, 'Poi') || findNode(root, 'Poi') || {};
+  const poa = findNode(uidData, 'Poa') || findNode(root, 'Poa') || {};
+
+  const referenceId = attr(root, 'referenceId');
+  const kycTimestamp = attr(root, 'ts') || attr(root, 'timestamp');
+  const name = attr(poi, 'name');
+  const gender = attr(poi, 'gender');
+  const careof = attr(poa, 'careof') || attr(poi, 'co');
+  const m = attr(poi, 'm');
+  const e = attr(poi, 'e');
+  const dob = attr(poi, 'dob');
+  const yob = attr(poi, 'yob');
+  const house = attr(poa, 'house');
+  const street = attr(poa, 'street');
+  const loc = attr(poa, 'loc') || attr(poa, 'lm');
+  const vtc = attr(poa, 'vtc');
+  const pc = attr(poa, 'pc');
+  const po = attr(poa, 'po');
+  const subdist = attr(poa, 'subdist');
+  const dist = attr(poa, 'dist');
+  const state = attr(poa, 'state');
+  const country = attr(poa, 'country') || 'India';
+  const photoBase64 = typeof uidData.Pht === 'string' ? uidData.Pht.trim() : null;
+
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
   const firstName = parts[0] || '';
-  const lastName = parts.length > 1 ? parts[parts.length-1] : '';
-  const middleName = parts.length > 2  ? parts.slice(1,-1).join(' ') : '';
-  let fatherName = null;
-  if (careof) {
-    const fm = careof.match(/(?:S\/O|D\/O|C\/O|W\/O)[\s:]+(.+)/i);
-    fatherName = fm?.[1]?.trim() || null;
-  }
+  const lastName = parts.length > 1 ? parts[parts.length - 1] : '';
+  const middleName = parts.length > 2 ? parts.slice(1, -1).join(' ') : '';
+  // Care-of is ambiguous (S/O, D/O, C/O, W/O); never infer a father relationship.
+  const fatherName = null;
   let dobIso = null;
   if (dob) {
     const p = dob.split('-');
-    if (p.length === 3) dobIso = p[2].length === 4 ? `${p[2]}-${p[1]}-${p[0]}` : `${p[0]}-${p[1]}-${p[2]}`;
+    if (p.length === 3) dobIso = p[0].length === 4 ? dob : (p[2].length === 4 ? `${p[2]}-${p[1]}-${p[0]}` : null);
   }
-  const gMap = { M:'male', F:'female', T:'other' };
+  const genderMap = { M: 'male', F: 'female', T: 'other' };
+
   return {
-    aadhaarHash, referenceId, kycTimestamp, uid, name, dob, gender, careof, m, e,
-    house, street, loc, vtc, pc, photoBase64,
-    photoDataUrl: photoBase64 ? `data:image/jpeg;base64,${photoBase64}` : null,
-    fullName: name, firstName, lastName, middleName, fatherName,
-    dateOfBirth: dobIso, gender: gender ? (gMap[gender.toUpperCase()]||gender.toLowerCase()) : null,
-    address: [house, street, loc, vtc].filter(Boolean).join(', ')||null,
-    city: vtc, pincode: pc,
+    referenceId, kycTimestamp, name, dob, yearOfBirth: yob,
+    gender: gender ? (genderMap[gender.toUpperCase()] || gender.toLowerCase()) : null,
+    careof, m, e, house, street, loc, vtc, po, subdist, dist, state, country, pc,
+    photoBase64, fullName: name, firstName, lastName, middleName, fatherName,
+    dateOfBirth: dobIso,
+    address: [house, street, loc, vtc, po, subdist, dist, state, pc, country].filter(Boolean).join(', ') || null,
+    city: vtc, district: dist, pincode: pc,
   };
 }
 
@@ -278,6 +302,11 @@ function encodePhoto(photoBase64) {
 }
 
 async function run(taskId, payload, helpers) {
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
+    const message = 'UIDAI portal automation is disabled pending compliance approval.';
+    await helpers.updateTask(taskId, { status: 'failed', error_message: message });
+    throw new Error(message);
+  }
   const { updateTask, addTaskLog, db } = helpers;
   const log = makeLogger(taskId, addTaskLog);
   const prisma = db || new PrismaClient();

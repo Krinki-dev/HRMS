@@ -10,16 +10,18 @@ const routes = fs.readFileSync(
   'utf8'
 );
 
-test('employee create and update require sensitive permission for government identifiers', () => {
+test('employee create and update require sensitive permission for supported government identifiers', () => {
+  const expected = "checkSensitivePayloadPermission('employees', 'edit_sensitive', ['panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus'])";
   const createStart = routes.indexOf("router.post(\n  '/',");
   const createEnd = routes.indexOf("\n);", createStart);
   const createRoute = routes.slice(createStart, createEnd);
-  assert.match(createRoute, /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus'\]\)/);
-
+  assert.ok(createRoute.includes(expected));
   const updateStart = routes.indexOf("router.put(\n  '/:id',");
   const updateEnd = routes.indexOf("\n);", updateStart);
   const updateRoute = routes.slice(updateStart, updateEnd);
-  assert.match(updateRoute, /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus'\]\)/);
+  assert.ok(updateRoute.includes(expected));
+  assert.ok(!createRoute.includes("'aadhaarNumber'"));
+  assert.ok(!updateRoute.includes("'aadhaarNumber'"));
 });
 
 test('employee bank account create and update require sensitive permission', () => {

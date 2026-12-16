@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import { employeeApi } from '../../services/employeeApi';
+import EmployeeWorkbookPreviewPanel from './EmployeeWorkbookPreviewPanel';
 import { parseCsvRecords } from '../../utils/csvParser';
 import { Button, Alert } from '../../components/ui/Common';
 
@@ -73,9 +74,6 @@ const COLUMNS = [
   { name:'emergencyContactRel',   key:'emergencyContactRel',   req:false, group:'Emergency',
     label:'Emergency Contact Relation' },
 
-  { name:'aadhaarNumber',         key:'aadhaarNumber',         req:false, group:'Statutory',
-    label:'Aadhaar Number',
-    validate: v => v && !/^\d{12}$/.test(v.replace(/\s/g,'')) ? 'Must be 12 digits' : null },
   { name:'panNumber',             key:'panNumber',             req:false, group:'Statutory',
     label:'PAN Number',
     validate: v => v && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v.toUpperCase())
@@ -106,6 +104,8 @@ function parseCSV(text) {
   if (parsed.error) return parsed;
   const [headerRow, ...dataRows] = parsed.records;
   const headers = headerRow.map((h) => h.replace(/\*/g, '').trim());
+  const forbiddenIdentityColumns = headers.filter((header) => /(aadhaar|aadhar)/i.test(header));
+  if (forbiddenIdentityColumns.length) return { error: 'Aadhaar/Aadhar columns are not accepted in HR employee imports. Remove these columns and use the candidate-led identity process.' };
   const missing = REQUIRED_NAMES.filter((name) => !headers.includes(name));
   if (missing.length) return { error: `Missing required columns: ${missing.join(', ')}` };
 
@@ -201,13 +201,19 @@ export default function EmployeeImportPage() {
         <div>
           <h1 className="text-xl font-bold text-gray-900">Import Employees</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Bulk-add employees via CSV — {COLUMNS.length} columns supported
+            XLSX workbook preview plus legacy CSV import — {COLUMNS.length} CSV columns supported
           </p>
         </div>
         <Button variant="outline" onClick={() => navigate('/employees')}>← Back</Button>
       </div>
 
       {}
+      <EmployeeWorkbookPreviewPanel />
+
+      <div className="mb-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">
+        Legacy CSV import below is a separate direct-create workflow. It does not support the multi-sheet workbook preview; Aadhaar/Aadhar numbers are not accepted in either import path.
+      </div>
+
       <div className="grid grid-cols-3 gap-4 mb-5">
         {[
           { n:1, icon:'⬇', title:'Download Template',

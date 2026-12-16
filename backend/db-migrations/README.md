@@ -168,3 +168,22 @@ Do not execute these migrations against live tenant data until:
 - backups and restore procedures are verified; and
 - explicit owner approval is recorded.
 No production/customer database migration has been performed.
+
+
+## PR #6 identity/privacy imports — review and execution boundary
+
+The following files are imported for source review and disposable-CI validation. They are **not approval to execute migrations against production or customer databases**.
+
+- `20261210_add_aadhaar_verification_requested_flag.sql` adds only `employees.aadhaar_verification_requested`. This is a request/preference flag, not proof of Aadhaar verification.
+- `20261210_remove_legacy_hr_aadhaar_draft_data.sql` clears legacy draft Aadhaar hashes and removes only the `aadhaarRaw` property from valid JSON step-one payloads. It aborts the transaction if any draft payload is malformed so that data is not silently discarded.
+- `20261216_candidate_verification_rls_policies.sql` applies tenant-scoped RLS to candidate verification sessions and append-only consent events. Apply only after `20261210_candidate_verification_sessions.sql` has created both tables.
+
+The operational PostgreSQL migration baseline and tenant deployment path remain unresolved. Before applying either tenant migration, establish the canonical PostgreSQL baseline, confirm the target tenant schema, take and verify a restorable backup, and complete a reviewed upgrade test. Do not use the legacy SQL Server migration directory or run `prisma migrate reset` against any database with data.
+
+### Aadhaar identifier secret
+
+New Aadhaar lookup identifiers use versioned tenant-scoped HMAC. Configure `AADHAAR_HMAC_KEY` as a dedicated random secret of at least 32 bytes in the secret manager for each environment. Do not reuse `ENCRYPTION_KEY`, do not commit the real value, and do not rotate it without a planned key-version/rehash process. Legacy SHA-256 rows are upgraded lazily only when a tenant-scoped lookup is performed and the HMAC secret is available.
+
+### UIDAI portal automation release gate
+
+HR-operated UIDAI browser automation, OTP/CAPTCHA input routes, the duplicate KYC route tree and the KYC worker are hard-disabled. They must remain disabled until legal/employer eligibility, UIDAI service-provider role, trusted XML signature verification and compliance release approval are documented. Candidates must interact with UIDAI themselves; HRMS must not collect their OTP or CAPTCHA.

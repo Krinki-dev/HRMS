@@ -15,8 +15,11 @@ const valid = {
 };
 
 test('employee workbook defines relational child sheets with stable Employee Code references', () => {
+  assert.equal(EMPLOYEE_WORKBOOK_SCHEMA.version, 3);
   assert.deepEqual(EMPLOYEE_WORKBOOK_SCHEMA.sheets.map((sheet) => sheet.name), [
-    'Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment',
+    'Employees', 'IdentityVerification', 'ContactDetails', 'Addresses', 'Family',
+    'Education', 'EmploymentLifecycle', 'DocumentsIndex',
+    'ReferenceData', 'PreviousEmployment',
   ]);
   for (const sheet of EMPLOYEE_WORKBOOK_SCHEMA.sheets.filter((item) => item.parent)) {
     assert.equal(sheet.parent.field, 'employeeCode');
@@ -26,8 +29,15 @@ test('employee workbook defines relational child sheets with stable Employee Cod
   assert.equal(EMPLOYEE_WORKBOOK_SCHEMA.sheets.some((sheet) => sheet.fields.aadhaarNumber), false);
 });
 
-test('validates a relational employee workbook', () => {
-  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, valid, { mode: 'upsert' });
+test('requires the Employees worksheet before accepting a workbook preview', () => {
+  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, {
+    ContactDetails: [{ employeeCode: 'EMP0001', phone: '9876543210' }],
+  }, { mode: 'create-only' });
+  assert.ok(result.errors.some((error) => error.sheet === 'Employees' && /Required worksheet/.test(error.message)));
+});
+
+test('validates a relational employee workbook for create-only mode', () => {
+  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, valid, { mode: 'create-only' });
   assert.equal(result.valid, true);
   assert.equal(result.rowCount, 6);
   assert.deepEqual(result.errors, []);
@@ -40,7 +50,7 @@ test('rejects child rows whose Employee Code is not present in Employees sheet',
   assert.ok(result.errors.some((error) => error.sheet === 'Family' && error.field === 'employeeCode'));
 });
 
-test('rejects duplicate parent keys, invalid enums, malformed dates and formula objects', () => {
+test('rejects duplicate parent keys, read-only lifecycle status, malformed dates and formula objects', () => {
   const data = {
     ...valid,
     Employees: [
@@ -52,7 +62,7 @@ test('rejects duplicate parent keys, invalid enums, malformed dates and formula 
   };
   const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data);
   assert.ok(result.errors.some((error) => error.field === 'employeeCode' && /Duplicate/.test(error.message)));
-  assert.ok(result.errors.some((error) => error.field === 'status' && /one of/.test(error.message)));
+  assert.ok(result.errors.some((error) => error.field === 'status' && /read-only/.test(error.message)));
   assert.ok(result.errors.some((error) => error.field === 'dateOfJoining'));
   assert.ok(result.errors.some((error) => error.field === 'phone' && /Formula/.test(error.message)));
 });
@@ -79,7 +89,11 @@ test('supports only explicit non-destructive conflict modes', () => {
 });
 
 test('requires explicit child record IDs for update-only and forbids them in create-only', () => {
-  const updateResult = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, valid, { mode: 'update-only' });
+  const updateData = {
+    ...valid,
+    Employees: [{ employeeCode: 'EMP0001', firstName: 'Asha', lastName: 'Sharma' }],
+  };
+  const updateResult = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, updateData, { mode: 'update-only' });
   assert.ok(updateResult.errors.some((error) => error.sheet === 'Family' && error.field === 'recordId'));
   const createData = {
     ...valid,
@@ -89,11 +103,68 @@ test('requires explicit child record IDs for update-only and forbids them in cre
   assert.ok(createResult.errors.some((error) => error.sheet === 'Family' && error.field === 'recordId'));
 });
 
-test('requires Employee Code and accepts native Excel date values', () => {
-  const data = {
-    Employees: [{ firstName: 'Asha', lastName: 'Sharma', dateOfJoining: new Date('2026-01-01T00:00:00.000Z') }],
+test('date of joining is allowed only when creating a new employee', () => {
+  assert.equal(validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, valid, { mode: 'create-only' }).valid, true);
+  for (const mode of ['update-only', 'upsert']) {
+    const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, valid, { mode });
+    assert.ok(result.errors.some((error) => error.field === 'dateOfJoining' && /only be set when creating/.test(error.message)));
+  }
+});
+
+test('identity and lifecycle sheets cannot assert consent or bypass authorized lifecycle workflows', () => {
+  const identity = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, {
+    ...valid,
+    IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarVerificationRequested: true }],
+  }, { mode: 'create-only' });
+  assert.ok(identity.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'aadhaarVerificationRequested' && /read-only/.test(error.message)));
+
+  const lifecycle = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, {
+    ...valid,
+    EmploymentLifecycle: [{
+      employeeCode: 'EMP0001', eventType: 'exit', effectiveDate: '2026-02-01', reason: 'Resignation',
+    }],
+  }, { mode: 'create-only' });
+  assert.ok(lifecycle.errors.some((error) => error.sheet === 'EmploymentLifecycle' && error.field === 'eventType' && /read-only/.test(error.message)));
+  assert.ok(lifecycle.errors.some((error) => error.sheet === 'EmploymentLifecycle' && error.field === 'effectiveDate' && /read-only/.test(error.message)));
+});
+
+test('rejects Aadhaar, KYC reference and OTP fields from identity workbook rows', () => {
+  const unsafe = {
+    ...valid,
+    IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarNumber: '123456789012', otp: '123456', aadhaarVerificationRequested: true }],
   };
-  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data);
-  assert.ok(result.errors.some((error) => error.sheet === 'Employees' && error.field === 'employeeCode'));
-  assert.ok(!result.errors.some((error) => error.field === 'dateOfJoining'));
+  const rejected = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, unsafe, { mode: 'create-only' });
+  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'aadhaarNumber' && /Unknown column/.test(error.message)));
+  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'otp' && /Unknown column/.test(error.message)));
+  assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'aadhaarVerificationRequested' && /read-only/.test(error.message)));
+});
+
+test('sample XLSX template round-trips relational worksheets without identity or lifecycle sample assertions', () => {
+  const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('../modules/employees/employeeWorkbookXlsx');
+  const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA);
+  const parsed = parseEmployeeWorkbook(workbook, EMPLOYEE_WORKBOOK_SCHEMA);
+  assert.deepEqual(
+    Object.keys(parsed.sheets).sort(),
+    EMPLOYEE_WORKBOOK_SCHEMA.sheets.filter((sheet) => sheet.name !== 'BankDetails').map((sheet) => sheet.name).sort(),
+  );
+  assert.equal(parsed.sheets.Employees[0].employeeCode, 'EMP-SAMPLE-001');
+  assert.equal(parsed.sheets.ContactDetails[0].employeeCode, 'EMP-SAMPLE-001');
+  assert.equal(parsed.sheets.Addresses[0].employeeCode, 'EMP-SAMPLE-001');
+  assert.equal(parsed.sheets.IdentityVerification.length, 0);
+  const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode: 'create-only' });
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors));
+});
+
+test('rejects user-supplied values in read-only export worksheets', () => {
+  const data = {
+    ...valid,
+    DocumentsIndex: [{
+      recordId: '123e4567-e89b-42d3-a456-426614174000',
+      employeeCode: 'EMP0001',
+      documentType: 'identity',
+      documentName: 'ID proof',
+    }],
+  };
+  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data, { mode: 'create-only' });
+  assert.ok(result.errors.some((error) => error.sheet === 'DocumentsIndex' && error.field === 'documentName' && /read-only/.test(error.message)));
 });
