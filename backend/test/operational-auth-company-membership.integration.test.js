@@ -65,6 +65,8 @@ test('Operational route guard verifies the authenticated user is active in the s
   assert.equal(foreignRole.nextCalled, false);
   assert.equal(foreignRole.res.statusCode, 403);
 
+  // Free the unique Employee link from User B before corrupting User A's link.
+  await db.users.update({ where: { id: userB.id }, data: { employee_id: null } });
   await db.users.update({
     where: { id: userA.id },
     data: { role_id: roleA.id, employee_id: employeeB.id },
