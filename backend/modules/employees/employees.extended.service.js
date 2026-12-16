@@ -102,11 +102,35 @@ const draftService = {
   },
 
   async completeDraft(db, companyId, draftId) {
-    await db.employee_onboarding_draft.updateMany({
-      where: { id: draftId, company_id: companyId },
-      data: { is_complete: true, last_saved_at: new Date() },
-    });
-    return { completed: true };
+    return db.$transaction(async (tx) => {
+      const draft = await tx.employee_onboarding_draft.findFirst({
+        where: { id: draftId, company_id: companyId },
+        select: { id: true, employee_id: true, is_complete: true },
+      });
+      if (!draft) throw new Error('DRAFT_NOT_FOUND');
+      if (!draft.employee_id) throw new Error('EMPLOYEE_CONVERSION_REQUIRED');
+
+      const employee = await tx.employees.findFirst({
+        where: { id: draft.employee_id, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('LINKED_EMPLOYEE_NOT_FOUND');
+      if (draft.is_complete) {
+        return { completed: true, employeeId: employee.id, alreadyCompleted: true };
+      }
+
+      const updated = await tx.employee_onboarding_draft.updateMany({
+        where: {
+          id: draftId,
+          company_id: companyId,
+          employee_id: employee.id,
+          is_complete: false,
+        },
+        data: { is_complete: true, last_saved_at: new Date() },
+      });
+      if (updated.count !== 1) throw new Error('DRAFT_STATE_CHANGED');
+      return { completed: true, employeeId: employee.id, alreadyCompleted: false };
+    }, { isolationLevel: 'Serializable' });
   },
 
   async listDrafts(db, companyId, createdBy = null) {
@@ -297,6 +321,7 @@ const educationService = {
 
   async bulkReplace(db, companyId, employeeId, rows) {
     if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    if (rows.length === 0) return { count: 0 };
     return db.$transaction(async (tx) => {
       await requireCompanyEmployee(tx, companyId, employeeId);
       await tx.employee_education.updateMany({
@@ -421,6 +446,7 @@ const familyService = {
 
   async bulkReplace(db, companyId, employeeId, rows) {
     if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    if (rows.length === 0) return { count: 0 };
     return db.$transaction(async (tx) => {
       await requireCompanyEmployee(tx, companyId, employeeId);
       await tx.employee_family.updateMany({
@@ -520,6 +546,7 @@ const prevEmploymentService = {
 
   async bulkReplace(db, companyId, employeeId, rows) {
     if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    if (rows.length === 0) return { count: 0 };
     return db.$transaction(async (tx) => {
       await requireCompanyEmployee(tx, companyId, employeeId);
       await tx.employee_prev_employment.updateMany({
