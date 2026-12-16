@@ -1,5 +1,16 @@
 ﻿const { encrypt, decrypt } = require('../../shared/utils/encryption');
 
+function stripSensitiveAadhaarFields(value) {
+  const blocked = new Set(['aadhaarRaw', 'aadhaarNumber', 'aadhaar_number', 'aadhaarHash', 'kycId', 'kycPhoto', 'centralKycId']);
+  if (Array.isArray(value)) return value.map(stripSensitiveAadhaarFields);
+  if (!value || typeof value !== 'object') return value;
+  const safe = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (!blocked.has(key)) safe[key] = stripSensitiveAadhaarFields(child);
+  }
+  return safe;
+}
+
 function safeJson(str, fallback = null) {
   try { return str ? JSON.parse(str) : fallback; } catch { return fallback; }
 }
@@ -11,21 +22,20 @@ const draftService = {
       where: { id: draftId, company_id: companyId, is_complete: false },
     });
     if (!d) return null;
-    const step1 = safeJson(d.step1_data);
-    if (step1 && typeof step1 === 'object') delete step1.aadhaarRaw;
+    const step1 = stripSensitiveAadhaarFields(safeJson(d.step1_data, {}));
     return {
       id: d.id,
       employeeId: d.employee_id,
       currentStep: d.current_step,
       completedSteps: safeJson(d.completed_steps, []),
       step1,
-      step2: safeJson(d.step2_data),
-      step3: safeJson(d.step3_data, []),
-      step4: safeJson(d.step4_data, []),
-      step5: safeJson(d.step5_data, []),
-      step6: safeJson(d.step6_data, []),
-      step7: safeJson(d.step7_data),
-      step8: safeJson(d.step8_data),
+      step2: stripSensitiveAadhaarFields(safeJson(d.step2_data, {})),
+      step3: stripSensitiveAadhaarFields(safeJson(d.step3_data, [])),
+      step4: stripSensitiveAadhaarFields(safeJson(d.step4_data, [])),
+      step5: stripSensitiveAadhaarFields(safeJson(d.step5_data, [])),
+      step6: stripSensitiveAadhaarFields(safeJson(d.step6_data, [])),
+      step7: stripSensitiveAadhaarFields(safeJson(d.step7_data, {})),
+      step8: stripSensitiveAadhaarFields(safeJson(d.step8_data, {})),
       lastSavedAt: d.last_saved_at,
     };
   },
@@ -46,10 +56,7 @@ const draftService = {
   },
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
-    if (stepNumber === 1 && data && typeof data === 'object' && !Array.isArray(data)) {
-      const { aadhaarRaw, ...safeStepData } = data;
-      data = safeStepData;
-    }
+    data = stripSensitiveAadhaarFields(data);
     if (employeeId) {
       const linkedEmployee = await db.employees.findFirst({
         where: {
