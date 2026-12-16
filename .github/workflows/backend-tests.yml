@@ -95,6 +95,8 @@ jobs:
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261128_central_rls_policy_completion.sql
       - name: Apply candidate verification consent migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261210_candidate_verification_sessions.sql && npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261210_candidate_verification_sessions.sql
+      - name: Apply candidate verification RLS policies after ledger creation
+        run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261216_candidate_verification_rls_policies.sql && npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261216_candidate_verification_rls_policies.sql
       - name: Seed Central auth and RLS fixtures
         run: npx prisma db execute --schema=prisma/central.prisma --file=test/ci/central-rls-seed.sql
       - name: Seed fresh Central bootstrap fixtures
