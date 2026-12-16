@@ -113,7 +113,6 @@ const lifecycleService = {
             id: salaryInput.salaryStructureId,
             company_id: companyId,
             deleted_at: null,
-            is_active: true,
           },
           select: { id: true },
         });
