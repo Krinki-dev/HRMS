@@ -393,9 +393,10 @@ router.post('/kyc/save-after-review', requireUidaiPortalRelease, async (req, res
 });
 
 router.get('/tasks', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { status } = req.query;
-    const where = { company_id: req.user.companyId };
+    const where = { company_id: req.user.companyId, task_type: { not: 'aadhaar_kyc' } };
     if (status) where.status = status;
     const tasks = await req.db.automation_tasks.findMany({
       where, orderBy: { created_at: 'desc' }, take: 100,
@@ -405,7 +406,7 @@ router.get('/tasks', async (req, res) => {
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
-router.get('/task/:taskId', async (req, res) => {
+router.get('/task/:taskId', requireUidaiPortalRelease, async (req, res) => {
   try {
     const task = await req.db.automation_tasks.findFirst({
       where: { id: req.params.taskId, company_id: req.user.companyId },
