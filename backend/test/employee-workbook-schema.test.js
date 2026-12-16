@@ -28,6 +28,13 @@ test('employee workbook defines relational child sheets with stable Employee Cod
   assert.equal(EMPLOYEE_WORKBOOK_SCHEMA.sheets.some((sheet) => sheet.fields.aadhaarNumber), false);
 });
 
+test('requires the Employees worksheet before accepting a workbook preview', () => {
+  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, {
+    ContactDetails: [{ employeeCode: 'EMP0001', phone: '9876543210' }],
+  }, { mode: 'create-only' });
+  assert.ok(result.errors.some((error) => error.sheet === 'Employees' && /Required worksheet/.test(error.message)));
+});
+
 test('validates a relational employee workbook', () => {
   const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, valid, { mode: 'upsert' });
   assert.equal(result.valid, true);
