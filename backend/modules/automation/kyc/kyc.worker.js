@@ -3,7 +3,6 @@ const fs   = require('fs');
 const os   = require('os');
 const crypto = require('crypto');
 const { XMLParser, XMLValidator } = require('fast-xml-parser');
-const { PrismaClient } = require('@prisma/client');
 const { upsertKycRecord } = require('../../../shared/utils/centralDb');
 const { encrypt }         = require('../../../shared/utils/encryption');
 const logger = require('../../../shared/utils/logger');
@@ -175,7 +174,8 @@ async function extractCaptcha(log, page) {
   return null;
 }
 
-async function pollForInput(log, prisma, taskId, key, timeoutMs) {
+async function pollForInput(log, prisma, taskId, key, timeoutMs, companyId) {
+  if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
   const deadline    = Date.now() + timeoutMs;
   let   lastBeat    = Date.now();
   await log(`${THEME.ICONS.WAIT} Waiting for HR input: "${key}" (${timeoutMs/60000} min max)`);
@@ -185,8 +185,8 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
       await log(`Still waiting for "${key}"... ${rem} min remaining`);
       lastBeat = Date.now();
     }
-    const task = await prisma.automation_tasks.findUnique({
-      where:  { id: taskId },
+    const task = await prisma.automation_tasks.findFirst({
+      where: { id: taskId, company_id: companyId },
       select: { input_data: true, status: true },
     });
     if (!task)                       throw new Error('Task not found');
@@ -196,12 +196,14 @@ async function pollForInput(log, prisma, taskId, key, timeoutMs) {
       try { d = JSON.parse(task.input_data); } catch {}
       if (key === 'captcha' && d.refreshCaptcha) {
         await log('HR requested captcha refresh');
-        await prisma.automation_tasks.update({ where:{id:taskId}, data:{input_data:null} });
+        const cleared = await prisma.automation_tasks.updateMany({ where: { id: taskId, company_id: companyId }, data: { input_data: null } });
+        if (cleared.count !== 1) throw new Error('Task not found');
         return { __refresh: true }; 
       }
       if (d[key]) {
         const result = key === 'confirm' ? d : d[key];
-        await prisma.automation_tasks.update({ where:{id:taskId}, data:{input_data:null} });
+        const cleared = await prisma.automation_tasks.updateMany({ where: { id: taskId, company_id: companyId }, data: { input_data: null } });
+        if (cleared.count !== 1) throw new Error('Task not found');
         await log(`${THEME.ICONS.SUCCESS} Received "${key}" from HR`);
         return result;
       }
@@ -302,15 +304,18 @@ function encodePhoto(photoBase64) {
 }
 
 async function run(taskId, payload, helpers) {
+  const { aadhaarNumber, companyId, centralTenantId, mode = 'direct' } = payload || {};
+  const { updateTask, addTaskLog, db } = helpers || {};
+  if (!companyId || !db || typeof updateTask !== 'function' || typeof addTaskLog !== 'function') {
+    throw new Error('A tenant-scoped Operational database and authenticated company context are required.');
+  }
+  const log = makeLogger(taskId, addTaskLog);
+  const prisma = db;
   if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
     const message = 'UIDAI portal automation is disabled pending compliance approval.';
-    await helpers.updateTask(taskId, { status: 'failed', error_message: message });
+    await updateTask(taskId, { status: 'failed', error_message: message });
     throw new Error(message);
   }
-  const { updateTask, addTaskLog, db } = helpers;
-  const log = makeLogger(taskId, addTaskLog);
-  const prisma = db || new PrismaClient();
-  const shouldDisconnectPrisma = !db;
   let playwright, AdmZip;
   try { playwright = require('playwright'); } catch {
     const msg = 'Playwright not installed.';
@@ -323,7 +328,6 @@ async function run(taskId, payload, helpers) {
     throw new Error(msg);
   }
 
-  const { aadhaarNumber, companyId, centralTenantId, mode = 'direct' } = payload;
   if (!centralTenantId) throw new Error('Central tenant context is required to persist KYC data.');
   const clean = (aadhaarNumber || '').replace(/\s/g, '');
   await log(`${THEME.ICONS.AADHAAR} Initializing KYC for Aadhaar: ${clean.slice(0,4)}...${clean.slice(-4)}`);
@@ -359,7 +363,7 @@ async function run(taskId, payload, helpers) {
     captchaLoop: while (true) {
       const captchaImg = await extractCaptcha(log, page);
       await updateTask(taskId, { status: 'captcha_required', captcha_image: captchaImg });
-      const result = await pollForInput(log, prisma, taskId, 'captcha', T.CAPTCHA_TIMEOUT);
+      const result = await pollForInput(log, prisma, taskId, 'captcha', T.CAPTCHA_TIMEOUT, companyId);
       if (result?.__refresh) {
         await page.reload();
         await page.waitForSelector("input[name='uid']");
@@ -375,7 +379,7 @@ async function run(taskId, payload, helpers) {
     await page.waitForSelector("input[name='otp']", { timeout: T.OTP_TIMEOUT });
     await log(`${THEME.ICONS.SUCCESS} OTP sent to employee mobile`);
     await updateTask(taskId, { status: 'otp_required' });
-    const otpText = await pollForInput(log, prisma, taskId, 'otp', T.OTP_TIMEOUT);
+    const otpText = await pollForInput(log, prisma, taskId, 'otp', T.OTP_TIMEOUT, companyId);
     await updateTask(taskId, { status: 'running' });
     await tryFill(log, 'OTP field', page, ["input[name='otp']"], otpText);
     await tryClick(log, 'Login OTP submit', page, ["button:has-text('Login')", "button[type='submit']"]);
@@ -401,7 +405,7 @@ async function run(taskId, payload, helpers) {
     const photoDataUrl = encodePhoto(kyc.photoBase64);
     const reviewData = { ...kyc, photo: photoDataUrl, shareCode, method: 'otp_based' };
     await updateTask(taskId, { status: 'review_required', result_data: JSON.stringify(reviewData) });
-    const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT);
+    const confirmation = await pollForInput(log, prisma, taskId, 'confirm', T.REVIEW_TIMEOUT, companyId);
     if (confirmation.confirm !== 'YES') throw new Error('Review not confirmed');
     const kycRecord = await upsertKycRecord(centralTenantId, kyc.aadhaarHash, {
       method: 'otp_based',
@@ -428,7 +432,6 @@ async function run(taskId, payload, helpers) {
   } finally {
     if (browser) await browser.close().catch(()=>{});
     fs.rmSync(tmpDir, { recursive: true, force: true });
-    if (shouldDisconnectPrisma) await prisma.$disconnect().catch(()=>{});
   }
 }
 
