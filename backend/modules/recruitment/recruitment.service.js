@@ -56,8 +56,6 @@ async function filterInterviewFeedbackByCompany(db, companyId, interviews) {
     where: {
       id: { in: interviewerIds },
       company_id: companyId,
-      is_active: true,
-      deleted_at: null,
     },
     select: { id: true },
   });
