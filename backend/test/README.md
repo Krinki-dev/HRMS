@@ -217,7 +217,17 @@ GitHub Actions creates the disposable Operational schema as the database adminis
 
 This improves the quality of the existing company-scope integration tests. It does **not** create Operational RLS policies or replace the required full two-company coverage of every module, relation, export, raw SQL path and worker. GAP-0002 remains open until that matrix is implemented and required in CI.
 
-The Backend Tests workflow now connects the Payroll and Compliance PostgreSQL integration suites through `hrms_operational_app`, not the database owner. The `expenses-company-ownership.integration.test.js` suite uses the same restricted URL and verifies foreign employee claim creation, company claim listing/detail/deletion, and claim-item ownership. These suites are real PostgreSQL tests, but they are still a selected module subset; they do not close GAP-0002.
+The Backend Tests workflow now connects the Payroll and Compliance PostgreSQL integration suites through `hrms_operational_app`, not the database owner. The following two-company suites use the same restricted URL:
+
+- `expenses-company-ownership.integration.test.js` — claim creation/list/detail/delete, approval and item ownership.
+- `dashboard-company-ownership.integration.test.js` — employee/attendance/leave/requisition/birthday metrics, activity feed and Reports attendance.
+- `performance-company-ownership.integration.test.js` — goal/appraisal dashboard, team lists, approval and finalization.
+- `assets-company-ownership.integration.test.js` — rejects return/settlement for a foreign Employee allocation.
+- `automation-task-company-ownership.integration.test.js` — task updates, logs and screenshots require task/company match.
+- `notifications-company-ownership.integration.test.js` — announcement audiences and read markers require company match.
+- `audit-company-ownership.integration.test.js` — audit list/detail/export and actor lookup are company-scoped.
+
+Static/unit controls include `operational-model-ownership-inventory.test.js` (all 87 models classified) and `auth-company-context.test.js` (missing company identity and platform-admin company selection fail closed). These are real PostgreSQL tests plus static guards, but still a selected module subset; they do not close GAP-0002.
 
 
 
