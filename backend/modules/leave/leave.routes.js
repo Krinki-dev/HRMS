@@ -2,10 +2,11 @@
 const router  = express.Router();
 const ctrl    = require('./leave.controller');
 const auth    = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 router.use(checkModuleEnabled('leave'));
 
 router.get('/dashboard',                  ctrl.dashboard);
