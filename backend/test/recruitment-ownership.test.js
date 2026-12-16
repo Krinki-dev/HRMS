@@ -74,13 +74,43 @@ test('offer acceptance refuses an offer belonging to another company', async () 
   let updateCalled = false;
   let where;
   const db = {
-    offers: {
-      findFirst: async (args) => { where = args.where; return null; },
-      update: async () => { updateCalled = true; },
-    },
+    $transaction: async (callback) => callback({
+      offers: {
+        findFirst: async (args) => { where = args.where; return null; },
+        updateMany: async () => { updateCalled = true; return { count: 1 }; },
+      },
+    }),
   };
   await assert.rejects(recruitment.acceptOffer(db, COMPANY_A, OFFER_ID), /NOT_FOUND/);
   assert.deepEqual(where, { id: OFFER_ID, candidate: { company_id: COMPANY_A, deleted_at: null } });
+  assert.equal(updateCalled, false);
+});
+
+test('offer acceptance cannot overwrite an already-decided offer', async () => {
+  let updateCalled = false;
+  const db = {
+    $transaction: async (callback) => callback({
+      offers: {
+        findFirst: async () => ({ id: OFFER_ID, status: 'declined' }),
+        updateMany: async () => { updateCalled = true; return { count: 1 }; },
+      },
+    }),
+  };
+  await assert.rejects(recruitment.acceptOffer(db, COMPANY_A, OFFER_ID), /OFFER_ALREADY_DECIDED/);
+  assert.equal(updateCalled, false);
+});
+
+test('offer decline cannot overwrite an already-accepted offer', async () => {
+  let updateCalled = false;
+  const db = {
+    $transaction: async (callback) => callback({
+      offers: {
+        findFirst: async () => ({ id: OFFER_ID, status: 'accepted', candidate: { id: 'candidate-1', stage: 'offer' } }),
+        updateMany: async () => { updateCalled = true; return { count: 1 }; },
+      },
+    }),
+  };
+  await assert.rejects(recruitment.declineOffer(db, COMPANY_A, OFFER_ID), /OFFER_ALREADY_DECIDED/);
   assert.equal(updateCalled, false);
 });
 
