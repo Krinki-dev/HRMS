@@ -828,7 +828,7 @@ export default function EmployeeProfilePage() {
         }>
         <div className="space-y-4 py-2">
           <Select label="Document Type" required
-            options={Object.entries(DOC_TYPE_LABELS).filter(([v]) => v !== 'aadhaar').map(([v, l]) => ({ value: v, label: l }))}
+            options={Object.entries(DOC_TYPE_LABELS).filter(([v]) => !['aadhaar', 'aadhar'].includes(String(v).toLowerCase())).map(([v, l]) => ({ value: v, label: l }))}
             placeholder="Select type"
             value={docForm.documentType}
             onChange={e => setDocForm(d => ({ ...d, documentType: e.target.value }))}
