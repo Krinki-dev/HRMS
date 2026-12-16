@@ -72,8 +72,26 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     },
   });
 
+  // Deliberately inconsistent child reference: a Company B employee attached
+  // to a Company A payroll run. Company-scoped readers must still reject it.
+  await db.payslips.create({
+    data: {
+      payroll_run_id: runA.id, employee_id: empB.id, month: MONTH, year: YEAR,
+      working_days: 22, present_days: 22, paid_days: 22,
+      gross: 900000, basic: 600000, hra: 300000,
+      pf_employee: 72000, pf_employer: 72000, esi_employee: 10000, esi_employer: 20000,
+      pt: 2500, tds: 15000, lwf_employee: 5000, lwf_employer: 5000,
+      total_deductions: 89500, net_salary: 810500,
+    },
+  });
+
+  await db.tds_declarations.create({
+    data: { employee_id: empB.id, financial_year: '2026-2027' },
+  });
+
   t.after(async () => {
     await db.payroll_publication_deliveries.deleteMany({ where: { payroll_run_id: { in: [runA.id, runB.id] } } }).catch(() => {});
+    await db.tds_declarations.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payslips.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { id: { in: [runA.id, runB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [empA.id, empB.id] } } });
@@ -101,11 +119,43 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     assert.equal(result.summary.totalPT, 2500);
   });
 
+  await t.test('ptSummary excludes a foreign employee linked to this company payroll run', async () => {
+    const result = await complianceService.ptSummary(db, companyA.id, MONTH, YEAR);
+    assert.equal(result.employees.length, 1);
+    assert.equal(result.employees[0].employeeCode, 'CA-001');
+  });
+
+  await t.test('lwfSummary excludes a foreign employee linked to this company payroll run', async () => {
+    const result = await complianceService.lwfSummary(db, companyA.id, MONTH, YEAR);
+    assert.equal(result.employees.length, 1);
+    assert.equal(result.employees[0].employeeCode, 'CA-001');
+  });
+
+  await t.test('TDS self-service declarations reject an employee outside the authenticated company', async () => {
+    await assert.rejects(
+      () => complianceService.getMyDeclaration(db, empB.id, companyA.id, '2026-2027'),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => complianceService.saveDeclaration(db, empB.id, companyA.id, { financialYear: '2026-2027', hraRent: 1000 }),
+      { message: 'NOT_FOUND' },
+    );
+    assert.equal(await db.tds_declarations.count({ where: { employee_id: empB.id, financial_year: '2026-2027' } }), 1);
+  });
+
+  await t.test('TDS self-service accepts the employee belonging to the authenticated company', async () => {
+    const saved = await complianceService.saveDeclaration(db, empA.id, companyA.id, { financialYear: '2026-2027', hraRent: 1000 });
+    assert.equal(saved.employee_id, empA.id);
+    const loaded = await complianceService.getMyDeclaration(db, empA.id, companyA.id, '2026-2027');
+    assert.equal(loaded.id, saved.id);
+  });
+
   await t.test('tdsSummary does not leak another company\'s PAN', async () => {
     const result = await complianceService.tdsSummary(db, companyA.id, MONTH, YEAR);
     assert.equal(result.employees.length, 1);
     assert.equal(result.employees[0].pan, 'AAAAA1111A');
     assert.ok(!result.employees.some((e) => e.pan === 'BBBBB2222B'));
+    assert.equal(result.employees.length, 1);
   });
 
   await t.test('dashboard payrollStats reflect the requesting company only', async () => {
@@ -129,6 +179,15 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     await db.payslips.create({
       data: {
         payroll_run_id: curRunB.id, employee_id: empB.id, month: curMonth, year: curYear,
+        working_days: 22, present_days: 22, paid_days: 22,
+        gross: 900000, basic: 600000, hra: 300000,
+        pf_employee: 72000, pf_employer: 72000, esi_employee: 0, esi_employer: 0,
+        pt: 2500, tds: 15000, total_deductions: 89500, net_salary: 810500,
+      },
+    });
+    await db.payslips.create({
+      data: {
+        payroll_run_id: curRunA.id, employee_id: empB.id, month: curMonth, year: curYear,
         working_days: 22, present_days: 22, paid_days: 22,
         gross: 900000, basic: 600000, hra: 300000,
         pf_employee: 72000, pf_employer: 72000, esi_employee: 0, esi_employer: 0,
