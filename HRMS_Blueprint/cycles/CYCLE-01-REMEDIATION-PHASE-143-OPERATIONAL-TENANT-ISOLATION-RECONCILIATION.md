@@ -122,7 +122,7 @@ No Operational RLS policy was added. No production/customer database migration w
 
 ## Follow-up verification — PR #24
 
-The follow-up implementation on the isolated branch `fix/role-tenant-isolation-ci` extends the Phase 143 reconciliation with selected source fixes and restricted-role PostgreSQL proofs. The verified code head is `553b3a5037151e3fc09ceaa8716afed84bf1632d`.
+The follow-up implementation on the isolated branch `fix/role-tenant-isolation-ci` extends the Phase 143 reconciliation with selected source fixes and restricted-role PostgreSQL proofs. The verified code head is `404959b64fc2dfce2f7d536db746500f877115f1`.
 
 ### Added or strengthened coverage
 
@@ -138,8 +138,8 @@ The follow-up implementation on the isolated branch `fix/role-tenant-isolation-c
 
 ### Exact-head verification
 
-- Backend Tests: run **3636**, **698 passed, 0 failed, 0 skipped**.
-- Tenant Migration PostgreSQL Integration: run **2977**, **passed**.
+- Backend Tests: run **3658**, **706 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration: run **2999**, **passed**.
 - The new two-company integration suites in Backend Tests used `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL` (restricted Operational application role). The separate Tenant Migration PostgreSQL Integration workflow also passed. No production/customer database or migration was used.
 
 ### Remaining P0 work
@@ -151,8 +151,9 @@ Issue #18 remains **OPEN**. This follow-up does not certify the full 87-model ×
 - `companies`: root tenant/company identity table; not a company-owned child record.
 - `otp_store`: active auth path; key is built from tenant ID + operational company ID + normalized email (`buildOtpIdentifier`).
 - `regularization_requests`: active attendance path; ownership is resolved through the employee. PR #24 adds two-company restricted-role list/submit/approve/reject coverage.
-- `leave_encashments`: active payroll input; payroll selects only employees belonging to the run's company. PR #24 seeds a deliberately foreign-company row and proves it is excluded.
-- `payroll_bonuses`: active payroll input; writes validate both payroll-run and employee company, removal validates employee ownership, and processing limits employees to the run's company. PR #24 adds a corrupted foreign-employee regression fixture.
+- `leave_applications` and `leave_balances` are parent-only employee records with a second `leave_type_id` reference. PR #24 scopes all reviewed read/decision paths through both the company-owned employee and company-owned leave type, and validates leave-type ownership before balance writes; restricted-role PostgreSQL tests seed corrupted foreign leave-type rows and verify reads/approvals/cancellations/balance mutations fail closed.
+- `leave_encashments`: active payroll input; PR #24 validates both employee and leave-type ownership during processing, reprocessing and run deletion. Restricted-role PostgreSQL fixtures prove foreign employee rows remain untouched, foreign leave types fail closed, and a foreign encashment linked to a company-owned payslip cannot be reset.
+- `payroll_bonuses`: active payroll input; writes validate run and employee company, while processing and deletion now fail closed if a run contains a bonus for a foreign-company employee. Restricted-role PostgreSQL fixtures verify foreign bonus rows are not processed or deleted.
 - `fnf_settlements`: active employee-exit path; PR #24 now verifies settlement `employee_id` matches the company-scoped exit employee, and scopes salary-structure and leave-type inputs to the same company. A restricted-role PostgreSQL test covers corrupted settlement, salary and leave references.
 - `tds_declarations`: active compliance path; access is resolved through a company-scoped employee; existing Compliance PostgreSQL coverage remains.
 - `expense_claims`: active expenses path; claims are resolved through company-scoped employee ownership; existing Expenses PostgreSQL coverage remains.
