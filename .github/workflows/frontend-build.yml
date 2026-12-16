@@ -10,7 +10,7 @@ on:
       - 'frontend/**'
       - '.github/workflows/frontend-build.yml'
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-build.yml'
