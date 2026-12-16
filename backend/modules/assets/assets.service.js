@@ -66,8 +66,17 @@
     };
   },
 
-  create: async (db, companyId, data) => {
-    return db.assets.create({
+  create: async (db, companyId, data) => db.$transaction(async (tx) => {
+    const branchId = data.branchId || null;
+    if (branchId) {
+      const branch = await tx.branches.findFirst({
+        where: { id: branchId, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
+      });
+      if (!branch) throw new Error('NOT_FOUND');
+    }
+
+    return tx.assets.create({
       data: {
         company_id:      companyId,
         name:            data.name,
@@ -80,15 +89,15 @@
         vendor_name:     data.vendorName      || null,
         warranty_expiry: data.warrantyExpiry  ? new Date(data.warrantyExpiry)  : null,
         amc_expiry:      data.amcExpiry       ? new Date(data.amcExpiry)       : null,
-        branch_id:       data.branchId        || null,
+        branch_id:       branchId,
         condition:       data.condition       || 'good',
         notes:           data.notes           || null,
         status:          'available',
       },
     });
-  },
+  }),
 
-  get: async (db, companyId, id) => {
+  get: async  get: async (db, companyId, id) => {
     const a = await db.assets.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
       include: {
