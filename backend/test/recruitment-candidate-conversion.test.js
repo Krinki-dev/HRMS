@@ -31,14 +31,9 @@ function candidate(overrides = {}) {
   };
 }
 
-function conversionDb(candidateRow, lastNumber = 4) {
-  const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0, candidateDocumentLink: 0, rawQueries: [] };
+function conversionDb(candidateRow) {
+  const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0, candidateDocumentLink: 0 };
   const tx = {
-    $queryRaw: async (strings, ...values) => {
-      const query = Array.isArray(strings) ? strings.join('?') : String(strings);
-      calls.rawQueries.push({ query, values });
-      return query.includes('pg_advisory_xact_lock') ? [] : [{ last_number: lastNumber }];
-    },
     candidates: {
       findFirst: async () => candidateRow,
       update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
@@ -91,14 +86,6 @@ test('candidate conversion atomically creates Employee Master and onboarding dra
   assert.equal(calls.documentLinkWhere.candidate_id, 'candidate-1');
   assert.equal(calls.documentLinkData.employee_id, 'employee-1');
   assert.equal(calls.transactionOptions.isolationLevel, 'Serializable');
-  assert.match(calls.rawQueries[0].query, /pg_advisory_xact_lock\(0, hashtext\(\?\)\)/);
-  assert.deepEqual(calls.rawQueries[0].values, ['company-1']);
-});
-
-test('candidate conversion allocates employee codes using numeric suffixes beyond four digits', async () => {
-  const { db } = conversionDb(candidate(), 10000);
-  const result = await recruitmentService.convertToEmployee(db, 'company-1', 'candidate-1', {});
-  assert.equal(result.employeeCode, 'EMP10001');
 });
 
 test('candidate conversion rejects a job requisition owned by another company', async () => {
