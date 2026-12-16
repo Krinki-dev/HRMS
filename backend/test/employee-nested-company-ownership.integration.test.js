@@ -22,6 +22,25 @@ test('Employee nested bank and document operations cannot cross company boundari
   const employeeB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'NEST-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
   });
+  const branchB = await db.branches.create({ data: { company_id: companyB.id, name: 'Company B Branch' } });
+  const departmentB = await db.departments.create({ data: { company_id: companyB.id, name: 'Company B Department' } });
+  const designationB = await db.designations.create({ data: { company_id: companyB.id, name: 'Company B Designation' } });
+  const roleB = await db.roles.create({ data: { company_id: companyB.id, name: 'Company B HR', permissions: '{}' } });
+  const foreignLogin = await db.users.create({
+    data: {
+      company_id: companyB.id, employee_id: employeeA.id, role_id: roleB.id,
+      name: 'Company B Login', email: 'foreign-login@example.test', password_hash: 'test-hash',
+    },
+  });
+  await db.employees.update({
+    where: { id: employeeA.id },
+    data: {
+      branch_id: branchB.id,
+      department_id: departmentB.id,
+      designation_id: designationB.id,
+      reporting_to: employeeB.id,
+    },
+  });
 
   const bankB = await employees.addBankAccount(db, companyB.id, employeeB.id, {
     bankName: 'Example Bank',
@@ -55,6 +74,11 @@ test('Employee nested bank and document operations cannot cross company boundari
   });
 
   t.after(async () => {
+    await db.users.deleteMany({ where: { id: foreignLogin.id } });
+    await db.employees.update({
+      where: { id: employeeA.id },
+      data: { branch_id: null, department_id: null, designation_id: null, reporting_to: null },
+    });
     await db.employee_bank_accounts.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_documents.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_addresses.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
@@ -62,7 +86,35 @@ test('Employee nested bank and document operations cannot cross company boundari
     await db.employee_family.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_prev_employment.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
+    await db.departments.deleteMany({ where: { id: departmentB.id } });
+    await db.designations.deleteMany({ where: { id: designationB.id } });
+    await db.branches.deleteMany({ where: { id: branchB.id } });
+    await db.roles.deleteMany({ where: { id: roleB.id } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('Company A employee reads suppress corrupted Company B parent and login references', async () => {
+    const detail = await employees.getOne(db, companyA.id, employeeA.id);
+    assert.equal(detail.department, null);
+    assert.equal(detail.designation, null);
+    assert.equal(detail.branch, null);
+    assert.equal(detail.manager, null);
+    assert.equal(detail.loginAccount, null);
+
+    const listed = await employees.list(db, companyA.id, { limit: 20 });
+    const listRow = listed.data.find((row) => row.id === employeeA.id);
+    assert.ok(listRow);
+    assert.equal(listRow.department, null);
+    assert.equal(listRow.designation, null);
+    assert.equal(listRow.branch, null);
+
+    const exported = await employees.exportList(db, companyA.id);
+    const exportRow = exported.find((row) => row.id === employeeA.id);
+    assert.ok(exportRow);
+    assert.equal(exportRow.department, null);
+    assert.equal(exportRow.designation, null);
+    assert.equal(exportRow.branch, null);
+    assert.equal(exportRow.manager, null);
   });
 
   await t.test('Company A cannot create, update or delete bank data for Company B employee', async () => {
