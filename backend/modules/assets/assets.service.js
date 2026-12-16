@@ -58,10 +58,14 @@
     const hasMore = items.length > limit;
     const data    = hasMore ? items.slice(0, -1) : items;
     return {
-      data: data.map(a => ({
-        ...a,
-        currentHolder: a.allocations[0] ? empMap[a.allocations[0].employee_id] || null : null,
-      })),
+      data: data.map(a => {
+        const ownedAllocations = a.allocations.filter(al => empMap[al.employee_id]);
+        return {
+          ...a,
+          allocations: ownedAllocations,
+          currentHolder: ownedAllocations[0] ? empMap[ownedAllocations[0].employee_id] : null,
+        };
+      }),
       pagination: { hasMore, cursor: hasMore ? data[data.length - 1].id : null },
     };
   },
@@ -113,9 +117,12 @@
     }) : [];
     const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
 
+    // Allocation rows contain employee-linked details (including FnF deductions).
+    // The asset FK alone does not prove the scalar employee_id belongs to this company.
+    const ownedAllocations = a.allocations.filter(al => empMap[al.employee_id]);
     return {
       ...a,
-      allocations: a.allocations.map(al => ({ ...al, employee: empMap[al.employee_id] || null })),
+      allocations: ownedAllocations.map(al => ({ ...al, employee: empMap[al.employee_id] })),
     };
   },
 
