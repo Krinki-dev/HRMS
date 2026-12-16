@@ -224,10 +224,10 @@ const employeeService = {
       orderBy: { employee_code: 'asc' },
       take:    2000,
       include: {
-        department:  { select: { id: true, name: true } },
-        designation: { select: { id: true, name: true } },
-        branch:      { select: { id: true, name: true } },
-        manager:     { select: { id: true, first_name: true, last_name: true } },
+        department:  { select: { id: true, name: true, company_id: true } },
+        designation: { select: { id: true, name: true, company_id: true } },
+        branch:      { select: { id: true, name: true, company_id: true } },
+        manager:     { select: { id: true, first_name: true, last_name: true, company_id: true } },
       },
     });
 
