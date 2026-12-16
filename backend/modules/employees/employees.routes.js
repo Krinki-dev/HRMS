@@ -69,6 +69,21 @@ const workbookUpload = multer({
 router.use(auth);
 router.use(checkModuleEnabled('employees'));
 
+function rejectAadhaarNumberInput(req, res, next) {
+  const containsAadhaar = (value) => {
+    if (!value || typeof value !== 'object') return false;
+    if (Object.prototype.hasOwnProperty.call(value, 'aadhaarNumber') ||
+        Object.prototype.hasOwnProperty.call(value, 'aadhaar_number') ||
+        Object.prototype.hasOwnProperty.call(value, 'aadhaarRaw')) return true;
+    return Object.values(value).some(containsAadhaar);
+  };
+  if (containsAadhaar(req.body)) {
+    return sendError(res, 'VALIDATION', 'Aadhaar numbers are not accepted in HR employee APIs. Use the voluntary candidate/employee-led verification process or an alternative identity document.', 400);
+  }
+  return next();
+}
+
+
 // Nested employee resources must resolve their parent inside the authenticated company.
 const requireCompanyEmployee = require('./employeeOwnership.middleware');
 router.use('/:id/addresses', requireCompanyEmployee);
@@ -94,19 +109,6 @@ const ext = (fn) => (req, res, next) => {
   return extCtrl[fn](req, res, next);
 };
 
-router.post(
-  '/check-aadhaar',
-  requireSetupComplete,
-  checkPermission('employees', 'create'),
-  ext('checkAadhaar')
-);
-
-router.post(
-  '/drafts/check-duplicate',
-  requireSetupComplete,
-  checkPermission('employees', 'create'),
-  ext('checkDuplicate')
-);
 router.get('/drafts', checkPermission('employees', 'create'), ext('listDrafts'));
 router.post(
   '/drafts',
@@ -146,7 +148,8 @@ router.post(
   '/bulk-import',
   requireSetupComplete,
   checkPermission('employees', 'create'),
-  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
+  rejectAadhaarNumberInput,
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.bulkImport
 );
 router.get('/bulk-import/template.xlsx', checkPermission('employees', 'view'), ctrl.downloadWorkbookTemplate);
@@ -172,7 +175,8 @@ router.post(
   '/',
   requireSetupComplete,
   checkPermission('employees', 'create'),
-  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
+  rejectAadhaarNumberInput,
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.create
 );
 
@@ -198,7 +202,8 @@ router.put(
   '/:id',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
-  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
+  rejectAadhaarNumberInput,
+  checkSensitivePayloadPermission('employees', 'edit_sensitive', ['panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus']),
   ctrl.update
 );
 router.delete(
@@ -228,7 +233,7 @@ router.put(
   ctrl.uploadPhoto
 );
 
-router.post('/:id/update-request', reqCtrl.submit);
+router.post('/:id/update-request', rejectAadhaarNumberInput, reqCtrl.submit);
 
 router.get('/:id/bank', checkSensitivePermission('employees', 'view_sensitive'), ctrl.getBankAccounts);
 router.post(
