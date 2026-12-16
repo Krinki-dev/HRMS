@@ -2,8 +2,8 @@
 
 // Shift and holiday administration is an HR-admin capability. JWTs may carry
 // canonical role slugs or seeded display labels; normalize before allowlisting.
-// Keep this guard scoped to Attendance shift/holiday mutations, not general
-// Settings or database-configuration endpoints.
+// Use this guard for operational HR-setting mutations, not company profile or
+// database-configuration endpoints.
 const ADMIN_ROLES = new Set([
   'company_admin',
   'hr_admin',
