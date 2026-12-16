@@ -39,6 +39,7 @@ test('Recruitment interview assignments and feedback require active users from t
     const interviewIds = [validInterview?.id, corruptedInterview?.id].filter(Boolean);
     await db.interview_feedback.deleteMany({ where: { interview_id: { in: interviewIds } } });
     await db.interviews.deleteMany({ where: { id: { in: interviewIds } } });
+    await db.candidate_stage_history.deleteMany({ where: { candidate_id: candidateA.id } });
     await db.candidates.deleteMany({ where: { id: candidateA.id } });
     await db.job_postings.deleteMany({ where: { id: jobA.id } });
     await db.job_requisitions.deleteMany({ where: { id: requisitionA.id } });
