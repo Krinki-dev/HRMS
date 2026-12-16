@@ -23,7 +23,7 @@ const ctrl = {
 
   markRead: async (req, res) => {
     try {
-      await svc.markRead(req.db, req.params.id, req.user.id);
+      await svc.markRead(req.db, req.params.id, req.user.id, req.user.companyId);
       sendSuccess(res, null, 'Marked as read.');
     } catch (e) {
       console.error('[Notifications/markRead]', e.message);
