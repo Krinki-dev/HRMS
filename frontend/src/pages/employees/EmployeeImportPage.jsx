@@ -104,6 +104,8 @@ function parseCSV(text) {
   if (parsed.error) return parsed;
   const [headerRow, ...dataRows] = parsed.records;
   const headers = headerRow.map((h) => h.replace(/\*/g, '').trim());
+  const forbiddenIdentityColumns = headers.filter((header) => /(aadhaar|aadhar)/i.test(header));
+  if (forbiddenIdentityColumns.length) return { error: 'Aadhaar/Aadhar columns are not accepted in HR employee imports. Remove these columns and use the candidate-led identity process.' };
   const missing = REQUIRED_NAMES.filter((name) => !headers.includes(name));
   if (missing.length) return { error: `Missing required columns: ${missing.join(', ')}` };
 
