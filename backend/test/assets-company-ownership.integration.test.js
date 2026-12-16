@@ -1,0 +1,46 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const DATABASE_URL = process.env.OPERATIONAL_RESTRICTED_TEST_DATABASE_URL;
+
+test('asset allocation return rejects a foreign-company employee reference', {
+  skip: !DATABASE_URL && 'OPERATIONAL_RESTRICTED_TEST_DATABASE_URL is not configured',
+}, async (t) => {
+  const { PrismaClient } = require('@prisma/client');
+  const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
+  const assets = require('../modules/assets/assets.service');
+  t.after(() => db.$disconnect());
+  const companyA = await db.companies.create({ data: { name: 'Asset Isolation A' } });
+  const companyB = await db.companies.create({ data: { name: 'Asset Isolation B' } });
+  const employeeB = await db.employees.create({
+    data: { company_id: companyB.id, employee_code: 'ASSET-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
+  });
+  const assetA = await db.assets.create({
+    data: { company_id: companyA.id, name: 'Company A laptop', category: 'laptop', status: 'allocated' },
+  });
+  const allocation = await db.asset_allocations.create({
+    data: { asset_id: assetA.id, employee_id: employeeB.id, allocated_date: new Date() },
+  });
+  t.after(async () => {
+    await db.asset_allocations.deleteMany({ where: { id: allocation.id } });
+    await db.assets.deleteMany({ where: { id: assetA.id } });
+    await db.employees.deleteMany({ where: { id: employeeB.id } });
+    await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await assert.rejects(
+    () => assets.returnAsset(db, companyA.id, assetA.id, {
+      returnDate: new Date(),
+      conditionAtReturn: 'good',
+      deductFromFnF: true,
+      deductionAmount: 1000,
+    }),
+    { message: 'NOT_FOUND' },
+  );
+  const unchanged = await db.asset_allocations.findUnique({
+    where: { id: allocation.id },
+    select: { returned_at: true, deduct_from_fnf: true },
+  });
+  assert.equal(unchanged.returned_at, null);
+  assert.equal(unchanged.deduct_from_fnf, false);
+});
