@@ -6,6 +6,26 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/r
 
 router.use(auth);
 
+const HR = ['super_admin', 'admin', 'hr_admin', 'hr', 'Super Admin', 'Admin', 'HR'];
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
+function requireHr(req, res, next) {
+  if (!HR.includes(req.user?.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR role required.', 403);
+  return next();
+}
+function requireUidaiPortalRelease(req, res, next) {
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
+    const message = req.path.endsWith('/captcha')
+      ? 'UIDAI portal automation is not released; do not submit CAPTCHA through HRMS.'
+      : req.path.endsWith('/otp')
+        ? 'UIDAI portal automation is not released; do not submit OTP through HRMS.'
+        : 'Aadhaar portal automation is not released. Use the candidate-led identity process.';
+    return sendError(res, ERROR_CODES.SERVER, message, 503);
+  }
+  return next();
+}
+
+router.use(requireHr);
+
 const safeJson = s => { try { return JSON.parse(s); } catch { return s; } };
 
 function fmtTask(t, full = false) {
@@ -50,7 +70,7 @@ router.get('/tasks', async (req, res) => {
   }
 });
 
-router.get('/task/:taskId', async (req, res) => {
+router.get('/task/:taskId', requireUidaiPortalRelease, async (req, res) => {
   try {
     const task = await req.db.automation_tasks.findFirst({
       where:   { id: req.params.taskId, company_id: req.user.companyId },
@@ -64,7 +84,7 @@ router.get('/task/:taskId', async (req, res) => {
   }
 });
 
-router.post('/task/:taskId/captcha', async (req, res) => {
+router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res) => {
   try {
     const { captcha } = req.body;
     if (!captcha?.trim())
@@ -89,7 +109,7 @@ router.post('/task/:taskId/captcha', async (req, res) => {
   }
 });
 
-router.post('/task/:taskId/otp', async (req, res) => {
+router.post('/task/:taskId/otp', requireUidaiPortalRelease, async (req, res) => {
   try {
     const { otp } = req.body;
     if (!otp?.trim() || !/^\d{6}$/.test(otp.trim()))
@@ -114,7 +134,7 @@ router.post('/task/:taskId/otp', async (req, res) => {
   }
 });
 
-router.post('/task/:taskId/confirm', async (req, res) => {
+router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res) => {
   try {
     const { confirm, mobile, email } = req.body;
     if (confirm !== 'YES')
@@ -153,7 +173,7 @@ router.post('/task/:taskId/confirm', async (req, res) => {
 router.post('/task/:taskId/cancel', async (req, res) => {
   try {
     await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
+      where: { id: req.params.taskId, company_id: req.user.companyId },
       data:  { status: 'cancelled', completed_at: new Date() },
     });
     return sendSuccess(res, null, 'Task cancelled');
@@ -163,7 +183,7 @@ router.post('/task/:taskId/cancel', async (req, res) => {
   }
 });
 
-router.post('/task/:taskId/refresh-captcha', async (req, res) => {
+router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (req, res) => {
   try {
     const task = await req.db.automation_tasks.findFirst({
       where: { id: req.params.taskId, company_id: req.user.companyId },
