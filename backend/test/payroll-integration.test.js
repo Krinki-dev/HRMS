@@ -302,15 +302,15 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
     await assert.rejects(
       () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
-      { message: 'INVALID_EMPLOYEE_SALARY_OWNERSHIP' },
-    );
-    await db.employee_salaries.delete({ where: { id: foreignStructureSalary.id } });
-
-    await assert.rejects(
-      () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
       { message: 'INVALID_PAYROLL_BONUS_OWNERSHIP' },
     );
     await db.payroll_bonuses.delete({ where: { id: foreignBonus.id } });
+
+    await assert.rejects(
+      () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
+      { message: 'INVALID_EMPLOYEE_SALARY_OWNERSHIP' },
+    );
+    await db.employee_salaries.delete({ where: { id: foreignStructureSalary.id } });
 
     const result = await payrollService.processRun(db, run.id, companyA.id, 'tester');
     const untouchedForeignEncashment = await db.leave_encashments.findUnique({
