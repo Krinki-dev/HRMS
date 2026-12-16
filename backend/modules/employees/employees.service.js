@@ -114,10 +114,10 @@ const formatEmployee = (e) => {
     probationEndDate: e.probation_end_date || null,
     confirmationDate: e.confirmation_date  || null,
     isUserCreated:    e.is_user_created     || false,
-    department:  e.department  ? { id: e.department.id,  name: e.department.name }  : null,
-    designation: e.designation ? { id: e.designation.id, name: e.designation.name } : null,
-    branch:      e.branch      ? { id: e.branch.id,      name: e.branch.name }      : null,
-    manager:     e.manager     ? {
+    department:  e.department?.company_id === e.company_id ? { id: e.department.id, name: e.department.name } : null,
+    designation: e.designation?.company_id === e.company_id ? { id: e.designation.id, name: e.designation.name } : null,
+    branch:      e.branch?.company_id === e.company_id ? { id: e.branch.id, name: e.branch.name } : null,
+    manager:     e.manager?.company_id === e.company_id ? {
       id: e.manager.id,
       firstName: e.manager.first_name,
       lastName:  e.manager.last_name,
@@ -138,7 +138,7 @@ const formatEmployee = (e) => {
       isVerified:   d.is_verified,
       expiryDate:   d.expiry_date,
     })),
-    loginAccount: e.user ? {
+    loginAccount: e.user?.company_id === e.company_id ? {
       id:          e.user.id,
       email:       e.user.email,
       isActive:    e.user.is_active,
@@ -149,13 +149,13 @@ const formatEmployee = (e) => {
 };
 
 const employeeInclude = {
-  department:    { select: { id: true, name: true } },
-  designation:   { select: { id: true, name: true } },
-  branch:        { select: { id: true, name: true } },
-  manager:       { select: { id: true, first_name: true, last_name: true } },
+  department:    { select: { id: true, name: true, company_id: true } },
+  designation:   { select: { id: true, name: true, company_id: true } },
+  branch:        { select: { id: true, name: true, company_id: true } },
+  manager:       { select: { id: true, first_name: true, last_name: true, company_id: true } },
   bank_accounts: { where: { deleted_at: null } },
   documents:     { where: { deleted_at: null } },
-  user:          { select: { id: true, email: true, is_active: true, is_first_login: true, last_login_at: true } },
+  user:          { select: { id: true, email: true, company_id: true, is_active: true, is_first_login: true, last_login_at: true } },
 };
 
 async function lockEmployeeBankAccounts(tx, employeeId) {
@@ -190,9 +190,9 @@ const employeeService = {
       take:    parseInt(limit, 10) + 1,
       cursor:  cursor ? { id: cursor } : undefined,
       include: {
-        department:  { select: { id: true, name: true } },
-        designation: { select: { id: true, name: true } },
-        branch:      { select: { id: true, name: true } },
+        department:  { select: { id: true, name: true, company_id: true } },
+        designation: { select: { id: true, name: true, company_id: true } },
+        branch:      { select: { id: true, name: true, company_id: true } },
       },
     });
 
