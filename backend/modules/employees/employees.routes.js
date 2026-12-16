@@ -72,13 +72,12 @@ router.use(checkModuleEnabled('employees'));
 function rejectAadhaarNumberInput(req, res, next) {
   const containsAadhaar = (value) => {
     if (!value || typeof value !== 'object') return false;
-    if (Object.prototype.hasOwnProperty.call(value, 'aadhaarNumber') ||
-        Object.prototype.hasOwnProperty.call(value, 'aadhaar_number') ||
-        Object.prototype.hasOwnProperty.call(value, 'aadhaarRaw')) return true;
+    const blockedFields = ['aadhaarNumber', 'aadhaar_number', 'aadhaarRaw', 'aadhaarHash', 'kycId', 'kycPhoto', 'centralKycId'];
+    if (blockedFields.some((field) => Object.prototype.hasOwnProperty.call(value, field))) return true;
     return Object.values(value).some(containsAadhaar);
   };
   if (containsAadhaar(req.body)) {
-    return sendError(res, 'VALIDATION', 'Aadhaar numbers are not accepted in HR employee APIs. Use the voluntary candidate/employee-led verification process or an alternative identity document.', 400);
+    return sendError(res, 'VALIDATION', 'Aadhaar numbers and client-supplied KYC references are not accepted in HR employee APIs. Use the candidate/employee-led verification process or an alternative identity document.', 400);
   }
   return next();
 }
