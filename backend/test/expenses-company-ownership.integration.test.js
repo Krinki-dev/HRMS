@@ -79,6 +79,31 @@ test('expenses service enforces company ownership on claims and claim items', {
     assert.equal(unchanged.is_approved, null);
   });
 
+  await t.test('mixed valid and foreign item IDs roll back every approval write', async () => {
+    const ownItem = claimA.items[0];
+    await assert.rejects(
+      () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+        approveItems: [
+          { itemId: ownItem.id, approved: true, approvedAmount: 12500 },
+          { itemId: claimBItem.id, approved: true, approvedAmount: 12500 },
+        ],
+      }),
+      { message: 'ITEM_NOT_FOUND' },
+    );
+
+    const [unchangedOwnItem, unchangedForeignItem, unchangedClaim] = await Promise.all([
+      db.expense_items.findUnique({ where: { id: ownItem.id }, select: { is_approved: true, claim_id: true } }),
+      db.expense_items.findUnique({ where: { id: claimBItem.id }, select: { is_approved: true, claim_id: true } }),
+      db.expense_claims.findUnique({ where: { id: claimA.id }, select: { status: true, approved_amount: true } }),
+    ]);
+    assert.equal(unchangedOwnItem.claim_id, claimA.id);
+    assert.equal(unchangedOwnItem.is_approved, null);
+    assert.equal(unchangedForeignItem.claim_id, claimB.id);
+    assert.equal(unchangedForeignItem.is_approved, null);
+    assert.equal(unchangedClaim.status, 'pending');
+    assert.equal(unchangedClaim.approved_amount, null);
+  });
+
   await t.test('rejection cannot target another company claim', async () => {
     await assert.rejects(
       () => expenses.rejectClaim(db, companyA.id, claimB.id, 'expense-approver-a', { reason: 'not authorised' }),
