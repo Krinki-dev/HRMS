@@ -9,6 +9,7 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
   sheets: Object.freeze([
     {
       name: 'Employees',
+      requiredSheet: true,
       entity: 'employee',
       key: 'employeeCode',
       required: ['employeeCode', 'firstName', 'lastName'],
