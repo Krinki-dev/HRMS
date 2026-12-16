@@ -1,7 +1,9 @@
 # HRMS Deployment, Installation & Configuration Guide
 
-**Status:** Living implementation document; target contract and current gaps.  
-**Owner decision:** PostgreSQL is the only supported database engine.  
+**Status:** Historical implementation snapshot, audited on 2026-12-12. Re-verify every implementation status against current `main` and its latest CI before using this as an operator runbook.  
+**Owner decision:** PostgreSQL is the only supported database engine.
+
+> **Snapshot boundary:** This guide was imported from PR #7's feature branch. It documents deployment requirements, gaps and CI evidence as they stood on 2026-12-12. It is not a production installation certification and does not authorize applying migrations to customer databases.  
 **Product approach:** Web-first modular monolith with an independently deployable self-hosted/offline installation.
 
 ## 1. Documentation rule
@@ -317,7 +319,7 @@ The backend postinstall hook now generates both Prisma clients only. It no longe
 Compose CI result: Infrastructure Compose Validation passed on code/config commit bac7b6d14b49fc5f0165017d081590e66b9fd5bf. This confirms configuration rendering and missing-secret rejection only. Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were still running at the time of this note for that exact commit.
 
 
-## 16. Operational PostgreSQL baseline — current branch status (2026-12-12)
+## 17. Operational PostgreSQL baseline — current branch status (2026-12-12)
 
 The tenant baseline workflow now runs on relevant pull requests as well as pushes to main. It validates the canonical tenant Prisma schema, generates an empty-schema PostgreSQL SQL artifact, applies it to disposable PostgreSQL 16, checks schema equivalence and uploads a short-lived review artifact. It does not modify customer databases or commit the generated SQL.
 
