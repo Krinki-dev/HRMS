@@ -19,6 +19,8 @@ test('training nominations and attendance cannot reference another company emplo
   const employeeB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'TRAIN-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
   });
+  const departmentA = await db.departments.create({ data: { company_id: companyA.id, name: 'Training Department A' } });
+  const departmentB = await db.departments.create({ data: { company_id: companyB.id, name: 'Training Department B' } });
   const training = await db.trainings.create({
     data: {
       company_id: companyA.id,
@@ -38,7 +40,8 @@ test('training nominations and attendance cannot reference another company emplo
 
   t.after(async () => {
     await db.training_nominations.deleteMany({ where: { id: { in: [nominationA.id, nominationB.id] } } });
-    await db.trainings.deleteMany({ where: { id: training.id } });
+    await db.trainings.deleteMany({ where: { company_id: companyA.id } });
+    await db.departments.deleteMany({ where: { id: { in: [departmentA.id, departmentB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
