@@ -32,7 +32,7 @@ test('roles and user-role assignments cannot cross company boundaries', {
   assert.ok(companyARoles.some((role) => role.id === roleA.id));
   assert.equal(companyARoles.some((role) => role.id === roleB.id), false);
 
-  await assert.rejects(() => roles.assignRole(db, companyA.id, userA.id, roleB.id), { message: 'NOT_FOUND' });
+  await assert.rejects(() => roles.assignRole(db, companyA.id, userA.id, roleB.id), { message: 'ROLE_NOT_FOUND' });
   await assert.rejects(() => roles.assignRole(db, companyA.id, userB.id, roleA.id), { message: 'NOT_FOUND' });
   await assert.rejects(() => roles.update(db, companyA.id, roleB.id, { name: 'Changed from A' }), { message: 'NOT_FOUND' });
   await assert.rejects(() => roles.remove(db, companyA.id, roleB.id), { message: 'NOT_FOUND' });
