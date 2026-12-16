@@ -35,7 +35,7 @@ test('every authenticated Operational router requires an explicit company contex
     assert.match(source, /requireCompanyContext/, `${relativePath} must import the company-context guard`);
     assert.match(
       source,
-      /router\.use\(auth,\s*requireCompanyContext\)|auth,\s*requireCompanyContext,/,
+      /router\.use\(auth\);\s*router\.use\(requireCompanyContext\)|auth,\s*requireCompanyContext,/,
       `${relativePath} must execute the company-context guard after authentication`,
     );
   }
