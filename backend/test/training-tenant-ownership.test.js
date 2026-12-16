@@ -90,3 +90,33 @@ test('employee training history is restricted to the authenticated company', asy
   };
   await assert.rejects(service.myTrainings(db, companyA, employeeB), /NOT_FOUND/);
 });
+
+test('training detail excludes feedback authored by employees from another company', async () => {
+  const db = {
+    trainings: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: trainingA, company_id: companyA, deleted_at: null });
+        return {
+          id: trainingA,
+          nominations: [],
+          attendance: [],
+          feedback: [
+            { id: 'feedback-a', employee_id: employeeA, comments: 'Company A feedback' },
+            { id: 'feedback-b', employee_id: employeeB, comments: 'Company B private feedback' },
+          ],
+        };
+      },
+    },
+    employees: {
+      findMany: async ({ where }) => {
+        assert.equal(where.company_id, companyA);
+        assert.deepEqual(new Set(where.id.in), new Set([employeeA, employeeB]));
+        return [{ id: employeeA, first_name: 'A', last_name: 'Employee', employee_code: 'A001' }];
+      },
+    },
+  };
+
+  const result = await service.get(db, companyA, trainingA);
+  assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
+  assert.equal(result.feedback[0].employee.id, employeeA);
+});
