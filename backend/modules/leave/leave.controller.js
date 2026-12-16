@@ -12,6 +12,15 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'NOT_FOUND') {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'Leave record or employee not found.', 404);
     }
+    if (e.message === 'ALREADY_DECIDED' || e.code === 'P2034') {
+      return sendError(res, ERROR_CODES.DUPLICATE, 'Leave application changed concurrently. Refresh and retry.', 409);
+    }
+    if (e.message === 'OVERLAPPING_LEAVE') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Leave dates overlap an existing active application.', 409);
+    }
+    if (e.message === 'ATTENDANCE_ALREADY_LINKED_TO_LEAVE') {
+      return sendError(res, ERROR_CODES.DUPLICATE, 'Attendance is already linked to another approved leave.', 409);
+    }
     console.error('[Leave]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
@@ -64,10 +73,12 @@ const ctrl = {
       const map = {
         INVALID_DATES:        'End date must be after start date.',
         NO_WORKING_DAYS:      'No working days in selected range.',
-        OVERLAPPING_LEAVE:    'You already have leave for these dates.',
         INSUFFICIENT_BALANCE: 'Insufficient leave balance.',
         INVALID_LEAVE_TYPE:   'Invalid leave type.',
       };
+      if (e.message === 'OVERLAPPING_LEAVE') {
+        return sendError(res, ERROR_CODES.VALIDATION, 'You already have leave for these dates.', 409);
+      }
       if (map[e.message]) return sendError(res, e.message === 'NOT_FOUND' ? ERROR_CODES.NOT_FOUND : ERROR_CODES.VALIDATION, map[e.message], e.message === 'NOT_FOUND' ? 404 : 400);
       throw e;
     }

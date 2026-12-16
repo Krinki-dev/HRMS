@@ -21,6 +21,61 @@ async function requireCompanyEmployee(db, companyId, employeeId) {
   return employee;
 }
 
+
+async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
+  const employee = await requireCompanyEmployee(db, companyId, employeeId);
+  const start = new Date(fromDate);
+  const end = new Date(toDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return [];
+
+  const shiftAssignments = await db.employee_shifts.findMany({
+    where: {
+      employee_id: employeeId,
+      deleted_at: null,
+      effective_from: { lte: end },
+      OR: [{ effective_to: null }, { effective_to: { gte: start } }],
+      shift: { company_id: companyId, deleted_at: null, is_active: true },
+    },
+    include: { shift: { select: { week_offs: true } } },
+    orderBy: { effective_from: 'desc' },
+  });
+  const holidays = await db.holidays.findMany({
+    where: { company_id: companyId, deleted_at: null, date: { gte: start, lte: end } },
+    select: { date: true, applicable_branches: true },
+  });
+  const holidayDates = new Set(holidays
+    .filter((holiday) => {
+      let branches = [];
+      try { branches = JSON.parse(holiday.applicable_branches || '[]'); } catch {}
+      return !Array.isArray(branches) || branches.length === 0 || branches.includes(employee.branch_id);
+    })
+    .map((holiday) => holiday.date.toISOString().slice(0, 10)));
+  const parseWeekOffs = (raw) => {
+    try {
+      const parsed = Array.isArray(raw) ? raw : JSON.parse(raw || '[0,6]');
+      if (!Array.isArray(parsed)) return [0, 6];
+      const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+      return parsed.map((day) => typeof day === 'string' ? names.indexOf(day.toLowerCase()) : Number(day))
+        .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
+    } catch { return [0, 6]; }
+  };
+  const dates = [];
+  const current = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const endKey = end.toISOString().slice(0, 10);
+  while (current.toISOString().slice(0, 10) <= endKey) {
+    const dateKey = current.toISOString().slice(0, 10);
+    const assignment = shiftAssignments.find((row) => {
+      const fromKey = new Date(row.effective_from).toISOString().slice(0, 10);
+      const toKey = row.effective_to ? new Date(row.effective_to).toISOString().slice(0, 10) : null;
+      return fromKey <= dateKey && (!toKey || toKey >= dateKey);
+    });
+    const weekOffs = assignment ? parseWeekOffs(assignment.shift?.week_offs) : [0, 6];
+    if (!weekOffs.includes(current.getUTCDay()) && !holidayDates.has(dateKey)) dates.push(new Date(current));
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return dates;
+}
+
 const leaveService = {
 
   dashboard: async (db, employeeId, companyId, isHR = false) => {
@@ -162,124 +217,99 @@ const leaveService = {
   },
 
   calculateDays: async (db, companyId, employeeId, { fromDate, toDate, halfDay }) => {
-    const employee = await requireCompanyEmployee(db, companyId, employeeId);
+    await requireCompanyEmployee(db, companyId, employeeId);
     if (halfDay) return { days: 0.5, workingDays: 0.5 };
     logger.debug(`${THEME.ICONS.PROCESS} Calculating leave days: ${fromDate} to ${toDate}`);
-
-    const start = new Date(fromDate);
-    const end = new Date(toDate);
-    if (start > end) return { days: 0, workingDays: 0 };
-
-    const shiftAssignments = await db.employee_shifts.findMany({
-      where: {
-        employee_id: employeeId,
-        deleted_at: null,
-        effective_from: { lte: end },
-        OR: [{ effective_to: null }, { effective_to: { gte: start } }],
-        shift: { company_id: companyId, deleted_at: null, is_active: true },
-      },
-      include: { shift: { select: { week_offs: true } } },
-      orderBy: { effective_from: 'desc' },
-    });
-
-    const holidays = await db.holidays.findMany({
-      where: { company_id: companyId, deleted_at: null, date: { gte: start, lte: end } },
-      select: { date: true, applicable_branches: true },
-    });
-    const holidayDates = new Set(holidays
-      .filter((holiday) => {
-        let branches = [];
-        try { branches = JSON.parse(holiday.applicable_branches || '[]'); } catch {}
-        return !Array.isArray(branches) || branches.length === 0 || branches.includes(employee.branch_id);
-      })
-      .map((holiday) => holiday.date.toISOString().slice(0, 10)));
-
-    const parseWeekOffs = (raw) => {
-      try {
-        const parsed = Array.isArray(raw) ? raw : JSON.parse(raw || '[0,6]');
-        if (!Array.isArray(parsed)) return [0, 6];
-        const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-        return parsed.map((day) => typeof day === 'string' ? names.indexOf(day.toLowerCase()) : Number(day))
-          .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
-      } catch {
-        return [0, 6];
-      }
-    };
-
-    let days = 0;
-    const cur = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
-    const endKey = end.toISOString().slice(0, 10);
-    while (cur.toISOString().slice(0, 10) <= endKey) {
-      const dateKey = cur.toISOString().slice(0, 10);
-      const assignment = shiftAssignments.find((row) => {
-        const fromKey = new Date(row.effective_from).toISOString().slice(0, 10);
-        const toKey = row.effective_to ? new Date(row.effective_to).toISOString().slice(0, 10) : null;
-        return fromKey <= dateKey && (!toKey || toKey >= dateKey);
-      });
-      const weekOffs = assignment ? parseWeekOffs(assignment.shift?.week_offs) : [0, 6];
-      if (!weekOffs.includes(cur.getUTCDay()) && !holidayDates.has(dateKey)) days++;
-      cur.setUTCDate(cur.getUTCDate() + 1);
-    }
-    return { days, workingDays: days };
+    const dates = await getWorkingDates(db, companyId, employeeId, fromDate, toDate);
+    return { days: dates.length, workingDays: dates.length };
   },
 
   apply: async (db, employeeId, companyId, data) => {
-    await requireCompanyEmployee(db, companyId, employeeId);
     const { leaveTypeId, fromDate, toDate, halfDay, halfDaySession, reason } = data;
-    logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
-
     const from = new Date(fromDate);
-    const to   = new Date(toDate || fromDate);
-    if (from > to) throw new Error('INVALID_DATES');
+    const to = new Date(toDate || fromDate);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) throw new Error('INVALID_DATES');
 
-    const { days } = await leaveService.calculateDays(db, companyId, employeeId, { fromDate, toDate: toDate || fromDate, halfDay });
-    if (days <= 0) throw new Error('NO_WORKING_DAYS');
+    try {
+      return await db.$transaction(async (tx) => {
+        await requireCompanyEmployee(tx, companyId, employeeId);
+        // Serialize reservation checks for this employee. The unique mutex row
+        // makes concurrent requests wait before reading overlap and balance.
+        await tx.employee_leave_locks.upsert({
+          where: { employee_id: employeeId },
+          update: { lock_version: { increment: 1 } },
+          create: { employee_id: employeeId, company_id: companyId, lock_version: 1 },
+        });
+        await tx.$queryRaw`
+          SELECT employee_id FROM employee_leave_locks
+          WHERE employee_id = ${employeeId} AND company_id = ${companyId}
+          FOR UPDATE
+        `;
 
-    const overlap = await db.leave_applications.findFirst({
-      where: {
-        employee_id: employeeId,
-        employee:    { company_id: companyId },
-        status:      { not: 'rejected' },
-        AND: [
-          { from_date: { lte: to } },
-          { to_date:   { gte: from } },
-        ],
-      },
-    });
-    if (overlap) throw new Error('OVERLAPPING_LEAVE');
+        logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
+        const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
+          fromDate, toDate: toDate || fromDate, halfDay,
+        });
+        if (days <= 0) throw new Error('NO_WORKING_DAYS');
 
-    const leaveType = await db.leave_types.findFirst({
-      where: { id: leaveTypeId, company_id: companyId, deleted_at: null, is_active: true },
-    });
-    if (!leaveType) throw new Error('INVALID_LEAVE_TYPE');
+        const overlap = await tx.leave_applications.findFirst({
+          where: {
+            employee_id: employeeId,
+            employee: { company_id: companyId },
+            status: { notIn: ['rejected', 'cancelled'] },
+            AND: [
+              { from_date: { lte: to } },
+              { to_date: { gte: from } },
+            ],
+          },
+        });
+        if (overlap) throw new Error('OVERLAPPING_LEAVE');
 
-    if (leaveType.code !== 'LWP') {
-      const year    = from.getFullYear();
-      const balance = await db.leave_balances.findFirst({
-        where: { employee_id: employeeId, leave_type_id: leaveTypeId, year },
-      });
-      const available = balance ? (balance.opening + balance.accrued - balance.used - balance.pending) : 0;
-      if (available < days) throw new Error('INSUFFICIENT_BALANCE');
+        const leaveType = await tx.leave_types.findFirst({
+          where: { id: leaveTypeId, company_id: companyId, deleted_at: null, is_active: true },
+        });
+        if (!leaveType) throw new Error('INVALID_LEAVE_TYPE');
+
+        if (leaveType.code !== 'LWP') {
+          const balance = await tx.leave_balances.findFirst({
+            where: {
+              employee_id: employeeId,
+              leave_type_id: leaveTypeId,
+              year: from.getFullYear(),
+              employee: { company_id: companyId },
+            },
+          });
+          const available = balance
+            ? (balance.opening + balance.accrued - balance.used - balance.pending)
+            : 0;
+          if (available < days) throw new Error('INSUFFICIENT_BALANCE');
+        }
+
+        const application = await tx.leave_applications.create({
+          data: {
+            employee_id: employeeId,
+            leave_type_id: leaveTypeId,
+            from_date: from,
+            to_date: to,
+            days,
+            half_day: halfDay || false,
+            half_day_session: halfDaySession || null,
+            reason: reason || null,
+            status: 'pending',
+          },
+        });
+        await leaveService._updateBalance(tx, employeeId, leaveTypeId, from.getFullYear(), companyId, {
+          pendingDelta: days,
+        });
+        return application;
+      }, { isolationLevel: 'ReadCommitted' });
+    } catch (error) {
+      const details = `${error?.code || ''} ${error?.meta?.code || ''} ${error?.meta?.database_error || ''} ${error?.message || ''}`;
+      if (details.includes('23P01') || details.includes('leave_applications_employee_active_dates_excl')) {
+        throw new Error('OVERLAPPING_LEAVE');
+      }
+      throw error;
     }
-
-    const application = await db.leave_applications.create({
-      data: {
-        employee_id:      employeeId,
-        leave_type_id:    leaveTypeId,
-        from_date:        from,
-        to_date:          to,
-        days,
-        half_day:         halfDay       || false,
-        half_day_session: halfDaySession || null,
-        reason:           reason         || null,
-        status:           'pending',
-      },
-    });
-
-    const year = from.getFullYear();
-    await leaveService._updateBalance(db, employeeId, leaveTypeId, year, companyId, { pendingDelta: days });
-
-    return application;
   },
 
   getPendingApprovals: async (db, companyId, isHR = false, managerId = null) => {
@@ -310,88 +340,97 @@ const leaveService = {
   },
 
   approveLeave: async (db, applicationId, companyId, approverId, approverEmployeeId = null, isHR = false) => {
-    logger.info(`${THEME.ICONS.SUCCESS} Approving leave: ${applicationId} by ${approverId}`);
-    const app = await db.leave_applications.findFirst({
-      where: {
-        id: applicationId,
-        status: 'pending',
-        employee: { company_id: companyId, ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}) },
-      },
-    });
-    if (!app) throw new Error('NOT_FOUND');
+    return db.$transaction(async (tx) => {
+      logger.info(`${THEME.ICONS.SUCCESS} Approving leave: ${applicationId} by ${approverId}`);
+      const ownership = {
+        company_id: companyId,
+        ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}),
+      };
+      const app = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee: ownership },
+      });
+      if (!app) throw new Error('NOT_FOUND');
+      if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
-    const year = new Date(app.from_date).getFullYear();
+      const claimed = await tx.leave_applications.updateMany({
+        where: { id: applicationId, status: 'pending', employee: ownership },
+        data: { status: 'approved', approved_by: approverId, approved_at: new Date() },
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
 
-    await Promise.all([
-      db.leave_applications.update({
-        where: { id: applicationId },
-        data: {
-          status:      'approved',
-          approved_by: approverId,
-          approved_at: new Date(),
-        },
-      }),
-      leaveService._updateBalance(db, app.employee_id, app.leave_type_id, year, companyId, {
+      const year = new Date(app.from_date).getFullYear();
+      await leaveService._updateBalance(tx, app.employee_id, app.leave_type_id, year, companyId, {
         pendingDelta: -app.days,
-        usedDelta:    app.days,
-      }),
-      leaveService._markAttendanceOnLeave(db, app.employee_id, app.from_date, app.to_date),
-    ]);
+        usedDelta: app.days,
+      });
+      await leaveService._markAttendanceOnLeave(
+        tx, companyId, app.employee_id, app.id, app.from_date, app.to_date, app.half_day
+      );
+      return { approved: true };
+    }, { isolationLevel: 'Serializable' });
   },
 
   rejectLeave: async (db, applicationId, companyId, approverId, reason, approverEmployeeId = null, isHR = false) => {
     if (!reason?.trim()) throw new Error('REASON_REQUIRED');
-    logger.warn(`${THEME.ICONS.ERROR} Rejecting leave: ${applicationId}`);
+    return db.$transaction(async (tx) => {
+      logger.warn(`${THEME.ICONS.ERROR} Rejecting leave: ${applicationId}`);
+      const ownership = {
+        company_id: companyId,
+        ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}),
+      };
+      const app = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee: ownership },
+      });
+      if (!app) throw new Error('NOT_FOUND');
+      if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
-    const app = await db.leave_applications.findFirst({
-      where: {
-        id: applicationId,
-        status: 'pending',
-        employee: { company_id: companyId, ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}) },
-      },
-    });
-    if (!app) throw new Error('NOT_FOUND');
+      const claimed = await tx.leave_applications.updateMany({
+        where: { id: applicationId, status: 'pending', employee: ownership },
+        data: { status: 'rejected', approved_by: approverId, rejection_reason: reason },
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
 
-    const year = new Date(app.from_date).getFullYear();
-
-    await Promise.all([
-      db.leave_applications.update({
-        where: { id: applicationId },
-        data: {
-          status:           'rejected',
-          approved_by:      approverId,
-          rejection_reason: reason,
-        },
-      }),
-      leaveService._updateBalance(db, app.employee_id, app.leave_type_id, year, companyId, {
+      const year = new Date(app.from_date).getFullYear();
+      await leaveService._updateBalance(tx, app.employee_id, app.leave_type_id, year, companyId, {
         pendingDelta: -app.days,
-      }),
-    ]);
+      });
+      return { rejected: true };
+    }, { isolationLevel: 'Serializable' });
   },
 
   cancelLeave: async (db, applicationId, employeeId, companyId) => {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const app = await db.leave_applications.findFirst({
-      where: { id: applicationId, employee_id: employeeId, employee: { company_id: companyId } },
-    });
-    if (!app) throw new Error('NOT_FOUND');
-    if (!['pending','approved'].includes(app.status)) throw new Error('CANNOT_CANCEL');
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      const app = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee_id: employeeId, employee: { company_id: companyId } },
+      });
+      if (!app) throw new Error('NOT_FOUND');
+      if (!['pending', 'approved'].includes(app.status)) throw new Error('CANNOT_CANCEL');
 
-    const today = new Date(todayIST());
-    if (new Date(app.from_date) < today && app.status === 'approved') throw new Error('PAST_LEAVE');
+      const today = new Date(todayIST());
+      if (new Date(app.from_date) < today && app.status === 'approved') throw new Error('PAST_LEAVE');
 
-    const year = new Date(app.from_date).getFullYear();
-
-    await Promise.all([
-      db.leave_applications.update({
-        where: { id: applicationId },
+      const claimed = await tx.leave_applications.updateMany({
+        where: {
+          id: applicationId,
+          employee_id: employeeId,
+          status: app.status,
+          employee: { company_id: companyId },
+        },
         data: { status: 'cancelled', cancelled_at: new Date() },
-      }),
-      leaveService._updateBalance(db, app.employee_id, app.leave_type_id, year, companyId, {
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
+
+      const year = new Date(app.from_date).getFullYear();
+      await leaveService._updateBalance(tx, employeeId, app.leave_type_id, year, companyId, {
         pendingDelta: app.status === 'pending' ? -app.days : 0,
-        usedDelta:    app.status === 'approved' ? -app.days : 0,
-      }),
-    ]);
+        usedDelta: app.status === 'approved' ? -app.days : 0,
+      });
+      if (app.status === 'approved') {
+        await leaveService._restoreAttendanceFromLeave(tx, employeeId, app.id);
+      }
+      return { cancelled: true };
+    }, { isolationLevel: 'Serializable' });
   },
 
   getBalances: async (db, employeeId, companyId, year) => {
@@ -604,19 +643,61 @@ const leaveService = {
     });
   },
 
-  _markAttendanceOnLeave: async (db, employeeId, fromDate, toDate) => {
-    const start   = new Date(fromDate);
-    const end     = new Date(toDate);
-    const current = new Date(start);
-    while (current <= end) {
-      const d = new Date(current);
-      await db.attendance.upsert({
-        where:  { employee_id_date: { employee_id: employeeId, date: d } },
-        update: { status: 'on_leave' },
-        create: { employee_id: employeeId, date: d, status: 'on_leave' }, 
-      }).catch(() => {}); 
-      current.setDate(current.getDate() + 1);
+  _markAttendanceOnLeave: async (db, companyId, employeeId, applicationId, fromDate, toDate, halfDay = false) => {
+    const dates = await getWorkingDates(db, companyId, employeeId, fromDate, toDate);
+    const leaveAttendanceStatus = halfDay ? 'half_day' : 'on_leave';
+    for (const date of dates) {
+      const existing = await db.attendance.findUnique({
+        where: { employee_id_date: { employee_id: employeeId, date } },
+      });
+      if (existing?.leave_application_id && existing.leave_application_id !== applicationId) {
+        throw new Error('ATTENDANCE_ALREADY_LINKED_TO_LEAVE');
+      }
+      if (existing) {
+        await db.attendance.update({
+          where: { id: existing.id },
+          data: {
+            status: leaveAttendanceStatus,
+            leave_application_id: applicationId,
+            pre_leave_status: existing.leave_application_id === applicationId
+              ? existing.pre_leave_status
+              : existing.status,
+          },
+        });
+      } else {
+        await db.attendance.create({
+          data: {
+            employee_id: employeeId,
+            date,
+            status: leaveAttendanceStatus,
+            leave_application_id: applicationId,
+            pre_leave_status: null,
+          },
+        });
+      }
     }
+    return { marked: dates.length, applicationId };
+  },
+
+  _restoreAttendanceFromLeave: async (db, employeeId, applicationId) => {
+    const records = await db.attendance.findMany({
+      where: { employee_id: employeeId, leave_application_id: applicationId },
+    });
+    for (const record of records) {
+      if (record.pre_leave_status) {
+        await db.attendance.update({
+          where: { id: record.id },
+          data: {
+            status: record.pre_leave_status,
+            leave_application_id: null,
+            pre_leave_status: null,
+          },
+        });
+      } else {
+        await db.attendance.delete({ where: { id: record.id } });
+      }
+    }
+    return { restored: records.length };
   },
 
   _fmtBalance: (b) => ({

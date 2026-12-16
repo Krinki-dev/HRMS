@@ -36,6 +36,7 @@ test('leave cancellation refuses cross-company employee/application identifiers'
     employees: { findFirst: async () => null },
     leave_applications: { findFirst: async () => { queried = true; return null; } },
   };
+  db.$transaction = async (callback) => callback(db);
   await assert.rejects(service.cancelLeave(db, 'application-b', employeeB, companyA), /NOT_FOUND/);
   assert.equal(queried, false);
 });

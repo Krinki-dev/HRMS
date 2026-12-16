@@ -65,6 +65,14 @@ jobs:
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
       - name: Apply payroll publication delivery migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261215_payroll_publication_delivery_ledger.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261215_payroll_publication_delivery_ledger.sql
+      - name: Apply employee leave mutex migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_employee_leave_locks.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_employee_leave_locks.sql
+      - name: Apply leave attendance provenance migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_attendance_provenance.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_attendance_provenance.sql
+      - name: Apply active leave overlap exclusion migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_overlap_exclusion.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_overlap_exclusion.sql
+      - name: Apply employee shift soft-delete migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261216_employee_shifts_soft_delete.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261216_employee_shifts_soft_delete.sql
       - name: Apply candidate employee conversion migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_candidate_employee_conversion.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_candidate_employee_conversion.sql
       - name: Run isolated candidate onboarding migration integration
