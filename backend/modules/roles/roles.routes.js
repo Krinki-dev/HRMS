@@ -1,9 +1,10 @@
 ﻿const router = require('express').Router();
 const auth   = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const perm   = require('../../shared/middleware/permission');
 const ctrl   = require('./roles.controller');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 const can = (a) => perm.checkPermission('settings', a);
 
 router.get   ('/',          can('view'),   ctrl.list);
