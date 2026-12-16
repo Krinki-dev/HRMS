@@ -141,3 +141,53 @@ test('recruitment controller passes authenticated company context to interview a
   assert.match(controller, /svc\.acceptOffer\(req\.db, companyId, req\.params\.id\)/);
   assert.match(controller, /svc\.declineOffer\(req\.db, companyId, req\.params\.id\)/);
 });
+
+
+test('interview detail filters feedback authors by the authenticated company', async () => {
+  let userWhere;
+  const db = {
+    interviews: {
+      findFirst: async () => ({
+        id: INTERVIEW_ID,
+        feedback: [
+          { id: 'feedback-a', interviewer_id: 'user-a', comments: 'Company A review' },
+          { id: 'feedback-b', interviewer_id: 'user-b', comments: 'Company B private review' },
+        ],
+      }),
+    },
+    users: {
+      findMany: async ({ where }) => {
+        userWhere = where;
+        return [{ id: 'user-a' }];
+      },
+    },
+  };
+  const result = await recruitment.getInterview(db, COMPANY_A, INTERVIEW_ID);
+  assert.deepEqual(userWhere, {
+    id: { in: ['user-a', 'user-b'] },
+    company_id: COMPANY_A,
+    is_active: true,
+    deleted_at: null,
+  });
+  assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
+});
+
+test('candidate detail filters nested interview feedback authors by company', async () => {
+  const db = {
+    candidates: {
+      findFirst: async () => ({
+        id: 'candidate-a',
+        interviews: [{
+          id: INTERVIEW_ID,
+          feedback: [
+            { id: 'feedback-a', interviewer_id: 'user-a' },
+            { id: 'feedback-b', interviewer_id: 'user-b' },
+          ],
+        }],
+      }),
+    },
+    users: { findMany: async () => [{ id: 'user-a' }] },
+  };
+  const result = await recruitment.getCandidate(db, COMPANY_A, 'candidate-a');
+  assert.deepEqual(result.interviews[0].feedback.map((row) => row.id), ['feedback-a']);
+});
