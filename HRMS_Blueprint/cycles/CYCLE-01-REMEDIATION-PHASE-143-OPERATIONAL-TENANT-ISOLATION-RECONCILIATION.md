@@ -241,8 +241,8 @@ Issue #18 remains **OPEN**. The source review and tests above close only selecte
 ### Verification status and limits
 
 - Code and unit-test changes were committed to PR #24 branch `fix/role-tenant-isolation-ci`.
-- Latest branch head after this batch: `5fb96efacfb918daba306e26917bdf78d7179388`.
-- The GitHub workflow lookup returned no workflow runs associated with this latest SHA at the time of this record. Therefore these two new tests are **not yet CI-verified**; do not carry forward the prior 713/713 result as if it covered this SHA.
-- The new regression tests are mock/service-level tests. They do not replace a restricted-role PostgreSQL corruption fixture for Training feedback or Asset allocations.
+- Code/test head verified in CI: `ec6107d715ed1c97931c0157fd2c386738d43ab7` (documentation commits are included in the same head).
+- Exact latest code/test head `ec6107d715ed1c97931c0157fd2c386738d43ab7`: Backend Tests run 3682 **715 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3023 **passed**. Both new Training and Asset reader regression tests passed in this exact-head Backend Tests run. Supabase Preview was skipped because the branch is not associated with a Supabase preview branch.
+- The new regression tests are mock/service-level tests. They do not replace a restricted-role PostgreSQL corruption fixture for Training feedback or Asset allocations; those two adversarial database proofs remain outstanding.
 - PR #24 remains open and unmerged. Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix remains incomplete.
 - No production/customer database, migration, deployment or live provider operation was touched.
