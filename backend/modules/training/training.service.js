@@ -92,10 +92,18 @@
   listNominations: async (db, companyId, trainingId) => {
     const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
     if (!training) throw new Error('NOT_FOUND');
-    return db.training_nominations.findMany({
+    const rows = await db.training_nominations.findMany({
       where: { training_id: training.id },
       orderBy: { created_at: 'asc' },
     });
+    const employeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))];
+    if (!employeeIds.length) return [];
+    const ownedEmployees = await db.employees.findMany({
+      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    const ownedIds = new Set(ownedEmployees.map((employee) => employee.id));
+    return rows.filter((row) => ownedIds.has(row.employee_id));
   },
 
   nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy }) => {
