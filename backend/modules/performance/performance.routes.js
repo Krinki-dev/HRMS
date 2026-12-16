@@ -1,9 +1,10 @@
 ﻿const router = require('express').Router();
 const auth   = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const perm   = require('../../shared/middleware/permission');
 const ctrl   = require('./performance.controller');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 router.use(perm.checkModuleEnabled('performance'));
 const can = (a) => perm.checkPermission('performance', a);
 
