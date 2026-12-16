@@ -7,7 +7,8 @@ const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 router.use(checkModuleEnabled('attendance'));
 
 router.get  ('/dashboard',              checkPermission('attendance','view'),   ctrl.dashboard);
