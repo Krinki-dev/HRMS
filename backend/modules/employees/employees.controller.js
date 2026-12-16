@@ -1,4 +1,5 @@
 ﻿const path = require('path');
+const crypto = require('crypto');
 const minio = require('../../shared/utils/minio');
 const clamavScanner = require('../../shared/utils/clamavScanner');
 const { validateEmployeeDocumentBuffer } = require('./employeeDocumentValidation');
@@ -8,7 +9,8 @@ const eventNotifier = require('../notifications/event-notifier.service');
 const logger = require('../../shared/utils/logger');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { EMPLOYEE_WORKBOOK_SCHEMA } = require('./employee-workbook.schema');
-const { buildEmployeeWorkbook } = require('./employeeWorkbookXlsx');
+const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('./employeeWorkbookXlsx');
+const { validateWorkbookData, IMPORT_MODES } = require('../../shared/import-export/workbookSchema');
 
 const wrap = (fn) => async (req, res) => {
   try {
@@ -282,6 +284,27 @@ module.exports = {
 
     const result = await svc.bulkImport(req.db, req.user.companyId, rows, actor(req));
     sendSuccess(res, result, `Imported ${result.success} employees successfully.`, 201);
+  }),
+
+  previewWorkbookImport: wrap(async (req, res) => {
+    if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'Select an .xlsx workbook to preview.', 400);
+    const mode = String(req.body?.mode || 'create-only');
+    if (!IMPORT_MODES.includes(mode)) return sendError(res, ERROR_CODES.VALIDATION, 'Unsupported import mode.', 400);
+    try {
+      const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
+      const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
+      const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+      sendSuccess(res, {
+        valid: validation.valid, mode, rowCount: validation.rowCount,
+        sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
+        errorCount: validation.errors.length, errors: validation.errors.slice(0, 500),
+        fileDigest, commitSupported: false,
+      }, validation.valid
+        ? 'Workbook structure is valid. This preview does not persist or commit records.'
+        : 'Workbook contains validation errors. No records have been changed.');
+    } catch (error) {
+      return sendError(res, ERROR_CODES.VALIDATION, error.message || 'Invalid XLSX workbook.', 400);
+    }
   }),
 
   downloadWorkbookTemplate: (req, res) => {
