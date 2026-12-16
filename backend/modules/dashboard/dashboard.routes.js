@@ -54,6 +54,7 @@ router.get('/stats', async (req, res) => {
           from_date: { lte: todayEnd },
           to_date: { gte: todayStart },
           employee: { is: { company_id: companyId, deleted_at: null } },
+          leave_type: { is: { company_id: companyId, deleted_at: null } },
         },
       });
     } catch (e) {
@@ -72,7 +73,11 @@ router.get('/stats', async (req, res) => {
     let pendingLeaves = 0;
     try {
       pendingLeaves = await db.leave_applications.count({
-        where: { status: 'pending', employee: { company_id: companyId, deleted_at: null } },
+        where: {
+          status: 'pending',
+          employee: { company_id: companyId, deleted_at: null },
+          leave_type: { company_id: companyId, deleted_at: null },
+        },
       });
     } catch (e) {
       console.error('[Dashboard/stats] pendingLeaves count failed:', e.message);
