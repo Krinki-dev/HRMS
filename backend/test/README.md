@@ -209,3 +209,26 @@ explicit platform-admin access to all fixtures. It also verifies that
 the application role is neither a table owner, superuser nor BYPASSRLS.
 
 The upgrade-path and fresh-bootstrap cases skip independently outside CI unless their respective `CENTRAL_RLS_*_POLICY_TEST_DATABASE_URL` variables are set. CI provisions both URLs against disposable PostgreSQL databases only.
+
+
+# Restricted Operational PostgreSQL integration role
+
+GitHub Actions creates the disposable Operational schema as the database administrator, then runs the payroll and compliance PostgreSQL integration tests through `hrms_operational_app`. The role is deliberately not a superuser, database creator, role creator, table owner or `BYPASSRLS` role. It receives only schema usage and table/sequence DML privileges required by these tests. The CI setup script fails if elevated role flags or required grants are incorrect.
+
+This improves the quality of the existing company-scope integration tests. It does **not** create Operational RLS policies or replace the required full two-company coverage of every module, relation, export, raw SQL path and worker. GAP-0002 remains open until that matrix is implemented and required in CI.
+
+
+
+# Candidate onboarding migration integration
+
+`scripts/ci/candidate-onboarding-migration.integration.js` applies
+`db-migrations/20261210_candidate_employee_conversion.sql` twice inside a
+random disposable PostgreSQL schema. It verifies the candidate conversion and
+candidate-document employee foreign keys, accepts same-company references,
+and rejects cross-company references. It uses
+`DEV_TENANT_DATABASE_URL`, creates and drops only its own random schema, and
+runs in the Backend Tests workflow against the disposable PostgreSQL service.
+
+This test does not connect to production or certify the live tenant baseline.
+The migration still requires baseline reconciliation and review before any
+production use.

@@ -42,6 +42,7 @@ export const employeeApi = {
   deleteBankAccount: (id, bid) => api.delete(`/employees/${id}/bank/${bid}`).then(r => r.data),
 
   addDocument: (id, data) => api.post(`/employees/${id}/documents`, data).then(r => r.data),
+  getCandidateOnboardingDocuments: (id) => api.get(`/employees/${id}/candidate-onboarding-documents`).then(r => r.data),
   uploadDocument: (id, data) => {
     const fd = new FormData();
     fd.append('document', data.file);

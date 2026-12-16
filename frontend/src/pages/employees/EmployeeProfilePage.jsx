@@ -132,6 +132,14 @@ export default function EmployeeProfilePage() {
   });
   const experience = expRes?.data || [];
 
+  const candidateDocsQuery = useQuery({
+    queryKey: ['employee-candidate-onboarding-documents', id],
+    queryFn: () => employeeApi.getCandidateOnboardingDocuments(id),
+    enabled: !!emp && tab === 'documents' && isHR,
+    retry: false,
+  });
+  const candidateOnboardingDocuments = candidateDocsQuery.data?.data || [];
+
   const deleteMutation = useMutation({
     mutationFn: () => employeeApi.remove(id),
     onSuccess:  () => { toast.success('Employee removed.'); qc.invalidateQueries({ queryKey: ['employees'] }); navigate('/employees'); },
@@ -688,6 +696,32 @@ export default function EmployeeProfilePage() {
           </div>
         )}
 
+            {isHR && (
+              <section className="mt-5 rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-900">Candidate onboarding documents</h3>
+                    <p className="text-xs text-gray-500">Candidate-submitted files. Access is permission-checked and audit-logged.</p>
+                  </div>
+                  {candidateDocsQuery.isFetching && <span className="text-xs text-gray-400">Loading…</span>}
+                </div>
+                {candidateDocsQuery.isError && <p className="text-xs text-red-600">Document access denied or unavailable.</p>}
+                {!candidateDocsQuery.isLoading && !candidateDocsQuery.isError && candidateOnboardingDocuments.length === 0 && (
+                  <p className="text-xs text-gray-500">No candidate-submitted documents are linked to this employee.</p>
+                )}
+                <div className="space-y-2">
+                  {candidateOnboardingDocuments.map(doc => (
+                    <div key={doc.id} className="flex items-center justify-between gap-3 rounded-lg bg-white p-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-gray-800">{doc.fileName}</p>
+                        <p className="text-xs text-gray-500">{doc.mimeType} · {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString('en-IN') : 'Date unavailable'}</p>
+                      </div>
+                      <a href={doc.downloadUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-medium text-blue-700 hover:underline">View</a>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
         {}
         {tab === 'bank' && (
           <div>

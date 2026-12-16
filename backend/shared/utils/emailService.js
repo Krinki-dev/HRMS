@@ -287,7 +287,7 @@ const emailService = {
       </div>
       <div class="body">
         <p>Hi <strong>${name}</strong>,</p>
-        <p>Your payslip for <strong>${label}</strong> is attached.${net ? ` Net salary: <strong>${net}</strong>.` : ''}</p>
+        <p>Your payslip for <strong>${label}</strong> ${pdfBuffer ? 'is attached to this email.' : 'is available in your HRMS portal.'}${net ? ` Net salary: <strong>${net}</strong>.` : ''}</p>
         <p>You can also view it in your portal under <strong>Payroll → My Payslips</strong>.</p>
         <p style="font-size:12px;color:#9CA3AF">System-generated — do not reply to this email.</p>
       </div>`);

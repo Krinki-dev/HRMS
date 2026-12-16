@@ -1,6 +1,8 @@
 name: Tenant PostgreSQL Baseline Generation
 
 on:
+  workflow_dispatch:
+  workflow_call:
   push:
     branches:
       - main
@@ -11,7 +13,16 @@ on:
       - "backend/scripts/migrate-deploy.js"
       - "backend/test/migrate-deploy-guard.test.js"
       - ".github/workflows/postgres-baseline.yml"
-  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/prisma/schema.prisma"
+      - "backend/package-lock.json"
+      - "backend/package.json"
+      - "backend/scripts/migrate-deploy.js"
+      - "backend/test/migrate-deploy-guard.test.js"
+      - ".github/workflows/postgres-baseline.yml"
 
 permissions:
   contents: read
