@@ -5,7 +5,8 @@ const auth    = require('../../../shared/middleware/auth');
 const requireCompanyContext = require('../../../shared/middleware/requireCompanyContext');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 
 const HR = ['super_admin', 'admin', 'hr_admin', 'hr', 'Super Admin', 'Admin', 'HR'];
 const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
