@@ -325,7 +325,7 @@ router.post('/kyc/upload-xml',
 
       const kycData = parseKycXml(xmlContent, cleanAadhaar);
       const photoUrl = encodePhoto(kycData.photoBase64);
-      const aadhaarHash = kycData.aadhaarHash || hashAadhaar(kycData.uid || '');
+      const aadhaarHash = kycData.aadhaarHash || hashAadhaar(kycData.uid || '', resolveCentralTenantId(req));
 
       await audit(req.db, companyId, req.user.id, 'kyc_xml_parsed',
         { method: 'xml_upload', mode, aadhaarHash }, req.ip);
