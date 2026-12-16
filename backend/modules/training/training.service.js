@@ -13,29 +13,52 @@
     });
   },
 
-  create: async (db, companyId, data) => {
-    return db.trainings.create({
+  create: async (db, companyId, data) => db.$transaction(async (tx) => {
+    const trainerEmployeeId = data.trainerEmpId || null;
+    if (trainerEmployeeId) {
+      const trainer = await tx.employees.findFirst({
+        where: {
+          id: trainerEmployeeId,
+          company_id: companyId,
+          deleted_at: null,
+          status: { in: ['active', 'probation', 'notice'] },
+        },
+        select: { id: true },
+      });
+      if (!trainer) throw new Error('NOT_FOUND');
+    }
+
+    const targetDeptId = data.targetDeptId || null;
+    if (targetDeptId) {
+      const department = await tx.departments.findFirst({
+        where: { id: targetDeptId, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
+      });
+      if (!department) throw new Error('NOT_FOUND');
+    }
+
+    return tx.trainings.create({
       data: {
         company_id:          companyId,
         name:                data.name,
         type:                data.type           || 'internal',
         trainer_name:        data.trainerName    || null,
         trainer_type:        data.trainerType    || 'external',
-        trainer_employee_id: data.trainerEmpId   || null,
+        trainer_employee_id: trainerEmployeeId,
         start_date:          new Date(data.startDate),
         end_date:            data.endDate        ? new Date(data.endDate)  : null,
         duration_hours:      data.durationHours  ? parseFloat(data.durationHours) : null,
         venue:               data.venue          || null,
         platform:            data.platform       || null,
         max_participants:    data.maxParticipants ? parseInt(data.maxParticipants) : null,
-        target_dept_id:      data.targetDeptId   || null,
+        target_dept_id:      targetDeptId,
         cost:                data.cost           ? parseInt(data.cost) : null,
         status:              'upcoming',
       },
     });
-  },
+  }),
 
-  get: async (db, companyId, id) => {
+  get: async  get: async (db, companyId, id) => {
     const t = await db.trainings.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
       include: {
