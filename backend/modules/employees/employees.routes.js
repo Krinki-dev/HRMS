@@ -81,8 +81,8 @@ function rejectAadhaarDocumentType(req, res, next) {
 function rejectAadhaarNumberInput(req, res, next) {
   const containsAadhaar = (value) => {
     if (!value || typeof value !== 'object') return false;
-    const blockedFields = ['aadhaarNumber', 'aadhaar_number', 'aadhaarRaw', 'aadhaarHash', 'kycId', 'kycPhoto', 'centralKycId'];
-    if (blockedFields.some((field) => Object.prototype.hasOwnProperty.call(value, field))) return true;
+    const blockedFields = new Set(['aadhaar', 'aadhar', 'aadhaarraw', 'aadharraw', 'aadhaarnumber', 'aadharnumber', 'aadhaar_number', 'aadhar_number', 'aadhaarhash', 'aadharhash', 'kycid', 'kycphoto', 'centralkycid']);
+    if (Object.keys(value).some((field) => blockedFields.has(field.toLowerCase()))) return true;
     return Object.values(value).some(containsAadhaar);
   };
   if (containsAadhaar(req.body)) {
