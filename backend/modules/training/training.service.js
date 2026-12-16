@@ -58,7 +58,7 @@
     });
   }),
 
-  get: async  get: async (db, companyId, id) => {
+  get: async (db, companyId, id) => {
     const t = await db.trainings.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
       include: {
