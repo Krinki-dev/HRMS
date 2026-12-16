@@ -95,7 +95,7 @@ const complianceService = {
     let payrollStats = null;
     if (payrollRun) {
       const agg = await db.payslips.aggregate({
-        where: { payroll_run_id: payrollRun.id },
+        where: { payroll_run_id: payrollRun.id, employee: { company_id: companyId, deleted_at: null } },
         _sum: {
           pf_employee: true, pf_employer: true,
           esi_employee: true, esi_employer: true,
@@ -378,7 +378,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, pt: { gt: 0 } },
+      where: { payroll_run_id: run.id, pt: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { id: true, first_name: true, last_name: true, employee_code: true },
@@ -433,7 +433,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, tds: { gt: 0 } },
+      where: { payroll_run_id: run.id, tds: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
@@ -462,18 +462,28 @@ const complianceService = {
     return { month: m, year: y, hasPayroll: true, employees, summary };
   },
 
-  getMyDeclaration: async (db, employeeId, financialYear) => {
+  getMyDeclaration: async (db, employeeId, companyId, financialYear) => {
+    const employee = await db.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
     const fy = financialYear || getCurrentFY();
     return db.tds_declarations.findFirst({
-      where: { employee_id: employeeId, financial_year: fy },
+      where: { employee_id: employee.id, financial_year: fy },
     });
   },
 
-  saveDeclaration: async (db, employeeId, data) => {
+  saveDeclaration: async (db, employeeId, companyId, data) => {
+    const employee = await db.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
     const fy = data.financialYear || getCurrentFY();
 
     const existing = await db.tds_declarations.findFirst({
-      where: { employee_id: employeeId, financial_year: fy },
+      where: { employee_id: employee.id, financial_year: fy },
     });
 
     const payload = {
@@ -492,7 +502,7 @@ const complianceService = {
       return db.tds_declarations.update({ where: { id: existing.id }, data: payload });
     }
     return db.tds_declarations.create({
-      data: { employee_id: employeeId, financial_year: fy, ...payload },
+      data: { employee_id: employee.id, financial_year: fy, ...payload },
     });
   },
 
@@ -570,7 +580,7 @@ const complianceService = {
     if (!run) return { month: m, year: y, hasPayroll: false, employees: [], summary: null };
 
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: run.id, lwf_employee: { gt: 0 } },
+      where: { payroll_run_id: run.id, lwf_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { id: true, first_name: true, last_name: true, employee_code: true },
