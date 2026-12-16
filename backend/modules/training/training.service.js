@@ -72,6 +72,7 @@
     const empIds = [...new Set([
       ...t.nominations.map(n => n.employee_id),
       ...t.attendance.map(a => a.employee_id),
+      ...t.feedback.map(f => f.employee_id),
     ])];
     const emps = await db.employees.findMany({
       where: { id: { in: empIds }, company_id: companyId, deleted_at: null },
@@ -80,11 +81,15 @@
     const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
     const ownedNominations = t.nominations.filter(n => empMap[n.employee_id]);
     const ownedAttendance = t.attendance.filter(a => empMap[a.employee_id]);
+    // Feedback contains employee-authored comments and ratings. Its only declared
+    // parent FK is training_id, so independently enforce the employee's company.
+    const ownedFeedback = t.feedback.filter(f => empMap[f.employee_id]);
 
     return {
       ...t,
       nominations: ownedNominations.map(n => ({ ...n, employee: empMap[n.employee_id] })),
       attendance:  ownedAttendance.map(a => ({ ...a, employee: empMap[a.employee_id] })),
+      feedback:    ownedFeedback.map(f => ({ ...f, employee: empMap[f.employee_id] })),
     };
   },
 
