@@ -4,6 +4,7 @@
  */
 const router = require('express').Router();
 const auth   = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const perm   = require('../../shared/middleware/permission');
 const ctrl   = require('./recruitment.controller');
 
@@ -13,7 +14,7 @@ router.get('/candidate-verification/session', ctrl.getCandidateVerificationSessi
 router.post('/candidate-verification/choice', ctrl.recordCandidateVerificationChoice);
 router.post('/candidate-verification/withdraw', ctrl.withdrawCandidateVerificationConsent);
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 router.use(perm.checkModuleEnabled('recruitment'));
 const can = (action) => perm.checkPermission('recruitment', action);
 
