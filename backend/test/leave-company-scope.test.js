@@ -49,6 +49,7 @@ test('self-service applications query is constrained to the authenticated employ
   assert.deepEqual(query.where, {
     employee_id: EMPLOYEE_A,
     employee: { company_id: COMPANY_A },
+    leave_type: { company_id: COMPANY_A, deleted_at: null },
   });
 });
 
@@ -62,6 +63,7 @@ test('self-service balances query is constrained to the authenticated employee a
   await leaveService.getBalances(db, EMPLOYEE_A, COMPANY_A, 2026);
   assert.equal(query.where.employee_id, EMPLOYEE_A);
   assert.equal(query.where.employee.company_id, COMPANY_A);
+  assert.deepEqual(query.where.leave_type, { company_id: COMPANY_A, deleted_at: null });
 });
 
 test('dashboard non-HR team queries are restricted to direct reports in the same company', async () => {
