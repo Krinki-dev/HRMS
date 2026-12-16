@@ -271,7 +271,8 @@ router.delete(
   ctrl.deleteBankAccount
 );
 
-router.get('/:id/documents', checkPermission('employees', 'view'), ctrl.getDocuments);
+router.get('/:id/documents', checkSensitivePermission('employees', 'view_sensitive'), ctrl.getDocuments);
+router.get('/:id/candidate-onboarding-documents', checkSensitivePermission('employees', 'view_sensitive'), ctrl.getCandidateOnboardingDocuments);
 router.post(
   '/:id/documents/upload',
   requireSetupComplete,
