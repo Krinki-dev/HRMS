@@ -546,7 +546,7 @@ const attendanceService = {
       where: { id: requestId, status: 'pending' },
       data: { status: 'approved', approved_by: approverId, approved_at: new Date() },
     });
-    if (claimed.count !== 1) throw new Error('NOT_FOUND');
+    if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
 
     const workingHours = req.requested_checkin && req.requested_checkout
       ? calcWorkingHours(req.requested_checkin, req.requested_checkout) : 0;
@@ -606,7 +606,7 @@ const attendanceService = {
       where: { id: request.id, employee_id: employee.id, status: 'pending' },
       data: { status: 'rejected', approved_by: approverId, rejection_reason: String(reason).trim() },
     });
-    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    if (updated.count !== 1) throw new Error('ALREADY_DECIDED');
     return { rejected: true };
   }),
 
@@ -635,7 +635,7 @@ const attendanceService = {
       where: { id, ot_status: 'pending', employee: { company_id: companyId, deleted_at: null } },
       data: { ot_status: 'approved', ot_type: type },
     });
-    if (claimed.count !== 1) throw new Error('NOT_FOUND');
+    if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
 
     if (type === 'comp_off') {
       const compOffType = await tx.leave_types.findFirst({
