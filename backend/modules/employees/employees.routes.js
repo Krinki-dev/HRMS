@@ -197,6 +197,8 @@ router.post('/:id/exit/fnf/finalize', requireSetupComplete, checkModuleEnabled('
 router.post('/:id/exit/fnf/approve', requireSetupComplete, checkModuleEnabled('payroll'), checkPermission('payroll', 'edit'), exitCtrl.approveFnF);
 router.post('/:id/exit/fnf/payment', requireSetupComplete, checkModuleEnabled('payroll'), checkPermission('payroll', 'create'), exitCtrl.recordFnFPayment);
 
+router.post('/:id/verification-link', checkPermission('employees', 'edit'), ctrl.createVerificationLink);
+router.post('/:id/verification-link/revoke', checkPermission('employees', 'edit'), ctrl.revokeVerificationLink);
 router.get('/:id',    checkPermission('employees', 'view'),   ctrl.getOne);
 router.put(
   '/:id',
