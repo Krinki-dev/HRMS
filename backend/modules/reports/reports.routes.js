@@ -1,10 +1,11 @@
 ﻿const express = require('express');
 const router  = express.Router();
 const auth    = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const ctrl    = require('./reports.controller');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 router.use(checkModuleEnabled('reports'));
 
 router.get(
