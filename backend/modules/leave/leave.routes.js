@@ -6,7 +6,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 router.use(checkModuleEnabled('leave'));
 
 router.get('/dashboard',                  ctrl.dashboard);
