@@ -14,7 +14,8 @@ const {
   permanentlyDeleteTenant,
 } = require('../platform/tenantDeletion.service');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 const can = (a) => perm.checkPermission('settings', a);
 
 router.get('/company',          can('view'),   ctrl.getCompany);
