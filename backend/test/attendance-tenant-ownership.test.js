@@ -274,7 +274,7 @@ test('regularization rejection fails closed when another approver already decide
   const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
     service.rejectRegularization(db, 'request-a', companyA, 'manager-a', 'Duplicate entry'),
-    /NOT_FOUND/
+    { message: 'ALREADY_DECIDED' }
   );
   assert.deepEqual(updateWhere, { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
 });
