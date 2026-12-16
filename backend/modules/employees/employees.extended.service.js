@@ -1,5 +1,7 @@
 ﻿const { encrypt, decrypt } = require('../../shared/utils/encryption');
 
+const SENSITIVE_AADHAAR_FIELDS = new Set(['aadhaarRaw', 'aadhaarNumber', 'aadhaar_number', 'aadhaarHash', 'kycId', 'kycPhoto', 'centralKycId']);
+
 function stripSensitiveAadhaarFields(value) {
   const blocked = new Set(['aadhaarRaw', 'aadhaarNumber', 'aadhaar_number', 'aadhaarHash', 'kycId', 'kycPhoto', 'centralKycId']);
   if (Array.isArray(value)) return value.map(stripSensitiveAadhaarFields);
@@ -56,6 +58,9 @@ const draftService = {
   },
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch { throw new Error('INVALID_DRAFT_DATA'); }
+    }
     data = stripSensitiveAadhaarFields(data);
     if (employeeId) {
       const linkedEmployee = await db.employees.findFirst({
