@@ -23,6 +23,17 @@ test('asset allocation return rejects a foreign-company employee reference', {
   const allocation = await db.asset_allocations.create({
     data: { asset_id: assetA.id, employee_id: employeeB.id, allocated_date: new Date() },
   });
+  await t.test('asset detail and list hide allocations assigned to a foreign-company employee', async () => {
+    const detail = await assets.get(db, companyA.id, assetA.id);
+    assert.deepEqual(detail.allocations, []);
+
+    const listed = await assets.list(db, companyA.id);
+    const row = listed.data.find((asset) => asset.id === assetA.id);
+    assert.ok(row);
+    assert.deepEqual(row.allocations, []);
+    assert.equal(row.currentHolder, null);
+  });
+
   t.after(async () => {
     await db.asset_allocations.deleteMany({ where: { id: allocation.id } });
     await db.assets.deleteMany({ where: { company_id: companyA.id } });
