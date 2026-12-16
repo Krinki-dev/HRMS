@@ -2,10 +2,15 @@ name: Full HRMS Validation
 
 on:
   workflow_dispatch:
+  workflow_call:
+  workflow_dispatch:
   push:
     branches:
       - main
       - feature/employee-joining-onboarding
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
