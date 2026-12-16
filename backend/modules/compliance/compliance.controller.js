@@ -143,7 +143,7 @@ const ctrl = {
     try {
       const empId = req.user.employeeId;
       if (!empId) return sendError(res, ERROR_CODES.VALIDATION, 'No employee record for this user.', 400);
-      sendSuccess(res, await svc.getMyDeclaration(req.db, empId, req.query.fy));
+      sendSuccess(res, await svc.getMyDeclaration(req.db, empId, req.user.companyId, req.query.fy));
     } catch (e) {
       console.error('[Compliance/getMyDeclaration]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'Failed to load declaration.', 500);
@@ -154,7 +154,7 @@ const ctrl = {
     try {
       const empId = req.user.employeeId;
       if (!empId) return sendError(res, ERROR_CODES.VALIDATION, 'No employee record for this user.', 400);
-      sendSuccess(res, await svc.saveDeclaration(req.db, empId, req.body), 'Declaration saved.');
+      sendSuccess(res, await svc.saveDeclaration(req.db, empId, req.user.companyId, req.body), 'Declaration saved.');
     } catch (e) {
       console.error('[Compliance/saveDeclaration]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'Failed to save declaration.', 500);
