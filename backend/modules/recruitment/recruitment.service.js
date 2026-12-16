@@ -678,7 +678,7 @@ const recruitmentService = {
 
       // Share the Employee Master allocator lock so candidate conversion cannot
       // race a normal employee creation for the same company employee code.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))::text AS lock_acquired`;
 
       const employeeCodeRows = await tx.$queryRaw`
         SELECT COALESCE(
