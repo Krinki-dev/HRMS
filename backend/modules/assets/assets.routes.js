@@ -4,7 +4,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const perm   = require('../../shared/middleware/permission');
 const ctrl   = require('./assets.controller');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 router.use(perm.checkModuleEnabled('assets'));
 const can = (a) => perm.checkPermission('assets', a);
 
