@@ -1672,3 +1672,10 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - The 15 models without direct company_id or a Prisma relation remain classified as root, global, employee/parent-owned, or dormant; OTP identifiers are explicitly namespaced by tenant + company + normalized email. No dormant table was deleted.
 - GST public lookup remains outside Issue #18's Operational isolation proof and is separately tracked under GAP-0150 for public-route rate/cost/task-lifecycle controls. No GST route policy was changed.
 - No production/customer database, migration, deployment, live provider operation or customer data was touched. PR #24 remains open and unmerged.
+
+
+## 2026-12-16 — parent-owned child reader follow-up (PR #24)
+
+- **Training:** `training.service#get` now filters feedback rows by independently verified company-owned Employee IDs. Previously the Training parent was company-scoped, but the feedback author `employee_id` was scalar-only and unfiltered. Unit regression added; latest head `5fb96efacfb918daba306e26917bdf78d7179388`; CI not yet observed for this head.
+- **Assets:** `assets.service#get/list` now filter child allocations by independently verified company-owned Employee IDs. This avoids returning foreign Employee allocation rows and their FnF deduction metadata through a Company A Asset. Unit regression added; CI not yet observed for this head.
+- These are selected reader-path remediations, not full module certification. Restricted-role PostgreSQL corruption tests for these two child references remain outstanding. GAP-0002 / Issue #18 remains OPEN P0. No production/customer database, migration or deployment was touched.
