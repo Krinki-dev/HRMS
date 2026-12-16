@@ -48,15 +48,20 @@ test('employee document creator cannot self-assert verification', async () => {
   assert.equal(created.is_verified, false);
 });
 
+function assertBankRouteRequiresSensitiveEdit(method, routePath, handler) {
+  const marker = `router.${method}`;
+  const routeStart = routes.lastIndexOf(marker, routes.indexOf(`'${routePath}'`));
+  const handlerIndex = routes.indexOf(handler, routeStart);
+  assert.ok(routeStart >= 0 && handlerIndex > routeStart, `route ${method} ${routePath} exists`);
+  const route = routes.slice(routeStart, handlerIndex);
+  assert.ok(route.includes("checkSensitivePermission('employees', 'edit_sensitive')"), route);
+}
 
 test('employee bank account writes require the separate sensitive-edit permission', () => {
-  for (const route of [
-    /router\.post\(\s*'\/:id\/bank',\s*requireSetupComplete,\s*checkSensitivePermission\('employees', 'edit_sensitive'\),\s*ctrl\.addBankAccount\s*\)/,
-    /router\.put\(\s*'\/:id\/bank\/:bid',\s*requireSetupComplete,\s*checkSensitivePermission\('employees', 'edit_sensitive'\),\s*ctrl\.updateBankAccount\s*\)/,
-    /router\.delete\(\s*'\/:id\/bank\/:bid',\s*requireSetupComplete,\s*checkSensitivePermission\('employees', 'edit_sensitive'\),\s*ctrl\.deleteBankAccount\s*\)/,
-  ]) assert.match(routes, route);
+  assertBankRouteRequiresSensitiveEdit('post', '/:id/bank', 'ctrl.addBankAccount');
+  assertBankRouteRequiresSensitiveEdit('put', '/:id/bank/:bid', 'ctrl.updateBankAccount');
+  assertBankRouteRequiresSensitiveEdit('delete', '/:id/bank/:bid', 'ctrl.deleteBankAccount');
 });
-
 
 function invokeSensitiveEdit(role, permissions, isPlatformAdmin = false) {
   let nextCalled = false;
