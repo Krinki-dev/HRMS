@@ -224,6 +224,8 @@ The Backend Tests workflow now connects the Payroll and Compliance PostgreSQL in
 - `performance-company-ownership.integration.test.js` — goal/appraisal dashboard, team lists, approval and finalization.
 - `assets-company-ownership.integration.test.js` — rejects return/settlement for a foreign Employee allocation.
 - `automation-task-company-ownership.integration.test.js` — task updates, logs and screenshots require task/company match.
+- `training-company-ownership.integration.test.js` — nominations and attendance reject foreign Employee references.
+- `operational-auth-company-membership.integration.test.js` — authenticated user and role must belong to the selected company.
 - `notifications-company-ownership.integration.test.js` — announcement audiences and read markers require company match.
 - `audit-company-ownership.integration.test.js` — audit list/detail/export and actor lookup are company-scoped.
 
