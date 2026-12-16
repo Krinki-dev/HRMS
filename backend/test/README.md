@@ -227,7 +227,7 @@ The Backend Tests workflow now connects the Payroll and Compliance PostgreSQL in
 - `notifications-company-ownership.integration.test.js` — announcement audiences and read markers require company match.
 - `audit-company-ownership.integration.test.js` — audit list/detail/export and actor lookup are company-scoped.
 
-Static/unit controls include `operational-model-ownership-inventory.test.js` (all 87 models classified) and `auth-company-context.test.js` (missing company identity and platform-admin company selection fail closed). These are real PostgreSQL tests plus static guards, but still a selected module subset; they do not close GAP-0002.
+Static/unit controls include `operational-model-ownership-inventory.test.js` (all 87 models classified), `auth-company-context.test.js` (missing company identity and platform-admin company selection fail closed), and `operational-route-company-context.test.js` (all authenticated Operational routers must run the guard after authentication). These are real PostgreSQL tests plus static guards, but still a selected module subset; they do not close GAP-0002.
 
 
 
