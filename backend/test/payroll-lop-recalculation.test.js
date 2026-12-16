@@ -22,6 +22,7 @@ function makeDb() {
     basic: 1000000, hra: 500000, da: 0, ta: 0, special_allowance: 0,
     pf_employee: null, pf_employer: null, esi_employee: null, esi_employer: null,
     pt_monthly: 0,
+    salary_structure: { company_id: 'company-a', deleted_at: null },
   };
   const tx = {
     payroll_runs: {
