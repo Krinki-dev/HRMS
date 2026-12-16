@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const routes = fs.readFileSync(path.join(root, 'modules/automation/automation.routes.js'), 'utf8');
+const automationIndex = fs.readFileSync(path.join(root, 'modules/automation/index.js'), 'utf8');
 const worker = fs.readFileSync(path.join(root, 'modules/automation/kyc/kyc.worker.js'), 'utf8');
 const nestedRoutes = fs.readFileSync(path.join(root, 'modules/automation/kyc/kyc.routes.js'), 'utf8');
 const managementRoutes = fs.readFileSync(path.join(root, 'modules/automation/management/management.routes.js'), 'utf8');
@@ -18,6 +19,11 @@ test('root UIDAI routes are hard-disabled', () => {
   for (const route of ['/kyc/check-duplicate', '/kyc/start-otp', '/kyc/upload-xml', '/kyc/save-after-review', '/task/:taskId/captcha', '/task/:taskId/otp']) {
     assert.ok(routes.includes(route), 'expected gated route ' + route);
   }
+});
+
+test('legacy duplicate KYC router is not mounted', () => {
+  assert.ok(!automationIndex.includes("router.use('/kyc', require('./kyc/kyc.routes'))"));
+  assert.ok(automationIndex.includes('deliberately not mounted'));
 });
 
 test('nested KYC router is gated before any endpoint or upload middleware', () => {
