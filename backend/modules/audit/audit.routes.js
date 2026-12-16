@@ -145,9 +145,9 @@ router.get('/export', checkPermission('settings', 'export'), async (req, res) =>
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const headers = ['Date & Time', 'Module', 'Action', 'Actor', 'Email', 'Record ID', 'IP Address', 'Details'];
     const csvRows = hydratedRows.map(r => {
-      const actor = r.user
-        ? (r.user.employee ? `${r.user.employee.first_name} ${r.user.employee.last_name}`.trim() : r.user.email)
-        : 'System';
+      const actor = r.employee
+        ? `${r.employee.first_name} ${r.employee.last_name}`.trim()
+        : (r.user?.email || 'System');
       const details = r.action === 'view_sensitive' && !canSeeSensitive
         ? '[redacted]'
         : JSON.stringify(safeJson(r.new_values) || safeJson(r.old_values) || '');
