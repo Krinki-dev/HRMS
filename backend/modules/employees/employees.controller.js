@@ -69,6 +69,7 @@ module.exports = {
     let baseUrl;
     try {
       const parsedUrl = new URL(configuredFrontendUrl);
+      if (!['http:', 'https:'].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) throw new Error('INVALID_FRONTEND_URL');
       if (process.env.NODE_ENV === 'production' && parsedUrl.protocol !== 'https:') throw new Error('HTTPS_REQUIRED');
       baseUrl = parsedUrl.origin;
     } catch {
