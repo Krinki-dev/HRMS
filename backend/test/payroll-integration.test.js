@@ -266,8 +266,9 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   await t.test('createRun + processRun computes gross/PF/ESI/net for Company A only', async () => {
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
 
-    // Deliberately seed corrupt cross-company scalar references. The processing
-    // path must ignore both records because their employee belongs to Company B.
+    // Deliberately seed corrupt cross-company scalar references. A Company B
+    // bonus attached to Company A's run must fail closed; an unlinked Company B
+    // encashment must remain untouched and outside Company A's payroll.
     const foreignBonus = await db.payroll_bonuses.create({
       data: {
         payroll_run_id: run.id,
