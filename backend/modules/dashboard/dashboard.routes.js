@@ -37,7 +37,7 @@ router.get('/stats', async (req, res) => {
         where: {
           date: { gte: todayStart, lte: todayEnd },
           status: { in: ['present', 'half_day'] },
-          employee: { company_id: companyId, deleted_at: null },
+          employee: { is: { company_id: companyId, deleted_at: null } },
         },
       });
     } catch (e) {
@@ -51,7 +51,7 @@ router.get('/stats', async (req, res) => {
           status: 'approved',
           from_date: { lte: todayEnd },
           to_date: { gte: todayStart },
-          employee: { company_id: companyId, deleted_at: null },
+          employee: { is: { company_id: companyId, deleted_at: null } },
         },
       });
     } catch (e) {
