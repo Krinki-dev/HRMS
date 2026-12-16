@@ -34,6 +34,12 @@ function validateWorkbookData(schema, sheets, options = {}) {
     return { valid: false, errors: [{ sheet: 'Instructions', row: 0, field: 'mode', message: 'Unsupported import mode' }] };
   }
 
+  for (const definition of schema.sheets) {
+    if (definition.requiredSheet && !Object.prototype.hasOwnProperty.call(sheets || {}, definition.name)) {
+      errors.push({ sheet: definition.name, row: 0, field: '', message: 'Required worksheet is missing' });
+    }
+  }
+
   const knownSheets = new Set(schema.sheets.map((sheet) => sheet.name));
   for (const name of Object.keys(sheets || {})) {
     if (!knownSheets.has(name)) errors.push({ sheet: name, row: 0, field: '', message: 'Unknown worksheet' });
