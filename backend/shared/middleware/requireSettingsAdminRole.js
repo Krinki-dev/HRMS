@@ -14,7 +14,7 @@ const ADMIN_ROLES = new Set([
 
 function normalizeRole(role) {
   return typeof role === 'string'
-    ? role.trim().toLowerCase().replace(/[\\s-]+/g, '_')
+    ? role.trim().toLowerCase().replace(/[\s-]+/g, '_')
     : '';
 }
 
