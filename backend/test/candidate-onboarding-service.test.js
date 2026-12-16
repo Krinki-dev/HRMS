@@ -23,11 +23,13 @@ const invite = {
 };
 
 function mockDb({ consent = null } = {}) {
-  const calls = { consentCreate: null, inviteUpdate: null };
+  const calls = { consentCreate: null, inviteUpdates: [], lockQueries: [] };
   const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async (strings) => { calls.lockQueries.push(strings.join('?')); return [{ id: invite.id }]; },
     candidate_onboarding_invites: {
       findFirst: async () => invite,
-      update: async ({ data }) => { calls.inviteUpdate = data; return invite; },
+      updateMany: async ({ data }) => { calls.inviteUpdates.push(data); return { count: 1 }; },
     },
     candidate_onboarding_consents: {
       findFirst: async () => consent,
@@ -52,7 +54,17 @@ test('web automation choice is saved but never starts a browser task', async () 
   const result = await onboarding.selectMethod(db, token, 'web_automation');
   assert.equal(result.status, 'pending_configuration');
   assert.equal(result.automationStarted, false);
-  assert.equal(calls.inviteUpdate.selected_method, 'web_automation');
+  assert.equal(calls.inviteUpdates.at(-1).selected_method, 'web_automation');
+  assert.ok(calls.lockQueries.some(sql => /FOR UPDATE/i.test(sql)), 'method change locks and revalidates the invitation');
+});
+
+test('candidate invite revocation that wins before session touch is rejected', async () => {
+  const { db } = mockDb();
+  db.candidate_onboarding_invites.updateMany = async () => ({ count: 0 });
+  await assert.rejects(
+    onboarding.getSession(db, token),
+    { message: 'INVITE_NOT_FOUND_OR_EXPIRED' },
+  );
 });
 
 test('ZIP upload consent is recorded with notice version and purpose', async () => {
