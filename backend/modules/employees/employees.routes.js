@@ -74,11 +74,6 @@ function rejectAadhaarDocumentType(req, res, next) {
   const documentName = String(req.body?.documentName || '').toLowerCase();
   const fileName = String(req.file?.originalname || '').toLowerCase();
   if (/(aadhaar|aadhar)/i.test(documentType) || /(aadhaar|aadhar)/i.test(documentName) || /(aadhaar|aadhar)/i.test(fileName)) {
-    if (req.file?.path) {
-      try { fs.unlinkSync(req.file.path); } catch (cleanupError) {
-        console.error('[employee-document] failed to remove rejected upload:', cleanupError.message);
-      }
-    }
     return sendError(res, 'VALIDATION', 'Aadhaar card uploads are not accepted through HR employee document APIs. Use the candidate-led identity process or an alternative identity document.', 400);
   }
   return next();
