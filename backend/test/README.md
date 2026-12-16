@@ -221,7 +221,7 @@ This improves the quality of the existing company-scope integration tests. It do
 
 # Candidate onboarding migration integration
 
-`ci/candidate-onboarding-migration.integration.js` applies
+`scripts/ci/candidate-onboarding-migration.integration.js` applies
 `db-migrations/20261210_candidate_employee_conversion.sql` twice inside a
 random disposable PostgreSQL schema. It verifies the candidate conversion and
 candidate-document employee foreign keys, accepts same-company references,
