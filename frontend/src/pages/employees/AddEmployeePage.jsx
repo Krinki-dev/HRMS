@@ -682,7 +682,7 @@ export default function AddEmployeePage() {
                       onChange={e => setLocalAddr(p => ({ ...p, [key]: e.target.value }))} />
                   </F>
                 ))}
-                <F label="Pincode" error={errors.localPincode} hint={false ? '🔒 From KYC' : ''}>
+                <F label="Pincode" error={errors.localPincode} >
                   <TI placeholder="6-digit pincode" value={localAddr.pincode} maxLength={6}
                     
                     onChange={e => setLocalAddr(p => ({ ...p, pincode: e.target.value }))}
