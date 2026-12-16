@@ -370,6 +370,7 @@ model employee_shifts {
   effective_from DateTime
   effective_to   DateTime?
   created_at     DateTime  @default(now())
+  deleted_at     DateTime?
 
   shift shifts @relation(fields: [shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 

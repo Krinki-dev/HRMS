@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS employee_leave_locks (
   employee_id TEXT PRIMARY KEY,
   company_id TEXT NOT NULL,
   lock_version INTEGER NOT NULL DEFAULT 0 CHECK (lock_version >= 0),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMP(3) NOT NULL DEFAULT NOW()
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS employee_leave_locks_company_id_employee_id_key

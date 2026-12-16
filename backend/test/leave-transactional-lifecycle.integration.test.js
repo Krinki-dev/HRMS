@@ -114,7 +114,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     });
     assert.equal(applications.length, 1, `outcomes: ${outcomes.map((result) => result.status === 'fulfilled' ? 'fulfilled' : String(result.reason?.message || result.reason)).join(' | ')}`);
     // The Jan 5 application from the first subtest is still pending here;
-    // this successful Jan 9 reservation adds one more pending day.
+    // this successful Jan 14 reservation adds one more pending day.
     assert.equal(balance.pending, 2);
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
     assert.equal(mutex.lock_version, 2, 'only the successful reservation commits a mutex version increment');

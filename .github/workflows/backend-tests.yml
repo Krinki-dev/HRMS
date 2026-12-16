@@ -71,6 +71,8 @@ jobs:
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_attendance_provenance.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_attendance_provenance.sql
       - name: Apply active leave overlap exclusion migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_overlap_exclusion.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261214_leave_overlap_exclusion.sql
+      - name: Apply employee shift soft-delete migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261216_employee_shifts_soft_delete.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261216_employee_shifts_soft_delete.sql
       - name: Apply candidate employee conversion migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_candidate_employee_conversion.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_candidate_employee_conversion.sql
       - name: Run isolated candidate onboarding migration integration

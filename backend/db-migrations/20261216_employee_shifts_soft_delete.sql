@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE employee_shifts ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP(3);
+COMMIT;
