@@ -353,11 +353,20 @@ const recruitmentService = {
 
   approveRequisition: async (db, companyId, id, approvedBy) => {
     logger.info(`${THEME.ICONS.SUCCESS} Requisition approved: ${id} by user: ${approvedBy}`);
-    const req = await db.job_requisitions.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-    if (!req) throw new Error('NOT_FOUND');
-    return db.job_requisitions.update({
-      where: { id },
-      data: { status: 'approved', approved_by: approvedBy },
+    return db.$transaction(async (tx) => {
+      const req = await tx.job_requisitions.findFirst({
+        where: { id, company_id: companyId, deleted_at: null },
+      });
+      if (!req) throw new Error('NOT_FOUND');
+      await assertRequisitionReferences(tx, companyId, {
+        departmentId: req.department_id,
+        designationId: req.designation_id,
+        branchId: req.branch_id,
+      });
+      return tx.job_requisitions.update({
+        where: { id },
+        data: { status: 'approved', approved_by: approvedBy },
+      });
     });
   },
 
@@ -421,31 +430,37 @@ const recruitmentService = {
 
   postJob: async (db, companyId, data) => {
     logger.info(`${THEME.ICONS.BROWSER} Posting job for requisition: ${data.requisitionId}`);
-    const req = await db.job_requisitions.findFirst({
-      where: { id: data.requisitionId, company_id: companyId, status: 'approved', deleted_at: null },
-    });
-    if (!req) throw new Error('REQUISITION_NOT_APPROVED');
+    return db.$transaction(async (tx) => {
+      const req = await tx.job_requisitions.findFirst({
+        where: { id: data.requisitionId, company_id: companyId, status: 'approved', deleted_at: null },
+      });
+      if (!req) throw new Error('REQUISITION_NOT_APPROVED');
+      await assertRequisitionReferences(tx, companyId, {
+        departmentId: req.department_id,
+        designationId: req.designation_id,
+        branchId: req.branch_id,
+      });
 
-    const posting = await db.job_postings.create({
-      data: {
-        requisition_id:   data.requisitionId,
-        company_id:       companyId,
-        post_internal:    data.postInternal    || false,
-        post_career_page: data.postCareerPage  || false,
-        post_naukri:      data.postNaukri      || false,
-        post_linkedin:    data.postLinkedin    || false,
-        post_indeed:      data.postIndeed      || false,
-        deadline:         data.deadline ? new Date(data.deadline) : null,
-        status:           'active',
-      },
-    });
+      const posting = await tx.job_postings.create({
+        data: {
+          requisition_id:   data.requisitionId,
+          company_id:       companyId,
+          post_internal:    data.postInternal    || false,
+          post_career_page: data.postCareerPage  || false,
+          post_naukri:      data.postNaukri      || false,
+          post_linkedin:    data.postLinkedin    || false,
+          post_indeed:      data.postIndeed      || false,
+          deadline:         data.deadline ? new Date(data.deadline) : null,
+          status:           'active',
+        },
+      });
 
-    await db.job_requisitions.update({
-      where: { id: data.requisitionId },
-      data:  { status: 'posted' },
-    });
-
-    return posting;
+      await tx.job_requisitions.update({
+        where: { id: data.requisitionId },
+        data:  { status: 'posted' },
+      });
+      return posting;
+    }, { isolationLevel: 'Serializable' });
   },
 
   closeJob: async (db, companyId, id) => {
