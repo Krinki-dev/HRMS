@@ -73,6 +73,11 @@ test('candidate link URLs come from configured frontend origin, not the request 
 });
 
 
+test('public candidate session header is permitted by backend CORS', () => {
+  const server = read('server.js');
+  assert.ok(server.includes('X-Candidate-Session'));
+});
+
 test('employee identity links reuse the candidate-led tenant-scoped session and trusted frontend origin', () => {
   const employeeRoutes = read('modules/employees/employees.routes.js');
   const employeeController = read('modules/employees/employees.controller.js');
