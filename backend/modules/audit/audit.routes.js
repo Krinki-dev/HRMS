@@ -5,7 +5,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const { checkPermission } = require('../../shared/middleware/permission');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 
 const ADMIN_ROLES = ['super_admin', 'admin', 'hr_admin', 'Super Admin', 'Admin'];
 
