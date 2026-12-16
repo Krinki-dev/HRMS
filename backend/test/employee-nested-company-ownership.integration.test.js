@@ -134,6 +134,12 @@ test('Employee nested bank and document operations cannot cross company boundari
   });
 
   await t.test('promotion refuses a Company A employee salary linked to a Company B salary structure', async () => {
+    // The preceding parent-reference test deliberately corrupts these fields.
+    // Clear them so this case isolates the salary-structure ownership guard.
+    await db.employees.update({
+      where: { id: employeeA.id },
+      data: { branch_id: null, department_id: null, designation_id: null, reporting_to: null },
+    });
     await assert.rejects(
       () => lifecycleService.transferEmployee(db, companyA.id, employeeA.id, {
         type: 'promotion',
