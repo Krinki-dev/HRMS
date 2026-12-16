@@ -13,7 +13,6 @@ on:
       - "backend/scripts/migrate-deploy.js"
       - "backend/test/migrate-deploy-guard.test.js"
       - ".github/workflows/postgres-baseline.yml"
-  workflow_dispatch:
 
 permissions:
   contents: read
