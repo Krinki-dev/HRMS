@@ -11,7 +11,7 @@ const COMPANY_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const EMPLOYEE_A = '11111111-1111-4111-8111-111111111111';
 
 function baseDb(overrides = {}) {
-  return {
+  const db = {
     employees: {
       findFirst: async () => ({ id: EMPLOYEE_A, reporting_to: null, branch_id: 'branch-a' }),
       ...overrides.employees,
@@ -34,6 +34,8 @@ function baseDb(overrides = {}) {
     employee_shifts: { findMany: async () => [], ...overrides.employee_shifts },
     holidays: { findMany: async () => [], ...overrides.holidays },
   };
+  db.$transaction = async (callback) => callback(db);
+  return db;
 }
 
 test('self-service applications query is constrained to the authenticated employee and company', async () => {
@@ -191,6 +193,81 @@ test('leave working-day calculation uses effective company shifts and branch-spe
 
   assert.equal(result.days, 5, 'Sunday is the only weekly off and the matching branch holiday is excluded');
   assert.equal(result.workingDays, 5);
+  assert.equal(shiftQuery.where.employee_id, EMPLOYEE_A);
   assert.deepEqual(shiftQuery.where.shift, { company_id: COMPANY_A, deleted_at: null, is_active: true });
   assert.equal(shiftQuery.where.effective_from.lte.toISOString(), '2026-11-07T00:00:00.000Z');
+});
+
+
+test('leave working-day calculation preserves effective-dated shift changes', async () => {
+  const db = baseDb({
+    employee_shifts: {
+      findMany: async () => [
+        {
+          effective_from: new Date('2026-11-01T00:00:00.000Z'),
+          effective_to: new Date('2026-11-03T00:00:00.000Z'),
+          shift: { week_offs: '[0]' },
+        },
+        {
+          effective_from: new Date('2026-11-04T00:00:00.000Z'),
+          effective_to: null,
+          shift: { week_offs: '[6]' },
+        },
+      ],
+    },
+  });
+  const result = await leaveService.calculateDays(db, COMPANY_A, EMPLOYEE_A, {
+    fromDate: '2026-11-01',
+    toDate: '2026-11-07',
+    halfDay: false,
+  });
+  assert.equal(result.days, 5, 'the employee uses the earlier shift through Nov 3 and the later shift from Nov 4');
+});
+
+test('leave working-day calculation excludes Saturday and Sunday when no shift is assigned', async () => {
+  const db = baseDb();
+  const result = await leaveService.calculateDays(db, COMPANY_A, EMPLOYEE_A, {
+    fromDate: '2026-11-07',
+    toDate: '2026-11-08',
+    halfDay: false,
+  });
+  assert.equal(result.days, 0);
+});
+
+
+test('leave working-day calculation ignores soft-deleted employee shift assignments', async () => {
+  let shiftQuery;
+  const assignments = [
+    {
+      effective_from: new Date('2026-11-01T00:00:00.000Z'),
+      effective_to: null,
+      deleted_at: new Date('2026-11-02T00:00:00.000Z'),
+      shift: { week_offs: '[1,2,3,4,5]' },
+    },
+    {
+      effective_from: new Date('2026-10-01T00:00:00.000Z'),
+      effective_to: null,
+      deleted_at: null,
+      shift: { week_offs: '[0,6]' },
+    },
+  ];
+  const db = baseDb({
+    employee_shifts: {
+      findMany: async (args) => {
+        shiftQuery = args;
+        return assignments
+          .filter((row) => args.where.deleted_at === null ? row.deleted_at === null : true)
+          .map(({ deleted_at, ...row }) => row);
+      },
+    },
+  });
+
+  const result = await leaveService.calculateDays(db, COMPANY_A, EMPLOYEE_A, {
+    fromDate: '2026-11-02',
+    toDate: '2026-11-06',
+    halfDay: false,
+  });
+
+  assert.equal(shiftQuery.where.deleted_at, null);
+  assert.equal(result.days, 5, 'the deleted weekday-only shift must not override the active weekend shift');
 });

@@ -167,6 +167,7 @@ model employees {
   direct_reports employees[] @relation("ReportingHierarchy")
   candidate_documents candidate_documents[]
   source_candidate candidates? @relation("CandidateEmployee")
+  leave_lock     employee_leave_locks?
 
   documents          employee_documents[]
   bank_accounts      employee_bank_accounts[]
@@ -188,6 +189,18 @@ model employees {
   @@unique([company_id, id])
   @@index([company_id])
   @@index([status])
+}
+
+model employee_leave_locks {
+  employee_id  String   @id
+  company_id   String
+  lock_version Int      @default(0)
+  updated_at   DateTime @updatedAt
+
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([company_id, employee_id])
+  @@index([company_id])
 }
 
 model employee_documents {
@@ -398,14 +411,18 @@ model attendance {
   ip_address      String?
   ot_status       String?
   ot_type         String?
+  leave_application_id String?
+  pre_leave_status String?
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
 
   employee employees @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  leave_application leave_applications? @relation(fields: [employee_id, leave_application_id], references: [employee_id, id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([employee_id, date])
   @@index([employee_id])
   @@index([date])
+  @@index([leave_application_id])
 }
 
 model regularization_requests {
@@ -519,7 +536,9 @@ model leave_applications {
 
   employee   employees   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attendance attendance[]
 
+  @@unique([employee_id, id])
   @@index([employee_id])
   @@index([status])
 }

@@ -153,3 +153,17 @@ It adds/replaces composite foreign keys for:
 The migration preflights existing cross-company references and fails closed before applying the composite constraints. It is idempotent and is applied twice in CI; the isolated PostgreSQL migration integration test verifies same-company references succeed and cross-company references are rejected.
 Candidate ZIP uploads require explicit versioned consent, use ClamAV scanning, reject unsafe/encrypted/oversized archives, and store files in private MinIO. Final document metadata persistence locks invitation, candidate and active consent, then rechecks document count and storage quota under the candidate lock. Failed finalization cleans up uploaded objects.
 Do not run this migration on production/customer databases until the canonical Operational PostgreSQL baseline, populated-data preflight, migration/runtime roles, backup/restore plan and retention policy are reviewed and approved. No production/customer migration was performed.
+
+## PostgreSQL leave lifecycle integrity migrations — 2026-12-15
+The following tenant-operational PostgreSQL migrations support atomic leave reservation and attendance restoration. They are additive/idempotent and must be reviewed against the canonical operational PostgreSQL baseline before any production or customer rollout.
+1. `20261214_employee_leave_locks.sql` — creates one mutex row per employee. The foreign key is company-scoped (`company_id, employee_id` → `employees(company_id, id)`); it creates the required composite unique index on employees if absent.
+2. `20261214_leave_attendance_provenance.sql` — adds `attendance.leave_application_id` and `pre_leave_status`, plus a composite `(employee_id, leave_application_id)` foreign key to `(employee_id, id)` on the leave application. This prevents attendance from referencing another employee's leave and allows cancellation to restore pre-existing attendance or remove only rows created by leave approval.
+3. `20261214_leave_overlap_exclusion.sql` — installs/uses PostgreSQL `btree_gist` and adds an exclusion constraint preventing overlapping active leave date ranges for one employee. Rejected and cancelled applications are excluded.
+CI applies the migrations twice to a disposable PostgreSQL database and separately tests each migration in an isolated schema. The lifecycle integration test covers concurrent reservation, balance limits, single-winner approval/rejection/cancellation, attendance provenance and rollback.
+Do not execute these migrations against live tenant data until:
+- the canonical PostgreSQL operational baseline and supported schema topology have been verified;
+- existing overlapping active leave rows have been inventoried and resolved;
+- the application role and migration role have been reviewed;
+- backups and restore procedures are verified; and
+- explicit owner approval is recorded.
+No production/customer database migration has been performed.
