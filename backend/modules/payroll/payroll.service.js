@@ -177,7 +177,7 @@ const payrollService = {
           },
           include: {
             salaries: {
-              include: { salary_structure: { select: { components: true } } },
+              include: { salary_structure: { select: { company_id: true, deleted_at: true, components: true } } },
               where: {
                 effective_from: { lte: endDate },
                 OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
@@ -337,6 +337,9 @@ const payrollService = {
         for (const emp of employees) {
           const salary = emp.salaries[0];
           if (!salary) continue;
+          if (salary.salary_structure?.company_id !== companyId || salary.salary_structure?.deleted_at !== null) {
+            throw new Error('INVALID_EMPLOYEE_SALARY_OWNERSHIP');
+          }
 
           const att = attMap[emp.id] || { present: 0, onLeave: 0, otHours: 0, byDate: {} };
           const approvedLeave = leaveByEmployeeDate[emp.id] || {};
@@ -765,8 +768,12 @@ const payrollService = {
           OR: [{ effective_to: null }, { effective_to: { gt: monthStart } }],
         },
         orderBy: { effective_from: 'desc' },
+        include: { salary_structure: { select: { company_id: true, deleted_at: true } } },
       });
       if (!salary) throw new Error('NO_SALARY');
+      if (salary.salary_structure?.company_id !== companyId || salary.salary_structure?.deleted_at !== null) {
+        throw new Error('INVALID_EMPLOYEE_SALARY_OWNERSHIP');
+      }
 
       const paidDays = Math.max(0, payslip.working_days - lopDays);
       const ratio = payslip.working_days > 0 ? paidDays / payslip.working_days : 1;
