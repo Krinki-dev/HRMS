@@ -62,6 +62,15 @@ const pushToCompany = (tenantId, companyId, payload) => {
 };
 
 const create = async (db, companyId, { userIds, type, title, body, link, priority = 'normal' }, tenantId = null) => {
+  if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  const targetIds = [...new Set(userIds || [])];
+  if (targetIds.length) {
+    const companyUsers = await db.users.findMany({
+      where: { id: { in: targetIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (companyUsers.length !== targetIds.length) throw new Error('FOREIGN_AUDIENCE');
+  }
   const announcement = await db.announcements.create({
     data: {
       company_id: companyId,
@@ -156,7 +165,13 @@ const unreadCount = async (db, companyId, userId) => {
   return { count: total };
 };
 
-const markRead = async (db, notificationId, userId) => {
+const markRead = async (db, notificationId, userId, companyId) => {
+  if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  const announcement = await db.announcements.findFirst({
+    where: { id: notificationId, company_id: companyId, deleted_at: null },
+    select: { id: true },
+  });
+  if (!announcement) throw new Error('NOT_FOUND');
   await db.announcement_reads.upsert({
     where: { announcement_id_user_id: { announcement_id: notificationId, user_id: userId } },
     create: { announcement_id: notificationId, user_id: userId },
