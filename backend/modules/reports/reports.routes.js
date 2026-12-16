@@ -5,7 +5,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const { checkPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const ctrl    = require('./reports.controller');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 router.use(checkModuleEnabled('reports'));
 
 router.get(
