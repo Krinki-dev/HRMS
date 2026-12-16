@@ -48,17 +48,18 @@ test('Attendance shift and holiday mutations require setup completion and HR-adm
   const routes = fs.readFileSync(
     path.join(__dirname, '../modules/attendance/attendance.routes.js'),
     'utf8'
-  );
-  const guarded = [
-    /router\\.post\\s*\\(\\s*'\\/shifts',\\s*requireSetupComplete,\\s*requireSettingsAdminRole,\\s*checkPermission\\('attendance','create'\\),\\s*ctrl\\.createShift\\s*\\)/,
-    /router\\.put\\s*\\(\\s*'\\/shifts\\/:id',\\s*requireSetupComplete,\\s*requireSettingsAdminRole,\\s*checkPermission\\('attendance','edit'\\),\\s*ctrl\\.updateShift\\s*\\)/,
-    /router\\.delete\\s*\\(\\s*'\\/shifts\\/:id',\\s*requireSetupComplete,\\s*requireSettingsAdminRole,\\s*checkPermission\\('attendance','delete'\\),\\s*ctrl\\.deleteShift\\s*\\)/,
-    /router\\.post\\s*\\(\\s*'\\/holidays',\\s*requireSetupComplete,\\s*requireSettingsAdminRole,\\s*checkPermission\\('attendance','create'\\),\\s*ctrl\\.addHoliday\\s*\\)/,
-    /router\\.delete\\s*\\(\\s*'\\/holidays\\/:id',\\s*requireSetupComplete,\\s*requireSettingsAdminRole,\\s*checkPermission\\('attendance','delete'\\),\\s*ctrl\\.deleteHoliday\\s*\\)/,
-    /router\\.post\\s*\\(\\s*'\\/holidays\\/load-national',\\s*requireSetupComplete,\\s*requireSettingsAdminRole,\\s*checkPermission\\('attendance','create'\\),\\s*ctrl\\.loadNationalHolidays\\s*\\)/,
-  ];
-  for (const pattern of guarded) assert.match(routes, pattern);
+  ).replace(/\\s+/g, ' ');
 
-  assert.match(routes, /router\\.get\\s*\\(\\s*'\\/shifts',\\s*checkPermission\\('attendance','view'\\),\\s*ctrl\\.getShifts\\s*\\)/);
-  assert.match(routes, /router\\.get\\s*\\(\\s*'\\/holidays',\\s*checkPermission\\('attendance','view'\\),\\s*ctrl\\.getHolidays\\s*\\)/);
+  const expected = [
+    "router.post ('/shifts', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.createShift);",
+    "router.put ('/shifts/:id', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','edit'), ctrl.updateShift);",
+    "router.delete('/shifts/:id', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','delete'), ctrl.deleteShift);",
+    "router.post ('/holidays', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.addHoliday);",
+    "router.delete('/holidays/:id', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','delete'), ctrl.deleteHoliday);",
+    "router.post ('/holidays/load-national', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.loadNationalHolidays);",
+  ];
+  for (const route of expected) assert.ok(routes.includes(route), route);
+
+  assert.ok(routes.includes("router.get ('/shifts', checkPermission('attendance','view'), ctrl.getShifts);"));
+  assert.ok(routes.includes("router.get ('/holidays', checkPermission('attendance','view'), ctrl.getHolidays);"));
 });
