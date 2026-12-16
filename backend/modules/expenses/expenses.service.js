@@ -139,22 +139,26 @@ const expensesService = {
   },
 
   rejectClaim: async (db, companyId, claimId, approverId, { reason } = {}) => {
-    const claim = await db.expense_claims.findFirst({ where: { id: claimId } });
-    if (!claim) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({
-      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
+    return db.$transaction(async (tx) => {
+      const claim = await tx.expense_claims.findFirst({ where: { id: claimId } });
+      if (!claim) throw new Error('NOT_FOUND');
+      const employee = await tx.employees.findFirst({
+        where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
 
-    return db.expense_claims.update({
-      where: { id: claimId },
-      data: {
-        status: 'rejected',
-        approved_by: approverId,
-        approved_at: new Date(),
-        notes: reason || null,
-      },
+      const claimed = await tx.expense_claims.updateMany({
+        where: { id: claimId, employee_id: employee.id, status: 'pending' },
+        data: {
+          status: 'rejected',
+          approved_by: approverId,
+          approved_at: new Date(),
+          notes: reason || null,
+        },
+      });
+      if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
+      return tx.expense_claims.findFirst({ where: { id: claimId, employee_id: employee.id } });
     });
   },
 
