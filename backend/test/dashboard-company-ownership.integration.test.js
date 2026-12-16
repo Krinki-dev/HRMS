@@ -63,6 +63,14 @@ test('dashboard statistics and activity are isolated by authenticated company', 
   await db.leave_applications.create({
     data: { employee_id: employeeB.id, leave_type_id: leaveTypeB.id, from_date: pendingLeaveDate, to_date: pendingLeaveDate, days: 1, status: 'pending' },
   });
+  // Corrupt legacy scalar references: Company A employee rows must not count
+  // when their leave type belongs to Company B.
+  const foreignTypeApproved = await db.leave_applications.create({
+    data: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'approved' },
+  });
+  const foreignTypePending = await db.leave_applications.create({
+    data: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, from_date: pendingLeaveDate, to_date: pendingLeaveDate, days: 1, status: 'pending' },
+  });
   await db.job_requisitions.create({ data: { company_id: companyA.id, job_title: 'A open role', status: 'open' } });
   await db.job_requisitions.create({ data: { company_id: companyB.id, job_title: 'B open role', status: 'open' } });
   await db.audit_logs.create({ data: { company_id: companyA.id, module: 'dashboard-test', action: 'company_a_activity' } });
@@ -72,6 +80,7 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     await db.audit_logs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.job_requisitions.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.leave_applications.deleteMany({ where: { id: { in: [foreignTypeApproved.id, foreignTypePending.id] } } });
     await db.leave_applications.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.leave_types.deleteMany({ where: { id: { in: [leaveTypeA.id, leaveTypeB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
