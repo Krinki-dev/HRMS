@@ -140,7 +140,7 @@ The follow-up implementation on the isolated branch `fix/role-tenant-isolation-c
 
 - Backend Tests: run **3636**, **698 passed, 0 failed, 0 skipped**.
 - Tenant Migration PostgreSQL Integration: run **2977**, **passed**.
-- Both runs used the restricted Operational application role for the new two-company integration suites. No production/customer database or migration was used.
+- The new two-company integration suites in Backend Tests used `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL` (restricted Operational application role). The separate Tenant Migration PostgreSQL Integration workflow also passed. No production/customer database or migration was used.
 
 ### Remaining P0 work
 
