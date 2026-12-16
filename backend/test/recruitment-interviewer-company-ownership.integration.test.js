@@ -77,6 +77,26 @@ test('Recruitment interview assignments and feedback require active users from t
     assert.deepEqual(JSON.parse(unchanged.interviewer_ids), [userA.id]);
   });
 
+
+  await t.test('detail and list hide feedback authored by a foreign-company user on a Company A interview', async () => {
+    await db.interview_feedback.create({
+      data: {
+        interview_id: validInterview.id,
+        interviewer_id: userB.id,
+        overall_rating: 1,
+        comments: 'Company B private feedback',
+      },
+    });
+
+    const detail = await recruitment.getInterview(db, companyA.id, validInterview.id);
+    assert.equal(detail.feedback.some((row) => row.interviewer_id === userB.id), false);
+
+    const list = await recruitment.listInterviews(db, companyA.id);
+    const listed = list.find((row) => row.id === validInterview.id);
+    assert.ok(listed);
+    assert.equal(listed.feedback.some((row) => row.interviewer_id === userB.id), false);
+  });
+
   await t.test('feedback rejects a foreign user even if a legacy interview row names that user', async () => {
     corruptedInterview = await db.interviews.create({
       data: {
