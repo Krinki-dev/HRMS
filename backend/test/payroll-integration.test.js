@@ -268,7 +268,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
     // Deliberately seed corrupt cross-company scalar references. The processing
     // path must ignore both records because their employee belongs to Company B.
-    await db.payroll_bonuses.create({
+    const foreignBonus = await db.payroll_bonuses.create({
       data: {
         payroll_run_id: run.id,
         employee_id: empB.id,
@@ -277,10 +277,10 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
         taxable: true,
       },
     });
-    await db.leave_encashments.create({
+    const foreignEmployeeEncashment = await db.leave_encashments.create({
       data: {
         employee_id: empB.id,
-        leave_type_id: 'foreign-company-leave-type-probe',
+        leave_type_id: foreignLeaveType.id,
         days: 1,
         per_day_value: 999999,
         total_amount: 999999,
@@ -289,7 +289,20 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       },
     });
 
+    await assert.rejects(
+      () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
+      { message: 'INVALID_PAYROLL_BONUS_OWNERSHIP' },
+    );
+    await db.payroll_bonuses.delete({ where: { id: foreignBonus.id } });
+
     const result = await payrollService.processRun(db, run.id, companyA.id, 'tester');
+    const untouchedForeignEncashment = await db.leave_encashments.findUnique({
+      where: { id: foreignEmployeeEncashment.id },
+      select: { employee_id: true, status: true, payslip_id: true },
+    });
+    assert.equal(untouchedForeignEncashment.employee_id, empB.id);
+    assert.equal(untouchedForeignEncashment.status, 'approved');
+    assert.equal(untouchedForeignEncashment.payslip_id, null);
 
     assert.equal(result.payslipCount, 3, 'all active Company A employees should be included');
 
@@ -425,6 +438,27 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(payslipCount, 0);
     assert.equal(unchangedEncashment.status, 'approved');
     assert.equal(unchangedEncashment.payslip_id, null);
+
+    const foreignBonus = await db.payroll_bonuses.create({
+      data: {
+        payroll_run_id: nextRun.id,
+        employee_id: empB.id,
+        bonus_type: 'cross-company-delete-probe',
+        amount: 888888,
+        taxable: true,
+      },
+    });
+    await assert.rejects(
+      () => payrollService.deleteRun(db, nextRun.id, companyA.id),
+      { message: 'INVALID_PAYROLL_BONUS_OWNERSHIP' },
+    );
+    const [unchangedBonus, stillDraft] = await Promise.all([
+      db.payroll_bonuses.findUnique({ where: { id: foreignBonus.id }, select: { employee_id: true, amount: true } }),
+      db.payroll_runs.findUnique({ where: { id: nextRun.id }, select: { status: true } }),
+    ]);
+    assert.equal(unchangedBonus.employee_id, empB.id);
+    assert.equal(unchangedBonus.amount, 888888);
+    assert.equal(stillDraft.status, 'draft');
   });
 
   await t.test('employee working days honor assigned shift week-offs', async () => {
