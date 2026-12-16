@@ -49,6 +49,29 @@ module.exports = async function requireCompanyContext(req, res, next) {
         403,
       );
     }
+
+    // A valid user/company membership must not carry an Employee reference
+    // from another company (or to a soft-deleted Employee). Admin accounts
+    // without an Employee link remain valid.
+    if (user.employee_id) {
+      const employee = await req.db.employees.findFirst({
+        where: {
+          id: user.employee_id,
+          company_id: companyId,
+          deleted_at: null,
+        },
+        select: { id: true },
+      });
+      if (!employee) {
+        return sendError(
+          res,
+          ERROR_CODES.FORBIDDEN,
+          'The authenticated Employee link is not valid for the selected Operational company.',
+          403,
+        );
+      }
+    }
+
     req.user.companyId = companyId;
     req.user.employeeId = user.employee_id || null;
     req.operationalCompanyId = companyId;
