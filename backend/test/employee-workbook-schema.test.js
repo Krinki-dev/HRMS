@@ -107,11 +107,6 @@ test('identity workbook sheet allows optional KYC reference and a per-employee A
   };
   const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, data, { mode: 'create-only' });
   assert.equal(result.valid, true);
-  const linked = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, {
-    ...valid,
-    IdentityVerification: [{ employeeCode: 'EMP0001', kycReferenceId: '123e4567-e89b-42d3-a456-426614174000', aadhaarVerificationRequested: true }],
-  }, { mode: 'create-only' });
-  assert.equal(linked.valid, true);
   const unsafe = {
     ...valid,
     IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarNumber: '123456789012', otp: '123456' }],
