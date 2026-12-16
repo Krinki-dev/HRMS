@@ -4,9 +4,10 @@ const ctrl    = require('./attendance.controller');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const requireSettingsAdminRole = require('../../shared/middleware/requireSettingsAdminRole');
 const auth    = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 router.use(checkModuleEnabled('attendance'));
 
 router.get  ('/dashboard',              checkPermission('attendance','view'),   ctrl.dashboard);
