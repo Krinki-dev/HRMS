@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { stripSensitiveAadhaarFields } = require('../modules/employees/employees.extended.service');
 const root = path.resolve(__dirname, '..');
 const rb = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const rf = (file) => fs.readFileSync(path.join(root, '../frontend', file), 'utf8');
