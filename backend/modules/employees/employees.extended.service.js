@@ -540,5 +540,6 @@ module.exports = {
   educationService,
   familyService,
   prevEmploymentService,
+  stripSensitiveAadhaarFields,
 };
 
