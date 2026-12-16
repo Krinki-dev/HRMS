@@ -24,6 +24,20 @@ router.use(auth);
 
 const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
 
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
+function requireUidaiPortalRelease(req, res, next) {
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
+    const message = req.path.endsWith('/captcha')
+      ? 'UIDAI portal automation is not released; do not submit CAPTCHA through HRMS.'
+      : req.path.endsWith('/otp')
+        ? 'UIDAI portal automation is not released; do not submit OTP through HRMS.'
+        : 'Aadhaar portal automation is not released. Use the candidate-led identity process.';
+    return sendError(res, ERROR_CODES.SERVER, message, 503);
+  }
+  return next();
+}
+
+
 const uploadDir = path.join(__dirname, '../../../uploads/kyc_temp');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -91,7 +105,7 @@ async function audit(db, companyId, userId, action, meta, ip) {
   } catch {  }
 }
 
-router.post('/kyc/check-duplicate', async (req, res) => {
+router.post('/kyc/check-duplicate', requireUidaiPortalRelease, async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
@@ -116,7 +130,7 @@ router.post('/kyc/check-duplicate', async (req, res) => {
   }
 });
 
-router.get('/kyc/:kycId', async (req, res) => {
+router.get('/kyc/:kycId', requireUidaiPortalRelease, async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
@@ -180,7 +194,7 @@ router.get('/kyc/:kycId', async (req, res) => {
   }
 });
 
-router.post('/kyc/:kycId/verify-contact', async (req, res) => {
+router.post('/kyc/:kycId/verify-contact', requireUidaiPortalRelease, async (req, res) => {
   try {
     const { mobile, email } = req.body;
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
@@ -197,7 +211,7 @@ router.post('/kyc/:kycId/verify-contact', async (req, res) => {
   }
 });
 
-router.post('/kyc/:kycId/link', async (req, res) => {
+router.post('/kyc/:kycId/link', requireUidaiPortalRelease, async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
@@ -215,7 +229,7 @@ router.post('/kyc/:kycId/link', async (req, res) => {
   }
 });
 
-router.post('/kyc/start-otp', async (req, res) => {
+router.post('/kyc/start-otp', requireUidaiPortalRelease, async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
@@ -268,6 +282,7 @@ router.post('/kyc/start-otp', async (req, res) => {
 });
 
 router.post('/kyc/upload-xml',
+  requireUidaiPortalRelease,
   (req, res, next) => upload.single('kycFile')(req, res, err => {
     if (err) return sendError(res, 'UPLOAD_ERROR', err.message, 400);
     next();
@@ -341,7 +356,7 @@ router.post('/kyc/upload-xml',
   }
 );
 
-router.post('/kyc/save-after-review', async (req, res) => {
+router.post('/kyc/save-after-review', requireUidaiPortalRelease, async (req, res) => {
   if (!HR.includes(req.user.role))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
@@ -401,7 +416,7 @@ router.get('/task/:taskId', async (req, res) => {
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
-router.post('/task/:taskId/captcha', async (req, res) => {
+router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res) => {
   try {
     const { captcha } = req.body;
     if (!captcha?.trim())
@@ -421,7 +436,7 @@ router.post('/task/:taskId/captcha', async (req, res) => {
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
-router.post('/task/:taskId/otp', async (req, res) => {
+router.post('/task/:taskId/otp', requireUidaiPortalRelease, async (req, res) => {
   try {
     const { otp } = req.body;
     if (!otp?.trim() || !/^\d{6}$/.test(otp.trim()))
@@ -441,7 +456,7 @@ router.post('/task/:taskId/otp', async (req, res) => {
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
-router.post('/task/:taskId/confirm', async (req, res) => {
+router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res) => {
   try {
     const { confirm, mobile, email } = req.body;
     if (confirm !== 'YES') return sendError(res, ERROR_CODES.VALIDATION, 'confirm must be "YES"', 400);
@@ -468,7 +483,7 @@ router.post('/task/:taskId/confirm', async (req, res) => {
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
-router.post('/task/:taskId/refresh-captcha', async (req, res) => {
+router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (req, res) => {
   try {
     const task = await req.db.automation_tasks.findFirst({
       where: { id: req.params.taskId, company_id: req.user.companyId },
