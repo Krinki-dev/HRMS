@@ -95,7 +95,7 @@ const SAMPLE_ROWS = Object.freeze({
 });
 
 function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {}) {
-  if (!schema || !Array.isArray(schema.sheets)) throw new Error('Employee workbook schema is required');
+  if (!schema || !Array.isArray(schema.sheets) || schema.sheets.length === 0) throw new Error('Employee workbook schema is required');
   const includeInstructions = options.includeInstructions !== false;
   const sheetDefinitions = [];
   if (includeInstructions) {
