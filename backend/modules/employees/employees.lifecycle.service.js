@@ -137,8 +137,12 @@ const lifecycleService = {
         const currentSalary = await tx.employee_salaries.findFirst({
           where: { employee_id: employeeId, effective_to: null },
           orderBy: { effective_from: 'desc' },
+          include: { salary_structure: { select: { company_id: true, deleted_at: true } } },
         });
         if (!currentSalary) throw new Error('CURRENT_SALARY_NOT_FOUND');
+        if (currentSalary.salary_structure?.company_id !== companyId || currentSalary.salary_structure?.deleted_at !== null) {
+          throw new Error('INVALID_CURRENT_SALARY_OWNERSHIP');
+        }
         if (effectiveDate <= currentSalary.effective_from) throw new Error('INVALID_EFFECTIVE_DATE');
 
         const integerAmount = (value, field, required = false) => {
