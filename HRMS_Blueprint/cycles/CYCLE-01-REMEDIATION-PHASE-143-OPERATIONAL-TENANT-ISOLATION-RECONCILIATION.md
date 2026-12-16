@@ -246,3 +246,25 @@ Issue #18 remains **OPEN**. The source review and tests above close only selecte
 - The new regression tests are mock/service-level tests. They do not replace a restricted-role PostgreSQL corruption fixture for Training feedback or Asset allocations; those two adversarial database proofs remain outstanding.
 - PR #24 remains open and unmerged. Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix remains incomplete.
 - No production/customer database, migration, deployment or live provider operation was touched.
+
+
+## Follow-up batch — 2026-12-16: parent-owned child readers and atomic Expense decisions
+
+### Findings and code changes
+
+1. **Training feedback (`training_feedback.employee_id`, scalar-only):** the company-owned Training parent did not prove the feedback author belonged to that company. `training.service#get` now resolves all referenced Employees under the same company and filters feedback by that ownership. Same-company historical feedback is retained even when the Employee is soft-deleted; nomination and attendance display continues to exclude soft-deleted Employees. Added unit and dedicated restricted-role PostgreSQL corruption tests.
+2. **Asset allocations (`asset_allocations.employee_id`, scalar-only):** Asset detail/list now independently resolve allocation Employees under the authenticated company and hide foreign-Employee allocation rows and linked FnF deduction metadata. Extended the restricted-role PostgreSQL fixture to exercise both detail and list reads against a deliberately mismatched Company A Asset → Company B Employee allocation.
+3. **Recruitment interview feedback (`interview_feedback.interviewer_id`, scalar-only):** `getInterview`, `listInterviews`, and `getCandidate` now filter nested feedback by users belonging to the authenticated company. The read filter intentionally retains historical feedback by inactive same-company users. Added unit coverage for Interview and Candidate detail plus a restricted-role PostgreSQL fixture with a Company B user attached to a Company A interview's feedback.
+4. **Expense claim approval/rejection (`expense_items.claim_id` child ownership):** approval now validates the entire submitted item-ID set against the target claim before writes, updates item rows with both item ID and claim ID, and performs item + claim changes in one transaction. The final claim transition is a compare-and-set bound to the previously validated employee ID and `pending` status. Rejection uses the same employee/status-bound conditional transition. Controller maps foreign item IDs to 404 and stale/non-pending decisions to 409. Added a restricted-role PostgreSQL mixed-valid/foreign-item test proving all writes roll back.
+
+### Exact-head verification
+
+- Exact code/test head: `34e820c00d33afaa4ac01e2c90b6146957a90ca9`.
+- Backend Tests run 3694: **722 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3035: **passed**.
+- New/extended restricted-role PostgreSQL tests for Training feedback, Asset allocation readers, Recruitment feedback readers and Expense item approval rollback passed in Backend Tests.
+- An intermediate run (3693) exposed one stale mock assertion after the Training reader was changed to preserve same-company soft-deleted feedback. The assertion was corrected; exact-head run 3694 is green.
+
+### Scope boundary
+
+These are selected parent-owned reader/writer paths, not full module certification. `GAP-0002` / Issue #18 remains OPEN P0 until the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix, missing/forged context cases and all critical adversarial paths are reconciled. PR #24 remains open and unmerged. No production/customer database, migration, deployment or live provider operation was touched.
