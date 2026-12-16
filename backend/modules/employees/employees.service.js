@@ -6,6 +6,7 @@ const { encrypt, decrypt, mask } = require('../../shared/utils/encryption');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const logger = require('../../shared/utils/logger');
+const minio = require('../../shared/utils/minio');
 const { THEME } = require('../../shared/utils/uiConstants');
 const { resolveEmployeeImportReferences } = require('./employeeImportValidation');
 
@@ -624,6 +625,55 @@ const employeeService = {
     return db.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
   },
 
+
+  getCandidateOnboardingDocuments: async (db, companyId, employeeId, { userId, ip } = {}) => {
+    const employee = await db.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+
+    const rows = await db.candidate_documents.findMany({
+      where: { company_id: companyId, employee_id: employeeId },
+      orderBy: { created_at: 'desc' },
+    });
+    const documents = await Promise.all(rows.map(async (row) => {
+      const expectedPrefix = `${companyId}/candidate-documents/`;
+      if (typeof row.object_key !== 'string' || !row.object_key.startsWith(expectedPrefix)) {
+        throw new Error('DOCUMENT_STORAGE_OWNERSHIP_INVALID');
+      }
+      return {
+        id: row.id,
+        fileName: row.original_name,
+        mimeType: row.mime_type,
+        sizeBytes: row.size_bytes,
+        uploadedAt: row.created_at,
+        source: 'candidate_onboarding',
+        downloadUrl: await minio.getPresignedUrl(row.object_key, 300),
+      };
+    }));
+
+    try {
+      await db.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: userId || null,
+          module: 'employees',
+          action: 'view_sensitive',
+          record_id: employeeId,
+          record_type: 'candidate_onboarding_documents',
+          new_values: JSON.stringify({ documentCount: documents.length }),
+          ip_address: ip || null,
+        },
+      });
+    } catch (error) {
+      logger.error('[Employees] Failed to audit candidate document access:', { message: error.message });
+      throw new Error('DOCUMENT_ACCESS_AUDIT_FAILED');
+    }
+    return documents;
+  },
+
+
   addDocument: async (db, companyId, employeeId, data) => {
   const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
   if (!emp) throw new Error('NOT_FOUND');
@@ -637,7 +687,7 @@ const employeeService = {
       file_name:      data.fileName || null,
       file_url:       data.fileUrl || '',
       expiry_date:    data.expiryDate ? new Date(data.expiryDate) : null,
-      is_verified:    data.isVerified || false,
+      is_verified:    false,
     },
   });
 },
