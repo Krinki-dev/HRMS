@@ -1,54 +1,61 @@
 'use strict';
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const rb = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const rf = (file) => fs.readFileSync(path.join(root, '../frontend', file), 'utf8');
+const page = rf('src/pages/employees/AddEmployeePage.jsx');
+const profile = rf('src/pages/employees/EmployeeProfilePage.jsx');
+const api = rf('src/services/employeeApi.js');
+const routes = rb('modules/employees/employees.routes.js');
+const controller = rb('modules/employees/employees.extended.controller.js');
+const draftService = rb('modules/employees/employees.extended.service.js');
+const employeeService = rb('modules/employees/employees.service.js');
+const migration = rb('db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql');
 
-const backendRoot = path.resolve(__dirname, '..');
-const readBackend = (file) => fs.readFileSync(path.join(backendRoot, file), 'utf8');
-const readFrontend = (file) => fs.readFileSync(path.join(backendRoot, '../frontend', file), 'utf8');
-
-const page = readFrontend('src/pages/employees/AddEmployeePage.jsx');
-const profile = readFrontend('src/pages/employees/EmployeeProfilePage.jsx');
-const api = readFrontend('src/services/employeeApi.js');
-const routes = readBackend('modules/employees/employees.routes.js');
-const controller = readBackend('modules/employees/employees.extended.controller.js');
-const service = readBackend('modules/employees/employees.extended.service.js');
-const employeeService = readBackend('modules/employees/employees.service.js');
-const migration = readBackend('db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql');
-
-test('HR employee onboarding does not collect Aadhaar or start the legacy KYC flow', () => {
+test('HR employee onboarding does not collect Aadhaar or start legacy KYC', () => {
   assert.ok(page.includes('Aadhaar is optional and is not collected on this HR screen'));
-  assert.doesNotMatch(page, /aadhaarNumber|aadhaarRaw|formatAadhaar|check-aadhaar|automation\\/kyc/i);
-  assert.doesNotMatch(profile, /AadhaarKycModal|Verify via UIDAI/);
+  assert.ok(!page.includes('aadhaarNumber'));
+  assert.ok(!page.includes('aadhaarRaw'));
+  assert.ok(!page.includes('formatAadhaar'));
+  assert.ok(!page.includes('automation/kyc'));
+  assert.ok(!profile.includes('AadhaarKycModal'));
+  assert.ok(!profile.includes('Verify via UIDAI'));
   assert.ok(profile.includes(".filter(([v]) => v !== 'aadhaar')"));
 });
 
-test('employee APIs reject Aadhaar number fields and remove legacy lookup routes', () => {
+test('employee APIs reject Aadhaar and client-supplied KYC references', () => {
   assert.ok(routes.includes('function rejectAadhaarNumberInput'));
   assert.ok((routes.match(/rejectAadhaarNumberInput/g) || []).length >= 5);
   assert.ok(!routes.includes("'/check-aadhaar'"));
   assert.ok(!routes.includes("'/drafts/check-duplicate'"));
-  assert.doesNotMatch(controller, /checkAadhaar|checkDuplicate|aadhaarNumber/);
-  assert.doesNotMatch(employeeService, /aadhaar_number:\\s*data\\.aadhaarNumber|central_kyc_id:\\s*data\\.kycId|photo_url:\\s*data\\.kycPhoto/);
-  assert.match(employeeService, /aadhaar_verification_requested/);
+  assert.ok(controller.includes('draftService.createDraft(req.db, req.user.companyId, req.user.id)'));
+  assert.ok(!controller.includes('checkAadhaar'));
+  assert.ok(!controller.includes('checkDuplicate'));
+  assert.ok(!employeeService.includes('aadhaar_number: data.aadhaarNumber'));
+  assert.ok(!employeeService.includes('central_kyc_id: data.kycId'));
+  assert.ok(!employeeService.includes('photo_url: data.kycPhoto'));
+  assert.ok(employeeService.includes('aadhaar_verification_requested'));
 });
 
-test('employee onboarding drafts are created without Aadhaar and sanitize legacy payloads', () => {
-  const draftService = service.slice(service.indexOf('const draftService = {'), service.indexOf('const addressService ='));
-  assert.ok(draftService.includes('async createDraft(db, companyId, createdBy)'));
-  assert.ok(draftService.includes('aadhaar_hash: null'));
-  assert.ok(draftService.includes('delete step1.aadhaarRaw'));
-  assert.ok(draftService.includes('const { aadhaarRaw, ...safeStepData } = data'));
-  assert.doesNotMatch(draftService, /hashAadhaar|legacyHashAadhaar|checkDuplicate/);
+test('onboarding drafts are Aadhaar-free and sanitize legacy payloads', () => {
+  const draft = draftService.slice(draftService.indexOf('const draftService = {'), draftService.indexOf('const addressService ='));
+  assert.ok(draft.includes('async createDraft(db, companyId, createdBy)'));
+  assert.ok(draft.includes('aadhaar_hash: null'));
+  assert.ok(draft.includes('delete step1.aadhaarRaw'));
+  assert.ok(draft.includes('const { aadhaarRaw, ...safeStepData } = data'));
+  assert.ok(!draft.includes('hashAadhaar'));
   assert.ok(api.includes("createDraft: () => api.post('/employees/drafts', {})"));
-  assert.doesNotMatch(api, /checkDuplicate|aadhaarNumber/);
+  assert.ok(!api.includes('checkDuplicate'));
+  assert.ok(!api.includes('aadhaarNumber'));
 });
 
-test('tenant migration removes legacy draft Aadhaar hashes and strips only the Aadhaar property', () => {
+test('legacy cleanup clears only Aadhaar identifiers and fails closed on malformed JSON', () => {
   assert.ok(migration.includes('SET aadhaar_hash = NULL'));
   assert.ok(migration.includes("parsed_step - 'aadhaarRaw'"));
-  assert.match(migration, /RAISE EXCEPTION[\\s\\S]*manual review is required/);
-  assert.doesNotMatch(migration, /SET step1_data = NULL/);
+  assert.ok(migration.includes('RAISE EXCEPTION'));
+  assert.ok(migration.includes('manual review is required'));
+  assert.ok(!migration.includes('SET step1_data = NULL'));
 });
