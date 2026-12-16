@@ -35,7 +35,7 @@ async function writeAuditLog(db, { companyId, userId, module = 'employees', acti
 async function generateEmployeeCode(db, companyId) {
   logger.debug(`${THEME.ICONS.PROCESS} Generating new unique employee code for company ${companyId}`);
   if (typeof db.$queryRaw === 'function') {
-    await db.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))`;
+    await db.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))::text AS lock_acquired`;
   }
   const existingCodes = await db.employees.findMany({
     where: { company_id: companyId },
@@ -160,7 +160,7 @@ const employeeInclude = {
 
 async function lockEmployeeBankAccounts(tx, employeeId) {
   if (typeof tx.$queryRaw === 'function') {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))::text AS lock_acquired`;
   }
 }
 
