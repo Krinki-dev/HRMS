@@ -121,6 +121,14 @@ test('identity workbook sheet allows optional KYC reference and a per-employee A
   assert.ok(rejected.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'otp' && /Unknown column/.test(error.message)));
 });
 
+test('identity verification request rows do not require child record IDs in update-only mode', () => {
+  const result = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, {
+    Employees: [{ employeeCode: 'EMP0001', firstName: 'Asha', lastName: 'Sharma' }],
+    IdentityVerification: [{ employeeCode: 'EMP0001', aadhaarVerificationRequested: true }],
+  }, { mode: 'update-only' });
+  assert.equal(result.errors.some((error) => error.sheet === 'IdentityVerification' && error.field === 'recordId'), false);
+});
+
 test('sample XLSX template round-trips every relational worksheet and validates', () => {
   const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('../modules/employees/employeeWorkbookXlsx');
   const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA);
