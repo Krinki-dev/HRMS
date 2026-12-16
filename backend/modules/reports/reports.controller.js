@@ -121,21 +121,27 @@ exports.getPayrollSummary = async (req, res) => {
       });
     }
 
-    const payslipWhere = { payroll_run_id: run.id };
+    const payslipWhere = {
+      payroll_run_id: run.id,
+      employee: {
+        company_id: companyId,
+        deleted_at: null,
+        ...(departmentId ? { department_id: departmentId } : {}),
+      },
+    };
 
     const payslips = await db.payslips.findMany({
-      where:   payslipWhere,
+      where: payslipWhere,
       include: {
         employee: {
           select: {
-            id:           true,
-            first_name:   true,
-            last_name:    true,
-            work_email:   true,
+            id: true,
+            first_name: true,
+            last_name: true,
+            work_email: true,
             department_id: true,
-            department:   { select: { name: true } },
+            department: { select: { name: true } },
           },
-          ...(departmentId ? { where: { department_id: departmentId } } : {}),
         },
       },
       orderBy: { created_at: 'desc' },
