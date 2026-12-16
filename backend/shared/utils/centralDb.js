@@ -1,11 +1,27 @@
 ﻿const { centralPrisma } = require('./centralPrisma');
-const { withTenantRLS } = require('./rlsContext'); 
+const { withTenantRLS } = require('./rlsContext');
 const crypto = require('crypto');
 
-function hashAadhaar(plain) {
+function legacyHashAadhaar(plain) {
   return crypto.createHash('sha256')
-    .update((plain || '').replace(/\s/g, ''))
+    .update(String(plain || '').replace(/\\s/g, ''))
     .digest('hex');
+}
+
+// Versioned, tenant-scoped keyed HMAC. Never fall back to plain SHA-256 for new
+// identifiers: a 12-digit Aadhaar value is low entropy and enumerable offline.
+function hashAadhaar(plain, tenantId) {
+  const clean = String(plain || '').replace(/\\s/g, '');
+  const key = process.env.AADHAAR_HMAC_KEY;
+  if (!/^\\d{12}$/.test(clean)) throw new Error('A valid 12-digit Aadhaar number is required.');
+  if (!tenantId) throw new Error('Tenant identity is required for Aadhaar HMAC.');
+  if (!key || Buffer.byteLength(key, 'utf8') < 32) {
+    throw new Error('AADHAAR_HMAC_KEY must be configured with at least 32 bytes before Aadhaar processing.');
+  }
+  const digest = crypto.createHmac('sha256', key)
+    .update(`hrms-aadhaar:v2:${tenantId}:${clean}`, 'utf8')
+    .digest('hex');
+  return `v2:${digest}`;
 }
 
 function verifyHash(entered, storedHash) {
@@ -20,10 +36,35 @@ async function findKycByHash(tenantId, aadhaarHash) {
            name, dob, gender, careof, mobile_encrypted, email_encrypted,
            house, street, loc, vtc, po, subdist, dist, state, country, pc, pht,
            task_id
-    FROM   central_kyc_records
-    WHERE  tenant_id = ${tenantId}::uuid AND aadhaar_hash = ${aadhaarHash}
+    FROM central_kyc_records
+    WHERE tenant_id = ${tenantId}::uuid AND aadhaar_hash = ${aadhaarHash}
   `);
   return rows[0] || null;
+}
+
+async function findKycByAadhaar(tenantId, plainAadhaar) {
+  if (!tenantId) throw new Error('Central tenant ID is required for KYC lookup.');
+  const currentHash = hashAadhaar(plainAadhaar, tenantId);
+  const current = await findKycByHash(tenantId, currentHash);
+  if (current) return current;
+
+  const oldHash = legacyHashAadhaar(plainAadhaar);
+  const legacy = await findKycByHash(tenantId, oldHash);
+  if (!legacy) return null;
+
+  try {
+    await withTenantRLS(centralPrisma, tenantId, (tx) => tx.$executeRaw`
+      UPDATE central_kyc_records
+      SET aadhaar_hash = ${currentHash}
+      WHERE tenant_id = ${tenantId}::uuid AND id = ${legacy.id}::uuid
+        AND aadhaar_hash = ${oldHash}
+    `);
+  } catch (error) {
+    const concurrent = await findKycByHash(tenantId, currentHash);
+    if (!concurrent) throw error;
+    return concurrent;
+  }
+  return findKycByHash(tenantId, currentHash);
 }
 
 async function findKycById(tenantId, id) {
@@ -33,8 +74,8 @@ async function findKycById(tenantId, id) {
            name, dob, gender, careof, mobile_encrypted, email_encrypted,
            house, street, loc, vtc, po, subdist, dist, state, country, pc, pht,
            task_id
-    FROM   central_kyc_records
-    WHERE  tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
+    FROM central_kyc_records
+    WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
   `);
   return rows[0] || null;
 }
@@ -71,7 +112,28 @@ async function createKycRecord(tenantId, data) {
 
 async function upsertKycRecord(tenantId, aadhaarHash, data) {
   if (!tenantId) throw new Error('Central tenant ID is required to upsert a KYC record.');
-  const existing = await findKycByHash(tenantId, aadhaarHash);
+  let existing = await findKycByHash(tenantId, aadhaarHash);
+
+  // Optional one-time upgrade of a legacy unkeyed row. The Aadhaar value is
+  // never persisted; only the new tenant-scoped HMAC replaces the old digest.
+  if (!existing && data.legacyAadhaarHash) {
+    const legacy = await findKycByHash(tenantId, data.legacyAadhaarHash);
+    if (legacy) {
+      try {
+        await withTenantRLS(centralPrisma, tenantId, (tx) => tx.$executeRaw`
+          UPDATE central_kyc_records
+          SET aadhaar_hash = ${aadhaarHash}
+          WHERE tenant_id = ${tenantId}::uuid AND id = ${legacy.id}::uuid
+            AND aadhaar_hash = ${data.legacyAadhaarHash}
+        `);
+      } catch (error) {
+        existing = await findKycByHash(tenantId, aadhaarHash);
+        if (!existing) throw error;
+      }
+      existing = existing || await findKycByHash(tenantId, aadhaarHash);
+    }
+  }
+
   if (existing) {
     const v = (newVal, oldVal) => (newVal !== undefined && newVal !== null) ? newVal : oldVal;
     await withTenantRLS(centralPrisma, tenantId, (tx) => tx.$executeRaw`
@@ -100,34 +162,34 @@ async function upsertKycRecord(tenantId, aadhaarHash, data) {
     `);
     return findKycById(tenantId, existing.id);
   }
-  return createKycRecord(tenantId, { aadhaarHash, ...data });
+  const { legacyAadhaarHash, ...safeData } = data;
+  return createKycRecord(tenantId, { aadhaarHash, ...safeData });
 }
 
 async function linkKycToEmployee(tenantId, kycId, employeeId) {
   if (!tenantId) throw new Error('Central tenant ID is required to link a KYC record.');
   const updated = await withTenantRLS(centralPrisma, tenantId, (tx) => tx.$executeRaw`
     UPDATE central_kyc_records
-    SET    employee_id = ${employeeId}::uuid
-    WHERE  tenant_id = ${tenantId}::uuid AND id = ${kycId}::uuid
+    SET employee_id = ${employeeId}::uuid
+    WHERE tenant_id = ${tenantId}::uuid AND id = ${kycId}::uuid
   `);
   if (updated !== 1) throw new Error('KYC record was not linked: record not found for this tenant.');
 }
 
 function getOptionalCentralDB() {
-  if (!process.env.CENTRAL_DATABASE_URL) {
-    return null;
-  }
+  if (!process.env.CENTRAL_DATABASE_URL) return null;
   return centralPrisma;
 }
 
 module.exports = {
   hashAadhaar,
+  legacyHashAadhaar,
   verifyHash,
   findKycByHash,
+  findKycByAadhaar,
   findKycById,
   createKycRecord,
   upsertKycRecord,
   linkKycToEmployee,
   getOptionalCentralDB,
 };
-
