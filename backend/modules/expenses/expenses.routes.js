@@ -7,7 +7,8 @@ const ctrl = require('./expenses.controller');
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 router.use(perm.checkModuleEnabled('expenses'));   
 const can = (a) => perm.checkPermission('expenses', a);
 
