@@ -73,6 +73,11 @@ function rejectAadhaarDocumentType(req, res, next) {
   const documentType = String(req.body?.documentType || '').toLowerCase();
   const documentName = String(req.body?.documentName || '').toLowerCase();
   if (/(aadhaar|aadhar)/i.test(documentType) || /(aadhaar|aadhar)/i.test(documentName)) {
+    if (req.file?.path) {
+      try { fs.unlinkSync(req.file.path); } catch (cleanupError) {
+        console.error('[employee-document] failed to remove rejected upload:', cleanupError.message);
+      }
+    }
     return sendError(res, 'VALIDATION', 'Aadhaar card uploads are not accepted through HR employee document APIs. Use the candidate-led identity process or an alternative identity document.', 400);
   }
   return next();
@@ -276,12 +281,12 @@ router.post(
   requireSetupComplete,
   checkPermission('employees', 'edit'),
   checkSensitivePermission('employees', 'edit_sensitive'),
-  rejectAadhaarDocumentType,
   (req, res, next) =>
     documentUpload.single('document')(req, res, (err) => {
       if (err) return sendError(res, 'VALIDATION', err.message || 'Document upload failed.', 400);
       next();
     }),
+  rejectAadhaarDocumentType,
   ctrl.uploadDocument
 );
 router.get(
