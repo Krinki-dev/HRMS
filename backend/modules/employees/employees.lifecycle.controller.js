@@ -39,6 +39,7 @@ const wrap = (fn) => async (req, res) => {
       INVALID_SALARY_STRUCTURE: [400, 'Select an active salary structure belonging to this company.'],
       PAYROLL_RUN_EXISTS_FOR_REVISION_MONTH: [409, 'A payroll run already exists for this or a later month. Review payroll history before changing salary.'],
       CURRENT_SALARY_NOT_FOUND: [409, 'Set the employee current salary before recording a promotion revision.'],
+      INVALID_CURRENT_SALARY_OWNERSHIP: [409, 'The employee current salary references an invalid company salary structure. Correct the salary history before recording a promotion revision.'],
       INVALID_SALARY_REVISION_AMOUNT: [400, 'Salary amounts must be non-negative whole rupee values; CTC, basic, gross and net must be greater than zero.'],
     };
     const mapped = clientErrors[error.message];
