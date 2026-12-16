@@ -65,6 +65,8 @@ jobs:
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
       - name: Apply Aadhaar verification request flag migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_add_aadhaar_verification_requested_flag.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_add_aadhaar_verification_requested_flag.sql
+      - name: Apply legacy Aadhaar draft cleanup migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql
       - name: Apply payroll publication delivery migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261215_payroll_publication_delivery_ledger.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261215_payroll_publication_delivery_ledger.sql
       - name: Apply employee leave mutex migration twice (idempotency)
