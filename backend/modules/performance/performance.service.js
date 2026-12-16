@@ -27,15 +27,20 @@ const performanceService = {
 
     if (!activeCycle) return { activeCycle: null, stats: null };
 
+    const companyEmployees = await db.employees.findMany({
+      where: { company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    const companyEmployeeIds = companyEmployees.map((employee) => employee.id);
     const [totalGoals, approvedGoals, selfDone, managerDone] = await Promise.all([
-      db.performance_goals.count({ where: { cycle_id: activeCycle.id } }),
-      db.performance_goals.count({ where: { cycle_id: activeCycle.id, status: 'approved' } }),
-      db.appraisals.count({ where: { cycle_id: activeCycle.id, type: 'self', status: { not: 'draft' } } }),
-      db.appraisals.count({ where: { cycle_id: activeCycle.id, type: 'manager', status: { not: 'draft' } } }),
+      db.performance_goals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds } } }),
+      db.performance_goals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds }, status: 'approved' } }),
+      db.appraisals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds }, type: 'self', status: { not: 'draft' } } }),
+      db.appraisals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds }, type: 'manager', status: { not: 'draft' } } }),
     ]);
 
     const finalized = await db.appraisals.findMany({
-      where: { cycle_id: activeCycle.id, type: 'final', status: 'submitted' },
+      where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds }, type: 'final', status: 'submitted' },
       select: { overall_rating: true },
     });
     const ratingDist = [1,2,3,4,5].map(r => ({
@@ -115,7 +120,12 @@ const performanceService = {
   },
 
   listTeamGoals: async (db, companyId, cycleId) => {
-    const where = { cycle: { company_id: companyId } };
+    const companyEmployees = await db.employees.findMany({
+      where: { company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    const employeeIds = companyEmployees.map((employee) => employee.id);
+    const where = { cycle: { company_id: companyId }, employee_id: { in: employeeIds } };
     if (cycleId) where.cycle_id = cycleId;
     const goals = await db.performance_goals.findMany({
       where,
@@ -190,6 +200,7 @@ const performanceService = {
     if (!approver) throw new Error('NOT_FOUND');
     const goal = await db.performance_goals.findFirst({ where: { id, cycle: { company_id: companyId } } });
     if (!goal) throw new Error('NOT_FOUND');
+    await requireCompanyEmployee(db, companyId, goal.employee_id);
     return db.performance_goals.update({
       where: { id: goal.id },
       data: { status: 'approved', approved_by: approverId },
@@ -239,8 +250,13 @@ const performanceService = {
     const cid = selectedCycle?.id;
     if (!cid) return [];
 
+    const companyEmployees = await db.employees.findMany({
+      where: { company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    const employeeIds = companyEmployees.map((employee) => employee.id);
     const appraisals = await db.appraisals.findMany({
-      where: { cycle_id: cid, cycle: { company_id: companyId } },
+      where: { cycle_id: cid, employee_id: { in: employeeIds }, cycle: { company_id: companyId } },
       orderBy: [{ employee_id: 'asc' }, { type: 'asc' }],
     });
 
@@ -318,6 +334,7 @@ const performanceService = {
   finalizeAppraisal: async (db, companyId, id, data) => {
     const appraisal = await db.appraisals.findFirst({ where: { id, cycle: { company_id: companyId } } });
     if (!appraisal) throw new Error('NOT_FOUND');
+    await requireCompanyEmployee(db, companyId, appraisal.employee_id);
     return db.appraisals.update({
       where: { id: appraisal.id },
       data: {
