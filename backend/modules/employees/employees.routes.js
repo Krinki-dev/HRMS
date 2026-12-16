@@ -67,7 +67,8 @@ const workbookUpload = multer({
   },
 });
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 router.use(checkModuleEnabled('employees'));
 
 function rejectAadhaarDocumentType(req, res, next) {
