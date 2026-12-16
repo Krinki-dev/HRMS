@@ -168,7 +168,7 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   assert.equal(attendanceArgs.update.ot_type, null);
   assert.equal(attendanceArgs.create.overtime_hours, 1.5);
   assert.deepEqual(updateArgs, {
-    where: { id: 'request-a', status: 'pending' },
+    where: { id: 'request-a', employee_id: EMPLOYEE_A, status: 'pending' },
     data: { status: 'approved', approved_by: 'manager-a', approved_at: updateArgs.data.approved_at },
   });
   assert.ok(updateArgs.data.approved_at instanceof Date);
