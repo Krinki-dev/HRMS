@@ -23,7 +23,7 @@ test('HR employee onboarding does not collect Aadhaar or start legacy KYC', () =
   assert.ok(!page.includes('automation/kyc'));
   assert.ok(!profile.includes('AadhaarKycModal'));
   assert.ok(!profile.includes('Verify via UIDAI'));
-  assert.ok(profile.includes(".filter(([v]) => v !== 'aadhaar')"));
+  assert.ok(profile.includes("!['aadhaar', 'aadhar'].includes(String(v).toLowerCase())"));
 });
 
 test('employee APIs reject Aadhaar and client-supplied KYC references', () => {
