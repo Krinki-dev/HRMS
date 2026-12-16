@@ -116,6 +116,7 @@ const ctrl = {
       sendSuccess(res, null, 'Regularization approved.');
     } catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Request not found.', 404);
+      if (e.message === 'ALREADY_DECIDED') return sendError(res, ERROR_CODES.DUPLICATE, 'This request has already been decided.');
       sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
     }
   },
@@ -135,6 +136,7 @@ const ctrl = {
     } catch (e) {
       if (e.message === 'REASON_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'Rejection reason is required.');
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Request not found.', 404);
+      if (e.message === 'ALREADY_DECIDED') return sendError(res, ERROR_CODES.DUPLICATE, 'This request has already been decided.');
       sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
     }
   },
@@ -152,6 +154,7 @@ const ctrl = {
       sendSuccess(res, null, `Overtime approved as ${type === 'pay' ? 'payment' : 'comp off'}.`);
     } catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Overtime record not found.', 404);
+      if (e.message === 'ALREADY_DECIDED') return sendError(res, ERROR_CODES.DUPLICATE, 'Overtime has already been approved.');
       if (e.message === 'INVALID_OVERTIME_TYPE') return sendError(res, ERROR_CODES.VALIDATION, 'Overtime type must be pay or comp_off.', 400);
       if (e.message === 'COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED') return sendError(res, ERROR_CODES.VALIDATION, 'Create an active CO leave type before approving comp-off.', 400);
       if (e.message === 'INVALID_OVERTIME_HOURS') return sendError(res, ERROR_CODES.VALIDATION, 'Approved overtime hours must be greater than zero.', 400);
