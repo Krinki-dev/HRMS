@@ -69,6 +69,15 @@ const workbookUpload = multer({
 router.use(auth);
 router.use(checkModuleEnabled('employees'));
 
+function rejectAadhaarDocumentType(req, res, next) {
+  const documentType = String(req.body?.documentType || '').toLowerCase();
+  const documentName = String(req.body?.documentName || '').toLowerCase();
+  if (/(aadhaar|aadhar)/i.test(documentType) || /(aadhaar|aadhar)/i.test(documentName)) {
+    return sendError(res, 'VALIDATION', 'Aadhaar card uploads are not accepted through HR employee document APIs. Use the candidate-led identity process or an alternative identity document.', 400);
+  }
+  return next();
+}
+
 function rejectAadhaarNumberInput(req, res, next) {
   const containsAadhaar = (value) => {
     if (!value || typeof value !== 'object') return false;
@@ -267,6 +276,7 @@ router.post(
   requireSetupComplete,
   checkPermission('employees', 'edit'),
   checkSensitivePermission('employees', 'edit_sensitive'),
+  rejectAadhaarDocumentType,
   (req, res, next) =>
     documentUpload.single('document')(req, res, (err) => {
       if (err) return sendError(res, 'VALIDATION', err.message || 'Document upload failed.', 400);
@@ -284,6 +294,7 @@ router.post(
   '/:id/documents',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  rejectAadhaarDocumentType,
   ctrl.addDocument
 );
 router.delete(
