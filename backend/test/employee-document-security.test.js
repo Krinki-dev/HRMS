@@ -25,7 +25,7 @@ test('employee document creator cannot self-assert verification', async () => {
   const db = {
     employees: {
       findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'employee-1', company_id: 'company-1' });
+        assert.deepEqual(where, { id: 'employee-1', company_id: 'company-1', deleted_at: null });
         return { id: 'employee-1' };
       },
     },
