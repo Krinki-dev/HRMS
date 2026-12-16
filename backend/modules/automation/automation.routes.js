@@ -218,9 +218,14 @@ router.post('/kyc/:kycId/link', requireUidaiPortalRelease, async (req, res) => {
     const { employeeId } = req.body;
     if (!employeeId)
       return sendError(res, ERROR_CODES.VALIDATION, 'employeeId required', 400);
+    const employee = await req.db.employees.findFirst({
+      where: { id: employeeId, company_id: req.user.companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee not found', 404);
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
     if (!rec) return sendError(res, ERROR_CODES.NOT_FOUND, 'KYC record not found', 404);
-    await linkKycToEmployee(resolveCentralTenantId(req), rec.id, employeeId);
+    await linkKycToEmployee(resolveCentralTenantId(req), rec.id, employee.id);
     await audit(req.db, req.user.companyId, req.user.id, 'kyc_linked_to_employee',
       { kycId: rec.id, employeeId }, req.ip);
     return sendSuccess(res, null, 'KYC linked to employee');
