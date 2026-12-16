@@ -33,11 +33,20 @@ function makeDb(modelName, failOnCreate = 0) {
       return row;
     },
   };
-  const tx = { [modelName]: delegate };
+  const employees = {
+    findFirst: async ({ where }) => {
+      assert.equal(where.id, 'employee-1');
+      assert.equal(where.company_id, 'company-1');
+      return { id: 'employee-1', company_id: 'company-1' };
+    },
+  };
+  const tx = { [modelName]: delegate, employees };
   const db = {
     [modelName]: delegate,
-    $transaction: async (callback) => {
+    employees,
+    $transaction: async (callback, options) => {
       state.transactionCount += 1;
+      assert.equal(options.isolationLevel, 'Serializable');
       const before = structuredClone(state.rows);
       try {
         return await callback(tx);
@@ -75,9 +84,9 @@ const scenarios = [
 ];
 
 for (const scenario of scenarios) {
-  test(`${scenario.name} bulk replacement runs in one transaction and replaces active rows`, async () => {
+  test(`${scenario.name} bulk replacement validates ownership and replaces active rows in one transaction`, async () => {
     const { db, state } = makeDb(scenario.model);
-    const result = await scenario.service.bulkReplace(db, 'employee-1', scenario.rows);
+    const result = await scenario.service.bulkReplace(db, 'company-1', 'employee-1', scenario.rows);
     assert.equal(state.transactionCount, 1);
     assert.equal(result.count, scenario.expected);
     assert.equal(state.rows.filter((row) => row.deleted_at === null).length, scenario.expected);
@@ -87,7 +96,7 @@ for (const scenario of scenarios) {
   test(`${scenario.name} bulk replacement propagates insert failure so transaction rolls back`, async () => {
     const { db, state } = makeDb(scenario.model, 2);
     await assert.rejects(
-      scenario.service.bulkReplace(db, 'employee-1', scenario.rows),
+      scenario.service.bulkReplace(db, 'company-1', 'employee-1', scenario.rows),
       /injected bulk replacement failure/
     );
     assert.equal(state.transactionCount, 1);
@@ -97,10 +106,10 @@ for (const scenario of scenarios) {
   });
 }
 
-test('empty bulk replacement preserves the existing no-op contract', async () => {
+test('empty bulk replacement is a no-op and preserves existing records', async () => {
   for (const scenario of scenarios) {
     const { db, state } = makeDb(scenario.model);
-    const result = await scenario.service.bulkReplace(db, 'employee-1', []);
+    const result = await scenario.service.bulkReplace(db, 'company-1', 'employee-1', []);
     assert.deepEqual(result, { count: 0 });
     assert.equal(state.transactionCount, 0);
     assert.equal(state.rows[0].deleted_at, null);
