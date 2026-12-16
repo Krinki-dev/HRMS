@@ -8,6 +8,7 @@ const { enqueue }        = require('../automation.queue');
 const { encrypt }        = require('../../../shared/utils/encryption');
 const {
   findKycByHash,
+  findKycByAadhaar,
   findKycById,
   createKycRecord,
   upsertKycRecord,
@@ -86,11 +87,14 @@ router.post('/check-duplicate', async (req, res) => {
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { aadhaarHash, aadhaarNumber } = req.body;
-    const hash = aadhaarHash || (aadhaarNumber ? hashAadhaar(aadhaarNumber) : null);
+    const centralTenantId = resolveCentralTenantId(req);
+    const hash = aadhaarHash || (aadhaarNumber ? hashAadhaar(aadhaarNumber, centralTenantId) : null);
     if (!hash)
       return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarHash or aadhaarNumber required', 400);
 
-    const existing = await findKycByHash(resolveCentralTenantId(req), hash);
+    const existing = aadhaarNumber
+      ? await findKycByAadhaar(centralTenantId, aadhaarNumber)
+      : await findKycByHash(centralTenantId, hash);
     if (!existing)
       return sendSuccess(res, { exists: false }, 'No duplicate found');
 
@@ -272,7 +276,7 @@ router.post('/start-otp', async (req, res) => {
     });
 
     await audit(db, companyId, req.user.id, 'kyc_otp_started',
-      { mode, aadhaarHash: hashAadhaar(clean), taskId: task.id }, req.ip);
+      { mode, aadhaarHash: hashAadhaar(clean, resolveCentralTenantId(req)), taskId: task.id }, req.ip);
 
     return sendSuccess(res, { taskId: task.id, mode }, 'KYC started');
   } catch (e) {
@@ -324,7 +328,7 @@ router.post('/upload-xml',
 
       const kycData     = parseKycXml(xmlContent, cleanAadhaar);
       const photoUrl    = encodePhoto(kycData.photoBase64);
-      const aadhaarHash = kycData.aadhaarHash || hashAadhaar(kycData.uid || '');
+      const aadhaarHash = kycData.aadhaarHash || hashAadhaar(kycData.uid || '', resolveCentralTenantId(req));
 
       await audit(req.db, companyId, req.user.id, 'kyc_xml_parsed',
         { method: 'xml_upload', mode, aadhaarHash }, req.ip);
