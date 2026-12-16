@@ -112,7 +112,7 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Read-only sheets', 'Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex, and ReferenceData empty; these are handled by separate authorized workflows.'],
         ['Employment lifecycle', 'Do not import transfers, exits, rehires, status changes, date of leaving, or confirmation dates through this workbook.'],
         ['Date of joining', 'Date of Joining can be set only for create-only imports; it cannot be changed for existing employees.'],
-        ['Import safety', 'Preview and resolve every validation error before committing.'],
+        ['Import safety', 'This workbook currently supports non-mutating validation preview only. No employee records are created or updated.'],
       ],
     });
   }
