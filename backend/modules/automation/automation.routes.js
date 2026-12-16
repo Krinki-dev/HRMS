@@ -502,9 +502,10 @@ router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (r
 });
 
 router.post('/task/:taskId/cancel', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
+      where: { id: req.params.taskId, company_id: req.user.companyId },
       data:  { status: 'cancelled', completed_at: new Date() },
     });
     return sendSuccess(res, null, 'Task cancelled');
