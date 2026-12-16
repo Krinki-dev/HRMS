@@ -7,7 +7,8 @@ router.use('/', require('./automation.routes'));
 
 // Sub-module routers
 // Each sub-module handles its specific automation tasks (e.g., KYC, GST management).
-router.use('/kyc', require('./kyc/kyc.routes'));
+// Canonical KYC endpoints are owned by automation.routes.js. The legacy nested router
+// is deliberately not mounted: it duplicated routes and accepted client-supplied KYC payloads.
 router.use('/management', require('./management/management.routes'));
 router.use('/gst', require('./gst/gst.routes'));
 
