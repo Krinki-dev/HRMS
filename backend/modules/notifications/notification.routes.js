@@ -3,6 +3,7 @@
 const express    = require('express');
 const router     = express.Router();
 const auth       = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../../shared/middleware/requireCompanyContext');
 const { checkPermission } = require('../../shared/middleware/permission');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
@@ -10,7 +11,7 @@ const configService = require('./notification.config.service');
 
 const can = (action) => checkPermission('settings', action);
 
-router.get('/notifications', auth, can('view'), async (req, res) => {
+router.get('/notifications', auth, requireCompanyContext, can('view'), async (req, res) => {
   try {
     const config = await configService.getConfig(req.db, req.user.companyId);
     return sendSuccess(res, { config });
@@ -20,7 +21,7 @@ router.get('/notifications', auth, can('view'), async (req, res) => {
   }
 });
 
-router.put('/notifications', auth, can('edit'), async (req, res) => {
+router.put('/notifications', auth, requireCompanyContext, can('edit'), async (req, res) => {
   try {
     await configService.saveConfig(req.db, req.user.companyId, req.body);
     return sendSuccess(res, null, 'Notification settings saved');
@@ -31,13 +32,13 @@ router.put('/notifications', auth, can('edit'), async (req, res) => {
 });
 
 // Alias: frontend calls /notifications/test, backend originally used /notifications/test-email
-router.post('/notifications/test', auth, can('edit'), async (req, res, next) => {
+router.post('/notifications/test', auth, requireCompanyContext, can('edit'), async (req, res, next) => {
   // Normalize body so both {to} (new frontend) and {toEmail} (legacy) work
   req.body.toEmail = req.body.toEmail || req.body.to;
   next();
 }, testEmailHandler);
 
-router.post('/notifications/test-email', auth, can('edit'), (req, res, next) => {
+router.post('/notifications/test-email', auth, requireCompanyContext, can('edit'), (req, res, next) => {
   req.body.toEmail = req.body.toEmail || req.body.to;
   next();
 }, testEmailHandler);
@@ -54,7 +55,7 @@ async function testEmailHandler(req, res) {
   }
 }
 
-router.post('/notifications/test-sms', auth, can('edit'), async (req, res) => {
+router.post('/notifications/test-sms', auth, requireCompanyContext, can('edit'), async (req, res) => {
   try {
     const db        = req.db;
     const companyId = req.user.companyId;
@@ -110,7 +111,7 @@ router.post('/notifications/test-sms', auth, can('edit'), async (req, res) => {
   }
 });
 
-router.post('/notifications/test-whatsapp', auth, can('edit'), async (req, res) => {
+router.post('/notifications/test-whatsapp', auth, requireCompanyContext, can('edit'), async (req, res) => {
   // Placeholder for future WhatsApp integration (Twilio/WATI)
   return sendError(res, ERROR_CODES.SERVER, 'WhatsApp test not yet implemented', 501);
 });
