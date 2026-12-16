@@ -17,10 +17,11 @@ const {
 } = require('../../shared/utils/centralDb');
 
 const auth    = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 
 const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
 
