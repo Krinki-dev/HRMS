@@ -168,6 +168,11 @@
       where: { asset_id: assetId, returned_at: null },
     });
     if (!alloc) throw new Error('NOT_ALLOCATED');
+    const employee = await db.employees.findFirst({
+      where: { id: alloc.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
 
     await db.asset_allocations.update({
       where: { id: alloc.id },
