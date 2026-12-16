@@ -693,3 +693,19 @@ Key pricing constraint: fixed plans with **no employee-count ceiling or employee
 - cycles/CYCLE-01-REMEDIATION-PHASE-123-CANDIDATE-ONBOARDING-MAINLINE-INTEGRATION.md — candidate onboarding, consent/private documents, company-scoped conversion and Recruitment boundary hardening; exact-head CI green (545 backend tests, zero skips, tenant migration and frontend build).
 
 - cycles/CYCLE-01-REMEDIATION-PHASE-125-PAYROLL-PUBLICATION-LEDGER-REVIEW.md — delivery ledger has useful retry/lease semantics but lacks company-scoped composite FKs and a complete publish/retry state machine; do not port as-is.
+
+## Consolidated PR #7 imports — 2026-12-16
+
+- [43 — Deployment, installation and configuration guide](./43_DEPLOYMENT_INSTALLATION_AND_CONFIGURATION_GUIDE.md)
+- [46 — PostgreSQL-only runtime and legacy-field audit](./46_POSTGRES_ONLY_RUNTIME_AND_LEGACY_FIELD_AUDIT.md)
+- [Phase 109 — Shared Operational tenant-isolation source audit](./cycles/CYCLE-01-SOURCE-AUDIT-PHASE-109-SHARED-OPERATIONAL-TENANT-ISOLATION.md)
+- [Phase 110 — Recruitment ownership remediation](./cycles/CYCLE-01-REMEDIATION-PHASE-110-RECRUITMENT-OWNERSHIP.md)
+- [Phase 111 — Recruitment feedback permission remediation](./cycles/CYCLE-01-REMEDIATION-PHASE-111-RECRUITMENT-FEEDBACK-PERMISSION.md)
+- [Phase 112 — Operational PostgreSQL CI coverage audit](./cycles/CYCLE-01-SOURCE-AUDIT-PHASE-112-OPERATIONAL-POSTGRES-CI-COVERAGE.md)
+- [Phase 113 — Employee module readiness](./cycles/CYCLE-01-EMPLOYEE-MODULE-READINESS-PHASE-113.md)
+- [Phase 114 — Payroll processing atomicity](./cycles/CYCLE-01-REMEDIATION-PHASE-114-PAYROLL-PROCESSING-ATOMICITY.md)
+- [Phase 115 — Attendance approvals and Payroll LOP](./cycles/CYCLE-01-REMEDIATION-PHASE-115-ATTENDANCE-PAYROLL-LOP-AND-APPROVALS.md)
+- [Phase 116 — Payroll publication and Attendance legacy guards](./cycles/CYCLE-01-REMEDIATION-PHASE-116-PAYROLL-PUBLICATION-AND-ATTENDANCE-LEGACY-GUARDS.md)
+- [Phase 117 — Leave atomicity and Attendance provenance](./cycles/CYCLE-01-REMEDIATION-PHASE-117-LEAVE-ATOMICITY-AND-ATTENDANCE-PROVENANCE.md)
+- [Phase 118 — Bank-account sensitive-write authorization](./cycles/CYCLE-01-REMEDIATION-PHASE-118-BANK-ACCOUNT-SENSITIVE-WRITE-AUTHORIZATION.md)
+- [Phase 119 — Candidate onboarding integrity and consent race](./cycles/CYCLE-01-REMEDIATION-PHASE-119-CANDIDATE-ONBOARDING-RELATIONAL-INTEGRITY-AND-CONSENT-RACE.md)
