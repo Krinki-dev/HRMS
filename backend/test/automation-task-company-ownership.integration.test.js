@@ -12,8 +12,8 @@ test('automation task helpers enforce company ownership with PostgreSQL', {
   t.after(() => db.$disconnect());
   const a = await db.companies.create({ data: { name: 'Automation Isolation A' } });
   const b = await db.companies.create({ data: { name: 'Automation Isolation B' } });
-  const taskA = await db.automation_tasks.create({ data: { company_id: a.id, task_type: 'aadhaar_kyc' } });
-  const taskB = await db.automation_tasks.create({ data: { company_id: b.id, task_type: 'aadhaar_kyc' } });
+  const taskA = await db.automation_tasks.create({ data: { company_id: a.id, task_type: 'aadhaar_kyc', status: 'running' } });
+  const taskB = await db.automation_tasks.create({ data: { company_id: b.id, task_type: 'aadhaar_kyc', status: 'running' } });
   t.after(async () => {
     await db.automation_screenshots.deleteMany({ where: { task_id: { in: [taskA.id, taskB.id] } } });
     await db.automation_logs.deleteMany({ where: { task_id: { in: [taskA.id, taskB.id] } } });
