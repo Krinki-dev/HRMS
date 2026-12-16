@@ -39,11 +39,11 @@ jobs:
       DEV_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       DEV_TENANT_DIRECT_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       BASELINE_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test
-      PAYROLL_TEST_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      PAYROLL_TEST_TENANT_DATABASE_URL: postgresql://hrms_operational_app:hrms-operational-ci-only-password@localhost:5432/hrms_tenant_test?schema=public
       OPERATIONAL_TEST_APP_PASSWORD: hrms-operational-ci-only-password
       CANDIDATE_OWNERSHIP_TEST_DATABASE_URL: postgresql://hrms_operational_app:hrms-operational-ci-only-password@localhost:5432/hrms_tenant_test?schema=public
       OPERATIONAL_RESTRICTED_TEST_DATABASE_URL: postgresql://hrms_operational_app:hrms-operational-ci-only-password@localhost:5432/hrms_tenant_test?schema=public
-      COMPLIANCE_TEST_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      COMPLIANCE_TEST_TENANT_DATABASE_URL: postgresql://hrms_operational_app:hrms-operational-ci-only-password@localhost:5432/hrms_tenant_test?schema=public
       TENANT_MIGRATION_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       RLS_TEST_APP_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_test?schema=public
       CENTRAL_RLS_POLICY_TEST_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_test
