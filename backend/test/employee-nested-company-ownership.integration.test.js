@@ -31,6 +31,7 @@ test('Employee nested bank and document operations cannot cross company boundari
   const documentB = await employees.addDocument(db, companyB.id, employeeB.id, {
     documentType: 'identity',
     documentName: 'Passport',
+    documentNumber: 'P-TEST-001',
     fileName: 'passport.pdf',
     fileUrl: 'https://example.test/private/passport.pdf',
   });
