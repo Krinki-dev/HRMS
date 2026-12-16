@@ -59,7 +59,7 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
       working_days: 22, present_days: 22, paid_days: 22,
       gross: 500000, basic: 300000, hra: 200000,
       pf_employee: 36000, pf_employer: 36000, esi_employee: 3750, esi_employer: 16250,
-      pt: 2000, tds: 5000, total_deductions: 46750, net_salary: 453250,
+      pt: 2000, tds: 5000, lwf_employee: 250, lwf_employer: 250, total_deductions: 46750, net_salary: 453250,
     },
   });
   await db.payslips.create({
