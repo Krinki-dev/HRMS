@@ -124,9 +124,11 @@ exports.getPayrollSummary = async (req, res) => {
     const payslipWhere = {
       payroll_run_id: run.id,
       employee: {
-        company_id: companyId,
-        deleted_at: null,
-        ...(departmentId ? { department_id: departmentId } : {}),
+        is: {
+          company_id: companyId,
+          deleted_at: null,
+          ...(departmentId ? { department_id: departmentId } : {}),
+        },
       },
     };
 
