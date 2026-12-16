@@ -29,6 +29,7 @@ test('dashboard statistics and activity are isolated by authenticated company', 
   const today = new Date();
   const todayDate = today.toISOString().split('T')[0];
   const attendanceDate = new Date(todayDate + 'T12:00:00.000Z');
+  const pendingLeaveDate = new Date(attendanceDate.getTime() + 24 * 60 * 60 * 1000);
   const birthdayTarget = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const birthDate = new Date(1990, birthdayTarget.getMonth(), birthdayTarget.getDate());
 
@@ -56,10 +57,10 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     data: { employee_id: employeeB.id, leave_type_id: leaveTypeB.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'approved' },
   });
   await db.leave_applications.create({
-    data: { employee_id: employeeA.id, leave_type_id: leaveTypeA.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'pending' },
+    data: { employee_id: employeeA.id, leave_type_id: leaveTypeA.id, from_date: pendingLeaveDate, to_date: pendingLeaveDate, days: 1, status: 'pending' },
   });
   await db.leave_applications.create({
-    data: { employee_id: employeeB.id, leave_type_id: leaveTypeB.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'pending' },
+    data: { employee_id: employeeB.id, leave_type_id: leaveTypeB.id, from_date: pendingLeaveDate, to_date: pendingLeaveDate, days: 1, status: 'pending' },
   });
   await db.job_requisitions.create({ data: { company_id: companyA.id, job_title: 'A open role', status: 'open' } });
   await db.job_requisitions.create({ data: { company_id: companyB.id, job_title: 'B open role', status: 'open' } });
