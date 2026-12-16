@@ -122,7 +122,7 @@ No Operational RLS policy was added. No production/customer database migration w
 
 ## Follow-up verification — PR #24
 
-The follow-up implementation on the isolated branch `fix/role-tenant-isolation-ci` extends the Phase 143 reconciliation with selected source fixes and restricted-role PostgreSQL proofs. The verified code head is `404959b64fc2dfce2f7d536db746500f877115f1`.
+The follow-up implementation on the isolated branch `fix/role-tenant-isolation-ci` extends the Phase 143 reconciliation with selected source fixes and restricted-role PostgreSQL proofs. The verified code head is `b90f6d516229e8a9899254d98dbfe437a28c8d07`.
 
 ### Added or strengthened coverage
 
@@ -138,8 +138,8 @@ The follow-up implementation on the isolated branch `fix/role-tenant-isolation-c
 
 ### Exact-head verification
 
-- Backend Tests: run **3658**, **706 passed, 0 failed, 0 skipped**.
-- Tenant Migration PostgreSQL Integration: run **2999**, **passed**.
+- Backend Tests: run **3663**, **706 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration: run **3004**, **passed**.
 - The new two-company integration suites in Backend Tests used `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL` (restricted Operational application role). The separate Tenant Migration PostgreSQL Integration workflow also passed. No production/customer database or migration was used.
 
 ### Remaining P0 work
@@ -161,3 +161,11 @@ Issue #18 remains **OPEN**. This follow-up does not certify the full 87-model ×
 - `temp_auth_tokens`, `compoff_records`, `portal_urls`, `sync_conflict_logs`, and `system_logs`: no active mounted backend consumer was found in the reviewed repository paths; treat as dormant/unmounted until a consumer is introduced. Any future activation must define ownership and company scoping first.
 
 This is a source-level disposition, not a substitute for the full model × route/job matrix. The global and dormant classifications must be revisited if new consumers are added.
+
+## 8. Dashboard company-scope follow-up (GAP-0130)
+
+- Revalidated `backend/modules/dashboard/dashboard.routes.js`: total employee and birthday reads constrain `company_id`, active status and `deleted_at`; attendance joins through the employee's authenticated company; requisitions constrain direct `company_id`.
+- Hardened approved and pending leave counts to require both the employee and the related leave type to belong to the authenticated company. This excludes legacy/corrupt leave applications whose employee belongs to Company A but whose `leave_type_id` points to Company B.
+- Extended `backend/test/dashboard-company-ownership.integration.test.js` with two-company PostgreSQL fixtures, including deliberately corrupted Company A employee → Company B leave-type references for both approved and pending applications. The test asserts they do not inflate Company A's dashboard counts.
+- Exact code/test head `b90f6d516229e8a9899254d98dbfe437a28c8d07`: Backend Tests run 3663 **706/706, zero skips**; Tenant Migration PostgreSQL Integration run 3004 **passed**.
+- GAP-0130 is fixed for the reviewed mounted Dashboard statistics/activity paths in PR #24, pending merge. This does not establish the full Issue #18 matrix or certify unrelated dashboard frontend wiring (GAP-0131 remains separate).
