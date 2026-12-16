@@ -86,6 +86,15 @@ function encodePhoto(base64Data) {
   return `data:image/jpeg;base64,${base64Data}`;
 }
 
+async function updateCompanyTask(db, companyId, taskId, data) {
+  const result = await db.automation_tasks.updateMany({
+    where: { id: taskId, company_id: companyId },
+    data,
+  });
+  if (result.count !== 1) throw new Error('TASK_NOT_FOUND');
+  return result;
+}
+
 async function audit(db, companyId, userId, action, meta, ip) {
   try {
     const scrubbed = { ...meta };
@@ -413,6 +422,7 @@ router.get('/tasks', async (req, res) => {
 
 router.get('/task/:taskId', requireUidaiPortalRelease, async (req, res) => {
   try {
+    if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
     const task = await req.db.automation_tasks.findFirst({
       where: { id: req.params.taskId, company_id: req.user.companyId },
       include: { logs: { orderBy: { step_number: 'asc' } } },
@@ -423,6 +433,7 @@ router.get('/task/:taskId', requireUidaiPortalRelease, async (req, res) => {
 });
 
 router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { captcha } = req.body;
     if (!captcha?.trim())
@@ -434,15 +445,15 @@ router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res)
     if (task.status !== 'captcha_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "captcha_required"`, 400);
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ captcha: captcha.trim() }) },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({ captcha: captcha.trim() }),
     });
     return sendSuccess(res, null, 'Captcha submitted');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
 router.post('/task/:taskId/otp', requireUidaiPortalRelease, async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { otp } = req.body;
     if (!otp?.trim() || !/^\d{6}$/.test(otp.trim()))
@@ -454,15 +465,15 @@ router.post('/task/:taskId/otp', requireUidaiPortalRelease, async (req, res) => 
     if (task.status !== 'otp_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "otp_required"`, 400);
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ otp: otp.trim() }) },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({ otp: otp.trim() }),
     });
     return sendSuccess(res, null, 'OTP submitted');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
 router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { confirm, mobile, email } = req.body;
     if (confirm !== 'YES') return sendError(res, ERROR_CODES.VALIDATION, 'confirm must be "YES"', 400);
@@ -478,18 +489,16 @@ router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res)
     const encryptedMobile = encrypt(mobile);
     const encryptedEmail = encrypt(email);
     
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data: { 
-        input_data: JSON.stringify({ confirm: 'YES', mobile: encryptedMobile, email: encryptedEmail }),
-        status: 'running'
-      },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({ confirm: 'YES', mobile: encryptedMobile, email: encryptedEmail }),
+      status: 'running',
     });
     return sendSuccess(res, null, 'Confirmed – saving to central database');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
 
 router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const task = await req.db.automation_tasks.findFirst({
       where: { id: req.params.taskId, company_id: req.user.companyId },
@@ -498,9 +507,8 @@ router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (r
     if (task.status !== 'captcha_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "captcha_required"`, 400);
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ refreshCaptcha: true }) },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({ refreshCaptcha: true }),
     });
     return sendSuccess(res, null, 'Refresh requested — new captcha image will appear shortly');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
