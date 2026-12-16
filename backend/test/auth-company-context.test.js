@@ -62,21 +62,38 @@ test('signed operational company identity is preserved as the trusted company co
 });
 
 
-test('Operational route guard rejects platform administrators without an explicit company selection', () => {
+test('Operational route guard rejects platform administrators without an explicit company selection', async () => {
   const req = { user: { is_platform_admin: true, companyId: null } };
   const res = responseRecorder();
   let nextCalled = false;
-  requireCompanyContext(req, res, () => { nextCalled = true; });
+  await requireCompanyContext(req, res, () => { nextCalled = true; });
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 403);
 });
 
-test('Operational route guard binds the verified company identity to the request', () => {
+test('Operational route guard verifies active membership and binds the company identity', async () => {
   const companyId = '55555555-5555-4555-8555-555555555555';
-  const req = { user: { companyId } };
+  const userId = '66666666-6666-4666-8666-666666666666';
+  const req = {
+    user: { id: userId, companyId },
+    db: { users: { findFirst: async ({ where }) => ({ id: where.id, employee_id: null, role_id: null }) } },
+  };
   const res = responseRecorder();
   let nextCalled = false;
-  requireCompanyContext(req, res, () => { nextCalled = true; });
+  await requireCompanyContext(req, res, () => { nextCalled = true; });
   assert.equal(nextCalled, true);
   assert.equal(req.operationalCompanyId, companyId);
+  assert.equal(req.operationalUser.id, userId);
+});
+
+test('Operational route guard rejects a user whose active membership belongs to another company', async () => {
+  const req = {
+    user: { id: '66666666-6666-4666-8666-666666666666', companyId: '55555555-5555-4555-8555-555555555555' },
+    db: { users: { findFirst: async () => null } },
+  };
+  const res = responseRecorder();
+  let nextCalled = false;
+  await requireCompanyContext(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 403);
 });
