@@ -169,3 +169,20 @@ This is a source-level disposition, not a substitute for the full model × route
 - Extended `backend/test/dashboard-company-ownership.integration.test.js` with two-company PostgreSQL fixtures, including deliberately corrupted Company A employee → Company B leave-type references for both approved and pending applications. The test asserts they do not inflate Company A's dashboard counts.
 - Exact code/test head `b90f6d516229e8a9899254d98dbfe437a28c8d07`: Backend Tests run 3663 **706/706, zero skips**; Tenant Migration PostgreSQL Integration run 3004 **passed**.
 - GAP-0130 is fixed for the reviewed mounted Dashboard statistics/activity paths in PR #24, pending merge. This does not establish the full Issue #18 matrix or certify unrelated dashboard frontend wiring (GAP-0131 remains separate).
+
+## Follow-up batch — 2026-12-16 (PR #24)
+
+The next focused review added three guardrails on the isolated PR branch:
+
+1. **Mounted-router inventory:** backend/test/operational-route-company-context.test.js now derives mounted route modules from server.js and the nested Automation router, then requires each route to appear in the company-context guard inventory or an explicit platform/public-session exemption. This prevents a newly mounted Operational router from silently escaping the guard test.
+2. **User-to-Employee company binding:** requireCompanyContext now verifies any non-null users.employee_id resolves to a non-deleted Employee whose company_id equals the authenticated Operational company. A foreign Employee link fails closed with HTTP 403; users without an Employee link remain valid. The restricted-role two-company integration test includes both the corrupted foreign-link rejection and the no-Employee admin case.
+3. **Automation worker database routing:** the Aadhaar KYC task route no longer falls back to DEV_TENANT_DATABASE_URL. It requires the database URL from the already-resolved tenant Prisma client and returns HTTP 503 before creating a task if that URL is unavailable. A unit test verifies the queue rejects missing company/database context and the route has no generic development-database fallback.
+
+### Exact-head verification
+
+- Code/test head: 9322ae3b1086f14693ac307703a2b469fb7b0cd8
+- Backend Tests run 3672: **709 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3013: **passed**.
+- The router-inventory test also passed on its earlier isolated checkpoint (Backend Tests run 3668: 707 passed, 0 failed, 0 skipped).
+- PR #24 remains open and unmerged. Issue #18 remains OPEN: the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix and its full adversarial coverage are not yet complete.
+- No production/customer database, migration, deployment, or live provider operation was touched.
