@@ -37,6 +37,9 @@ jobs:
       DEV_TENANT_DIRECT_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       BASELINE_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test
       PAYROLL_TEST_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
+      OPERATIONAL_TEST_APP_PASSWORD: hrms-operational-ci-only-password
+      CANDIDATE_OWNERSHIP_TEST_DATABASE_URL: postgresql://hrms_operational_app:hrms-operational-ci-only-password@localhost:5432/hrms_tenant_test?schema=public
+      OPERATIONAL_RESTRICTED_TEST_DATABASE_URL: postgresql://hrms_operational_app:hrms-operational-ci-only-password@localhost:5432/hrms_tenant_test?schema=public
       COMPLIANCE_TEST_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       TENANT_MIGRATION_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       RLS_TEST_APP_DATABASE_URL: postgresql://hrms_app:app_pw@localhost:5432/hrms_central_test?schema=public
@@ -63,6 +66,8 @@ jobs:
         run: npx prisma db push --schema=prisma/central.prisma --skip-generate --accept-data-loss
       - name: Push tenant test schema
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
+      - name: Create restricted Operational application role
+        run: node test/ci/grant-operational-test-role.js
       - name: Apply Aadhaar verification request flag migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_add_aadhaar_verification_requested_flag.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261210_add_aadhaar_verification_requested_flag.sql
       - name: Apply legacy Aadhaar draft cleanup migration twice (idempotency)
