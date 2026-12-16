@@ -32,7 +32,7 @@ function verifyHash(entered, storedHash) {
 async function findKycByHash(tenantId, aadhaarHash) {
   if (!tenantId) throw new Error('Central tenant ID is required for KYC lookup.');
   const rows = await withTenantRLS(centralPrisma, tenantId, (tx) => tx.$queryRaw`
-    SELECT id, created_at, method, aadhaar_hash, kyc_timestamp,
+    SELECT id, employee_id, created_at, method, aadhaar_hash, kyc_timestamp,
            name, dob, gender, careof, mobile_encrypted, email_encrypted,
            house, street, loc, vtc, po, subdist, dist, state, country, pc, pht,
            task_id
