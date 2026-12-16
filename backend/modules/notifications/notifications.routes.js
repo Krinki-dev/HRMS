@@ -4,6 +4,7 @@ const express    = require('express');
 const router     = express.Router();
 const nodemailer = require('nodemailer');
 const auth       = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission } = require('../../shared/middleware/permission');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
@@ -16,7 +17,7 @@ function tryDecrypt(val) {
   try { return decrypt(val); } catch { return null; }
 }
 
-router.get('/notifications', auth, can('view'), async (req, res) => {
+router.get('/notifications', auth, requireCompanyContext, can('view'), async (req, res) => {
   try {
     const db = req.db;
     const cfg = await db.notification_config.findFirst({
@@ -51,7 +52,7 @@ router.get('/notifications', auth, can('view'), async (req, res) => {
   }
 });
 
-router.put('/notifications', auth, can('edit'), async (req, res) => {
+router.put('/notifications', auth, requireCompanyContext, can('edit'), async (req, res) => {
   try {
     const db        = req.db;
     const companyId = req.user.companyId;
@@ -106,13 +107,13 @@ router.put('/notifications', auth, can('edit'), async (req, res) => {
 });
 
 // Alias: frontend calls /notifications/test, backend originally used /notifications/test-email
-router.post('/notifications/test', auth, can('edit'), async (req, res, next) => {
+router.post('/notifications/test', auth, requireCompanyContext, can('edit'), async (req, res, next) => {
   // Normalise body so both {to} (frontend) and {toEmail} (legacy) work
   req.body.toEmail = req.body.toEmail || req.body.to;
   next();
 }, testEmailHandler);
 
-router.post('/notifications/test-email', auth, can('edit'), (req, res, next) => {
+router.post('/notifications/test-email', auth, requireCompanyContext, can('edit'), (req, res, next) => {
   req.body.toEmail = req.body.toEmail || req.body.to;
   next();
 }, testEmailHandler);
@@ -180,7 +181,7 @@ async function testEmailHandler(req, res) {
   }
 }
 
-router.post('/notifications/test-sms', auth, can('edit'), async (req, res) => {
+router.post('/notifications/test-sms', auth, requireCompanyContext, can('edit'), async (req, res) => {
   try {
     const db        = req.db;
     const companyId = req.user.companyId;
