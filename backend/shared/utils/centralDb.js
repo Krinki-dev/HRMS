@@ -11,7 +11,7 @@ function legacyHashAadhaar(plain) {
 // Versioned, tenant-scoped keyed HMAC. Never fall back to plain SHA-256 for new
 // identifiers: a 12-digit Aadhaar value is low entropy and enumerable offline.
 function hashAadhaar(plain, tenantId) {
-  const clean = String(plain || '').replace(/\\s/g, '');
+  const clean = String(plain || '').replace(/\s/g, '');
   const key = process.env.AADHAAR_HMAC_KEY;
   if (!/^\d{12}$/.test(clean)) throw new Error('A valid 12-digit Aadhaar number is required.');
   if (!tenantId) throw new Error('Tenant identity is required for Aadhaar HMAC.');
