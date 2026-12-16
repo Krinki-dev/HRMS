@@ -89,6 +89,8 @@ test('employee identity links reuse the candidate-led tenant-scoped session and 
   assert.match(employeeController, /candidateVerification\.issueEmployeeVerificationLink/);
   assert.match(employeeController, /candidateVerification\.revokeEmployeeVerificationLink/);
   assert.match(employeeController, /FRONTEND_URL/);
+  assert.ok(employeeController.includes("['http:', 'https:'].includes(parsedUrl.protocol)"));
+  assert.ok(employeeController.includes('parsedUrl.username || parsedUrl.password'));
   assert.doesNotMatch(employeeController, /req\.get\('host'\)/);
   assert.match(employeeProfile, /Request identity choice/);
   assert.match(employeeProfile, /employeeApi\.createVerificationLink/);
