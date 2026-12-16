@@ -186,3 +186,38 @@ The next focused review added three guardrails on the isolated PR branch:
 - The router-inventory test also passed on its earlier isolated checkpoint (Backend Tests run 3668: 707 passed, 0 failed, 0 skipped).
 - PR #24 remains open and unmerged. Issue #18 remains OPEN: the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix and its full adversarial coverage are not yet complete.
 - No production/customer database, migration, deployment, or live provider operation was touched.
+
+## Follow-up batch — 2026-12-16: raw SQL, imports/exports and scalar references
+
+### Source review completed in this batch
+
+- Operational raw SQL reviewed in Attendance, Employee, Recruitment and Leave:
+  - Attendance pending regularizations use a parameterized join from regularization_requests to employees and filter employees.company_id plus deleted_at.
+  - Employee code allocation uses a transaction advisory lock keyed by company and selects existing employee codes with company_id.
+  - Recruitment candidate conversion uses a transaction advisory lock keyed by company and computes the next employee code with WHERE company_id = bound company ID.
+  - Leave balance reservation locks the employee_leave_locks row by both employee_id and company_id.
+- No unsafe/raw unparameterized Operational query was found in those reviewed service paths. This is a focused source review, not a claim that every script, migration or generated SQL statement has been certified.
+- Employee CSV export obtains its data through exportList with company_id. Bulk import receives companyId from the authenticated controller, resolves department/designation/branch names from company-scoped maps, and calls the company-scoped Employee create service. XLSX preview is non-persistent and explicitly does not commit rows.
+- OTP storage is an active exception among the unlinked models: auth builds its identifier from immutable tenant ID + operational company ID + normalized email, and requires all three values before writing or verifying an OTP.
+- The 15-model inventory remains unchanged. The source review reconfirmed regularization_requests is employee-owned and company-filtered; compoff_records, temp_auth_tokens, portal_urls, sync_conflict_logs and system_logs have no active mounted consumer in the reviewed paths; pt_slabs/lwf_rules are global statutory reference data. Dormant/global status is not permission to delete or allow tenant writes.
+- Payroll processing selects encashments only for employees from the company-scoped employee set, then explicitly validates both Employee and leave-type company ownership. Payroll bonus processing validates Employee ownership after resolving the company-owned run.
+- GST lookup is intentionally outside the Operational company-isolation matrix: it uses the Central public GST registry and is separately recorded as GAP-0150 for public-route rate/cost/task-lifecycle controls. No GST public-access policy was changed in this batch.
+
+### Two additional defensive fixes/tests
+
+1. Attendance regularization approval now includes the already company-validated employee_id in its conditional status update. If a request's employee reference changes between validation and approval, the compare-and-set affects zero rows and attendance is not written.
+2. Added a restricted-role PostgreSQL fixture that deliberately connects a Company A employee to a Company B shift. Attendance check-in ignores the foreign shift timing, and Leave day calculation ignores the foreign shift week-offs. Both readers already had company predicates; this batch adds the missing corrupted-data acceptance proof.
+
+### Exact-head verification
+
+- Code/test head: d2a109a31a7bd5605542d7d93b0a43064f7a5de6
+- Backend Tests run 3677: **713 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3018: **passed**.
+- The new regularization compare-and-set unit test and the corrupted cross-company Employee Shift PostgreSQL test both passed in the exact-head Backend Tests run.
+- No production/customer database, migration, deployment, live provider operation or customer data was touched.
+
+### Closure boundary
+
+GAP-0094 is fixed for the reviewed Attendance and Leave shift-reader paths: both require the related shift to belong to the authenticated company, and the deliberate corrupted-reference PostgreSQL test now proves the behavior under the restricted application role. The schema still has scalar employee_id/shift_id references rather than a composite same-company FK; no DDL change was made.
+
+Issue #18 remains **OPEN**. The source review and tests above close only selected paths. The full 87-model × mounted API/service/worker/raw-SQL/import/export matrix, every parent-only child path, and adversarial tests for every critical read/write/export path remain incomplete.
