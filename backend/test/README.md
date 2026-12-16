@@ -217,6 +217,8 @@ GitHub Actions creates the disposable Operational schema as the database adminis
 
 This improves the quality of the existing company-scope integration tests. It does **not** create Operational RLS policies or replace the required full two-company coverage of every module, relation, export, raw SQL path and worker. GAP-0002 remains open until that matrix is implemented and required in CI.
 
+The Backend Tests workflow now connects the Payroll and Compliance PostgreSQL integration suites through `hrms_operational_app`, not the database owner. The `expenses-company-ownership.integration.test.js` suite uses the same restricted URL and verifies foreign employee claim creation, company claim listing/detail/deletion, and claim-item ownership. These suites are real PostgreSQL tests, but they are still a selected module subset; they do not close GAP-0002.
+
 
 
 # Candidate onboarding migration integration
