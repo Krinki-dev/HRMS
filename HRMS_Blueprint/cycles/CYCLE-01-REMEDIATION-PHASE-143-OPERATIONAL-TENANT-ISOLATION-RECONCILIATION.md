@@ -3,7 +3,7 @@
 **Date:** 2026-12-16  
 **Target:** Issue #18 — P0: Prove tenant isolation for the shared Operational PostgreSQL schema  
 **Status:** IN PROGRESS — NOT CLOSED  
-**Working ref:** `main` only; no branch or PR created  
+**Working ref:** PR #24 — `fix/role-tenant-isolation-ci` → `main`  
 **Database scope:** Disposable CI PostgreSQL only. No customer/production database was queried, migrated, or changed.
 
 ## 1. Frozen enforcement decision
@@ -221,3 +221,28 @@ The next focused review added three guardrails on the isolated PR branch:
 GAP-0094 is fixed for the reviewed Attendance and Leave shift-reader paths: both require the related shift to belong to the authenticated company, and the deliberate corrupted-reference PostgreSQL test now proves the behavior under the restricted application role. The schema still has scalar employee_id/shift_id references rather than a composite same-company FK; no DDL change was made.
 
 Issue #18 remains **OPEN**. The source review and tests above close only selected paths. The full 87-model × mounted API/service/worker/raw-SQL/import/export matrix, every parent-only child path, and adversarial tests for every critical read/write/export path remain incomplete.
+
+
+## Follow-up batch — 2026-12-16: parent-owned Training and Asset child readers
+
+### Source-confirmed findings and fixes
+
+1. **Training feedback reader**
+   - `backend/modules/training/training.service.js#get` loaded `training_feedback` through the company-owned Training parent but returned every feedback row without checking the scalar `employee_id`.
+   - Because `training_feedback` declares a relation to `trainings` only, the Training FK did not prove that the feedback author belonged to the same company.
+   - The detail reader now includes feedback employee IDs in its company-scoped Employee lookup, filters feedback to those employees, and returns the validated Employee projection. This also prevents foreign employee feedback comments/ratings from being returned for a corrupted cross-company reference.
+   - Added `backend/test/training-tenant-ownership.test.js` regression coverage with one Company A and one Company B feedback row.
+
+2. **Asset allocation reader**
+   - `backend/modules/assets/assets.service.js#get` and `list` loaded allocations through a company-owned Asset but retained allocation rows whose scalar `employee_id` belonged to another company. Those rows include employee-linked fields such as FnF deduction details.
+   - Both readers now retain only allocations whose employee was independently resolved under the authenticated company. The detail response attaches only that validated Employee.
+   - Added `backend/test/assets-tenant-ownership.test.js` regression coverage proving a corrupted foreign-employee allocation (including a distinct deduction amount) is omitted.
+
+### Verification status and limits
+
+- Code and unit-test changes were committed to PR #24 branch `fix/role-tenant-isolation-ci`.
+- Latest branch head after this batch: `5fb96efacfb918daba306e26917bdf78d7179388`.
+- The GitHub workflow lookup returned no workflow runs associated with this latest SHA at the time of this record. Therefore these two new tests are **not yet CI-verified**; do not carry forward the prior 713/713 result as if it covered this SHA.
+- The new regression tests are mock/service-level tests. They do not replace a restricted-role PostgreSQL corruption fixture for Training feedback or Asset allocations.
+- PR #24 remains open and unmerged. Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix remains incomplete.
+- No production/customer database, migration, deployment or live provider operation was touched.
