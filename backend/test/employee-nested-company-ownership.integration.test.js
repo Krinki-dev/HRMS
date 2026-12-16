@@ -11,6 +11,7 @@ test('Employee nested bank and document operations cannot cross company boundari
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
   const employees = require('../modules/employees/employees.service');
+  const extended = require('../modules/employees/employees.extended.service');
   t.after(() => db.$disconnect());
 
   const companyA = await db.companies.create({ data: { name: 'Employee Nested Isolation A' } });
@@ -35,10 +36,31 @@ test('Employee nested bank and document operations cannot cross company boundari
     fileName: 'passport.pdf',
     fileUrl: 'https://example.test/private/passport.pdf',
   });
+  const addressB = await extended.addressService.upsert(db, companyB.id, employeeB.id, 'local', {
+    houseNo: '2B',
+    street: 'Company B Road',
+    villageCity: 'Delhi',
+    state: 'Delhi',
+  });
+  const educationB = await extended.educationService.create(db, companyB.id, employeeB.id, {
+    eduLevel: 'degree',
+    institutionName: 'Company B University',
+  });
+  const familyB = await extended.familyService.create(db, companyB.id, employeeB.id, {
+    name: 'Company B Family Member',
+    relationship: 'spouse',
+  });
+  const previousEmploymentB = await extended.prevEmploymentService.create(db, companyB.id, employeeB.id, {
+    organizationName: 'Company B Previous Employer',
+  });
 
   t.after(async () => {
     await db.employee_bank_accounts.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_documents.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.employee_addresses.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.employee_education.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.employee_family.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.employee_prev_employment.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
@@ -93,6 +115,46 @@ test('Employee nested bank and document operations cannot cross company boundari
     });
     assert.equal(unchanged.document_name, 'Passport');
     assert.equal(unchanged.deleted_at, null);
+  });
+
+  await t.test('Company A cannot read, create, update, delete or bulk-replace Company B nested employee records', async () => {
+    const operations = [
+      () => extended.addressService.getAll(db, companyA.id, employeeB.id),
+      () => extended.addressService.upsert(db, companyA.id, employeeB.id, 'local', { houseNo: 'Unauthorized' }),
+      () => extended.addressService.copyLocalToPermanent(db, companyA.id, employeeB.id),
+
+      () => extended.educationService.list(db, companyA.id, employeeB.id),
+      () => extended.educationService.create(db, companyA.id, employeeB.id, { eduLevel: 'degree' }),
+      () => extended.educationService.update(db, companyA.id, employeeB.id, educationB.id, {}),
+      () => extended.educationService.remove(db, companyA.id, employeeB.id, educationB.id),
+      () => extended.educationService.bulkReplace(db, companyA.id, employeeB.id, []),
+
+      () => extended.familyService.list(db, companyA.id, employeeB.id),
+      () => extended.familyService.create(db, companyA.id, employeeB.id, { name: 'Unauthorized', relationship: 'child' }),
+      () => extended.familyService.update(db, companyA.id, employeeB.id, familyB.id, {}),
+      () => extended.familyService.remove(db, companyA.id, employeeB.id, familyB.id),
+      () => extended.familyService.validateNomineeTotal(db, companyA.id, employeeB.id),
+      () => extended.familyService.bulkReplace(db, companyA.id, employeeB.id, []),
+
+      () => extended.prevEmploymentService.list(db, companyA.id, employeeB.id),
+      () => extended.prevEmploymentService.create(db, companyA.id, employeeB.id, {}),
+      () => extended.prevEmploymentService.update(db, companyA.id, employeeB.id, previousEmploymentB.id, {}),
+      () => extended.prevEmploymentService.remove(db, companyA.id, employeeB.id, previousEmploymentB.id),
+      () => extended.prevEmploymentService.bulkReplace(db, companyA.id, employeeB.id, []),
+    ];
+    for (const operation of operations) await assert.rejects(operation, { message: 'NOT_FOUND' });
+
+    const [address, education, family, previous] = await Promise.all([
+      db.employee_addresses.findUnique({ where: { id: addressB.id }, select: { house_no: true, deleted_at: true } }),
+      db.employee_education.findUnique({ where: { id: educationB.id }, select: { edu_level: true, deleted_at: true } }),
+      db.employee_family.findUnique({ where: { id: familyB.id }, select: { name: true, deleted_at: true } }),
+      db.employee_prev_employment.findUnique({ where: { id: previousEmploymentB.id }, select: { organization_name: true, deleted_at: true } }),
+    ]);
+    assert.equal(address.house_no, '2B');
+    assert.equal(education.edu_level, 'degree');
+    assert.equal(family.name, 'Company B Family Member');
+    assert.equal(previous.organization_name, 'Company B Previous Employer');
+    for (const row of [address, education, family, previous]) assert.equal(row.deleted_at, null);
   });
 
   await t.test('Company A can create bank data for its own employee', async () => {
