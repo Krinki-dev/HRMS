@@ -31,7 +31,7 @@ test('overtime comp-off approval claims attendance and credits balance in one tr
   assert.equal(calls[3][1].update.accrued.increment, 1);
 });
 
-test('concurrent overtime approval that loses the conditional claim cannot credit comp-off twice', async () => {
+test('concurrent overtime approval that loses the conditional claim returns an already-decided conflict and cannot credit comp-off twice', async () => {
   let creditCalls = 0;
   const tx = {
     attendance: { findFirst: async () => attendanceRecord(), updateMany: async () => ({ count: 0 }) },
@@ -39,7 +39,7 @@ test('concurrent overtime approval that loses the conditional claim cannot credi
     leave_balances: { upsert: async () => { creditCalls += 1; } },
   };
   const db = { $transaction: async (callback) => callback(tx) };
-  await assert.rejects(attendance.approveOvertime(db, 'att-a', 'company-a', { type: 'comp_off' }), { message: 'NOT_FOUND' });
+  await assert.rejects(attendance.approveOvertime(db, 'att-a', 'company-a', { type: 'comp_off' }), { message: 'ALREADY_DECIDED' });
   assert.equal(creditCalls, 0);
 });
 
