@@ -64,3 +64,17 @@ test('Attendance shift and holiday mutations require setup completion and HR-adm
   assert.ok(normalized.includes("router.get ('/shifts', checkPermission('attendance','view'), ctrl.getShifts);"));
   assert.ok(normalized.includes("router.get ('/holidays', checkPermission('attendance','view'), ctrl.getHolidays);"));
 });
+
+test('operational Settings mutations share the HR-admin guard without gating company or database configuration', () => {
+  const settingsRoutes = fs.readFileSync(
+    path.join(__dirname, '../modules/settings/settings.routes.js'),
+    'utf8'
+  );
+  assert.match(settingsRoutes, /const requireSettingsAdminRole = require\('\.\.\/\.\.\/shared\/middleware\/requireSettingsAdminRole'\)/);
+  assert.ok(settingsRoutes.includes('requireSettingsAdminRole'));
+  assert.ok(!settingsRoutes.includes('requireAdminRole'));
+  assert.match(settingsRoutes, /router\.put\('\/company',[^\n]*ctrl\.updateCompany\)/);
+  assert.match(settingsRoutes, /router\.put\('\/db-config',[^\n]*ctrl\.updateDbConfig\)/);
+  assert.match(settingsRoutes, /router\.post\([\s\S]*?'\/departments',[\s\S]*?requireSettingsAdminRole[\s\S]*?ctrl\.createDepartment/);
+  assert.match(settingsRoutes, /router\.post\([\s\S]*?'\/shifts',[\s\S]*?requireSettingsAdminRole[\s\S]*?ctrl\.createShift/);
+});
