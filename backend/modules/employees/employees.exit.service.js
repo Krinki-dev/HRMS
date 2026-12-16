@@ -145,7 +145,11 @@ const employeeExitService = {
     const employee = await findCompanyEmployee(db, companyId, employeeId);
     const exit = await findCompanyExit(db, companyId, employeeId);
     const salary = await db.employee_salaries.findFirst({
-      where: { employee_id: employeeId, effective_to: null },
+      where: {
+        employee_id: employeeId,
+        effective_to: null,
+        salary_structure: { company_id: companyId, deleted_at: null },
+      },
       orderBy: { effective_from: 'desc' },
       select: { gross_monthly: true, basic: true, effective_from: true },
     });
@@ -156,7 +160,10 @@ const employeeExitService = {
       ? Math.round((salary.gross_monthly / daysInFinalMonth) * salaryDays)
       : null;
     const balances = await db.leave_balances.findMany({
-      where: { employee_id: employeeId },
+      where: {
+        employee_id: employeeId,
+        leave_type: { company_id: companyId, deleted_at: null },
+      },
       include: { leave_type: true },
     });
     const settlement = await findCompanySettlement(db, exit.id, employeeId);
