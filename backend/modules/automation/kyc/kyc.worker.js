@@ -8,6 +8,9 @@ const { encrypt }         = require('../../../shared/utils/encryption');
 const logger = require('../../../shared/utils/logger');
 const { THEME } = require('../../../shared/utils/uiConstants');
 
+// Hard release gate: HR-operated UIDAI portal automation stays disabled until compliance approval.
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
+
 const T = {
   CHAR_MIN:        80,   
   CHAR_MAX:        200,  
@@ -278,6 +281,11 @@ function encodePhoto(photoBase64) {
 }
 
 async function run(taskId, payload, helpers) {
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
+    const message = 'UIDAI portal automation is disabled pending compliance approval.';
+    await helpers.updateTask(taskId, { status: 'failed', error_message: message });
+    throw new Error(message);
+  }
   const { updateTask, addTaskLog, db } = helpers;
   const log = makeLogger(taskId, addTaskLog);
   const prisma = db || new PrismaClient();
