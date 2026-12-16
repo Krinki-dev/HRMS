@@ -25,7 +25,7 @@ router.get('/stats', async (req, res) => {
     let totalEmployees = 0;
     try {
       totalEmployees = await db.employees.count({
-        where: { status: 'active', deleted_at: null },
+        where: { company_id: companyId, status: 'active', deleted_at: null },
       });
     } catch (e) {
       console.error('[Dashboard/stats] totalEmployees count failed:', e.message);
@@ -35,8 +35,9 @@ router.get('/stats', async (req, res) => {
     try {
       presentToday = await db.attendance.count({
         where: {
-          date:       { gte: todayStart, lte: todayEnd },
-          status:     { in: ['present', 'half_day'] },
+          date: { gte: todayStart, lte: todayEnd },
+          status: { in: ['present', 'half_day'] },
+          employee: { company_id: companyId, deleted_at: null },
         },
       });
     } catch (e) {
@@ -47,9 +48,10 @@ router.get('/stats', async (req, res) => {
     try {
       onLeaveToday = await db.leave_applications.count({
         where: {
-          status:     'approved',
-          from_date:  { lte: todayEnd },
-          to_date:    { gte: todayStart },
+          status: 'approved',
+          from_date: { lte: todayEnd },
+          to_date: { gte: todayStart },
+          employee: { company_id: companyId, deleted_at: null },
         },
       });
     } catch (e) {
@@ -59,7 +61,7 @@ router.get('/stats', async (req, res) => {
     let openPositions = 0;
     try {
       openPositions = await db.job_requisitions.count({
-        where: { status: 'open', deleted_at: null },
+        where: { company_id: companyId, status: 'open', deleted_at: null },
       });
     } catch (e) {
       console.error('[Dashboard/stats] openPositions count failed:', e.message);
@@ -68,7 +70,7 @@ router.get('/stats', async (req, res) => {
     let pendingLeaves = 0;
     try {
       pendingLeaves = await db.leave_applications.count({
-        where: { status: 'pending'},
+        where: { status: 'pending', employee: { company_id: companyId, deleted_at: null } },
       });
     } catch (e) {
       console.error('[Dashboard/stats] pendingLeaves count failed:', e.message);
@@ -78,8 +80,9 @@ router.get('/stats', async (req, res) => {
     try {
       const allEmps = await db.employees.findMany({
         where: {
-          status:        'active',
-          deleted_at:    null,
+          company_id: companyId,
+          status: 'active',
+          deleted_at: null,
           date_of_birth: { not: null },
         },
         select: {
@@ -142,31 +145,36 @@ router.get('/activity', async (req, res) => {
     let logs = [];
     try {
       const rows = await db.audit_logs.findMany({
-  orderBy: { created_at: "desc" },
-  take: 10,
-  include: {
-    user: {                             
-      include: {
-        employee: {                     
-          select: { work_email: true, first_name: true, last_name: true }
-        }
-      }
-    }
-  }
-});
+        where: { company_id: companyId },
+        orderBy: { created_at: 'desc' },
+        take: 10,
+      });
+      const userIds = [...new Set(rows.map((row) => row.user_id).filter(Boolean))];
+      const users = userIds.length ? await db.users.findMany({
+        where: { id: { in: userIds }, company_id: companyId, deleted_at: null },
+        select: { id: true, email: true, employee_id: true },
+      }) : [];
+      const employeeIds = [...new Set(users.map((user) => user.employee_id).filter(Boolean))];
+      const employees = employeeIds.length ? await db.employees.findMany({
+        where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+        select: { id: true, work_email: true, first_name: true, last_name: true },
+      }) : [];
+      const userMap = new Map(users.map((user) => [user.id, user]));
+      const employeeMap = new Map(employees.map((employee) => [employee.id, employee]));
 
-      logs = rows.map(r => {
-        const emp = r.user?.employee;
+      logs = rows.map((row) => {
+        const user = userMap.get(row.user_id);
+        const employee = user?.employee_id ? employeeMap.get(user.employee_id) : null;
         return {
-          id:        r.id,
-          action:    r.action,
-          module:    r.module,
-          recordId:  r.record_id,
-          createdAt: r.created_at,
-          actor: emp ? {
-            email: emp.work_email,
-            name:  `${emp.first_name} ${emp.last_name}`.trim(),
-          } : { name: r.user?.email || 'System' },
+          id: row.id,
+          action: row.action,
+          module: row.module,
+          recordId: row.record_id,
+          createdAt: row.created_at,
+          actor: employee ? {
+            email: employee.work_email || user.email,
+            name: `${employee.first_name} ${employee.last_name}`.trim(),
+          } : { name: user?.email || 'System' },
         };
       });
     } catch (e) {
