@@ -76,7 +76,7 @@ test('Operational route guard verifies active membership and binds the company i
   const userId = '66666666-6666-4666-8666-666666666666';
   const req = {
     user: { id: userId, companyId },
-    db: { users: { findFirst: async ({ where }) => ({ id: where.id, employee_id: null, role_id: null }) } },
+    db: { users: { findFirst: async ({ where }) => ({ id: where.id, employee_id: null, role_id: 'role-a', role: { company_id: null, is_system: true, deleted_at: null } }) } },
   };
   const res = responseRecorder();
   let nextCalled = false;
