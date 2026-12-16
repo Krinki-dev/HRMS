@@ -4,7 +4,6 @@
   educationService,
   familyService,
   prevEmploymentService,
-  checkAadhaar,
 } = require('./employees.extended.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
@@ -14,24 +13,6 @@ function sendExtendedError(res, error, fallback) {
   }
   return sendError(res, ERROR_CODES.SERVER, error?.message || fallback, 500);
 }
-
-exports.checkDuplicate = async (req, res) => {
-  try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required in request body', 400);
-
-    const clean = String(aadhaarNumber).replace(/\s/g, '');
-    if (clean.length !== 12)
-      return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be exactly 12 digits', 400);
-
-    const result = await draftService.checkDuplicate(req.db, req.user.companyId, clean);
-    return sendSuccess(res, result);
-  } catch (e) {
-    console.error('[checkDuplicate] ERROR:', e.message);
-    return sendExtendedError(res, e, 'Duplicate check failed');
-  }
-};
 
 exports.listDrafts = async (req, res) => {
   try {
@@ -45,12 +26,7 @@ exports.listDrafts = async (req, res) => {
 
 exports.createDraft = async (req, res) => {
   try {
-    const { aadhaarNumber } = req.body;
-    if (!aadhaarNumber || !String(aadhaarNumber).trim())
-      return sendError(res, ERROR_CODES.VALIDATION, 'aadhaarNumber is required', 400);
-
-    const clean  = String(aadhaarNumber).replace(/\s/g, '');
-    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id, clean);
+    const result = await draftService.createDraft(req.db, req.user.companyId, req.user.id);
     return sendSuccess(res, result, 'Draft created');
   } catch (e) {
     console.error('[createDraft] ERROR:', e.message);
@@ -99,44 +75,6 @@ exports.completeDraft = async (req, res) => {
   } catch (e) {
     console.error('[completeDraft] ERROR:', e.message);
     return sendExtendedError(res, e, 'Failed to complete draft');
-  }
-};
-
-exports.checkAadhaar = async (req, res) => {
-  try {
-    const { aadhaarNumber, aadhaarHash } = req.body || {};
-
-    if ((!aadhaarNumber || !String(aadhaarNumber).trim()) && !aadhaarHash) {
-      return sendError(
-        res,
-        ERROR_CODES.VALIDATION,
-        'Either aadhaarNumber or aadhaarHash is required',
-        400
-      );
-    }
-
-    const centralTenantId = req.user.centralTenantId;
-    if (!centralTenantId) {
-      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central tenant context is required for Aadhaar/KYC checks.', 401);
-    }
-
-    const result = await checkAadhaar(
-      req.db,
-      req.user.companyId,
-      req.user.id,
-      centralTenantId,
-      { aadhaarNumber, aadhaarHash }
-    );
-
-    return sendSuccess(res, result);
-  } catch (e) {
-    console.error('[checkAadhaar] ERROR:', e.message);
-    return sendError(
-      res,
-      ERROR_CODES.SERVER,
-      e.message || 'Aadhaar/KYC check failed',
-      500
-    );
   }
 };
 
