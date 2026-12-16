@@ -259,6 +259,30 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   let run;
   await t.test('createRun + processRun computes gross/PF/ESI/net for Company A only', async () => {
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
+
+    // Deliberately seed corrupt cross-company scalar references. The processing
+    // path must ignore both records because their employee belongs to Company B.
+    await db.payroll_bonuses.create({
+      data: {
+        payroll_run_id: run.id,
+        employee_id: empB.id,
+        bonus_type: 'cross-company-probe',
+        amount: 999999,
+        taxable: true,
+      },
+    });
+    await db.leave_encashments.create({
+      data: {
+        employee_id: empB.id,
+        leave_type_id: 'foreign-company-leave-type-probe',
+        days: 1,
+        per_day_value: 999999,
+        total_amount: 999999,
+        status: 'approved',
+        add_to_payroll: true,
+      },
+    });
+
     const result = await payrollService.processRun(db, run.id, companyA.id, 'tester');
 
     assert.equal(result.payslipCount, 3, 'all active Company A employees should be included');
