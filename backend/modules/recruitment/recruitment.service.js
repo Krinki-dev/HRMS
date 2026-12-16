@@ -41,6 +41,33 @@ async function assertRequisitionReferences(db, companyId, data) {
   }
 }
 
+
+async function filterInterviewFeedbackByCompany(db, companyId, interviews) {
+  const rows = (interviews || []).filter(Boolean);
+  const feedbackRows = rows.flatMap((interview) => interview.feedback || []);
+  const interviewerIds = [...new Set(feedbackRows.map((feedback) => feedback.interviewer_id).filter(Boolean))];
+  if (!interviewerIds.length) {
+    return rows.map((interview) => ({ ...interview, feedback: [] }));
+  }
+
+  // interview_feedback.interviewer_id is scalar-only in Prisma. The Interview
+  // parent being company-scoped does not establish the feedback author's company.
+  const ownedUsers = await db.users.findMany({
+    where: {
+      id: { in: interviewerIds },
+      company_id: companyId,
+      is_active: true,
+      deleted_at: null,
+    },
+    select: { id: true },
+  });
+  const ownedIds = new Set(ownedUsers.map((user) => user.id));
+  return rows.map((interview) => ({
+    ...interview,
+    feedback: (interview.feedback || []).filter((feedback) => ownedIds.has(feedback.interviewer_id)),
+  }));
+}
+
 async function assertCompanyInterviewers(db, companyId, interviewerIds) {
   if (!Array.isArray(interviewerIds)) throw new Error('INTERVIEWER_NOT_ASSIGNED');
   const ids = [...new Set(interviewerIds.map((id) => String(id)))];
@@ -507,7 +534,8 @@ const recruitmentService = {
       include: candidateInclude,
     });
     if (!c) throw new Error('NOT_FOUND');
-    return c;
+    const interviews = await filterInterviewFeedbackByCompany(db, companyId, c.interviews || []);
+    return { ...c, interviews };
   },
 
   addCandidate: async (db, companyId, data) => {
@@ -792,7 +820,7 @@ const recruitmentService = {
     if (candidateId) where.candidate_id = candidateId;
     if (upcoming)    where.scheduled_at = { gte: new Date() };
 
-    return db.interviews.findMany({
+    const interviews = await db.interviews.findMany({
       where,
       orderBy: { scheduled_at: 'asc' },
       include: {
@@ -800,6 +828,7 @@ const recruitmentService = {
         feedback:  true,
       },
     });
+    return filterInterviewFeedbackByCompany(db, companyId, interviews);
   },
 
   getInterview: async (db, companyId, id) => {
@@ -811,7 +840,8 @@ const recruitmentService = {
       },
     });
     if (!interview) throw new Error('NOT_FOUND');
-    return interview;
+    const [filtered] = await filterInterviewFeedbackByCompany(db, companyId, [interview]);
+    return filtered;
   },
 
   scheduleInterview: async (db, companyId, data) => {
