@@ -33,16 +33,24 @@ module.exports = async function requireCompanyContext(req, res, next) {
         is_active: true,
         deleted_at: null,
       },
-      select: { id: true, employee_id: true, role_id: true },
+      select: {
+        id: true,
+        employee_id: true,
+        role_id: true,
+        role: { select: { company_id: true, is_system: true, deleted_at: true } },
+      },
     });
-    if (!user) {
+    if (!user || !user.role || user.role.deleted_at ||
+        (!user.role.is_system && user.role.company_id !== companyId)) {
       return sendError(
         res,
         ERROR_CODES.FORBIDDEN,
-        'The authenticated user is not an active member of the selected Operational company.',
+        'The authenticated user or role is not an active member of the selected Operational company.',
         403,
       );
     }
+    req.user.companyId = companyId;
+    req.user.employeeId = user.employee_id || null;
     req.operationalCompanyId = companyId;
     req.operationalUser = user;
     return next();
