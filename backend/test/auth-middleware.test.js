@@ -75,7 +75,7 @@ test('authMiddleware — JWT verification + central DB admin lookup', { skip: !C
   });
 
   await t.test('valid token for an unknown user -> is_platform_admin defaults to false', async () => {
-    const token = signToken({ id: UNKNOWN_USER_ID, email: 'ghost@example.com', role: 'employee' });
+    const token = signToken({ id: UNKNOWN_USER_ID, email: 'ghost@example.com', role: 'employee', companyId: '44444444-4444-4444-8444-444444444444' });
     const res = await fetch(`${baseUrl}/protected`, { headers: { Authorization: `Bearer ${token}` } });
     assert.equal(res.status, 200);
     const body = await res.json();
