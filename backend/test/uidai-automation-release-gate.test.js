@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..');
 const routes = fs.readFileSync(path.join(root, 'modules/automation/automation.routes.js'), 'utf8');
 const worker = fs.readFileSync(path.join(root, 'modules/automation/kyc/kyc.worker.js'), 'utf8');
 const nestedRoutes = fs.readFileSync(path.join(root, 'modules/automation/kyc/kyc.routes.js'), 'utf8');
+const managementRoutes = fs.readFileSync(path.join(root, 'modules/automation/management/management.routes.js'), 'utf8');
 const ui = fs.readFileSync(path.join(root, '../frontend/src/pages/automation/AutomationPage.jsx'), 'utf8');
 
 test('root UIDAI routes are hard-disabled', () => {
@@ -22,6 +23,16 @@ test('root UIDAI routes are hard-disabled', () => {
 test('nested KYC router is gated before any endpoint or upload middleware', () => {
   assert.ok(nestedRoutes.includes('const UIDAI_PORTAL_AUTOMATION_RELEASED = false'));
   assert.ok(nestedRoutes.includes('router.use(requireUidaiPortalRelease)'));
+});
+
+test('management routes are HR-only and block KYC task detail and OTP/CAPTCHA inputs', () => {
+  assert.ok(managementRoutes.includes('const UIDAI_PORTAL_AUTOMATION_RELEASED = false'));
+  assert.ok(managementRoutes.includes('router.use(requireHr)'));
+  assert.ok(managementRoutes.includes("router.get('/task/:taskId', requireUidaiPortalRelease"));
+  assert.ok(managementRoutes.includes("router.post('/task/:taskId/captcha', requireUidaiPortalRelease"));
+  assert.ok(managementRoutes.includes("router.post('/task/:taskId/otp', requireUidaiPortalRelease"));
+  assert.ok(managementRoutes.includes("router.post('/task/:taskId/confirm', requireUidaiPortalRelease"));
+  assert.ok(managementRoutes.includes("router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease"));
 });
 
 test('UIDAI worker has an independent hard release gate', () => {
