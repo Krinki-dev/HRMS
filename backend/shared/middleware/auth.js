@@ -64,6 +64,9 @@ const authMiddleware = async (req, res, next) => {
     if (!isPlatformAdmin && !matchesTenantContext(tenantIdentity, req.tenant?.id)) {
       return sendError(res, ERROR_CODES.FORBIDDEN, 'Tenant context does not match the authenticated session.', 403);
     }
+    if (!isPlatformAdmin && !tenantIdentity.companyId) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Authenticated company context is required for Operational HR access.', 403);
+    }
 
     req.user = {
       id:                decoded.id,
