@@ -27,7 +27,7 @@ test('employee XLSX template contains instructions and every schema sheet', () =
 test('employee XLSX template XML-escapes worksheet names and field headers', () => {
   const buffer = buildEmployeeWorkbook({
     version: 1,
-    sheets: [{ name: 'A&B', fields: { 'field<one>': { type: 'string' } }],
+    sheets: [{ name: 'A&B', fields: { 'field<one>': { type: 'string' } } }],
   });
   const zip = new AdmZip(buffer);
   assert.match(zip.getEntry('xl/workbook.xml').getData().toString('utf8'), /A&amp;B/);
