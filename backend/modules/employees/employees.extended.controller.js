@@ -8,17 +8,8 @@
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
 function sendExtendedError(res, error, fallback) {
-  if (error?.message === 'NOT_FOUND' || error?.message === 'DRAFT_NOT_FOUND') {
-    return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee or onboarding draft not found for this company.', 404);
-  }
-  if (error?.message === 'EMPLOYEE_CONVERSION_REQUIRED') {
-    return sendError(res, ERROR_CODES.VALIDATION, 'Create and link the Employee Master record before completing this onboarding draft.', 409);
-  }
-  if (error?.message === 'LINKED_EMPLOYEE_NOT_FOUND') {
-    return sendError(res, ERROR_CODES.VALIDATION, 'The linked Employee Master record is no longer available in this company.', 409);
-  }
-  if (error?.message === 'DRAFT_STATE_CHANGED' || error?.code === 'P2034') {
-    return sendError(res, ERROR_CODES.CONFLICT, 'The onboarding draft changed concurrently. Refresh and retry.', 409);
+  if (error?.message === 'NOT_FOUND') {
+    return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee not found for this company.', 404);
   }
   return sendError(res, ERROR_CODES.SERVER, error?.message || fallback, 500);
 }
