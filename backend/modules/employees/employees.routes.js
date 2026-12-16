@@ -57,6 +57,15 @@ const documentUpload = multer({
   },
 });
 
+const workbookUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (path.extname(file.originalname).toLowerCase() !== '.xlsx') return cb(new Error('Only .xlsx workbooks are accepted.'));
+    cb(null, true);
+  },
+});
+
 router.use(auth);
 router.use(checkModuleEnabled('employees'));
 
@@ -141,6 +150,13 @@ router.post(
   ctrl.bulkImport
 );
 router.get('/bulk-import/template.xlsx', checkPermission('employees', 'view'), ctrl.downloadWorkbookTemplate);
+router.post('/bulk-import/xlsx/preview', requireSetupComplete, checkPermission('employees', 'create'),
+  (req, res, next) => workbookUpload.single('file')(req, res, (err) => {
+    if (err) return sendError(res, 'VALIDATION', err.message || 'Workbook upload failed.', 400);
+    next();
+  }),
+  ctrl.previewWorkbookImport
+);
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
 router.get('/export.csv', checkPermission('employees', 'view'), ctrl.downloadExportCsv);
 
