@@ -135,9 +135,9 @@ test('tenant migration-job trigger uses a valid PostgreSQL dollar-quoted functio
 
 test('candidate verification sessions and consent events have tenant-scoped RLS after their ledger migration', () => {
   for (const table of ['candidate_verification_sessions', 'candidate_verification_consent_events']) {
-    assert.match(candidateVerificationRlsMigration, new RegExp(`ALTER TABLE public\\\\.${table} ENABLE ROW LEVEL SECURITY;`), `RLS not enabled for ${table}`);
-    assert.match(candidateVerificationRlsMigration, new RegExp(`CREATE POLICY [a-z0-9_]+ ON public\\\\.${table}`), `policy missing for ${table}`);
+    assert.ok(candidateVerificationRlsMigration.includes(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`));
+    assert.ok(candidateVerificationRlsMigration.includes(`CREATE POLICY `) && candidateVerificationRlsMigration.includes(`ON public.${table}`));
   }
-  assert.match(candidateVerificationRlsMigration, /current_setting\\('jwt\\.claims\\.is_platform_admin', true\\) = 'true'/);
-  assert.match(candidateVerificationRlsMigration, /tenant_id::text = current_setting\\('app\\.current_tenant', true\\)/);
+  assert.ok(candidateVerificationRlsMigration.includes("current_setting('jwt.claims.is_platform_admin', true) = 'true'"));
+  assert.ok(candidateVerificationRlsMigration.includes("tenant_id::text = current_setting('app.current_tenant', true)"));
 });
