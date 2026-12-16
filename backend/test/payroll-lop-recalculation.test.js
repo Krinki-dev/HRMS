@@ -67,7 +67,7 @@ test('LOP edit rejects values outside working days before any write', async () =
   const { db, state } = makeDb();
   await assert.rejects(
     payroll.updatePayslip(db, 'run-a', 'employee-a', { lop_days: 21 }, 'company-a'),
-    /INVALID_LOP_DAYS/
+    /INVALID_PAYSLIP_INPUT/
   );
   assert.equal(state.updateCalls, 0);
   assert.equal(state.runUpdate, null);
@@ -77,7 +77,7 @@ test('manual payroll amounts must be non-negative safe integers', async () => {
   const { db, state } = makeDb();
   await assert.rejects(
     payroll.updatePayslip(db, 'run-a', 'employee-a', { other_earnings: '12.5' }, 'company-a'),
-    /INVALID_PAYSLIP_AMOUNT/
+    /INVALID_PAYSLIP_INPUT/
   );
   assert.equal(state.updateCalls, 0);
 });
