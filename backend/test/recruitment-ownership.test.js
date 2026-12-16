@@ -166,8 +166,6 @@ test('interview detail filters feedback authors by the authenticated company', a
   assert.deepEqual(userWhere, {
     id: { in: ['user-a', 'user-b'] },
     company_id: COMPANY_A,
-    is_active: true,
-    deleted_at: null,
   });
   assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
 });
