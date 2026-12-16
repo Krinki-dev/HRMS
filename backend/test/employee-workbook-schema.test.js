@@ -17,7 +17,7 @@ const valid = {
 test('employee workbook defines relational child sheets with stable Employee Code references', () => {
   assert.deepEqual(EMPLOYEE_WORKBOOK_SCHEMA.sheets.map((sheet) => sheet.name), [
     'Employees', 'IdentityVerification', 'ContactDetails', 'Addresses', 'Family',
-    'Education', 'EmploymentLifecycle', 'DocumentsIndex', 'BankDetails',
+    'Education', 'EmploymentLifecycle', 'DocumentsIndex',
     'ReferenceData', 'PreviousEmployment',
   ]);
   for (const sheet of EMPLOYEE_WORKBOOK_SCHEMA.sheets.filter((item) => item.parent)) {
