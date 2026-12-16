@@ -14,7 +14,7 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       key: 'employeeCode',
       required: ['employeeCode', 'firstName', 'lastName'],
       fields: {
-        employeeCode: { type: 'string', required: true, maxLength: 50, immutable: true, readOnly: true },
+        employeeCode: { type: 'string', required: true, maxLength: 50, immutable: true },
         firstName: { type: 'string', required: true, maxLength: 100 },
         lastName: { type: 'string', required: true, maxLength: 100 },
         middleName: { type: 'string', maxLength: 100 },
@@ -69,7 +69,7 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       key: 'recordId',
       parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
       fields: {
-        recordId: { type: 'uuid', optional: true, readOnly: true },
+        recordId: { type: 'uuid', optional: true },
         employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode' },
         addressType: { type: 'string', required: true, enum: ['local', 'permanent'] },
         houseNo: { type: 'string', maxLength: 120 },
@@ -131,8 +131,8 @@ const EMPLOYEE_WORKBOOK_SCHEMA = Object.freeze({
       key: 'recordId',
       parent: { field: 'employeeCode', sheet: 'Employees', key: 'employeeCode' },
       fields: {
-        recordId: { type: 'uuid', optional: true },
-        employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode' },
+        recordId: { type: 'uuid', optional: true, readOnly: true },
+        employeeCode: { type: 'string', required: true, reference: 'Employees.employeeCode', readOnly: true },
         eventType: { type: 'string', required: true, enum: ['transfer', 'exit', 'rehire'], readOnly: true },
         effectiveDate: { type: 'date', required: true, readOnly: true },
         fromDepartmentName: { type: 'string', maxLength: 120, readOnly: true },
