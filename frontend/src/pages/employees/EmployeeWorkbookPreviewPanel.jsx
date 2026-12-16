@@ -5,9 +5,9 @@ import { employeeApi } from '../../services/employeeApi';
 import { Button } from '../../components/ui/Common';
 
 const MODES = [
-  { value: 'create-only', label: 'Create only', detail: 'Reject rows whose Employee Code already exists.' },
-  { value: 'update-only', label: 'Update only', detail: 'Update existing employees; child rows need their existing Record ID.' },
-  { value: 'upsert', label: 'Create or update', detail: 'Create missing employees and update matches by Employee Code.' },
+  { value: 'create-only', label: 'Create-only validation', detail: 'Check the rules for new employees. This preview does not create records.' },
+  { value: 'update-only', label: 'Update-only validation', detail: 'Check update rules and child Record IDs only. This preview does not update records.' },
+  { value: 'upsert', label: 'Upsert validation', detail: 'Check create-or-update rules only. This preview does not create or update records.' },
 ];
 
 export default function EmployeeWorkbookPreviewPanel() {
@@ -81,7 +81,7 @@ export default function EmployeeWorkbookPreviewPanel() {
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_1.4fr_auto] gap-3 items-end">
         <label className="block">
-          <span className="block text-xs font-semibold text-gray-700 mb-1">Import mode</span>
+          <span className="block text-xs font-semibold text-gray-700 mb-1">Validation profile</span>
           <select
             value={mode}
             onChange={(event) => { setMode(event.target.value); setPreview(null); }}
@@ -124,7 +124,7 @@ export default function EmployeeWorkbookPreviewPanel() {
               {preview.valid ? 'Validation passed' : 'Validation errors found'}
             </span>
             <span className="text-xs text-gray-600">{preview.rowCount || 0} data rows · {preview.errorCount || errors.length} errors</span>
-            <span className="text-xs text-gray-500">Mode: {preview.mode || mode}</span>
+            <span className="text-xs text-gray-500">Validation profile: {preview.mode || mode}</span>
           </div>
 
           {counts.length > 0 && (
