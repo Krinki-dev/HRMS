@@ -6,7 +6,8 @@ const requireSetupComplete = require('../../shared/middleware/requireSetupComple
 const { checkPermission, checkSensitivePermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 const c        = require('./payroll.controller');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 router.use(checkModuleEnabled('payroll'));
 
 function serializeSelfServicePayslip(p) {
