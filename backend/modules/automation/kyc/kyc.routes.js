@@ -21,8 +21,18 @@ const { resolveCentralTenantId } = require('../../../shared/utils/tenantResolver
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
 
 router.use(auth);
+router.use(requireUidaiPortalRelease);
 
 const HR = ['super_admin', 'admin', 'hr_admin', 'hr', 'Super Admin', 'Admin', 'HR'];
+
+const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
+function requireUidaiPortalRelease(_req, res, next) {
+  if (!UIDAI_PORTAL_AUTOMATION_RELEASED) {
+    return sendError(res, ERROR_CODES.SERVER, 'Aadhaar portal automation is not released. Use the candidate-led identity process.', 503);
+  }
+  return next();
+}
+
 
 const uploadDir = path.join(__dirname, '../../../../uploads/kyc_temp');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
