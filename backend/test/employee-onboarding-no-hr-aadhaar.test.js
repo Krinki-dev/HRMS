@@ -15,6 +15,7 @@ const api = readFrontend('src/services/employeeApi.js');
 const routes = readBackend('modules/employees/employees.routes.js');
 const controller = readBackend('modules/employees/employees.extended.controller.js');
 const service = readBackend('modules/employees/employees.extended.service.js');
+const employeeService = readBackend('modules/employees/employees.service.js');
 const migration = readBackend('db-migrations/20261210_remove_legacy_hr_aadhaar_draft_data.sql');
 
 test('HR employee onboarding does not collect Aadhaar or start the legacy KYC flow', () => {
@@ -30,6 +31,8 @@ test('employee APIs reject Aadhaar number fields and remove legacy lookup routes
   assert.ok(!routes.includes("'/check-aadhaar'"));
   assert.ok(!routes.includes("'/drafts/check-duplicate'"));
   assert.doesNotMatch(controller, /checkAadhaar|checkDuplicate|aadhaarNumber/);
+  assert.doesNotMatch(employeeService, /aadhaar_number:\\s*data\\.aadhaarNumber|central_kyc_id:\\s*data\\.kycId|photo_url:\\s*data\\.kycPhoto/);
+  assert.match(employeeService, /aadhaar_verification_requested/);
 });
 
 test('employee onboarding drafts are created without Aadhaar and sanitize legacy payloads', () => {
