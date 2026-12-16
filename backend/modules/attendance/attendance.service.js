@@ -543,7 +543,9 @@ const attendanceService = {
     if (!employee) throw new Error('NOT_FOUND');
 
     const claimed = await tx.regularization_requests.updateMany({
-      where: { id: requestId, status: 'pending' },
+      // Keep the employee binding observed and company-validated above in the
+      // compare-and-set itself; a concurrent reassignment must not be approved.
+      where: { id: requestId, employee_id: req.employee_id, status: 'pending' },
       data: { status: 'approved', approved_by: approverId, approved_at: new Date() },
     });
     if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
