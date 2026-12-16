@@ -1,0 +1,42 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const protectedRoutes = [
+  'modules/assets/assets.routes.js',
+  'modules/attendance/attendance.routes.js',
+  'modules/audit/audit.routes.js',
+  'modules/compliance/compliance.routes.js',
+  'modules/dashboard/dashboard.routes.js',
+  'modules/employees/employees.routes.js',
+  'modules/expenses/expenses.routes.js',
+  'modules/leave/leave.routes.js',
+  'modules/notifications/notification.routes.js',
+  'modules/notifications/notifications.routes.js',
+  'modules/payroll/payroll.routes.js',
+  'modules/performance/performance.routes.js',
+  'modules/recruitment/recruitment.routes.js',
+  'modules/reports/reports.routes.js',
+  'modules/roles/roles.routes.js',
+  'modules/settings/settings.routes.js',
+  'modules/training/training.routes.js',
+  'modules/automation/automation.routes.js',
+  'modules/automation/management/management.routes.js',
+  'modules/automation/kyc/kyc.routes.js',
+];
+
+test('every authenticated Operational router requires an explicit company context', () => {
+  const backendRoot = path.resolve(__dirname, '..');
+  for (const relativePath of protectedRoutes) {
+    const filePath = path.join(backendRoot, relativePath);
+    const source = fs.readFileSync(filePath, 'utf8');
+    assert.match(source, /requireCompanyContext/, `${relativePath} must import the company-context guard`);
+    assert.match(
+      source,
+      /router\.use\(auth,\s*requireCompanyContext\)|auth,\s*requireCompanyContext,/,
+      `${relativePath} must execute the company-context guard after authentication`,
+    );
+  }
+});
