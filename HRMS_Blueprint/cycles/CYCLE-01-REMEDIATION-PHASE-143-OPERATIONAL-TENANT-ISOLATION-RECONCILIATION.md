@@ -43,6 +43,8 @@ Current static classification (each model appears in exactly one category):
 
 `employee_documents`, `employee_bank_accounts`, `password_resets`, `token_blacklist`, `employee_shifts`, `attendance`, `leave_balances`, `leave_applications`, `employee_salaries`, `payslips`, `employee_transfers`, `employee_exits`, `exit_checklist_items`, `candidate_stage_history`, `interviews`, `interview_feedback`, `offers`, `performance_goals`, `appraisals`, `training_nominations`, `training_attendance`, `training_feedback`, `training_certificates`, `asset_allocations`, `expense_items`, `automation_logs`, `automation_screenshots`, `announcement_reads`, `survey_questions`, `survey_responses`, `employee_addresses`, `employee_education`, `employee_family`, `employee_prev_employment`.
 
+The `surveys` direct-company model and its `survey_questions` / `survey_responses` children have no active module consumer in current code search; treat the family as legacy/unused pending owner confirmation, not as permission to drop it.
+
 ### 2.3 No direct company field or Prisma relation (15)
 
 | Model | Ownership disposition / required control |
@@ -62,7 +64,6 @@ Current static classification (each model appears in exactly one category):
 | `portal_urls` | No active module consumer found in current code search; legacy/global configuration pending owner confirmation. |
 | `sync_conflict_logs` | No active module consumer found in current code search; legacy/global table pending owner confirmation. |
 | `system_logs` | No active module consumer found in current code search; legacy/global table pending owner confirmation. |
-| `surveys`, `survey_questions`, `survey_responses` | No active module consumer found in current code search; legacy survey family pending owner confirmation. |
 
 The no-consumer findings are repository-search results, not permission to drop tables. No table or column has been removed.
 
