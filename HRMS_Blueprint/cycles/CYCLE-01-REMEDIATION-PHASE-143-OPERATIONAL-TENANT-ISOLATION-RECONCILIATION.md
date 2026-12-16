@@ -119,3 +119,29 @@ Issue #18 remains OPEN until all of these are complete:
 6. Update the final 87-model × API/service/job coverage matrix and only then close Issue #18.
 
 No Operational RLS policy was added. No production/customer database migration was executed. The current tests prove only the modules explicitly covered above; they do not yet prove complete isolation for all 87 models.
+
+## Follow-up verification — PR #24
+
+The follow-up implementation on the isolated branch `fix/role-tenant-isolation-ci` extends the Phase 143 reconciliation with selected source fixes and restricted-role PostgreSQL proofs. The verified code head is `553b3a5037151e3fc09ceaa8716afed84bf1632d`.
+
+### Added or strengthened coverage
+
+- Role assignment error-contract assertions now match the service's opaque not-found errors.
+- Employee onboarding draft employee links: foreign-company rejection and same-company success.
+- Employee nested bank-account and document operations: foreign-company create/read/update/delete rejection.
+- Attendance regularization: company-scoped list, submit, approve and reject.
+- Payroll: deliberately corrupted foreign-company bonus and leave-encashment scalar references do not enter another company's payroll.
+- Training: trainer employee and target department must belong to the authenticated company.
+- Assets: asset creation validates an active same-company branch; existing return test validates both asset and allocated employee ownership.
+- Recruitment: requisition department/designation/branch references are validated on create/update and again before approval/posting; interview, feedback, offer and interviewer references are company-scoped.
+- PostgreSQL advisory-lock queries used by Employee and Recruitment now return a text-cast result so Prisma can deserialize them.
+
+### Exact-head verification
+
+- Backend Tests: run **3636**, **698 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration: run **2977**, **passed**.
+- Both runs used the restricted Operational application role for the new two-company integration suites. No production/customer database or migration was used.
+
+### Remaining P0 work
+
+Issue #18 remains **OPEN**. This follow-up does not certify the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Remaining work includes the unlinked-model disposition and path proof, remaining parent-only child paths (including address, education, family and previous-employment), all raw SQL and background/import/export consumers, missing/forged company context, and adversarial coverage of every mounted Operational path. PR #24 is not merged; the verified code head is pending review/merge.
