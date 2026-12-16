@@ -109,6 +109,9 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Sensitive data', 'Do not enter Aadhaar number, OTP, share phrase, PAN, bank credentials, or document images.'],
         ['Bank details', 'BankDetails is omitted by default and requires a separate sensitive-data permission.'],
         ['Identity verification', 'Aadhaar verification status is determined by the HRMS server, never by workbook text.'],
+        ['Read-only sheets', 'Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex, and ReferenceData empty; these are handled by separate authorized workflows.'],
+        ['Employment lifecycle', 'Do not import transfers, exits, rehires, status changes, date of leaving, or confirmation dates through this workbook.'],
+        ['Date of joining', 'Date of Joining can be set only for create-only imports; it cannot be changed for existing employees.'],
         ['Import safety', 'Preview and resolve every validation error before committing.'],
       ],
     });
