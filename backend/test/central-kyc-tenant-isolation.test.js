@@ -63,6 +63,6 @@ test('Aadhaar HMAC fails closed when the dedicated secret or tenant identity is 
 test('legacy SHA-256 KYC lookup has an explicit tenant-scoped HMAC upgrade path', () => {
   assert.equal(typeof findKycByAadhaar, 'function');
   const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../shared/utils/centralDb.js'), 'utf8');
-  assert.match(source, /const oldHash = legacyHashAadhaar\\(plainAadhaar\\)/);
+  assert.ok(source.includes('const oldHash = legacyHashAadhaar(plainAadhaar);'));
   assert.ok(source.includes('SET aadhaar_hash = ${currentHash}'));
 });
