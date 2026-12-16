@@ -41,6 +41,18 @@ async function assertRequisitionReferences(db, companyId, data) {
   }
 }
 
+async function assertCompanyInterviewers(db, companyId, interviewerIds) {
+  if (!Array.isArray(interviewerIds)) throw new Error('INTERVIEWER_NOT_ASSIGNED');
+  const ids = [...new Set(interviewerIds.map((id) => String(id)))];
+  if (!ids.length) return ids;
+  const users = await db.users.findMany({
+    where: { id: { in: ids }, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (users.length !== ids.length) throw new Error('INTERVIEWER_NOT_ASSIGNED');
+  return ids;
+}
+
 const recruitmentService = {
   listCandidateOnboardingDocuments: async (db, companyId, candidateId, { userId, ip } = {}) => {
     const candidate = await db.candidates.findFirst({
@@ -789,51 +801,63 @@ const recruitmentService = {
 
   scheduleInterview: async (db, companyId, data) => {
     logger.info(`${THEME.ICONS.WAIT} Scheduling interview round ${data.roundNumber} for candidate: ${data.candidateId}`);
-    const candidate = await db.candidates.findFirst({
-      where: { id: data.candidateId, company_id: companyId, deleted_at: null },
-    });
-    if (!candidate) throw new Error('NOT_FOUND');
-
-    const interview = await db.interviews.create({
-      data: {
-        candidate_id:    data.candidateId,
-        round_number:    data.roundNumber    || 1,
-        interview_type:  data.interviewType  || 'in_person',
-        scheduled_at:    new Date(data.scheduledAt),
-        duration_mins:   data.durationMins   || 60,
-        interviewer_ids: JSON.stringify(data.interviewerIds || []),
-        venue:           data.venue          || null,
-        meeting_link:    data.meetingLink    || null,
-        status:          'scheduled',
-      },
-    });
-
-    if (['applied','screening'].includes(candidate.stage)) {
-      await db.candidates.update({ where: { id: data.candidateId }, data: { stage: 'interview' } });
-      await db.candidate_stage_history.create({
-        data: { candidate_id: data.candidateId, from_stage: candidate.stage, to_stage: 'interview', notes: 'Interview scheduled' },
+    return db.$transaction(async (tx) => {
+      const candidate = await tx.candidates.findFirst({
+        where: { id: data.candidateId, company_id: companyId, deleted_at: null },
       });
-    }
+      if (!candidate) throw new Error('NOT_FOUND');
 
-    return interview;
+      const interviewerIds = await assertCompanyInterviewers(tx, companyId, data.interviewerIds ?? []);
+      const interview = await tx.interviews.create({
+        data: {
+          candidate_id:    data.candidateId,
+          round_number:    data.roundNumber    || 1,
+          interview_type:  data.interviewType  || 'in_person',
+          scheduled_at:    new Date(data.scheduledAt),
+          duration_mins:   data.durationMins   || 60,
+          interviewer_ids: JSON.stringify(interviewerIds),
+          venue:           data.venue          || null,
+          meeting_link:    data.meetingLink    || null,
+          status:          'scheduled',
+        },
+      });
+
+      if (['applied', 'screening'].includes(candidate.stage)) {
+        const updated = await tx.candidates.updateMany({
+          where: { id: data.candidateId, company_id: companyId, deleted_at: null },
+          data: { stage: 'interview' },
+        });
+        if (updated.count !== 1) throw new Error('NOT_FOUND');
+        await tx.candidate_stage_history.create({
+          data: { candidate_id: data.candidateId, from_stage: candidate.stage, to_stage: 'interview', notes: 'Interview scheduled' },
+        });
+      }
+      return interview;
+    }, { isolationLevel: 'Serializable' });
   },
 
   updateInterview: async (db, companyId, id, data) => {
-    const existing = await db.interviews.findFirst({
-      where: { id, candidate: { company_id: companyId, deleted_at: null } },
-      select: { id: true },
-    });
-    if (!existing) throw new Error('NOT_FOUND');
-    return db.interviews.update({
-      where: { id: existing.id },
-      data: {
-        scheduled_at:    data.scheduledAt ? new Date(data.scheduledAt) : undefined,
-        duration_mins:   data.durationMins || undefined,
-        venue:           data.venue ?? undefined,
-        meeting_link:    data.meetingLink ?? undefined,
-        interviewer_ids: data.interviewerIds ? JSON.stringify(data.interviewerIds) : undefined,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      const existing = await tx.interviews.findFirst({
+        where: { id, candidate: { company_id: companyId, deleted_at: null } },
+        select: { id: true },
+      });
+      if (!existing) throw new Error('NOT_FOUND');
+
+      const interviewerIds = data.interviewerIds !== undefined
+        ? await assertCompanyInterviewers(tx, companyId, data.interviewerIds)
+        : undefined;
+      return tx.interviews.update({
+        where: { id: existing.id },
+        data: {
+          scheduled_at:    data.scheduledAt ? new Date(data.scheduledAt) : undefined,
+          duration_mins:   data.durationMins || undefined,
+          venue:           data.venue ?? undefined,
+          meeting_link:    data.meetingLink ?? undefined,
+          interviewer_ids: interviewerIds !== undefined ? JSON.stringify(interviewerIds) : undefined,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   cancelInterview: async (db, companyId, id) => {
@@ -856,6 +880,11 @@ const recruitmentService = {
     if (!Array.isArray(assignedInterviewers) || !assignedInterviewers.map(String).includes(String(interviewerId))) {
       throw new Error('INTERVIEWER_NOT_ASSIGNED');
     }
+    const interviewer = await db.users.findFirst({
+      where: { id: interviewerId, company_id: companyId, is_active: true, deleted_at: null },
+      select: { id: true },
+    });
+    if (!interviewer) throw new Error('INTERVIEWER_NOT_ASSIGNED');
 
     const existing = await db.interview_feedback.findFirst({
       where: { interview_id: interview.id, interviewer_id: interviewerId },
