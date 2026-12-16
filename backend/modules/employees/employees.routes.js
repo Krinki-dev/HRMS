@@ -10,6 +10,7 @@ const reqCtrl = require('./employees.update-request');
 const exitCtrl = require('./employees.exit.controller');
 const lifecycleCtrl = require('./employees.lifecycle.controller');
 const auth    = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const { sendError }       = require('../../shared/utils/response');
@@ -66,7 +67,7 @@ const workbookUpload = multer({
   },
 });
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 router.use(checkModuleEnabled('employees'));
 
 function rejectAadhaarDocumentType(req, res, next) {
