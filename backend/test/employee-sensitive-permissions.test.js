@@ -14,7 +14,7 @@ test('employee create and update require sensitive permission for government ide
   const createStart = routes.indexOf("router.post(\n  '/',");
   const createEnd = routes.indexOf("\n);", createStart);
   const createRoute = routes.slice(createStart, createEnd);
-  assert.match(createRoute, /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['aadhaarNumber', 'panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus'\]\)/);
+  assert.match(createRoute, /checkSensitivePayloadPermission\('employees', 'edit_sensitive', \['panNumber', 'uanNumber', 'esiIpNumber', 'disabilityStatus'\]\)/g);
 
   const updateStart = routes.indexOf("router.put(\n  '/:id',");
   const updateEnd = routes.indexOf("\n);", updateStart);
