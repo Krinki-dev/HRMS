@@ -21,7 +21,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
-router.use(auth, requireCompanyContext);
+router.use(auth);
+router.use(requireCompanyContext);
 
 const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
 
