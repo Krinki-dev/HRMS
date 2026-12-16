@@ -167,7 +167,7 @@ export default function AutomationPage() {
   const [gstRecordAgeDays, setGstRecordAgeDays] = useState(null);
   const [gstAutoTaskId,    setGstAutoTaskId]    = useState(null);
   const [gstRefreshing,    setGstRefreshing]    = useState(false);
-  const cleanGstin = gstin.trim().replace(/\\s/g, '').toUpperCase();
+  const cleanGstin = gstin.trim().replace(/\s/g, '').toUpperCase();
 
   function setTab(tab) {
     const next = new URLSearchParams(sp);
