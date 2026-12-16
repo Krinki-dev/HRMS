@@ -53,7 +53,7 @@ function fmtTask(t, full = false) {
 router.get('/tasks', async (req, res) => {
   try {
     const { status } = req.query;
-    const where = { company_id: req.user.companyId };
+    const where = { company_id: req.user.companyId, task_type: { not: 'aadhaar_kyc' } };
     if (status) where.status = status;
 
     const tasks = await req.db.automation_tasks.findMany({
