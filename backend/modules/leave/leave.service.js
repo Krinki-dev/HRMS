@@ -121,6 +121,7 @@ const leaveService = {
           from_date: { lte: today },
           to_date:   { gte: today },
           employee: teamEmployeeScope,
+          leave_type: { company_id: companyId, deleted_at: null },
         },
         include: {
           employee:   { select: { id: true, first_name: true, last_name: true, photo_url: true } },
@@ -608,7 +609,10 @@ const leaveService = {
 
   report: async (db, companyId, query) => {
     const { month, year, employeeId, leaveTypeId, status } = query;
-    const where = { employee: { company_id: companyId } };
+    const where = {
+      employee: { company_id: companyId },
+      leave_type: { company_id: companyId, deleted_at: null },
+    };
     if (status)      where.status        = status;
     if (employeeId)  where.employee_id   = employeeId;
     if (leaveTypeId) where.leave_type_id = leaveTypeId;
