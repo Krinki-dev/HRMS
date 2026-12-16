@@ -145,7 +145,7 @@ router.post('/automation/trigger/:gstin', async (req, res) => {
 
         // Save to database
         await saveGstData(result, {
-          tenantId: req.body?.tenantId || null,
+          tenantId: req.tenant?.id || req.user?.centralTenantId || null,
           userId: req.user?.id || null,
           userAgent: req.headers['user-agent'],
           ipAddress: req.ip
@@ -281,7 +281,7 @@ router.post('/automation/assisted/submit/:sessionId', async (req, res) => {
     let persistedData = result.data;
     try {
       await saveGstData(result.data, {
-        tenantId: req.body?.tenantId || null,
+        tenantId: req.tenant?.id || req.user?.centralTenantId || null,
         userId: req.user?.id || null,
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip
@@ -400,7 +400,7 @@ router.get('/lookup/:gstin', async (req, res) => {
 
     // Save immediately
     await saveGstData(result, {
-      tenantId: req.body?.tenantId || null,
+      tenantId: req.tenant?.id || req.user?.centralTenantId || null,
       userId: req.user?.id || null,
       userAgent: req.headers['user-agent'],
       ipAddress: req.ip
