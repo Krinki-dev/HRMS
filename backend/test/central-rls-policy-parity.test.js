@@ -11,6 +11,7 @@ const migration = fs.readFileSync(path.join(root, 'db-migrations/20261128_centra
 const kycTenantMigration = fs.readFileSync(path.join(root, 'db-migrations/20261125_central_kyc_tenant_isolation.sql'), 'utf8');
 const bootstrap = fs.readFileSync(path.join(root, 'prisma/central_schema.sql'), 'utf8');
 const platformAuditMigration = fs.readFileSync(path.join(root, 'db-migrations/20261207_platform_admin_audit_logs.sql'), 'utf8');
+const candidateVerificationRlsMigration = fs.readFileSync(path.join(root, 'db-migrations/20261216_candidate_verification_rls_policies.sql'), 'utf8');
 
 const centralTables = [
   'tenants',
@@ -129,4 +130,14 @@ test('tenant migration-job trigger uses a valid PostgreSQL dollar-quoted functio
   const migrationJobs = fs.readFileSync(path.join(root, 'db-migrations/20261125_tenant_migration_jobs.sql'), 'utf8');
   assert.match(migrationJobs, /LANGUAGE plpgsql\s+AS \$\$[\s\S]*?END;\s+\$\$;/);
   assert.doesNotMatch(migrationJobs, /LANGUAGE plpgsql\s+AS \$\s/);
+});
+
+
+test('candidate verification sessions and consent events have tenant-scoped RLS after their ledger migration', () => {
+  for (const table of ['candidate_verification_sessions', 'candidate_verification_consent_events']) {
+    assert.match(candidateVerificationRlsMigration, new RegExp(`ALTER TABLE public\\\\.${table} ENABLE ROW LEVEL SECURITY;`), `RLS not enabled for ${table}`);
+    assert.match(candidateVerificationRlsMigration, new RegExp(`CREATE POLICY [a-z0-9_]+ ON public\\\\.${table}`), `policy missing for ${table}`);
+  }
+  assert.match(candidateVerificationRlsMigration, /current_setting\\('jwt\\.claims\\.is_platform_admin', true\\) = 'true'/);
+  assert.match(candidateVerificationRlsMigration, /tenant_id::text = current_setting\\('app\\.current_tenant', true\\)/);
 });
