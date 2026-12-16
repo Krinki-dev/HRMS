@@ -1,5 +1,6 @@
 ﻿const router = require('express').Router();
 const auth   = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const perm   = require('../../shared/middleware/permission');
 const bcrypt = require('bcryptjs');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
@@ -13,7 +14,7 @@ const {
   permanentlyDeleteTenant,
 } = require('../platform/tenantDeletion.service');
 
-router.use(auth);
+router.use(auth, requireCompanyContext);
 const can = (a) => perm.checkPermission('settings', a);
 
 router.get('/company',          can('view'),   ctrl.getCompany);
