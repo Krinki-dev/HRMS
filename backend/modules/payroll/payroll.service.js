@@ -20,6 +20,25 @@ function validateSalaryComponents(components) {
   return components;
 }
 
+async function assertCompanyLeaveEncashments(tx, companyId, encashments) {
+  if (!encashments.length) return;
+  const employeeIds = [...new Set(encashments.map((row) => row.employee_id))];
+  const leaveTypeIds = [...new Set(encashments.map((row) => row.leave_type_id))];
+  const [employees, leaveTypes] = await Promise.all([
+    tx.employees.findMany({
+      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    }),
+    tx.leave_types.findMany({
+      where: { id: { in: leaveTypeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    }),
+  ]);
+  if (employees.length !== employeeIds.length || leaveTypes.length !== leaveTypeIds.length) {
+    throw new Error('INVALID_LEAVE_ENCASHMENT_OWNERSHIP');
+  }
+}
+
 const payrollService = {
 
   getDashboard: async (db, companyId) => {
@@ -125,8 +144,12 @@ const payrollService = {
           select: { id: true },
         });
         if (previousPayslips.length > 0) {
-          await tx.leave_encashments.updateMany({
+          const previousEncashments = await tx.leave_encashments.findMany({
             where: { payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
+          });
+          await assertCompanyLeaveEncashments(tx, companyId, previousEncashments);
+          await tx.leave_encashments.updateMany({
+            where: { id: { in: previousEncashments.map((row) => row.id) }, status: 'paid' },
             data: { status: 'approved', payslip_id: null },
           });
         }
@@ -282,6 +305,7 @@ const payrollService = {
               },
             })
           : [];
+        await assertCompanyLeaveEncashments(tx, companyId, encashments);
 
         const encashMap = {};
         for (const e of encashments) {
@@ -401,7 +425,14 @@ const payrollService = {
           const payslipId = payslipByEmployee.get(encashment.employee_id);
           if (!payslipId) continue;
           await tx.leave_encashments.updateMany({
-            where: { id: encashment.id, status: 'approved', payslip_id: null },
+            where: {
+              id: encashment.id,
+              employee_id: encashment.employee_id,
+              leave_type_id: encashment.leave_type_id,
+              status: 'approved',
+              add_to_payroll: true,
+              payslip_id: null,
+            },
             data: { status: 'paid', payslip_id: payslipId },
           });
         }
@@ -611,8 +642,12 @@ const payrollService = {
       select: { id: true },
     });
     if (payslips.length > 0) {
-      await tx.leave_encashments.updateMany({
+      const linkedEncashments = await tx.leave_encashments.findMany({
         where: { payslip_id: { in: payslips.map((payslip) => payslip.id) }, status: 'paid' },
+      });
+      await assertCompanyLeaveEncashments(tx, companyId, linkedEncashments);
+      await tx.leave_encashments.updateMany({
+        where: { id: { in: linkedEncashments.map((row) => row.id) }, status: 'paid' },
         data: { status: 'approved', payslip_id: null },
       });
     }
