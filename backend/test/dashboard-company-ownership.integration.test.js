@@ -40,6 +40,12 @@ test('dashboard statistics and activity are isolated by authenticated company', 
       status: 'active', date_of_birth: birthDate,
     },
   });
+  const employeeA2 = await db.employees.create({
+    data: {
+      company_id: companyA.id, employee_code: 'DASH-A-002', first_name: 'Anaya', last_name: 'Rao',
+      status: 'active',
+    },
+  });
   const employeeB = await db.employees.create({
     data: {
       company_id: companyB.id, employee_code: 'DASH-B-001', first_name: 'Bilal', last_name: 'Khan',
@@ -66,10 +72,10 @@ test('dashboard statistics and activity are isolated by authenticated company', 
   // Corrupt legacy scalar references: Company A employee rows must not count
   // when their leave type belongs to Company B.
   const foreignTypeApproved = await db.leave_applications.create({
-    data: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'approved' },
+    data: { employee_id: employeeA2.id, leave_type_id: leaveTypeB.id, from_date: attendanceDate, to_date: attendanceDate, days: 1, status: 'approved' },
   });
   const foreignTypePending = await db.leave_applications.create({
-    data: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, from_date: pendingLeaveDate, to_date: pendingLeaveDate, days: 1, status: 'pending' },
+    data: { employee_id: employeeA2.id, leave_type_id: leaveTypeB.id, from_date: pendingLeaveDate, to_date: pendingLeaveDate, days: 1, status: 'pending' },
   });
   await db.job_requisitions.create({ data: { company_id: companyA.id, job_title: 'A open role', status: 'open' } });
   await db.job_requisitions.create({ data: { company_id: companyB.id, job_title: 'B open role', status: 'open' } });
@@ -81,9 +87,9 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     await db.job_requisitions.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.leave_applications.deleteMany({ where: { id: { in: [foreignTypeApproved.id, foreignTypePending.id] } } });
-    await db.leave_applications.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.leave_applications.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeA2.id, employeeB.id] } } });
     await db.leave_types.deleteMany({ where: { id: { in: [leaveTypeA.id, leaveTypeB.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeA2.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
@@ -91,7 +97,7 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     const res = responseRecorder();
     await statsHandler({ db, user: { companyId: companyA.id } }, res);
     assert.equal(res.statusCode, 200);
-    assert.equal(res.body.data.totalEmployees, 1);
+    assert.equal(res.body.data.totalEmployees, 2);
     assert.equal(res.body.data.presentToday, 1);
     assert.equal(res.body.data.onLeaveToday, 1);
     assert.equal(res.body.data.openPositions, 1);
