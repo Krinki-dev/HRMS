@@ -40,6 +40,7 @@ test('Employee nested bank and document operations cannot cross company boundari
       net_monthly: 38000, effective_from: new Date('2026-01-01T00:00:00.000Z'),
     },
   });
+  const onboardingDraftA = await extended.draftService.createDraft(db, companyA.id, 'tenant-test-actor');
   const foreignLogin = await db.users.create({
     data: {
       company_id: companyB.id, employee_id: employeeA.id, role_id: roleB.id,
@@ -89,6 +90,7 @@ test('Employee nested bank and document operations cannot cross company boundari
 
   t.after(async () => {
     await db.users.deleteMany({ where: { id: foreignLogin.id } });
+    await db.employee_onboarding_draft.deleteMany({ where: { id: onboardingDraftA.draftId } });
     await db.employee_salaries.deleteMany({ where: { id: foreignCurrentSalary.id } });
     await db.salary_structures.deleteMany({ where: { id: { in: [salaryStructureA.id, salaryStructureB.id] } } });
     await db.employees.update({
@@ -131,6 +133,29 @@ test('Employee nested bank and document operations cannot cross company boundari
     assert.equal(exportRow.designation, null);
     assert.equal(exportRow.branch, null);
     assert.equal(exportRow.manager, null);
+  });
+
+  await t.test('onboarding draft employee links must belong to the draft company', async () => {
+    await assert.rejects(
+      () => extended.draftService.saveStep(
+        db, companyA.id, onboardingDraftA.draftId, 1, { personal: { firstName: 'Foreign' } }, employeeB.id,
+      ),
+      { message: 'NOT_FOUND' },
+    );
+    const afterForeignLink = await db.employee_onboarding_draft.findUnique({
+      where: { id: onboardingDraftA.draftId },
+      select: { employee_id: true },
+    });
+    assert.equal(afterForeignLink.employee_id, null);
+
+    await extended.draftService.saveStep(
+      db, companyA.id, onboardingDraftA.draftId, 1, { personal: { firstName: 'Asha' } }, employeeA.id,
+    );
+    const afterOwnedLink = await db.employee_onboarding_draft.findUnique({
+      where: { id: onboardingDraftA.draftId },
+      select: { employee_id: true },
+    });
+    assert.equal(afterOwnedLink.employee_id, employeeA.id);
   });
 
   await t.test('promotion refuses a Company A employee salary linked to a Company B salary structure', async () => {
