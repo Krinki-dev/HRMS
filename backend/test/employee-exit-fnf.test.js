@@ -63,9 +63,11 @@ test('Full & Final payment requires an actor distinct from both creator and appr
 
 test('FnF settlement lookup binds the scoped exit and employee together', async () => {
   let captured;
+  let countWhere;
   const tx = {
     fnf_settlements: {
       findFirst: async (args) => { captured = args; return null; },
+      count: async ({ where }) => { countWhere = where; return 0; },
     },
   };
 
@@ -76,4 +78,24 @@ test('FnF settlement lookup binds the scoped exit and employee together', async 
     exit_id: 'exit-company-a',
     employee_id: 'employee-company-a',
   });
+  assert.deepEqual(countWhere, { exit_id: 'exit-company-a' });
+});
+
+test('FnF settlement lookup fails closed on a foreign employee without loading the foreign row', async () => {
+  let countWhere;
+  const tx = {
+    fnf_settlements: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { exit_id: 'exit-company-a', employee_id: 'employee-company-a' });
+        return null;
+      },
+      count: async ({ where }) => { countWhere = where; return 1; },
+    },
+  };
+
+  await assert.rejects(
+    _test.findCompanySettlement(tx, 'exit-company-a', 'employee-company-a'),
+    /SETTLEMENT_NOT_FOUND/
+  );
+  assert.deepEqual(countWhere, { exit_id: 'exit-company-a' });
 });
