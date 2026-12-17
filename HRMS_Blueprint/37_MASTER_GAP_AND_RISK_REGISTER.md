@@ -1726,3 +1726,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Tests cover the helper, actual controller behavior with MinIO read stubbed, create-time rejection and metadata redaction. Existing restricted-role PostgreSQL parent-ownership coverage remains green.
 - Exact code/test head `7f36e921b305f1140738c2445799a81a637e93b7`: Backend Tests run 3801 **764 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3142 **passed**.
 - Legacy document rows with non-prefixed object keys are now redacted/unavailable until reconciled; no backfill was performed. Other storage domains remain to be reviewed. GAP-0002 / Issue #18 remains OPEN P0. No production/customer storage or database was touched.
+
+
+## 2026-12-17 — GAP-0002 Central company-document object-key ownership follow-up
+
+- Central `company_documents` downloads previously trusted `object_key` after row-level tenant lookup/RLS but did not validate that the key belonged to the row's tenant. The platform-admin review-download path also did not validate the object key against the row's `tenant_id`.
+- Added a tenant-prefix validator for `${tenantId}/company-documents/`. Tenant-facing download checks the resolved tenant ID; platform-admin review download selects and checks the row's own tenant ID before generating a presigned URL. Invalid keys return 404.
+- Added helper and source-order regression coverage for both paths. No real MinIO object was accessed.
+- Exact code/test head `b2721be2abdc4cd367db77da53f000a72758257a`: Backend Tests run 3808 **767 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3149 **passed**.
+- This closes selected Central company-document object-key paths only. Other storage domains and the full Operational isolation matrix remain open. Issue #18 remains OPEN P0; no production/customer storage or database was touched.
