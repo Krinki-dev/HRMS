@@ -39,6 +39,17 @@ test('nested KYC route passes the middleware-resolved database handle without a 
 
   assert.doesNotMatch(source, /DEV_TENANT_DATABASE_URL|DATABASE_URL|_datasources/);
   assert.match(source, /db: req\.db/);
+  const dbGuard = source.indexOf('if (!db)');
+  const taskCreate = source.indexOf('db.automation_tasks.create');
+  assert.ok(dbGuard >= 0 && taskCreate > dbGuard, 'must reject missing tenant DB before creating a task');
+});
+
+
+test('worker run fails closed without the middleware-resolved Operational database handle', async () => {
+  await assert.rejects(
+    () => queue.runWorker('task-a', { companyId: 'company-a' }),
+    /middleware-resolved Operational database handle and authenticated company context are required/i,
+  );
 });
 
 
