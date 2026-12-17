@@ -683,3 +683,12 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - Tenant Migration PostgreSQL Integration run `49983403177` (#3217): **passed**.
 - No production/customer database, production migration, deployment or live email provider was used. PostgreSQL CI uses disposable test databases and the restricted Operational application role.
 - The 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN; this batch closes only the reviewed shift-reader gap and expands selected payroll evidence, not the full 87-model audit.
+
+## Payroll shift soft-delete follow-up — 2026-12-17
+
+- Payroll `processRun` also consumes `employee_shifts`; its working-day query now filters `deleted_at: null` in addition to company-scoping the related Shift.
+- The real PostgreSQL payroll integration fixture adds a later-effective soft-deleted all-days-off assignment for an employee who has an active six-day shift. Payroll continues to use the active shift, proving the stale deleted assignment does not change paid/working-day calculations.
+- Exact tested head: `8cb0fdc2a185cab37755884fec35b48f40447d1d`.
+- Backend Tests run `49983887039` (#3882): **783 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49983887042` (#3223): **passed**.
+- 87-model status unchanged: **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; Issue #18 remains OPEN.
