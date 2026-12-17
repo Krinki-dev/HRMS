@@ -589,3 +589,12 @@ Existing company/employee predicates and route permission gates were observed. E
 - Tests cover the helper, actual download controller with MinIO access stubbed, create-time rejection and metadata redaction. Restricted-role PostgreSQL tests remain green.
 - Exact code/test head `7f36e921b305f1140738c2445799a81a637e93b7`: Backend Tests run 3801 **764 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3142 **passed**.
 - Legacy non-prefixed document object keys require reconciliation; no backfill was run. Other storage domains and the complete Operational matrix remain open. Issue #18 remains OPEN P0.
+
+
+## 2026-12-17 — GAP-0002 Central company-document tenant object-key isolation
+
+- Tenant-facing Central company-document downloads now validate `object_key` against the authenticated/resolved `tenant_id` prefix before presigning.
+- Platform-admin review downloads now select the document row's `tenant_id` and validate the key against that row's tenant before presigning, despite the administrator's cross-tenant review capability.
+- Added validator and source-order regression tests for both paths. No MinIO object was read.
+- Exact code/test head `b2721be2abdc4cd367db77da53f000a72758257a`: Backend Tests run 3808 **767 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3149 **passed**.
+- This closes selected Central company-document storage paths only. Other storage domains and the complete Operational matrix remain incomplete. Issue #18 remains OPEN P0.
