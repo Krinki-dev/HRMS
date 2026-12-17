@@ -22,13 +22,13 @@ const invite = {
   },
 };
 
-function mockDb({ consent = null } = {}) {
+function mockDb({ consent = null, inviteRow = invite } = {}) {
   const calls = { consentCreate: null, consentQuery: null, inviteUpdates: [], lockQueries: [] };
   const db = {
     $transaction: async (callback) => callback(db),
-    $queryRaw: async (strings) => { calls.lockQueries.push(strings.join('?')); return [{ id: invite.id }]; },
+    $queryRaw: async (strings) => { calls.lockQueries.push(strings.join('?')); return [{ id: inviteRow.id }]; },
     candidate_onboarding_invites: {
-      findFirst: async () => invite,
+      findFirst: async () => inviteRow,
       updateMany: async ({ data }) => { calls.inviteUpdates.push(data); return { count: 1 }; },
     },
     candidate_onboarding_consents: {
@@ -38,6 +38,20 @@ function mockDb({ consent = null } = {}) {
   };
   return { db, calls };
 }
+
+test('candidate invite cannot resolve a candidate from another company', async () => {
+  const foreignCandidateInvite = {
+    ...invite,
+    candidate: { ...invite.candidate, company_id: 'company-b' },
+  };
+  const { db, calls } = mockDb({ inviteRow: foreignCandidateInvite });
+  await assert.rejects(
+    onboarding.getSession(db, token),
+    { message: 'INVITE_NOT_FOUND_OR_EXPIRED' },
+  );
+  assert.equal(calls.inviteUpdates.length, 0, 'foreign candidate invite must not be touched');
+  assert.equal(calls.consentQuery, null, 'foreign candidate consent must not be read');
+});
 
 test('candidate onboarding session exposes both methods without leaking token details', async () => {
   const { db, calls } = mockDb();
