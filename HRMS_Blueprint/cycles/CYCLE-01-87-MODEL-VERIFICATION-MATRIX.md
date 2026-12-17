@@ -68,7 +68,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `employee_bank_accounts` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
 | `password_resets` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `token_blacklist` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
-| `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Settings writer ownership checks; Attendance check-in/check-out and Leave working-day readers constrain related shift to authenticated company; `employee-shift-company-ownership.integration.test.js` adds restricted-role two-company corruption fixture (CI pending at this checkpoint). Full route/writer/catalog proof remains open |
+| `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Settings writer ownership checks; Attendance check-in/check-out and Leave working-day readers constrain related shift to authenticated company; `employee-shift-company-ownership.integration.test.js` passes a restricted-role two-company corruption fixture for Leave calculation and Attendance check-in/check-out; Settings writer and Attendance/Leave readers ignore soft-deleted assignments. Exact-head CI passed. Full route/writer/catalog proof remains open |
 | `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
 | `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
 | `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
@@ -104,7 +104,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `regularization_requests` | No direct company_id or Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
 | `compoff_records` | No direct company_id or Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
 | `leave_encashments` | No direct company_id or Prisma relation | NEEDS_RECHECK | Payroll integration covers foreign employee/leave-type references, payslip linking, reprocessing and cross-company corruption; process/delete preflight now reads identifiers only before ownership validation; full lifecycle and catalog proof remains open |
-| `payroll_bonuses` | No direct company_id or Prisma relation | NEEDS_RECHECK | Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; new restricted-role positive/negative bonus create/delete tests added (CI pending at this checkpoint) |
+| `payroll_bonuses` | No direct company_id or Prisma relation | NEEDS_RECHECK | Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; restricted-role positive/negative bonus create/delete tests pass at the latest CI checkpoint |
 | `fnf_settlements` | No direct company_id or Prisma relation | NEEDS_RECHECK | Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup |
 | `tds_declarations` | No direct company_id or Prisma relation | NEEDS_RECHECK | Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service) |
 | `pt_slabs` | No direct company_id or Prisma relation | NEEDS_RECHECK | Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation |
@@ -160,3 +160,13 @@ These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. 
 - Backend Tests run `49974643785` (#3856): **777 passed, 0 failed, 0 skipped**.
 - Tenant Migration PostgreSQL Integration run `49974643631` (#3197): **passed**.
 - The latest additional test covers employee workbook import/export under the restricted Operational role: foreign-company department name is rejected, same-company department/designation/branch import succeeds, and export excludes the foreign employee.
+
+## Latest exact-head CI checkpoint — 2026-12-17
+
+- PR #24 tested head: `4c965c20c6a1454cb21c50078ddb8592c03c78c5`.
+- Backend Tests run `49983403201` (#3876): **783 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49983403177` (#3217): **passed**.
+- Restricted Operational-role PostgreSQL corruption test verifies Company A's employee linked to Company B's shift does not consume the foreign shift's policy in Leave calculation, Attendance check-in or check-out.
+- Attendance and Leave shift readers now constrain both the assignment to `deleted_at IS NULL` and the related Shift to the authenticated `company_id`; Settings replacement ignores soft-deleted assignments.
+- Payroll bonus add/remove tests include foreign-company negative and same-company positive controls. Payroll reprocessing test fixtures clean up their deliberate corruption before subsequent subtests.
+- These tests are selected path evidence. The ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; Issue #18 remains open.
