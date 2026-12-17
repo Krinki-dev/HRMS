@@ -449,3 +449,24 @@ The above closes selected onboarding scalar-reference paths only. It does not ce
 - The source-confirmed private-datasource/fallback/second-client defect is fixed for the current in-process KYC queue path and verified by CI. The worker now uses the same middleware-resolved Operational client by object identity rather than attempting to reconstruct a connection string.
 - Deployment-level runtime tests for each supported storage topology and multi-process worker architecture were not performed. The queue is still process-local; this change does not turn it into a durable distributed queue.
 - Issue #18 remains **OPEN P0**. This selected worker fix does not certify the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. PR #24 remains open and unmerged. No production/customer database, production migration, deployment or live provider operation was used.
+
+
+## Follow-up batch — 2026-12-17: Department aggregate ownership
+
+### Finding and remediation
+
+- `settings.listDepartments` previously returned Prisma's unfiltered `_count.employees`; a corrupted Company B Employee → Company A Department scalar reference could inflate Company A's displayed headcount.
+- `settings.deleteDepartment` used the same unfiltered relation count to decide whether a Company A Department had employees. A foreign Company's corrupted reference could therefore block Company A from retiring its own Department.
+- Replaced both relation counts with explicit employee queries scoped by `employees.company_id = authenticated company_id`. Department listing groups employee counts by department ID only within the authenticated company; deletion counts only same-company employees.
+
+### Regression evidence
+
+- Added `backend/test/settings-department-count-ownership.test.js` for scoped list counts, foreign-reference-safe deletion and preservation of the same-company `HAS_EMPLOYEES` guard.
+- Extended `backend/test/settings-company-ownership.integration.test.js` under the restricted Operational application role: a Company B Employee is deliberately linked to a Company A Department; Company A sees a zero employee count and can soft-delete its Department without affecting the foreign Employee.
+- Exact code/test head: `85252e3be138a2a3151cf64b6c8166a947516386`.
+- Backend Tests run 3774: **750 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3115: **passed**.
+
+### Scope boundary
+
+This closes the reviewed Department aggregate/count paths only. Other aggregate projections and the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix still require reconciliation. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged. No production/customer database, production migration or deployment was used.
