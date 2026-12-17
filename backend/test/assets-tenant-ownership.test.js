@@ -96,3 +96,83 @@ test('asset detail hides allocation records linked to employees from another com
   assert.deepEqual(result.allocations.map((row) => row.id), ['allocation-a']);
   assert.equal(result.allocations[0].employee.id, 'employee-a');
 });
+
+
+test('asset creation rejects a branch from another company before writing', async () => {
+  let createCalled = false;
+  const db = {
+    $transaction: async (callback) => callback({
+      branches: { findFirst: async ({ where, select }) => {
+        assert.deepEqual(where, {
+          id: 'branch-b',
+          company_id: companyA,
+          is_active: true,
+          deleted_at: null,
+        });
+        assert.deepEqual(select, { id: true });
+        return null;
+      } },
+      assets: { create: async () => { createCalled = true; } },
+    }),
+  };
+
+  await assert.rejects(
+    service.create(db, companyA, {
+      name: 'Foreign branch asset',
+      category: 'laptop',
+      branchId: 'branch-b',
+    }),
+    /NOT_FOUND/,
+  );
+  assert.equal(createCalled, false);
+});
+
+test('asset creation accepts an active branch owned by the same company', async () => {
+  let createData;
+  const db = {
+    $transaction: async (callback) => callback({
+      branches: { findFirst: async ({ where }) => {
+        assert.equal(where.company_id, companyA);
+        assert.equal(where.is_active, true);
+        assert.equal(where.deleted_at, null);
+        return { id: 'branch-a' };
+      } },
+      assets: { create: async ({ data }) => { createData = data; return { id: 'asset-new', ...data }; } },
+    }),
+  };
+
+  const result = await service.create(db, companyA, {
+    name: 'Company A laptop',
+    category: 'laptop',
+    branchId: 'branch-a',
+  });
+
+  assert.equal(result.company_id, companyA);
+  assert.equal(createData.branch_id, 'branch-a');
+});
+
+test('asset return refuses a corrupted active allocation linked to a foreign employee without writes', async () => {
+  let allocationUpdateCalled = false;
+  let assetUpdateCalled = false;
+  const db = {
+    assets: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null });
+      return { id: assetA, company_id: companyA, status: 'allocated' };
+    } },
+    asset_allocations: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { asset_id: assetA, returned_at: null });
+        return { id: 'allocation-foreign', employee_id: employeeB };
+      },
+      update: async () => { allocationUpdateCalled = true; },
+    },
+    employees: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: employeeB, company_id: companyA, deleted_at: null });
+      return null;
+    } },
+  };
+
+  await assert.rejects(service.returnAsset(db, companyA, assetA, {}), /NOT_FOUND/);
+  assert.equal(allocationUpdateCalled, false);
+  assert.equal(assetUpdateCalled, false);
+});
