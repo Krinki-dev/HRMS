@@ -45,7 +45,7 @@ test('employee document creator cannot self-assert verification', async () => {
     documentType: 'identity',
     documentName: 'Identity proof',
     documentNumber: 'masked-in-test',
-    fileUrl: 'private-object-reference',
+    fileUrl: 'company-1/employee-documents/document-1.pdf',
     isVerified: true,
   });
 
@@ -140,4 +140,23 @@ test('employee document download rejects a foreign-company object key before Min
     employeeService.getDocumentFile = originalGetDocumentFile;
     minio.minioClient.getObject = originalGetObject;
   }
+});
+
+
+test('employee document creation rejects an object key owned by another company', async () => {
+  let createCalled = false;
+  const db = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    employee_documents: { create: async () => { createCalled = true; } },
+  };
+
+  await assert.rejects(
+    employeeService.addDocument(db, 'company-a', 'employee-a', {
+      documentType: 'identity',
+      documentName: 'Foreign object reference',
+      fileUrl: 'company-b/employee-documents/private.pdf',
+    }),
+    { message: 'INVALID_DOCUMENT_STORAGE_OWNERSHIP' },
+  );
+  assert.equal(createCalled, false);
 });
