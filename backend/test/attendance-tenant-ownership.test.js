@@ -18,8 +18,9 @@ test('check-in rejects an employee outside the authenticated company', async () 
   assert.equal(attendanceQueried, false);
 });
 
-test('check-in does not persist location or IP until a privacy policy is approved', async () => {
+test('check-in scopes the effective shift to the authenticated company and does not persist location or IP', async () => {
   let created;
+  let shiftWhere;
   const db = {
     $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
@@ -27,12 +28,43 @@ test('check-in does not persist location or IP until a privacy policy is approve
       findFirst: async () => null,
       create: async ({ data }) => { created = data; },
     },
-    employee_shifts: { findFirst: async () => null },
+    employee_shifts: {
+      findFirst: async ({ where }) => { shiftWhere = where; return null; },
+    },
   };
   await service.checkIn(db, companyA, 'employee-a');
+  assert.deepEqual(shiftWhere.shift, { company_id: companyA, deleted_at: null, is_active: true });
+  assert.equal(shiftWhere.employee_id, 'employee-a');
   assert.equal(created.location_lat, null);
   assert.equal(created.location_lng, null);
   assert.equal(created.ip_address, null);
+});
+
+test('check-out scopes the effective shift to the authenticated company', async () => {
+  let shiftWhere;
+  let updateWhere;
+  const db = {
+    $transaction: async (callback) => callback(db),
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-a',
+        check_in: new Date(Date.now() - 9 * 60 * 60 * 1000),
+        check_out: null,
+      }),
+      updateMany: async ({ where }) => { updateWhere = where; return { count: 1 }; },
+    },
+    employee_shifts: {
+      findFirst: async ({ where }) => {
+        shiftWhere = where;
+        return { shift: { total_hours: 8, end_time: '18:00', early_leave_mins: 15 } };
+      },
+    },
+  };
+  await service.checkOut(db, companyA, 'employee-a');
+  assert.deepEqual(shiftWhere.shift, { company_id: companyA, deleted_at: null, is_active: true });
+  assert.equal(shiftWhere.employee_id, 'employee-a');
+  assert.deepEqual(updateWhere, { id: 'attendance-a', check_out: null });
 });
 
 test('check-out rejects an employee outside the authenticated company', async () => {
