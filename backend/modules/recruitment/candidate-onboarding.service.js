@@ -52,7 +52,11 @@ async function resolveInvite(db, token) {
 async function getSession(db, token) {
   const { invite, candidate } = await resolveInvite(db, token);
   const latestConsent = await db.candidate_onboarding_consents.findFirst({
-    where: { invite_id: invite.id },
+    where: {
+      invite_id: invite.id,
+      company_id: invite.company_id,
+      candidate_id: candidate.id,
+    },
     orderBy: { consented_at: 'desc' },
     select: { method: true, notice_version: true, consented_at: true, withdrawn_at: true },
   });
