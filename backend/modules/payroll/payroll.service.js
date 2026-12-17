@@ -952,7 +952,9 @@ const payrollService = {
   deleteSalaryStructure: async (db, id, companyId) => {
     const s = await db.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
-    const assignedCount = await db.employee_salaries.count({ where: { salary_structure_id: id } });
+    const assignedCount = await db.employee_salaries.count({
+      where: { salary_structure_id: id, employee: { company_id: companyId } },
+    });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     return db.salary_structures.update({ where: { id }, data: { deleted_at: new Date() } });
   },
