@@ -238,7 +238,7 @@ async function uploadZip(db, token, buffer, originalName, metadata = {}) {
   const { invite, candidate } = await resolveInvite(db, token);
   if (invite.selected_method !== 'zip_upload') throw new Error('ZIP_UPLOAD_NOT_SELECTED');
   const consent = await db.candidate_onboarding_consents.findFirst({
-    where: { invite_id: invite.id, method: 'zip_upload', withdrawn_at: null },
+    where: { invite_id: invite.id, company_id: invite.company_id, candidate_id: candidate.id, method: 'zip_upload', withdrawn_at: null },
     orderBy: { consented_at: 'desc' },
   });
   if (!consent) throw new Error('ACTIVE_ZIP_CONSENT_REQUIRED');
