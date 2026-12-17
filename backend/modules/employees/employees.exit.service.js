@@ -69,7 +69,7 @@ async function findCompanyExit(db, companyId, employeeId, tx = db) {
 }
 
 async function findCompanySettlement(tx, exitId, employeeId) {
-  const settlement = await tx.fnf_settlements.findFirst({ where: { exit_id: exitId } });
+  const settlement = await tx.fnf_settlements.findFirst({ where: { exit_id: exitId, employee_id: employeeId } });
   if (!settlement) return null;
   // fnf_settlements has scalar employee_id and no declared company relation.
   // The scoped exit is not enough: prove the settlement's employee is the same.
@@ -273,4 +273,4 @@ const employeeExitService = {
 };
 
 module.exports = employeeExitService;
-module.exports._test = { money, calculateTotal, assertSeparationOfDuties, findCompanyEmployee, findCompanyExit };
+module.exports._test = { money, calculateTotal, assertSeparationOfDuties, findCompanyEmployee, findCompanyExit, findCompanySettlement };
