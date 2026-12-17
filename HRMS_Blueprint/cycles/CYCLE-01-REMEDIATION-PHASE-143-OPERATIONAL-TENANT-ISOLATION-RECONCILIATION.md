@@ -492,3 +492,25 @@ This closes the reviewed Department aggregate/count paths only. Other aggregate 
 - Backend Tests run 3782: **754 passed, 0 failed, 0 skipped**.
 - Tenant Migration PostgreSQL Integration run 3123: **passed**.
 - These are selected aggregate projection fixes, not full module or tenant-isolation certification. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
+
+
+## Follow-up batch — 2026-12-17: Shift, Designation and Branch aggregate ownership
+
+### Findings and remediation
+
+- Settings Shift lists and deletion checks previously used unfiltered `employee_shifts` relation counts. Because `employee_shifts.employee_id` is a scalar without an Employee relation, a Company B assignment to a Company A Shift could inflate the displayed employee count or block Company A from retiring the Shift.
+- Designation and Branch lists/deletion checks used unfiltered Employee relation counts. Corrupted Company B Employee → Company A Designation/Branch scalar references could similarly affect Company A's aggregate totals and lifecycle operations.
+- Added company-aware aggregation helpers. Shift counts now group active assignment rows only for Employee IDs belonging to the authenticated company; Designation and Branch counts group Employees by the relevant scalar field with `employees.company_id = authenticated company_id`. Delete guards use the same company predicate.
+- Department counts were already hardened in the preceding batch using the same company-filtered pattern.
+
+### Regression evidence
+
+- Added `backend/test/settings-org-reference-count-ownership.test.js` for company-scoped Shift, Designation and Branch counts and delete guards.
+- Extended `backend/test/settings-company-ownership.integration.test.js` under the restricted Operational application role: Company B Employee references to Company A Department, Designation and Branch, plus a Company B Employee Shift assignment to Company A Shift, do not affect Company A counts or prevent Company A soft-deletion.
+- Exact code/test head: `fe875ca1551bd640c465e8eb66749c6c88f9e390`.
+- Backend Tests run 3788: **760 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3129: **passed**.
+
+### Scope boundary
+
+These changes close the reviewed Settings aggregate/count paths only. They do not certify every parent-owned scalar reference or the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
