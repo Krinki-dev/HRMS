@@ -80,7 +80,7 @@ async function getSession(db, token) {
 async function selectMethod(db, token, method) {
   if (!['zip_upload', 'web_automation'].includes(method)) throw new Error('INVALID_ONBOARDING_METHOD');
   return db.$transaction(async tx => {
-    const { invite } = await resolveInvite(tx, token);
+    const { invite, candidate } = await resolveInvite(tx, token);
     const locked = await tx.$queryRaw`
       SELECT id FROM candidate_onboarding_invites
       WHERE id = ${invite.id}
@@ -152,7 +152,7 @@ async function withdrawConsent(db, token) {
     `;
     if (!locked.length) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
     const result = await tx.candidate_onboarding_consents.updateMany({
-      where: { invite_id: invite.id, company_id: invite.company_id, method: 'zip_upload', withdrawn_at: null },
+      where: { invite_id: invite.id, company_id: invite.company_id, candidate_id: candidate.id, method: 'zip_upload', withdrawn_at: null },
       data: { withdrawn_at: new Date() },
     });
     if (!result.count) throw new Error('ACTIVE_CONSENT_NOT_FOUND');
