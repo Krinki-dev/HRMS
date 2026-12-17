@@ -1708,3 +1708,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Added unit coverage and restricted-role PostgreSQL corruption fixtures for both paths. Company B nomination/attendance rows on Company A training and Company B salary rows referencing Company A's salary structure do not affect Company A's displayed totals.
 - Exact code/test head `c148807f8644ef978266d6543f89d1c45c88ae11`: Backend Tests run 3782 **754 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3123 **passed**.
 - These close selected aggregate projections only. GAP-0002 / Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix is not certified. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 Settings org-reference aggregate follow-up
+
+- Shift list/deletion counts now scope `employee_shifts` through Employee IDs owned by the authenticated company; a foreign-company Employee Shift assignment cannot inflate or block the owning company's Shift lifecycle.
+- Designation and Branch list/deletion counts now scope Employee aggregates by `employees.company_id` plus the relevant designation/branch scalar reference.
+- Restricted-role PostgreSQL corruption coverage deliberately links a Company B Employee to Company A Department, Designation and Branch and creates a Company B Employee Shift assignment to Company A Shift. Company A counts remain unaffected and the foreign references do not block Company A soft-deletion.
+- Exact code/test head `fe875ca1551bd640c465e8eb66749c6c88f9e390`: Backend Tests run 3788 **760 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3129 **passed**.
+- These close selected Settings aggregate/count paths only. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix is not certified. No production/customer DB, migration or deployment was touched.
