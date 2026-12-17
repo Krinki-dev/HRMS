@@ -172,6 +172,9 @@ const payrollService = {
         if (previousPayslips.length > 0) {
           const previousEncashments = await tx.leave_encashments.findMany({
             where: { payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
+            // Ownership validation needs identifiers only. Do not load foreign
+            // encashment amounts or notes before the company check.
+            select: { id: true, employee_id: true, leave_type_id: true },
           });
           await assertCompanyLeaveEncashments(tx, companyId, previousEncashments);
           await tx.leave_encashments.updateMany({
@@ -340,6 +343,9 @@ const payrollService = {
 
         const bonuses = await tx.payroll_bonuses.findMany({
           where: { payroll_run_id: runId },
+          // The preflight validates employee ownership; avoid reading amount,
+          // notes or other payroll-sensitive fields until it succeeds.
+          select: { id: true, employee_id: true },
         });
         await assertCompanyPayrollBonuses(tx, companyId, bonuses);
         const bonusMap = {};
@@ -674,6 +680,7 @@ const payrollService = {
     if (payslips.length > 0) {
       const linkedEncashments = await tx.leave_encashments.findMany({
         where: { payslip_id: { in: payslips.map((payslip) => payslip.id) }, status: 'paid' },
+        select: { id: true, employee_id: true, leave_type_id: true },
       });
       await assertCompanyLeaveEncashments(tx, companyId, linkedEncashments);
       await tx.leave_encashments.updateMany({
@@ -682,7 +689,10 @@ const payrollService = {
       });
     }
     await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
-    const runBonuses = await tx.payroll_bonuses.findMany({ where: { payroll_run_id: runId } });
+    const runBonuses = await tx.payroll_bonuses.findMany({
+      where: { payroll_run_id: runId },
+      select: { id: true, employee_id: true },
+    });
     await assertCompanyPayrollBonuses(tx, companyId, runBonuses);
     await tx.payroll_bonuses.deleteMany({ where: { id: { in: runBonuses.map((bonus) => bonus.id) } } });
     await tx.payroll_runs.delete({ where: { id: runId } });
@@ -888,14 +898,14 @@ const payrollService = {
     if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_LOCKED');
 
     const bonus = await tx.payroll_bonuses.findFirst({
-      where: { id: bonusId, payroll_run_id: runId },
-    });
-    if (!bonus) throw new Error('NOT_FOUND');
-    const employee = await tx.employees.findFirst({
-      where: { id: bonus.employee_id, company_id: companyId, deleted_at: null },
+      where: {
+        id: bonusId,
+        payroll_run_id: runId,
+        employee: { company_id: companyId, deleted_at: null },
+      },
       select: { id: true },
     });
-    if (!employee) throw new Error('NOT_FOUND');
+    if (!bonus) throw new Error('NOT_FOUND');
     await tx.payroll_bonuses.delete({ where: { id: bonus.id } });
     return { deleted: true };
   }, { isolationLevel: 'Serializable' }),
