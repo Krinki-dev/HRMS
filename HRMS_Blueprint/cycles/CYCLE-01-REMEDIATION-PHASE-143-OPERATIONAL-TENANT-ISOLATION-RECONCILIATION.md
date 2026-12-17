@@ -703,3 +703,11 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - Exact code/test head c56dbea1f13ae045d73711b5ee7a84c4dbf9ccef: Backend Tests run 50029000751 (#3898), **797 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50029000784 (#3239), **passed**.
 - GAP-0104, GAP-0105, GAP-0084 and GAP-0108 are recorded as source-fixed with selected regression evidence, but remain NOT CLOSED pending restricted-role/API/DB-level evidence. GAP-0027 remains open for asset lifecycle atomicity/concurrency.
 - The 87-model inventory remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
+
+
+## Restricted-role verification correction — 2026-12-17
+
+- Added restricted Operational PostgreSQL integration coverage for Training trainer/target-department and Asset branch references. Foreign company IDs are rejected and same-company IDs succeed under the non-owner application role.
+- Exact verified PR head 4f1b6df1f045481ec8a218835a48cdb2f5c1aea0: Backend Tests run 50029760149 (#3903) **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50029760289 (#3244) **passed**.
+- The first Backend Tests attempt at this documentation head hit an unrelated payroll-publication fixture ALREADY_EXISTS collision; rerunning the same job passed. No test failures remained in the verified rerun.
+- Recruitment requisition validation and Audit list query helper have focused unit coverage, but restricted-role Recruitment DB proof and route-level Audit pagination API proof are still pending. No 87-model status promotion; Issue #18 remains OPEN.
