@@ -72,7 +72,7 @@ test('role notifications validate nested Employee and Role ownership before comp
   }
 
   const announcement = await db.announcements.findFirst({
-    where: { company_id: companyA.id, title: 'Role assigned: HR Admin' },
+    where: { company_id: companyA.id, title: 'Role assignment updated' },
     orderBy: { created_at: 'desc' },
   });
   assert.ok(announcement);
