@@ -9,6 +9,7 @@ const logger = require('../../shared/utils/logger');
 const minio = require('../../shared/utils/minio');
 const { THEME } = require('../../shared/utils/uiConstants');
 const { resolveEmployeeImportReferences } = require('./employeeImportValidation');
+const { validateEmployeeDocumentObjectKey } = require('./employeeDocumentValidation');
 
 async function writeAuditLog(db, { companyId, userId, module = 'employees', action, recordId, recordType = 'employee', oldValues, newValues, ip }) {
   try {
@@ -677,6 +678,9 @@ const employeeService = {
   addDocument: async (db, companyId, employeeId, data) => {
   const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
   if (!emp) throw new Error('NOT_FOUND');
+  if (data.fileUrl && !validateEmployeeDocumentObjectKey(companyId, data.fileUrl)) {
+    throw new Error('INVALID_DOCUMENT_STORAGE_OWNERSHIP');
+  }
   logger.info(`${THEME.ICONS.FILE} Uploading document "${data.documentType}" for employee: ${employeeId}`);
   return db.employee_documents.create({
     data: {
