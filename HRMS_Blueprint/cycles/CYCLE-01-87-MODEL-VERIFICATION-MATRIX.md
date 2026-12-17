@@ -1,0 +1,137 @@
+# Operational 87-Model Verification Matrix
+
+**Repository:** `Krinki-dev/HRMS`  
+**Branch:** `fix/role-tenant-isolation-ci`  
+**Inventory source:** `backend/test/operational-model-ownership-inventory.test.js`  
+**Current scope:** Operational Prisma schema; 87 models. This matrix is a tracking ledger, not a claim that all 87 models have passed end-to-end verification.
+
+## Status definitions
+
+- **VERIFIED** — all identified mounted API/service/worker/raw-SQL/import/export paths for the model have evidence, including relevant two-company negative and positive controls.
+- **NEEDS_RECHECK** — selected code paths or tests exist, but full path inventory, alternate access paths, or all adversarial cases remain incomplete.
+- **NOT_ASSESSED** — no active Operational consumer/test evidence was established in this pass, or the model appears legacy/global and its owner/disposition is not yet confirmed.
+
+No model is marked **VERIFIED** at this checkpoint. Existing selected tests are retained as evidence and should be reused; they must not be rerun without a code or evidence reason.
+
+## Inventory totals
+
+| Ownership classification | Count |
+|---|---:|
+| Direct `company_id` | 38 |
+| Inherited via Prisma relation | 34 |
+| No direct company ID or Prisma relation | 15 |
+| **Total** | **87** |
+
+## Model ledger
+
+| Model | Schema ownership | Status | Existing evidence / next verification |
+|---|---|---|---|
+| `branches` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
+| `departments` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
+| `designations` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
+| `employees` | Direct company_id | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employee_leave_locks` | Direct company_id | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `users` | Direct company_id | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
+| `roles` | Direct company_id | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
+| `shifts` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths |
+| `holidays` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths |
+| `leave_types` | Direct company_id | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `salary_structures` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `payroll_runs` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `payroll_publication_deliveries` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `compliance_filings` | Direct company_id | NEEDS_RECHECK | Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service) |
+| `compliance_files` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `job_requisitions` | Direct company_id | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `job_postings` | Direct company_id | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `candidates` | Direct company_id | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `candidate_onboarding_invites` | Direct company_id | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `candidate_onboarding_consents` | Direct company_id | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `candidate_documents` | Direct company_id | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `appraisal_cycles` | Direct company_id | NEEDS_RECHECK | Performance company-ownership restricted-role integration |
+| `trainings` | Direct company_id | NEEDS_RECHECK | Training company-ownership restricted-role integration; trainer/department reference checks |
+| `assets` | Direct company_id | NEEDS_RECHECK | Assets company-ownership restricted-role integration; allocation employee/asset ownership checks |
+| `expense_policies` | Direct company_id | NEEDS_RECHECK | Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test |
+| `automation_tasks` | Direct company_id | NEEDS_RECHECK | Automation task company-ownership restricted-role integration and worker ownership checks |
+| `automation_credentials` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `automation_schedules` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `notification_config` | Direct company_id | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
+| `accounting_integrations` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `backup_config` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `tenant_db_config` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `tenant_branding` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `audit_logs` | Direct company_id | NEEDS_RECHECK | Audit company-ownership integration |
+| `temp_exports` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `announcements` | Direct company_id | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
+| `surveys` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `employee_onboarding_draft` | Direct company_id | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employee_documents` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employee_bank_accounts` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `password_resets` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
+| `token_blacklist` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
+| `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `employee_salaries` | Inherited via Prisma relation | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `payslips` | Inherited via Prisma relation | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `employee_transfers` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employee_exits` | Inherited via Prisma relation | NEEDS_RECHECK | Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup |
+| `exit_checklist_items` | Inherited via Prisma relation | NEEDS_RECHECK | Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup |
+| `candidate_stage_history` | Inherited via Prisma relation | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `interviews` | Inherited via Prisma relation | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `interview_feedback` | Inherited via Prisma relation | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `offers` | Inherited via Prisma relation | NEEDS_RECHECK | Candidate/recruitment company-ownership integration; onboarding/conversion checks |
+| `performance_goals` | Inherited via Prisma relation | NEEDS_RECHECK | Performance company-ownership restricted-role integration |
+| `appraisals` | Inherited via Prisma relation | NEEDS_RECHECK | Performance company-ownership restricted-role integration |
+| `training_nominations` | Inherited via Prisma relation | NEEDS_RECHECK | Training company-ownership restricted-role integration; trainer/department reference checks |
+| `training_attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Training company-ownership restricted-role integration; trainer/department reference checks |
+| `training_feedback` | Inherited via Prisma relation | NEEDS_RECHECK | Training company-ownership restricted-role integration; trainer/department reference checks |
+| `training_certificates` | Inherited via Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `asset_allocations` | Inherited via Prisma relation | NEEDS_RECHECK | Assets company-ownership restricted-role integration; allocation employee/asset ownership checks |
+| `expense_items` | Inherited via Prisma relation | NEEDS_RECHECK | Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test |
+| `automation_logs` | Inherited via Prisma relation | NEEDS_RECHECK | Automation task company-ownership restricted-role integration and worker ownership checks |
+| `automation_screenshots` | Inherited via Prisma relation | NEEDS_RECHECK | Automation task company-ownership restricted-role integration and worker ownership checks |
+| `announcement_reads` | Inherited via Prisma relation | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
+| `survey_questions` | Inherited via Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `survey_responses` | Inherited via Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `employee_addresses` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employee_education` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employee_family` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employee_prev_employment` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `companies` | No direct company_id or Prisma relation | NEEDS_RECHECK | Tenant root/company identity lookups; used as company fixture across restricted-role suites |
+| `otp_store` | No direct company_id or Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
+| `temp_auth_tokens` | No direct company_id or Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `regularization_requests` | No direct company_id or Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `compoff_records` | No direct company_id or Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `leave_encashments` | No direct company_id or Prisma relation | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `payroll_bonuses` | No direct company_id or Prisma relation | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `fnf_settlements` | No direct company_id or Prisma relation | NEEDS_RECHECK | Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup |
+| `tds_declarations` | No direct company_id or Prisma relation | NEEDS_RECHECK | Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service) |
+| `pt_slabs` | No direct company_id or Prisma relation | NEEDS_RECHECK | Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation |
+| `lwf_rules` | No direct company_id or Prisma relation | NEEDS_RECHECK | Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation |
+| `expense_claims` | No direct company_id or Prisma relation | NEEDS_RECHECK | Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test |
+| `portal_urls` | No direct company_id or Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `sync_conflict_logs` | No direct company_id or Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+| `system_logs` | No direct company_id or Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
+
+## Known query-boundary corrections in progress
+
+- `regularization_requests`: approval, rejection and notification lookups now join Employee and bind `company_id` before reading the request. The restricted-role integration suite exercises foreign-company denial and same-company approval/rejection.
+- `expense_claims`: detail/approve/reject first resolve ownership by joining Employee with the authenticated company before loading claim items. Delete validates the employee before claim lookup.
+- `fnf_settlements`: lookup binds both `exit_id` and `employee_id`; if an exit has a settlement owned by another employee, a count-only existence check fails closed without loading the foreign settlement payload.
+- Provisioning recovery: administrator lookup binds the immutable operational company ID and excludes soft-deleted administrators.
+- Payroll and Compliance report readers: current code binds Employee company; the payroll/compliance integration fixtures include intentionally inconsistent payslip-to-run links.
+- Employee create/update: current service validates department, designation, branch and reporting-manager references against the authenticated company; a restricted-role integration test now covers foreign-reference rejection and same-company positive control.
+
+## Global completion gates
+
+Issue #18 remains open until every model row has:
+1. All mounted routes/controllers and service methods identified, including read, write, nested, list, detail, report, export and delete paths.
+2. Every background worker, scheduled job, raw SQL statement and import/export path identified.
+3. Direct or inherited ownership proven at the query/write boundary; unlinked models given an explicit, owner-confirmed global/legacy/tenant-local disposition.
+4. Two-company PostgreSQL negative tests for reads and writes, plus same-company positive controls.
+5. Corruption tests for scalar references and child rows that can point at a foreign employee, parent or payroll run.
+6. Actual PostgreSQL constraints, indexes, foreign keys, grants and role behavior checked against the live migration state.
+7. Test evidence recorded with commit SHA, workflow run, pass/fail/skip counts and exact suite names.
+
+**Important:** Static Prisma classification is not tenant-isolation proof. A passing selected-module suite does not close the 87-model audit.
