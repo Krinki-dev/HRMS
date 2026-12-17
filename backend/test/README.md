@@ -266,3 +266,8 @@ It never connects to a production/customer database.
 OPERATIONAL_RESTRICTED_TEST_DATABASE_URL="postgresql://hrms_operational_app:...@localhost:5432/hrms_tenant_test?schema=public" \
   node --test test/employee-shift-company-ownership.integration.test.js
 ```
+
+
+# Scalar parent-reference company-ownership integration test
+
+`scalar-parent-reference-company-ownership.integration.test.js` uses `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL` and the restricted non-owner Operational role. It creates two companies and verifies that Training creation rejects a foreign trainer Employee and foreign target Department, while accepting same-company references. It also verifies that Asset creation rejects a foreign Branch and accepts a same-company Branch. All fixtures are cleaned up after the test; it skips outside environments where the restricted Operational URL is not configured.
