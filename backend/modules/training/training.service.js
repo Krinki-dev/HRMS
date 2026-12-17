@@ -4,13 +4,41 @@
     const where = { company_id: companyId, deleted_at: null };
     if (status) where.status = status;
     if (upcoming) where.start_date = { gte: new Date() };
-    return db.trainings.findMany({
+    const trainings = await db.trainings.findMany({
       where,
-      include: {
-        _count: { select: { nominations: true, attendance: true } },
-      },
       orderBy: { start_date: 'asc' },
     });
+    const trainingIds = trainings.map((training) => training.id);
+    if (!trainingIds.length) return [];
+    const companyEmployees = await db.employees.findMany({
+      where: { company_id: companyId },
+      select: { id: true },
+    });
+    const employeeIds = companyEmployees.map((employee) => employee.id);
+    if (!employeeIds.length) {
+      return trainings.map((training) => ({ ...training, _count: { nominations: 0, attendance: 0 } }));
+    }
+    const [nominationCounts, attendanceCounts] = await Promise.all([
+      db.training_nominations.groupBy({
+        by: ['training_id'],
+        where: { training_id: { in: trainingIds }, employee_id: { in: employeeIds } },
+        _count: { _all: true },
+      }),
+      db.training_attendance.groupBy({
+        by: ['training_id'],
+        where: { training_id: { in: trainingIds }, employee_id: { in: employeeIds } },
+        _count: { _all: true },
+      }),
+    ]);
+    const nominationsByTraining = new Map(nominationCounts.map((row) => [row.training_id, row._count._all]));
+    const attendanceByTraining = new Map(attendanceCounts.map((row) => [row.training_id, row._count._all]));
+    return trainings.map((training) => ({
+      ...training,
+      _count: {
+        nominations: nominationsByTraining.get(training.id) || 0,
+        attendance: attendanceByTraining.get(training.id) || 0,
+      },
+    }));
   },
 
   create: async (db, companyId, data) => db.$transaction(async (tx) => {
