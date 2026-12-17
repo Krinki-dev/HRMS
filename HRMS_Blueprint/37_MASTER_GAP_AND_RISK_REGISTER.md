@@ -1699,3 +1699,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Added unit tests and restricted-role PostgreSQL corruption coverage in `settings-company-ownership.integration.test.js`: Company B Employee → Company A Department does not affect Company A's count or prevent Company A from retiring the Department.
 - Exact code/test head `85252e3be138a2a3151cf64b6c8166a947516386`: Backend Tests run 3774 **750 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3115 **passed**.
 - This is one selected aggregate-reader/lifecycle fix. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix and full adversarial coverage are not certified. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 Training and Payroll aggregate follow-up
+
+- Training list totals previously counted all nomination/attendance child rows by training ID, even if a corrupted scalar `employee_id` referenced another company. The service now groups child rows only for Employee IDs belonging to the authenticated company.
+- Payroll salary-structure lists previously counted every employee-salary row referencing a structure. The service now groups rows only where the related Employee belongs to the authenticated company.
+- Added unit coverage and restricted-role PostgreSQL corruption fixtures for both paths. Company B nomination/attendance rows on Company A training and Company B salary rows referencing Company A's salary structure do not affect Company A's displayed totals.
+- Exact code/test head `c148807f8644ef978266d6543f89d1c45c88ae11`: Backend Tests run 3782 **754 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3123 **passed**.
+- These close selected aggregate projections only. GAP-0002 / Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix is not certified. No production/customer DB, migration or deployment was touched.
