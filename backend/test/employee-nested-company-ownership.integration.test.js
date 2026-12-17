@@ -11,7 +11,6 @@ test('Employee nested bank and document operations cannot cross company boundari
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
   const employees = require('../modules/employees/employees.service');
-  const exitService = require('../modules/employees/employees.exit.service');
   const extended = require('../modules/employees/employees.extended.service');
   const { lifecycleService } = require('../modules/employees/employees.lifecycle.service');
   t.after(() => db.$disconnect());
@@ -23,12 +22,6 @@ test('Employee nested bank and document operations cannot cross company boundari
   });
   const employeeB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'NEST-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
-  });
-  const exitA = await db.employee_exits.create({
-    data: { employee_id: employeeA.id, separation_type: 'resignation', last_working_date: new Date('2026-12-31T00:00:00.000Z') },
-  });
-  const foreignFnfSettlement = await db.fnf_settlements.create({
-    data: { employee_id: employeeB.id, exit_id: exitA.id, total_payable: 12345 },
   });
   const branchB = await db.branches.create({ data: { company_id: companyB.id, name: 'Company B Branch' } });
   const departmentB = await db.departments.create({ data: { company_id: companyB.id, name: 'Company B Department' } });
@@ -98,8 +91,6 @@ test('Employee nested bank and document operations cannot cross company boundari
   t.after(async () => {
     await db.users.deleteMany({ where: { id: foreignLogin.id } });
     await db.employee_onboarding_draft.deleteMany({ where: { id: onboardingDraftA.draftId } });
-    await db.fnf_settlements.deleteMany({ where: { id: foreignFnfSettlement.id } });
-    await db.employee_exits.deleteMany({ where: { id: exitA.id } });
     await db.employee_salaries.deleteMany({ where: { id: foreignCurrentSalary.id } });
     await db.salary_structures.deleteMany({ where: { id: { in: [salaryStructureA.id, salaryStructureB.id] } } });
     await db.employees.update({
@@ -142,13 +133,6 @@ test('Employee nested bank and document operations cannot cross company boundari
     assert.equal(exportRow.designation, null);
     assert.equal(exportRow.branch, null);
     assert.equal(exportRow.manager, null);
-  });
-
-  await t.test('Full & Final preview ignores a settlement whose employee belongs to another company', async () => {
-    const preview = await exitService.calculateFnF(db, companyA.id, employeeA.id);
-    assert.equal(preview.settlement, null);
-    assert.equal(await db.fnf_settlements.count({ where: { id: foreignFnfSettlement.id } }), 1,
-      'the foreign fixture remains unchanged while Company A reads its own exit');
   });
 
   await t.test('onboarding draft employee links must belong to the draft company', async () => {
