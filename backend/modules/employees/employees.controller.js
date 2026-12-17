@@ -21,6 +21,8 @@ const wrap = (fn) => async (req, res) => {
   } catch (e) {
     if (e.message === 'NOT_FOUND')
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found.', 404);
+    if (e.message === 'INVALID_DOCUMENT_STORAGE_OWNERSHIP')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Document storage reference is invalid for this company.', 400);
     if (e.message === 'MALWARE_DETECTED')
       return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded document failed malware scanning.', 422);
     if (['MALWARE_SCANNER_NOT_CONFIGURED', 'MALWARE_SCANNER_TIMEOUT', 'MALWARE_SCANNER_INVALID_RESPONSE', 'MALWARE_SCANNER_UNAVAILABLE'].includes(e.message))
