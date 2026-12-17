@@ -29,3 +29,46 @@ test('salary structure list counts only employee salary rows whose employee belo
   });
   assert.deepEqual(result[0]._count, { employee_salaries: 1 });
 });
+
+
+test('salary structure update ignores assignments owned by another company', async () => {
+  let countWhere;
+  let updateCalled = false;
+  const db = {
+    salary_structures: {
+      findFirst: async () => ({ id: 'structure-a', name: 'Original', components: '[]' }),
+      update: async (args) => { updateCalled = true; return args; },
+    },
+    employee_salaries: {
+      count: async ({ where }) => { countWhere = where; return 0; },
+    },
+  };
+
+  await payroll.updateSalaryStructure(db, 'structure-a', COMPANY_A, { name: 'Updated' });
+  assert.deepEqual(countWhere, {
+    salary_structure_id: 'structure-a',
+    employee: { company_id: COMPANY_A },
+  });
+  assert.equal(updateCalled, true);
+});
+
+test('salary structure deletion ignores assignments owned by another company', async () => {
+  let countWhere;
+  let updateCalled = false;
+  const db = {
+    salary_structures: {
+      findFirst: async () => ({ id: 'structure-a' }),
+      update: async (args) => { updateCalled = true; return args; },
+    },
+    employee_salaries: {
+      count: async ({ where }) => { countWhere = where; return 0; },
+    },
+  };
+
+  await payroll.deleteSalaryStructure(db, 'structure-a', COMPANY_A);
+  assert.deepEqual(countWhere, {
+    salary_structure_id: 'structure-a',
+    employee: { company_id: COMPANY_A },
+  });
+  assert.equal(updateCalled, true);
+});
