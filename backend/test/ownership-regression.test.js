@@ -106,29 +106,30 @@ test('payroll bonus creation refuses an employee outside the payroll company', a
   assert.equal(createCalled, false);
 });
 
-test('payroll bonus deletion filters by company-owned employee before loading or deleting the bonus', async () => {
+test('payroll bonus deletion loads identifiers only and validates employee company before delete', async () => {
+  let bonusQuery;
+  let employeeQuery;
   let deleteCalled = false;
-  let bonusWhere;
   const db = {
     $transaction: (callback) => callback(db),
     payroll_runs: { findFirst: async () => ({ id: RUN_A, status: 'processed' }) },
     payroll_bonuses: {
       findFirst: async ({ where, select }) => {
-        bonusWhere = { where, select };
-        return null;
+        bonusQuery = { where, select };
+        return { id: 'bonus-b', employee_id: EMPLOYEE_B };
       },
       delete: async () => { deleteCalled = true; },
     },
+    employees: {
+      findFirst: async ({ where }) => { employeeQuery = where; return null; },
+    },
   };
   await assert.rejects(payroll.removeBonus(db, 'bonus-b', RUN_A, COMPANY_A), /NOT_FOUND/);
-  assert.deepEqual(bonusWhere, {
-    where: {
-      id: 'bonus-b',
-      payroll_run_id: RUN_A,
-      employee: { company_id: COMPANY_A, deleted_at: null },
-    },
-    select: { id: true },
+  assert.deepEqual(bonusQuery, {
+    where: { id: 'bonus-b', payroll_run_id: RUN_A },
+    select: { id: true, employee_id: true },
   });
+  assert.deepEqual(employeeQuery, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
   assert.equal(deleteCalled, false);
 });
 
