@@ -48,6 +48,7 @@ test('worker receives the exact middleware-resolved database handle and company-
   const calls = [];
   const db = {
     automation_tasks: {
+      findFirst: async () => ({ id: 'task-a' }),
       updateMany: async (args) => {
         calls.push(args);
         return { count: 1 };
