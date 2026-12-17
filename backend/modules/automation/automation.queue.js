@@ -112,4 +112,4 @@ function startWorker() {
   return null;
 }
 
-module.exports = { enqueue, startWorker, updateTask, addTaskLog, saveScreenshot, requireCompanyTask };
+module.exports = { enqueue, startWorker, runWorker, updateTask, addTaskLog, saveScreenshot, requireCompanyTask };
