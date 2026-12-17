@@ -268,3 +268,49 @@ Issue #18 remains **OPEN**. The source review and tests above close only selecte
 ### Scope boundary
 
 These are selected parent-owned reader/writer paths, not full module certification. `GAP-0002` / Issue #18 remains OPEN P0 until the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix, missing/forged context cases and all critical adversarial paths are reconciled. PR #24 remains open and unmerged. No production/customer database, migration, deployment or live provider operation was touched.
+
+
+## Follow-up batch — 2026-12-17: Payroll salary ownership and employee parent projections
+
+### Source findings and fixes
+
+1. **Payroll Salary Structure ownership**
+   - Payroll run processing now validates each active Employee Salary's related Salary Structure belongs to the authenticated company and is not soft-deleted before calculating payslips.
+   - Manual payslip LOP recalculation performs the same ownership validation before salary calculations or writes.
+   - Employee lifecycle promotion validates the current Salary Structure ownership before closing salary history or creating a new salary/transfer record. The invalid `is_active` filter was also removed from a Salary Structure lookup because that field is not present on the Prisma model.
+   - Added unit and restricted-role PostgreSQL regression coverage for corrupted Company A Employee Salary → Company B Salary Structure references. Rejection is asserted to happen before salary, designation, transfer or payslip mutation.
+
+2. **Employee nested parent references**
+   - Employee read projections now carry parent `company_id` for Department, Designation, Branch, Manager and Login User references, and suppress mismatched nested records.
+   - Employee export projections were updated to select the parent company IDs too, preventing valid same-company parent records from being accidentally suppressed by the formatter.
+
+3. **Compliance missing-UAN reader**
+   - `complianceService.missingUAN` previously returned a company-owned Employee's Department name without independently checking the Department company.
+   - It now selects the Department company ID and suppresses the nested Department if it does not match the requested company.
+   - Added a two-company restricted-role PostgreSQL fixture with a Company A Employee deliberately pointing to a Company B Department.
+
+4. **Payroll payslip readers**
+   - `listPayslips`, `getPayslip` and `monthlyReport` now independently validate nested Department/Designation company IDs before returning those projections.
+   - Added a restricted-role PostgreSQL fixture with a Company A employee deliberately assigned to a Company B Department; all three readers must retain the valid payslip but return the foreign Department as null.
+
+### Exact-head verification
+
+- Exact code/test head: `5373b0f677aeedf30170f217ec3917aeda366632`.
+- Backend Tests run 3712: **728 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3053: **passed**.
+- The Compliance and Payroll regression fixtures ran in the Backend Tests workflow against the CI PostgreSQL setup. No production/customer database, migration, deployment or live provider operation was used.
+
+### Additional uncovered nested-parent read paths
+
+A follow-on source scan found additional employee-to-organization projections that still need the same deliberate corrupted-reference review and, where confirmed, sanitization/tests:
+
+- Attendance dashboard records, unmarked employee lists and monthly summary projections include Employee Department (and in one reader Designation) without selecting/validating the parent company.
+- Reports attendance and payroll summaries include Employee Department names without independently validating the Department company.
+- Leave pending-approval and leave-report projections include Employee Department names without independently validating the Department company.
+- Performance appraisal list projections include Employee Department names without independently validating the Department company.
+
+These are recorded as open audit work, not treated as fixed by the Employee service formatter or by the Payroll/Compliance changes above. The schema still uses single-column Employee parent references and does not enforce same-company parent ownership with composite foreign keys.
+
+### Scope boundary
+
+Issue #18 remains **OPEN P0**. Exact-head CI proves the listed regressions only; it does not certify the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. PR #24 remains open and unmerged. No production/customer database, migration, deployment or live provider operation was touched.
