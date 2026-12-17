@@ -174,6 +174,7 @@ test('payroll publication delivery ledger retries failures and claims concurrent
         paid_days: 30,
         gross: 250000,
         basic: 100000,
+        hra: 50000,
         total_deductions: 1000,
         net_salary: 249000,
         pf_employee: 1200,
