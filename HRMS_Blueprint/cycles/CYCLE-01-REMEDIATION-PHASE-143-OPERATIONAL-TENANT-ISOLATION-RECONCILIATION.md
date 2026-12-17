@@ -711,3 +711,11 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - Exact verified PR head 4f1b6df1f045481ec8a218835a48cdb2f5c1aea0: Backend Tests run 50029760149 (#3903) **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50029760289 (#3244) **passed**.
 - The first Backend Tests attempt at this documentation head hit an unrelated payroll-publication fixture ALREADY_EXISTS collision; rerunning the same job passed. No test failures remained in the verified rerun.
 - Recruitment requisition validation and Audit list query helper have focused unit coverage, but restricted-role Recruitment DB proof and route-level Audit pagination API proof are still pending. No 87-model status promotion; Issue #18 remains OPEN.
+
+
+## Audit pagination correction and verification — 2026-12-17
+
+- Expanded the restricted-role two-company audit integration test to validate count, first-page ordering, cursor continuation, second-page non-duplication, export and foreign detail rejection.
+- The test exposed a real cursor bug: the list query did not skip the cursor row. Added skip: 1 when a cursor is present and deterministic created_at/id ordering.
+- Exact verified code/test head bc8cf3e06435f5243e8b0975cd86154a554e3986: Backend Tests run 50031192564 (#3910), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50031192479 (#3251), **passed**.
+- Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
