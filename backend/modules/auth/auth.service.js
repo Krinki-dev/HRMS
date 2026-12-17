@@ -69,6 +69,16 @@ const authService = {
     } catch { return {}; }
   },
 
+  hasValidCompanyRelations(user) {
+    if (!user) return false;
+    if (user.role && user.role.company_id !== user.company_id) return false;
+    if (user.employee_id && (
+      !user.employee
+      || user.employee.company_id !== user.company_id
+    )) return false;
+    return true;
+  },
+
   buildUserPayload(user, permissions, tenantInfo = {}, isPlatformAdmin = false) {
     const firstName = user.employee?.first_name || '';
     const lastName = user.employee?.last_name || '';
@@ -360,7 +370,7 @@ const authService = {
       },
       include: { role: true, employee: true, company: true },
     });
-    if (!user || !user.company?.is_active || user.company.deleted_at) {
+    if (!user || !user.company?.is_active || user.company.deleted_at || !this.hasValidCompanyRelations(user)) {
       return { success: false, code: 'ACCOUNT_INACTIVE' };
     }
     if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
