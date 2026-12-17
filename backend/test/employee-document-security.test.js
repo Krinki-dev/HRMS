@@ -160,3 +160,25 @@ test('employee document creation rejects an object key owned by another company'
   );
   assert.equal(createCalled, false);
 });
+
+
+test('employee document metadata redacts object keys outside the authenticated company prefix', async () => {
+  const db = {
+    employees: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'employee-a', company_id: 'company-a', deleted_at: null });
+        return { id: 'employee-a' };
+      },
+    },
+    employee_documents: {
+      findMany: async () => [
+        { id: 'foreign-doc', file_url: 'company-b/employee-documents/private.pdf' },
+        { id: 'owned-doc', file_url: 'company-a/employee-documents/owned.pdf' },
+      ],
+    },
+  };
+
+  const documents = await employeeService.getDocuments(db, 'company-a', 'employee-a');
+  assert.equal(documents.find((document) => document.id === 'foreign-doc').file_url, null);
+  assert.equal(documents.find((document) => document.id === 'owned-doc').file_url, 'company-a/employee-documents/owned.pdf');
+});
