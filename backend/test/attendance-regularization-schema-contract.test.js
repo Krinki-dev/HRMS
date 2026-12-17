@@ -201,10 +201,10 @@ test('regularization notification scopes the request lookup through its company-
     decision: 'approved',
   });
 
-  assert.match(sql, /INNER JOIN employees AS e ON e\\.id = rr\\.employee_id/);
-  assert.match(sql, /rr\\.id =/);
-  assert.match(sql, /e\\.company_id =/);
-  assert.match(sql, /e\\.deleted_at IS NULL/);
+  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /rr\.id =/);
+  assert.match(sql, /e\.company_id =/);
+  assert.match(sql, /e\.deleted_at IS NULL/);
   assert.deepEqual(values, ['request-b', COMPANY_A]);
   assert.equal(employeeQuery, false, 'foreign regularization requests must be filtered before employee lookup');
   assert.equal(userQuery, false, 'foreign regularization requests must not trigger notifications');
