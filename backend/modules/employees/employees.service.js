@@ -135,7 +135,7 @@ const formatEmployee = (e) => {
       id:           d.id,
       documentType: d.document_type,
       documentName: d.document_name,
-      fileUrl:      d.file_url,
+      fileUrl:      validateEmployeeDocumentObjectKey(e.company_id, d.file_url) ? d.file_url : null,
       isVerified:   d.is_verified,
       expiryDate:   d.expiry_date,
     })),
@@ -623,7 +623,11 @@ const employeeService = {
     const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
     if (!emp) throw new Error('NOT_FOUND');
     logger.debug(`${THEME.ICONS.DOCUMENTS} Fetching documents for employee: ${employeeId}`);
-    return db.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    const documents = await db.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    return documents.map((document) => ({
+      ...document,
+      file_url: validateEmployeeDocumentObjectKey(companyId, document.file_url) ? document.file_url : null,
+    }));
   },
 
 
