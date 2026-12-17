@@ -649,3 +649,12 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - Added `HRMS_Blueprint/cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md` with all 87 Operational Prisma models and their direct/inherited/unlinked classifications.
 - Current matrix: **70 NEEDS_RECHECK, 17 NOT_ASSESSED, 0 VERIFIED**. This is intentional: selected-path tests are evidence, not proof that every mounted API, worker, raw SQL, import/export and mutation path for a model is complete.
 - Issue #18 remains **OPEN**. The remaining 70 rows need full path mapping and adversarial coverage; the 17 unassessed models need owner-confirmed global/legacy/tenant-local disposition. This follow-up batch does not close the P0 audit.
+
+## Follow-up checkpoint — 2026-12-17: workbook path and unassessed-table disposition scan
+
+- Added a restricted-role PostgreSQL test for Employee workbook import/export. It rejects a Company B department reference during Company A import, accepts Company A department/designation/branch references, and confirms Company A export excludes Company B employees.
+- Ran a targeted backend consumer search for all 17 `NOT_ASSESSED` models. Fifteen Operational tables had no active backend consumer found in the indexed source scan. The two duplicate Operational tables `backup_config` and `tenant_db_config` have active Central counterparts; current code uses the Central Prisma client/RLS, not the Operational copies. These tables remain NOT_ASSESSED pending owner confirmation; no deletion/deprecation is authorized by this scan.
+- Latest tested code/test head: `b1ce039b0c832364f6dffa85d9c05ae788ba0ad3`.
+- Backend Tests run `49974643785` (#3856): **777 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49974643631` (#3197): **passed**.
+- The 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. The 70 active/partially evidenced rows still require full route/service/worker/raw-SQL/import/export closure. Issue #18 remains OPEN.
