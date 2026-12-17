@@ -64,6 +64,16 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
   // asked. Company A's queries below must still return Company A's own data.
   const runA = await db.payroll_runs.create({ data: { company_id: companyA.id, month: MONTH, year: YEAR, status: 'locked' } });
   const runB = await db.payroll_runs.create({ data: { company_id: companyB.id, month: MONTH, year: YEAR, status: 'locked' } });
+  const filingB = await db.compliance_filings.create({
+    data: {
+      company_id: companyB.id,
+      filing_type: 'pf_ecr',
+      period_month: MONTH,
+      period_year: YEAR,
+      due_date: new Date('2027-06-15T00:00:00.000Z'),
+      status: 'pending',
+    },
+  });
 
   await db.payslips.create({
     data: {
@@ -103,12 +113,40 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
 
   t.after(async () => {
     await db.payroll_publication_deliveries.deleteMany({ where: { payroll_run_id: { in: [runA.id, runB.id] } } }).catch(() => {});
+    await db.compliance_filings.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.tds_declarations.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payslips.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { id: { in: [runA.id, runB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [empA.id, empB.id, empMissingUANA.id] } } });
     await db.departments.deleteMany({ where: { id: departmentB.id } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('compliance filing list and mark-filed operations are company-scoped', async () => {
+    const companyAFilings = await complianceService.listFilings(db, companyA.id, MONTH, YEAR);
+    assert.ok(!companyAFilings.some((filing) => filing.id === filingB.id));
+
+    await assert.rejects(
+      () => complianceService.markFiled(db, companyA.id, filingB.id, { ackNumber: 'FOREIGN-ACK' }),
+      { message: 'NOT_FOUND' },
+    );
+    const unchangedForeignFiling = await db.compliance_filings.findUnique({ where: { id: filingB.id } });
+    assert.equal(unchangedForeignFiling.status, 'pending');
+    assert.equal(unchangedForeignFiling.ack_number, null);
+
+    const filingA = await db.compliance_filings.create({
+      data: {
+        company_id: companyA.id,
+        filing_type: 'pf_ecr',
+        period_month: MONTH,
+        period_year: YEAR,
+        due_date: new Date('2027-06-15T00:00:00.000Z'),
+        status: 'pending',
+      },
+    });
+    const marked = await complianceService.markFiled(db, companyA.id, filingA.id, { ackNumber: 'OWN-ACK' });
+    assert.equal(marked.status, 'filed');
+    assert.equal(marked.ack_number, 'OWN-ACK');
   });
 
   await t.test('pfSummary returns only the requesting company\'s employees and UAN numbers', async () => {
