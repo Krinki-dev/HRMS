@@ -271,7 +271,7 @@ const settingsService = {
       if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
 
       const activeAssignments = await tx.employee_shifts.findMany({
-        where: { employee_id: { in: uniqueEmployeeIds }, effective_to: null },
+        where: { employee_id: { in: uniqueEmployeeIds }, effective_to: null, deleted_at: null },
         include: { shift: { select: { company_id: true } } },
       });
       if (activeAssignments.some((assignment) => assignment.shift?.company_id !== companyId)) {
@@ -283,7 +283,7 @@ const settingsService = {
 
       for (const employee of employees) {
         await tx.employee_shifts.updateMany({
-          where: { employee_id: employee.id, effective_to: null },
+          where: { employee_id: employee.id, effective_to: null, deleted_at: null },
           data:  { effective_to: from },
         });
         await tx.employee_shifts.create({
