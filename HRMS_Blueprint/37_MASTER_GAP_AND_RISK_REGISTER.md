@@ -1690,3 +1690,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - **Expenses / GAP-0083:** approval validates all supplied item IDs belong to the selected claim before writes, uses item ID + claim ID predicates, and wraps item and claim decisions in one transaction. The final claim CAS binds to validated employee ID + pending status. Rejection uses the same owner/status CAS. Mixed valid/foreign item fixture proves rollback. `ITEM_NOT_FOUND` maps to 404; stale/non-pending decision maps to 409. Exact-head Backend Tests run 3694 passed 722/722 with zero skips.
 - **Exact code/test head:** `34e820c00d33afaa4ac01e2c90b6146957a90ca9`; Tenant Migration PostgreSQL Integration run 3035 passed.
 - These are selected path fixes only. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model matrix and complete adversarial coverage remain outstanding. PR #24 remains open and unmerged. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 selected Department aggregate follow-up
+
+- `settings.listDepartments` and `settings.deleteDepartment` previously used unfiltered relation counts for employees. A corrupted foreign-company Employee → Department scalar reference could inflate the displayed count or block the owning company's Department soft-delete.
+- Replaced the relation counts with explicit `employees.company_id = authenticated company_id` group/count queries.
+- Added unit tests and restricted-role PostgreSQL corruption coverage in `settings-company-ownership.integration.test.js`: Company B Employee → Company A Department does not affect Company A's count or prevent Company A from retiring the Department.
+- Exact code/test head `85252e3be138a2a3151cf64b6c8166a947516386`: Backend Tests run 3774 **750 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3115 **passed**.
+- This is one selected aggregate-reader/lifecycle fix. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix and full adversarial coverage are not certified. No production/customer DB, migration or deployment was touched.
