@@ -674,9 +674,10 @@ router.post('/forgot-password', async (req, res) => {
     const companyId = companyResolution.companyId;
     const user = await activeDb.users.findFirst({
       where: { id: companyResolution.userId, email: normalizedEmail, company_id: companyResolution.companyId, is_active: true },
-      include: { employee: true },
+      include: { role: true, employee: true },
     });
-    if (!user) {
+    if (!user || !authService.hasValidCompanyRelations(user)
+        || (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated'))) {
       return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
     }
 
