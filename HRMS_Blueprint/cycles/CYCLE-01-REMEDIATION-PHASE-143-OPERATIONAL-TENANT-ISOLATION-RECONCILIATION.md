@@ -470,3 +470,25 @@ The above closes selected onboarding scalar-reference paths only. It does not ce
 ### Scope boundary
 
 This closes the reviewed Department aggregate/count paths only. Other aggregate projections and the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix still require reconciliation. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged. No production/customer database, production migration or deployment was used.
+
+
+## Follow-up batch — 2026-12-17: Training and Payroll aggregate ownership
+
+### Training nomination and attendance counts
+
+- `trainingService.list` previously returned unfiltered relation counts for nominations and attendance. The child tables hold scalar `employee_id` values without an Employee relation, so a corrupted Company B employee reference on a Company A training row could affect Company A's displayed totals.
+- The list now resolves Employee IDs belonging to the authenticated company and groups nominations/attendance only for those employee IDs and the returned company-owned training IDs. Empty training/employee sets short-circuit to zero counts.
+- Added `backend/test/training-list-count-ownership.test.js` and extended `training-company-ownership.integration.test.js` under the restricted Operational application role with Company A and Company B nomination/attendance rows. Company A's list counts only Company A's rows.
+
+### Payroll salary-structure counts
+
+- `payrollService.listSalaryStructures` previously used an unfiltered `_count.employee_salaries` relation count. A foreign Employee salary row corrupted to reference Company A's Salary Structure could inflate Company A's structure count.
+- The list now groups employee salary rows by structure only where the related Employee belongs to the authenticated company.
+- Added `backend/test/payroll-salary-structure-count-ownership.test.js` and restricted-role PostgreSQL fixture `payroll-salary-structure-count-ownership.integration.test.js` with a Company B Employee salary deliberately referencing Company A's Salary Structure. Company A's displayed count excludes that row.
+
+### Exact-head verification
+
+- Exact code/test head: `c148807f8644ef978266d6543f89d1c45c88ae11`.
+- Backend Tests run 3782: **754 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3123: **passed**.
+- These are selected aggregate projection fixes, not full module or tenant-isolation certification. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
