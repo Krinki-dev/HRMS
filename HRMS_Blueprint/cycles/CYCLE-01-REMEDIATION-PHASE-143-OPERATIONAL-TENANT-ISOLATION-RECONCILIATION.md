@@ -340,3 +340,29 @@ The follow-on scan identified company-owned Employee records whose optional Depa
 ### Remaining scope boundary
 
 The fixes and new restricted-role fixture close only the reviewed nested Employee → Department/Designation read projections. They do not prove all parent-owned scalar references or all 87 Prisma models. The complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix, all remaining child ownership paths and the global/dormant model disposition remain open. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
+
+
+## Follow-up batch — 2026-12-17: authentication and notification relation ownership
+
+### Source findings and fixes
+
+1. **Authentication Employee/Role references:** password login loaded a user's Employee and Role relations without checking that either belonged to the user's authenticated Operational company. OTP login, refresh-token renewal and one-time-token exchange repeated the same unscoped relation loading. A corrupt Company A User → Company B Employee/Role could therefore affect login payload identity, signed employee ID, role name/permissions or session renewal before the normal Operational request guard ran.
+   - Added `authService.hasValidCompanyRelations(user)` to reject a user whose loaded Role or linked Employee belongs to another company.
+   - Applied the fail-closed check to password login, OTP login, refresh-token renewal and OTT exchange. Existing deleted/terminated Employee checks remain in place.
+   - Added auth company-selection regression assertions for the relation checks and all four entry/session paths.
+
+2. **Role-assignment notification references:** notification stakeholder selection loaded Role and Employee relations without independent company validation; role assignment lookup also fetched the Role by ID alone.
+   - Stakeholder selection now accepts only company-owned Roles and no longer loads unused Employee relations.
+   - Role-assignment notification resolves the target Role by ID + company ID and resolves the target Employee by ID + company ID before using the employee name. A foreign Employee reference falls back to the account email rather than exposing foreign employee data.
+   - Added `backend/test/event-notifier-company-ownership.integration.test.js`, using the restricted Operational application role and deliberately corrupted Company A User → Company B Employee and Company B Role references. The test stubs outbound email to prevent provider activity and asserts the notification content/audience remain company-scoped.
+
+### Exact-head verification
+
+- Exact code/test head: `3d5e0a7cb89f1db2a3675c636cc865ea67740162`.
+- Backend Tests run 3729: **739 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3070: **passed**.
+- No production/customer database, production migration, deployment or live provider operation was used.
+
+### Scope boundary
+
+These checks close the reviewed auth/notification relation paths only. They do not certify every user/role/employee relation or the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0** and PR #24 remains open and unmerged.
