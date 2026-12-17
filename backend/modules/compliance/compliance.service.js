@@ -267,7 +267,7 @@ const complianceService = {
   },
 
   missingUAN: async (db, companyId) => {
-    return db.employees.findMany({
+    const employees = await db.employees.findMany({
       where: {
         company_id: companyId,
         status:     'active',
@@ -277,9 +277,15 @@ const complianceService = {
       select: {
         id: true, first_name: true, last_name: true,
         employee_code: true, date_of_joining: true,
-        department: { select: { name: true } },
+        department: { select: { name: true, company_id: true } },
       },
     });
+    return employees.map((employee) => ({
+      ...employee,
+      department: employee.department?.company_id === companyId
+        ? { name: employee.department.name }
+        : null,
+    }));
   },
 
   updateUAN: async (db, companyId, updates) => db.$transaction(async (tx) => {
