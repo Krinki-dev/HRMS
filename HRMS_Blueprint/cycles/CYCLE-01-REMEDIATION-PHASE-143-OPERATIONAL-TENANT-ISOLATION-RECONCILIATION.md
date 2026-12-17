@@ -391,3 +391,35 @@ These checks close the reviewed auth/notification relation paths only. They do n
 ### Scope boundary
 
 These changes close the reviewed Role catalogue/assignment/count/notification paths only. They do not certify every role/user reference or the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
+
+
+## Follow-up batch — 2026-12-17: onboarding scalar references and candidate consent ownership
+
+### Employee onboarding draft (`employee_onboarding_draft.employee_id`)
+
+- Revalidated the existing `saveStep` guard: a supplied Employee ID is resolved using `id + authenticated company_id + non-deleted state + allowed active employment status` before the draft is updated. The draft itself is scoped by `id + company_id`.
+- Hardened `getDraft` and `listDrafts` so a corrupted foreign-company/deleted Employee reference is returned as `employeeId: null`, not as a foreign identifier.
+- Hardened `completeDraft` to validate any linked Employee against the draft company before completion and to fail closed when the draft or linked Employee is not owned by that company. Completion remains repeatable for a valid draft.
+- Extended `employee-nested-company-ownership.integration.test.js` under the restricted Operational application role: a Company A draft is deliberately corrupted to reference a Company B Employee; detail/list hide the reference, completion rejects, a foreign Employee cannot be saved, and a same-company Employee can be linked.
+- Extended `employee-nested-ownership.test.js` with service-level read/completion regression coverage.
+- GAP-0118 is fixed for the reviewed draft save/read/complete paths in this PR branch, pending merge. The scalar FK still does not enforce company equality at the database level.
+
+### Candidate onboarding consent (`candidate_onboarding_consents`)
+
+- Source review confirmed public invite resolution validates the invite token, candidate existence/deletion state and `invite.company_id === candidate.company_id`.
+- All candidate-onboarding raw SQL row locks reviewed in `candidate-onboarding.service.js` are parameterized and bind the invite/company; document finalization also locks the candidate by `id + company_id` and consent by invite/company/candidate.
+- Hardened the latest-consent reader to filter by `invite_id + company_id + candidate_id`.
+- Hardened consent withdrawal to update only rows matching `invite_id + company_id + candidate_id + method + active-withdrawal state`.
+- Added unit assertions for the consent read and withdrawal predicates. The candidate verification service's Central raw SQL paths were also source-reviewed: tenant-scoped operations include `tenant_id`; issue/revoke paths additionally bind the company and resolve the Operational Candidate/Employee by `id + company_id` before writing.
+- GST raw SQL was classified separately: `central_gst_records` is an intentionally shared Central public registry, not a tenant-owned Operational model. It is not counted as evidence for Operational company isolation.
+
+### Exact-head verification
+
+- Exact code/test head: `665fe0123105d8bc49c33b7c45bfa5c744a5e28a`.
+- Backend Tests run 3752: **745 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3093: **passed**.
+- The new corrupted Employee onboarding draft integration fixture ran under `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL`. No production/customer database, production migration, deployment or live provider operation was used.
+
+### Scope boundary
+
+The above closes selected onboarding scalar-reference paths only. It does not certify every parent-owned scalar reference or the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
