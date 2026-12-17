@@ -580,3 +580,12 @@ Existing company/employee predicates and route permission gates were observed. E
 - Restricted-role PostgreSQL fixtures deliberately corrupt foreign Employee → Department/Designation/Branch/Shift scalar references and prove the owning company's aggregate results and lifecycle operations are unaffected.
 - Exact code/test head `fe875ca1551bd640c465e8eb66749c6c88f9e390`: Backend Tests run 3788 **760 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3129 **passed**.
 - These are selected Settings aggregate-reader/lifecycle fixes, not full certification. GAP-0002 / Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix is still incomplete.
+
+
+## 2026-12-17 — GAP-0002 Employee document object-key isolation
+
+- Employee-document download now validates `${companyId}/employee-documents/` ownership before MinIO object access; foreign keys return 404 without a MinIO read.
+- Document creation rejects foreign object keys and document metadata redacts keys that do not match the authenticated company prefix.
+- Tests cover the helper, actual download controller with MinIO access stubbed, create-time rejection and metadata redaction. Restricted-role PostgreSQL tests remain green.
+- Exact code/test head `7f36e921b305f1140738c2445799a81a637e93b7`: Backend Tests run 3801 **764 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3142 **passed**.
+- Legacy non-prefixed document object keys require reconciliation; no backfill was run. Other storage domains and the complete Operational matrix remain open. Issue #18 remains OPEN P0.
