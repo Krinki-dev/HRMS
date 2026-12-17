@@ -571,3 +571,12 @@ Existing company/employee predicates and route permission gates were observed. E
 - Restricted-role PostgreSQL fixtures deliberately corrupt these scalar references and prove foreign-company rows do not affect the authenticated company's aggregate results.
 - Exact code/test head `c148807f8644ef978266d6543f89d1c45c88ae11`: Backend Tests run 3782 **754 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3123 **passed**.
 - These are selected aggregate-reader/lifecycle corrections, not full certification. GAP-0002 / Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix is still incomplete.
+
+
+## 2026-12-17 — GAP-0002 Settings org-reference aggregate revalidation
+
+- Department, Designation and Branch employee counts and delete guards now use authenticated-company Employee predicates.
+- Shift active-assignment counts and delete guards now resolve assignment employee IDs against Employees belonging to the authenticated company before grouping/counting.
+- Restricted-role PostgreSQL fixtures deliberately corrupt foreign Employee → Department/Designation/Branch/Shift scalar references and prove the owning company's aggregate results and lifecycle operations are unaffected.
+- Exact code/test head `fe875ca1551bd640c465e8eb66749c6c88f9e390`: Backend Tests run 3788 **760 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3129 **passed**.
+- These are selected Settings aggregate-reader/lifecycle fixes, not full certification. GAP-0002 / Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix is still incomplete.
