@@ -16,4 +16,11 @@ function validateEmployeeDocumentBuffer(buffer, mimeType) {
   return false;
 }
 
-module.exports = { validateEmployeeDocumentBuffer };
+function validateEmployeeDocumentObjectKey(companyId, objectKey) {
+  if (typeof companyId !== 'string' || !companyId.trim()) return false;
+  if (typeof objectKey !== 'string' || !objectKey) return false;
+  const prefix = `${companyId}/employee-documents/`;
+  return objectKey.startsWith(prefix) && objectKey.length > prefix.length;
+}
+
+module.exports = { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey };
