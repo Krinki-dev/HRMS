@@ -591,3 +591,25 @@ This closes the reviewed Central company-document object-key paths only. Other s
 ### Scope boundary
 
 GAP-0113's source-confirmed datasource-propagation defect is fixed for the current process-local queue implementation. Runtime verification across shared-schema, dedicated-schema, dedicated-database, external-cloud and customer-local deployment topologies remains outstanding, as does durable multi-process queue/restart behavior. This does not close Issue #18 or certify the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
+
+
+## Follow-up batch — 2026-12-17: Payroll salary-structure lifecycle ownership
+
+### Source correction
+
+- `listSalaryStructures` already counted salary assignments through company-owned Employees. The adjacent `updateSalaryStructure` and `deleteSalaryStructure` guards counted every `employee_salaries` row by `salary_structure_id` alone.
+- A corrupted Company B Employee → Company A Salary Structure reference could therefore make Company A's structure appear in use and block Company A from updating or soft-deleting its own structure. This was a lifecycle/aggregate ownership inconsistency; it did not establish a cross-company read of the salary row.
+- Both lifecycle counts now use the same Employee relation predicate as the list count: `employee.company_id = authenticated company_id`. The existing `setEmployeeSalary` guard continues to reject foreign/deleted structures before closing current salary history; salary reads also filter the related structure by company and active state.
+
+### Regression and CI evidence
+
+- Extended `backend/test/payroll-salary-structure-count-ownership.test.js` to assert company-scoped update and delete count predicates.
+- Extended `backend/test/payroll-salary-structure-count-ownership.integration.test.js` under the restricted Operational PostgreSQL application role. A Company B Employee is deliberately assigned Company A structures; those foreign assignments do not inflate Company A's count, block Company A's structure update or block its soft-delete. The same fixture retains a positive control proving Company A's own assignment is counted.
+- Exact code/test head: `4ad8537f91c1d88faea6146cf915ff37455b4e08`.
+- Backend Tests run `49969766338`: **770 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49969766467`: **passed**.
+- No production/customer database, migration, deployment or live provider operation was used.
+
+### Scope boundary
+
+This closes the reviewed Payroll Salary Structure list/update/delete ownership-count paths and retains the separate salary assignment/process/LOP checks. It does not certify every Payroll endpoint or the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
