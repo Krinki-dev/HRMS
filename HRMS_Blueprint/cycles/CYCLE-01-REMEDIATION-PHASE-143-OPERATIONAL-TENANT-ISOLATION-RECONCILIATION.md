@@ -423,3 +423,29 @@ These changes close the reviewed Role catalogue/assignment/count/notification pa
 ### Scope boundary
 
 The above closes selected onboarding scalar-reference paths only. It does not certify every parent-owned scalar reference or the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
+
+
+## Follow-up batch — 2026-12-17: Automation worker datasource propagation (GAP-0113)
+
+### Source finding and remediation
+
+- Both mounted KYC start routes previously attempted to recover the tenant database URL through Prisma's undocumented `req.db._datasources` internals. The nested route additionally fell back to `DATABASE_URL` and `DEV_TENANT_DATABASE_URL`; the root route used an environment fallback in its earlier implementation.
+- The in-process queue then created a second Prisma client from the recovered URL. This meant the worker did not necessarily use the same classified tenant database handle that tenant middleware had already resolved for the request.
+- Removed all URL extraction, global/default environment fallbacks and second-client construction from the queue path. Both KYC routes now pass the already-resolved `req.db` handle into `enqueue`; `runWorker` validates that handle and uses it directly. The worker and failure handler share the same client, and queue task updates continue to require both `task_id` and authenticated `company_id`.
+- The queue no longer disconnects this client because it is the middleware's process-cached tenant client, not a queue-owned connection. The existing in-process queue retains the reference until the job completes.
+- The UIDAI automation release gate remains disabled; no external UIDAI portal action was enabled or executed.
+
+### Regression evidence
+
+- Updated `backend/test/automation-worker-company-context.test.js` to reject missing DB/company context, reject URL-only payloads, assert both mounted KYC routes pass `req.db` without private Prisma/environment access, and verify `runWorker` supplies the exact same DB object to the worker and company-scoped update helper.
+- Existing restricted-role PostgreSQL coverage in `backend/test/automation-task-company-ownership.integration.test.js` continues to prove that task status, logs and screenshot writes reject another company's task ID.
+- Exact code/test head: `c806d0ebaf25ac8e995348d57601886ad69425e3`.
+- Backend Tests run 3768 retry: **747 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3109: **passed**.
+- The first run of Backend Tests on the same code head had one unrelated payroll reprocessing failure (`RUN_ALREADY_PROCESSING`); rerunning only that failed job passed all 747 tests. No payroll code was changed for the retry.
+
+### GAP-0113 disposition and limits
+
+- The source-confirmed private-datasource/fallback/second-client defect is fixed for the current in-process KYC queue path and verified by CI. The worker now uses the same middleware-resolved Operational client by object identity rather than attempting to reconstruct a connection string.
+- Deployment-level runtime tests for each supported storage topology and multi-process worker architecture were not performed. The queue is still process-local; this change does not turn it into a durable distributed queue.
+- Issue #18 remains **OPEN P0**. This selected worker fix does not certify the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. PR #24 remains open and unmerged. No production/customer database, production migration, deployment or live provider operation was used.
