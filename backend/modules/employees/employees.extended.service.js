@@ -121,7 +121,7 @@ const draftService = {
       if (!linkedEmployee) throw new Error('NOT_FOUND');
     }
     const updated = await db.employee_onboarding_draft.updateMany({
-      where: { id: draftId, company_id: companyId, is_complete: false },
+      where: { id: draftId, company_id: companyId },
       data: { is_complete: true, last_saved_at: new Date() },
     });
     if (updated.count !== 1) throw new Error('NOT_FOUND');
