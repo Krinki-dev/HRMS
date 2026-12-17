@@ -158,7 +158,7 @@ test('Employee nested bank and document operations cannot cross company boundari
         () => employees.create(db, companyA.id, {
           firstName: 'Foreign',
           lastName: 'Reference',
-          employeeCode: `ORGREF-${label.toUpperCase().replace(/\\s+/g, '-')}`,
+          employeeCode: `ORGREF-${label.toUpperCase().replace(/\s+/g, '-')}`,
           ...reference,
         }),
         { message: 'INVALID_REFERENCE' },
