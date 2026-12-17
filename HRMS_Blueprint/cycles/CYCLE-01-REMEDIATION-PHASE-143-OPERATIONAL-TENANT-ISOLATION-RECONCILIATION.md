@@ -560,3 +560,11 @@ This closes the reviewed Employee Document object-key ownership paths only. Cand
 ### Scope boundary
 
 This closes the reviewed Central company-document object-key paths only. Other storage domains and the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix remain to be reconciled. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
+
+
+## Residual storage exception revalidated — Employee photos (GAP-0037 P1)
+
+- This batch hardens private Employee Documents, Candidate Documents and Central Company Documents. It does **not** change Employee profile-photo storage.
+- `employees.controller.js::uploadPhoto` still stores photos under `/uploads/employees/...`, and `backend/server.js` mounts the entire `backend/uploads` directory through unauthenticated `express.static` before API tenant/auth middleware.
+- Anyone with/guessing a photo URL can retrieve it without an authenticated company/employee check. Product-owner decision on intentional public-avatar visibility is still outstanding; absent explicit public-avatar consent and documented policy, private authenticated delivery remains the safer default.
+- Keep GAP-0037 P1 open. Do not infer that all HRMS file storage is private from the document object-key fixes above.
