@@ -54,7 +54,7 @@ test('attendance and leave ignore a corrupt foreign-company employee shift assig
     data: {
       employee_id: employeeA.id,
       shift_id: foreignShift.id,
-      effective_from: new Date('2027-03-01T00:00:00.000Z'),
+      effective_from: new Date('2026-01-01T00:00:00.000Z'),
     },
   });
 
