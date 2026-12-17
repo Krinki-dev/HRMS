@@ -366,3 +366,28 @@ The fixes and new restricted-role fixture close only the reviewed nested Employe
 ### Scope boundary
 
 These checks close the reviewed auth/notification relation paths only. They do not certify every user/role/employee relation or the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0** and PR #24 remains open and unmerged.
+
+
+## Follow-up batch — 2026-12-17: Role catalogue, assignment and notification ownership
+
+### Source findings and fixes
+
+- The Roles catalogue previously included any `is_system` role regardless of company. Role assignment used the same broad predicate, so a Company A administrator could be offered/assigned a Company B role if that foreign role was marked system.
+- Role user counts used an unfiltered relation count, allowing users from another company with a corrupted `role_id` reference to affect the visible Company A count. Role removal also used an unfiltered count, allowing foreign-company users to block a Company's role lifecycle.
+- The service now includes only company-owned roles plus explicitly global system roles (`company_id IS NULL AND is_system = true`). Role assignment uses the same rule. User counts are grouped through `users.company_id = authenticated company`, and role removal counts users only within the role-owning company.
+- Authentication's company-relation validator now allows only a role owned by the user's company or an explicitly global system role; deleted roles and foreign-company Employee references fail closed.
+- Notification stakeholder selection follows the same company/global-system rule. Role-assignment notifications do not dispatch if the target Role is not owned by the company or explicitly global, and target Employee names are resolved only through company-scoped Employee lookups.
+
+### Regression evidence
+
+- Added `backend/test/roles-company-ownership.test.js` for Role list, assignment, global-role exception, user counts and removal.
+- Extended `backend/test/roles-company-ownership.integration.test.js` with restricted-role PostgreSQL fixtures proving foreign company system roles are excluded, global system roles remain available, foreign users do not inflate role counts or block role removal, and cross-company role assignment is rejected.
+- Extended `backend/test/event-notifier-company-ownership.integration.test.js` to prove a foreign-company system Role does not qualify as a stakeholder or produce a role-assignment alert. Outbound email is stubbed.
+- Exact code/test head: `38ed4ae5d1884ecf277af9956e4612562a58fc3a`.
+- Backend Tests run 3739: **743 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3080: **passed**.
+- No production/customer database, production migration, deployment or live provider operation was used.
+
+### Scope boundary
+
+These changes close the reviewed Role catalogue/assignment/count/notification paths only. They do not certify every role/user reference or the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
