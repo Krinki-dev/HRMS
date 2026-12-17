@@ -29,7 +29,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `branches` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
 | `departments` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
 | `designations` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
-| `employees` | Direct company_id | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
+| `employees` | Direct company_id | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee) |
 | `employee_leave_locks` | Direct company_id | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
 | `users` | Direct company_id | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `roles` | Direct company_id | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
@@ -144,3 +144,19 @@ Issue #18 remains open until every model row has:
 - CI uses the restricted `hrms_operational_app` role for the Operational ownership, payroll and compliance integration database URLs.
 - The follow-up batch added/expanded PostgreSQL evidence for employee organization references, regularization request decisions, expense claim reads, payroll/compliance report readers, payroll publication delivery and compliance filing ownership; it also hardened FnF settlement and provisioning recovery lookup boundaries.
 - The 87-model status counts remain **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. No model is promoted to VERIFIED solely because the full backend suite passes: the suite includes many non-isolation tests and the remaining model-by-model route/worker/import/export inventory is still incomplete.
+
+## NOT_ASSESSED disposition scan — 2026-12-17
+
+A targeted repository-wide backend consumer search was run for each of the 17 NOT_ASSESSED models:
+
+- **15 Operational tables with no active backend consumer found in the indexed source scan:** `compliance_files`, `automation_credentials`, `automation_schedules`, `accounting_integrations`, `tenant_branding`, `temp_exports`, `surveys`, `training_certificates`, `survey_questions`, `survey_responses`, `temp_auth_tokens`, `compoff_records`, `portal_urls`, `sync_conflict_logs`, `system_logs`.
+- **2 Operational schema duplicates with a separate active Central counterpart:** `backup_config` and `tenant_db_config`. Current backup/configuration code uses the Central Prisma client and Central RLS; the Operational copies had no active consumer in the scan. The legacy Operational DB-config route is disabled.
+
+These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. The next action is owner confirmation of whether each is legacy, reserved for a future module, or intended as shared/global data. Dynamic access, generated SQL and deployment-only consumers must be ruled out before any deprecation.
+
+## Latest test checkpoint — 2026-12-17
+
+- Tested code/test head: `b1ce039b0c832364f6dffa85d9c05ae788ba0ad3`.
+- Backend Tests run `49974643785` (#3856): **777 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49974643631` (#3197): **passed**.
+- The latest additional test covers employee workbook import/export under the restricted Operational role: foreign-company department name is rejected, same-company department/designation/branch import succeeds, and export excludes the foreign employee.
