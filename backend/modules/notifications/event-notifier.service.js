@@ -471,9 +471,19 @@ const eventNotifier = {
 
   async notifyRegularizationDecision({ db, tenantId, companyId, requestId, decision, reason }) {
     if (!requestId) return;
-    const request = await db.regularization_requests.findFirst({
-      where: { id: requestId },
-    });
+    // regularization_requests has no declared Employee relation or company_id.
+    // Resolve the child through its Employee in SQL so a guessed foreign request
+    // ID is never read outside the authenticated company's ownership boundary.
+    const requestRows = await db.$queryRaw`
+      SELECT rr.employee_id
+      FROM regularization_requests AS rr
+      INNER JOIN employees AS e ON e.id = rr.employee_id
+      WHERE rr.id = ${requestId}
+        AND e.company_id = ${companyId}
+        AND e.deleted_at IS NULL
+      LIMIT 1
+    `;
+    const request = requestRows[0];
     if (!request) return;
 
     const employee = await db.employees.findFirst({
