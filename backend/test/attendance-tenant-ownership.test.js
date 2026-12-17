@@ -34,6 +34,7 @@ test('check-in scopes the effective shift to the authenticated company and does 
   };
   await service.checkIn(db, companyA, 'employee-a');
   assert.deepEqual(shiftWhere.shift, { company_id: companyA, deleted_at: null, is_active: true });
+  assert.equal(shiftWhere.deleted_at, null, 'soft-deleted assignments must not affect check-in');
   assert.equal(shiftWhere.employee_id, 'employee-a');
   assert.equal(created.location_lat, null);
   assert.equal(created.location_lng, null);
@@ -63,6 +64,7 @@ test('check-out scopes the effective shift to the authenticated company', async 
   };
   await service.checkOut(db, companyA, 'employee-a');
   assert.deepEqual(shiftWhere.shift, { company_id: companyA, deleted_at: null, is_active: true });
+  assert.equal(shiftWhere.deleted_at, null, 'soft-deleted assignments must not affect check-out');
   assert.equal(shiftWhere.employee_id, 'employee-a');
   assert.deepEqual(updateWhere, { id: 'attendance-a', check_out: null });
 });
