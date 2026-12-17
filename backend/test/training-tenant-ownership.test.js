@@ -120,3 +120,121 @@ test('training detail excludes feedback authored by employees from another compa
   assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
   assert.equal(result.feedback[0].employee.id, employeeA);
 });
+
+
+test('training creation rejects a trainer employee from another company before writing', async () => {
+  let createCalled = false;
+  const db = {
+    $transaction: async (callback) => callback({
+      employees: { findFirst: async ({ where, select }) => {
+        assert.deepEqual(where, {
+          id: employeeB,
+          company_id: companyA,
+          deleted_at: null,
+          status: { in: ['active', 'probation', 'notice'] },
+        });
+        assert.deepEqual(select, { id: true });
+        return null;
+      } },
+      departments: { findFirst: async () => { throw new Error('department lookup must not run'); } },
+      trainings: { create: async () => { createCalled = true; } },
+    }),
+  };
+
+  await assert.rejects(
+    service.create(db, companyA, {
+      name: 'Cross-company trainer attempt',
+      trainerEmpId: employeeB,
+      targetDeptId: 'department-a',
+      startDate: '2027-01-10',
+    }),
+    /NOT_FOUND/,
+  );
+  assert.equal(createCalled, false);
+});
+
+test('training creation rejects inactive or soft-deleted same-company trainers', async () => {
+  let createCalled = false;
+  const db = {
+    $transaction: async (callback) => callback({
+      employees: { findFirst: async () => null },
+      departments: { findFirst: async () => { throw new Error('department lookup must not run'); } },
+      trainings: { create: async () => { createCalled = true; } },
+    }),
+  };
+
+  await assert.rejects(
+    service.create(db, companyA, {
+      name: 'Inactive trainer attempt',
+      trainerEmpId: employeeA,
+      startDate: '2027-01-10',
+    }),
+    /NOT_FOUND/,
+  );
+  assert.equal(createCalled, false);
+});
+
+test('training creation rejects a target department from another company before writing', async () => {
+  let createCalled = false;
+  const db = {
+    $transaction: async (callback) => callback({
+      employees: { findFirst: async () => ({ id: employeeA }) },
+      departments: { findFirst: async ({ where, select }) => {
+        assert.deepEqual(where, {
+          id: 'department-b',
+          company_id: companyA,
+          is_active: true,
+          deleted_at: null,
+        });
+        assert.deepEqual(select, { id: true });
+        return null;
+      } },
+      trainings: { create: async () => { createCalled = true; } },
+    }),
+  };
+
+  await assert.rejects(
+    service.create(db, companyA, {
+      name: 'Cross-company department attempt',
+      trainerEmpId: employeeA,
+      targetDeptId: 'department-b',
+      startDate: '2027-01-10',
+    }),
+    /NOT_FOUND/,
+  );
+  assert.equal(createCalled, false);
+});
+
+test('training creation accepts active same-company trainer and department references', async () => {
+  let createData;
+  const db = {
+    $transaction: async (callback) => callback({
+      employees: { findFirst: async ({ where }) => {
+        assert.equal(where.company_id, companyA);
+        assert.equal(where.deleted_at, null);
+        return { id: employeeA };
+      } },
+      departments: { findFirst: async ({ where }) => {
+        assert.equal(where.company_id, companyA);
+        assert.equal(where.is_active, true);
+        assert.equal(where.deleted_at, null);
+        return { id: 'department-a' };
+      } },
+      trainings: { create: async ({ data }) => {
+        createData = data;
+        return { id: 'training-new', ...data };
+      } },
+    }),
+  };
+
+  const result = await service.create(db, companyA, {
+    name: 'Valid same-company training',
+    trainerEmpId: employeeA,
+    targetDeptId: 'department-a',
+    startDate: '2027-01-10',
+  });
+
+  assert.equal(result.company_id, companyA);
+  assert.equal(createData.trainer_employee_id, employeeA);
+  assert.equal(createData.target_dept_id, 'department-a');
+});
