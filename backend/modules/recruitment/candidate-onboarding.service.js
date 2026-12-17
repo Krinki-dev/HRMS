@@ -80,7 +80,7 @@ async function getSession(db, token) {
 async function selectMethod(db, token, method) {
   if (!['zip_upload', 'web_automation'].includes(method)) throw new Error('INVALID_ONBOARDING_METHOD');
   return db.$transaction(async tx => {
-    const { invite, candidate } = await resolveInvite(tx, token);
+    const { invite } = await resolveInvite(tx, token);
     const locked = await tx.$queryRaw`
       SELECT id FROM candidate_onboarding_invites
       WHERE id = ${invite.id}
@@ -141,7 +141,7 @@ async function recordZipConsent(db, token, accepted, metadata = {}) {
 
 async function withdrawConsent(db, token) {
   return db.$transaction(async tx => {
-    const { invite } = await resolveInvite(tx, token);
+    const { invite, candidate } = await resolveInvite(tx, token);
     const locked = await tx.$queryRaw`
       SELECT id FROM candidate_onboarding_invites
       WHERE id = ${invite.id}
