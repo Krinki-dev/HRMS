@@ -264,9 +264,17 @@ const performanceService = {
     const emps   = await db.employees.findMany({
       where: { id: { in: empIds }, company_id: companyId },
       select: { id: true, first_name: true, last_name: true, employee_code: true,
-                department: { select: { name: true } } },
+                department: { select: { name: true, company_id: true } } },
     });
-    const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
+    const empMap = Object.fromEntries(emps.map((employee) => {
+      const department = employee.department;
+      if (!department) return [employee.id, employee];
+      const { company_id: departmentCompanyId, ...publicDepartment } = department;
+      return [employee.id, {
+        ...employee,
+        department: departmentCompanyId === companyId ? publicDepartment : null,
+      }];
+    }));
 
     return appraisals.map(a => ({ ...a, employee: empMap[a.employee_id] || null }));
   },
