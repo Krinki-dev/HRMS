@@ -302,7 +302,7 @@ const eventNotifier = {
       getStakeholderUsers(db, companyId),
     ]);
 
-    if (!user) return;
+    if (!user || !role) return;
     const employee = user.employee_id
       ? await db.employees.findFirst({
           where: { id: user.employee_id, company_id: companyId, deleted_at: null },
