@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const employeeService = require('../modules/employees/employees.service');
+const employeeController = require('../modules/employees/employees.controller');
+const minio = require('../shared/utils/minio');
 const { checkSensitivePermission } = require('../shared/middleware/permission');
 const { validateEmployeeDocumentObjectKey } = require('../modules/employees/employeeDocumentValidation');
 const controller = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.controller.js'), 'utf8');
@@ -105,4 +107,37 @@ test('employee document downloads require an object key under the authenticated 
   const guardIndex = controller.indexOf('validateEmployeeDocumentObjectKey(req.user.companyId, document.file_url)');
   const objectReadIndex = controller.indexOf('minio.minioClient.getObject(minio.BUCKET_NAME, document.file_url');
   assert.ok(guardIndex >= 0 && objectReadIndex > guardIndex, 'company prefix must be validated before MinIO object access');
+});
+
+
+test('employee document download rejects a foreign-company object key before MinIO access', async () => {
+  const originalGetDocumentFile = employeeService.getDocumentFile;
+  const originalGetObject = minio.minioClient.getObject;
+  let minioReadCalled = false;
+  employeeService.getDocumentFile = async () => ({
+    id: 'document-a',
+    file_url: 'company-b/employee-documents/private.pdf',
+    file_name: 'private.pdf',
+  });
+  minio.minioClient.getObject = () => { minioReadCalled = true; };
+
+  const res = {
+    statusCode: null,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+
+  try {
+    await employeeController.downloadDocument({
+      db: {},
+      user: { companyId: 'company-a' },
+      params: { id: 'employee-a', did: 'document-a' },
+    }, res);
+    assert.equal(res.statusCode, 404);
+    assert.equal(minioReadCalled, false);
+  } finally {
+    employeeService.getDocumentFile = originalGetDocumentFile;
+    minio.minioClient.getObject = originalGetObject;
+  }
 });
