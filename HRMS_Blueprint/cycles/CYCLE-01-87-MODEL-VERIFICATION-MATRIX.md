@@ -178,3 +178,15 @@ These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. 
 - Tenant Migration PostgreSQL Integration run `49983887042` (#3223): **passed**.
 - Payroll processing now excludes soft-deleted employee shift assignments. The real PostgreSQL payroll fixture adds a later-effective, soft-deleted all-days-off assignment for an employee with a valid active shift; payroll still uses the active shift's working-day policy.
 - The 87-model status remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN.
+
+
+## Follow-up source review and exact-head CI recheck — 2026-12-17
+
+- Source head reviewed: `fb9a345f13158e9d9701a998322e24278d9aab75`.
+- Re-read the mounted Attendance dashboard/list/unmarked and shift readers; monthly Attendance and Payroll report controllers; Leave dashboard, calendar, list, pending approvals and decision paths; and Performance dashboard, team goal/appraisal, approval and finalization paths.
+- Reviewed report readers bind Attendance/Payslip rows through Employees in the authenticated company. The report department projection checks the related Department company before returning its name. Performance dashboard/team readers constrain child rows to active employee IDs from the authenticated company; the restricted-role two-company corruption suite is `performance-company-ownership.integration.test.js`. Leave list/approval readers bind both Employee company and Leave Type company; the pending-approval manager path additionally binds the reporting line.
+- Initial raw-SQL discovery/review pass: Attendance regularization reads join `regularization_requests` to Employees and require `e.company_id` plus active Employee state; Recruitment employee-code allocation filters Employees by `company_id`; Employee advisory-lock SQL only serializes an Employee key and does not read tenant data. The other matched Central metadata/provisioning SQL sites are separate from Operational tenant data and use the Central RLS/platform-admin wrappers where inspected. This is a targeted source pass, not a claim that every dynamic/raw SQL site has been exhausted.
+- No new cross-company data exposure was established in these reviewed paths. Soft-deleted Employee visibility and full manager authorization policy remain separate review questions; they are not silently promoted to verified here.
+- Exact-head Backend Tests run `49984319555` (#3886): **783 passed, 0 failed, 0 skipped**; job `154072642512`. The job created disposable Central/Operational PostgreSQL databases, created the restricted Operational application role, ran the backend suite, and all workflow steps completed successfully.
+- Exact-head Tenant Migration PostgreSQL Integration run `49984319562` (#3227): **success**.
+- This recheck changes no model status. Inventory remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; Issue #18 remains OPEN and PR #24 remains unmerged. No production/customer database or deployment was used.
