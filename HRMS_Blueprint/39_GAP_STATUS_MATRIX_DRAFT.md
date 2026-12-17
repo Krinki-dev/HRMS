@@ -561,3 +561,13 @@ Existing company/employee predicates and route permission gates were observed. E
 - Unit test proves DB object identity at the worker boundary and company-scoped task update. Existing restricted-role PostgreSQL tests cover foreign task ID rejection for status, log and screenshot writes.
 - Exact code/test head `c806d0ebaf25ac8e995348d57601886ad69425e3`: Backend Tests run 3768 retry passed 747/747, zero skips; Tenant Migration PostgreSQL Integration run 3109 passed.
 - Keep topology-specific runtime verification and durable multi-process worker behavior as residual acceptance. UIDAI automation remains disabled. This does not close Issue #18 or certify the full Operational matrix.
+
+
+## 2026-12-17 — GAP-0002 selected aggregate-reader revalidation
+
+- Department employee counts and Department soft-delete guards now use company-filtered Employee queries; a foreign Employee scalar reference cannot inflate counts or block deletion.
+- Training nomination/attendance counts now include only child rows whose Employee ID resolves to the authenticated company.
+- Payroll salary-structure employee counts now include only salary rows whose related Employee belongs to the authenticated company.
+- Restricted-role PostgreSQL fixtures deliberately corrupt these scalar references and prove foreign-company rows do not affect the authenticated company's aggregate results.
+- Exact code/test head `c148807f8644ef978266d6543f89d1c45c88ae11`: Backend Tests run 3782 **754 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3123 **passed**.
+- These are selected aggregate-reader/lifecycle corrections, not full certification. GAP-0002 / Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix is still incomplete.
