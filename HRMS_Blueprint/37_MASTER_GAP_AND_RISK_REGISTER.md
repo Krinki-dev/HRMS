@@ -1784,3 +1784,9 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - GAP-0105 and GAP-0084 now have restricted-role two-company PostgreSQL evidence for the reviewed create paths. They remain not closed because their scalar parent references still lack schema-level composite same-company guarantees and broader lifecycle coverage is incomplete.
 - GAP-0104 Recruitment has create/update/conversion source checks and unit regressions; its restricted-role PostgreSQL fixture remains pending. GAP-0108 Audit list/count has company-scoped query-builder tests; route-level two-company list/count/cursor API proof remains pending.
 - No model was promoted to VERIFIED. Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
+
+
+## Audit-log pagination regression follow-up — 2026-12-17
+
+- Extended backend/test/audit-company-ownership.integration.test.js to seed two Company A audit events and one Company B event with deterministic timestamps. Through the actual mounted list handler and restricted Operational PostgreSQL role, the test now asserts Company A-only count, first-page ordering, hasMore/cursor, second-page results and no Company B rows; export and foreign detail checks remain.
+- This closes the prior test-inventory gap for route-level list/count/cursor pagination evidence in the disposable restricted-role environment, pending exact-head CI. Production role/catalog validation remains outside this CI proof.
