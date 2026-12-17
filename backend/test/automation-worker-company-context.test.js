@@ -40,3 +40,46 @@ test('nested KYC route passes the middleware-resolved database handle without a 
   assert.doesNotMatch(source, /DEV_TENANT_DATABASE_URL|DATABASE_URL|_datasources/);
   assert.match(source, /db: req\.db/);
 });
+
+
+test('worker receives the exact middleware-resolved database handle and company-scoped helpers', async () => {
+  const workerPath = require.resolve('../modules/automation/kyc/kyc.worker');
+  const previousWorker = require.cache[workerPath];
+  const calls = [];
+  const db = {
+    automation_tasks: {
+      updateMany: async (args) => {
+        calls.push(args);
+        return { count: 1 };
+      },
+    },
+  };
+  require.cache[workerPath] = {
+    id: workerPath,
+    filename: workerPath,
+    loaded: true,
+    exports: {
+      run: async (taskId, payload, helpers) => {
+        assert.equal(taskId, 'task-a');
+        assert.equal(helpers.db, db);
+        assert.equal(payload.companyId, 'company-a');
+        await helpers.updateTask(taskId, { status: 'completed' });
+      },
+    },
+  };
+
+  try {
+    await queue.runWorker('task-a', {
+      db,
+      companyId: 'company-a',
+      centralTenantId: 'tenant-a',
+    });
+    assert.deepEqual(calls, [{
+      where: { id: 'task-a', company_id: 'company-a' },
+      data: { status: 'completed' },
+    }]);
+  } finally {
+    if (previousWorker) require.cache[workerPath] = previousWorker;
+    else delete require.cache[workerPath];
+  }
+});
