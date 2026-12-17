@@ -1758,3 +1758,11 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Current branch source also validates an asset's optional branch at create time by id + company_id + is_active + deleted_at: null inside a transaction. Added tests in backend/test/assets-tenant-ownership.test.js for foreign branch rejection and valid same-company branch selection.
 - Asset return now checks the active allocation's employee by id + company_id + deleted_at: null before mutation. Added a corrupted foreign-employee allocation regression proving neither allocation nor asset is updated. GAP-0027 remains open for full atomicity/concurrency and restricted-role lifecycle evidence; GAP-0084 is source-fixed with focused tests added but pending exact-head CI and DB-level constraints.
 - No 87-model status was promoted. No production/customer DB, migration, or deployment was used.
+
+
+## Audit-log list query ownership follow-up — 2026-12-17
+
+- Current source binds the mounted audit-log root list/count to req.db and authenticated company_id; the exact same company-scoped where object is passed to count and findMany. Actor hydration independently scopes Users and Employees to that company. Export and detail are also company-scoped. Earlier Phase 52/53 source descriptions are stale relative to current branch source.
+- Extracted the list filter construction into backend/modules/audit/auditQuery.js and added backend/test/audit-query-ownership.test.js covering unconditional company binding, optional filter composition and non-admin exclusion of sensitive events.
+- GAP-0108 is source-fixed with focused query-builder tests added; route-level two-company list/count/cursor/API and restricted-role PostgreSQL evidence remain pending. Not closed.
+- No production/customer database, migration or deployment was used.
