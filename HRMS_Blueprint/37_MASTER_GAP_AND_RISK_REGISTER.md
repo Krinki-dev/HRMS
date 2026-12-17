@@ -1717,3 +1717,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Restricted-role PostgreSQL corruption coverage deliberately links a Company B Employee to Company A Department, Designation and Branch and creates a Company B Employee Shift assignment to Company A Shift. Company A counts remain unaffected and the foreign references do not block Company A soft-deletion.
 - Exact code/test head `fe875ca1551bd640c465e8eb66749c6c88f9e390`: Backend Tests run 3788 **760 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3129 **passed**.
 - These close selected Settings aggregate/count paths only. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix is not certified. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 Employee document object-key ownership follow-up
+
+- Employee-document downloads previously trusted raw `employee_documents.file_url` after validating only the Employee/document database parent. MinIO object reads did not verify that the object key belonged to the authenticated company.
+- Added a company-prefix validator for the MinIO key layout `${companyId}/employee-documents/`. Document creation rejects foreign keys; metadata responses redact foreign keys; download returns 404 before MinIO access if the key is not owned by the authenticated company.
+- Tests cover the helper, actual controller behavior with MinIO read stubbed, create-time rejection and metadata redaction. Existing restricted-role PostgreSQL parent-ownership coverage remains green.
+- Exact code/test head `7f36e921b305f1140738c2445799a81a637e93b7`: Backend Tests run 3801 **764 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3142 **passed**.
+- Legacy document rows with non-prefixed object keys are now redacted/unavailable until reconciled; no backfill was performed. Other storage domains remain to be reviewed. GAP-0002 / Issue #18 remains OPEN P0. No production/customer storage or database was touched.
