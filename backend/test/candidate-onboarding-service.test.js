@@ -94,12 +94,19 @@ test('ZIP consent cannot be recorded unless ZIP upload was selected', async () =
   );
 });
 
-test('ZIP upload is blocked when no active consent exists', async () => {
-  const { db } = mockDb({ consent: null });
+test('ZIP upload requires active consent for the same invite, company and candidate', async () => {
+  const { db, calls } = mockDb({ consent: null });
   await assert.rejects(
     onboarding.uploadZip(db, token, Buffer.from('PK\\x03\\x04'), 'docs.zip'),
     { message: 'ACTIVE_ZIP_CONSENT_REQUIRED' },
   );
+  assert.deepEqual(calls.consentQuery.where, {
+    invite_id: invite.id,
+    company_id: invite.company_id,
+    candidate_id: invite.candidate_id,
+    method: 'zip_upload',
+    withdrawn_at: null,
+  });
 });
 
 
