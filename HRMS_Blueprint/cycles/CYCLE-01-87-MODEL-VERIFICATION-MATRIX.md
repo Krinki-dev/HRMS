@@ -135,3 +135,12 @@ Issue #18 remains open until every model row has:
 7. Test evidence recorded with commit SHA, workflow run, pass/fail/skip counts and exact suite names.
 
 **Important:** Static Prisma classification is not tenant-isolation proof. A passing selected-module suite does not close the 87-model audit.
+
+## Latest CI checkpoint — 2026-12-17
+
+- Tested code/test head: `95d2b21c70701486b6d03952e163b5b30ba25795`.
+- Backend Tests run `49973687928` (#3852): **776 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49973687904` (#3193): **passed**.
+- CI uses the restricted `hrms_operational_app` role for the Operational ownership, payroll and compliance integration database URLs.
+- The follow-up batch added/expanded PostgreSQL evidence for employee organization references, regularization request decisions, expense claim reads, payroll/compliance report readers, payroll publication delivery and compliance filing ownership; it also hardened FnF settlement and provisioning recovery lookup boundaries.
+- The 87-model status counts remain **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. No model is promoted to VERIFIED solely because the full backend suite passes: the suite includes many non-isolation tests and the remaining model-by-model route/worker/import/export inventory is still incomplete.
