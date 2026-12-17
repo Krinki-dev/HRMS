@@ -121,8 +121,10 @@ async function retryTenantProvisioning({
     const adminRows = await tenantClient.$queryRaw`
       SELECT id, company_id, role_id
       FROM users
-      WHERE LOWER(email) = LOWER(${tenantRows.admin_email})
+      WHERE company_id = ${tenantRows.operational_company_id}::uuid
+        AND LOWER(email) = LOWER(${tenantRows.admin_email})
         AND is_active = true
+        AND deleted_at IS NULL
       LIMIT 2
     `;
     const roleRows = companyRows.length === 1 && adminRows.length === 1 && adminRows[0].role_id
