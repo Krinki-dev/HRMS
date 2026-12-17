@@ -640,3 +640,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - GAP-0094 reviewed paths now have a restricted-role PostgreSQL corruption test: Company A employee → Company B shift; Leave working-day calculation and Attendance check-in/check-out ignore the foreign shift. Soft-deleted shift assignments are excluded by Attendance, Leave and Settings replacement paths.
 - Payroll bonus add/remove now has restricted-role positive/negative tests; remove validates employee company before deletion and payroll preflight avoids loading amount/note fields before ownership checks.
 - The 87-model ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN until exhaustive model/path and database catalog proof is complete.
+
+### Latest payroll shift follow-up — 2026-12-17
+
+- Payroll `processRun` now filters `employee_shifts.deleted_at IS NULL`; its related Shift remains constrained by authenticated company.
+- Restricted-role PostgreSQL payroll integration uses a later-effective soft-deleted all-days-off assignment and confirms it does not override the active shift policy.
+- Tested code/test head `8cb0fdc2a185cab37755884fec35b48f40447d1d`: Backend Tests run `49983887039` (**783 passed, 0 failed, 0 skipped**); Tenant Migration PostgreSQL Integration run `49983887042` (**passed**).
+- Issue #18 remains OPEN; model ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
