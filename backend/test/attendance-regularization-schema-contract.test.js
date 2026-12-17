@@ -267,7 +267,7 @@ test('check-out selects the effective employee shift using declared fields', asy
 
   assert.equal(shiftQuery.where.employee_id, EMPLOYEE_A);
   assert.ok(shiftQuery.where.effective_from.lte instanceof Date);
-  assert.equal(Object.hasOwn(shiftQuery.where, 'deleted_at'), false);
+  assert.equal(shiftQuery.where.deleted_at, null, 'soft-deleted shift assignments must be ignored');
 });
 
 test('shift creation writes the declared grace-period fields', async () => {
