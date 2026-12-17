@@ -49,6 +49,22 @@ async function assertCompanyPayrollBonuses(tx, companyId, bonuses) {
   if (employees.length !== employeeIds.length) throw new Error('INVALID_PAYROLL_BONUS_OWNERSHIP');
 }
 
+function sanitizeEmployeeOrgReferences(employee, companyId) {
+  if (!employee) return employee;
+  const safe = { ...employee };
+  for (const relationName of ['department', 'designation']) {
+    const relation = safe[relationName];
+    if (!relation) continue;
+    if (relation.company_id !== companyId) {
+      safe[relationName] = null;
+      continue;
+    }
+    const { company_id: _companyId, ...publicFields } = relation;
+    safe[relationName] = publicFields;
+  }
+  return safe;
+}
+
 const payrollService = {
 
   getDashboard: async (db, companyId) => {
@@ -684,8 +700,8 @@ const payrollService = {
         employee: {
           select: {
             id: true, first_name: true, last_name: true, employee_code: true,
-            department:  { select: { name: true } },
-            designation: { select: { name: true } },
+            department:  { select: { name: true, company_id: true } },
+            designation: { select: { name: true, company_id: true } },
             bank_accounts: {
               where:  { is_primary: true, deleted_at: null },
               select: { bank_name: true, ifsc_code: true, account_number: true },
@@ -709,7 +725,11 @@ const payrollService = {
       );
     }
 
-    return { data: filtered, run, cursor: filtered.at(-1)?.id || null, hasMore: payslips.length === limit };
+    const safeFiltered = filtered.map((payslip) => ({
+      ...payslip,
+      employee: sanitizeEmployeeOrgReferences(payslip.employee, companyId),
+    }));
+    return { data: safeFiltered, run, cursor: safeFiltered.at(-1)?.id || null, hasMore: payslips.length === limit };
   },
 
   getPayslip: async (db, runId, empId, companyId) => {
@@ -722,8 +742,8 @@ const payrollService = {
         employee: {
           select: {
             id: true, first_name: true, last_name: true, employee_code: true,
-            department:    { select: { name: true } },
-            designation:   { select: { name: true } },
+            department:    { select: { name: true, company_id: true } },
+            designation:   { select: { name: true, company_id: true } },
             uan_number: true, esi_ip_number: true,
             bank_accounts: { where: { is_primary: true, deleted_at: null }, take: 1 },
           },
@@ -731,7 +751,10 @@ const payrollService = {
       },
     });
     if (!payslip) throw new Error('NOT_FOUND');
-    return payslip;
+    return {
+      ...payslip,
+      employee: sanitizeEmployeeOrgReferences(payslip.employee, companyId),
+    };
   },
 
   updatePayslip: async (db, runId, empId, data, companyId) => db.$transaction(async (tx) => {
@@ -1054,12 +1077,18 @@ const payrollService = {
     const payslips = await db.payslips.findMany({
       where:   { payroll_run_id: run.id, employee: { company_id: companyId, deleted_at: null } },
       include: {
-        employee: { select: { first_name: true, last_name: true, employee_code: true, department: { select: { name: true } } } },
+        employee: { select: { first_name: true, last_name: true, employee_code: true, department: { select: { name: true, company_id: true } } } },
       },
       orderBy: { employee: { employee_code: 'asc' } },
     });
 
-    return { run, payslips };
+    return {
+      run,
+      payslips: payslips.map((payslip) => ({
+        ...payslip,
+        employee: sanitizeEmployeeOrgReferences(payslip.employee, companyId),
+      })),
+    };
   },
 
   bankTransferReport: async (db, companyId, month, year) => {
