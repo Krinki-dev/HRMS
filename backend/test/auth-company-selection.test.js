@@ -91,7 +91,8 @@ test('authentication fails closed when a user references a foreign-company Emplo
   const helperStart = service.indexOf('hasValidCompanyRelations(user)');
   const helperEnd = service.indexOf('buildUserPayload(', helperStart);
   const helper = service.slice(helperStart, helperEnd);
-  assert.match(helper, /user\.role\.company_id !== user\.company_id/);
+  assert.match(helper, /user\.role\.company_id === user\.company_id/);
+  assert.match(helper, /user\.role\.company_id == null && user\.role\.is_system === true/);
   assert.match(helper, /user\.employee\.company_id !== user\.company_id/);
 
   const loginStart = service.indexOf('async validateUserLogin(');
