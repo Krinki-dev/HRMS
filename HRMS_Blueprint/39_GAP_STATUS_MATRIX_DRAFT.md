@@ -631,3 +631,12 @@ Existing company/employee predicates and route permission gates were observed. E
 - Tested code/test head `b1ce039b0c832364f6dffa85d9c05ae788ba0ad3`; Backend Tests run `49974643785`: **777 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `49974643631`: **passed**.
 - The 17 NOT_ASSESSED models received a targeted consumer scan: 15 have no active Operational backend consumer found; `backup_config` and `tenant_db_config` are unused Operational copies with separate Central/RLS-backed counterparts. Owner confirmation remains required; no deprecation is implied.
 - The 87-model ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN.
+
+### 2026-12-17 — latest exact-head verification supersedes prior 777-test checkpoint
+
+- Tested code/test head `4c965c20c6a1454cb21c50078ddb8592c03c78c5`.
+- Backend Tests run `49983403201`: **783 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49983403177`: **passed**.
+- GAP-0094 reviewed paths now have a restricted-role PostgreSQL corruption test: Company A employee → Company B shift; Leave working-day calculation and Attendance check-in/check-out ignore the foreign shift. Soft-deleted shift assignments are excluded by Attendance, Leave and Settings replacement paths.
+- Payroll bonus add/remove now has restricted-role positive/negative tests; remove validates employee company before deletion and payroll preflight avoids loading amount/note fields before ownership checks.
+- The 87-model ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN until exhaustive model/path and database catalog proof is complete.
