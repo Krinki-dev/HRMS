@@ -26,18 +26,26 @@ const rolesService = {
     const roles = await db.roles.findMany({
       where: {
         deleted_at: null,
-        OR: [{ company_id: companyId }, { is_system: true }],
+        OR: [{ company_id: companyId }, { company_id: null, is_system: true }],
       },
       orderBy: { created_at: 'asc' },
-      include: { _count: { select: { users: true } } },
     });
+    const roleIds = roles.map((role) => role.id);
+    const userCounts = roleIds.length
+      ? await db.users.groupBy({
+          by: ['role_id'],
+          where: { company_id: companyId, role_id: { in: roleIds } },
+          _count: { _all: true },
+        })
+      : [];
+    const countByRole = new Map(userCounts.map((row) => [row.role_id, row._count._all]));
 
     return roles.map(r => ({
       id:          r.id,
       name:        r.name,
       description: r.description,
       isSystem:    r.is_system,
-      userCount:   r._count.users,
+      userCount:   countByRole.get(r.id) || 0,
       permissions: safeJSON(r.permissions),
     }));
   },
@@ -83,11 +91,11 @@ const rolesService = {
   remove: async (db, companyId, id) => {
     const role = await db.roles.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
-      include: { _count: { select: { users: true } } },
     });
     if (!role) throw new Error('NOT_FOUND');
     if (role.is_system) throw new Error('SYSTEM_ROLE');
-    if (role._count.users > 0) throw new Error('ROLE_IN_USE');
+    const assignedUsers = await db.users.count({ where: { role_id: id, company_id: companyId } });
+    if (assignedUsers > 0) throw new Error('ROLE_IN_USE');
 
     return db.roles.update({ where: { id }, data: { deleted_at: new Date() } });
   },
@@ -95,7 +103,7 @@ const rolesService = {
   assignRole: async (db, companyId, userId, roleId) => {
     
     const role = await db.roles.findFirst({
-      where: { id: roleId, deleted_at: null, OR: [{ company_id: companyId }, { is_system: true }] },
+      where: { id: roleId, deleted_at: null, OR: [{ company_id: companyId }, { company_id: null, is_system: true }] },
     });
     if (!role) throw new Error('ROLE_NOT_FOUND');
 
