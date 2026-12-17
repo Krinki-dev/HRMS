@@ -11,6 +11,7 @@ test('payroll publication delivery ledger retries failures and claims concurrent
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: TENANT_DB_URL } } });
   const payrollService = require('../modules/payroll/payroll.service');
+  const complianceService = require('../modules/compliance/compliance.service');
   const emailService = require('../shared/utils/emailService');
   const originalSendPayslip = emailService.sendPayslip;
   const companies = [];
@@ -177,6 +178,10 @@ test('payroll publication delivery ledger retries failures and claims concurrent
         net_salary: 249000,
         pf_employee: 1200,
         esi_employee: 300,
+        pt: 500,
+        tds: 700,
+        lwf_employee: 800,
+        lwf_employer: 900,
       },
     });
 
@@ -185,10 +190,29 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     const pf = await payrollService.pfStatement(db, company.id, run.month, run.year);
     const esi = await payrollService.esiStatement(db, company.id, run.month, run.year);
     const payslips = await payrollService.listPayslips(db, run.id, company.id);
+    const compliancePf = await complianceService.pfSummary(db, company.id, run.month, run.year);
+    const complianceEsi = await complianceService.esiSummary(db, company.id, run.month, run.year);
+    const compliancePt = await complianceService.ptSummary(db, company.id, run.month, run.year);
+    const complianceTds = await complianceService.tdsSummary(db, company.id, run.month, run.year);
+    const complianceLwf = await complianceService.lwfSummary(db, company.id, run.month, run.year);
+    const form16 = await complianceService.generateForm16(db, company.id, '2028-29');
 
-    for (const rows of [monthly.payslips, bank.payslips, pf.payslips, esi.payslips, payslips.data]) {
-      assert.ok(rows.every((row) => row.employee_id !== foreignEmployee.id));
+    const employeeRows = [
+      monthly.payslips,
+      bank.payslips,
+      pf.payslips,
+      esi.payslips,
+      payslips.data,
+      compliancePf.employees,
+      complianceEsi.employees,
+      compliancePt.employees,
+      complianceTds.employees,
+      complianceLwf.employees,
+    ];
+    for (const rows of employeeRows) {
+      assert.ok(rows.every((row) => row.employee_id !== foreignEmployee.id && row.employeeId !== foreignEmployee.id));
     }
+    assert.ok(!form16.employees.some((employee) => employee.employeeCode === foreignEmployee.employee_code));
     await assert.rejects(
       payrollService.getPayslip(db, run.id, foreignEmployee.id, company.id),
       /NOT_FOUND/
