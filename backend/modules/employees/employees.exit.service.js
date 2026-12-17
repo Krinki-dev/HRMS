@@ -69,12 +69,16 @@ async function findCompanyExit(db, companyId, employeeId, tx = db) {
 }
 
 async function findCompanySettlement(tx, exitId, employeeId) {
-  const settlement = await tx.fnf_settlements.findFirst({ where: { exit_id: exitId, employee_id: employeeId } });
-  if (!settlement) return null;
+  const settlement = await tx.fnf_settlements.findFirst({
+    where: { exit_id: exitId, employee_id: employeeId },
+  });
+  if (settlement) return settlement;
+
   // fnf_settlements has scalar employee_id and no declared company relation.
-  // The scoped exit is not enough: prove the settlement's employee is the same.
-  if (settlement.employee_id !== employeeId) throw new Error('SETTLEMENT_NOT_FOUND');
-  return settlement;
+  // Detect a corrupt foreign settlement without loading its sensitive fields.
+  const anySettlementForExit = await tx.fnf_settlements.count({ where: { exit_id: exitId } });
+  if (anySettlementForExit > 0) throw new Error('SETTLEMENT_NOT_FOUND');
+  return null;
 }
 
 const employeeExitService = {
