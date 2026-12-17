@@ -935,7 +935,9 @@ const payrollService = {
   updateSalaryStructure: async (db, id, companyId, data) => {
     const s = await db.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
-    const assignedCount = await db.employee_salaries.count({ where: { salary_structure_id: id } });
+    const assignedCount = await db.employee_salaries.count({
+      where: { salary_structure_id: id, employee: { company_id: companyId } },
+    });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     const components = data.components === undefined ? s.components : JSON.stringify(validateSalaryComponents(data.components));
     return db.salary_structures.update({
