@@ -25,10 +25,16 @@ const draftService = {
       where: { id: draftId, company_id: companyId, is_complete: false },
     });
     if (!d) return null;
+    const linkedEmployee = d.employee_id
+      ? await db.employees.findFirst({
+          where: { id: d.employee_id, company_id: companyId, deleted_at: null },
+          select: { id: true },
+        })
+      : null;
     const step1 = stripSensitiveAadhaarFields(safeJson(d.step1_data, {}));
     return {
       id: d.id,
-      employeeId: d.employee_id,
+      employeeId: linkedEmployee?.id || null,
       currentStep: d.current_step,
       completedSteps: safeJson(d.completed_steps, []),
       step1,
@@ -102,10 +108,23 @@ const draftService = {
   },
 
   async completeDraft(db, companyId, draftId) {
-    await db.employee_onboarding_draft.updateMany({
+    const draft = await db.employee_onboarding_draft.findFirst({
       where: { id: draftId, company_id: companyId },
+      select: { employee_id: true },
+    });
+    if (!draft) throw new Error('NOT_FOUND');
+    if (draft.employee_id) {
+      const linkedEmployee = await db.employees.findFirst({
+        where: { id: draft.employee_id, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!linkedEmployee) throw new Error('NOT_FOUND');
+    }
+    const updated = await db.employee_onboarding_draft.updateMany({
+      where: { id: draftId, company_id: companyId, is_complete: false },
       data: { is_complete: true, last_saved_at: new Date() },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
     return { completed: true };
   },
 
@@ -125,12 +144,20 @@ const draftService = {
         completed_steps: true, step1_data: true, last_saved_at: true,
       },
     });
+    const linkedEmployeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))];
+    const ownedEmployees = linkedEmployeeIds.length
+      ? await db.employees.findMany({
+          where: { id: { in: linkedEmployeeIds }, company_id: companyId, deleted_at: null },
+          select: { id: true },
+        })
+      : [];
+    const ownedEmployeeIds = new Set(ownedEmployees.map((employee) => employee.id));
 
     return rows.map(d => {
       const p = safeJson(d.step1_data);
       return {
         draftId: d.id,
-        employeeId: d.employee_id,
+        employeeId: ownedEmployeeIds.has(d.employee_id) ? d.employee_id : null,
         currentStep: d.current_step,
         completedSteps: safeJson(d.completed_steps, []),
         name: p
