@@ -624,3 +624,10 @@ Existing company/employee predicates and route permission gates were observed. E
 - The 87-model matrix is now maintained at `cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md`: **70 NEEDS_RECHECK, 17 NOT_ASSESSED, 0 VERIFIED**. No global or model-level blanket closure is inferred from selected tests.
 - Verification checkpoint: code/test head `95d2b21c70701486b6d03952e163b5b30ba25795`; Backend Tests run `49973687928` (**776/776, 0 failed, 0 skipped**); Tenant Migration PostgreSQL Integration run `49973687904` (**passed**).
 - **Issue #18 remains OPEN** until all 87 models have complete route/service/worker/raw-SQL/import/export evidence, adversarial two-company tests, and database catalog/constraint/grant verification.
+
+### Latest evidence superseding the previous checkpoint — 2026-12-17
+
+- Employee workbook import/export now has restricted-role PostgreSQL evidence: foreign-company reference rejected, same-company references accepted, export excludes foreign employee.
+- Tested code/test head `b1ce039b0c832364f6dffa85d9c05ae788ba0ad3`; Backend Tests run `49974643785`: **777 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `49974643631`: **passed**.
+- The 17 NOT_ASSESSED models received a targeted consumer scan: 15 have no active Operational backend consumer found; `backup_config` and `tenant_db_config` are unused Operational copies with separate Central/RLS-backed counterparts. Owner confirmation remains required; no deprecation is implied.
+- The 87-model ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN.
