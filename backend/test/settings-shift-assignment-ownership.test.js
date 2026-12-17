@@ -91,7 +91,13 @@ test('valid shift assignment deduplicates IDs and writes inside one transaction'
 
   assert.deepEqual(result, { assigned: 2 });
   assert.equal(db.calls.transaction, 1);
+  assert.deepEqual(db.calls.activeQuery, {
+    employee_id: { in: [EMPLOYEE_A, EMPLOYEE_B] },
+    effective_to: null,
+    deleted_at: null,
+  });
   assert.equal(db.calls.updates.length, 2);
+  assert.ok(db.calls.updates.every((args) => args.where.deleted_at === null));
   assert.equal(db.calls.creates.length, 2);
   assert.deepEqual(db.calls.creates.map(x => x.data.employee_id), [EMPLOYEE_A, EMPLOYEE_B]);
   assert.ok(db.calls.creates.every(x => x.data.shift_id === SHIFT_A));
