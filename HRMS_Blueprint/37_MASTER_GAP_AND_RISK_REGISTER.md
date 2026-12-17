@@ -1790,3 +1790,11 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 
 - Extended backend/test/audit-company-ownership.integration.test.js to seed two Company A audit events and one Company B event with deterministic timestamps. Through the actual mounted list handler and restricted Operational PostgreSQL role, the test now asserts Company A-only count, first-page ordering, hasMore/cursor, second-page results and no Company B rows; export and foreign detail checks remain.
 - This closes the prior test-inventory gap for route-level list/count/cursor pagination evidence in the disposable restricted-role environment, pending exact-head CI. Production role/catalog validation remains outside this CI proof.
+
+
+## Audit pagination defect fix and exact-head verification — 2026-12-17
+
+- The expanded two-company restricted-role audit integration test exposed that GET /audit cursor pagination reused the cursor row because the query omitted skip: 1. Fixed the mounted query to skip the cursor row and use deterministic created_at DESC, id DESC ordering.
+- backend/test/audit-company-ownership.integration.test.js now proves the count excludes Company B rows, Company A first-page ordering/cursor, second-page non-duplication and completion, plus export and foreign detail rejection. The test passed in the exact-head run.
+- Exact code/test head bc8cf3e06435f5243e8b0975cd86154a554e3986: Backend Tests run 50031192564 (#3910), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50031192479 (#3251), **passed**.
+- GAP-0108 now has restricted-role route-level list/count/cursor/export/detail proof in disposable CI. Live deployed Operational role/catalog verification and remaining wider audit lifecycle/permission checks are still not certified.
