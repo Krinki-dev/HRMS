@@ -514,3 +514,27 @@ This closes the reviewed Department aggregate/count paths only. Other aggregate 
 ### Scope boundary
 
 These changes close the reviewed Settings aggregate/count paths only. They do not certify every parent-owned scalar reference or the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
+
+
+## Follow-up batch — 2026-12-17: Employee document object-key ownership
+
+### Source finding and remediation
+
+- MinIO employee-document uploads use the object-key layout `${companyId}/employee-documents/${uuid}${extension}` via `minio.buildObjectName`.
+- `employees.getDocumentFile` validated that the requested Employee and document belonged together, but `downloadDocument` then passed `document.file_url` directly to `minioClient.getObject`. It did not verify the object key's company prefix. A corrupted Company A document row pointing at a Company B object key could therefore cause a cross-company object read.
+- `addDocument` also accepted a caller-supplied `fileUrl` without validating its ownership prefix, and `getDocuments` returned raw `file_url` values.
+- Added `validateEmployeeDocumentObjectKey(companyId, objectKey)`. Document creation now rejects a non-empty key outside the authenticated company's `employee-documents` prefix with a controlled 400. Document metadata reads redact invalid keys to `null`; employee response formatting also suppresses invalid keys. The download controller returns 404 for a missing/foreign key before calling MinIO.
+- Existing uploads created by `minio.uploadFile(companyId, 'employee-documents', ...)` continue to satisfy the required prefix. Legacy rows with non-prefixed `file_url` values now have the URL redacted and cannot be downloaded until separately reconciled; no bulk data migration/backfill was run.
+
+### Regression evidence
+
+- Extended `backend/test/employee-document-security.test.js` to test valid/foreign key classification, prove the actual download handler does not call MinIO for a foreign key, reject foreign keys at creation, and redact foreign keys from document metadata.
+- Updated the restricted-role `employee-nested-company-ownership.integration.test.js` fixture to use the actual company-owned MinIO key format.
+- Exact code/test head: `7f36e921b305f1140738c2445799a81a637e93b7`.
+- Backend Tests run 3801: **764 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3142: **passed**.
+- No real MinIO object, production/customer storage, production database, migration or deployment was accessed.
+
+### Scope boundary
+
+This closes the reviewed Employee Document object-key ownership paths only. Candidate-document paths already enforce their company prefix; other storage domains and legacy object-key reconciliation remain separate work. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
