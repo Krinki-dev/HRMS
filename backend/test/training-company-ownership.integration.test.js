@@ -37,6 +37,12 @@ test('training nominations and attendance cannot reference another company emplo
   const nominationB = await db.training_nominations.create({
     data: { training_id: training.id, employee_id: employeeB.id, status: 'nominated' },
   });
+  const attendanceA = await db.training_attendance.create({
+    data: { training_id: training.id, employee_id: employeeA.id, attended: true },
+  });
+  const attendanceB = await db.training_attendance.create({
+    data: { training_id: training.id, employee_id: employeeB.id, attended: true },
+  });
   const feedbackA = await db.training_feedback.create({
     data: { training_id: training.id, employee_id: employeeA.id, overall_rating: 5, comments: 'Company A feedback' },
   });
@@ -46,12 +52,17 @@ test('training nominations and attendance cannot reference another company emplo
 
   t.after(async () => {
     await db.training_feedback.deleteMany({ where: { id: { in: [feedbackA.id, feedbackB.id] } } });
+    await db.training_attendance.deleteMany({ where: { id: { in: [attendanceA.id, attendanceB.id] } } });
     await db.training_nominations.deleteMany({ where: { id: { in: [nominationA.id, nominationB.id] } } });
     await db.trainings.deleteMany({ where: { company_id: companyA.id } });
     await db.departments.deleteMany({ where: { id: { in: [departmentA.id, departmentB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
+
+  const listedTrainings = await trainingService.list(db, companyA.id);
+  const listedTraining = listedTrainings.find((row) => row.id === training.id);
+  assert.deepEqual(listedTraining._count, { nominations: 1, attendance: 1 });
 
   const nominations = await trainingService.listNominations(db, companyA.id, training.id);
   assert.deepEqual(nominations.map((row) => row.employee_id), [employeeA.id]);
