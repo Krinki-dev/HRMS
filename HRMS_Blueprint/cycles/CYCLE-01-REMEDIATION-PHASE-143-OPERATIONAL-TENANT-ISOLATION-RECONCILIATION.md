@@ -314,3 +314,29 @@ These are recorded as open audit work, not treated as fixed by the Employee serv
 ### Scope boundary
 
 Issue #18 remains **OPEN P0**. Exact-head CI proves the listed regressions only; it does not certify the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. PR #24 remains open and unmerged. No production/customer database, migration, deployment or live provider operation was touched.
+
+
+## Follow-up batch — 2026-12-17: nested Employee → Department read projections
+
+### Source fixes
+
+The follow-on scan identified company-owned Employee records whose optional Department relation could still point at another company's Department in legacy/corrupt data. The Employee row was scoped, but nested Department names were not independently checked.
+
+- **Attendance:** dashboard attendance records, not-marked employee rows, unmarked list and monthly report now select Department company ownership and suppress foreign Department projections. The formatted dashboard response emits null for a suppressed Department.
+- **Reports:** monthly attendance and payroll summaries now select Department company ownership and suppress foreign Department projections. When a Department filter is supplied, the filter additionally requires that Department to belong to the authenticated company.
+- **Leave:** pending approvals and leave reports now select Department company ownership and suppress foreign Department projections.
+- **Performance:** team appraisal results now select Department company ownership and suppress a foreign Department projection.
+- Earlier Payroll and Compliance fixes remain in place; this batch completes the nested Department/Designation projections found by the current source scan in those reviewed modules.
+
+### Regression evidence
+
+- Added `backend/test/nested-parent-read-ownership.test.js` for fast service/controller regression coverage.
+- Added `backend/test/nested-parent-read-ownership.integration.test.js`, which creates two companies under the restricted Operational application role and deliberately corrupts Company A Employee → Company B Department. It exercises Attendance dashboard/unmarked/monthly readers, Leave pending/report readers, Performance team appraisals, and both Reports endpoints against PostgreSQL.
+- Exact code/test head: `23565952e079583e1a4bdb59f325a8df98ecefbe`.
+- Backend Tests run 3721: **737 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3062: **passed**.
+- No production/customer database, production migration, deployment or live provider operation was used.
+
+### Remaining scope boundary
+
+The fixes and new restricted-role fixture close only the reviewed nested Employee → Department/Designation read projections. They do not prove all parent-owned scalar references or all 87 Prisma models. The complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix, all remaining child ownership paths and the global/dormant model disposition remain open. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
