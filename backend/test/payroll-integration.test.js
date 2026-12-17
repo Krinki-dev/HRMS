@@ -374,7 +374,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     const detailed = await payrollService.getPayslip(db, run.id, emp1.id, companyA.id);
     assert.equal(detailed.employee.department, null);
     const monthly = await payrollService.monthlyReport(db, companyA.id, MONTH, YEAR);
-    const monthlyEmployee = monthly.payslips.find((row) => row.employee_code === 'A-001')?.employee;
+    const monthlyEmployee = monthly.payslips.find((row) => row.employee.employee_code === 'A-001')?.employee;
     assert.equal(monthlyEmployee.department, null);
   });
 
