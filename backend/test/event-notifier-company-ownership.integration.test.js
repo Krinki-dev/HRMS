@@ -19,7 +19,7 @@ test('role notifications validate nested Employee and Role ownership before comp
     data: { company_id: companyA.id, name: 'HR Admin', permissions: '[]' },
   });
   const roleB = await db.roles.create({
-    data: { company_id: companyB.id, name: 'Company B Admin', permissions: '[]' },
+    data: { company_id: companyB.id, name: 'HR Admin', permissions: '[]' },
   });
   const employeeB = await db.employees.create({
     data: {
