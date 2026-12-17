@@ -40,8 +40,10 @@ module.exports = async function requireCompanyContext(req, res, next) {
         role: { select: { company_id: true, is_system: true, deleted_at: true } },
       },
     });
+    const roleIsCompanyOwned = user?.role?.company_id === companyId;
+    const roleIsGlobalSystem = user?.role?.company_id == null && user?.role?.is_system === true;
     if (!user || !user.role || user.role.deleted_at ||
-        (!user.role.is_system && user.role.company_id !== companyId)) {
+        (!roleIsCompanyOwned && !roleIsGlobalSystem)) {
       return sendError(
         res,
         ERROR_CODES.FORBIDDEN,
