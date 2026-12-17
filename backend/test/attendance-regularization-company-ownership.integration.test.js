@@ -11,6 +11,7 @@ test('Attendance regularization reads and decisions are scoped through employee 
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
   const attendance = require('../modules/attendance/attendance.service');
+  const eventNotifier = require('../modules/notifications/event-notifier.service');
   t.after(() => db.$disconnect());
 
   const companyA = await db.companies.create({ data: { name: 'Regularization Isolation A' } });
@@ -51,6 +52,13 @@ test('Attendance regularization reads and decisions are scoped through employee 
       () => attendance.rejectRegularization(db, requestB.id, companyA.id, 'company-a-approver', 'Not authorized for this company'),
       { message: 'NOT_FOUND' },
     );
+    await eventNotifier.notifyRegularizationDecision({
+      db,
+      tenantId: 'tenant-a',
+      companyId: companyA.id,
+      requestId: requestB.id,
+      decision: 'approved',
+    });
 
     const unchanged = await db.regularization_requests.findUnique({
       where: { id: requestB.id },
@@ -77,7 +85,7 @@ test('Attendance regularization reads and decisions are scoped through employee 
     );
   });
 
-  await t.test('Company A can submit a request for its own employee', async () => {
+  await t.test('Company A can submit, approve and reject its own requests', async () => {
     const created = await attendance.submitRegularization(db, employeeA.id, companyA.id, {
       date: '2026-12-11',
       requestedCheckIn: '2026-12-11T04:00:00.000Z',
@@ -86,5 +94,24 @@ test('Attendance regularization reads and decisions are scoped through employee 
     });
     assert.equal(created.employee_id, employeeA.id);
     assert.equal(created.status, 'pending');
+
+    await attendance.approveRegularization(db, created.id, companyA.id, 'company-a-approver');
+    const approved = await db.regularization_requests.findUnique({ where: { id: created.id } });
+    assert.equal(approved.status, 'approved');
+    const attendanceRecord = await db.attendance.findFirst({
+      where: { employee_id: employeeA.id, date: new Date('2026-12-11T00:00:00.000Z') },
+    });
+    assert.ok(attendanceRecord);
+    assert.equal(attendanceRecord.status, 'present');
+
+    const toReject = await attendance.submitRegularization(db, employeeA.id, companyA.id, {
+      date: '2026-12-12',
+      requestedCheckIn: '2026-12-12T04:00:00.000Z',
+      requestedCheckOut: '2026-12-12T12:00:00.000Z',
+      reason: 'Forgot to record attendance check out',
+    });
+    await attendance.rejectRegularization(db, toReject.id, companyA.id, 'company-a-approver', 'Request not supported');
+    const rejected = await db.regularization_requests.findUnique({ where: { id: toReject.id } });
+    assert.equal(rejected.status, 'rejected');
   });
 });
