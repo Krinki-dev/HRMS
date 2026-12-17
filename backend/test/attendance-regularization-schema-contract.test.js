@@ -112,11 +112,11 @@ test('approval rejects a foreign-company request in the ownership-bound lookup b
     service.approveRegularization(db, 'request-b', COMPANY_A, 'manager-a'),
     /NOT_FOUND/
   );
-  assert.match(sql, /INNER JOIN employees AS e ON e\\.id = rr\\.employee_id/);
-  assert.match(sql, /rr\\.id =/);
-  assert.match(sql, /rr\\.status =/);
-  assert.match(sql, /e\\.company_id =/);
-  assert.match(sql, /e\\.deleted_at IS NULL/);
+  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /rr\.id =/);
+  assert.match(sql, /rr\.status =/);
+  assert.match(sql, /e\.company_id =/);
+  assert.match(sql, /e\.deleted_at IS NULL/);
   assert.deepEqual(values, ['request-b', 'pending', COMPANY_A]);
   assert.equal(attendanceWrite, false);
   assert.equal(requestWrite, false);
@@ -157,8 +157,8 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
 
   await service.approveRegularization(db, 'request-a', COMPANY_A, 'manager-a');
 
-  assert.match(sql, /INNER JOIN employees AS e ON e\\.id = rr\\.employee_id/);
-  assert.match(sql, /e\\.company_id =/);
+  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /e\.company_id =/);
   assert.deepEqual(values, ['request-a', 'pending', COMPANY_A]);
   assert.equal(attendanceArgs.update.check_in, requestedCheckIn);
   assert.equal(attendanceArgs.update.check_out, requestedCheckOut);
