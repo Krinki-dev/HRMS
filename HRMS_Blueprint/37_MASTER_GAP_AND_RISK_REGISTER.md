@@ -1775,3 +1775,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - GAP-0104 is source-fixed with focused regression evidence; restricted-role PostgreSQL proof remains pending. Not closed.
 - Combined current code/test head c56dbea1f13ae045d73711b5ee7a84c4dbf9ccef also includes Training trainer/department, Asset branch/corrupted return, and Audit list filter regressions. Backend Tests run 50029000751 (#3898): 797 passed, 0 failed, 0 skipped. Tenant Migration PostgreSQL Integration run 50029000784 (#3239): passed.
 - No 87-model inventory status was promoted. No production/customer database, migration or deployment was used.
+
+
+## Restricted-role scalar parent ownership verification — 2026-12-17
+
+- Added backend/test/scalar-parent-reference-company-ownership.integration.test.js. It connects using OPERATIONAL_RESTRICTED_TEST_DATABASE_URL (the non-owner Operational application role), creates two companies in one disposable Operational database, and verifies foreign trainer/department references in Training and foreign Branch references in Asset are rejected while same-company references succeed.
+- Exact PR-head verification at 4f1b6df1f045481ec8a218835a48cdb2f5c1aea0: Backend Tests run 50029760149 (#3903), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50029760289 (#3244), **passed**. A prior attempt failed in an unrelated Payroll publication fixture with ALREADY_EXISTS; rerunning the same exact-head Backend Tests passed, confirming a transient existing test collision rather than a failure in the new ownership suites.
+- GAP-0105 and GAP-0084 now have restricted-role two-company PostgreSQL evidence for the reviewed create paths. They remain not closed because their scalar parent references still lack schema-level composite same-company guarantees and broader lifecycle coverage is incomplete.
+- GAP-0104 Recruitment has create/update/conversion source checks and unit regressions; its restricted-role PostgreSQL fixture remains pending. GAP-0108 Audit list/count has company-scoped query-builder tests; route-level two-company list/count/cursor API proof remains pending.
+- No model was promoted to VERIFIED. Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
