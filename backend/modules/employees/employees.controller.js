@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const minio = require('../../shared/utils/minio');
 const clamavScanner = require('../../shared/utils/clamavScanner');
-const { validateEmployeeDocumentBuffer } = require('./employeeDocumentValidation');
+const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey } = require('./employeeDocumentValidation');
 const svc  = require('./employees.service');
 const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
@@ -223,6 +223,13 @@ module.exports = {
     if (!document.file_url) return sendError(res, ERROR_CODES.NOT_FOUND, 'No file is attached to this document.', 404);
     if (!document.file_url || /^https?:\/\//i.test(document.file_url)) {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'No private file is attached to this document.', 404);
+    }
+    if (!validateEmployeeDocumentObjectKey(req.user.companyId, document.file_url)) {
+      logger.warn('[Employees/DocumentDownload] Rejected object key outside authenticated company prefix', {
+        documentId: document.id,
+        companyId: req.user.companyId,
+      });
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Document file is unavailable.', 404);
     }
     const fileName = path.basename(document.file_name || document.file_url).replace(/["\\\\\r\n]/g, '_');
     const ext = path.extname(fileName).toLowerCase();
