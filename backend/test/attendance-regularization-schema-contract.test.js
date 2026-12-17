@@ -174,18 +174,19 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   assert.ok(updateArgs.data.approved_at instanceof Date);
 });
 
-test('regularization notification does not send for a request whose employee is outside the company', async () => {
-  let employeeQuery;
+test('regularization notification scopes the request lookup through its company-owned employee', async () => {
+  let sql = '';
+  let values = [];
+  let employeeQuery = false;
   let userQuery = false;
   const db = {
-    regularization_requests: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'request-b' });
-        return { id: 'request-b', employee_id: EMPLOYEE_B };
-      },
+    $queryRaw: async (strings, ...params) => {
+      sql = strings.join('');
+      values = params;
+      return [];
     },
     employees: {
-      findFirst: async ({ where }) => { employeeQuery = where; return null; },
+      findFirst: async () => { employeeQuery = true; return null; },
     },
     users: {
       findFirst: async () => { userQuery = true; return null; },
@@ -200,8 +201,13 @@ test('regularization notification does not send for a request whose employee is 
     decision: 'approved',
   });
 
-  assert.deepEqual(employeeQuery, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
-  assert.equal(userQuery, false);
+  assert.match(sql, /INNER JOIN employees AS e ON e\\.id = rr\\.employee_id/);
+  assert.match(sql, /rr\\.id =/);
+  assert.match(sql, /e\\.company_id =/);
+  assert.match(sql, /e\\.deleted_at IS NULL/);
+  assert.deepEqual(values, ['request-b', COMPANY_A]);
+  assert.equal(employeeQuery, false, 'foreign regularization requests must be filtered before employee lookup');
+  assert.equal(userQuery, false, 'foreign regularization requests must not trigger notifications');
 });
 
 
