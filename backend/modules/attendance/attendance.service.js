@@ -80,6 +80,22 @@ const formatMinutes = (totalMinutes) => {
   return `${h}h ${m}m`;
 };
 
+const sanitizeEmployeeOrgReferences = (employee, companyId) => {
+  if (!employee) return employee;
+  const safe = { ...employee };
+  for (const relationName of ['department', 'designation']) {
+    const relation = safe[relationName];
+    if (!relation) continue;
+    if (relation.company_id !== companyId) {
+      safe[relationName] = null;
+      continue;
+    }
+    const { company_id: _companyId, ...publicFields } = relation;
+    safe[relationName] = publicFields;
+  }
+  return safe;
+};
+
 const attendanceService = {
 
   dashboard: async (db, companyId, date) => {
@@ -105,7 +121,7 @@ const attendanceService = {
           employee: {
             select: {
               id: true, first_name: true, last_name: true,
-              employee_code: true, department: { select: { name: true } },
+              employee_code: true, department: { select: { name: true, company_id: true } },
             },
           },
         },
@@ -131,8 +147,11 @@ const attendanceService = {
     return {
       date:      targetDate,
       summary:   { totalActive, present, absent, onLeave, halfDay, notMarked: notMarkedCount, lateCount },
-      records:   todayRecords.map(attendanceService._fmt),
-      notMarked,
+      records:   todayRecords.map((record) => attendanceService._fmt({
+        ...record,
+        employee: sanitizeEmployeeOrgReferences(record.employee, companyId),
+      })),
+      notMarked: notMarked.map((employee) => sanitizeEmployeeOrgReferences(employee, companyId)),
     };
   },
 
@@ -314,7 +333,7 @@ const attendanceService = {
 
   getUnmarked: async (db, companyId, date) => {
     const targetDate = date || todayIST();
-    return db.employees.findMany({
+    const employees = await db.employees.findMany({
       where: {
         company_id: companyId,
         status:     'active',
@@ -323,11 +342,12 @@ const attendanceService = {
       },
       select: {
         id: true, first_name: true, last_name: true, employee_code: true,
-        department:  { select: { name: true } },
-        designation: { select: { name: true } },
+        department:  { select: { name: true, company_id: true } },
+        designation: { select: { name: true, company_id: true } },
       },
       orderBy: [{ first_name: 'asc' }],
     });
+    return employees.map((employee) => sanitizeEmployeeOrgReferences(employee, companyId));
   },
 
   bulkMark: async (db, companyId, userId, { date, records }) => {
@@ -775,6 +795,7 @@ const attendanceService = {
 
     const byEmployee = {};
     for (const r of records) {
+      r.employee = sanitizeEmployeeOrgReferences(r.employee, companyId);
       const id = r.employee_id;
       if (!byEmployee[id]) {
         byEmployee[id] = {
