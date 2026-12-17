@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const employeeService = require('../modules/employees/employees.service');
 const { checkSensitivePermission } = require('../shared/middleware/permission');
+const { validateEmployeeDocumentObjectKey } = require('../modules/employees/employeeDocumentValidation');
+const controller = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.controller.js'), 'utf8');
 
 const routes = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.routes.js'), 'utf8');
 
@@ -90,4 +92,17 @@ test('only explicit sensitive editor permission or trusted platform-admin contex
     true
   );
   assert.equal(invokeSensitiveEdit('Super Admin', {}, true).nextCalled, true);
+});
+
+
+test('employee document downloads require an object key under the authenticated company prefix', () => {
+  assert.equal(validateEmployeeDocumentObjectKey('company-a', 'company-a/employee-documents/doc-1.pdf'), true);
+  assert.equal(validateEmployeeDocumentObjectKey('company-a', 'company-b/employee-documents/doc-2.pdf'), false);
+  assert.equal(validateEmployeeDocumentObjectKey('company-a', 'employee-documents/doc-3.pdf'), false);
+  assert.equal(validateEmployeeDocumentObjectKey('company-a', 'https://storage.example/doc-4.pdf'), false);
+  assert.equal(validateEmployeeDocumentObjectKey('', 'company-a/employee-documents/doc-1.pdf'), false);
+
+  const guardIndex = controller.indexOf('validateEmployeeDocumentObjectKey(req.user.companyId, document.file_url)');
+  const objectReadIndex = controller.indexOf('minio.minioClient.getObject(minio.BUCKET_NAME, document.file_url');
+  assert.ok(guardIndex >= 0 && objectReadIndex > guardIndex, 'company prefix must be validated before MinIO object access');
 });
