@@ -40,7 +40,7 @@ function mockDb({ consent = null } = {}) {
 }
 
 test('candidate onboarding session exposes both methods without leaking token details', async () => {
-  const { db } = mockDb();
+  const { db, calls } = mockDb();
   const result = await onboarding.getSession(db, token);
   assert.deepEqual(calls.consentQuery.where, {
     invite_id: invite.id,
