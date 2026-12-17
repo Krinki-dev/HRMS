@@ -825,7 +825,7 @@ const attendanceService = {
     employeeId:      r.employee_id,
     employee:        r.employee
       ? { id: r.employee.id, fullName: `${r.employee.first_name} ${r.employee.last_name}`,
-          code: r.employee.employee_code, department: r.employee.department?.name }
+          code: r.employee.employee_code, department: r.employee.department?.name || null }
       : null,
     date:            r.date,
     checkIn:         r.check_in,
