@@ -23,8 +23,14 @@ test('Employee nested bank and document operations cannot cross company boundari
   const employeeB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'NEST-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
   });
+  const employeeA2 = await db.employees.create({
+    data: { company_id: companyA.id, employee_code: 'NEST-A-002', first_name: 'Amit', last_name: 'Rao', status: 'active' },
+  });
+  const branchA = await db.branches.create({ data: { company_id: companyA.id, name: 'Company A Branch' } });
   const branchB = await db.branches.create({ data: { company_id: companyB.id, name: 'Company B Branch' } });
+  const departmentA = await db.departments.create({ data: { company_id: companyA.id, name: 'Company A Department' } });
   const departmentB = await db.departments.create({ data: { company_id: companyB.id, name: 'Company B Department' } });
+  const designationA = await db.designations.create({ data: { company_id: companyA.id, name: 'Company A Designation' } });
   const designationB = await db.designations.create({ data: { company_id: companyB.id, name: 'Company B Designation' } });
   const roleB = await db.roles.create({ data: { company_id: companyB.id, name: 'Company B HR', permissions: '{}' } });
   const salaryStructureA = await db.salary_structures.create({
@@ -103,10 +109,10 @@ test('Employee nested bank and document operations cannot cross company boundari
     await db.employee_education.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_family.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_prev_employment.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
-    await db.departments.deleteMany({ where: { id: departmentB.id } });
-    await db.designations.deleteMany({ where: { id: designationB.id } });
-    await db.branches.deleteMany({ where: { id: branchB.id } });
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeA2.id, employeeB.id] } } });
+    await db.departments.deleteMany({ where: { id: { in: [departmentA.id, departmentB.id] } } });
+    await db.designations.deleteMany({ where: { id: { in: [designationA.id, designationB.id] } } });
+    await db.branches.deleteMany({ where: { id: { in: [branchA.id, branchB.id] } } });
     await db.roles.deleteMany({ where: { id: roleB.id } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
@@ -133,6 +139,62 @@ test('Employee nested bank and document operations cannot cross company boundari
     assert.equal(exportRow.designation, null);
     assert.equal(exportRow.branch, null);
     assert.equal(exportRow.manager, null);
+  });
+
+  await t.test('Employee create/update reject foreign organization references and accept same-company references', async () => {
+    await db.employees.update({
+      where: { id: employeeA.id },
+      data: { branch_id: null, department_id: null, designation_id: null, reporting_to: null },
+    });
+
+    const foreignReferences = [
+      { departmentId: departmentB.id, label: 'department' },
+      { designationId: designationB.id, label: 'designation' },
+      { branchId: branchB.id, label: 'branch' },
+      { reportingTo: employeeB.id, label: 'reporting manager' },
+    ];
+    for (const { label, ...reference } of foreignReferences) {
+      await assert.rejects(
+        () => employees.create(db, companyA.id, {
+          firstName: 'Foreign',
+          lastName: 'Reference',
+          employeeCode: `ORGREF-${label.toUpperCase().replace(/\\s+/g, '-')}`,
+          ...reference,
+        }),
+        { message: 'INVALID_REFERENCE' },
+      );
+      await assert.rejects(
+        () => employees.update(db, companyA.id, employeeA.id, reference),
+        { message: 'INVALID_REFERENCE' },
+      );
+    }
+
+    await assert.rejects(
+      () => employees.update(db, companyA.id, employeeA.id, { reportingTo: employeeA.id }),
+      { message: 'INVALID_REFERENCE' },
+    );
+
+    const unchanged = await db.employees.findUnique({
+      where: { id: employeeA.id },
+      select: { department_id: true, designation_id: true, branch_id: true, reporting_to: true },
+    });
+    assert.deepEqual(unchanged, {
+      department_id: null,
+      designation_id: null,
+      branch_id: null,
+      reporting_to: null,
+    });
+
+    const updated = await employees.update(db, companyA.id, employeeA.id, {
+      departmentId: departmentA.id,
+      designationId: designationA.id,
+      branchId: branchA.id,
+      reportingTo: employeeA2.id,
+    });
+    assert.equal(updated.department.id, departmentA.id);
+    assert.equal(updated.designation.id, designationA.id);
+    assert.equal(updated.branch.id, branchA.id);
+    assert.equal(updated.manager.id, employeeA2.id);
   });
 
   await t.test('onboarding draft employee links must belong to the draft company', async () => {
