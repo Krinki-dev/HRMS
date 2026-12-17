@@ -68,7 +68,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `employee_bank_accounts` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
 | `password_resets` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `token_blacklist` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
-| `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Settings writer ownership checks; Attendance check-in/check-out and Leave working-day readers constrain related shift to authenticated company; `employee-shift-company-ownership.integration.test.js` passes a restricted-role two-company corruption fixture for Leave calculation and Attendance check-in/check-out; Settings writer and Attendance/Leave readers ignore soft-deleted assignments. Exact-head CI passed. Full route/writer/catalog proof remains open |
+| `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Settings writer ownership checks; Attendance check-in/check-out, Leave working-day and Payroll processing readers constrain related shift to authenticated company and exclude soft-deleted assignments; `employee-shift-company-ownership.integration.test.js` passes a restricted-role two-company corruption fixture for Leave and Attendance. Payroll integration includes a later-effective deleted all-days-off assignment and verifies it does not override the active shift. Full route/writer/catalog proof remains open |
 | `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
 | `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
 | `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
@@ -170,3 +170,11 @@ These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. 
 - Attendance and Leave shift readers now constrain both the assignment to `deleted_at IS NULL` and the related Shift to the authenticated `company_id`; Settings replacement ignores soft-deleted assignments.
 - Payroll bonus add/remove tests include foreign-company negative and same-company positive controls. Payroll reprocessing test fixtures clean up their deliberate corruption before subsequent subtests.
 - These tests are selected path evidence. The ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; Issue #18 remains open.
+
+## Latest Payroll soft-delete checkpoint — 2026-12-17
+
+- Tested code/test head: `8cb0fdc2a185cab37755884fec35b48f40447d1d`.
+- Backend Tests run `49983887039` (#3882): **783 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49983887042` (#3223): **passed**.
+- Payroll processing now excludes soft-deleted employee shift assignments. The real PostgreSQL payroll fixture adds a later-effective, soft-deleted all-days-off assignment for an employee with a valid active shift; payroll still uses the active shift's working-day policy.
+- The 87-model status remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN.
