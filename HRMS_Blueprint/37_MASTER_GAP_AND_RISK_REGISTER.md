@@ -1766,3 +1766,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Extracted the list filter construction into backend/modules/audit/auditQuery.js and added backend/test/audit-query-ownership.test.js covering unconditional company binding, optional filter composition and non-admin exclusion of sensitive events.
 - GAP-0108 is source-fixed with focused query-builder tests added; route-level two-company list/count/cursor/API and restricted-role PostgreSQL evidence remain pending. Not closed.
 - No production/customer database, migration or deployment was used.
+
+
+## Recruitment requisition parent-ownership verification — 2026-12-17
+
+- Current source validates non-null requisition department, designation and branch IDs through assertRequisitionReferences using authenticated company_id, active state and deleted_at:null. Create/update execute the validation and write in a transaction; candidate conversion revalidates inherited requisition references before Employee creation. Earlier Phase 50/82 statements that these validations were absent are stale relative to current branch source.
+- Added tests in backend/test/recruitment-candidate-conversion.test.js for foreign department on create, foreign branch on update, valid same-company department/designation/branch references; existing candidate-conversion foreign/inactive organization-reference test remains.
+- GAP-0104 is source-fixed with focused regression evidence; restricted-role PostgreSQL proof remains pending. Not closed.
+- Combined current code/test head c56dbea1f13ae045d73711b5ee7a84c4dbf9ccef also includes Training trainer/department, Asset branch/corrupted return, and Audit list filter regressions. Backend Tests run 50029000751 (#3898): 797 passed, 0 failed, 0 skipped. Tenant Migration PostgreSQL Integration run 50029000784 (#3239): passed.
+- No 87-model inventory status was promoted. No production/customer database, migration or deployment was used.
