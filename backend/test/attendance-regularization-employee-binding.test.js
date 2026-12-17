@@ -11,27 +11,26 @@ test('regularization approval compare-and-set retains the company-validated empl
   let updateWhere;
 
   const tx = {
-    regularization_requests: {
-      findFirst: async () => ({
+    $queryRaw: async (strings, ...values) => {
+      const sql = strings.join('');
+      assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+      assert.match(sql, /e\.company_id =/);
+      assert.deepEqual(values, ['request-1', 'pending', companyId]);
+      return [{
         id: 'request-1',
         employee_id: employeeId,
         status: 'pending',
         requested_checkin: null,
         requested_checkout: null,
         date: new Date('2026-12-10T00:00:00.000Z'),
-      }),
+      }];
+    },
+    regularization_requests: {
       updateMany: async ({ where }) => {
         updateWhere = where;
-        // Simulate a concurrent reassignment to Company B after the initial
-        // read/company check but before the approval compare-and-set.
-        return { count: where.employee_id === employeeId ? 0 : 1 };
-      },
-    },
-    employees: {
-      findFirst: async ({ where }) => {
-        assert.equal(where.id, employeeId);
-        assert.equal(where.company_id, companyId);
-        return { id: employeeId };
+        // Simulate a concurrent reassignment to Company B after the
+        // ownership-bound read but before the approval compare-and-set.
+        return { count: 0 };
       },
     },
     attendance: {
