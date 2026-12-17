@@ -658,3 +658,28 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - Backend Tests run `49974643785` (#3856): **777 passed, 0 failed, 0 skipped**.
 - Tenant Migration PostgreSQL Integration run `49974643631` (#3197): **passed**.
 - The 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. The 70 active/partially evidenced rows still require full route/service/worker/raw-SQL/import/export closure. Issue #18 remains OPEN.
+
+## Follow-up batch — 2026-12-17: shift corruption, soft-delete and payroll bonus ownership
+
+### Employee shift ownership
+
+- Attendance check-in/check-out and comp-off shift lookup now exclude soft-deleted `employee_shifts` assignments as well as requiring the related Shift's `company_id` to match the authenticated company.
+- Leave working-day calculation already required both `employee_shifts.deleted_at IS NULL` and `shift.company_id = companyId`.
+- Settings shift replacement now reads and closes only non-deleted active assignments; a stale soft-deleted row can no longer block or be rewritten as an active assignment.
+- Added `backend/test/employee-shift-company-ownership.integration.test.js`, running against the restricted non-owner Operational PostgreSQL role. It deliberately links a Company A employee to a Company B shift with an effective date covering both the current attendance day and the leave test date. It verifies the foreign shift's all-days-off policy, midnight start time and one-hour scheduled duration do not affect Company A Leave calculation or Attendance check-in/check-out.
+- Attendance unit contracts now assert both company ownership and soft-delete predicates. Settings shift assignment unit tests assert deleted rows are excluded from lookup and update.
+
+### Payroll bonus ownership
+
+- `removeBonus` no longer attempts an undeclared Prisma Employee relation on `payroll_bonuses`. It reads only `id` and `employee_id`, validates the employee under authenticated `company_id`, then deletes the bonus.
+- Payroll processing and run deletion now select only bonus identifiers for the ownership preflight; amounts/notes are not loaded before validation.
+- Previous/linked leave encashment preflight reads only identifiers and ownership fields before validation, not sensitive amounts or notes.
+- Added restricted-role PostgreSQL positive/negative controls for bonus creation and deletion. A deliberately foreign bonus fixture is removed at the end of its subtest so later payroll reprocessing tests remain isolated.
+
+### Exact-head verification
+
+- Tested code/test head: `4c965c20c6a1454cb21c50078ddb8592c03c78c5`.
+- Backend Tests run `49983403201` (#3876): **783 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49983403177` (#3217): **passed**.
+- No production/customer database, production migration, deployment or live email provider was used. PostgreSQL CI uses disposable test databases and the restricted Operational application role.
+- The 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Issue #18 remains OPEN; this batch closes only the reviewed shift-reader gap and expands selected payroll evidence, not the full 87-model audit.
