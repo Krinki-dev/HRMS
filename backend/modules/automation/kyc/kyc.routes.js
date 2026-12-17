@@ -243,7 +243,10 @@ router.post('/start-otp', async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
     const companyId = req.user.companyId;
-    const db        = req.db;
+    const db = req.db;
+    if (!db) {
+      return sendError(res, ERROR_CODES.DB_CONNECTION, 'The resolved Operational database is unavailable.', 503);
+    }
 
     const running = await db.automation_tasks.findFirst({
       where: {
@@ -265,10 +268,6 @@ router.post('/start-otp', async (req, res) => {
         input_data:   JSON.stringify({ mode }),
       },
     });
-
-    if (!req.db) {
-      return sendError(res, ERROR_CODES.DB_CONNECTION, 'The resolved Operational database is unavailable.', 503);
-    }
 
     await enqueue('aadhaar_kyc', task.id, {
       aadhaarNumber: clean,
