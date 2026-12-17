@@ -68,7 +68,7 @@ test('Employee nested bank and document operations cannot cross company boundari
     documentName: 'Passport',
     documentNumber: 'P-TEST-001',
     fileName: 'passport.pdf',
-    fileUrl: 'https://example.test/private/passport.pdf',
+    fileUrl: `${companyB.id}/employee-documents/passport.pdf`,
   });
   const addressB = await extended.addressService.upsert(db, companyB.id, employeeB.id, 'local', {
     houseNo: '2B',
