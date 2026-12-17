@@ -48,14 +48,17 @@ test('audit list, detail and export isolate audit rows and actor identity by com
     data: { company_id: companyB.id, role_id: roleB.id, employee_id: employeeB.id, email: 'bilal.audit@example.test', password_hash: 'test-only-hash' },
   });
   const logA = await db.audit_logs.create({
-    data: { company_id: companyA.id, user_id: userA.id, module: 'audit-test', action: 'company_a_event', record_id: 'record-a' },
+    data: { company_id: companyA.id, user_id: userA.id, module: 'audit-test', action: 'company_a_event', record_id: 'record-a', created_at: new Date('2026-12-01T00:00:00.000Z') },
+  });
+  const logA2 = await db.audit_logs.create({
+    data: { company_id: companyA.id, user_id: userA.id, module: 'audit-test', action: 'company_a_event_new', record_id: 'record-a-new', created_at: new Date('2026-12-02T00:00:00.000Z') },
   });
   const logB = await db.audit_logs.create({
-    data: { company_id: companyB.id, user_id: userB.id, module: 'audit-test', action: 'company_b_event', record_id: 'record-b' },
+    data: { company_id: companyB.id, user_id: userB.id, module: 'audit-test', action: 'company_b_event', record_id: 'record-b', created_at: new Date('2026-12-03T00:00:00.000Z') },
   });
 
   t.after(async () => {
-    await db.audit_logs.deleteMany({ where: { id: { in: [logA.id, logB.id] } } });
+    await db.audit_logs.deleteMany({ where: { id: { in: [logA.id, logA2.id, logB.id] } } });
     await db.users.deleteMany({ where: { id: { in: [userA.id, userB.id] } } });
     await db.roles.deleteMany({ where: { id: { in: [roleA.id, roleB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
@@ -64,13 +67,24 @@ test('audit list, detail and export isolate audit rows and actor identity by com
 
   const req = { db, user: { companyId: companyA.id, role: 'admin' }, query: {}, params: {} };
 
-  await t.test('list is company-scoped and resolves actors only within that company', async () => {
-    const res = responseRecorder();
-    await listHandler(req, res);
-    assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.body.data.logs.map((row) => row.action), ['company_a_event']);
-    assert.equal(res.body.data.logs[0].actor.name, 'Asha Rao');
-    assert.equal(res.body.data.logs[0].actor.email, 'asha.audit@example.test');
+  await t.test('list/count/cursor pages remain company-scoped and resolve actors only within that company', async () => {
+    const firstPage = responseRecorder();
+    await listHandler({ ...req, query: { limit: '1' } }, firstPage);
+    assert.equal(firstPage.statusCode, 200);
+    assert.equal(firstPage.body.data.pagination.total, 2, 'count must exclude Company B audit rows');
+    assert.equal(firstPage.body.data.pagination.hasMore, true);
+    assert.equal(firstPage.body.data.pagination.cursor, logA2.id);
+    assert.deepEqual(firstPage.body.data.logs.map((row) => row.action), ['company_a_event_new']);
+    assert.equal(firstPage.body.data.logs[0].actor.name, 'Asha Rao');
+    assert.equal(firstPage.body.data.logs[0].actor.email, 'asha.audit@example.test');
+
+    const secondPage = responseRecorder();
+    await listHandler({ ...req, query: { limit: '1', cursor: firstPage.body.data.pagination.cursor } }, secondPage);
+    assert.equal(secondPage.statusCode, 200);
+    assert.equal(secondPage.body.data.pagination.total, 2);
+    assert.equal(secondPage.body.data.pagination.hasMore, false);
+    assert.equal(secondPage.body.data.pagination.cursor, null);
+    assert.deepEqual(secondPage.body.data.logs.map((row) => row.action), ['company_a_event']);
   });
 
   await t.test('export contains only the authenticated company rows and actor data', async () => {
