@@ -367,6 +367,48 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
   });
 
+  await t.test('bonus create and delete bind the employee to the payroll company', async () => {
+    await assert.rejects(
+      () => payrollService.addBonus(db, run.id, companyA.id, {
+        employee_id: empB.id,
+        amount: 777777,
+        bonus_type: 'foreign-company-probe',
+      }),
+      { message: 'NOT_FOUND' },
+    );
+
+    const ownBonus = await payrollService.addBonus(db, run.id, companyA.id, {
+      employee_id: emp1.id,
+      amount: 12345,
+      bonus_type: 'company-a-positive-control',
+    });
+    assert.equal(ownBonus.employee_id, emp1.id);
+    assert.equal(ownBonus.amount, 12345);
+
+    const foreignBonus = await db.payroll_bonuses.create({
+      data: {
+        payroll_run_id: run.id,
+        employee_id: empB.id,
+        bonus_type: 'foreign-company-delete-probe',
+        amount: 987654,
+        taxable: true,
+      },
+    });
+    await assert.rejects(
+      () => payrollService.removeBonus(db, foreignBonus.id, run.id, companyA.id),
+      { message: 'NOT_FOUND' },
+    );
+    const unchangedForeignBonus = await db.payroll_bonuses.findUnique({
+      where: { id: foreignBonus.id },
+      select: { employee_id: true, amount: true },
+    });
+    assert.deepEqual(unchangedForeignBonus, { employee_id: empB.id, amount: 987654 });
+
+    const removedOwnBonus = await payrollService.removeBonus(db, ownBonus.id, run.id, companyA.id);
+    assert.deepEqual(removedOwnBonus, { deleted: true });
+    assert.equal(await db.payroll_bonuses.count({ where: { id: ownBonus.id } }), 0);
+  });
+
   await t.test('payslip list, detail and monthly report suppress a foreign-company department reference', async () => {
     const listed = await payrollService.listPayslips(db, run.id, companyA.id);
     const listedEmployee = listed.data.find((row) => row.employee.id === emp1.id).employee;
