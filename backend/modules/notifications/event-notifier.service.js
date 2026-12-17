@@ -78,11 +78,12 @@ async function getStakeholderUsers(db, companyId) {
   if (!db || !companyId) return [];
   const rows = await db.users.findMany({
     where: { company_id: companyId, is_active: true, deleted_at: null },
-    include: { role: true, employee: true },
+    include: { role: { select: { name: true, company_id: true } } },
   });
 
   const allowedRoles = new Set(['super admin', 'super_admin', 'admin', 'hr admin', 'hr_admin', 'hr', 'manager']);
-  return rows.filter((u) => allowedRoles.has((u.role?.name || '').toLowerCase()));
+  return rows.filter((u) => u.role?.company_id === companyId
+    && allowedRoles.has((u.role?.name || '').toLowerCase()));
 }
 
 async function dispatch({
@@ -290,13 +291,22 @@ const eventNotifier = {
 
   async notifyRoleAssigned({ db, tenantId, companyId, userId, roleId, actorLabel }) {
     const [user, role, stakeholders] = await Promise.all([
-      db.users.findFirst({ where: { id: userId, company_id: companyId, deleted_at: null }, include: { employee: true } }),
-      db.roles.findFirst({ where: { id: roleId, deleted_at: null } }),
+      db.users.findFirst({
+        where: { id: userId, company_id: companyId, deleted_at: null },
+        select: { id: true, email: true, phone: true, employee_id: true },
+      }),
+      db.roles.findFirst({ where: { id: roleId, company_id: companyId, deleted_at: null } }),
       getStakeholderUsers(db, companyId),
     ]);
 
     if (!user) return;
-    const userName = `${user.employee?.first_name || ''} ${user.employee?.last_name || ''}`.trim() || user.email;
+    const employee = user.employee_id
+      ? await db.employees.findFirst({
+          where: { id: user.employee_id, company_id: companyId, deleted_at: null },
+          select: { first_name: true, last_name: true },
+        })
+      : null;
+    const userName = `${employee?.first_name || ''} ${employee?.last_name || ''}`.trim() || user.email;
     const roleName = role?.name || 'Role';
     const title = 'Role assignment updated';
     const body = `${userName} was assigned role ${roleName} by ${actorLabel || 'system'}.`;
