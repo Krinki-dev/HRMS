@@ -148,6 +148,13 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const empB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'B-001', first_name: 'Chetan', last_name: 'Nair', status: 'active' },
   });
+  const foreignDepartment = await db.departments.create({
+    data: { company_id: companyB.id, name: 'Company B Confidential Department' },
+  });
+  await db.employees.update({
+    where: { id: emp1.id },
+    data: { department_id: foreignDepartment.id },
+  });
   const salaryB = await db.employee_salaries.create({
     data: {
       employee_id: empB.id, salary_structure_id: structB.id,
@@ -183,6 +190,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     await db.shifts.deleteMany({ where: { id: sixDayShift.id } });
     await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.departments.deleteMany({ where: { id: foreignDepartment.id } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
@@ -357,6 +365,17 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     // Company B must be completely absent from Company A's run.
     const leaked = payslips.find((p) => p.employee_id === empB.id);
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
+  });
+
+  await t.test('payslip list, detail and monthly report suppress a foreign-company department reference', async () => {
+    const listed = await payrollService.listPayslips(db, run.id, companyA.id);
+    const listedEmployee = listed.data.find((row) => row.employee.id === emp1.id).employee;
+    assert.equal(listedEmployee.department, null);
+    const detailed = await payrollService.getPayslip(db, run.id, emp1.id, companyA.id);
+    assert.equal(detailed.employee.department, null);
+    const monthly = await payrollService.monthlyReport(db, companyA.id, MONTH, YEAR);
+    const monthlyEmployee = monthly.payslips.find((row) => row.employee_code === 'A-001')?.employee;
+    assert.equal(monthlyEmployee.department, null);
   });
 
   await t.test('manual LOP edits reject a corrupted foreign-company salary structure', async () => {
