@@ -568,3 +568,26 @@ This closes the reviewed Central company-document object-key paths only. Other s
 - `employees.controller.js::uploadPhoto` still stores photos under `/uploads/employees/...`, and `backend/server.js` mounts the entire `backend/uploads` directory through unauthenticated `express.static` before API tenant/auth middleware.
 - Anyone with/guessing a photo URL can retrieve it without an authenticated company/employee check. Product-owner decision on intentional public-avatar visibility is still outstanding; absent explicit public-avatar consent and documented policy, private authenticated delivery remains the safer default.
 - Keep GAP-0037 P1 open. Do not infer that all HRMS file storage is private from the document object-key fixes above.
+
+
+## Follow-up batch — 2026-12-17: KYC worker datasource propagation guard
+
+### Source correction
+
+- The in-process KYC queue now receives the exact Operational Prisma client already resolved and attached by tenant middleware. The root Automation route and nested KYC route pass `db: req.db`; neither route reads Prisma's private `_datasources` property or falls back to `DATABASE_URL` / `DEV_TENANT_DATABASE_URL`.
+- The queue no longer creates a second Prisma client from a recovered URL. `runWorker` requires a database handle exposing the Operational automation-task delegate and an authenticated `companyId`, then supplies that same client through worker helpers. Failure handling also reuses the same middleware-owned client; it does not disconnect a client it does not own.
+- The nested route now checks for the resolved Operational DB before creating a task, preventing an orphaned task when request tenant context is unavailable.
+- Worker task status updates, input polling and task existence checks retain both `id` and `company_id` predicates. Log and screenshot helpers first require a task owned by that company. The separate restricted-role PostgreSQL test continues to reject a foreign task ID for status, log and screenshot writes.
+- UIDAI portal automation remains disabled by its explicit release gate; no live UIDAI operation was attempted.
+
+### Regression and CI evidence
+
+- `backend/test/automation-worker-company-context.test.js` now covers URL-only queue payload rejection, both mounted route handoffs, nested-route fail-closed ordering, worker rejection without the resolved DB, exact DB object identity and company-scoped helper calls.
+- Exact code/test head: `54b28ae6cac397672d833eecd73297c1d56dcd8e`.
+- Backend Tests run `49968840900`: **768 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49968840950`: **passed**.
+- These CI runs used disposable test databases. No production/customer database, migration, deployment, customer storage or live provider operation was used.
+
+### Scope boundary
+
+GAP-0113's source-confirmed datasource-propagation defect is fixed for the current process-local queue implementation. Runtime verification across shared-schema, dedicated-schema, dedicated-database, external-cloud and customer-local deployment topologies remains outstanding, as does durable multi-process queue/restart behavior. This does not close Issue #18 or certify the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
