@@ -897,15 +897,19 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
     if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_LOCKED');
 
+    // payroll_bonuses has no declared Employee relation. Read only the
+    // ownership identifiers first, then validate the Employee before loading
+    // or deleting any payroll-sensitive bonus fields.
     const bonus = await tx.payroll_bonuses.findFirst({
-      where: {
-        id: bonusId,
-        payroll_run_id: runId,
-        employee: { company_id: companyId, deleted_at: null },
-      },
-      select: { id: true },
+      where: { id: bonusId, payroll_run_id: runId },
+      select: { id: true, employee_id: true },
     });
     if (!bonus) throw new Error('NOT_FOUND');
+    const employee = await tx.employees.findFirst({
+      where: { id: bonus.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
     await tx.payroll_bonuses.delete({ where: { id: bonus.id } });
     return { deleted: true };
   }, { isolationLevel: 'Serializable' }),
