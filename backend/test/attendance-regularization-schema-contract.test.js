@@ -88,27 +88,20 @@ test('pending regularizations are joined to employees under the authenticated co
   assert.deepEqual(result, expected);
 });
 
-test('approval rejects a foreign-company request before attendance or status writes', async () => {
+test('approval rejects a foreign-company request in the ownership-bound lookup before writes', async () => {
+  let sql = '';
+  let values = [];
   let attendanceWrite = false;
   let requestWrite = false;
-  let employeeQuery;
   const db = {
     $transaction: (callback) => callback(db),
-    regularization_requests: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'request-b', status: 'pending' });
-        return {
-          id: 'request-b',
-          employee_id: EMPLOYEE_B,
-          date: new Date('2026-11-28T00:00:00.000Z'),
-          requested_checkin: null,
-          requested_checkout: null,
-        };
-      },
-      updateMany: async () => { requestWrite = true; return { count: 1 }; },
+    $queryRaw: async (strings, ...params) => {
+      sql = strings.join('');
+      values = params;
+      return [];
     },
-    employees: {
-      findFirst: async ({ where }) => { employeeQuery = where; return null; },
+    regularization_requests: {
+      updateMany: async () => { requestWrite = true; return { count: 1 }; },
     },
     attendance: {
       upsert: async () => { attendanceWrite = true; },
@@ -119,7 +112,12 @@ test('approval rejects a foreign-company request before attendance or status wri
     service.approveRegularization(db, 'request-b', COMPANY_A, 'manager-a'),
     /NOT_FOUND/
   );
-  assert.deepEqual(employeeQuery, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
+  assert.match(sql, /INNER JOIN employees AS e ON e\\.id = rr\\.employee_id/);
+  assert.match(sql, /rr\\.id =/);
+  assert.match(sql, /rr\\.status =/);
+  assert.match(sql, /e\\.company_id =/);
+  assert.match(sql, /e\\.deleted_at IS NULL/);
+  assert.deepEqual(values, ['request-b', 'pending', COMPANY_A]);
   assert.equal(attendanceWrite, false);
   assert.equal(requestWrite, false);
 });
@@ -129,23 +127,23 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   let updateArgs;
   const requestedCheckIn = new Date('2026-11-28T03:30:00.000Z');
   const requestedCheckOut = new Date('2026-11-28T14:00:00.000Z');
+  let sql = '';
+  let values = [];
   const db = {
     $transaction: (callback) => callback(db),
-    regularization_requests: {
-      findFirst: async () => ({
+    $queryRaw: async (strings, ...params) => {
+      sql = strings.join('');
+      values = params;
+      return [{
         id: 'request-a',
         employee_id: EMPLOYEE_A,
         date: new Date('2026-11-28T00:00:00.000Z'),
         requested_checkin: requestedCheckIn,
         requested_checkout: requestedCheckOut,
-      }),
-      updateMany: async (args) => { updateArgs = args; return { count: 1 }; },
+      }];
     },
-    employees: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: EMPLOYEE_A, company_id: COMPANY_A, deleted_at: null });
-        return { id: EMPLOYEE_A };
-      },
+    regularization_requests: {
+      updateMany: async (args) => { updateArgs = args; return { count: 1 }; },
     },
     employee_shifts: {
       findFirst: async () => ({
@@ -159,6 +157,9 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
 
   await service.approveRegularization(db, 'request-a', COMPANY_A, 'manager-a');
 
+  assert.match(sql, /INNER JOIN employees AS e ON e\\.id = rr\\.employee_id/);
+  assert.match(sql, /e\\.company_id =/);
+  assert.deepEqual(values, ['request-a', 'pending', COMPANY_A]);
   assert.equal(attendanceArgs.update.check_in, requestedCheckIn);
   assert.equal(attendanceArgs.update.check_out, requestedCheckOut);
   assert.equal(attendanceArgs.create.check_in, requestedCheckIn);
