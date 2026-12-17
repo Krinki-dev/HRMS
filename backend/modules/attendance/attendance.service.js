@@ -32,6 +32,7 @@ const getEffectiveShift = async (db, employeeId, companyId, date) => {
   const assignment = await db.employee_shifts.findFirst({
     where: {
       employee_id: employeeId,
+      deleted_at: null,
       effective_from: { lte: date },
       OR: [{ effective_to: null }, { effective_to: { gte: date } }],
       shift: { company_id: companyId, deleted_at: null, is_active: true },
@@ -234,6 +235,7 @@ const attendanceService = {
     const empShift = await tx.employee_shifts.findFirst({
       where: {
         employee_id: employeeId,
+        deleted_at: null,
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
         shift: { company_id: companyId, deleted_at: null, is_active: true },
@@ -307,6 +309,7 @@ const attendanceService = {
     const empShift = await tx.employee_shifts.findFirst({
       where: {
         employee_id: employeeId,
+        deleted_at: null,
         effective_from: { lte: shiftDate },
         OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
         shift: { company_id: companyId, deleted_at: null, is_active: true },
@@ -669,6 +672,7 @@ const attendanceService = {
         ? await tx.employee_shifts.findFirst({
             where: {
               employee_id: record.employee_id,
+              deleted_at: null,
               effective_from: { lte: record.date },
               OR: [{ effective_to: null }, { effective_to: { gte: record.date } }],
               shift: { company_id: companyId, deleted_at: null },
