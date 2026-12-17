@@ -191,3 +191,79 @@ test('candidate conversion rejects foreign or inactive requisition organization 
     { message: 'REQUISITION_ORG_ASSIGNMENT_INVALID' },
   );
 });
+
+
+test('requisition creation rejects a foreign-company department before insert', async () => {
+  let createCalled = false;
+  const tx = {
+    departments: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'department-b', company_id: 'company-1', is_active: true, deleted_at: null });
+      return null;
+    } },
+    job_requisitions: { create: async () => { createCalled = true; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+
+  await assert.rejects(
+    recruitmentService.createRequisition(db, 'company-1', 'user-a', {
+      jobTitle: 'Engineer',
+      departmentId: 'department-b',
+    }),
+    { message: 'REQUISITION_ORG_ASSIGNMENT_INVALID' },
+  );
+  assert.equal(createCalled, false);
+});
+
+test('requisition update rejects a foreign-company branch before mutation', async () => {
+  let updateCalled = false;
+  const tx = {
+    job_requisitions: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'requisition-a', company_id: 'company-1', deleted_at: null });
+        return {
+          id: 'requisition-a',
+          status: 'approved',
+          department_id: null,
+          designation_id: null,
+          branch_id: null,
+          job_title: 'Engineer',
+        };
+      },
+      update: async () => { updateCalled = true; },
+    },
+    branches: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'branch-b', company_id: 'company-1', is_active: true, deleted_at: null });
+      return null;
+    } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+
+  await assert.rejects(
+    recruitmentService.updateRequisition(db, 'company-1', 'requisition-a', { branchId: 'branch-b' }),
+    { message: 'REQUISITION_ORG_ASSIGNMENT_INVALID' },
+  );
+  assert.equal(updateCalled, false);
+});
+
+test('requisition creation accepts active same-company department, designation and branch references', async () => {
+  let createData;
+  const tx = {
+    departments: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },
+    designations: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },
+    branches: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },
+    job_requisitions: { create: async ({ data }) => { createData = data; return { id: 'requisition-new', ...data }; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+
+  const result = await recruitmentService.createRequisition(db, 'company-1', 'user-a', {
+    jobTitle: 'Engineer',
+    departmentId: 'department-a',
+    designationId: 'designation-a',
+    branchId: 'branch-a',
+  });
+
+  assert.equal(result.company_id, 'company-1');
+  assert.equal(createData.department_id, 'department-a');
+  assert.equal(createData.designation_id, 'designation-a');
+  assert.equal(createData.branch_id, 'branch-a');
+});
