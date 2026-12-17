@@ -538,3 +538,25 @@ These changes close the reviewed Settings aggregate/count paths only. They do no
 ### Scope boundary
 
 This closes the reviewed Employee Document object-key ownership paths only. Candidate-document paths already enforce their company prefix; other storage domains and legacy object-key reconciliation remain separate work. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
+
+
+## Follow-up batch — 2026-12-17: Central company-document tenant object-key ownership
+
+### Source finding and remediation
+
+- Central `company_documents` rows are tenant-scoped and the upload path stores MinIO object keys under `${tenantId}/company-documents/`.
+- The tenant-facing company-document download previously selected a row through tenant RLS and then generated a presigned URL from `object_key` without verifying the key prefix. A corrupted row could therefore point to another tenant's object.
+- The platform-admin review-download path intentionally crosses tenant boundaries for authorized platform administrators, but it also trusted the row's raw `object_key` without checking that the key matched the row's own `tenant_id`.
+- Added `validateTenantCompanyDocumentObjectKey(tenantId, objectKey)`. Tenant-facing download validates against the authenticated/resolved tenant ID; platform-admin review download now selects the row's `tenant_id` and validates against that row value before presigning. Invalid/missing keys return 404.
+
+### Regression evidence
+
+- Added `backend/test/platform-company-document-storage-ownership.test.js` for valid/foreign key classification and source-order assertions proving both download routes validate ownership before `minio.getPresignedUrl`; the platform-admin query must select `tenant_id`.
+- Exact code/test head: `b2721be2abdc4cd367db77da53f000a72758257a`.
+- Backend Tests run 3808: **767 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run 3149: **passed**.
+- No real MinIO object, production/customer storage, production database, migration or deployment was accessed.
+
+### Scope boundary
+
+This closes the reviewed Central company-document object-key paths only. Other storage domains and the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix remain to be reconciled. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
