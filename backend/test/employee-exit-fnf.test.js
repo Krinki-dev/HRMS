@@ -60,3 +60,20 @@ test('Full & Final payment requires an actor distinct from both creator and appr
   assert.throws(() => _test.assertSeparationOfDuties({ created_by: 'hr-a', approved_by: 'hr-b' }, 'hr-b', 'pay'), /SEPARATION_OF_DUTIES_REQUIRED/);
   assert.doesNotThrow(() => _test.assertSeparationOfDuties({ created_by: 'hr-a', approved_by: 'hr-b' }, 'finance-c', 'pay'));
 });
+
+test('FnF settlement lookup binds the scoped exit and employee together', async () => {
+  let captured;
+  const tx = {
+    fnf_settlements: {
+      findFirst: async (args) => { captured = args; return null; },
+    },
+  };
+
+  const settlement = await _test.findCompanySettlement(tx, 'exit-company-a', 'employee-company-a');
+
+  assert.equal(settlement, null);
+  assert.deepEqual(captured.where, {
+    exit_id: 'exit-company-a',
+    employee_id: 'employee-company-a',
+  });
+});
