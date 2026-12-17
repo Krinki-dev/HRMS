@@ -61,7 +61,7 @@ export const employeeApi = {
   uploadPhoto: (id, file) => {
     const fd = new FormData();
     fd.append('photo', file);
-    return api.post(`/employees/${id}/photo`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
+    return api.put(`/employees/${id}/photo`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
   },
 
   unmask: (id) => api.post(`/employees/${id}/unmask`).then(r => r.data),
