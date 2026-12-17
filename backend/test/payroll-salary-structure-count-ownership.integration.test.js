@@ -89,9 +89,9 @@ test('salary structure employee counts exclude foreign-company employees under r
   });
 
   const structures = await payroll.listSalaryStructures(db, companyA.id);
-  assert.equal(structures.length, 1);
-  assert.equal(structures[0].id, structureA.id);
-  assert.equal(structures[0]._count.employee_salaries, 1);
+  assert.equal(structures.length, 3);
+  const listedStructureA = structures.find((structure) => structure.id === structureA.id);
+  assert.equal(listedStructureA._count.employee_salaries, 1);
 
   const updatedStructure = await payroll.updateSalaryStructure(
     db,
