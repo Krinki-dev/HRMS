@@ -613,3 +613,13 @@ GAP-0113's source-confirmed datasource-propagation defect is fixed for the curre
 ### Scope boundary
 
 This closes the reviewed Payroll Salary Structure list/update/delete ownership-count paths and retains the separate salary assignment/process/LOP checks. It does not certify every Payroll endpoint or the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
+
+## Follow-up batch — 2026-12-17: provisioning recovery company-bound admin lookup
+
+- A focused raw-SQL scan found that `provisioningRecovery.service.js` looked up an active tenant administrator by email alone. The service later compared the returned user to the immutable `operational_company_id`, so the path failed closed rather than activating the wrong user; however, a same-email user in another company could make a valid recovery ambiguous, and a soft-deleted row was not explicitly excluded.
+- The lookup now binds `company_id = tenantRows.operational_company_id` and requires `deleted_at IS NULL`, in addition to the normalized email and active-state predicates.
+- The unit regression fixture includes (a) a same-email active administrator in another company and (b) a same-company soft-deleted administrator. It asserts that only the active, non-deleted administrator belonging to the immutable operational company is eligible.
+- Exact code/test head: `88fe7891bbc4233d721f8cec838e0713fbc19612`.
+- Backend Tests run `49970459350`: **770 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49970459370`: **passed**.
+- This is a bounded Platform Admin provisioning-recovery correction, not full provisioning lifecycle/topology certification and not closure of Issue #18. No production/customer database, migration, deployment or live provider operation was used.
