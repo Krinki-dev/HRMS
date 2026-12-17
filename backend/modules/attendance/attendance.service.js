@@ -131,7 +131,7 @@ const attendanceService = {
         where: notMarkedWhere,
         select: {
           id: true, first_name: true, last_name: true,
-          employee_code: true, department: { select: { name: true } },
+          employee_code: true, department: { select: { name: true, company_id: true } },
         },
         take: 100,
       }),
@@ -786,7 +786,7 @@ const attendanceService = {
         employee: {
           select: {
             id: true, first_name: true, last_name: true,
-            employee_code: true, department: { select: { name: true } },
+            employee_code: true, department: { select: { name: true, company_id: true } },
           },
         },
       },
