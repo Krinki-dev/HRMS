@@ -87,9 +87,9 @@ router.get('/', checkPermission('settings', 'view'), async (req, res) => {
 
     const rows = await prisma.audit_logs.findMany({
       where,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       take: take + 1,
-      cursor: cursor ? { id: cursor } : undefined,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     const hydratedRows = await attachCompanyActors(prisma, companyId, rows);
 
