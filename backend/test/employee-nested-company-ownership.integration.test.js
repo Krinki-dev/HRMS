@@ -32,6 +32,7 @@ test('Employee nested bank and document operations cannot cross company boundari
   const departmentB = await db.departments.create({ data: { company_id: companyB.id, name: 'Company B Department' } });
   const designationA = await db.designations.create({ data: { company_id: companyA.id, name: 'Company A Designation' } });
   const designationB = await db.designations.create({ data: { company_id: companyB.id, name: 'Company B Designation' } });
+  const importedEmployeeIds = [];
   const roleB = await db.roles.create({ data: { company_id: companyB.id, name: 'Company B HR', permissions: '{}' } });
   const salaryStructureA = await db.salary_structures.create({
     data: { company_id: companyA.id, name: 'Company A Structure', components: '[]' },
@@ -109,7 +110,7 @@ test('Employee nested bank and document operations cannot cross company boundari
     await db.employee_education.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_family.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employee_prev_employment.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeA2.id, employeeB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeA2.id, employeeB.id, ...importedEmployeeIds] } } });
     await db.departments.deleteMany({ where: { id: { in: [departmentA.id, departmentB.id] } } });
     await db.designations.deleteMany({ where: { id: { in: [designationA.id, designationB.id] } } });
     await db.branches.deleteMany({ where: { id: { in: [branchA.id, branchB.id] } } });
@@ -195,6 +196,47 @@ test('Employee nested bank and document operations cannot cross company boundari
     assert.equal(updated.designation.id, designationA.id);
     assert.equal(updated.branch.id, branchA.id);
     assert.equal(updated.manager.id, employeeA2.id);
+  });
+
+  await t.test('employee workbook import/export is company-bound', async () => {
+    const exportedBefore = await employees.exportList(db, companyA.id);
+    assert.ok(exportedBefore.some((employee) => employee.id === employeeA.id));
+    assert.ok(!exportedBefore.some((employee) => employee.id === employeeB.id));
+
+    const beforeCount = await db.employees.count({ where: { company_id: companyA.id } });
+    const foreignImport = await employees.bulkImport(db, companyA.id, [{
+      employeeCode: 'NEST-IMPORT-FOREIGN',
+      firstName: 'Foreign',
+      lastName: 'Department',
+      departmentName: 'Company B Department',
+    }]);
+    assert.equal(foreignImport.success, 0);
+    assert.equal(foreignImport.failed, 1);
+    assert.match(foreignImport.errors[0].error, /Unknown department/);
+    assert.equal(await db.employees.count({ where: { company_id: companyA.id } }), beforeCount);
+
+    const validImport = await employees.bulkImport(db, companyA.id, [{
+      employeeCode: 'NEST-IMPORT-A',
+      firstName: 'Imported',
+      lastName: 'CompanyA',
+      departmentName: 'Company A Department',
+      designationName: 'Company A Designation',
+      branchName: 'Company A Branch',
+    }]);
+    assert.equal(validImport.success, 1);
+    assert.equal(validImport.failed, 0);
+    const imported = await db.employees.findFirst({
+      where: { company_id: companyA.id, employee_code: 'NEST-IMPORT-A', deleted_at: null },
+    });
+    assert.ok(imported);
+    importedEmployeeIds.push(imported.id);
+    assert.equal(imported.department_id, departmentA.id);
+    assert.equal(imported.designation_id, designationA.id);
+    assert.equal(imported.branch_id, branchA.id);
+
+    const exportedAfter = await employees.exportList(db, companyA.id);
+    assert.ok(exportedAfter.some((employee) => employee.id === imported.id));
+    assert.ok(!exportedAfter.some((employee) => employee.id === employeeB.id));
   });
 
   await t.test('onboarding draft employee links must belong to the draft company', async () => {
