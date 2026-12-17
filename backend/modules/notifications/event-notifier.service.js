@@ -78,12 +78,13 @@ async function getStakeholderUsers(db, companyId) {
   if (!db || !companyId) return [];
   const rows = await db.users.findMany({
     where: { company_id: companyId, is_active: true, deleted_at: null },
-    include: { role: { select: { name: true, company_id: true } } },
+    include: { role: { select: { name: true, company_id: true, is_system: true, deleted_at: true } } },
   });
 
   const allowedRoles = new Set(['super admin', 'super_admin', 'admin', 'hr admin', 'hr_admin', 'hr', 'manager']);
-  return rows.filter((u) => u.role?.company_id === companyId
-    && allowedRoles.has((u.role?.name || '').toLowerCase()));
+  return rows.filter((u) => u.role && !u.role.deleted_at
+    && (u.role.company_id === companyId || (u.role.company_id == null && u.role.is_system === true))
+    && allowedRoles.has((u.role.name || '').toLowerCase()));
 }
 
 async function dispatch({
@@ -295,7 +296,9 @@ const eventNotifier = {
         where: { id: userId, company_id: companyId, deleted_at: null },
         select: { id: true, email: true, phone: true, employee_id: true },
       }),
-      db.roles.findFirst({ where: { id: roleId, company_id: companyId, deleted_at: null } }),
+      db.roles.findFirst({
+        where: { id: roleId, deleted_at: null, OR: [{ company_id: companyId }, { company_id: null, is_system: true }] },
+      }),
       getStakeholderUsers(db, companyId),
     ]);
 
