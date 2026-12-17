@@ -265,11 +265,23 @@ const settingsService = {
   },
 
   listDepartments: async (db, companyId) => {
-    return db.departments.findMany({
+    const departments = await db.departments.findMany({
       where: { company_id: companyId, is_active: true, deleted_at: null },
       orderBy: { name: 'asc' },
-      include: { _count: { select: { employees: true } } },
     });
+    const departmentIds = departments.map((department) => department.id);
+    const employeeCounts = departmentIds.length
+      ? await db.employees.groupBy({
+          by: ['department_id'],
+          where: { company_id: companyId, department_id: { in: departmentIds } },
+          _count: { _all: true },
+        })
+      : [];
+    const countByDepartment = new Map(employeeCounts.map((row) => [row.department_id, row._count._all]));
+    return departments.map((department) => ({
+      ...department,
+      _count: { employees: countByDepartment.get(department.id) || 0 },
+    }));
   },
 
   createDepartment: async (db, companyId, data) => {
@@ -295,10 +307,10 @@ const settingsService = {
   deleteDepartment: async (db, companyId, id) => {
     const d = await db.departments.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
-      include: { _count: { select: { employees: true } } },
     });
     if (!d) throw new Error('NOT_FOUND');
-    if (d._count.employees > 0) throw new Error('HAS_EMPLOYEES');
+    const employeeCount = await db.employees.count({ where: { department_id: id, company_id: companyId } });
+    if (employeeCount > 0) throw new Error('HAS_EMPLOYEES');
     return db.departments.update({ where: { id }, data: { deleted_at: new Date(), is_active: false } });
   },
 
