@@ -177,6 +177,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     },
   });
 
+  let softDeletedShift;
   t.after(async () => {
     await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
@@ -187,7 +188,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.employee_shifts.deleteMany({ where: { employee_id: emp3.id } });
-    await db.shifts.deleteMany({ where: { id: sixDayShift.id } });
+    await db.shifts.deleteMany({ where: { id: { in: [sixDayShift.id, softDeletedShift?.id].filter(Boolean) } } });
     await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.departments.deleteMany({ where: { id: foreignDepartment.id } });
@@ -278,6 +279,24 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
   await db.employee_shifts.create({
     data: { employee_id: emp3.id, shift_id: sixDayShift.id, effective_from: new Date(YEAR, 0, 1) },
+  });
+  softDeletedShift = await db.shifts.create({
+    data: {
+      company_id: companyA.id,
+      name: 'Soft-deleted all-days-off shift',
+      start_time: '00:00',
+      end_time: '01:00',
+      total_hours: 1,
+      week_offs: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+    },
+  });
+  await db.employee_shifts.create({
+    data: {
+      employee_id: emp3.id,
+      shift_id: softDeletedShift.id,
+      effective_from: new Date(YEAR, 1, 1),
+      deleted_at: new Date(YEAR, 1, 2),
+    },
   });
 
   let run;
