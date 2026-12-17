@@ -70,8 +70,10 @@ const authService = {
   },
 
   hasValidCompanyRelations(user) {
-    if (!user) return false;
-    if (user.role && user.role.company_id !== user.company_id) return false;
+    if (!user || !user.role || user.role.deleted_at) return false;
+    const roleIsCompanyOwned = user.role.company_id === user.company_id;
+    const roleIsGlobalSystem = user.role.company_id == null && user.role.is_system === true;
+    if (!roleIsCompanyOwned && !roleIsGlobalSystem) return false;
     if (user.employee_id && (
       !user.employee
       || user.employee.company_id !== user.company_id
