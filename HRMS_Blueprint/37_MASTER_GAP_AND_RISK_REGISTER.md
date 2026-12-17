@@ -155,7 +155,7 @@ These are inherited from prior source-audit notes and must be rechecked against 
 - Evidence: [CYCLE-01-SOURCE-AUDIT-PHASE-18.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-18.md).
 - **GAP-0055 (P2):** frontend requests `GET /employees/:id/addresses`; backend only declares `GET /:id/addresses/:type`.
 - **GAP-0056 (P1):** expense receipt frontend calls `/expenses/claims/upload-receipt` with multipart field `receipt`; backend declares `POST /expenses/upload` and accepts field `file`.
-- **GAP-0057 (P1):** employee photo frontend uses POST; backend declares PUT for `/:id/photo`.
+- **GAP-0057 (P1):** Partially addressed on PR #24: `frontend/src/services/employeeApi.js` now uses PUT to match backend `PUT /:id/photo`; `backend/test/employee-photo-route-contract.test.js` guards the method, route and multipart field. Exact PR head `f3768e8985337b2f07aa446871ea9e847815d50a`, Backend Tests run `50037983171` (#3916): 801 passed, 0 failed, 0 skipped. Authenticated multipart API E2E and invalid-image/permission/foreign-employee/persistence cases remain pending. Public photo delivery, content validation, malware scanning and consent remain GAP-0037.
 - Core route prefixes and reviewed endpoint paths for auth, attendance, leave, payroll, compliance, dashboard, recruitment, performance, training, assets, settings and reports were compared. This is static path matching only; payload/response, permissions, object ownership and browser behavior remain unverified.
 - GAP-0034/GAP-0054 notification settings mismatch revalidated. No app code, tests, browser, DB or deployment action performed; main untouched.
 
