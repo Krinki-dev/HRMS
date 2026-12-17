@@ -623,3 +623,29 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - Backend Tests run `49970459350`: **770 passed, 0 failed, 0 skipped**.
 - Tenant Migration PostgreSQL Integration run `49970459370`: **passed**.
 - This is a bounded Platform Admin provisioning-recovery correction, not full provisioning lifecycle/topology certification and not closure of Issue #18. No production/customer database, migration, deployment or live provider operation was used.
+
+## Follow-up batch — 2026-12-17: query-boundary hardening and expanded PostgreSQL evidence
+
+### Query-boundary corrections
+
+- **`regularization_requests` (unlinked model):** approval and rejection now resolve the request through an Employee join constrained by authenticated `company_id` and non-deleted Employee status. The decision notifier uses the same company-bound join. This avoids loading a foreign request before a later ownership check.
+- **`expense_claims` (unlinked model):** detail, approval and rejection now resolve claim ownership through `expense_claims.employee_id -> employees.id` with `employees.company_id` and `deleted_at IS NULL` before loading claim items. Employee self-delete validates the Employee/company pair before reading the claim.
+- **`fnf_settlements` (unlinked model):** settlement lookup now binds both `exit_id` and `employee_id`. If an exit has a settlement but it belongs to another employee, a count-only existence check fails closed without loading the foreign settlement payload.
+- **Provisioning recovery:** active administrator lookup now binds `company_id = operational_company_id` and excludes soft-deleted users, preventing a same-email administrator in another company from making recovery ambiguous.
+- **Employee organization references:** the existing create/update guard is now exercised under the restricted Operational PostgreSQL role for foreign department, designation, branch and reporting-manager IDs, self-manager rejection, and a same-company positive control.
+- **Payroll and Compliance readers/publication:** the integration fixture deliberately attaches a Company B employee's payslip to a Company A payroll run. Payroll monthly/bank/PF/ESI reports, Compliance PF/ESI/PT/TDS/LWF summaries and Form 16, payslip self-access, publication email recipients, publication flags and delivery-ledger rows are checked not to expose or publish that foreign payslip.
+- **`compliance_filings` (direct company model):** restricted-role integration now verifies company-scoped listing and that Company A cannot mark Company B's filing as filed.
+
+### Verification evidence
+
+- Tested code/test head: `95d2b21c70701486b6d03952e163b5b30ba25795`.
+- Backend Tests run `49973687928` (run #3852): **776 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49973687904` (run #3193): **passed**.
+- The CI workflow provisions `hrms_operational_app` and points `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL`, `PAYROLL_TEST_TENANT_DATABASE_URL` and `COMPLIANCE_TEST_TENANT_DATABASE_URL` at that restricted role. The new employee, expense, payroll publication and compliance filing fixtures therefore exercise real PostgreSQL using the restricted Operational role.
+- No production/customer database, production migration, deployment or live email provider operation was used; email sending is stubbed in the publication test.
+
+### 87-model tracking status
+
+- Added `HRMS_Blueprint/cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md` with all 87 Operational Prisma models and their direct/inherited/unlinked classifications.
+- Current matrix: **70 NEEDS_RECHECK, 17 NOT_ASSESSED, 0 VERIFIED**. This is intentional: selected-path tests are evidence, not proof that every mounted API, worker, raw SQL, import/export and mutation path for a model is complete.
+- Issue #18 remains **OPEN**. The remaining 70 rows need full path mapping and adversarial coverage; the 17 unassessed models need owner-confirmed global/legacy/tenant-local disposition. This follow-up batch does not close the P0 audit.
