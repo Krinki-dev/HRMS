@@ -23,7 +23,7 @@ const invite = {
 };
 
 function mockDb({ consent = null } = {}) {
-  const calls = { consentCreate: null, inviteUpdates: [], lockQueries: [] };
+  const calls = { consentCreate: null, consentQuery: null, inviteUpdates: [], lockQueries: [] };
   const db = {
     $transaction: async (callback) => callback(db),
     $queryRaw: async (strings) => { calls.lockQueries.push(strings.join('?')); return [{ id: invite.id }]; },
@@ -32,7 +32,7 @@ function mockDb({ consent = null } = {}) {
       updateMany: async ({ data }) => { calls.inviteUpdates.push(data); return { count: 1 }; },
     },
     candidate_onboarding_consents: {
-      findFirst: async () => consent,
+      findFirst: async (args) => { calls.consentQuery = args; return consent; },
       create: async ({ data }) => { calls.consentCreate = data; return { id: 'consent-1', ...data }; },
     },
   };
@@ -42,6 +42,11 @@ function mockDb({ consent = null } = {}) {
 test('candidate onboarding session exposes both methods without leaking token details', async () => {
   const { db } = mockDb();
   const result = await onboarding.getSession(db, token);
+  assert.deepEqual(db.candidate_onboarding_consents ? calls.consentQuery.where : null, {
+    invite_id: invite.id,
+    company_id: invite.company_id,
+    candidate_id: invite.candidate_id,
+  });
   assert.equal(result.candidate.firstName, 'Asha');
   assert.equal(result.selectedMethod, 'zip_upload');
   assert.equal(result.methods.find(item => item.id === 'zip_upload').consentRequired, true);
