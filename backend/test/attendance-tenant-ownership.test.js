@@ -84,30 +84,28 @@ test('regularization submission rejects an employee outside the company', async 
   assert.equal(createCalled, false);
 });
 
-test('regularization rejection verifies request employee ownership before update', async () => {
-  let employeeQuery;
+test('regularization rejection filters foreign requests in the company-bound lookup before update', async () => {
+  let sql = '';
+  let values = [];
   let updateCalled = false;
   const db = {
     $transaction: async (callback) => callback(db),
-    regularization_requests: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'request-b', status: 'pending' });
-        return { id: 'request-b', employee_id: employeeB };
-      },
-      updateMany: async () => { updateCalled = true; return { count: 1 }; },
+    $queryRaw: async (strings, ...params) => {
+      sql = strings.join('');
+      values = params;
+      return [];
     },
-    employees: {
-      findFirst: async ({ where }) => {
-        employeeQuery = where;
-        return null;
-      },
+    regularization_requests: {
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
     },
   };
   await assert.rejects(
     service.rejectRegularization(db, 'request-b', companyA, 'manager-a', 'Invalid'),
     /NOT_FOUND/
   );
-  assert.deepEqual(employeeQuery, { id: employeeB, company_id: companyA, deleted_at: null });
+  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /e\.company_id =/);
+  assert.deepEqual(values, ['request-b', 'pending', companyA]);
   assert.equal(updateCalled, false);
 });
 
@@ -223,23 +221,18 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
   assert.deepEqual(upsertArgs.update.check_out, existingAttendance.check_out);
 });
 
-test('regularization rejection performs ownership check and compare-and-set in one transaction', async () => {
+test('regularization rejection performs company-bound lookup and compare-and-set in one transaction', async () => {
   const calls = [];
   const tx = {
+    $queryRaw: async (strings, ...params) => {
+      const sql = strings.join('');
+      calls.push(['lookup', sql, params]);
+      return [{ id: 'request-a', employee_id: 'employee-a' }];
+    },
     regularization_requests: {
-      findFirst: async ({ where }) => {
-        calls.push(['find', where]);
-        return { id: 'request-a', employee_id: 'employee-a' };
-      },
       updateMany: async ({ where, data }) => {
         calls.push(['update', where, data]);
         return { count: 1 };
-      },
-    },
-    employees: {
-      findFirst: async ({ where }) => {
-        calls.push(['employee', where]);
-        return { id: 'employee-a' };
       },
     },
   };
@@ -254,8 +247,11 @@ test('regularization rejection performs ownership check and compare-and-set in o
   const result = await service.rejectRegularization(db, 'request-a', companyA, 'manager-a', 'Duplicate entry');
   assert.deepEqual(result, { rejected: true });
   assert.equal(transactionStarted, true);
-  assert.deepEqual(calls[2][1], { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
-  assert.deepEqual(calls[2][2], {
+  assert.match(calls[0][1], /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(calls[0][1], /e\.company_id =/);
+  assert.deepEqual(calls[0][2], ['request-a', 'pending', companyA]);
+  assert.deepEqual(calls[1][1], { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
+  assert.deepEqual(calls[1][2], {
     status: 'rejected',
     approved_by: 'manager-a',
     rejection_reason: 'Duplicate entry',
@@ -265,11 +261,10 @@ test('regularization rejection performs ownership check and compare-and-set in o
 test('regularization rejection fails closed when another approver already decided the request', async () => {
   let updateWhere;
   const tx = {
+    $queryRaw: async () => [{ id: 'request-a', employee_id: 'employee-a' }],
     regularization_requests: {
-      findFirst: async () => ({ id: 'request-a', employee_id: 'employee-a' }),
       updateMany: async ({ where }) => { updateWhere = where; return { count: 0 }; },
     },
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
   };
   const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
