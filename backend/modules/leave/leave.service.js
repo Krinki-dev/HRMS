@@ -76,6 +76,15 @@ async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
   return dates;
 }
 
+const sanitizeEmployeeDepartment = (employee, companyId) => {
+  if (!employee || !employee.department) return employee;
+  const { company_id: departmentCompanyId, ...publicDepartment } = employee.department;
+  return {
+    ...employee,
+    department: departmentCompanyId === companyId ? publicDepartment : null,
+  };
+};
+
 const leaveService = {
 
   dashboard: async (db, employeeId, companyId, isHR = false) => {
@@ -328,7 +337,7 @@ const leaveService = {
       where.employee = { company_id: companyId, reporting_to: managerId };
     }
 
-    return db.leave_applications.findMany({
+    const applications = await db.leave_applications.findMany({
       where,
       orderBy: { created_at: 'asc' },
       include: {
@@ -336,12 +345,16 @@ const leaveService = {
           select: {
             id: true, first_name: true, last_name: true,
             photo_url: true, employee_code: true,
-            department: { select: { name: true } },
+            department: { select: { name: true, company_id: true } },
           },
         },
         leave_type: { select: { name: true, code: true, is_paid: true } },
       },
     });
+    return applications.map((application) => ({
+      ...application,
+      employee: sanitizeEmployeeDepartment(application.employee, companyId),
+    }));
   },
 
   approveLeave: async (db, applicationId, companyId, approverId, approverEmployeeId = null, isHR = false) => {
@@ -622,14 +635,18 @@ const leaveService = {
         lt:  new Date(parseInt(year), parseInt(month), 1),
       };
     }
-    return db.leave_applications.findMany({
+    const applications = await db.leave_applications.findMany({
       where,
       orderBy: { from_date: 'desc' },
       include: {
-        employee:   { select: { id: true, first_name: true, last_name: true, employee_code: true, department: { select: { name: true } } } },
+        employee:   { select: { id: true, first_name: true, last_name: true, employee_code: true, department: { select: { name: true, company_id: true } } } },
         leave_type: { select: { name: true, code: true, is_paid: true } },
       },
     });
+    return applications.map((application) => ({
+      ...application,
+      employee: sanitizeEmployeeDepartment(application.employee, companyId),
+    }));
   },
 
   _updateBalance: async (db, employeeId, leaveTypeId, year, companyId, { pendingDelta = 0, usedDelta = 0, accruedDelta = 0 }) => {
