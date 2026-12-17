@@ -4,14 +4,6 @@ const MAX_CONCURRENT = parseInt(process.env.AADHAAR_MAX_CONCURRENT) || 2;
 let activeWorkers = 0;
 const taskQueue = [];
 
-function makeTenantClient(dbUrl) {
-  const { PrismaClient } = require('@prisma/client');
-  return new PrismaClient({
-    datasources: { db: { url: dbUrl } },
-    log: ['error'],
-  });
-}
-
 async function updateTask(db, taskId, updates, companyId) {
   if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
   const result = await db.automation_tasks.updateMany({
@@ -56,12 +48,11 @@ async function saveScreenshot(db, taskId, companyId, page, purpose = 'progress')
 }
 
 async function runWorker(taskId, payload) {
-  const { dbUrl, companyId, ...workerPayload } = payload || {};
-  if (!dbUrl || !companyId) {
-    throw new Error('A tenant database URL and authenticated company context are required for an automation worker.');
+  const { db, companyId, ...workerPayload } = payload || {};
+  if (!db || !companyId || typeof db.automation_tasks?.findFirst !== 'function') {
+    throw new Error('A middleware-resolved Operational database handle and authenticated company context are required for an automation worker.');
   }
 
-  const db = makeTenantClient(dbUrl);
   const worker = require('./kyc/kyc.worker');
   const helpers = {
     updateTask: (tid, updates) => updateTask(db, tid, updates, companyId),
@@ -70,11 +61,7 @@ async function runWorker(taskId, payload) {
     db,
   };
 
-  try {
-    await worker.run(taskId, { ...workerPayload, companyId }, helpers);
-  } finally {
-    await db.$disconnect().catch(() => {});
-  }
+  await worker.run(taskId, { ...workerPayload, companyId }, helpers);
 }
 
 async function processQueue() {
@@ -87,9 +74,8 @@ async function processQueue() {
   runWorker(taskId, payload)
     .catch(async (err) => {
       console.error(`[AutoQueue] Job failed | taskId: ${taskId} |`, err.message);
-      const { dbUrl, companyId } = payload || {};
-      if (dbUrl && companyId) {
-        const db = makeTenantClient(dbUrl);
+      const { db, companyId } = payload || {};
+      if (db && companyId) {
         try {
           await updateTask(db, taskId, {
             status: 'failed',
@@ -98,8 +84,6 @@ async function processQueue() {
           }, companyId);
         } catch (updateError) {
           console.error('[AutoQueue] Failed to record task failure:', updateError.message);
-        } finally {
-          await db.$disconnect().catch(() => {});
         }
       }
     })
@@ -114,8 +98,8 @@ async function processQueue() {
 
 function enqueue(taskType, taskId, payload) {
   if (taskType !== 'aadhaar_kyc') throw new Error(`Unknown taskType: ${taskType}`);
-  if (!payload?.companyId || !payload?.dbUrl) {
-    throw new Error('A tenant database URL and authenticated company context are required.');
+  if (!payload?.companyId || !payload?.db || typeof payload.db.automation_tasks?.findFirst !== 'function') {
+    throw new Error('A middleware-resolved Operational database handle and authenticated company context are required.');
   }
   taskQueue.push({ taskId, payload });
   console.log(`[AutoQueue] Enqueued | taskId: ${taskId} | queue length: ${taskQueue.length}`);
