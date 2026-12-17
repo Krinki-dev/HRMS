@@ -216,6 +216,7 @@ const payrollService = {
           ? await tx.employee_shifts.findMany({
               where: {
                 employee_id: { in: companyEmpIds },
+                deleted_at: null,
                 effective_from: { lte: endDate },
                 OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
                 shift: { company_id: companyId, deleted_at: null },
