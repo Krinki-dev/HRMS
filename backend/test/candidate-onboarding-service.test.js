@@ -113,6 +113,8 @@ test('withdrawing ZIP consent disables every previously active ZIP consent', asy
   const result = await onboarding.withdrawConsent(db, token);
   assert.equal(result.furtherUploadsDisabled, true);
   assert.equal(updatedWhere.where.invite_id, 'invite-1');
+  assert.equal(updatedWhere.where.company_id, 'company-1');
+  assert.equal(updatedWhere.where.candidate_id, 'candidate-1');
   assert.equal(updatedWhere.where.method, 'zip_upload');
   assert.equal(updatedWhere.where.withdrawn_at, null);
   assert.ok(updatedWhere.data.withdrawn_at instanceof Date);
