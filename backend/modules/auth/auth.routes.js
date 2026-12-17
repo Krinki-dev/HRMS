@@ -371,6 +371,10 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
         where: { id: companyResolution.userId, email: normalizedEmail, company_id: companyResolution.companyId, is_active: true },
         include: { role: true, employee: true },
       });
+      if (!user || !authService.hasValidCompanyRelations(user)) {
+        if (isTemporary) await activeDb.$disconnect();
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
+      }
       const permissions = safeParseJSON(user.role?.permissions);
       const accessToken = authService.signAccessToken(user, permissions, tenantId || null);
       const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null);
@@ -507,6 +511,11 @@ router.post('/refresh', async (req, res) => {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token company identity does not match the user.', 401);
+    }
+    if (!authService.hasValidCompanyRelations(user)) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
     }
 
     // Atomically claim the presented refresh token before issuing its successor.
@@ -832,6 +841,9 @@ router.post('/ott/exchange', async (req, res) => {
         include: { role: true, employee: true },
       });
       if (user) {
+        if (!authService.hasValidCompanyRelations(user)) {
+          return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
+        }
         const permissions  = safeParseJSON(user.role?.permissions);
         const accessToken  = signAccessToken(user, permissions, req.tenant?.id || null);
         const refreshToken = signRefreshToken(user.id, req.tenant?.id || null, user.company_id || null);
