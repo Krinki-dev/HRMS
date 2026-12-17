@@ -904,9 +904,24 @@ const payrollService = {
     const structures = await db.salary_structures.findMany({
       where:   { company_id: companyId, deleted_at: null },
       orderBy: { created_at: 'desc' },
-      include: { _count: { select: { employee_salaries: true } } },
     });
-    return structures.map(s => ({ ...s, components: payrollService._parseJSON(s.components, []) }));
+    const structureIds = structures.map((structure) => structure.id);
+    const salaryCounts = structureIds.length
+      ? await db.employee_salaries.groupBy({
+          by: ['salary_structure_id'],
+          where: {
+            salary_structure_id: { in: structureIds },
+            employee: { company_id: companyId },
+          },
+          _count: { _all: true },
+        })
+      : [];
+    const countByStructure = new Map(salaryCounts.map((row) => [row.salary_structure_id, row._count._all]));
+    return structures.map((structure) => ({
+      ...structure,
+      _count: { employee_salaries: countByStructure.get(structure.id) || 0 },
+      components: payrollService._parseJSON(structure.components, []),
+    }));
   },
 
   createSalaryStructure: async (db, companyId, data) => {
