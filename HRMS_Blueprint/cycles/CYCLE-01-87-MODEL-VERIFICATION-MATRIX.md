@@ -190,3 +190,12 @@ These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. 
 - Exact-head Backend Tests run `49984319555` (#3886): **783 passed, 0 failed, 0 skipped**; job `154072642512`. The job created disposable Central/Operational PostgreSQL databases, created the restricted Operational application role, ran the backend suite, and all workflow steps completed successfully.
 - Exact-head Tenant Migration PostgreSQL Integration run `49984319562` (#3227): **success**.
 - This recheck changes no model status. Inventory remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; Issue #18 remains OPEN and PR #24 remains unmerged. No production/customer database or deployment was used.
+
+
+## Performance cycle mutation regression — 2026-12-17
+
+- Code/test head: `cec9c928b44018c49906acbade2ec4242d3a615c`.
+- Extended `backend/test/performance-company-ownership.integration.test.js` with a Company B appraisal cycle. Under the restricted Operational application role, Company A attempts to update, activate and close that foreign cycle; all three operations must fail before mutation, the Company B cycle name/status must remain unchanged, and Company A's active cycle must remain active.
+- Backend Tests run `49994776204` (#3888): **784 passed, 0 failed, 0 skipped**.
+- Tenant Migration PostgreSQL Integration run `49994776073` (#3229): **passed**.
+- The 87-model ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. This adds selected restricted-role evidence for the `appraisal_cycles`, `performance_goals` and `appraisals` paths; it does not complete the Performance module lifecycle or Issue #18. PR #24 remains open/unmerged. No production/customer database or deployment was used.
