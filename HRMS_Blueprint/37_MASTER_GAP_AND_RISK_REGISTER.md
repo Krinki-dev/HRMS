@@ -1743,3 +1743,9 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - **Candidate onboarding:** added a regression proving an invite whose candidate belongs to a different company fails closed before touching the invitation or consent.
 - **Exact-head CI:** code/test head `4c965c20c6a1454cb21c50078ddb8592c03c78c5`; Backend Tests run `49983403201` (**783 passed, 0 failed, 0 skipped**); Tenant Migration PostgreSQL Integration run `49983403177` (**passed**).
 - **GAP-0002 / Issue #18 remains OPEN P0.** The 87-model matrix is maintained at `cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md`: **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Selected module and query-boundary proofs do not certify all routes, workers, raw SQL, import/export paths, physical constraints or runtime grants. No production/customer DB or deployment was used.
+
+### Payroll employee-shift soft-delete reader — 2026-12-17
+
+- Payroll `processRun` now excludes soft-deleted `employee_shifts` rows. The restricted-role PostgreSQL payroll integration fixture creates a later-effective soft-deleted all-days-off assignment and proves it does not override the employee's active shift.
+- Exact-head code/test run: Backend Tests `49983887039` (#3882), **783 passed / 0 failed / 0 skipped**; Tenant Migration PostgreSQL Integration `49983887042` (#3223), **passed**.
+- This extends the GAP-0094 shift-reader remediation across Attendance, Leave and Payroll; it does not establish a composite same-company FK or certify every 87-model access path.
