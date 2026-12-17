@@ -1749,3 +1749,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Payroll `processRun` now excludes soft-deleted `employee_shifts` rows. The restricted-role PostgreSQL payroll integration fixture creates a later-effective soft-deleted all-days-off assignment and proves it does not override the employee's active shift.
 - Exact-head code/test run: Backend Tests `49983887039` (#3882), **783 passed / 0 failed / 0 skipped**; Tenant Migration PostgreSQL Integration `49983887042` (#3223), **passed**.
 - This extends the GAP-0094 shift-reader remediation across Attendance, Leave and Payroll; it does not establish a composite same-company FK or certify every 87-model access path.
+
+
+## Follow-up source reconciliation — Training and Assets (2026-12-17)
+
+- Current branch source now contains same-company active-parent validation in training.service.create: trainer employee lookup requires authenticated company_id, deleted_at: null, and active/probation/notice status; target department lookup requires authenticated company_id, is_active: true, and deleted_at: null, all before the training insert in one Prisma transaction. Historical Phase 50/82/124 descriptions that say these checks are absent are stale relative to the current branch source.
+- Added focused regression tests in backend/test/training-tenant-ownership.test.js for a foreign trainer, inactive/deleted trainer (not returned by the active lookup), foreign department, and valid same-company references. GAP-0105 is source-fixed with tests added; pending exact-head CI and restricted-role PostgreSQL evidence; not closed. Scalar fields still have no composite same-company database constraint.
+- Current branch source also validates an asset's optional branch at create time by id + company_id + is_active + deleted_at: null inside a transaction. Added tests in backend/test/assets-tenant-ownership.test.js for foreign branch rejection and valid same-company branch selection.
+- Asset return now checks the active allocation's employee by id + company_id + deleted_at: null before mutation. Added a corrupted foreign-employee allocation regression proving neither allocation nor asset is updated. GAP-0027 remains open for full atomicity/concurrency and restricted-role lifecycle evidence; GAP-0084 is source-fixed with focused tests added but pending exact-head CI and DB-level constraints.
+- No 87-model status was promoted. No production/customer DB, migration, or deployment was used.
