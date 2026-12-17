@@ -26,7 +26,7 @@ test('tenant company-document download validates the tenant prefix before presig
   assert.ok(guard >= 0 && presign > guard);
 });
 
-test('platform-admin review download validates the object's row tenant before presigning', () => {
+test('platform-admin review download validates the document row tenant before presigning', () => {
   const start = routes.indexOf("router.get('/company-documents/:id/review-download'");
   const end = routes.indexOf("router.get('/company-documents/:id/reviews'", start);
   assert.ok(start >= 0 && end > start);
