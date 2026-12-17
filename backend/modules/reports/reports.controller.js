@@ -1,6 +1,15 @@
 ﻿const { sendSuccess, sendError } = require('../../shared/utils/response');
 const { resolveCompanyId } = require('../../shared/utils/tenantResolver');
 
+const sanitizeEmployeeDepartment = (employee, companyId) => {
+  if (!employee) return employee;
+  const department = employee.department;
+  if (!department) return employee;
+  if (department.company_id !== companyId) return { ...employee, department: null };
+  const { company_id: _companyId, ...publicDepartment } = department;
+  return { ...employee, department: publicDepartment };
+};
+
 exports.getMonthlyAttendanceSummary = async (req, res) => {
   try {
     const db          = req.db;
@@ -19,7 +28,7 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
         is: {
           company_id: companyId,
           deleted_at: null,
-          ...(departmentId ? { department_id: departmentId } : {}),
+          ...(departmentId ? { department_id: departmentId, department: { is: { company_id: companyId } } } : {}),
         },
       },
     };
@@ -34,11 +43,13 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
             last_name:   true,
             work_email:  true,
             department_id: true,
-            department:  { select: { name: true } },
+            department:  { select: { name: true, company_id: true } },
           },
         },
       },
     });
+
+    records.forEach((record) => { record.employee = sanitizeEmployeeDepartment(record.employee, companyId); });
 
     const summaryMap = new Map();
     records.forEach(record => {
@@ -143,12 +154,14 @@ exports.getPayrollSummary = async (req, res) => {
             last_name: true,
             work_email: true,
             department_id: true,
-            department: { select: { name: true } },
+            department: { select: { name: true, company_id: true } },
           },
         },
       },
       orderBy: { created_at: 'desc' },
     });
+
+    payslips.forEach((payslip) => { payslip.employee = sanitizeEmployeeDepartment(payslip.employee, companyId); });
 
     const summary = {
       runId:              run.id,
