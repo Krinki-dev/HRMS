@@ -692,3 +692,14 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - Backend Tests run `49983887039` (#3882): **783 passed, 0 failed, 0 skipped**.
 - Tenant Migration PostgreSQL Integration run `49983887042` (#3223): **passed**.
 - 87-model status unchanged: **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; Issue #18 remains OPEN.
+
+
+## Follow-up tranche — Training, Assets, Audit and Recruitment parent references (2026-12-17)
+
+- Reconciled stale Phase 50/52/82/124 findings against current source. Training create now validates optional trainer Employee and target Department by authenticated company and active/non-deleted state in the creation transaction. Added focused foreign/inactive/positive tests.
+- Asset create validates the optional Branch by authenticated company and active/non-deleted state in a transaction. Asset return resolves the active allocation Employee under the same company before writes. Added foreign-branch, valid-branch and corrupted foreign-allocation no-write regressions. Asset return transaction/concurrency proof remains open.
+- Audit list/count now builds filters through a dedicated helper with unconditional company_id, reused by both count and list; actor hydration, export and detail are also company-scoped. Added query-builder tests for tenant binding, filter composition and sensitive-event exclusion. Route-level two-company pagination/API proof remains pending.
+- Recruitment requisition create/update validate all supplied/inherited Department, Designation and Branch references by company, active state and soft-delete status within a transaction; candidate conversion revalidates inherited references. Added create/update positive and negative regression tests; restricted-role DB proof remains pending.
+- Exact code/test head c56dbea1f13ae045d73711b5ee7a84c4dbf9ccef: Backend Tests run 50029000751 (#3898), **797 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50029000784 (#3239), **passed**.
+- GAP-0104, GAP-0105, GAP-0084 and GAP-0108 are recorded as source-fixed with selected regression evidence, but remain NOT CLOSED pending restricted-role/API/DB-level evidence. GAP-0027 remains open for asset lifecycle atomicity/concurrency.
+- The 87-model inventory remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
