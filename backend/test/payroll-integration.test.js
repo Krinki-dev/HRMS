@@ -403,6 +403,9 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       select: { employee_id: true, amount: true },
     });
     assert.deepEqual(unchangedForeignBonus, { employee_id: empB.id, amount: 987654 });
+    // Keep the deliberately corrupt fixture isolated to this subtest so later
+    // payroll reprocessing assertions exercise only their own test data.
+    await db.payroll_bonuses.delete({ where: { id: foreignBonus.id } });
 
     const removedOwnBonus = await payrollService.removeBonus(db, ownBonus.id, run.id, companyA.id);
     assert.deepEqual(removedOwnBonus, { deleted: true });
