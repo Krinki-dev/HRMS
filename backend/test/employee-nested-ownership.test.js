@@ -113,3 +113,49 @@ test('onboarding draft saveStep accepts only an active employee in the same comp
   assert.equal(update.data.employee_id, 'employee-a');
   assert.equal(update.where.company_id, COMPANY_A);
 });
+
+
+test('onboarding draft reads suppress foreign employee identifiers and completion fails closed', async () => {
+  const foreignDraft = {
+    id: 'draft-a',
+    employee_id: FOREIGN_EMPLOYEE,
+    current_step: 1,
+    completed_steps: '[]',
+    step1_data: '{}',
+    step2_data: '{}',
+    step3_data: '[]',
+    step4_data: '[]',
+    step5_data: '[]',
+    step6_data: '[]',
+    step7_data: '{}',
+    step8_data: '{}',
+  };
+  const db = {
+    employees: {
+      findFirst: async ({ where }) => {
+        assert.equal(where.company_id, COMPANY_A);
+        return null;
+      },
+      findMany: async ({ where }) => {
+        assert.equal(where.company_id, COMPANY_A);
+        return [];
+      },
+    },
+    employee_onboarding_draft: {
+      findFirst: async () => foreignDraft,
+      findMany: async () => [foreignDraft],
+      updateMany: async () => { throw new Error('foreign-linked draft must not be completed'); },
+    },
+  };
+
+  const detail = await extended.draftService.getDraft(db, COMPANY_A, 'draft-a');
+  assert.equal(detail.employeeId, null);
+
+  const listed = await extended.draftService.listDrafts(db, COMPANY_A);
+  assert.equal(listed[0].employeeId, null);
+
+  await assert.rejects(
+    () => extended.draftService.completeDraft(db, COMPANY_A, 'draft-a'),
+    /NOT_FOUND/,
+  );
+});
