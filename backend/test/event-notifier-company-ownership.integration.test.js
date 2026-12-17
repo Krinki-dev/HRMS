@@ -71,6 +71,20 @@ test('role notifications validate nested Employee and Role ownership before comp
     emailService.sendCustom = originalSendCustom;
   }
 
+  await notifier.notifyRoleAssigned({
+    db,
+    tenantId: 'notifier-tenant-a',
+    companyId: companyA.id,
+    userId: targetUserA.id,
+    roleId: roleB.id,
+    actorLabel: 'Company A Admin',
+  });
+
+  const announcementCount = await db.announcements.count({
+    where: { company_id: companyA.id, title: 'Role assignment updated' },
+  });
+  assert.equal(announcementCount, 1, 'a foreign-company Role must not produce a role-assignment alert');
+
   const announcement = await db.announcements.findFirst({
     where: { company_id: companyA.id, title: 'Role assignment updated' },
     orderBy: { created_at: 'desc' },
