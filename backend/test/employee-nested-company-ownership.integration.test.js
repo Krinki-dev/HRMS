@@ -136,6 +136,24 @@ test('Employee nested bank and document operations cannot cross company boundari
   });
 
   await t.test('onboarding draft employee links must belong to the draft company', async () => {
+    await db.employee_onboarding_draft.update({
+      where: { id: onboardingDraftA.draftId },
+      data: { employee_id: employeeB.id },
+    });
+
+    const corruptedDetail = await extended.draftService.getDraft(db, companyA.id, onboardingDraftA.draftId);
+    assert.equal(corruptedDetail.employeeId, null);
+    const corruptedList = await extended.draftService.listDrafts(db, companyA.id);
+    assert.equal(corruptedList.find((row) => row.draftId === onboardingDraftA.draftId).employeeId, null);
+    await assert.rejects(
+      () => extended.draftService.completeDraft(db, companyA.id, onboardingDraftA.draftId),
+      { message: 'NOT_FOUND' },
+    );
+
+    await db.employee_onboarding_draft.update({
+      where: { id: onboardingDraftA.draftId },
+      data: { employee_id: null },
+    });
     await assert.rejects(
       () => extended.draftService.saveStep(
         db, companyA.id, onboardingDraftA.draftId, 1, { personal: { firstName: 'Foreign' } }, employeeB.id,
