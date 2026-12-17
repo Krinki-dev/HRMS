@@ -80,6 +80,23 @@ const formatMinutes = (totalMinutes) => {
   return `${h}h ${m}m`;
 };
 
+const findCompanyRegularizationRequest = async (db, requestId, companyId, status = 'pending') => {
+  // regularization_requests has no company_id or Prisma Employee relation.
+  // Enforce ownership in the lookup itself instead of fetching a foreign row
+  // and checking its employee in a later query.
+  const rows = await db.$queryRaw`
+    SELECT rr.id, rr.employee_id, rr.date, rr.requested_checkin, rr.requested_checkout
+    FROM regularization_requests AS rr
+    INNER JOIN employees AS e ON e.id = rr.employee_id
+    WHERE rr.id = ${requestId}
+      AND rr.status = ${status}
+      AND e.company_id = ${companyId}
+      AND e.deleted_at IS NULL
+    LIMIT 1
+  `;
+  return rows[0] || null;
+};
+
 const sanitizeEmployeeOrgReferences = (employee, companyId) => {
   if (!employee) return employee;
   const safe = { ...employee };
@@ -551,16 +568,8 @@ const attendanceService = {
   },
 
   approveRegularization: async (db, requestId, companyId, approverId) => db.$transaction(async (tx) => {
-    const req = await tx.regularization_requests.findFirst({
-      where: { id: requestId, status: 'pending' },
-    });
+    const req = await findCompanyRegularizationRequest(tx, requestId, companyId);
     if (!req) throw new Error('NOT_FOUND');
-
-    const employee = await tx.employees.findFirst({
-      where: { id: req.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
 
     const claimed = await tx.regularization_requests.updateMany({
       // Keep the employee binding observed and company-validated above in the
@@ -611,21 +620,12 @@ const attendanceService = {
 
   rejectRegularization: async (db, requestId, companyId, approverId, reason) => db.$transaction(async (tx) => {
     if (!reason || !String(reason).trim()) throw new Error('REASON_REQUIRED');
-    const request = await tx.regularization_requests.findFirst({
-      where: { id: requestId, status: 'pending' },
-      select: { id: true, employee_id: true },
-    });
+    const request = await findCompanyRegularizationRequest(tx, requestId, companyId);
     if (!request) throw new Error('NOT_FOUND');
-
-    const employee = await tx.employees.findFirst({
-      where: { id: request.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
 
     // Compare-and-set prevents two approvers from deciding the same pending request.
     const updated = await tx.regularization_requests.updateMany({
-      where: { id: request.id, employee_id: employee.id, status: 'pending' },
+      where: { id: request.id, employee_id: request.employee_id, status: 'pending' },
       data: { status: 'rejected', approved_by: approverId, rejection_reason: String(reason).trim() },
     });
     if (updated.count !== 1) throw new Error('ALREADY_DECIDED');
