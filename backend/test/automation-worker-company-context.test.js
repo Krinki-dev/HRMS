@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const queue = require('../modules/automation/automation.queue');
 
-test('automation queue fails closed when the resolved Operational DB handle or company context is missing', () => {
+test('automation queue fails closed without a middleware-resolved Operational DB handle and company context', () => {
   assert.throws(
     () => queue.enqueue('aadhaar_kyc', 'missing-company', { db: { automation_tasks: { findFirst() {} } } }),
     /middleware-resolved Operational database handle and authenticated company context are required/i,
@@ -21,23 +21,22 @@ test('automation queue fails closed when the resolved Operational DB handle or c
   );
 });
 
-test('KYC task route never falls back to the generic development database', () => {
+test('root Automation KYC route passes the middleware-resolved database handle', () => {
   const source = fs.readFileSync(
     path.join(__dirname, '../modules/automation/automation.routes.js'),
     'utf8',
   );
 
-  assert.doesNotMatch(source, /DEV_TENANT_DATABASE_URL/);
-  assert.match(source, /const dbUrl = req\.db\?\._datasources\?\.db\?\.url;/);
-  assert.match(source, /if \(!dbUrl\)/);
+  assert.doesNotMatch(source, /DEV_TENANT_DATABASE_URL|DATABASE_URL|_datasources/);
+  assert.match(source, /db: req\.db/);
 });
 
-test('nested KYC route does not inspect Prisma internals or use a global datasource fallback', () => {
+test('nested KYC route passes the middleware-resolved database handle without a global datasource fallback', () => {
   const source = fs.readFileSync(
     path.join(__dirname, '../modules/automation/kyc/kyc.routes.js'),
     'utf8',
   );
 
   assert.doesNotMatch(source, /DEV_TENANT_DATABASE_URL|DATABASE_URL|_datasources/);
-  assert.match(source, /db: req\\.db/);
+  assert.match(source, /db: req\.db/);
 });
