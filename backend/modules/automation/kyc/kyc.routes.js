@@ -266,12 +266,8 @@ router.post('/start-otp', async (req, res) => {
       },
     });
 
-    const dbUrl = req.db?._datasources?.db?.url
-      || process.env.DATABASE_URL
-      || process.env.DEV_TENANT_DATABASE_URL;
-
-    if (!dbUrl) {
-      throw new Error('Tenant database URL is not available for automation worker');
+    if (!req.db) {
+      return sendError(res, ERROR_CODES.DB_CONNECTION, 'The resolved Operational database is unavailable.', 503);
     }
 
     await enqueue('aadhaar_kyc', task.id, {
@@ -280,7 +276,7 @@ router.post('/start-otp', async (req, res) => {
       centralTenantId: resolveCentralTenantId(req),
       mode,
       createdBy: req.user.id,
-      dbUrl, 
+      db: req.db,
     });
 
     await audit(db, companyId, req.user.id, 'kyc_otp_started',
