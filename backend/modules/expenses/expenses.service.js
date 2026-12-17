@@ -1,5 +1,20 @@
 'use strict';
 
+async function findCompanyExpenseClaim(db, claimId, companyId) {
+  // expense_claims has no company_id or Prisma Employee relation. Resolve
+  // ownership in SQL before loading the claim and its potentially sensitive items.
+  const rows = await db.$queryRaw`
+    SELECT ec.id, ec.employee_id
+    FROM expense_claims AS ec
+    INNER JOIN employees AS e ON e.id = ec.employee_id
+    WHERE ec.id = ${claimId}
+      AND e.company_id = ${companyId}
+      AND e.deleted_at IS NULL
+    LIMIT 1
+  `;
+  return rows[0] || null;
+}
+
 const expensesService = {
 
   listClaims: async (db, employeeId, companyId, { status, mine } = {}) => {
@@ -28,16 +43,13 @@ const expensesService = {
   },
 
   getClaim: async (db, id, employeeId, companyId) => {
+    const ownership = await findCompanyExpenseClaim(db, id, companyId);
+    if (!ownership) throw new Error('NOT_FOUND');
     const claim = await db.expense_claims.findFirst({
-      where: { id },
+      where: { id, employee_id: ownership.employee_id },
       include: { items: true },
     });
     if (!claim) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({
-      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
     return claim;
   },
 
@@ -72,16 +84,13 @@ const expensesService = {
 
   approveClaim: async (db, companyId, claimId, approverId, { approveItems, notes } = {}) => {
     return db.$transaction(async (tx) => {
+      const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
+      if (!ownership) throw new Error('NOT_FOUND');
       const claim = await tx.expense_claims.findFirst({
-        where: { id: claimId },
+        where: { id: claimId, employee_id: ownership.employee_id },
         include: { items: true },
       });
       if (!claim) throw new Error('NOT_FOUND');
-      const employee = await tx.employees.findFirst({
-        where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-        select: { id: true },
-      });
-      if (!employee) throw new Error('NOT_FOUND');
       if (claim.status !== 'pending') throw new Error('CLAIM_NOT_PENDING');
 
       let approvedAmount = 0;
@@ -121,7 +130,7 @@ const expensesService = {
       // Bind the state transition to the exact employee/company ownership
       // observed above and prevent stale/concurrent approvals.
       const claimed = await tx.expense_claims.updateMany({
-        where: { id: claimId, employee_id: employee.id, status: 'pending' },
+        where: { id: claimId, employee_id: ownership.employee_id, status: 'pending' },
         data: {
           status: 'approved',
           approved_amount: approvedAmount,
@@ -132,7 +141,7 @@ const expensesService = {
       });
       if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
       return tx.expense_claims.findFirst({
-        where: { id: claimId, employee_id: employee.id },
+        where: { id: claimId, employee_id: ownership.employee_id },
         include: { items: true },
       });
     });
@@ -140,16 +149,15 @@ const expensesService = {
 
   rejectClaim: async (db, companyId, claimId, approverId, { reason } = {}) => {
     return db.$transaction(async (tx) => {
-      const claim = await tx.expense_claims.findFirst({ where: { id: claimId } });
-      if (!claim) throw new Error('NOT_FOUND');
-      const employee = await tx.employees.findFirst({
-        where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-        select: { id: true },
+      const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
+      if (!ownership) throw new Error('NOT_FOUND');
+      const claim = await tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: ownership.employee_id },
       });
-      if (!employee) throw new Error('NOT_FOUND');
+      if (!claim) throw new Error('NOT_FOUND');
 
       const claimed = await tx.expense_claims.updateMany({
-        where: { id: claimId, employee_id: employee.id, status: 'pending' },
+        where: { id: claimId, employee_id: ownership.employee_id, status: 'pending' },
         data: {
           status: 'rejected',
           approved_by: approverId,
@@ -158,21 +166,21 @@ const expensesService = {
         },
       });
       if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
-      return tx.expense_claims.findFirst({ where: { id: claimId, employee_id: employee.id } });
+      return tx.expense_claims.findFirst({ where: { id: claimId, employee_id: ownership.employee_id } });
     });
   },
 
   deleteClaim: async (db, employeeId, companyId, claimId) => {
     return db.$transaction(async (tx) => {
-      const claim = await tx.expense_claims.findFirst({
-        where: { id: claimId, employee_id: employeeId },
-      });
-      if (!claim) throw new Error('NOT_FOUND');
       const employee = await tx.employees.findFirst({
         where: { id: employeeId, company_id: companyId, deleted_at: null },
         select: { id: true },
       });
-      if (!employee || claim.employee_id !== employee.id) throw new Error('NOT_FOUND');
+      if (!employee) throw new Error('NOT_FOUND');
+      const claim = await tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: employee.id },
+      });
+      if (!claim) throw new Error('NOT_FOUND');
       if (claim.status !== 'pending') throw new Error('CANNOT_DELETE');
 
       await tx.expense_items.deleteMany({ where: { claim_id: claimId } });
