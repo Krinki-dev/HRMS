@@ -30,7 +30,7 @@
 - **Tenant Migration PostgreSQL Integration run `50210835010` (#3299): passed.**
 - These results are for exact code/test head `815317a6e36665d69fe30ef02983928c699393c0`. Authenticated HTTP/API E2E remains outstanding.
 - Authenticated HTTP/API E2E remains outstanding.
-- GAP-0026 must remain open until exact-head CI, the restricted-role PostgreSQL suite and relevant authenticated API checks pass.
+- GAP-0026 remains open until authenticated HTTP/API E2E and the Training certificate lifecycle ownership/disposition are completed. Exact-head CI and restricted-role PostgreSQL verification have passed.
 - `training_certificates` remains NOT_ASSESSED; this phase does not establish its active consumer, lifecycle or ownership disposition.
 - This is selected Training lifecycle evidence, not full Training module certification and not completion of Issue #18's 87-model isolation audit.
 
