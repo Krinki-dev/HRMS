@@ -24,6 +24,7 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
   process.env.JWT_ACCESS_SECRET = JWT_ACCESS_SECRET;
   process.env.JWT_REFRESH_SECRET = JWT_REFRESH_SECRET;
   process.env.NODE_ENV = 'test';
+  process.env.CLOUD_TENANT_DATABASE_URL = OPERATIONAL_URL;
 
   const { PrismaClient } = require('@prisma/client');
   const { centralPrisma } = require('../shared/utils/centralPrisma');
@@ -75,6 +76,9 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
       admin_email: email,
       storage_tier: 'shared',
       storage_status: 'ready',
+      schema_name: 'public',
+      db_mode: 'cloud',
+      db_url: null,
       is_active: true,
     },
   });
@@ -111,9 +115,10 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
   const app = express();
   app.use(express.json());
   let requestTenantId = centralTenant.id;
+  let attachTenantContext = true;
   app.use((req, _res, next) => {
-    req.tenant = { id: requestTenantId };
-    req.db = operationalDb;
+    req.tenant = attachTenantContext ? { id: requestTenantId } : null;
+    req.db = attachTenantContext ? operationalDb : null;
     req.cookies = Object.fromEntries(
       String(req.headers.cookie || '')
         .split(';')
@@ -192,7 +197,11 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
   const otpTokens = tokenPairFrom(otpLogin);
   assert.notEqual(otpTokens.refreshToken, passwordTokens.refreshToken);
 
+  attachTenantContext = false;
+  requestTenantId = null;
   const refreshed = await post('/refresh', {}, otpTokens.refreshToken);
+  attachTenantContext = true;
+  requestTenantId = centralTenant.id;
   const refreshedTokens = tokenPairFrom(refreshed);
   assert.notEqual(refreshedTokens.refreshToken, otpTokens.refreshToken);
   const oldTokenHash = require('crypto').createHash('sha256').update(otpTokens.refreshToken).digest('hex');
