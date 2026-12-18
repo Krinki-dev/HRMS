@@ -40,6 +40,18 @@ const notificationConfigService = {
     };
   },
 
+  async updateConfig(db, companyId, configId, data) {
+    if (!db?.notification_config || !companyId || !configId) {
+      throw new Error('COMPANY_CONTEXT_REQUIRED');
+    }
+    const result = await db.notification_config.updateMany({
+      where: { id: configId, company_id: companyId },
+      data,
+    });
+    if (result.count !== 1) throw new Error('NOTIFICATION_CONFIG_NOT_FOUND');
+    return result;
+  },
+
   async saveConfig(db, companyId, data) {
     const existing = await db.notification_config.findFirst({
       where: { company_id: companyId },
@@ -65,10 +77,7 @@ const notificationConfigService = {
     if (data.waApiKey)  payload.wa_api_key_enc  = encrypt(data.waApiKey);
 
     if (existing) {
-      return await db.notification_config.update({
-        where: { id: existing.id },
-        data: payload,
-      });
+      return await notificationConfigService.updateConfig(db, companyId, existing.id, payload);
     } else {
       return await db.notification_config.create({
         data: { ...payload, company_id: companyId },
@@ -105,9 +114,9 @@ const notificationConfigService = {
       `,
     });
 
-    await db.notification_config.update({
-      where: { id: cfg.id },
-      data: { email_verified: true, updated_at: new Date() },
+    await notificationConfigService.updateConfig(db, companyId, cfg.id, {
+      email_verified: true,
+      updated_at: new Date(),
     });
 
     logger.info(`${THEME.ICONS.SUCCESS} [NotifConfig] Test email sent to ${toEmail}`);
