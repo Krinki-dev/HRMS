@@ -110,7 +110,7 @@ const performanceService = {
       data: { status: 'closed' },
     });
     if (updated.count !== 1) throw new Error('CYCLE_NOT_FOUND');
-    return { closed: true };
+    return db.appraisal_cycles.findFirst({ where: { id: cycle.id, company_id: companyId } });
   },
 
   listMyGoals: async (db, companyId, employeeId, cycleId) => {
@@ -216,7 +216,7 @@ const performanceService = {
       data: { status: 'approved', approved_by: approverId },
     });
     if (updated.count !== 1) throw new Error('NOT_FOUND');
-    return { approved: true };
+    return db.performance_goals.findFirst({ where: { id: goal.id, cycle: { company_id: companyId } } });
   },
 
   deleteGoal: async (db, companyId, employeeId, id) => {
