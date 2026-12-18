@@ -151,15 +151,24 @@ module.exports = {
 
   getPhoto: wrap(async (req, res) => {
     const photoPath = await svc.getPhotoFilePath(req.db, req.user.companyId, req.params.id);
+    const buffer = await fs.promises.readFile(photoPath);
+    const mimeTypeByExtension = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+    };
+    const mimeType = mimeTypeByExtension[path.extname(photoPath).toLowerCase()];
+    if (!mimeType || !validateEmployeePhotoBuffer(buffer, mimeType)) {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee photo not found.', 404);
+    }
+    res.setHeader('Content-Type', mimeType);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', 'inline');
-    res.sendFile(photoPath, (error) => {
-      if (error && !res.headersSent) {
-        sendError(res, ERROR_CODES.NOT_FOUND, 'Employee photo not found.', 404);
-      }
-    });
+    res.send(buffer);
   }),
 
   uploadPhoto: wrap(async (req, res) => {
