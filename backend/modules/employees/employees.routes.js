@@ -234,6 +234,8 @@ router.post(
   ctrl.restore
 );
 
+router.get('/:id/photo', checkPermission('employees', 'view'), ctrl.getPhoto);
+
 router.put(
   '/:id/photo',
   requireSetupComplete,
