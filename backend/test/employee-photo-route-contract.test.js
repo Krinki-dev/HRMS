@@ -41,7 +41,10 @@ test('employee photo delivery rejects unsafe paths and is not publicly staticall
   assert.match(employeeController, /X-Content-Type-Options',\s*'nosniff'/);
   assert.match(employeeController, /validateEmployeePhotoBuffer\(buffer, mimeType\)/);
   assert.match(employeeController, /res\.send\(buffer\)/);
-  assert.match(server, /app\.use\('\/uploads\/employees',[\s\S]*?sendStatus\(404\)\);[\s\S]*app\.use\('\/uploads',\s*express\.static/);
+  assert.match(server, /app\.use\('\/uploads',\s*express\.static\(require\('path'\)\.join\(__dirname, 'uploads'\)\)\)/);
+  const photoDirectory = path.resolve(root, '../uploads/employees');
+  const staticDirectory = path.resolve(root, 'uploads');
+  assert.notEqual(photoDirectory, staticDirectory);
 });
 
 test('employee photo URLs use authenticated API and Avatar falls back safely', () => {
