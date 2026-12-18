@@ -562,12 +562,21 @@ This closes the reviewed Employee Document object-key ownership paths only. Cand
 This closes the reviewed Central company-document object-key paths only. Other storage domains and the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix remain to be reconciled. Issue #18 remains **OPEN P0**; PR #24 remains open and unmerged.
 
 
-## Residual storage exception revalidated — Employee photos (GAP-0037 P1)
+## Employee photo private-read correction — GAP-0037 P1 (2026-12-18)
 
-- This batch hardens private Employee Documents, Candidate Documents and Central Company Documents. It does **not** change Employee profile-photo storage.
-- `employees.controller.js::uploadPhoto` still stores photos under `/uploads/employees/...`, and `backend/server.js` mounts the entire `backend/uploads` directory through unauthenticated `express.static` before API tenant/auth middleware.
-- Anyone with/guessing a photo URL can retrieve it without an authenticated company/employee check. Product-owner decision on intentional public-avatar visibility is still outstanding; absent explicit public-avatar consent and documented policy, private authenticated delivery remains the safer default.
-- Keep GAP-0037 P1 open. Do not infer that all HRMS file storage is private from the document object-key fixes above.
+### Implemented on this PR branch; CI verification pending
+
+- Added `GET /api/v1/employees/:id/photo` behind the existing authentication and company-context middleware plus `employees.view` permission.
+- The service resolves only a non-deleted Employee belonging to the authenticated company, accepts only the legacy `/uploads/employees/` reference shape and a filename bound to that Employee ID, rejects path traversal/non-matching names, and confirms the target is a regular file.
+- The server now returns private/no-store responses with `X-Content-Type-Options: nosniff`; the public static mount explicitly denies `/uploads/employees`.
+- Employee list/detail, auth payload and Leave avatar payloads now expose the authenticated API endpoint rather than the disk path. The shared Avatar component fetches it through the authenticated Axios client, revokes object URLs on cleanup, and falls back to initials when access or loading fails.
+- Added a contract test covering route permission/context, company/deleted-employee lookup, path constraints, public-static denial, API photo URLs and avatar fallback/cleanup.
+
+### Remaining GAP-0037 work — still OPEN
+
+- Storage remains local disk; this change is not the planned private MinIO/object-storage migration and includes no file migration or customer data movement.
+- Upload validation still relies on the MIME-header allowlist and 5 MiB limit. Actual image signature/content validation, malware scanning, metadata stripping, explicit employee consent, consent withdrawal/revocation and their adversarial tests remain outstanding.
+- Do not mark GAP-0037 closed until the remaining upload/privacy controls are implemented and exact-head CI plus relevant runtime tests pass. No production/customer storage, database, migration or deployment was accessed.
 
 
 ## Follow-up batch — 2026-12-17: KYC worker datasource propagation guard
