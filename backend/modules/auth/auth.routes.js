@@ -120,7 +120,7 @@ function buildUserPayload(user, permissions, tenantInfo = {}) {
       id:        user.employee.id || null,
       firstName: user.employee.first_name,
       lastName:  user.employee.last_name,
-      photoUrl:  user.employee.photo_url || null,
+      photoUrl:  user.employee.photo_url ? `/employees/${user.employee.id}/photo` : null,
     } : null,
     plan:            tenantInfo.plan            || 'free',
     isSetupComplete: tenantInfo.isSetupComplete ?? true,
