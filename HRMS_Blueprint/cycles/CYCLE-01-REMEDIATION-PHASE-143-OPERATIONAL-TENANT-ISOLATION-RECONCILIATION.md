@@ -568,9 +568,9 @@ This closes the reviewed Central company-document object-key paths only. Other s
 
 - Added `GET /api/v1/employees/:id/photo` behind the existing authentication and company-context middleware plus `employees.view` permission.
 - The service resolves only a non-deleted Employee belonging to the authenticated company, accepts only the legacy `/uploads/employees/` reference shape and a filename bound to that Employee ID, rejects path traversal/non-matching names, and confirms the target is a regular file.
-- The server now returns private/no-store responses with `X-Content-Type-Options: nosniff`; the public static mount explicitly denies `/uploads/employees`.
+- The API returns private/no-store responses with `X-Content-Type-Options: nosniff` and revalidates the stored image signature before serving it. Path review found the employee photo directory resolves to repository-root `uploads/employees`, while `server.js` mounts `backend/uploads`; these are distinct paths, so the source does not prove the current static mount serves employee photos. A static deny was not retained because it could block unrelated backend upload assets; runtime symlink/mount verification remains required.
 - Employee list/detail, auth payload and Leave avatar payloads now expose the authenticated API endpoint rather than the disk path. The shared Avatar component fetches it through the authenticated Axios client, revokes object URLs on cleanup, and falls back to initials when access or loading fails.
-- Added a contract test covering route permission/context, company/deleted-employee lookup, path constraints, public-static denial, API photo URLs and avatar fallback/cleanup.
+- Added contract and service-behavior tests covering route permission/context, company/deleted-employee lookup, traversal rejection, the photo/static-root path distinction, API photo URLs, image signatures, malware-scan ordering and avatar fallback/cleanup.
 
 ### Remaining GAP-0037 work — still OPEN
 
