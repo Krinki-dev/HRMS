@@ -105,7 +105,12 @@ const performanceService = {
 
   closeCycle: async (db, companyId, id) => {
     const cycle = await requireCompanyCycle(db, companyId, id);
-    return db.appraisal_cycles.update({ where: { id: cycle.id }, data: { status: 'closed' } });
+    const updated = await db.appraisal_cycles.updateMany({
+      where: { id: cycle.id, company_id: companyId },
+      data: { status: 'closed' },
+    });
+    if (updated.count !== 1) throw new Error('CYCLE_NOT_FOUND');
+    return { closed: true };
   },
 
   listMyGoals: async (db, companyId, employeeId, cycleId) => {
@@ -196,15 +201,22 @@ const performanceService = {
   },
 
   approveGoal: async (db, companyId, approverId, id) => {
-    const approver = await db.users.findFirst({ where: { id: approverId, company_id: companyId, is_active: true }, select: { id: true } });
+    const approver = await db.users.findFirst({
+      where: { id: approverId, company_id: companyId, is_active: true, deleted_at: null },
+      select: { id: true },
+    });
     if (!approver) throw new Error('NOT_FOUND');
-    const goal = await db.performance_goals.findFirst({ where: { id, cycle: { company_id: companyId } } });
+    const goal = await db.performance_goals.findFirst({
+      where: { id, cycle: { company_id: companyId } },
+    });
     if (!goal) throw new Error('NOT_FOUND');
     await requireCompanyEmployee(db, companyId, goal.employee_id);
-    return db.performance_goals.update({
-      where: { id: goal.id },
+    const updated = await db.performance_goals.updateMany({
+      where: { id: goal.id, employee_id: goal.employee_id, cycle: { company_id: companyId } },
       data: { status: 'approved', approved_by: approverId },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return { approved: true };
   },
 
   deleteGoal: async (db, companyId, employeeId, id) => {
