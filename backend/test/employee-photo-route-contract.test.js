@@ -33,7 +33,7 @@ test('employee photo reads require the authenticated company and employees.view 
 
 test('employee photo delivery rejects unsafe paths and is not publicly statically served', () => {
   assert.match(employeeService, /filename !== path\.basename\(filename\)/);
-  assert.match(employeeService, /photo_\$\{id\}_\[0-9\]\+/);
+  assert.match(employeeService, /new RegExp\('\^photo_' \+ id \+ '_\[0-9\]\+/);
   assert.match(employeeController, /Cache-Control',\s*'private, no-store'/);
   assert.match(employeeController, /X-Content-Type-Options',\s*'nosniff'/);
   assert.match(server, /app\.use\('\/uploads\/employees',[\s\S]*?sendStatus\(404\)\);[\s\S]*app\.use\('\/uploads',\s*express\.static/);
