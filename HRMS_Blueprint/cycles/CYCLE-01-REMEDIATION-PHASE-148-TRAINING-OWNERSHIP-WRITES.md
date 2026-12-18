@@ -4,7 +4,8 @@
 **Repository:** Krinki-dev/HRMS  
 **Branch:** fix/role-tenant-isolation-ci  
 **PR:** #24 (open; not merged)  
-**Implementation head:** `37693eec26d7a6f958d8e807a3f60c75952140f3`
+**Implementation head:** `37693eec26d7a6f958d8e807a3f60c75952140f3`  
+**Exact verified code/test head:** `815317a6e36665d69fe30ef02983928c699393c0`
 
 ## Changes
 
@@ -24,7 +25,10 @@
 ## Verification status
 
 - The source and test changes are committed on the PR branch at the implementation head above.
-- **Exact-head CI is pending / not yet reported.** No Backend Tests, Frontend Build or Tenant Migration PostgreSQL Integration result is claimed for this head.
+- **Backend Tests run `50210834909` (#3958): 819 passed, 0 failed, 0 skipped.** The two explicit unit regressions added in the follow-up test-only commit passed (training conditional update and transactional attendance rejection).
+- **Frontend Build run `50210834867` (#918): passed**, including frontend and Platform Admin browser tests and production build.
+- **Tenant Migration PostgreSQL Integration run `50210835010` (#3299): passed.**
+- These results are for exact code/test head `815317a6e36665d69fe30ef02983928c699393c0`. Authenticated HTTP/API E2E remains outstanding.
 - Authenticated HTTP/API E2E remains outstanding.
 - GAP-0026 must remain open until exact-head CI, the restricted-role PostgreSQL suite and relevant authenticated API checks pass.
 - `training_certificates` remains NOT_ASSESSED; this phase does not establish its active consumer, lifecycle or ownership disposition.
