@@ -9,7 +9,7 @@ const trainingA = 'training-a';
 const employeeA = 'employee-a';
 const employeeB = 'employee-b';
 
-test('training deletion refuses a training owned by another company', async () => {
+test('training deletion uses a company-bound conditional write', async () => {
   let updateCalled = false;
   const db = {
     trainings: {
@@ -25,7 +25,7 @@ test('training deletion refuses a training owned by another company', async () =
     },
   };
   await assert.rejects(service.remove(db, companyA, trainingA), /NOT_FOUND/);
-  assert.equal(updateCalled, false);
+  assert.equal(updateCalled, true);
 });
 
 test('training nominations reject employees outside the training company', async () => {
@@ -55,11 +55,10 @@ test('attendance marking rejects a cross-company employee before writing', async
       trainings: { findFirst: async () => ({ id: trainingA }) },
       employees: { findMany: async () => [] },
       training_attendance: {
-      findFirst: async () => null,
-      create: async () => { writeCalled = true; },
-      update: async () => { writeCalled = true; },
-    },
-      trainingsUpdate: async () => { writeCalled = true; },
+        findFirst: async () => null,
+        create: async () => { writeCalled = true; },
+        updateMany: async () => { writeCalled = true; return { count: 1 }; },
+      },
     }),
   };
   await assert.rejects(
