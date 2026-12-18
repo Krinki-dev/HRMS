@@ -1,0 +1,205 @@
+'use strict';
+
+/**
+ * GAP-0001 HTTP + PostgreSQL acceptance test.
+ * Exercises real auth routes against disposable Central and Operational
+ * PostgreSQL databases. No production/customer database is used.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+const CENTRAL_URL = process.env.CENTRAL_DATABASE_URL;
+const OPERATIONAL_URL = process.env.DEV_TENANT_DATABASE_URL;
+const JWT_ACCESS_SECRET = 'gap-0001-access-secret-for-disposable-tests';
+const JWT_REFRESH_SECRET = 'gap-0001-refresh-secret-for-disposable-tests';
+
+test('GAP-0001: password login, OTP login and refresh preserve distinct Central tenant and Operational company IDs', {
+  skip: !CENTRAL_URL || !OPERATIONAL_URL
+    ? 'CENTRAL_DATABASE_URL and DEV_TENANT_DATABASE_URL are required; configured in Backend Tests CI'
+    : false,
+}, async (t) => {
+  process.env.JWT_ACCESS_SECRET = JWT_ACCESS_SECRET;
+  process.env.JWT_REFRESH_SECRET = JWT_REFRESH_SECRET;
+  process.env.NODE_ENV = 'test';
+
+  const { PrismaClient } = require('@prisma/client');
+  const { centralPrisma } = require('../shared/utils/centralPrisma');
+  const emailService = require('../shared/utils/emailService');
+  const eventNotifier = require('../modules/notifications/event-notifier.service');
+
+  const operationalDb = new PrismaClient({
+    datasources: { db: { url: OPERATIONAL_URL } },
+  });
+  const suffix = String(process.pid) + '-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  const email = 'gap0001-' + suffix + '@example.test';
+  const subdomain = ('gap0001-' + suffix).toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  let centralTenant;
+  let company;
+  let role;
+  let user;
+  let issuedOtp = null;
+  const originalSendOTP = emailService.sendOTP;
+  const originalNotifyLogin = eventNotifier.notifyLogin;
+
+  emailService.sendOTP = async (_db, _companyId, payload) => {
+    issuedOtp = payload.otp;
+    return true;
+  };
+  eventNotifier.notifyLogin = () => Promise.resolve();
+
+  t.after(async () => {
+    emailService.sendOTP = originalSendOTP;
+    eventNotifier.notifyLogin = originalNotifyLogin;
+    if (user) {
+      await operationalDb.token_blacklist.deleteMany({ where: { user_id: user.id } });
+      await operationalDb.password_resets.deleteMany({ where: { user_id: user.id } });
+      await operationalDb.users.deleteMany({ where: { id: user.id } });
+    }
+    if (role) await operationalDb.roles.deleteMany({ where: { id: role.id } });
+    if (company) await operationalDb.companies.deleteMany({ where: { id: company.id } });
+    if (centralTenant) {
+      await centralPrisma.central_user_index.deleteMany({ where: { company_id: centralTenant.id } });
+      await centralPrisma.tenants.deleteMany({ where: { id: centralTenant.id } });
+    }
+    await operationalDb.otp_store.deleteMany({ where: { identifier: { contains: suffix.toLowerCase() } } });
+    await operationalDb.$disconnect();
+  });
+
+  centralTenant = await centralPrisma.tenants.create({
+    data: {
+      name: 'GAP-0001 ' + suffix,
+      subdomain,
+      admin_email: email,
+      storage_tier: 'shared',
+      storage_status: 'ready',
+      is_active: true,
+    },
+  });
+
+  company = await operationalDb.companies.create({
+    data: { name: 'GAP-0001 Operational Company ' + suffix },
+  });
+  role = await operationalDb.roles.create({
+    data: { company_id: company.id, name: 'GAP-0001 Role ' + suffix, permissions: '[]' },
+  });
+  user = await operationalDb.users.create({
+    data: {
+      company_id: company.id,
+      role_id: role.id,
+      email,
+      password_hash: await bcrypt.hash('Gap0001-Test-Password!', 4),
+      is_active: true,
+    },
+  });
+  await centralPrisma.central_user_index.create({
+    data: {
+      email,
+      subdomain,
+      company_id: centralTenant.id,
+      user_id: user.id,
+      is_active: true,
+    },
+  });
+
+  assert.notEqual(centralTenant.id, company.id, 'fixture must use distinct Central and Operational UUIDs');
+
+  const express = require('express');
+  const authRoutes = require('../modules/auth/auth.routes');
+  const app = express();
+  app.use(express.json());
+  let requestTenantId = centralTenant.id;
+  app.use((req, _res, next) => {
+    req.tenant = { id: requestTenantId };
+    req.db = operationalDb;
+    req.cookies = Object.fromEntries(
+      String(req.headers.cookie || '')
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => {
+          const index = part.indexOf('=');
+          return [part.slice(0, index), decodeURIComponent(part.slice(index + 1))];
+        }),
+    );
+    next();
+  });
+  app.use('/auth', authRoutes);
+  const server = app.listen(0);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+
+  async function post(path, body, cookie) {
+    const response = await fetch(baseUrl + '/auth' + path, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(cookie ? { cookie: 'refreshToken=' + encodeURIComponent(cookie) } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    return {
+      response,
+      body: await response.json(),
+      setCookie: response.headers.get('set-cookie') || '',
+    };
+  }
+
+  function tokenPairFrom(result) {
+    assert.equal(result.response.status, 200, JSON.stringify(result.body));
+    const accessToken = result.body.data && result.body.data.accessToken;
+    assert.ok(accessToken, 'response must contain an access token');
+    const claims = jwt.verify(accessToken, JWT_ACCESS_SECRET);
+    assert.equal(claims.centralTenantId, centralTenant.id);
+    assert.equal(claims.tenantId, centralTenant.id);
+    assert.equal(claims.companyId, company.id);
+    assert.notEqual(claims.centralTenantId, claims.companyId);
+    const refreshCookie = result.setCookie.match(/refreshToken=([^;]+)/)?.[1];
+    assert.ok(refreshCookie, 'response must set an httpOnly refresh cookie');
+    const refreshClaims = jwt.verify(decodeURIComponent(refreshCookie), JWT_REFRESH_SECRET);
+    assert.equal(refreshClaims.centralTenantId, centralTenant.id);
+    assert.equal(refreshClaims.companyId, company.id);
+    return { accessToken, refreshToken: decodeURIComponent(refreshCookie) };
+  }
+
+  const passwordLogin = await post('/login', {
+    email: email.toUpperCase(),
+    password: 'Gap0001-Test-Password!',
+    tenantId: centralTenant.id,
+    companyId: company.id,
+  });
+  const passwordTokens = tokenPairFrom(passwordLogin);
+
+  const mismatch = await post('/login', {
+    email,
+    password: 'Gap0001-Test-Password!',
+    tenantId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    companyId: company.id,
+  });
+  assert.equal(mismatch.response.status, 401);
+
+  const sent = await post('/send-otp', { email, companyId: company.id, purpose: 'login' });
+  assert.equal(sent.response.status, 200, JSON.stringify(sent.body));
+  assert.ok(issuedOtp, 'OTP email adapter must capture the generated OTP in this test');
+  const otpLogin = await post('/verify-otp', {
+    email,
+    otp: issuedOtp,
+    companyId: company.id,
+    purpose: 'login',
+  });
+  const otpTokens = tokenPairFrom(otpLogin);
+  assert.notEqual(otpTokens.refreshToken, passwordTokens.refreshToken);
+
+  const refreshed = await post('/refresh', {}, otpTokens.refreshToken);
+  const refreshedTokens = tokenPairFrom(refreshed);
+  assert.notEqual(refreshedTokens.refreshToken, otpTokens.refreshToken);
+  const oldTokenHash = require('crypto').createHash('sha256').update(otpTokens.refreshToken).digest('hex');
+  const revoked = await operationalDb.token_blacklist.findUnique({ where: { token_hash: oldTokenHash } });
+  assert.ok(revoked, 'the consumed refresh token must be blacklisted');
+
+  requestTenantId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const crossTenantRefresh = await post('/refresh', {}, refreshedTokens.refreshToken);
+  assert.equal(crossTenantRefresh.response.status, 401);
+});
