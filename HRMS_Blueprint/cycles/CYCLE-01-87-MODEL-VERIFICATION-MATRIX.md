@@ -202,3 +202,10 @@ These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. 
 
 
 **Schema parity guard (2026-12-18):** `backend/test/operational-model-ownership-inventory.test.js` now asserts that the matrix contains every Operational Prisma model exactly once, with the ownership classification matching the schema. This prevents inventory drift; it is not itself isolation proof.
+
+
+## Exact PR-head CI revalidation — 2026-12-18
+
+- PR #24 head `7ea66754761dfc63e84179786308a644b8c073a2` passed Backend Tests run `50222558977` (#3976): **825 passed, 0 failed, 0 skipped**; Frontend Build run `50222558990` (#936): **passed**, including browser tests and production build; Tenant Migration PostgreSQL Integration run `50222559057` (#3317): **passed**.
+- The Backend job created disposable Central and Operational PostgreSQL databases and a restricted `hrms_operational_app` role; role setup and test steps completed successfully.
+- These are exact-head suite results, not model-level closure evidence. **Status remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Do not promote rows based only on aggregate CI or schema-parity tests.
