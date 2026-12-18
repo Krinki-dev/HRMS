@@ -1798,3 +1798,21 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - backend/test/audit-company-ownership.integration.test.js now proves the count excludes Company B rows, Company A first-page ordering/cursor, second-page non-duplication and completion, plus export and foreign detail rejection. The test passed in the exact-head run.
 - Exact code/test head bc8cf3e06435f5243e8b0975cd86154a554e3986: Backend Tests run 50031192564 (#3910), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50031192479 (#3251), **passed**.
 - GAP-0108 now has restricted-role route-level list/count/cursor/export/detail proof in disposable CI. Live deployed Operational role/catalog verification and remaining wider audit lifecycle/permission checks are still not certified.
+
+
+## GAP-0001 — Central tenant UUID / Operational company UUID separation — VERIFIED CLOSED (2026-12-18)
+
+- Current source reviewed: `backend/modules/auth/auth.routes.js`, `backend/modules/auth/auth.service.js`, `backend/shared/utils/tenantStorageResolver.js`, `backend/shared/utils/tenantSelection.js`, and the selected-workspace frontend login flow.
+- Added `backend/test/auth-tenant-company-binding.integration.test.js`. This starts the real Express authentication router against disposable Central and Operational PostgreSQL databases and verifies:
+  - Password login resolves the Central tenant's indexed Operational user and emits distinct `centralTenantId` / `tenantId` and `companyId` JWT claims.
+  - A request whose selected Central tenant conflicts with the middleware-resolved tenant is rejected.
+  - OTP send and verify use the resolved Central tenant + Operational company context and issue the same correctly separated token identity.
+  - Refresh works without request tenant/DB context by resolving the signed Central tenant UUID, retains the Operational company UUID, rotates the refresh token and blacklists the consumed token.
+  - A refresh token from one Central tenant is rejected under a different tenant context.
+- Existing `auth-company-selection.test.js`, `auth-refresh-tenant-binding.test.js`, and `tenant-selection.test.js` remain in place as focused contract/regression checks.
+- **Exact verification SHA:** `b6a3c33c4127c033e614a811f4dec11958b6eb99`.
+- **Backend Tests:** run `50215163756` — completed successfully. The workflow uses `node --test` and provides both disposable Central and Operational PostgreSQL URLs, so this DB-backed test is enabled rather than skipped.
+- **Frontend Build:** run `50215163773` — completed successfully.
+- **Tenant Migration PostgreSQL Integration:** run `50215163774` — completed successfully.
+- **Disposition: VERIFIED CLOSED.** The finding's acceptance scope—separate immutable Central tenant identity and Operational company identity through password login, OTP login, refresh and tenant-context mismatch rejection—is now verified at the exact PR head. This does not close separate findings for same-email multi-company membership design, WebSocket delivery, or other downstream ownership controls.
+- All test data is created in disposable CI PostgreSQL databases. No production/customer database, migration, deployment, or live email provider was used.
