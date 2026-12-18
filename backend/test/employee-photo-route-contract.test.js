@@ -34,7 +34,7 @@ test('employee photo reads require the authenticated company and employees.view 
   assert.match(employeeService, /where:\s*\{\s*id,\s*company_id:\s*companyId,\s*deleted_at:\s*null\s*\}/);
 });
 
-test('employee photo delivery rejects unsafe paths and is not publicly statically served', () => {
+test('employee photo delivery rejects unsafe paths and verifies static-root separation', () => {
   assert.match(employeeService, /filename !== path\.basename\(filename\)/);
   assert.match(employeeService, /new RegExp\('\^photo_' \+ id \+ '_\[0-9\]\+/);
   assert.match(employeeController, /Cache-Control',\s*'private, no-store'/);
