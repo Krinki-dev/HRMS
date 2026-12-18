@@ -1816,3 +1816,12 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - **Tenant Migration PostgreSQL Integration:** run `50215163774` — completed successfully.
 - **Disposition: VERIFIED CLOSED.** The finding's acceptance scope—separate immutable Central tenant identity and Operational company identity through password login, OTP login, refresh and tenant-context mismatch rejection—is now verified at the exact PR head. This does not close separate findings for same-email multi-company membership design, WebSocket delivery, or other downstream ownership controls.
 - All test data is created in disposable CI PostgreSQL databases. No production/customer database, migration, deployment, or live email provider was used.
+
+
+## 2026-12-18 — GAP-0002 Automation task write-boundary correction (PR #24)
+
+- Revalidation found four nested Automation Management handlers (CAPTCHA, OTP, confirm and refresh-captcha) that first loaded a task using `id + authenticated company_id`, but then updated it using only the task ID. This left a read/write ownership race if the task's company association changed between those operations.
+- Added shared `backend/modules/automation/taskOwnership.js`; both root Automation and nested Management task updates now use conditional `updateMany` with `id + company_id`, rejecting a zero-row result as `TASK_NOT_FOUND`.
+- Added unit tests for company-bound predicates, foreign/reassigned task rejection and missing company context; added restricted-role two-company PostgreSQL coverage for foreign rejection and same-company success; added a route-source guard requiring all four nested Management writes to use the helper.
+- **Code/test head:** `d8450e67327f1834c11866391bf808ece851c513`. Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were queued at this exact PR head when recorded; final conclusions must wait for all three exact-head runs.
+- This is one scoped GAP-0002 correction only. It does not certify the remaining 87-model access paths or close GAP-0002. No production/customer database, migration, deployment or live provider operation was used.
