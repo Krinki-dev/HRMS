@@ -76,6 +76,23 @@ test('training nominations and attendance cannot reference another company emplo
   const updatedTraining = await trainingService.update(db, companyA.id, training.id, { name: 'Company A training updated' });
   assert.equal(updatedTraining.name, 'Company A training updated');
 
+  const marked = await trainingService.markAttendance(db, companyA.id, training.id, [
+    { employeeId: employeeA.id, attended: true, hoursAttended: 2 },
+  ]);
+  assert.equal(marked.length, 1);
+  assert.equal(marked[0].attended, true);
+  const completedTraining = await db.trainings.findFirst({
+    where: { id: training.id, company_id: companyA.id },
+    select: { status: true },
+  });
+  assert.equal(completedTraining.status, 'completed');
+
+  const updatedFeedback = await trainingService.submitFeedback(db, companyA.id, training.id, employeeA.id, {
+    overallRating: 4,
+    comments: 'Updated same-company feedback',
+  });
+  assert.equal(updatedFeedback.comments, 'Updated same-company feedback');
+
   const listedTrainings = await trainingService.list(db, companyA.id);
   const listedTraining = listedTrainings.find((row) => row.id === training.id);
   assert.deepEqual(listedTraining._count, { nominations: 1, attendance: 1 });
