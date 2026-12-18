@@ -575,7 +575,7 @@ This closes the reviewed Central company-document object-key paths only. Other s
 ### Remaining GAP-0037 work — still OPEN
 
 - Storage remains local disk; this change is not the planned private MinIO/object-storage migration and includes no file migration or customer data movement.
-- Upload validation still relies on the MIME-header allowlist and 5 MiB limit. Actual image signature/content validation, malware scanning, metadata stripping, explicit employee consent, consent withdrawal/revocation and their adversarial tests remain outstanding.
+- Upload now validates JPEG/PNG/WebP/GIF file signatures against the declared MIME type, scans the bounded file with the existing fail-closed ClamAV service before the Employee record is updated, and removes the staged disk file on validation/scan/database failure. The upload remains local-disk storage; metadata stripping, explicit employee consent, consent withdrawal/revocation and their adversarial tests remain outstanding.
 - Do not mark GAP-0037 closed until the remaining upload/privacy controls are implemented and exact-head CI plus relevant runtime tests pass. No production/customer storage, database, migration or deployment was accessed.
 
 
