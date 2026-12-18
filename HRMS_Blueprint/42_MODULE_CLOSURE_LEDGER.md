@@ -84,6 +84,8 @@ This order is a practical dependency sequence, not a permanent freeze. A later c
 
 **Current active finding:** `GAP-0002`. Work on this finding next; do not skip ahead or begin Phase B until the remaining existing PR #24 findings have been processed in sequence.
 
+**GAP-0002 current scoped correction:** nested Automation Management task writes were changed to use a shared `id + company_id` conditional update helper in both root and nested Automation routes. Unit and restricted-role PostgreSQL coverage were added at code/test head `d8450e67327f1834c11866391bf808ece851c513`; exact-head Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were queued when recorded. GAP-0002 remains open pending those results and the rest of its 87-model/query-path acceptance.
+
 **Next improvement cycle:** not started; Phase A is still in progress.
 
 The earlier Foundation-first work plan is retained as the starting point for Phase B, but it does **not** override the priority to close the existing PR #24 findings first.
