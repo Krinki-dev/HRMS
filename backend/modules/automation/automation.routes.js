@@ -20,6 +20,7 @@ const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { updateCompanyTask } = require('./taskOwnership');
 
 router.use(auth);
 router.use(requireCompanyContext);
@@ -86,15 +87,6 @@ function encodePhoto(base64Data) {
   if (!base64Data) return null;
   if (String(base64Data).startsWith('data:')) return base64Data;
   return `data:image/jpeg;base64,${base64Data}`;
-}
-
-async function updateCompanyTask(db, companyId, taskId, data) {
-  const result = await db.automation_tasks.updateMany({
-    where: { id: taskId, company_id: companyId },
-    data,
-  });
-  if (result.count !== 1) throw new Error('TASK_NOT_FOUND');
-  return result;
 }
 
 async function audit(db, companyId, userId, action, meta, ip) {
