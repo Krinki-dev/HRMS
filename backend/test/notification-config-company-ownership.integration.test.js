@@ -19,7 +19,7 @@ test('notification config writes enforce company ownership with restricted Postg
   });
 
   t.after(async () => {
-    await db.notification_config.deleteMany({ where: { id: configA.id } });
+    await db.notification_config.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
