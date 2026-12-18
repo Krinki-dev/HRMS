@@ -247,3 +247,46 @@ test('training creation accepts active same-company trainer and department refer
   assert.equal(createData.trainer_employee_id, employeeA);
   assert.equal(createData.target_dept_id, 'department-a');
 });
+
+test('training update binds its final write to the authenticated company', async () => {
+  let updateWhere;
+  const db = {
+    $transaction: async (callback) => callback({
+      trainings: {
+        findFirst: async () => ({ id: trainingA, company_id: companyA, name: 'Before', status: 'upcoming' }),
+        updateMany: async ({ where }) => {
+          updateWhere = where;
+          return { count: 0 };
+        },
+      },
+    }),
+  };
+
+  await assert.rejects(service.update(db, companyA, trainingA, { name: 'After' }), /NOT_FOUND/);
+  assert.deepEqual(updateWhere, { id: trainingA, company_id: companyA, deleted_at: null });
+});
+
+test('attendance marking uses a transaction and refuses a foreign employee before writes', async () => {
+  let attendanceWrite = false;
+  const db = {
+    $transaction: async (callback) => callback({
+      trainings: { findFirst: async () => ({ id: trainingA }) },
+      employees: { findMany: async () => [] },
+      training_attendance: {
+        findFirst: async () => null,
+        create: async () => { attendanceWrite = true; },
+        updateMany: async () => {
+          attendanceWrite = true;
+          return { count: 1 };
+        },
+      },
+    }),
+  };
+
+  await assert.rejects(
+    service.markAttendance(db, companyA, trainingA, [{ employeeId: employeeB, attended: true }]),
+    /NOT_FOUND/,
+  );
+  assert.equal(attendanceWrite, false);
+});
+
