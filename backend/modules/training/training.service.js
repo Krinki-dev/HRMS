@@ -171,31 +171,39 @@
     return rows.filter((row) => ownedIds.has(row.employee_id));
   },
 
-  nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy }) => {
-    const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
+  nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy }) => db.$transaction(async (tx) => {
+    const training = await tx.trainings.findFirst({
+      where: { id: trainingId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
     if (!training) throw new Error('NOT_FOUND');
 
     const uniqueEmployeeIds = [...new Set(employeeIds)];
-    const employees = uniqueEmployeeIds.length ? await db.employees.findMany({
+    const employees = uniqueEmployeeIds.length ? await tx.employees.findMany({
       where: { id: { in: uniqueEmployeeIds }, company_id: companyId },
       select: { id: true },
     }) : [];
     if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
 
     const results = [];
-    for (const empId of uniqueEmployeeIds) {
-      const exists = await db.training_nominations.findFirst({
-        where: { training_id: training.id, employee_id: empId },
+    for (const employeeId of uniqueEmployeeIds) {
+      const existing = await tx.training_nominations.findFirst({
+        where: { training_id: training.id, employee_id: employeeId },
+        select: { id: true },
       });
-      if (!exists) {
-        const n = await db.training_nominations.create({
-          data: { training_id: training.id, employee_id: empId, nominated_by: nominatedBy, status: 'nominated' },
-        });
-        results.push(n);
+      if (!existing) {
+        results.push(await tx.training_nominations.create({
+          data: {
+            training_id: training.id,
+            employee_id: employeeId,
+            nominated_by: nominatedBy,
+            status: 'nominated',
+          },
+        }));
       }
     }
     return results;
-  },
+  }),
 
   removeNomination: async (db, companyId, trainingId, empId) => {
     const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
