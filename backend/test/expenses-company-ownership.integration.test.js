@@ -47,6 +47,29 @@ test('expenses service enforces company ownership on claims and claim items', {
     assert.equal(await db.expense_claims.count({ where: { employee_id: employeeB.id } }), 1);
   });
 
+  await t.test('claim creation rejects arbitrary and foreign-company receipt references', async () => {
+    for (const receiptUrl of [
+      'https://evil.invalid/receipt.pdf',
+      companyB.id + '/expenses/550e8400-e29b-41d4-a716-446655440000.pdf',
+      companyA.id + '/expenses/../receipt.pdf',
+    ]) {
+      await assert.rejects(
+        () => expenses.createClaim(db, employeeA.id, companyA.id, {
+          items: [{ ...item('travel'), receiptUrl }],
+        }),
+        { message: 'INVALID_RECEIPT_REFERENCE' },
+      );
+    }
+    assert.equal(await db.expense_claims.count({ where: { employee_id: employeeA.id } }), 1);
+  });
+
+  await t.test('receipt URL lookup rejects a claim owned by another company', async () => {
+    await assert.rejects(
+      () => expenses.getReceiptUrl(db, companyA.id, claimB.id, claimBItem.id),
+      { message: 'NOT_FOUND' },
+    );
+  });
+
   await t.test('company list and claim detail do not return another company claim', async () => {
     const claims = await expenses.listClaims(db, null, companyA.id);
     assert.deepEqual(claims.map((claim) => claim.id), [claimA.id]);
