@@ -158,10 +158,13 @@ test('asset return refuses a corrupted active allocation linked to a foreign emp
   let assetUpdateCalled = false;
   const db = {
     $transaction: async (callback) => callback({
-      assets: { findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null });
-        return { id: assetA, company_id: companyA, status: 'allocated' };
-      } },
+      assets: {
+        findFirst: async ({ where }) => {
+          assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null });
+          return { id: assetA, company_id: companyA, status: 'allocated' };
+        },
+        updateMany: async () => { assetUpdateCalled = true; return { count: 1 }; },
+      },
       asset_allocations: {
         findFirst: async ({ where }) => {
           assert.deepEqual(where, { asset_id: assetA, returned_at: null });
@@ -173,7 +176,6 @@ test('asset return refuses a corrupted active allocation linked to a foreign emp
         assert.deepEqual(where, { id: employeeB, company_id: companyA, deleted_at: null });
         return null;
       } },
-      assets: { updateMany: async () => { assetUpdateCalled = true; return { count: 1 }; } },
     }),
   };
 
