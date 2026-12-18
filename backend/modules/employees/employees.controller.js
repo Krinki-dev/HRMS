@@ -148,6 +148,19 @@ module.exports = {
     sendSuccess(res, await svc.unmask(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
 
+  getPhoto: wrap(async (req, res) => {
+    const photoPath = await svc.getPhotoFilePath(req.db, req.user.companyId, req.params.id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'inline');
+    res.sendFile(photoPath, (error) => {
+      if (error && !res.headersSent) {
+        sendError(res, ERROR_CODES.NOT_FOUND, 'Employee photo not found.', 404);
+      }
+    });
+  }),
+
   uploadPhoto: wrap(async (req, res) => {
     if (!req.file) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
     const photoPath = `/uploads/employees/${req.file.filename}`;
