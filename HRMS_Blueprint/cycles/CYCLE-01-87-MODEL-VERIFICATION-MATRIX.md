@@ -51,7 +51,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `trainings` | Direct company_id | NEEDS_RECHECK | Training company-ownership restricted-role integration; trainer/department reference checks |
 | `assets` | Direct company_id | NEEDS_RECHECK | Assets company-ownership restricted-role integration; allocation employee/asset ownership checks |
 | `expense_policies` | Direct company_id | NEEDS_RECHECK | Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test |
-| `automation_tasks` | Direct company_id | NEEDS_RECHECK | Automation task company-ownership restricted-role integration and worker ownership checks |
+| `automation_tasks` | Direct company_id | NEEDS_RECHECK | Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes now share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write); unit route guard + restricted-role two-company PostgreSQL test pass at `d08cb40fdf4f5cae6b934e88d0260366bc38befa`. Other 87-model/query-path inventory remains open |
 | `automation_credentials` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
 | `automation_schedules` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
 | `notification_config` | Direct company_id | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
@@ -199,3 +199,6 @@ These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. 
 - Backend Tests run `49994776204` (#3888): **784 passed, 0 failed, 0 skipped**.
 - Tenant Migration PostgreSQL Integration run `49994776073` (#3229): **passed**.
 - The 87-model ledger remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. This adds selected restricted-role evidence for the `appraisal_cycles`, `performance_goals` and `appraisals` paths; it does not complete the Performance module lifecycle or Issue #18. PR #24 remains open/unmerged. No production/customer database or deployment was used.
+
+
+**Schema parity guard (2026-12-18):** `backend/test/operational-model-ownership-inventory.test.js` now asserts that the matrix contains every Operational Prisma model exactly once, with the ownership classification matching the schema. This prevents inventory drift; it is not itself isolation proof.
