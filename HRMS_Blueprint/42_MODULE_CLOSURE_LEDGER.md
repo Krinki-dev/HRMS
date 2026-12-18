@@ -10,17 +10,13 @@
 ## 1. Mandatory operating rules — PR #24 findings first
 
 1. **First priority: close the existing PR #24 gap backlog, one canonical finding at a time.** Do not begin the next improvement cycle until every existing finding in the canonical register has an explicit, evidence-backed disposition.
-2. For each existing GAP ID, inspect the current PR branch source, existing tests, prior phase evidence and related/duplicate IDs. Classify it before work as:
-   - **ALREADY ADDRESSED — VERIFY:** implementation appears present; run or add only the missing acceptance verification.
-   - **MINOR CHANGE:** a bounded code/config/UI/API correction is needed.
-   - **MAJOR CHANGE:** a substantive implementation or cross-layer change is needed.
-   - **BLOCKED / ACCEPTED RISK / SUPERSEDED:** only with a documented reason, owner/decision where applicable, and evidence or explicit dependency.
-3. Then take the finding through: **inspect → classify → implement (if needed) → test → verify → update the existing GAP row → mark Verified Closed**. A code change or a passing unrelated suite alone never closes a finding.
+2. For each existing GAP ID, inspect the current PR branch source, existing tests, prior phase evidence and related/duplicate IDs. Work the findings strictly in their existing order: **GAP-1, finish and verify it, then GAP-2, and so on**. Do not create minor/major/already-addressed categories or combine separate GAPs into a grouped work item for reporting.
+3. Take each finding through: **inspect → implement only where needed → test → verify → update that same existing GAP row → mark Verified Closed**. A code change or a passing unrelated suite alone never closes a finding.
 4. Keep every existing canonical GAP ID. A rediscovery updates its existing row; do not create a duplicate ID or another phase report for the same root cause. Preserve historical aliases and use the canonical disposition already recorded in the register.
-5. Maintain one active finding at a time during the PR #24 backlog closure pass. Group findings only when they share a confirmed root cause and can be verified together; record every affected GAP ID and its individual disposition.
+5. Maintain exactly one active GAP at a time. Do not start the next GAP until the current one has been fixed (where needed), tested, verified and closed with evidence.
 6. Reuse passing tests and existing source evidence. Add only missing tests or controls. Do not repeat broad scans or recreate passing tests without a demonstrated gap.
 7. After the PR #24 backlog is dispositioned and verified, begin the module improvement cycle in dependency order. Work one module at a time, but use the bounded **cycle baseline acceptance** defined below; do not demand that a module become permanently or exhaustively complete.
-8. Do not touch production/customer databases, live storage, migrations or deployments as part of this remediation. No merge or release without explicit approval.
+8. All work must stay on the existing branch `fix/role-tenant-isolation-ci` and inside existing PR #24. **Do not create another branch or another PR.** The user has explicitly authorized merging PR #24 after all existing GAP findings have been processed and closed, required tests pass, and the final PR state is verified. Do not merge early. Do not touch production/customer databases, live storage, migrations or deployments as part of this remediation.
 
 ## 2. Finding and module-cycle states
 
@@ -58,9 +54,9 @@ The baseline is deliberately finite. It is not a claim that every edge case, UX 
 
 1. Use `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` as the canonical list of findings and preserve its existing IDs and duplicate/supersession crosswalks.
 2. Reconcile the full existing register against the current PR #24 branch and prior evidence. Do not assume old “Open” labels are still true, and do not assume a previous code change means a finding is closed.
-3. Process each finding in a controlled queue: record current source evidence, classification (already addressed / minor / major / blocked / superseded), required change, acceptance criteria, test evidence, exact commit SHA and final disposition.
-4. Close each finding only after its own acceptance criteria are satisfied. Where one implementation fixes multiple findings, verify and update each affected canonical row separately.
-5. Publish a concise backlog count only after reconciliation (e.g. verified closed, already addressed awaiting verification, minor change, major change, blocked/accepted risk, superseded). Do not invent a total from stale snapshots.
+3. Process findings strictly one at a time in canonical order. For the active GAP, record source evidence, required correction (if any), acceptance criteria, test evidence, exact commit SHA and final disposition.
+4. Close the active finding only after its own acceptance criteria are satisfied. Do not group it with another GAP, even if code areas overlap; process the next GAP only after the active one is closed.
+5. Keep progress reporting tied to the current GAP and verified evidence. Do not invent totals from stale snapshots.
 6. Do not start the next improvement cycle until every existing PR #24 finding has a documented final disposition. A blocked or accepted-risk item must be explicitly surfaced; it must not be silently counted as fixed.
 
 ### Phase B — repeatable module improvement cycle
@@ -150,3 +146,11 @@ A CI failure on a different ref must not be attributed to PR #24. Compare the fa
 Issue #18 remains **OPEN P0**. The model matrix checkpoint remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Selected module fixes and passing tests are meaningful progress, but they are not full 87-model certification.
 
 No production/customer database, production migration, live storage/provider operation or deployment was used. PR #24 remains unmerged.
+
+
+## 8. Explicit repository and merge instruction (user-confirmed)
+
+- Continue all corrections on the existing `fix/role-tenant-isolation-ci` branch and existing PR #24 only.
+- Never create a new branch or a new pull request for this work.
+- The user has authorized merging **this same PR #24** once every existing canonical GAP has been processed sequentially and closed with evidence, all required CI checks are green on the final PR head, and the final diff/mergeability have been checked.
+- Until those conditions are met, keep PR #24 open and unmerged.
