@@ -24,9 +24,28 @@ async function requireCompanyTask(db, taskId, companyId) {
   return task;
 }
 
+async function withCompanyTaskLock(db, taskId, companyId, operation) {
+  if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  if (typeof db?.$transaction !== 'function') throw new Error('TRANSACTION_REQUIRED');
+
+  return db.$transaction(async (tx) => {
+    // FOR SHARE conflicts with updates to company_id and remains held until
+    // the child write commits. This closes the check-then-create reassignment race.
+    const ownedTasks = await tx.$queryRaw`
+      SELECT id
+      FROM "automation_tasks"
+      WHERE id = ${taskId} AND company_id = ${companyId}
+      FOR SHARE
+    `;
+    if (!Array.isArray(ownedTasks) || ownedTasks.length !== 1) {
+      throw new Error('TASK_NOT_FOUND');
+    }
+    return operation(tx);
+  });
+}
+
 async function addTaskLog(db, taskId, companyId, stepNumber, description, status = 'success', error = null) {
-  await requireCompanyTask(db, taskId, companyId);
-  return db.automation_logs.create({
+  return withCompanyTaskLock(db, taskId, companyId, (tx) => tx.automation_logs.create({
     data: {
       task_id: taskId,
       step_number: stepNumber,
@@ -34,16 +53,18 @@ async function addTaskLog(db, taskId, companyId, stepNumber, description, status
       status,
       error: error || undefined,
     },
-  });
+  }));
 }
 
 async function saveScreenshot(db, taskId, companyId, page, purpose = 'progress') {
+  // Check before capturing to avoid work for an already-foreign task. Recheck
+  // under a row lock at insertion because ownership can change during capture.
   await requireCompanyTask(db, taskId, companyId);
   const buf = await page.screenshot({ type: 'png' });
   const dataUrl = `data:image/png;base64,${buf.toString('base64')}`;
-  await db.automation_screenshots.create({
+  await withCompanyTaskLock(db, taskId, companyId, (tx) => tx.automation_screenshots.create({
     data: { task_id: taskId, screenshot_url: dataUrl, purpose },
-  });
+  }));
   return dataUrl;
 }
 
