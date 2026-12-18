@@ -1,4 +1,5 @@
-﻿import { useEffect, Fragment } from 'react';
+﻿import { useEffect, useState, Fragment } from 'react';
+import api from '../../services/api';
 
 export function Spinner({ size = 'md' }) {
   const sizes = { sm: 'w-4 h-4', md: 'w-6 h-6', lg: 'w-10 h-10' };
@@ -240,15 +241,43 @@ export function Badge({ value }) {
 }
 
 export function Avatar({ name = '', photoUrl, size = 'md' }) {
+  const [photoSrc, setPhotoSrc] = useState(null);
   const sizes  = { sm: 'w-8 h-8 text-xs', md: 'w-10 h-10 text-sm', lg: 'w-14 h-14 text-lg', xl: 'w-20 h-20 text-xl' };
   const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
 
-  if (photoUrl) {
-    return <img src={photoUrl} alt={name} className={`${sizes[size]} rounded-full object-cover`} />;
-  }
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = null;
+    setPhotoSrc(null);
+
+    // Only request the same-origin employee photo endpoint; never attach the
+    // authenticated API client to an arbitrary URL supplied by a record.
+    if (typeof photoUrl !== 'string' || !/^\/employees\/[^/]+\/photo$/.test(photoUrl)) {
+      return () => { cancelled = true; };
+    }
+
+    api.get(photoUrl, { responseType: 'blob' })
+      .then(({ data }) => {
+        if (cancelled || !(data instanceof Blob) || !data.type.startsWith('image/')) return;
+        objectUrl = URL.createObjectURL(data);
+        setPhotoSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setPhotoSrc(null);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [photoUrl]);
 
   const colors = ['bg-blue-500','bg-green-500','bg-purple-500','bg-orange-500','bg-pink-500','bg-teal-500'];
   const color  = colors[name.charCodeAt(0) % colors.length] || 'bg-blue-500';
+
+  if (photoSrc) {
+    return <img src={photoSrc} alt={name} className={`${sizes[size]} rounded-full object-cover`} />;
+  }
 
   return (
     <div className={`${sizes[size]} ${color} rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0`}>
