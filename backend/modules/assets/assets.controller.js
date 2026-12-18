@@ -7,6 +7,7 @@ const h = (fn) => async (req, res) => {
     if (e.message === 'NOT_FOUND')        return sendError(res, ERROR_CODES.NOT_FOUND,   'Asset not found.', 404);
     if (e.message === 'ALREADY_ALLOCATED') return sendError(res, ERROR_CODES.VALIDATION,  'Asset is already allocated to someone.');
     if (e.message === 'NOT_ALLOCATED')     return sendError(res, ERROR_CODES.VALIDATION,  'This asset has no active allocation.');
+    if (e.message === 'ASSET_STATE_CHANGED') return sendError(res, ERROR_CODES.VALIDATION, 'Asset state changed during return. Refresh and try again.', 409);
     if (e.message === 'ASSET_ALLOCATED')   return sendError(res, ERROR_CODES.VALIDATION,  'Cannot delete an allocated asset. Return it first.');
     console.error(e);
     sendError(res, ERROR_CODES.SERVER, 'Internal server error.', 500);
