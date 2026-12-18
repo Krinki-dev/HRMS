@@ -58,8 +58,9 @@ export const expensesApi = {
   updatePolicy:     (id, d)   => api.put(`/expenses/policies/${id}`, d).then(r => r.data),
   uploadReceipt:    (file)    => {
     const fd = new FormData();
-    fd.append('receipt', file);
-    return api.post('/expenses/claims/upload-receipt', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
+    fd.append('file', file);
+    return api.post('/expenses/upload', fd).then(r => r.data);
   },
+  getReceiptUrl:     (claimId, itemId) => api.get(`/expenses/claims/${claimId}/items/${itemId}/receipt`).then(r => r.data),
 };
 
