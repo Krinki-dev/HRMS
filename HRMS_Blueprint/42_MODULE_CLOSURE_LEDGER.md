@@ -156,3 +156,6 @@ No production/customer database, production migration, live storage/provider ope
 - Never create a new branch or a new pull request for this work.
 - The user has authorized merging **this same PR #24** once every existing canonical GAP has been processed sequentially and closed with evidence, all required CI checks are green on the final PR head, and the final diff/mergeability have been checked.
 - Until those conditions are met, keep PR #24 open and unmerged.
+
+
+**GAP-0002 Automation child-write race follow-up:** `automation.queue.js` now performs log/screenshot child inserts inside a Prisma transaction after a `SELECT ... FOR SHARE` parent-task ownership check on `id + company_id`. Screenshot capture is outside the transaction and ownership is rechecked under lock before persistence. New focused unit tests passed locally **5/5**; a restricted-role PostgreSQL regression was added for reassignment between screenshot preflight and insert, but has not yet run on this head. Code/test head: `2afc53dae592b310afdaf4b6a0cce0bd43a3b2ea`. GitHub returned no workflow runs/statuses for this head at review time; earlier CI does not verify it. GAP-0002 remains OPEN P0; matrix stays 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED.
