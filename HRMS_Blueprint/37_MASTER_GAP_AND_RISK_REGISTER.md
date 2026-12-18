@@ -1825,3 +1825,13 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Added unit tests for company-bound predicates, foreign/reassigned task rejection and missing company context; added restricted-role two-company PostgreSQL coverage for foreign rejection and same-company success; added a route-source guard requiring all four nested Management writes to use the helper.
 - **Code/test head:** `d8450e67327f1834c11866391bf808ece851c513`. Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were queued at this exact PR head when recorded; final conclusions must wait for all three exact-head runs.
 - This is one scoped GAP-0002 correction only. It does not certify the remaining 87-model access paths or close GAP-0002. No production/customer database, migration, deployment or live provider operation was used.
+
+
+## 2026-12-18 — GAP-0002 exact-head verification: Automation writes + 87-model matrix parity
+
+- **Exact code/test head:** `d08cb40fdf4f5cae6b934e88d0260366bc38befa`.
+- **Backend Tests:** run `50217506515` — **825 passed, 0 failed, 0 skipped**. The log confirms the new company-bound Automation helper test, the nested Management route guard test, the matrix/schema parity test, and the restricted-role PostgreSQL automation task test all executed and passed.
+- **Frontend Build:** run `50217506600` — **passed**.
+- **Tenant Migration PostgreSQL Integration:** run `50217506519` — **passed**.
+- The matrix now has an automated exact-set check against the 87-model Operational Prisma schema. The Automation Management write race is fixed by conditional `id + company_id` updates and has positive/negative test evidence.
+- **GAP-0002 remains OPEN P0.** Matrix parity does not certify all 87 models' mounted API/service/worker/raw-SQL/import/export paths, and the existing `NOT_ASSESSED` dispositions and remaining adversarial coverage still require resolution. No production/customer database, migration, deployment or live provider operation was used.
