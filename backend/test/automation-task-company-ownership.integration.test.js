@@ -9,6 +9,7 @@ test('automation task helpers enforce company ownership with PostgreSQL', {
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
   const queue = require('../modules/automation/automation.queue');
+  const { updateCompanyTask } = require('../modules/automation/taskOwnership');
   t.after(() => db.$disconnect());
   const a = await db.companies.create({ data: { name: 'Automation Isolation A' } });
   const b = await db.companies.create({ data: { name: 'Automation Isolation B' } });
@@ -27,4 +28,11 @@ test('automation task helpers enforce company ownership with PostgreSQL', {
   await queue.saveScreenshot(db, taskA.id, a.id, { screenshot: async () => Buffer.from('image') });
   assert.equal(await db.automation_logs.count({ where: { task_id: taskB.id } }), 0);
   assert.equal(await db.automation_screenshots.count({ where: { task_id: taskB.id } }), 0);
+  await assert.rejects(
+    () => updateCompanyTask(db, a.id, taskB.id, { status: 'cancelled' }),
+    { message: 'TASK_NOT_FOUND' },
+  );
+  await updateCompanyTask(db, a.id, taskA.id, { status: 'completed' });
+  assert.equal((await db.automation_tasks.findUnique({ where: { id: taskA.id } })).status, 'completed');
+  assert.equal((await db.automation_tasks.findUnique({ where: { id: taskB.id } })).status, 'running');
 });
