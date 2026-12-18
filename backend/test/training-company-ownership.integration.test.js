@@ -60,6 +60,22 @@ test('training nominations and attendance cannot reference another company emplo
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
+  await assert.rejects(
+    () => trainingService.update(db, companyB.id, training.id, { name: 'Foreign update attempt' }),
+    { message: 'NOT_FOUND' },
+  );
+  await assert.rejects(
+    () => trainingService.remove(db, companyB.id, training.id),
+    { message: 'NOT_FOUND' },
+  );
+  await assert.rejects(
+    () => trainingService.submitFeedback(db, companyA.id, training.id, employeeB.id, { overallRating: 1 }),
+    { message: 'NOT_FOUND' },
+  );
+
+  const updatedTraining = await trainingService.update(db, companyA.id, training.id, { name: 'Company A training updated' });
+  assert.equal(updatedTraining.name, 'Company A training updated');
+
   const listedTrainings = await trainingService.list(db, companyA.id);
   const listedTraining = listedTrainings.find((row) => row.id === training.id);
   assert.deepEqual(listedTraining._count, { nominations: 1, attendance: 1 });
