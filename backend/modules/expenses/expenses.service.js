@@ -72,8 +72,9 @@ const expensesService = {
         }
         try {
           await minio.minioClient.statObject(minio.BUCKET_NAME, item.receiptUrl);
-        } catch {
-          throw new Error('INVALID_RECEIPT_REFERENCE');
+        } catch (error) {
+          if (['NotFound', 'NoSuchKey'].includes(error.code)) throw new Error('INVALID_RECEIPT_REFERENCE');
+          throw new Error('FILE_STORAGE_NOT_CONFIGURED');
         }
       }
     }
@@ -251,16 +252,21 @@ const expensesService = {
     const minio = require('../../shared/utils/minio');
     try {
       await minio.minioClient.statObject(minio.BUCKET_NAME, item.receipt_url);
-    } catch {
-      throw new Error('NOT_FOUND');
+    } catch (error) {
+      if (['NotFound', 'NoSuchKey'].includes(error.code)) throw new Error('NOT_FOUND');
+      throw new Error('FILE_STORAGE_NOT_CONFIGURED');
     }
     const expiresInSeconds = 300;
-    const url = await minio.getPresignedUrl(item.receipt_url, expiresInSeconds);
-    return { url, expiresInSeconds };
+    try {
+      const url = await minio.getPresignedUrl(item.receipt_url, expiresInSeconds);
+      return { url, expiresInSeconds };
+    } catch {
+      throw new Error('FILE_STORAGE_NOT_CONFIGURED');
+    }
   },
 
   uploadReceipt: async (db, companyId, file) => {
-    if (!file?.buffer || !validateExpenseReceiptObjectKey) throw new Error('INVALID_RECEIPT_REFERENCE');
+    if (!file?.buffer) throw new Error('INVALID_RECEIPT_REFERENCE');
     try {
       const minio = require('../../shared/utils/minio');
       const extensionByMime = {
@@ -272,8 +278,13 @@ const expensesService = {
       if (!extension) throw new Error('INVALID_RECEIPT_REFERENCE');
       const objectName = await minio.uploadFile(companyId, 'expenses', file.buffer, 'receipt.' + extension, file.mimetype);
       const expiresInSeconds = 300;
-      const url = await minio.getPresignedUrl(objectName, expiresInSeconds);
-      return { objectName, url, expiresInSeconds };
+      try {
+        const url = await minio.getPresignedUrl(objectName, expiresInSeconds);
+        return { objectName, url, expiresInSeconds };
+      } catch (error) {
+        await minio.deleteFile(objectName).catch(() => {});
+        throw error;
+      }
     } catch (error) {
       if (error.message === 'INVALID_RECEIPT_REFERENCE') throw error;
       if (error.code === 'MODULE_NOT_FOUND' || error.message?.includes('not configured')) {
