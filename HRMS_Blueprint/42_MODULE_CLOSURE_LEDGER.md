@@ -84,10 +84,13 @@ This order is a practical dependency sequence, not a permanent freeze. A later c
 
 ## 4. Current work position: PR #24 backlog reconciliation
 
-**Current priority:** Phase A — existing PR #24 gap findings.  
-**Next improvement cycle:** not started; do not advance until Phase A is fully dispositioned.
+**Phase A progress:** `GAP-0001` is **VERIFIED CLOSED** at exact SHA `b6a3c33c4127c033e614a811f4dec11958b6eb99`. Its HTTP + disposable-PostgreSQL acceptance test and exact-head Backend, Frontend Build and Tenant Migration PostgreSQL Integration workflows passed. The detailed evidence is recorded in the canonical Master Gap Register.
 
-The earlier Foundation-first work plan is retained as the starting point for Phase B, but it does **not** override the user's priority to close the existing PR #24 findings first.
+**Current active finding:** `GAP-0002`. Work on this finding next; do not skip ahead or begin Phase B until the remaining existing PR #24 findings have been processed in sequence.
+
+**Next improvement cycle:** not started; Phase A is still in progress.
+
+The earlier Foundation-first work plan is retained as the starting point for Phase B, but it does **not** override the priority to close the existing PR #24 findings first.
 
 When Phase B starts, use the following Foundation scope and evidence as the initial baseline input (not as a demand for permanent completeness):
 
