@@ -564,13 +564,16 @@ This closes the reviewed Central company-document object-key paths only. Other s
 
 ## Employee photo private-read correction — GAP-0037 P1 (2026-12-18)
 
-### Implemented on this PR branch; CI verification pending
+### Verified code/test head — 2026-12-18
 
 - Added `GET /api/v1/employees/:id/photo` behind the existing authentication and company-context middleware plus `employees.view` permission.
 - The service resolves only a non-deleted Employee belonging to the authenticated company, accepts only the legacy `/uploads/employees/` reference shape and a filename bound to that Employee ID, rejects path traversal/non-matching names, and confirms the target is a regular file.
 - The API returns private/no-store responses with `X-Content-Type-Options: nosniff` and revalidates the stored image signature before serving it. Path review found the employee photo directory resolves to repository-root `uploads/employees`, while `server.js` mounts `backend/uploads`; these are distinct paths, so the source does not prove the current static mount serves employee photos. A static deny was not retained because it could block unrelated backend upload assets; runtime symlink/mount verification remains required.
 - Employee list/detail, auth payload and Leave avatar payloads now expose the authenticated API endpoint rather than the disk path. The shared Avatar component fetches it through the authenticated Axios client, revokes object URLs on cleanup, and falls back to initials when access or loading fails.
 - Added contract and service-behavior tests covering route permission/context, company/deleted-employee lookup, traversal rejection, the photo/static-root path distinction, API photo URLs, image signatures, malware-scan ordering and avatar fallback/cleanup.
+
+- Exact code/test head `1eb90d23bd6bc52bb334fb49992f8e239747833e`: Backend Tests run `50204405249` — **806 passed, 0 failed, 0 skipped**; Frontend Build run `50204405271` — **passed**; Tenant Migration PostgreSQL Integration run `50204405279` — **passed**.
+- PR #24 remains open and unmerged. No production/customer storage, database, migration or deployment was accessed.
 
 ### Remaining GAP-0037 work — still OPEN
 
