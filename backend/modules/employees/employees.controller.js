@@ -1,8 +1,9 @@
 ﻿const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const minio = require('../../shared/utils/minio');
 const clamavScanner = require('../../shared/utils/clamavScanner');
-const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey } = require('./employeeDocumentValidation');
+const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer } = require('./employeeDocumentValidation');
 const svc  = require('./employees.service');
 const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
@@ -163,8 +164,38 @@ module.exports = {
 
   uploadPhoto: wrap(async (req, res) => {
     if (!req.file) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
+
+    let buffer;
+    try {
+      buffer = await fs.promises.readFile(req.file.path);
+    } catch (error) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      throw error;
+    }
+
+    if (!validateEmployeePhotoBuffer(buffer, req.file.mimetype)) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      return sendError(res, ERROR_CODES.VALIDATION, 'The file content does not match an allowed JPEG, PNG, WebP, or GIF image.', 400);
+    }
+
+    try {
+      await clamavScanner.scanBuffer(buffer);
+    } catch (error) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      if (error.message === 'MALWARE_DETECTED') throw error;
+      const scannerError = new Error('MALWARE_SCANNER_UNAVAILABLE');
+      scannerError.cause = error;
+      throw scannerError;
+    }
+
     const photoPath = `/uploads/employees/${req.file.filename}`;
-    sendSuccess(res, await svc.updatePhoto(req.db, req.user.companyId, req.params.id, photoPath, actor(req)), 'Photo updated.');
+    try {
+      const result = await svc.updatePhoto(req.db, req.user.companyId, req.params.id, photoPath, actor(req));
+      sendSuccess(res, result, 'Photo updated.');
+    } catch (error) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      throw error;
+    }
   }),
 
   getBankAccounts: wrap(async (req, res) => {
