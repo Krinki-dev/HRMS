@@ -166,11 +166,15 @@ test('notification config service reads and writes fail closed without company c
 test('mounted notification routes delegate config writes to the company-bound service', () => {
   const root = path.join(__dirname, '../modules/notifications');
   const mountedRoutes = fs.readFileSync(path.join(root, 'notifications.routes.js'), 'utf8');
+  const configRoutes = fs.readFileSync(path.join(root, 'notification.routes.js'), 'utf8');
   const configServiceSource = fs.readFileSync(path.join(root, 'notification.config.service.js'), 'utf8');
 
   assert.match(mountedRoutes, /configService\.saveConfig\(db, companyId, req\.body\)/);
   assert.match(mountedRoutes, /configService\.updateConfig\(db, companyId, cfg\.id/);
   assert.doesNotMatch(mountedRoutes, /notification_config\.update\(/);
+  assert.match(configRoutes, /configService\.saveConfig\(req\.db, req\.user\.companyId, req\.body\)/);
+  assert.match(configRoutes, /configService\.sendTestEmail\(req\.db, req\.user\.companyId, toEmail\)/);
+  assert.doesNotMatch(configRoutes, /notification_config\.update\(/);
   assert.doesNotMatch(configServiceSource, /notification_config\.update\(/);
   assert.match(configServiceSource, /where: \{ id: configId, company_id: companyId \}/);
 });
