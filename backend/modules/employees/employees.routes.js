@@ -21,10 +21,17 @@ if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
+const PHOTO_EXTENSION_BY_MIME = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
+
 const photoStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => {
-    const ext  = path.extname(file.originalname).toLowerCase() || '.jpg';
+    const ext = PHOTO_EXTENSION_BY_MIME[file.mimetype] || '.jpg';
     const name = `photo_${req.params.id}_${Date.now()}${ext}`;
     cb(null, name);
   },
