@@ -13,6 +13,7 @@ const employeeController = fs.readFileSync(path.join(root, 'modules/employees/em
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
 const commonUi = fs.readFileSync(path.join(root, '../frontend/src/components/ui/Common.jsx'), 'utf8');
 const authService = fs.readFileSync(path.join(root, 'modules/auth/auth.service.js'), 'utf8');
+const authRoutes = fs.readFileSync(path.join(root, 'modules/auth/auth.routes.js'), 'utf8');
 const leaveService = fs.readFileSync(path.join(root, 'modules/leave/leave.service.js'), 'utf8');
 
 test('employee photo upload frontend contract matches the authenticated backend route', () => {
@@ -42,6 +43,7 @@ test('employee photo delivery rejects unsafe paths and is not publicly staticall
 test('employee photo URLs use authenticated API and Avatar falls back safely', () => {
   assert.match(employeeService, /photoUrl:\s*e\.photo_url\s*\?\s*`\/employees\/\$\{e\.id\}\/photo`\s*:\s*null/);
   assert.match(authService, /photoUrl:\s*user\.employee\.photo_url\s*\?\s*`\/employees\/\$\{user\.employee\.id\}\/photo`\s*:\s*null/);
+  assert.match(authRoutes, /photoUrl:\s*user\.employee\.photo_url\s*\?\s*`\/employees\/\$\{user\.employee\.id\}\/photo`\s*:\s*null/);
   assert.match(leaveService, /photoUrl:\s*l\.employee\.photo_url\s*\?\s*`\/employees\/\$\{l\.employee\.id\}\/photo`\s*:\s*null/);
   assert.match(commonUi, /api\.get\(photoUrl,\s*\{\s*responseType:\s*'blob'\s*\}\)/);
   assert.match(commonUi, /URL\.revokeObjectURL\(objectUrl\)/);
