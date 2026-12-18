@@ -16,6 +16,7 @@ const authService = fs.readFileSync(path.join(root, 'modules/auth/auth.service.j
 const authRoutes = fs.readFileSync(path.join(root, 'modules/auth/auth.routes.js'), 'utf8');
 const leaveService = fs.readFileSync(path.join(root, 'modules/leave/leave.service.js'), 'utf8');
 const photoValidation = require('../modules/employees/employeeDocumentValidation');
+const employeeServiceModule = require('../modules/employees/employees.service');
 
 test('employee photo upload frontend contract matches the authenticated backend route', () => {
   assert.match(employeeApi, /uploadPhoto:\s*\(id,\s*file\)\s*=>\s*\{/);
@@ -66,4 +67,48 @@ test('employee photo upload validates image signatures and scans before updating
   assert.match(uploadHandler, /clamavScanner\.scanBuffer\(buffer\)/);
   assert.ok(uploadHandler.indexOf('clamavScanner.scanBuffer') < uploadHandler.indexOf('svc.updatePhoto'));
   assert.match(uploadHandler, /fs\.promises\.unlink\(req\.file\.path\)/);
+});
+
+
+test('employee photo file resolution scopes company ownership and rejects unsafe stored paths', async () => {
+  const companyId = 'company-1';
+  const employeeId = 'employee-123';
+  const filename = `photo_${employeeId}_1700000000000.jpg`;
+  const originalStat = fs.promises.stat;
+  let capturedWhere = null;
+  fs.promises.stat = async () => ({ isFile: () => true });
+
+  try {
+    const db = {
+      employees: {
+        findFirst: async ({ where }) => {
+          capturedWhere = where;
+          return { id: employeeId, photo_url: `/uploads/employees/${filename}` };
+        },
+      },
+    };
+    const resolved = await employeeServiceModule.getPhotoFilePath(db, companyId, employeeId);
+    assert.equal(resolved, path.resolve(__dirname, '../../uploads/employees', filename));
+    assert.deepEqual(capturedWhere, { id: employeeId, company_id: companyId, deleted_at: null });
+
+    await assert.rejects(
+      employeeServiceModule.getPhotoFilePath({ employees: { findFirst: async () => null } }, companyId, employeeId),
+      { message: 'NOT_FOUND' }
+    );
+
+    for (const photoUrl of [
+      '/uploads/employees/../secret.jpg',
+      '/uploads/employees/photo-another-employee-1700000000000.jpg',
+      'https://example.invalid/photo.jpg',
+    ]) {
+      await assert.rejects(
+        employeeServiceModule.getPhotoFilePath({
+          employees: { findFirst: async () => ({ id: employeeId, photo_url: photoUrl }) },
+        }, companyId, employeeId),
+        { message: 'NOT_FOUND' }
+      );
+    }
+  } finally {
+    fs.promises.stat = originalStat;
+  }
 });
