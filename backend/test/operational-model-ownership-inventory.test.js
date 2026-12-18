@@ -61,3 +61,33 @@ test('every Operational Prisma model is classified exactly once for company owne
   }
   assert.equal(models.length, 87, 'A schema model was added or removed; reconcile the P0 ownership inventory.');
 });
+
+
+test('the 87-model verification matrix covers every Operational Prisma model exactly once', () => {
+  const matrixPath = path.resolve(__dirname, '../../HRMS_Blueprint/cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md');
+  const matrix = fs.readFileSync(matrixPath, 'utf8');
+  const rows = matrix.split('\n').map((line) => {
+    const match = line.match(/^\| \x60([^\x60]+)\x60 \| (Direct company_id|Inherited via Prisma relation|No direct company_id or Prisma relation) \| (VERIFIED|NEEDS_RECHECK|NOT_ASSESSED) \|/);
+    return match ? { name: match[1], ownership: match[2], status: match[3] } : null;
+  }).filter(Boolean);
+
+  const schemaModels = parseModels(schema);
+  const schemaOwnership = new Map(schemaModels.map((model) => [
+    model.name,
+    model.hasCompanyId ? 'Direct company_id'
+      : model.hasRelation ? 'Inherited via Prisma relation'
+        : 'No direct company_id or Prisma relation',
+  ]));
+
+  assert.equal(rows.length, 87, 'The matrix must contain one disposition row for every Operational model.');
+  assert.equal(new Set(rows.map((row) => row.name)).size, 87, 'The matrix must not duplicate an Operational model.');
+  assert.deepEqual(
+    rows.map((row) => row.name).sort(),
+    [...schemaOwnership.keys()].sort(),
+    'The matrix model set must exactly match the Operational Prisma schema.',
+  );
+  for (const row of rows) {
+    assert.equal(row.ownership, schemaOwnership.get(row.name), `Ownership classification drift for ${row.name}`);
+    assert.ok(['VERIFIED', 'NEEDS_RECHECK', 'NOT_ASSESSED'].includes(row.status), `Invalid status for ${row.name}`);
+  }
+});
