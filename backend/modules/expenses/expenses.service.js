@@ -1,5 +1,7 @@
 'use strict';
 
+const { validateExpenseReceiptObjectKey } = require('./expenseReceiptValidation');
+
 async function findCompanyExpenseClaim(db, claimId, companyId) {
   // expense_claims has no company_id or Prisma Employee relation. Resolve
   // ownership in SQL before loading the claim and its potentially sensitive items.
@@ -60,6 +62,21 @@ const expensesService = {
     });
     if (!employee) throw new Error('NOT_FOUND');
     if (!data.items?.length) throw new Error('NO_ITEMS');
+
+    const receiptItems = data.items.filter((item) => item.receiptUrl);
+    if (receiptItems.length) {
+      const minio = require('../../shared/utils/minio');
+      for (const item of receiptItems) {
+        if (!validateExpenseReceiptObjectKey(companyId, item.receiptUrl)) {
+          throw new Error('INVALID_RECEIPT_REFERENCE');
+        }
+        try {
+          await minio.minioClient.statObject(minio.BUCKET_NAME, item.receiptUrl);
+        } catch {
+          throw new Error('INVALID_RECEIPT_REFERENCE');
+        }
+      }
+    }
 
     const items = data.items.map((item) => ({
       category: item.category,
@@ -221,13 +238,44 @@ const expensesService = {
     });
   },
 
+  getReceiptUrl: async (db, companyId, claimId, itemId) => {
+    const ownership = await findCompanyExpenseClaim(db, claimId, companyId);
+    if (!ownership) throw new Error('NOT_FOUND');
+    const item = await db.expense_items.findFirst({
+      where: { id: itemId, claim_id: claimId },
+      select: { receipt_url: true },
+    });
+    if (!item?.receipt_url || !validateExpenseReceiptObjectKey(companyId, item.receipt_url)) {
+      throw new Error('NOT_FOUND');
+    }
+    const minio = require('../../shared/utils/minio');
+    try {
+      await minio.minioClient.statObject(minio.BUCKET_NAME, item.receipt_url);
+    } catch {
+      throw new Error('NOT_FOUND');
+    }
+    const expiresInSeconds = 300;
+    const url = await minio.getPresignedUrl(item.receipt_url, expiresInSeconds);
+    return { url, expiresInSeconds };
+  },
+
   uploadReceipt: async (db, companyId, file) => {
+    if (!file?.buffer || !validateExpenseReceiptObjectKey) throw new Error('INVALID_RECEIPT_REFERENCE');
     try {
       const minio = require('../../shared/utils/minio');
-      const objectName = await minio.uploadFile(companyId, 'expenses', file.buffer, file.originalname, file.mimetype);
-      const url = await minio.getPresignedUrl(objectName);
-      return { objectName, url };
+      const extensionByMime = {
+        'application/pdf': 'pdf',
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+      };
+      const extension = extensionByMime[file.mimetype];
+      if (!extension) throw new Error('INVALID_RECEIPT_REFERENCE');
+      const objectName = await minio.uploadFile(companyId, 'expenses', file.buffer, 'receipt.' + extension, file.mimetype);
+      const expiresInSeconds = 300;
+      const url = await minio.getPresignedUrl(objectName, expiresInSeconds);
+      return { objectName, url, expiresInSeconds };
     } catch (error) {
+      if (error.message === 'INVALID_RECEIPT_REFERENCE') throw error;
       if (error.code === 'MODULE_NOT_FOUND' || error.message?.includes('not configured')) {
         throw new Error('FILE_STORAGE_NOT_CONFIGURED');
       }
