@@ -15,6 +15,7 @@ const commonUi = fs.readFileSync(path.join(root, '../frontend/src/components/ui/
 const authService = fs.readFileSync(path.join(root, 'modules/auth/auth.service.js'), 'utf8');
 const authRoutes = fs.readFileSync(path.join(root, 'modules/auth/auth.routes.js'), 'utf8');
 const leaveService = fs.readFileSync(path.join(root, 'modules/leave/leave.service.js'), 'utf8');
+const photoValidation = require('../modules/employees/employeeDocumentValidation');
 
 test('employee photo upload frontend contract matches the authenticated backend route', () => {
   assert.match(employeeApi, /uploadPhoto:\s*\(id,\s*file\)\s*=>\s*\{/);
@@ -47,4 +48,22 @@ test('employee photo URLs use authenticated API and Avatar falls back safely', (
   assert.match(leaveService, /photoUrl:\s*l\.employee\.photo_url\s*\?\s*`\/employees\/\$\{l\.employee\.id\}\/photo`\s*:\s*null/);
   assert.match(commonUi, /api\.get\(photoUrl,\s*\{\s*responseType:\s*'blob'\s*\}\)/);
   assert.match(commonUi, /URL\.revokeObjectURL\(objectUrl\)/);
+});
+
+
+test('employee photo upload validates image signatures and scans before updating the photo record', () => {
+  const { validateEmployeePhotoBuffer } = photoValidation;
+  assert.equal(validateEmployeePhotoBuffer(Buffer.from([0xff, 0xd8, 0xff, 0x00]), 'image/jpeg'), true);
+  assert.equal(validateEmployeePhotoBuffer(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'image/png'), true);
+  assert.equal(validateEmployeePhotoBuffer(Buffer.from('RIFFxxxxWEBP'), 'image/webp'), true);
+  assert.equal(validateEmployeePhotoBuffer(Buffer.from('GIF89a'), 'image/gif'), true);
+  assert.equal(validateEmployeePhotoBuffer(Buffer.from('%PDF-1.7'), 'image/png'), false);
+  assert.equal(validateEmployeePhotoBuffer(Buffer.alloc(0), 'image/jpeg'), false);
+  assert.equal(validateEmployeePhotoBuffer(Buffer.alloc(5 * 1024 * 1024 + 1), 'image/jpeg'), false);
+
+  const uploadHandler = employeeController.slice(employeeController.indexOf('uploadPhoto: wrap'), employeeController.indexOf('getBankAccounts: wrap'));
+  assert.match(uploadHandler, /validateEmployeePhotoBuffer\(buffer, req\.file\.mimetype\)/);
+  assert.match(uploadHandler, /clamavScanner\.scanBuffer\(buffer\)/);
+  assert.ok(uploadHandler.indexOf('clamavScanner.scanBuffer') < uploadHandler.indexOf('svc.updatePhoto'));
+  assert.match(uploadHandler, /fs\.promises\.unlink\(req\.file\.path\)/);
 });
