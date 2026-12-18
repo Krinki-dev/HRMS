@@ -31,15 +31,17 @@ test('training deletion uses a company-bound conditional write', async () => {
 test('training nominations reject employees outside the training company', async () => {
   let createCalled = false;
   const db = {
-    trainings: { findFirst: async () => ({ id: trainingA }) },
-    employees: { findMany: async ({ where }) => {
-      assert.equal(where.company_id, companyA);
-      return [];
-    } },
-    training_nominations: {
-      findFirst: async () => null,
-      create: async () => { createCalled = true; },
-    },
+    $transaction: async (callback) => callback({
+      trainings: { findFirst: async () => ({ id: trainingA }) },
+      employees: { findMany: async ({ where }) => {
+        assert.equal(where.company_id, companyA);
+        return [];
+      } },
+      training_nominations: {
+        findFirst: async () => null,
+        create: async () => { createCalled = true; },
+      },
+    }),
   };
   await assert.rejects(
     service.nominate(db, companyA, trainingA, { employeeIds: [employeeB], nominatedBy: 'manager-a' }),
