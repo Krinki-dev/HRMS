@@ -51,7 +51,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `trainings` | Direct company_id | NEEDS_RECHECK | Training company-ownership restricted-role integration; trainer/department reference checks |
 | `assets` | Direct company_id | NEEDS_RECHECK | Assets company-ownership restricted-role integration; allocation employee/asset ownership checks |
 | `expense_policies` | Direct company_id | NEEDS_RECHECK | Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test |
-| `automation_tasks` | Direct company_id | NEEDS_RECHECK | Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes now share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write); unit route guard + restricted-role two-company PostgreSQL test pass at `d08cb40fdf4f5cae6b934e88d0260366bc38befa`. Other 87-model/query-path inventory remains open |
+| `automation_tasks` | Direct company_id | NEEDS_RECHECK | Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write). Child log/screenshot inserts now lock the parent with `SELECT ... FOR SHARE` and revalidate `id + company_id` inside the same transaction; focused unit tests pass locally 5/5, while the expanded restricted-role reassignment integration test awaits exact-head CI. Other 87-model/query-path inventory remains open |
 | `automation_credentials` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
 | `automation_schedules` | Direct company_id | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
 | `notification_config` | Direct company_id | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
@@ -89,8 +89,8 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `training_certificates` | Inherited via Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
 | `asset_allocations` | Inherited via Prisma relation | NEEDS_RECHECK | Assets company-ownership restricted-role integration; allocation employee/asset ownership checks |
 | `expense_items` | Inherited via Prisma relation | NEEDS_RECHECK | Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test |
-| `automation_logs` | Inherited via Prisma relation | NEEDS_RECHECK | Automation task company-ownership restricted-role integration and worker ownership checks |
-| `automation_screenshots` | Inherited via Prisma relation | NEEDS_RECHECK | Automation task company-ownership restricted-role integration and worker ownership checks |
+| `automation_logs` | Inherited via Prisma relation | NEEDS_RECHECK | Parent `automation_tasks` is revalidated and held `FOR SHARE` in the same transaction as child insertion; unit proof added, restricted-role CI integration pending |
+| `automation_screenshots` | Inherited via Prisma relation | NEEDS_RECHECK | Parent `automation_tasks` is revalidated and held `FOR SHARE` in the same transaction as child insertion after screenshot capture; unit proof added, restricted-role CI integration pending |
 | `announcement_reads` | Inherited via Prisma relation | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
 | `survey_questions` | Inherited via Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
 | `survey_responses` | Inherited via Prisma relation | NOT_ASSESSED | No active Operational consumer found in this pass, or only a separate Central-schema counterpart; confirm owner, lifecycle and whether table is legacy/global before classifying |
@@ -209,3 +209,12 @@ These remain **NOT_ASSESSED**, not automatically classified as safe or deleted. 
 - PR #24 head `7ea66754761dfc63e84179786308a644b8c073a2` passed Backend Tests run `50222558977` (#3976): **825 passed, 0 failed, 0 skipped**; Frontend Build run `50222558990` (#936): **passed**, including browser tests and production build; Tenant Migration PostgreSQL Integration run `50222559057` (#3317): **passed**.
 - The Backend job created disposable Central and Operational PostgreSQL databases and a restricted `hrms_operational_app` role; role setup and test steps completed successfully.
 - These are exact-head suite results, not model-level closure evidence. **Status remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Do not promote rows based only on aggregate CI or schema-parity tests.
+
+
+## Automation child-write ownership race follow-up — 2026-12-18
+
+- `automation_logs` and `automation_screenshots` child creation now occurs inside an interactive Prisma transaction after `SELECT ... FOR SHARE` confirms the parent task matches both `id` and authenticated `company_id`. The lock remains held through the child insert, so a concurrent `company_id` reassignment cannot pass between ownership validation and insertion.
+- Screenshot capture remains outside the transaction to avoid holding a database row lock during browser I/O; ownership is rechecked under lock immediately before persistence.
+- Added five focused unit regressions; isolated Node test execution passed **5/5**. Added a restricted-role PostgreSQL test that reassigns the task after screenshot preflight and asserts neither stale-company screenshot nor log is persisted. That database-backed test has not yet been executed on this head.
+- Code/test head `2afc53dae592b310afdaf4b6a0cce0bd43a3b2ea`. No workflow run or commit status was returned for this head at review time; do not treat earlier CI at `7ea6675` as verification of this change.
+- This does not change any model disposition: **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. GAP-0002 / Issue #18 remains OPEN P0.
