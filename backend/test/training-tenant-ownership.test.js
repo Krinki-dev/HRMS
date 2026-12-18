@@ -17,7 +17,11 @@ test('training deletion refuses a training owned by another company', async () =
         assert.deepEqual(where, { id: trainingA, company_id: companyA, deleted_at: null });
         return null;
       },
-      update: async () => { updateCalled = true; },
+      updateMany: async ({ where }) => {
+        assert.deepEqual(where, { id: trainingA, company_id: companyA, deleted_at: null });
+        updateCalled = true;
+        return { count: 0 };
+      },
     },
   };
   await assert.rejects(service.remove(db, companyA, trainingA), /NOT_FOUND/);
@@ -47,14 +51,16 @@ test('training nominations reject employees outside the training company', async
 test('attendance marking rejects a cross-company employee before writing', async () => {
   let writeCalled = false;
   const db = {
-    trainings: { findFirst: async () => ({ id: trainingA }) },
-    employees: { findMany: async () => [] },
-    training_attendance: {
+    $transaction: async (callback) => callback({
+      trainings: { findFirst: async () => ({ id: trainingA }) },
+      employees: { findMany: async () => [] },
+      training_attendance: {
       findFirst: async () => null,
       create: async () => { writeCalled = true; },
       update: async () => { writeCalled = true; },
     },
-    trainingsUpdate: async () => { writeCalled = true; },
+      trainingsUpdate: async () => { writeCalled = true; },
+    }),
   };
   await assert.rejects(
     service.markAttendance(db, companyA, trainingA, [{ employeeId: employeeB, attended: true }]),
@@ -66,12 +72,14 @@ test('attendance marking rejects a cross-company employee before writing', async
 test('feedback cannot be submitted for a training or employee outside the company', async () => {
   let createCalled = false;
   const db = {
-    trainings: { findFirst: async () => ({ id: trainingA }) },
-    employees: { findFirst: async () => null },
-    training_feedback: {
+    $transaction: async (callback) => callback({
+      trainings: { findFirst: async () => ({ id: trainingA }) },
+      employees: { findFirst: async () => null },
+      training_feedback: {
       findFirst: async () => null,
       create: async () => { createCalled = true; },
-    },
+      },
+    }),
   };
   await assert.rejects(
     service.submitFeedback(db, companyA, trainingA, employeeB, { overallRating: 5 }),
