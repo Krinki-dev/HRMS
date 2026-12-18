@@ -122,28 +122,36 @@
     };
   },
 
-  update: async (db, companyId, id, data) => {
-    const t = await db.trainings.findFirst({ where: { id, company_id: companyId } });
-    if (!t) throw new Error('NOT_FOUND');
-    return db.trainings.update({
-      where: { id },
+  update: async (db, companyId, id, data) => db.$transaction(async (tx) => {
+    const training = await tx.trainings.findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+    });
+    if (!training) throw new Error('NOT_FOUND');
+
+    const result = await tx.trainings.updateMany({
+      where: { id, company_id: companyId, deleted_at: null },
       data: {
-        name:          data.name           ?? t.name,
-        trainer_name:  data.trainerName    ?? t.trainer_name,
-        start_date:    data.startDate      ? new Date(data.startDate) : t.start_date,
-        end_date:      data.endDate        ? new Date(data.endDate)   : t.end_date,
-        venue:         data.venue          ?? t.venue,
-        platform:      data.platform       ?? t.platform,
-        status:        data.status         ?? t.status,
-        duration_hours:data.durationHours  != null ? parseFloat(data.durationHours) : t.duration_hours,
+        name:           data.name           ?? training.name,
+        trainer_name:   data.trainerName    ?? training.trainer_name,
+        start_date:     data.startDate      ? new Date(data.startDate) : training.start_date,
+        end_date:       data.endDate        ? new Date(data.endDate)   : training.end_date,
+        venue:          data.venue          ?? training.venue,
+        platform:       data.platform       ?? training.platform,
+        status:         data.status         ?? training.status,
+        duration_hours: data.durationHours != null ? parseFloat(data.durationHours) : training.duration_hours,
       },
     });
-  },
+    if (result.count !== 1) throw new Error('NOT_FOUND');
+    return tx.trainings.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+  }),
 
   remove: async (db, companyId, id) => {
-    const training = await db.trainings.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-    if (!training) throw new Error('NOT_FOUND');
-    return db.trainings.update({ where: { id: training.id }, data: { deleted_at: new Date() } });
+    const result = await db.trainings.updateMany({
+      where: { id, company_id: companyId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    if (result.count !== 1) throw new Error('NOT_FOUND');
+    return db.trainings.findFirst({ where: { id, company_id: companyId } });
   },
 
   listNominations: async (db, companyId, trainingId) => {
@@ -199,60 +207,95 @@
     });
   },
 
-  markAttendance: async (db, companyId, trainingId, records = []) => {
-    const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
+  markAttendance: async (db, companyId, trainingId, records = []) => db.$transaction(async (tx) => {
+    const training = await tx.trainings.findFirst({
+      where: { id: trainingId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
     if (!training) throw new Error('NOT_FOUND');
+
     const employeeIds = [...new Set(records.map((record) => record.employeeId))];
-    const employees = employeeIds.length ? await db.employees.findMany({
+    const employees = employeeIds.length ? await tx.employees.findMany({
       where: { id: { in: employeeIds }, company_id: companyId },
       select: { id: true },
     }) : [];
     if (employees.length !== employeeIds.length) throw new Error('NOT_FOUND');
 
     const results = [];
-    for (const r of records) {
-      const existing = await db.training_attendance.findFirst({
-        where: { training_id: trainingId, employee_id: r.employeeId },
+    for (const record of records) {
+      const existing = await tx.training_attendance.findFirst({
+        where: { training_id: training.id, employee_id: record.employeeId },
+        select: { id: true },
       });
+      const data = {
+        attended: record.attended,
+        hours_attended: record.hoursAttended ? parseFloat(record.hoursAttended) : null,
+        marked_at: new Date(),
+      };
+
       if (existing) {
-        const updated = await db.training_attendance.update({
-          where: { id: existing.id },
-          data: { attended: r.attended, hours_attended: r.hoursAttended ? parseFloat(r.hoursAttended) : null, marked_at: new Date() },
+        const updated = await tx.training_attendance.updateMany({
+          where: { id: existing.id, training_id: training.id, employee_id: record.employeeId },
+          data,
         });
-        results.push(updated);
+        if (updated.count !== 1) throw new Error('NOT_FOUND');
+        results.push(await tx.training_attendance.findFirst({
+          where: { id: existing.id, training_id: training.id, employee_id: record.employeeId },
+        }));
       } else {
-        const created = await db.training_attendance.create({
-          data: { training_id: trainingId, employee_id: r.employeeId, attended: r.attended,
-                  hours_attended: r.hoursAttended ? parseFloat(r.hoursAttended) : null, marked_at: new Date() },
-        });
-        results.push(created);
+        results.push(await tx.training_attendance.create({
+          data: { training_id: training.id, employee_id: record.employeeId, ...data },
+        }));
       }
     }
-    
-    await db.trainings.update({ where: { id: trainingId }, data: { status: 'completed' } });
+
+    const completed = await tx.trainings.updateMany({
+      where: { id: training.id, company_id: companyId, deleted_at: null },
+      data: { status: 'completed' },
+    });
+    if (completed.count !== 1) throw new Error('NOT_FOUND');
     return results;
-  },
+  }),
 
   submitFeedback: async (db, companyId, trainingId, employeeId, data) => {
     if (!employeeId) throw new Error('NOT_FOUND');
-    const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
-    if (!training) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId }, select: { id: true } });
-    if (!employee) throw new Error('NOT_FOUND');
-    const existing = await db.training_feedback.findFirst({
-      where: { training_id: training.id, employee_id: employee.id },
+    return db.$transaction(async (tx) => {
+      const training = await tx.trainings.findFirst({
+        where: { id: trainingId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!training) throw new Error('NOT_FOUND');
+      const employee = await tx.employees.findFirst({
+        where: { id: employeeId, company_id: companyId },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
+
+      const existing = await tx.training_feedback.findFirst({
+        where: { training_id: training.id, employee_id: employee.id },
+        select: { id: true },
+      });
+      const payload = {
+        content_rating: data.contentRating ? parseInt(data.contentRating) : null,
+        trainer_rating: data.trainerRating ? parseInt(data.trainerRating) : null,
+        venue_rating: data.venueRating ? parseInt(data.venueRating) : null,
+        overall_rating: data.overallRating ? parseInt(data.overallRating) : null,
+        comments: data.comments || null,
+      };
+      if (existing) {
+        const updated = await tx.training_feedback.updateMany({
+          where: { id: existing.id, training_id: training.id, employee_id: employee.id },
+          data: payload,
+        });
+        if (updated.count !== 1) throw new Error('NOT_FOUND');
+        return tx.training_feedback.findFirst({
+          where: { id: existing.id, training_id: training.id, employee_id: employee.id },
+        });
+      }
+      return tx.training_feedback.create({
+        data: { training_id: training.id, employee_id: employee.id, ...payload },
+      });
     });
-    const payload = {
-      training_id:    trainingId,
-      employee_id:    employeeId,
-      content_rating: data.contentRating ? parseInt(data.contentRating) : null,
-      trainer_rating: data.trainerRating ? parseInt(data.trainerRating) : null,
-      venue_rating:   data.venueRating   ? parseInt(data.venueRating)   : null,
-      overall_rating: data.overallRating ? parseInt(data.overallRating) : null,
-      comments:       data.comments      || null,
-    };
-    if (existing) return db.training_feedback.update({ where: { id: existing.id }, data: payload });
-    return db.training_feedback.create({ data: payload });
   },
 
   myTrainings: async (db, companyId, employeeId) => {
