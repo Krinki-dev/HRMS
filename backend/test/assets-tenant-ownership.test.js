@@ -49,8 +49,10 @@ test('asset deletion refuses an asset owned by another company', async () => {
 test('asset return refuses an asset owned by another company', async () => {
   let allocationQueried = false;
   const db = {
-    assets: { findFirst: async () => null },
-    asset_allocations: { findFirst: async () => { allocationQueried = true; return null; } },
+    $transaction: async (callback) => callback({
+      assets: { findFirst: async () => null },
+      asset_allocations: { findFirst: async () => { allocationQueried = true; return null; } },
+    }),
   };
   await assert.rejects(service.returnAsset(db, companyA, assetA, {}), /NOT_FOUND/);
   assert.equal(allocationQueried, false);
@@ -155,24 +157,114 @@ test('asset return refuses a corrupted active allocation linked to a foreign emp
   let allocationUpdateCalled = false;
   let assetUpdateCalled = false;
   const db = {
-    assets: { findFirst: async ({ where }) => {
-      assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null });
-      return { id: assetA, company_id: companyA, status: 'allocated' };
-    } },
-    asset_allocations: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { asset_id: assetA, returned_at: null });
-        return { id: 'allocation-foreign', employee_id: employeeB };
+    $transaction: async (callback) => callback({
+      assets: { findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null });
+        return { id: assetA, company_id: companyA, status: 'allocated' };
+      } },
+      asset_allocations: {
+        findFirst: async ({ where }) => {
+          assert.deepEqual(where, { asset_id: assetA, returned_at: null });
+          return { id: 'allocation-foreign', employee_id: employeeB };
+        },
+        updateMany: async () => { allocationUpdateCalled = true; return { count: 1 }; },
       },
-      update: async () => { allocationUpdateCalled = true; },
-    },
-    employees: { findFirst: async ({ where }) => {
-      assert.deepEqual(where, { id: employeeB, company_id: companyA, deleted_at: null });
-      return null;
-    } },
+      employees: { findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: employeeB, company_id: companyA, deleted_at: null });
+        return null;
+      } },
+      assets: { updateMany: async () => { assetUpdateCalled = true; return { count: 1 }; } },
+    }),
   };
 
   await assert.rejects(service.returnAsset(db, companyA, assetA, {}), /NOT_FOUND/);
   assert.equal(allocationUpdateCalled, false);
   assert.equal(assetUpdateCalled, false);
+});
+
+
+test('asset return commits allocation and asset status changes together', async () => {
+  const state = { allocationReturned: false, assetStatus: 'allocated' };
+  const tx = {
+    assets: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null });
+        return { id: assetA, status: state.assetStatus };
+      },
+      updateMany: async ({ where, data }) => {
+        assert.deepEqual(where, { id: assetA, company_id: companyA, deleted_at: null, status: 'allocated' });
+        if (state.assetStatus !== 'allocated') return { count: 0 };
+        state.assetStatus = data.status;
+        return { count: 1 };
+      },
+    },
+    asset_allocations: {
+      findFirst: async () => ({ id: 'allocation-a', employee_id: 'employee-a' }),
+      updateMany: async ({ where, data }) => {
+        assert.deepEqual(where, {
+          id: 'allocation-a',
+          asset_id: assetA,
+          employee_id: 'employee-a',
+          returned_at: null,
+        });
+        if (state.allocationReturned) return { count: 0 };
+        state.allocationReturned = true;
+        assert.ok(data.returned_at instanceof Date);
+        return { count: 1 };
+      },
+    },
+    employees: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'employee-a', company_id: companyA, deleted_at: null });
+        return { id: 'employee-a' };
+      },
+    },
+  };
+  const db = {
+    $transaction: async (callback) => {
+      const snapshot = { ...state };
+      try {
+        return await callback(tx);
+      } catch (error) {
+        Object.assign(state, snapshot);
+        throw error;
+      }
+    },
+  };
+
+  const result = await service.returnAsset(db, companyA, assetA, { conditionAtReturn: 'good' });
+  assert.deepEqual(result, { returned: true });
+  assert.deepEqual(state, { allocationReturned: true, assetStatus: 'available' });
+});
+
+test('asset return rolls back allocation update when the asset state changes concurrently', async () => {
+  const state = { allocationReturned: false, assetStatus: 'allocated' };
+  const tx = {
+    assets: {
+      findFirst: async () => ({ id: assetA, status: 'allocated' }),
+      updateMany: async () => ({ count: 0 }),
+    },
+    asset_allocations: {
+      findFirst: async () => ({ id: 'allocation-a', employee_id: 'employee-a' }),
+      updateMany: async () => {
+        state.allocationReturned = true;
+        return { count: 1 };
+      },
+    },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+  };
+  const db = {
+    $transaction: async (callback) => {
+      const snapshot = { ...state };
+      try {
+        return await callback(tx);
+      } catch (error) {
+        Object.assign(state, snapshot);
+        throw error;
+      }
+    },
+  };
+
+  await assert.rejects(service.returnAsset(db, companyA, assetA, {}), /ASSET_STATE_CHANGED/);
+  assert.deepEqual(state, { allocationReturned: false, assetStatus: 'allocated' });
 });
