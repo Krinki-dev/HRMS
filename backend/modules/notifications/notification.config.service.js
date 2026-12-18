@@ -16,6 +16,7 @@ function tryDecrypt(val) {
  */
 const notificationConfigService = {
   async getConfig(db, companyId) {
+    if (!db?.notification_config || !companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
     const cfg = await db.notification_config.findFirst({
       where: { company_id: companyId },
     });
@@ -53,6 +54,7 @@ const notificationConfigService = {
   },
 
   async saveConfig(db, companyId, data) {
+    if (!db?.notification_config || !companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
     const existing = await db.notification_config.findFirst({
       where: { company_id: companyId },
     });
@@ -86,6 +88,7 @@ const notificationConfigService = {
   },
 
   async sendTestEmail(db, companyId, toEmail) {
+    if (!db?.notification_config || !companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
     const cfg = await db.notification_config.findFirst({ where: { company_id: companyId } });
     if (!cfg || !cfg.email_host || !cfg.email_user) {
       throw new Error('SMTP is not configured. Fill in host, port, username and password first.');
