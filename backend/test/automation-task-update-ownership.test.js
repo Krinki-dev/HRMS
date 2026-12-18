@@ -47,3 +47,18 @@ test('automation task update fails closed without authenticated company context'
     { message: 'COMPANY_CONTEXT_REQUIRED' },
   );
 });
+
+test('all nested Automation Management task writes use the company-bound update helper', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(
+    path.join(__dirname, '../modules/automation/management/management.routes.js'),
+    'utf8',
+  );
+
+  assert.equal((source.match(/await updateCompanyTask\(/g) || []).length, 4);
+  assert.doesNotMatch(
+    source,
+    /automation_tasks\.update\(\s*\{\s*where:\s*\{\s*id:\s*req\.params\.taskId\s*\}/,
+  );
+});
