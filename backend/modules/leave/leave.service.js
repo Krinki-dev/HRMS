@@ -147,7 +147,7 @@ const leaveService = {
       pendingApprovals: pendingCount,
       teamOnLeave: teamOnLeave.map(l => ({
         id:        l.id,
-        employee:  { id: l.employee.id, fullName: `${l.employee.first_name} ${l.employee.last_name}`, photoUrl: l.employee.photo_url },
+        employee:  { id: l.employee.id, fullName: `${l.employee.first_name} ${l.employee.last_name}`, photoUrl: l.employee.photo_url ? `/employees/${l.employee.id}/photo` : null },
         leaveType: l.leave_type.name,
         fromDate:  l.from_date,
         toDate:    l.to_date,
@@ -353,7 +353,10 @@ const leaveService = {
     });
     return applications.map((application) => ({
       ...application,
-      employee: sanitizeEmployeeDepartment(application.employee, companyId),
+      employee: sanitizeEmployeeDepartment(application.employee, companyId) ? {
+        ...sanitizeEmployeeDepartment(application.employee, companyId),
+        photo_url: application.employee.photo_url ? `/employees/${application.employee.id}/photo` : null,
+      } : null,
     }));
   },
 
@@ -645,7 +648,10 @@ const leaveService = {
     });
     return applications.map((application) => ({
       ...application,
-      employee: sanitizeEmployeeDepartment(application.employee, companyId),
+      employee: sanitizeEmployeeDepartment(application.employee, companyId) ? {
+        ...sanitizeEmployeeDepartment(application.employee, companyId),
+        photo_url: application.employee.photo_url ? `/employees/${application.employee.id}/photo` : null,
+      } : null,
     }));
   },
 
