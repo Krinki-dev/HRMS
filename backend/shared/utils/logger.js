@@ -3,7 +3,7 @@ const path = require('path');
 
 const { combine, timestamp, printf, colorize, errors, json } = format;
 
-const SENSITIVE_KEY = /(aadhaar|aadhar|pan|uan|esi|gstin|account(number)?|ifsc|otp|password|token|authorization|cookie|dob|dateofbirth)/i;
+const SENSITIVE_KEY = /(aadhaar|aadhar|pan|uan|esi|gstin|account(number)?|ifsc|otp|password|token|authorization|cookie|dob|dateofbirth|email|phone|mobile)/i;
 
 function maskEmail(value) {
   const [local, domain] = String(value).split('@');
