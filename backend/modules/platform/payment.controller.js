@@ -819,11 +819,35 @@ exports.handleWebhook = async (req, res) => {
     }
 
     const updateEvent = (data) => withPlatformAdminRLS(centralPrisma, (tx) =>
-      tx.payment_webhook_events.update({ where: { id: eventRow.id }, data })
+      tx.payment_webhook_events.update({
+        where: { id: eventRow.id },
+        data: { ...data, processing_started_at: null },
+      })
     );
 
     if (eventRow.status === 'processed' || eventRow.status === 'ignored') {
       return res.status(200).json({ success: true, received: true, duplicate: true });
+    }
+
+    // Claim each inbox row atomically. Concurrent deliveries of the same
+    // provider event must not execute settlement twice. A two-minute lease
+    // allows safe retry after a worker/process crash.
+    const claimTime = new Date();
+    const staleClaimBefore = new Date(claimTime.getTime() - 2 * 60 * 1000);
+    const claim = await withPlatformAdminRLS(centralPrisma, (tx) =>
+      tx.payment_webhook_events.updateMany({
+        where: {
+          id: eventRow.id,
+          OR: [
+            { status: { in: ['received', 'failed'] } },
+            { status: 'processing', processing_started_at: { lt: staleClaimBefore } },
+          ],
+        },
+        data: { status: 'processing', processing_started_at: claimTime, last_error: null },
+      })
+    );
+    if (claim.count !== 1) {
+      return res.status(200).json({ success: true, received: true, inProgress: true, duplicate: true });
     }
 
     const eventType = payload.event;
@@ -913,7 +937,7 @@ exports.handleWebhook = async (req, res) => {
       await withPlatformAdminRLS(centralPrisma, (tx) =>
         tx.payment_webhook_events.updateMany({
           where: { gateway: 'razorpay', gateway_event_id: eventId },
-          data: { status: 'failed', last_error: String(error.message).slice(0, 500) },
+          data: { status: 'failed', processing_started_at: null, last_error: String(error.message).slice(0, 500) },
         })
       );
     } catch (recordError) {
