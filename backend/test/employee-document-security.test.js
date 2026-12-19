@@ -26,12 +26,11 @@ test('employee document metadata route requires sensitive-view permission', () =
 
 test('employee document creator cannot self-assert verification', async () => {
   let created;
-  const db = {
-    employees: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'employee-1', company_id: 'company-1', deleted_at: null });
-        return { id: 'employee-1' };
-      },
+  const tx = {
+    $queryRaw: async (strings, ...values) => {
+      assert.match(strings.join('?'), /FOR SHARE/);
+      assert.deepEqual(values, ['employee-1', 'company-1']);
+      return [{ id: 'employee-1' }];
     },
     employee_documents: {
       create: async ({ data }) => {
@@ -40,6 +39,7 @@ test('employee document creator cannot self-assert verification', async () => {
       },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await employeeService.addDocument(db, 'company-1', 'employee-1', {
     documentType: 'identity',
@@ -50,6 +50,9 @@ test('employee document creator cannot self-assert verification', async () => {
   });
 
   assert.equal(created.is_verified, false);
+  assert.deepEqual(created.employee, { connect: { id: 'employee-1' } });
+  assert.equal(created.document_number, 'masked-in-test');
+  assert.equal(created.file_name, '');
 });
 
 function assertBankRouteRequiresSensitiveEdit(method, routePath, handler) {
@@ -163,12 +166,11 @@ test('employee document creation rejects an object key owned by another company'
 
 
 test('employee document metadata redacts object keys outside the authenticated company prefix', async () => {
-  const db = {
-    employees: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'employee-a', company_id: 'company-a', deleted_at: null });
-        return { id: 'employee-a' };
-      },
+  const tx = {
+    $queryRaw: async (strings, ...values) => {
+      assert.match(strings.join('?'), /FOR SHARE/);
+      assert.deepEqual(values, ['employee-a', 'company-a']);
+      return [{ id: 'employee-a' }];
     },
     employee_documents: {
       findMany: async () => [
@@ -177,6 +179,7 @@ test('employee document metadata redacts object keys outside the authenticated c
       ],
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   const documents = await employeeService.getDocuments(db, 'company-a', 'employee-a');
   assert.equal(documents.find((document) => document.id === 'foreign-doc').file_url, null);
