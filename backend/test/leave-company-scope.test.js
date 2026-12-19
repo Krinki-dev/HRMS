@@ -273,3 +273,25 @@ test('leave working-day calculation ignores soft-deleted employee shift assignme
   assert.equal(shiftQuery.where.deleted_at, null);
   assert.equal(result.days, 5, 'the deleted weekday-only shift must not override the active weekend shift');
 });
+
+
+test('manual leave accrual keeps completed balances but explicitly reports an audit write failure', async () => {
+  let balanceUpserts = 0;
+  const db = {
+    leave_types: {
+      findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
+    },
+    employees: {
+      findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
+    },
+    leave_balances: { upsert: async () => { balanceUpserts++; } },
+    audit_logs: { create: async () => { throw new Error('audit store unavailable'); } },
+  };
+
+  const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
+
+  assert.equal(balanceUpserts, 1);
+  assert.equal(result.processed, 1);
+  assert.equal(result.accrued, 1);
+  assert.equal(result.auditLogFailed, true);
+});
