@@ -369,7 +369,7 @@ test('regularization submission fails closed when a concurrent duplicate is dete
 
 test('bulk attendance keeps saved records but explicitly reports an audit write failure', async () => {
   const db = {
-    employees: { findFirst: async () => ({ id: employeeA }) },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
     employee_shifts: { findFirst: async () => null },
     attendance: {
       findUnique: async () => null,
@@ -380,7 +380,7 @@ test('bulk attendance keeps saved records but explicitly reports an audit write 
 
   const result = await service.bulkMark(db, companyA, 'manager-a', {
     date: '2026-11-28',
-    records: [{ employeeId: employeeA, status: 'present' }],
+    records: [{ employeeId: 'employee-a', status: 'present' }],
   });
 
   assert.equal(result.saved, 1);
