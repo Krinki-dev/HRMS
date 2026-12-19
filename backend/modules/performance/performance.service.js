@@ -154,50 +154,76 @@ const performanceService = {
   },
 
   createGoal: async (db, companyId, employeeId, data) => {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const cycle = await requireCompanyCycle(db, companyId, data.cycleId);
+    const newWeight = Number(data.weightage);
+    if (!Number.isFinite(newWeight) || newWeight <= 0 || newWeight > 100) {
+      throw new Error('INVALID_WEIGHTAGE');
+    }
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      const cycle = await requireCompanyCycle(tx, companyId, data.cycleId);
+      const lockKey = `performance-goal-weight:${companyId}:${cycle.id}:${employeeId}`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
 
-    const existing = await db.performance_goals.findMany({
-      where: { employee_id: employeeId, cycle_id: data.cycleId },
-    });
-    const usedWeight = existing.reduce((s, g) => s + (g.weightage || 0), 0);
-    const newWeight  = parseFloat(data.weightage) || 0;
-    if (usedWeight + newWeight > 100) throw new Error('WEIGHTAGE_EXCEEDED');
+      const existing = await tx.performance_goals.findMany({
+        where: { employee_id: employeeId, cycle_id: cycle.id },
+        select: { weightage: true },
+      });
+      const usedWeight = existing.reduce((sum, goal) => sum + (Number(goal.weightage) || 0), 0);
+      if (usedWeight + newWeight > 100) throw new Error('WEIGHTAGE_EXCEEDED');
 
-    return db.performance_goals.create({
-      data: {
-        employee_id:  employeeId,
-        cycle_id:     data.cycleId,
-        title:        data.title,
-        description:  data.description  || null,
-        category:     data.category     || 'kra',
-        target:       data.target       || null,
-        weightage:    newWeight,
-        target_date:  data.targetDate   ? new Date(data.targetDate) : null,
-        status:       'draft',
-      },
-    });
+      return tx.performance_goals.create({
+        data: {
+          employee_id: employeeId,
+          cycle_id: cycle.id,
+          title: data.title,
+          description: data.description || null,
+          category: data.category || 'kra',
+          target: data.target || null,
+          weightage: newWeight,
+          target_date: data.targetDate ? new Date(data.targetDate) : null,
+          status: 'draft',
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   updateGoal: async (db, companyId, employeeId, id, data) => {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const goal = await db.performance_goals.findFirst({
-      where: { id, employee_id: employeeId, cycle: { company_id: companyId } },
-    });
-    if (!goal) throw new Error('NOT_FOUND');
-    if (goal.status === 'approved') throw new Error('CANNOT_EDIT_APPROVED');
-    return db.performance_goals.update({
-      where: { id },
-      data: {
-        title:       data.title       ?? goal.title,
-        description: data.description ?? goal.description,
-        target:      data.target      ?? goal.target,
-        weightage:   data.weightage   != null ? parseFloat(data.weightage) : goal.weightage,
-        target_date: data.targetDate  ? new Date(data.targetDate) : goal.target_date,
-        achievement: data.achievement != null ? parseFloat(data.achievement) : goal.achievement,
-        status:      data.status      ?? goal.status,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      const goal = await tx.performance_goals.findFirst({
+        where: { id, employee_id: employeeId, cycle: { company_id: companyId } },
+      });
+      if (!goal) throw new Error('NOT_FOUND');
+      if (goal.status === 'approved') throw new Error('CANNOT_EDIT_APPROVED');
+
+      const nextWeight = data.weightage != null ? Number(data.weightage) : Number(goal.weightage);
+      if (!Number.isFinite(nextWeight) || nextWeight <= 0 || nextWeight > 100) {
+        throw new Error('INVALID_WEIGHTAGE');
+      }
+      const lockKey = `performance-goal-weight:${companyId}:${goal.cycle_id}:${employeeId}`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      const otherGoals = await tx.performance_goals.findMany({
+        where: { employee_id: employeeId, cycle_id: goal.cycle_id, id: { not: goal.id } },
+        select: { weightage: true },
+      });
+      const usedWeight = otherGoals.reduce((sum, item) => sum + (Number(item.weightage) || 0), 0);
+      if (usedWeight + nextWeight > 100) throw new Error('WEIGHTAGE_EXCEEDED');
+
+      const updated = await tx.performance_goals.updateMany({
+        where: { id: goal.id, employee_id: employeeId, cycle_id: goal.cycle_id },
+        data: {
+          title: data.title ?? goal.title,
+          description: data.description ?? goal.description,
+          target: data.target ?? goal.target,
+          weightage: nextWeight,
+          target_date: data.targetDate ? new Date(data.targetDate) : goal.target_date,
+          achievement: data.achievement != null ? parseFloat(data.achievement) : goal.achievement,
+          status: data.status ?? goal.status,
+        },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.performance_goals.findFirst({ where: { id: goal.id, employee_id: employeeId, cycle_id: goal.cycle_id } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   approveGoal: async (db, companyId, approverId, id) => {
