@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { Pool } = require('pg');
-const { inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { inspectTenantMigration, buildDependentInventoryQuery } = require('../modules/platform/tenantMigrationInventory');
 
 const databaseUrl = process.env.TENANT_MIGRATION_TEST_DATABASE_URL;
 
@@ -44,6 +44,10 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
         id UUID PRIMARY KEY,
         employee_id UUID REFERENCES ${quoteIdentifier(sourceSchema)}.employees(id)
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.dangling_attendance (
+        id UUID PRIMARY KEY,
+        employee_id UUID NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.employee_notes (
         id UUID PRIMARY KEY,
@@ -87,6 +91,11 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
       [attendanceOne, employeeId, attendanceTwo, employeeId, nullableAttendance]
     );
     await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.dangling_attendance (id, employee_id)
+       VALUES ($1, $2)`,
+      [randomUUID(), randomUUID()]
+    );
+    await setupPool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.employee_notes (id, company_id, employee_id)
        VALUES ($1, $2, $3)`,
       [noteId, companyId, otherEmployeeId]
@@ -113,8 +122,23 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
     const attendance = result.tables.find((item) => item.name === 'attendance');
     assert.equal(attendance.scope, 'dependent');
     assert.equal(attendance.sourceRows, 2);
-    assert.equal(attendance.orphanRows, 1);
+    assert.equal(attendance.orphanRows, 0, 'NULL foreign keys are nullable references, not orphan rows');
     assert.equal(attendance.nullableReferenceRows, 1);
+
+    const danglingQuery = buildDependentInventoryQuery({
+      sourceSchema,
+      table: 'dangling_attendance',
+      relations: [{
+        toTable: 'employees',
+        childColumns: ['employee_id'],
+        parentColumns: ['id'],
+        validated: true,
+      }],
+      rootTable: 'employees',
+    });
+    const danglingCounts = await setupPool.query(danglingQuery.sql, [companyId]);
+    assert.equal(Number(danglingCounts.rows[0].orphan_rows), 1, 'a non-null missing parent is a true orphan');
+    assert.equal(Number(danglingCounts.rows[0].nullable_reference_rows), 0);
 
     const employeeNotes = result.tables.find((item) => item.name === 'employee_notes');
     assert.equal(employeeNotes.scope, 'direct');
