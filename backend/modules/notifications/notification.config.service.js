@@ -3,6 +3,7 @@
 const nodemailer = require('nodemailer');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const logger = require('../../shared/utils/logger');
+const emailService = require('../../shared/utils/emailService');
 const { THEME } = require('../../shared/utils/uiConstants');
 const { buildSmtpTransportOptions } = require('../platform/smtpTransportOptions');
 
@@ -50,6 +51,7 @@ const notificationConfigService = {
       data,
     });
     if (result.count !== 1) throw new Error('NOTIFICATION_CONFIG_NOT_FOUND');
+    emailService.invalidateTransportCache();
     return result;
   },
 
@@ -81,9 +83,11 @@ const notificationConfigService = {
     if (existing) {
       return await notificationConfigService.updateConfig(db, companyId, existing.id, payload);
     } else {
-      return await db.notification_config.create({
+      const created = await db.notification_config.create({
         data: { ...payload, company_id: companyId },
       });
+      emailService.invalidateTransportCache();
+      return created;
     }
   },
 
@@ -103,19 +107,23 @@ const notificationConfigService = {
       pass,
     }));
 
-    await transporter.verify();
-    await transporter.sendMail({
-      from: cfg.email_from || cfg.email_user,
-      to: toEmail,
-      subject: `✅ Email configuration verified — Syntern HRMS`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto">
-          <h2 style="color:#1E40AF">Email configuration is working!</h2>
-          <p>This test email confirms that your SMTP settings are correctly configured.</p>
-          <p style="font-size:12px;color:#9CA3AF">Syntern HRMS · syntern.in</p>
-        </div>
-      `,
-    });
+    try {
+      await transporter.verify();
+      await transporter.sendMail({
+        from: cfg.email_from || cfg.email_user,
+        to: toEmail,
+        subject: `✅ Email configuration verified — Syntern HRMS`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto">
+            <h2 style="color:#1E40AF">Email configuration is working!</h2>
+            <p>This test email confirms that your SMTP settings are correctly configured.</p>
+            <p style="font-size:12px;color:#9CA3AF">Syntern HRMS · syntern.in</p>
+          </div>
+        `,
+      });
+    } finally {
+      transporter.close();
+    }
 
     await notificationConfigService.updateConfig(db, companyId, cfg.id, {
       email_verified: true,
