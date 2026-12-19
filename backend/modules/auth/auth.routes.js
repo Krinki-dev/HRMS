@@ -826,7 +826,8 @@ router.post('/change-password', auth, async (req, res) => {
         await emailSvc.sendCustom(req.db, req.tenant?.id, {
           to: updatedUser.email,
           subject: 'Your password has been changed',
-          html: `<p>Hello ${updatedUser.employee?.first_name || updatedUser.email},</p><p>Your password was changed. If this wasn't you, contact support immediately.</p>`,
+          html: `<p>Hello ${emailSvc.escapeHtml(updatedUser.employee?.first_name || updatedUser.email)},</p><p>Your password was changed. If this wasn't you, contact support immediately.</p>`,
+          trustedHtml: true,
         });
       } catch (err) {
         logger.error('[Auth/ChangePwd] Notification failed', { error: err.message });
