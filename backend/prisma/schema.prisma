@@ -253,6 +253,7 @@ model users {
   name    String?
   email             String
   phone             String?
+  token_version     Int       @default(0)
   password_hash     String
   is_active         Boolean   @default(true)
   is_first_login    Boolean   @default(true)
