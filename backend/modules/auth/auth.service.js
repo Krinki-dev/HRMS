@@ -18,7 +18,7 @@ const { buildOtpIdentifier } = require('../../shared/utils/otpIdentity');
 const authService = {
   // ─── Token Management ───────────────────────────────────────────────
 
-  signAccessToken(user, permissions, centralTenantId = null) {
+  signAccessToken(user, permissions, centralTenantId = null, centralPrincipalId = null) {
     return jwt.sign(
       {
         id: user.id,
@@ -26,6 +26,7 @@ const authService = {
         companyId: user.company_id,
         centralTenantId: centralTenantId || null,
         tenantId: centralTenantId || null,
+        centralPrincipalId: centralPrincipalId || null,
         role: user.role?.name || 'employee',
         permissions,
         email: user.email,
@@ -35,9 +36,9 @@ const authService = {
     );
   },
 
-  signRefreshToken(userId, centralTenantId = null, companyId = null) {
+  signRefreshToken(userId, centralTenantId = null, companyId = null, centralPrincipalId = null) {
     return jwt.sign(
-      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, jti: crypto.randomUUID() },
+      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, centralPrincipalId: centralPrincipalId || null, jti: crypto.randomUUID() },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
     );
@@ -390,28 +391,57 @@ const authService = {
     return { success: true, user };
   },
 
-  async isPlatformAdmin(userId) {
-    if (!process.env.CENTRAL_DATABASE_URL) return false;
+  async getCentralPrincipal(userId, tenantId, principalId = null) {
+    if (!process.env.CENTRAL_DATABASE_URL || !userId || !tenantId) return null;
     try {
       const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-        SELECT is_platform_admin FROM central_user_index
-        WHERE user_id = ${userId}::uuid AND is_active = true
-        LIMIT 1
+        SELECT ui.id, ui.company_id, ui.user_id, ui.is_platform_admin
+        FROM central_user_index ui
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE ui.user_id = ${userId}::uuid
+          AND ui.company_id = ${tenantId}::uuid
+          AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
+          AND t.deleted_at IS NULL
+          AND (${principalId}::uuid IS NULL OR ui.id = ${principalId}::uuid)
+        ORDER BY ui.id
+        LIMIT 2
       `);
-      return rows.length > 0 ? rows[0].is_platform_admin : false;
-    } catch { return false; }
+      // A tenant/user pair must resolve to exactly one Central principal.
+      // Missing or ambiguous bindings never grant platform-admin privileges.
+      return rows.length === 1 ? rows[0] : null;
+    } catch {
+      return null;
+    }
   },
 
-  async isPlatformAdminByEmail(email) {
-    if (!process.env.CENTRAL_DATABASE_URL) return false;
+  async isPlatformAdmin(userId, tenantId, principalId = null) {
+    const principal = await this.getCentralPrincipal(userId, tenantId, principalId);
+    return principal?.is_platform_admin === true;
+  },
+
+  async isPlatformAdminByEmail(email, tenantId, principalId = null) {
+    if (!process.env.CENTRAL_DATABASE_URL || !email || !tenantId) return false;
     try {
       const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-        SELECT is_platform_admin FROM central_user_index
-        WHERE email = ${email.toLowerCase().trim()} AND is_active = true
-        LIMIT 1
+        SELECT ui.id, ui.is_platform_admin
+        FROM central_user_index ui
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE LOWER(ui.email) = ${email.toLowerCase().trim()}
+          AND ui.company_id = ${tenantId}::uuid
+          AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
+          AND t.deleted_at IS NULL
+          AND (${principalId}::uuid IS NULL OR ui.id = ${principalId}::uuid)
+        ORDER BY ui.id
+        LIMIT 2
       `);
-      return rows.length > 0 ? rows[0].is_platform_admin : false;
-    } catch { return false; }
+      return rows.length === 1 && rows[0].is_platform_admin === true;
+    } catch {
+      return false;
+    }
   },
 
   // ─── Alternative Lookup Methods (Phone, User ID) ────────────────────
