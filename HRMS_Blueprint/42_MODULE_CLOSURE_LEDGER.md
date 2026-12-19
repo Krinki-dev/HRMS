@@ -184,15 +184,17 @@ A CI failure on a different ref must not be attributed to PR #24. Compare the fa
 
 Issue #18 remains **OPEN P0**. The model matrix checkpoint remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Selected module fixes and passing tests are meaningful progress, but they are not full 87-model certification.
 
-No production/customer database, production migration, live storage/provider operation or deployment was used. PR #24 remains unmerged.
+PR #24 was merged into `main` at `949518599b8df39bfb8fa7e0352b776e4ce8a2e8`. PR #25 is the active continuation and remains open pending final exact-head verification and merge. No production/customer database, production migration, live storage/provider operation or deployment was used.
 
 
-## 8. Explicit repository and merge instruction (user-confirmed)
+## 8. Current repository and merge instruction (latest user-confirmed)
 
-- Continue all corrections on the existing `fix/role-tenant-isolation-ci` branch and existing PR #24 only.
-- Never create a new branch or a new pull request for this work.
-- The user has authorized merging **this same PR #24** once every existing canonical GAP has been processed sequentially and closed with evidence, all required CI checks are green on the final PR head, and the final diff/mergeability have been checked.
-- Until those conditions are met, keep PR #24 open and unmerged.
+- Start each authorized work batch from the latest `main` commit on a separate working branch; do not commit directly to `main`.
+- Current working branch: `fix/open-gaps-batch-2026-12-19`, created from the PR #24 merge commit. Current PR: [#25](https://github.com/Krinki-dev/HRMS/pull/25).
+- Continue the agreed open-GAP sequence. Do not start GAP-0003 until GAP-0002 is fully dispositioned with model × route/service/worker/raw-SQL/import/export evidence and its acceptance criteria.
+- Run focused tests and required PR CI for the authorized batch. Before merging, verify the final head SHA, all required checks, complete PR diff and GitHub mergeability. Merge only after those gates pass; otherwise keep the PR open and report the blocker.
+- GAP-0004 remains explicitly on hold. Do not touch it unless the user lifts the hold.
+- Do not create additional branches or PRs for this active batch unless the user authorizes another workstream.
 
 
 **GAP-0002 Automation child-write race follow-up:** `automation.queue.js` now performs log/screenshot child inserts inside a Prisma transaction after a `SELECT ... FOR SHARE` parent-task ownership check on `id + company_id`. Screenshot capture is outside the transaction and ownership is rechecked under lock before persistence. Focused unit tests passed locally **5/5**. Code/test head: `2afc53dae592b310afdaf4b6a0cce0bd43a3b2ea`; exact CI head: `b7b0fdcc700fb68a016d7b89f0ea7073e12c6e75`. All later commits are documentation-only; the code/test diff is unchanged. Backend Tests run `50236138275` (#3985): **830 passed, 0 failed, 0 skipped**, including the new child-write unit tests and restricted-role PostgreSQL reassignment integration test; Frontend Build run `50236138379` (#945): **passed**; Tenant Migration PostgreSQL Integration run `50236138326` (#3326): **passed**. GAP-0002 remains OPEN P0; matrix stays 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED.
@@ -309,3 +311,13 @@ No production/customer database, production migration, live storage/provider ope
 - Added `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-145-GAP-0004-LIFECYCLE-AND-PAID-PROMOTION.md` with the impact/threat model, explicit assumptions, safe promotion protocol and blockers.
 - **Status: GAP-0004 remains OPEN / partially implemented.** Do not weaken the payment guard or mutate storage metadata to simulate completion. A generic copy based on incomplete inventory could leak or lose tenant data.
 - No application/test code changed; no tests/CI, DB, migration, payment provider, deployment, customer network or production operation was performed.
+
+
+## 2026-12-19 — PR #24 merged; PR #25 Employee nested ownership continuation
+
+- PR #24 successfully merged into `main` with squash commit `949518599b8df39bfb8fa7e0352b776e4ce8a2e8`. Its final head was `b90f525c8212f6ef80727a6836dbe2cd5ab02679`; Backend Tests passed **870/870**, Frontend Build passed, Tenant Migration PostgreSQL Integration passed, and Tenant PostgreSQL Baseline Generation passed.
+- New branch `fix/open-gaps-batch-2026-12-19` was created from that exact latest-main merge commit; no direct `main` edits were made.
+- PR #25 adds transaction-held parent Employee `FOR SHARE` locks for education, family/nominee and previous-employment read/write/bulk operations; child updates/deletes fail closed unless exactly one row matches `id + employee_id + deleted_at IS NULL`.
+- Exact PR #25 code/test head `929b8cc63c8717255279e99eedccae8cbc9a1047`: Backend Tests run `50477465012` (#4204) **873 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `50477465022` (#3545) **passed**. New nested lock and foreign-child-ID substitution subtests executed and passed.
+- This closes the scoped GAP-0082 nested Employee parent-ownership defect for reviewed paths only. The four Employee child models remain NEEDS_RECHECK in the 87-model matrix; GAP-0002 / Issue #18 remains OPEN P0 at **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
+- No production/customer database, production migration, deployment, provider operation or destructive action was used. GAP-0004 remains on hold.
