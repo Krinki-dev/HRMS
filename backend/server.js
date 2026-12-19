@@ -16,7 +16,7 @@ const { THEME } = require('./shared/utils/uiConstants');
 const { tenantMiddleware, disconnectTenantDBs } = require('./shared/middleware/tenant');
 const { tenantSessionMiddleware } = require('./shared/middleware/tenantSession');
 // Phase-0: WS ticket-based auth (replaces raw JWT in WS upgrade URL)
-const { consumeTicket } = require('./shared/utils/wsTicket');
+const { consumeTicket, closeTicketStore } = require('./shared/utils/wsTicket');
 
 logger.info(`${THEME.ICONS.PROCESS} [Server] starting with LOG_LEVEL=${process.env.LOG_LEVEL || 'unset'} NODE_ENV=${process.env.NODE_ENV || 'unset'}`);
 
@@ -192,20 +192,22 @@ const notifSvc = require('./modules/notifications/notifications.service');
 // WS upgrade requires a short-lived one-time ticket (see shared/utils/wsTicket.js).
 // Legacy JWT-in-URL upgrades are no longer accepted — raw JWTs in a URL leak into
 // server access logs and browser history. Clients must call POST /auth/ws-ticket first.
-httpServer.on('upgrade', (request, socket, head) => {
-  const { query } = url.parse(request.url, true);
-  const wsIdentity = consumeTicket(query.ticket);
-
-  if (!wsIdentity) {
-    socket.write('HTTP/1.1 401 Unauthorized\r
-\r
-');
+httpServer.on('upgrade', async (request, socket, head) => {
+  try {
+    const { query } = url.parse(request.url, true);
+    const wsIdentity = await consumeTicket(query.ticket);
+    if (!wsIdentity) {
+      socket.write('HTTP/1.1 401 Unauthorized\\r\\n\\r\\n');
+      socket.destroy();
+      return;
+    }
+    request.wsIdentity = wsIdentity;
+    wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
+  } catch (error) {
+    logger.warn('[WS] Shared ticket store unavailable; rejecting upgrade.', { error: error.message });
+    socket.write('HTTP/1.1 503 Service Unavailable\\r\\n\\r\\n');
     socket.destroy();
-    return;
   }
-
-  request.wsIdentity = wsIdentity;
-  wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
 });
 
 wss.on('connection', (ws, request) => {
@@ -241,6 +243,7 @@ async function gracefulShutdown(signal) {
   httpServer.close(async () => {
     clearTimeout(forceTimer);
     await stopAutomationWorker().catch((error) => logger.error('[Server] Automation worker shutdown failed', { error: error.message }));
+    await closeTicketStore().catch((error) => logger.error('[Server] WebSocket ticket store shutdown failed', { error: error.message }));
     await disconnectTenantDBs().catch((error) => {
       logger.error('[Server] Tenant DB pool shutdown failed', { error: error.message });
     });
