@@ -94,7 +94,7 @@ router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res)
       return sendError(res, ERROR_CODES.VALIDATION, 'captcha required', 400);
 
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.companyId },
+      where: { id: req.params.taskId, company_id: req.user.companyId, task_type: { not: 'aadhaar_kyc' } },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
     if (task.status !== 'captcha_required')
