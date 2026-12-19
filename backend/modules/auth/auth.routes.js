@@ -86,10 +86,10 @@ function signAccessToken(user, permissions, centralTenantId = null, centralPrinc
   );
 }
 
-function signRefreshToken(userId, centralTenantId = null, companyId = null, centralPrincipalId = null) {
+function signRefreshToken(userId, centralTenantId = null, companyId = null, centralPrincipalId = null, tokenVersion = 0) {
   if (!process.env.JWT_REFRESH_SECRET) throw new Error('SERVER_CONFIG_ERROR: JWT_REFRESH_SECRET is not set');
   return jwt.sign(
-    { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, centralPrincipalId: centralPrincipalId || null },
+    { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, centralPrincipalId: centralPrincipalId || null, tokenVersion: Number(tokenVersion) || 0 },
     process.env.JWT_REFRESH_SECRET,
     { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
   );
@@ -380,7 +380,7 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
       const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
       const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
       const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null);
-      const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null);
+      const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null, user.token_version || 0);
       setRefreshCookie(res, refreshToken);
       const tenantInfo = await authService.getTenantInfo(tenantId || null);
       const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
@@ -505,6 +505,13 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'User not found.', 401);
     }
+    const currentTokenVersion = Number(user.token_version || 0);
+    const presentedTokenVersion = Number(decoded.tokenVersion ?? 0);
+    if (!Number.isInteger(presentedTokenVersion) || presentedTokenVersion !== currentTokenVersion) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Password changed. Please log in again.', 401);
+    }
     if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
@@ -569,7 +576,7 @@ router.post('/refresh', async (req, res) => {
     const permissions = safeParseJSON(user.role?.permissions);
     const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
     const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId, centralPrincipal?.id || null);
-    const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null, centralPrincipal?.id || null);
+    const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null, centralPrincipal?.id || null, user.token_version || 0);
     setRefreshCookie(res, rotatedRefreshToken);
     const tenantInfo = await authService.getTenantInfo(resolvedCentralTenantId);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
@@ -583,35 +590,41 @@ router.post('/refresh', async (req, res) => {
 });
 
 router.post('/logout', auth, async (req, res) => {
+  const refreshToken = req.cookies?.refreshToken;
+  if (!refreshToken) {
+    res.clearCookie('refreshToken');
+    return sendSuccess(res, null, 'Logged out successfully');
+  }
+  if (!req.db || !req.user?.id) {
+    res.clearCookie('refreshToken');
+    return sendError(res, ERROR_CODES.SERVER, 'Session revocation is unavailable. Please retry logout.', 503);
+  }
   try {
-    const refreshToken = req.cookies?.refreshToken;
-    if (refreshToken && req.db) {
-      if (req.user?.id) {
-        const userExists = await req.db.users.findUnique({
-          where: { id: req.user.id },
-          select: { id: true }
+    const userExists = await req.db.users.findUnique({
+      where: { id: req.user.id },
+      select: { id: true },
+    });
+    if (userExists) {
+      const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+      try {
+        await req.db.token_blacklist.create({
+          data: {
+            token_hash: tokenHash,
+            user_id: req.user.id,
+            expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
         });
-        if (userExists) {
-          const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-          try {
-            await req.db.token_blacklist.create({
-              data: {
-                token_hash: tokenHash,
-                user_id:    req.user.id,
-                expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-              },
-            });
-          } catch (e) {
-            logger.warn(`[Auth/Logout] Blacklist failed: ${e.message}`);
-          }
-        }
+      } catch (error) {
+        if (!['P2002', '23505'].includes(error.code)) throw error;
+        // Duplicate means this exact refresh token was already revoked.
       }
     }
     res.clearCookie('refreshToken');
     return sendSuccess(res, null, 'Logged out successfully');
-  } catch (err) {
+  } catch (error) {
+    logger.error('[Auth/Logout] Session revocation failed', { error: error.message, userId: req.user?.id });
     res.clearCookie('refreshToken');
-    return sendSuccess(res, null, 'Logged out');
+    return sendError(res, ERROR_CODES.SERVER, 'Unable to revoke this session. Please retry logout.', 503);
   }
 });
 
@@ -754,7 +767,7 @@ router.post('/reset-password', async (req, res) => {
     });
     if (!resetRecord) return sendError(res, ERROR_CODES.VALIDATION, 'INVALID_TOKEN', 400);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    const updatedByReset = await req.db.users.update({ where: { id: resetRecord.user_id }, data: { password_hash: passwordHash, is_first_login: false } });
+    const updatedByReset = await req.db.users.update({ where: { id: resetRecord.user_id }, data: { password_hash: passwordHash, is_first_login: false, token_version: { increment: 1 } } });
     await req.db.password_resets.update({ where: { id: resetRecord.id }, data: { used: true } });
     eventNotifier.notifyPasswordChanged({
       db: req.db,
@@ -862,7 +875,7 @@ router.post('/ott/exchange', async (req, res) => {
         const permissions  = safeParseJSON(user.role?.permissions);
         const centralPrincipalId = req.user?.centralPrincipalId || null;
         const accessToken  = signAccessToken(user, permissions, req.tenant?.id || null, centralPrincipalId);
-        const refreshToken = signRefreshToken(user.id, req.tenant?.id || null, user.company_id || null, centralPrincipalId);
+        const refreshToken = signRefreshToken(user.id, req.tenant?.id || null, user.company_id || null, centralPrincipalId, user.token_version || 0);
         setRefreshCookie(res, refreshToken);
         const tenantInfo = await authService.getTenantInfo(req.tenant?.id || null);
         const payload = buildUserPayload(user, permissions, tenantInfo);
