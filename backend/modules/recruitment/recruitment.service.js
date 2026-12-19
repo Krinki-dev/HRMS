@@ -12,7 +12,7 @@ const STAGES = ['applied', 'screening', 'interview', 'offer', 'joined', 'rejecte
 const candidateInclude = {
   job: {
     include: {
-      requisition: { select: { job_title: true, department_id: true } },
+      requisition: { select: { job_title: true, department_id: true, company_id: true, deleted_at: true } },
     },
   },
   stage_history: { orderBy: { changed_at: 'desc' }, take: 5 },
@@ -64,6 +64,21 @@ async function filterInterviewFeedbackByCompany(db, companyId, interviews) {
     ...interview,
     feedback: (interview.feedback || []).filter((feedback) => ownedIds.has(feedback.interviewer_id)),
   }));
+}
+
+function sanitizeCandidateJob(candidate, companyId) {
+  if (!candidate?.job) return candidate;
+  const { job } = candidate;
+  const requisition = job.requisition;
+  if (
+    job.company_id !== companyId
+    || !requisition
+    || requisition.company_id !== companyId
+    || requisition.deleted_at
+  ) {
+    return { ...candidate, job: null };
+  }
+  return candidate;
 }
 
 async function assertCompanyInterviewers(db, companyId, interviewerIds) {
@@ -250,7 +265,7 @@ const recruitmentService = {
         orderBy: { created_at: 'desc' },
         take: 5,
         include: {
-          job: { include: { requisition: { select: { job_title: true } } } },
+          job: { include: { requisition: { select: { job_title: true, company_id: true, deleted_at: true } } } },
         },
       }),
     ]);
@@ -523,7 +538,10 @@ const recruitmentService = {
 
     const hasMore = items.length > limit;
     const data    = hasMore ? items.slice(0, -1) : items;
-    return { items: data, nextCursor: hasMore ? data[data.length - 1].id : null };
+    return {
+      items: data.map((candidate) => sanitizeCandidateJob(candidate, companyId)),
+      nextCursor: hasMore ? data[data.length - 1].id : null,
+    };
   },
 
   getCandidate: async (db, companyId, id) => {
@@ -532,8 +550,9 @@ const recruitmentService = {
       include: candidateInclude,
     });
     if (!c) throw new Error('NOT_FOUND');
-    const interviews = await filterInterviewFeedbackByCompany(db, companyId, c.interviews || []);
-    return { ...c, interviews };
+    const safeCandidate = sanitizeCandidateJob(c, companyId);
+    const interviews = await filterInterviewFeedbackByCompany(db, companyId, safeCandidate.interviews || []);
+    return { ...safeCandidate, interviews };
   },
 
   addCandidate: async (db, companyId, data) => {
