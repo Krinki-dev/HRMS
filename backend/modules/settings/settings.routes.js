@@ -17,6 +17,8 @@ const {
 router.use(auth);
 router.use(requireCompanyContext);
 const can = (a) => perm.checkPermission('settings', a);
+const canAttendance = (a) => perm.checkPermission('attendance', a);
+const attendanceModuleEnabled = perm.checkModuleEnabled('attendance');
 
 router.get('/company',          can('view'),   ctrl.getCompany);
 router.put('/company',          can('edit'),   ctrl.updateCompany);
@@ -25,63 +27,74 @@ router.get('/db-config',        can('view'),   ctrl.getDbConfig);
 router.put('/db-config',        can('edit'),   ctrl.updateDbConfig);
 router.post('/db-config/test',  can('edit'),   ctrl.testDbConnection);
 
-router.get('/holidays',         can('view'),   ctrl.listHolidays);
+// Shift and holiday setup is an Attendance capability. Keep the Settings
+// compatibility endpoints on the same module entitlement, action permission,
+// setup-complete and HR-admin policy as the canonical Attendance endpoints.
+router.get('/holidays', attendanceModuleEnabled, canAttendance('view'), ctrl.listHolidays);
 router.post(
   '/holidays',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('create'),
+  canAttendance('create'),
   ctrl.addHoliday
 );
 router.post(
   '/holidays/load-national',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('create'),
+  canAttendance('create'),
   ctrl.loadNationalHolidays
 );
 router.put(
   '/holidays/:id',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('edit'),
+  canAttendance('edit'),
   ctrl.updateHoliday
 );
 router.delete(
   '/holidays/:id',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('delete'),
+  canAttendance('delete'),
   ctrl.deleteHoliday
 );
 
-router.get('/shifts',           can('view'),   ctrl.listShifts);
+router.get('/shifts', attendanceModuleEnabled, canAttendance('view'), ctrl.listShifts);
 router.post(
   '/shifts',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('create'),
+  canAttendance('create'),
   ctrl.createShift
 );
 router.put(
   '/shifts/:id',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('edit'),
+  canAttendance('edit'),
   ctrl.updateShift
 );
 router.delete(
   '/shifts/:id',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('delete'),
+  canAttendance('delete'),
   ctrl.deleteShift
 );
 router.post(
   '/shifts/:id/assign',
+  attendanceModuleEnabled,
   requireSetupComplete,
   requireSettingsAdminRole,
-  can('edit'),
+  canAttendance('edit'),
   ctrl.assignShift
 );
 
