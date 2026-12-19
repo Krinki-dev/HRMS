@@ -247,3 +247,10 @@ No production/customer database, production migration, live storage/provider ope
 - **GAP-0119 (P2) CLOSED:** Tenant migration inventory no longer counts a NULL child foreign key as an orphan. Nullable references and non-NULL dangling references now occupy distinct diagnostic buckets. The NOT VALID constraint blocker and fail-closed `copyAllowed=false` behavior remain intact.
 - Exact code/test head: `084a778e50ffd354bcd455462bb19bcf395dc481`. Backend Tests run `50426306838` (#4023): **847 passed, 0 failed, 0 skipped**; Frontend Build run `50426306898` (#983): **passed**; Tenant Migration PostgreSQL Integration run `50426307244` (#3364): **passed**.
 - PostgreSQL regression coverage checks both nullable and dangling-reference cases. No production/customer database, migration copy, or deployment was performed. PR #24 remains unmerged.
+
+
+## 2026-12-19 — GAP-0118 verified closure
+
+- **GAP-0118 (P2) CLOSED:** Onboarding draft employee links are UUID-validated, bound to an active employee in the authenticated company, and saved with the ownership check inside a Serializable transaction. Foreign employee links are rejected; malformed IDs return a validation error. The migration inventory test now explicitly detects a company-A draft referencing a company-B employee and blocks safe-copy classification.
+- Exact code/test head: `d6662b87d1f5c9deea0088e7e6f38610a19e4d2c`. Backend Tests run `50427124704` (#4026): **849 passed, 0 failed, 0 skipped**; Frontend Build run `50427124707` (#986): **passed**; Tenant Migration PostgreSQL Integration run `50427124678` (#3367): **passed**.
+- No production/customer database, migration copy, or deployment was performed. PR #24 remains unmerged.
