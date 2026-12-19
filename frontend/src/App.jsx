@@ -252,6 +252,7 @@ export default function App() {
               <Route path="/employees/:id/edit" element={<EditEmployeePage />} />
               <Route path="/attendance"         element={<HRAttendance />} />
               <Route path="/leaves"             element={<HRLeaves />} />
+              <Route path="/leave"              element={<HRLeaves />} />
               <Route path="/payroll"            element={<HRPayroll />} />
               <Route path="/settings"           element={<HRSettings />} />
               <Route path="/billing"            element={<BillingPage />} />
@@ -274,8 +275,8 @@ export default function App() {
             <Route path="/ess" element={<RequireAuth><ESSLayout /></RequireAuth>}>
               <Route index              element={<ESSDashboard />} />
               <Route path="dashboard"   element={<ESSDashboard />} />
-              <Route path="/leave-apply" element={<ESSLeaveApply />} />
-              <Route path="/payslips"    element={<ESSPayslips />} />
+              <Route path="leave-apply"  element={<ESSLeaveApply />} />
+              <Route path="payslips"     element={<ESSPayslips />} />
             </Route>
           </>
         )}
