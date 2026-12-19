@@ -67,7 +67,7 @@ const safeParseJSON = (str, fallback = {}) => {
   try { return JSON.parse(str); } catch { return fallback; }
 };
 
-function signAccessToken(user, permissions, centralTenantId = null, centralPrincipalId = null) {
+function signAccessToken(user, permissions, centralTenantId = null, centralPrincipalId = null, tokenVersion = 0) {
   if (!process.env.JWT_ACCESS_SECRET) throw new Error('SERVER_CONFIG_ERROR: JWT_ACCESS_SECRET is not set');
   return jwt.sign(
     {
@@ -77,6 +77,7 @@ function signAccessToken(user, permissions, centralTenantId = null, centralPrinc
       centralTenantId: centralTenantId || null,
       tenantId:   centralTenantId || null,
       centralPrincipalId: centralPrincipalId || null,
+      tokenVersion: Number(tokenVersion) || 0,
       role:       user.role?.name || 'employee',
       permissions,
       email:      user.email,
@@ -379,7 +380,7 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
       const permissions = safeParseJSON(user.role?.permissions);
       const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
       const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
-      const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null);
+      const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null, user.token_version || 0);
       const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null, user.token_version || 0);
       setRefreshCookie(res, refreshToken);
       const tenantInfo = await authService.getTenantInfo(tenantId || null);
@@ -575,7 +576,7 @@ router.post('/refresh', async (req, res) => {
 
     const permissions = safeParseJSON(user.role?.permissions);
     const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
-    const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId, centralPrincipal?.id || null);
+    const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId, centralPrincipal?.id || null, user.token_version || 0);
     const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null, centralPrincipal?.id || null, user.token_version || 0);
     setRefreshCookie(res, rotatedRefreshToken);
     const tenantInfo = await authService.getTenantInfo(resolvedCentralTenantId);
@@ -874,7 +875,7 @@ router.post('/ott/exchange', async (req, res) => {
         }
         const permissions  = safeParseJSON(user.role?.permissions);
         const centralPrincipalId = req.user?.centralPrincipalId || null;
-        const accessToken  = signAccessToken(user, permissions, req.tenant?.id || null, centralPrincipalId);
+        const accessToken  = signAccessToken(user, permissions, req.tenant?.id || null, centralPrincipalId, user.token_version || 0);
         const refreshToken = signRefreshToken(user.id, req.tenant?.id || null, user.company_id || null, centralPrincipalId, user.token_version || 0);
         setRefreshCookie(res, refreshToken);
         const tenantInfo = await authService.getTenantInfo(req.tenant?.id || null);
