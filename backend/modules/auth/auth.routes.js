@@ -425,7 +425,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
     const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
     const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null);
-    const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null);
+    const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null, user.token_version || 0);
     setRefreshCookie(res, refreshToken);
     const tenantInfo = await authService.getTenantInfo(tenantId || null);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
@@ -799,7 +799,7 @@ router.post('/change-password', auth, async (req, res) => {
     const sameAsOld = await bcrypt.compare(newPassword, user.password_hash);
     if (sameAsOld) return sendError(res, ERROR_CODES.VALIDATION, 'New password must be different from your current password', 400);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    const changedUser = await req.db.users.update({ where: { id: user.id }, data: { password_hash: passwordHash, is_first_login: false } });
+    const changedUser = await req.db.users.update({ where: { id: user.id }, data: { password_hash: passwordHash, is_first_login: false, token_version: { increment: 1 } } });
     const updatedUser = await req.db.users.findUnique({ where: { id: user.id }, include: { employee: true } });
     if (updatedUser) {
       try {
