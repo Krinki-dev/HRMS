@@ -376,7 +376,7 @@ const attendanceService = {
     if (!Number.isFinite(targetDate.getTime())) throw new Error('INVALID_DATE');
     if (targetDate > today) throw new Error('FUTURE_DATE');
 
-    const results = { saved: 0, errors: [] };
+    const results = { saved: 0, errors: [], auditLogFailed: false };
 
     for (const rec of records) {
       try {
@@ -448,7 +448,16 @@ const attendanceService = {
           new_values:  JSON.stringify({ date, count: results.saved }),
         },
       });
-    } catch {  }
+    } catch (err) {
+      results.auditLogFailed = true;
+      logger.error('[Attendance/bulkMark] Audit log write failed', {
+        error: err.message,
+        companyId,
+        userId,
+        date: String(date),
+        saved: results.saved,
+      });
+    }
 
     return results;
   },
