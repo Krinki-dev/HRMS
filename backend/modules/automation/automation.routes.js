@@ -73,7 +73,7 @@ function fmtTask(t, full = false) {
     completedAt:  t.completed_at,
     errorMessage: t.error_message,
     captchaImage: full ? (t.captcha_image || null) : undefined,
-    resultData:   t.result_data ? safeJson(t.result_data) : null,
+    resultData:   full && t.result_data ? safeJson(t.result_data) : undefined,
     retryCount:   t.retry_count,
     logs: (t.logs || []).map(l => ({
       step: l.step_number, description: l.step_description,
@@ -198,6 +198,7 @@ router.get('/kyc/:kycId', requireUidaiPortalRelease, async (req, res) => {
 });
 
 router.post('/kyc/:kycId/verify-contact', requireUidaiPortalRelease, async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { mobile, email } = req.body;
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
@@ -512,10 +513,17 @@ router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (r
 router.post('/task/:taskId/cancel', async (req, res) => {
   if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId, company_id: req.user.companyId },
-      data:  { status: 'cancelled', completed_at: new Date() },
+    const cancelled = await req.db.automation_tasks.updateMany({
+      where: {
+        id: req.params.taskId,
+        company_id: req.user.companyId,
+        status: { in: ['queued', 'running', 'captcha_required', 'otp_required', 'review_required'] },
+      },
+      data: { status: 'cancelled', completed_at: new Date() },
     });
+    if (cancelled.count !== 1) {
+      return sendError(res, ERROR_CODES.CONFLICT, 'Task is not active or was already completed.', 409);
+    }
     return sendSuccess(res, null, 'Task cancelled');
   } catch (e) { return sendError(res, ERROR_CODES.SERVER, e.message, 500); }
 });
