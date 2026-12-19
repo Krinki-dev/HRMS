@@ -25,6 +25,83 @@ function tmpPath(filename) {
   return path.join(require('os').tmpdir(), filename);
 }
 
+const BACKUP_ENVELOPE_MAGIC = Buffer.from('HRMSBK01', 'ascii');
+const BACKUP_ENVELOPE_HEADER_BYTES = 36;
+
+function deriveBackupKey(companyId) {
+  const secret = String(process.env.BACKUP_ENCRYPTION_KEY || '').trim();
+  if (secret.length < 32) {
+    throw new Error('BACKUP_ENCRYPTION_KEY must be configured with at least 32 characters.');
+  }
+  return crypto.scryptSync(secret, `syntern-backup:${companyId}`, 32);
+}
+
+async function encryptBackupFile(filePath, companyId) {
+  const key = deriveBackupKey(companyId);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encryptedPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.enc`;
+
+  try {
+    const output = fs.createWriteStream(encryptedPath, { flags: 'wx', mode: 0o600 });
+    output.write(Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES));
+    await pipeline(fs.createReadStream(filePath), cipher, output);
+
+    const header = Buffer.concat([BACKUP_ENVELOPE_MAGIC, iv, cipher.getAuthTag()]);
+    const handle = await fs.promises.open(encryptedPath, 'r+');
+    try {
+      await handle.write(header, 0, header.length, 0);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+
+    const stats = await fs.promises.stat(encryptedPath);
+    await fs.promises.unlink(filePath);
+    return {
+      filePath: encryptedPath,
+      filename: `${path.basename(filePath)}.enc`,
+      sizeBytes: stats.size,
+    };
+  } catch (error) {
+    await fs.promises.unlink(encryptedPath).catch(() => {});
+    throw error;
+  }
+}
+
+async function decryptBackupFile(encryptedPath, companyId, outputPath) {
+  if (!outputPath) throw new Error('BACKUP_DECRYPT_OUTPUT_REQUIRED');
+  const key = deriveBackupKey(companyId);
+  const handle = await fs.promises.open(encryptedPath, 'r');
+  const header = Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES);
+  let bytesRead;
+  try {
+    ({ bytesRead } = await handle.read(header, 0, header.length, 0));
+  } finally {
+    await handle.close();
+  }
+  if (bytesRead !== BACKUP_ENVELOPE_HEADER_BYTES ||
+      !header.subarray(0, BACKUP_ENVELOPE_MAGIC.length).equals(BACKUP_ENVELOPE_MAGIC)) {
+    throw new Error('BACKUP_ENVELOPE_INVALID');
+  }
+
+  const iv = header.subarray(8, 20);
+  const authTag = header.subarray(20, 36);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+  try {
+    await pipeline(
+      fs.createReadStream(encryptedPath, { start: BACKUP_ENVELOPE_HEADER_BYTES }),
+      decipher,
+      fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
+    );
+    return outputPath;
+  } catch (error) {
+    await fs.promises.unlink(outputPath).catch(() => {});
+    throw new Error('BACKUP_DECRYPTION_OR_AUTHENTICATION_FAILED');
+  }
+}
+
 function parseDbUrl(url) {
   try {
     const parsed = new URL(url);
@@ -318,8 +395,9 @@ async function runBackup(db, companyId) {
     
     logger.debug(`[Backup] Creating dump for company ${companyId}...`);
     ({ filePath, filename, sizeBytes } = await createDump(dbUrl, companyId, dbType));
+    ({ filePath, filename, sizeBytes } = await encryptBackupFile(filePath, companyId));
 
-    logger.debug(`[Backup] Uploading to ${config.provider}...`);
+    logger.debug(`[Backup] Uploading encrypted artifact to ${config.provider}...`);
     switch (config.provider) {
       case 'gdrive':
         uploadResult = await uploadToGoogleDrive(config, filePath, filename);
@@ -480,4 +558,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, gdriveOAuth };
