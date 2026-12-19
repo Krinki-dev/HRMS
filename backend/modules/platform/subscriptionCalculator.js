@@ -21,12 +21,8 @@ function calculateSubscription(config, activeModules = [], employeeCount = 0) {
   const baseDiscount = Number(config.discount_base_pct) || 0;
   const finalBasePrice = Math.round(basePrice * (1 - baseDiscount / 100));
 
-  // 2. Excess Employee Charges (Option 1: Shared Cloud only)
-  let excessCharges = 0;
-  if (config.employee_cap && employeeCount > config.employee_cap) {
-    const excess = employeeCount - config.employee_cap;
-    excessCharges = excess * (config.per_employee_excess_paise || 5000);
-  }
+  // Employee count never creates an overage charge; per-employee module pricing remains explicit.
+  const excessCharges = 0;
 
   // 3. Module Pricing (with individual discounts)
   let modulesTotal = 0;
