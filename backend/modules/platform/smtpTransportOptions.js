@@ -12,6 +12,7 @@ function buildSmtpTransportOptions({ host, port, user, pass, secure }) {
     port: Number(port),
     secure: Boolean(secure),
     auth: { user, pass },
+    tls: { rejectUnauthorized: true },
   };
 }
 
