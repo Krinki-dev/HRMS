@@ -125,7 +125,8 @@ async function dispatch({
       await emailService.sendCustom(db, companyId, {
         to,
         subject: emailSubject || title,
-        html: emailHtml || `<p>${body}</p>`,
+        html: `<p>${emailService.escapeHtml(body)}</p>`,
+        trustedHtml: true,
       });
     } catch (err) {
       logger.warn('[EventNotifier] Email dispatch failed', { error: err.message, to, title });
