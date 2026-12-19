@@ -8,7 +8,18 @@ test('adding a primary employee bank account atomically demotes previous primary
   let demotion;
   let created;
   const tx = {
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    $queryRaw: async (strings, ...values) => {
+      const sql = strings.join('?');
+      if (sql.includes('FOR SHARE')) {
+        assert.match(sql, /company_id = \\?/);
+        assert.match(sql, /deleted_at IS NULL/);
+        assert.deepEqual(values, ['employee-a', 'company-a']);
+        return [{ id: 'employee-a' }];
+      }
+      assert.match(sql, /pg_advisory_xact_lock/);
+      assert.deepEqual(values, ['employee-a']);
+      return [{ lock_acquired: true }];
+    },
     employee_bank_accounts: {
       updateMany: async (args) => { demotion = args; return { count: 1 }; },
       create: async ({ data }) => { created = data; return data; },
@@ -33,11 +44,23 @@ test('updating a primary bank account demotes siblings and encrypts replacement 
   let demotion;
   let update;
   const tx = {
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    $queryRaw: async (strings, ...values) => {
+      const sql = strings.join('?');
+      if (sql.includes('FOR SHARE')) {
+        assert.match(sql, /company_id = \\?/);
+        assert.match(sql, /deleted_at IS NULL/);
+        assert.deepEqual(values, ['employee-a', 'company-a']);
+        return [{ id: 'employee-a' }];
+      }
+      assert.match(sql, /pg_advisory_xact_lock/);
+      assert.deepEqual(values, ['employee-a']);
+      return [{ lock_acquired: true }];
+    },
     employee_bank_accounts: {
       findFirst: async () => ({ id: 'bank-a', employee_id: 'employee-a', account_number: 'old-cipher', ifsc_code: 'SBIN0001234', bank_name: 'State Bank', account_type: 'savings', is_primary: false }),
       updateMany: async (args) => { demotion = args; return { count: 1 }; },
-      update: async ({ data }) => { update = data; return data; },
+      updateMany: async (args) => { update = args; return { count: 1 }; },
+      findFirst: async ({ where }) => where.id === 'bank-a' ? { id: 'bank-a', employee_id: 'employee-a', account_number: 'new-cipher', ifsc_code: 'HDFC0001234', bank_name: 'State Bank', account_type: 'savings', is_primary: true } : null,
     },
   };
   const db = { $transaction: (callback) => callback(tx) };
@@ -49,9 +72,10 @@ test('updating a primary bank account demotes siblings and encrypts replacement 
   });
 
   assert.deepEqual(demotion.where, { employee_id: 'employee-a', id: { not: 'bank-a' }, deleted_at: null });
-  assert.equal(update.is_primary, true);
-  assert.equal(update.ifsc_code, 'HDFC0001234');
-  assert.notEqual(update.account_number, '987654321098');
+  assert.deepEqual(update.where, { id: 'bank-a', employee_id: 'employee-a', deleted_at: null });
+  assert.equal(update.data.is_primary, true);
+  assert.equal(update.data.ifsc_code, 'HDFC0001234');
+  assert.notEqual(update.data.account_number, '987654321098');
 });
 
 test('bank account operations reject malformed IFSC codes before database writes', async () => {
@@ -75,13 +99,26 @@ test('deleting the primary bank account promotes the most recent remaining accou
   let deleted;
   let promoted;
   const tx = {
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    $queryRaw: async (strings, ...values) => {
+      const sql = strings.join('?');
+      if (sql.includes('FOR SHARE')) {
+        assert.match(sql, /company_id = \\?/);
+        assert.match(sql, /deleted_at IS NULL/);
+        assert.deepEqual(values, ['employee-a', 'company-a']);
+        return [{ id: 'employee-a' }];
+      }
+      assert.match(sql, /pg_advisory_xact_lock/);
+      assert.deepEqual(values, ['employee-a']);
+      return [{ lock_acquired: true }];
+    },
     employee_bank_accounts: {
       findFirst: async ({ where }) => where.id === 'bank-a'
         ? { id: 'bank-a', employee_id: 'employee-a', is_primary: true }
         : { id: 'bank-b', employee_id: 'employee-a', is_primary: false },
-      update: async ({ data }) => { deleted = data; return data; },
-      updateMany: async (args) => { promoted = args; return { count: 1 }; },
+      updateMany: async (args) => {
+        if (args.where.id === 'bank-a') { deleted = args; return { count: 1 }; }
+        promoted = args; return { count: 1 };
+      },
     },
   };
   const db = { $transaction: (callback) => callback(tx) };
@@ -89,8 +126,9 @@ test('deleting the primary bank account promotes the most recent remaining accou
   const result = await employeeService.deleteBankAccount(db, 'company-a', 'employee-a', 'bank-a');
 
   assert.equal(result.deleted, true);
-  assert.ok(deleted.deleted_at instanceof Date);
-  assert.equal(deleted.is_primary, false);
+  assert.ok(deleted.data.deleted_at instanceof Date);
+  assert.equal(deleted.data.is_primary, false);
+  assert.deepEqual(deleted.where, { id: 'bank-a', employee_id: 'employee-a', deleted_at: null });
   assert.deepEqual(promoted.where, { id: 'bank-b', employee_id: 'employee-a', deleted_at: null });
   assert.deepEqual(promoted.data, { is_primary: true });
 });
