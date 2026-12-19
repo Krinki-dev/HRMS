@@ -7,6 +7,24 @@ const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const auth        = require('../../shared/middleware/auth');
 const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
+
+async function resolveOperationalCompanyId(tenantDb, requestedCompanyId) {
+  if (requestedCompanyId) {
+    const company = await tenantDb.companies.findFirst({
+      where: { id: requestedCompanyId },
+      select: { id: true },
+    });
+    if (!company) throw new Error('OPERATIONAL_COMPANY_NOT_FOUND');
+    return company.id;
+  }
+  const companies = await tenantDb.companies.findMany({
+    select: { id: true },
+    take: 2,
+  });
+  if (companies.length !== 1) throw new Error('OPERATIONAL_COMPANY_ID_REQUIRED');
+  return companies[0].id;
+}
+
 const nodemailer  = require('nodemailer');
 const { buildSmtpTransportOptions } = require('./smtpTransportOptions');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
@@ -894,7 +912,6 @@ router.get('/tenants/:id/notifications', async (req, res) => {
     return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
   }
   try {
-    
     const c = getCentral();
     const tenantRows = await c.$queryRaw`
       SELECT plan, db_url, db_mode, schema_name, storage_tier, storage_status,
@@ -905,38 +922,43 @@ router.get('/tenants/:id/notifications', async (req, res) => {
     if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
 
     const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
-    if (!dbUrl) {
-      return sendSuccess(res, { config: null, message: 'Tenant DB not provisioned yet' });
-    }
+    if (!dbUrl) return sendSuccess(res, { companyId: null, config: null, message: 'Tenant DB not provisioned yet' });
 
     const tenantDb = new PrismaClient({ datasources: { db: { url: dbUrl } } });
     try {
-      const cfg = await tenantDb.notification_config?.findFirst();
-      if (!cfg) return sendSuccess(res, { config: null });
+      const companyId = await resolveOperationalCompanyId(tenantDb, req.query.companyId || null);
+      const cfg = await tenantDb.notification_config?.findFirst({ where: { company_id: companyId } });
+      if (!cfg) return sendSuccess(res, { companyId, config: null });
 
       return sendSuccess(res, {
+        companyId,
         config: {
           emailProvider: cfg.email_provider,
-          emailHost:     cfg.email_host,
-          emailPort:     cfg.email_port,
-          emailUser:     cfg.email_user,
-          emailFrom:     cfg.email_from,
-          emailSsl:      cfg.email_ssl,
+          emailHost: cfg.email_host,
+          emailPort: cfg.email_port,
+          emailUser: cfg.email_user,
+          emailFrom: cfg.email_from,
+          emailSsl: cfg.email_ssl,
           emailVerified: cfg.email_verified,
-          
-          hasEmailPass:  !!cfg.email_pass_enc,
-          smsProvider:   cfg.sms_provider,
-          smsSenderId:   cfg.sms_sender_id,
-          hasSmsKey:     !!cfg.sms_api_key_enc,
-          waProvider:    cfg.wa_provider,
-          waPhoneId:     cfg.wa_phone_id,
-          hasWaKey:      !!cfg.wa_api_key_enc,
+          hasEmailPass: !!cfg.email_pass_enc,
+          smsProvider: cfg.sms_provider,
+          smsSenderId: cfg.sms_sender_id,
+          hasSmsKey: !!cfg.sms_api_key_enc,
+          waProvider: cfg.wa_provider,
+          waPhoneId: cfg.wa_phone_id,
+          hasWaKey: !!cfg.wa_api_key_enc,
         },
       });
     } finally {
       await tenantDb.$disconnect();
     }
   } catch (err) {
+    if (err.message === 'OPERATIONAL_COMPANY_ID_REQUIRED') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Select an operational company; this tenant contains multiple companies.', 409);
+    }
+    if (err.message === 'OPERATIONAL_COMPANY_NOT_FOUND') {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Operational company not found for this tenant.', 404);
+    }
     logger.error('[Admin/notifications get] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to load notification config', 500);
   }
@@ -944,7 +966,7 @@ router.get('/tenants/:id/notifications', async (req, res) => {
 
 /**
  * PUT /tenants/:id/notifications
- * Updates notification settings in the tenant's database.
+ * Updates notification settings in the tenant's explicitly selected operational company.
  */
 router.put('/tenants/:id/notifications', async (req, res) => {
   if (!isValidTenantId(req.params.id)) {
@@ -964,51 +986,56 @@ router.put('/tenants/:id/notifications', async (req, res) => {
     if (!dbUrl) return sendError(res, ERROR_CODES.VALIDATION, 'Tenant DB not provisioned yet', 400);
 
     const {
+      companyId: requestedCompanyId,
       emailProvider = 'smtp',
       emailHost, emailPort = 587, emailUser, emailPass,
       emailFrom, emailSsl = false,
       smsProvider = 'none', smsApiKey, smsSenderId,
       waProvider = 'none', waApiKey, waPhoneId,
-    } = req.body;
+    } = req.body || {};
 
     const tenantDb = new PrismaClient({ datasources: { db: { url: dbUrl } } });
     try {
+      const companyId = await resolveOperationalCompanyId(tenantDb, requestedCompanyId || null);
       const data = {
-        email_provider:  emailProvider,
-        email_host:      emailHost  || null,
-        email_port:      emailPort  ? Number(emailPort) : null,
-        email_user:      emailUser  || null,
-        email_from:      emailFrom  || null,
-        email_ssl:       !!emailSsl,
-        email_verified:  false, 
-        sms_provider:    smsProvider,
-        sms_sender_id:   smsSenderId || null,
-        wa_provider:     waProvider,
-        wa_phone_id:     waPhoneId  || null,
-        updated_at:      new Date(),
+        email_provider: emailProvider,
+        email_host: emailHost || null,
+        email_port: emailPort ? Number(emailPort) : null,
+        email_user: emailUser || null,
+        email_from: emailFrom || null,
+        email_ssl: !!emailSsl,
+        email_verified: false,
+        sms_provider: smsProvider,
+        sms_sender_id: smsSenderId || null,
+        wa_provider: waProvider,
+        wa_phone_id: waPhoneId || null,
+        updated_at: new Date(),
       };
 
       if (emailPass) data.email_pass_enc = encrypt(emailPass);
-      if (smsApiKey)  data.sms_api_key_enc = encrypt(smsApiKey);
-      if (waApiKey)   data.wa_api_key_enc  = encrypt(waApiKey);
+      if (smsApiKey) data.sms_api_key_enc = encrypt(smsApiKey);
+      if (waApiKey) data.wa_api_key_enc = encrypt(waApiKey);
 
-      const existing = await tenantDb.notification_config.findFirst();
+      const existing = await tenantDb.notification_config.findFirst({ where: { company_id: companyId } });
       if (existing) {
-        await tenantDb.notification_config.update({ where: { id: existing.id }, data });
-      } else {
-        
-        const co = await tenantDb.companies.findFirst();
-        await tenantDb.notification_config.create({
-          data: { ...data, company_id: co?.id || req.params.id },
+        const updated = await tenantDb.notification_config.updateMany({
+          where: { id: existing.id, company_id: companyId },
+          data,
         });
+        if (updated.count !== 1) throw new Error('NOTIFICATION_CONFIG_OWNERSHIP_CONFLICT');
+      } else {
+        await tenantDb.notification_config.create({ data: { ...data, company_id: companyId } });
       }
 
-      const changedFields = Object.keys(req.body || {}).filter((field) => !['emailPass', 'smsApiKey', 'waApiKey'].includes(field));
+      const changedFields = Object.keys(req.body || {}).filter((field) =>
+        !['emailPass', 'smsApiKey', 'waApiKey'].includes(field)
+      );
       await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
         action: 'tenant.notifications.updated',
         targetType: 'tenant',
         targetId: req.params.id,
         metadata: {
+          operationalCompanyId: companyId,
           changedFields,
           emailSecretUpdated: !!emailPass,
           smsSecretUpdated: !!smsApiKey,
@@ -1016,11 +1043,17 @@ router.put('/tenants/:id/notifications', async (req, res) => {
         },
       }));
 
-      return sendSuccess(res, null, 'Notification config saved');
+      return sendSuccess(res, { companyId }, 'Notification config saved');
     } finally {
       await tenantDb.$disconnect();
     }
   } catch (err) {
+    if (err.message === 'OPERATIONAL_COMPANY_ID_REQUIRED') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Select an operational company; this tenant contains multiple companies.', 409);
+    }
+    if (err.message === 'OPERATIONAL_COMPANY_NOT_FOUND') {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Operational company not found for this tenant.', 404);
+    }
     logger.error('[Admin/notifications put] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to save notification config', 500);
   }
@@ -1028,7 +1061,7 @@ router.put('/tenants/:id/notifications', async (req, res) => {
 
 /**
  * POST /tenants/:id/notifications/test
- * Sends a test email using the tenant's SMTP configuration.
+ * Sends a test email using the selected operational company's SMTP configuration.
  */
 router.post('/tenants/:id/notifications/test', async (req, res) => {
   if (!isValidTenantId(req.params.id)) {
@@ -1045,22 +1078,23 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
     if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
 
     const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
-    const toEmail  = req.body.toEmail || tenantRows[0].admin_email;
-
     if (!dbUrl) return sendError(res, ERROR_CODES.VALIDATION, 'Tenant DB not provisioned', 400);
-    if (!toEmail) return sendError(res, ERROR_CODES.VALIDATION, 'No email address to test', 400);
+    const toEmail = req.body.toEmail || tenantRows[0].admin_email;
 
     const tenantDb = new PrismaClient({ datasources: { db: { url: dbUrl } } });
+    let companyId;
     let cfg;
     try {
-      cfg = await tenantDb.notification_config.findFirst();
+      companyId = await resolveOperationalCompanyId(tenantDb, req.body.companyId || null);
+      cfg = await tenantDb.notification_config.findFirst({ where: { company_id: companyId } });
     } finally {
       await tenantDb.$disconnect();
     }
 
     if (!cfg || !cfg.email_host || !cfg.email_user) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'SMTP not configured for this tenant', 400);
+      return sendError(res, ERROR_CODES.VALIDATION, 'SMTP not configured for this operational company', 400);
     }
+    if (!toEmail) return sendError(res, ERROR_CODES.VALIDATION, 'No email address to test', 400);
 
     const pass = cfg.email_pass_enc ? tryDecrypt(cfg.email_pass_enc) : '';
     const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
@@ -1071,21 +1105,26 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
       pass,
     }));
 
-    await transporter.verify();
-    await transporter.sendMail({
-      from:    cfg.email_from || cfg.email_user,
-      to:      toEmail,
-      subject: `✅ SMTP test from Syntern HRMS`,
-      html: `<p>SMTP configuration is working correctly for your Syntern HRMS account.</p>
-             <p>Sent at: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</p>`,
-    });
+    try {
+      await transporter.verify();
+      await transporter.sendMail({
+        from: cfg.email_from || cfg.email_user,
+        to: toEmail,
+        subject: 'SMTP test from Syntern HRMS',
+        html: `<p>SMTP configuration is working correctly for your Syntern HRMS account.</p>
+               <p>Sent at: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</p>`,
+      });
+    } finally {
+      transporter.close();
+    }
 
     const tenantDb2 = new PrismaClient({ datasources: { db: { url: dbUrl } } });
     try {
-      await tenantDb2.notification_config.update({
-        where: { id: cfg.id },
-        data:  { email_verified: true, updated_at: new Date() },
+      const updated = await tenantDb2.notification_config.updateMany({
+        where: { id: cfg.id, company_id: companyId },
+        data: { email_verified: true, updated_at: new Date() },
       });
+      if (updated.count !== 1) throw new Error('NOTIFICATION_CONFIG_OWNERSHIP_CONFLICT');
     } finally {
       await tenantDb2.$disconnect();
     }
@@ -1094,11 +1133,17 @@ router.post('/tenants/:id/notifications/test', async (req, res) => {
       action: 'tenant.notifications.smtp_test_sent',
       targetType: 'tenant',
       targetId: req.params.id,
-      metadata: { deliveryVerified: true },
+      metadata: { operationalCompanyId: companyId, deliveryVerified: true },
     }));
 
-    return sendSuccess(res, { sentTo: toEmail }, 'Test email sent successfully');
+    return sendSuccess(res, { sentTo: toEmail, companyId }, 'Test email sent successfully');
   } catch (err) {
+    if (err.message === 'OPERATIONAL_COMPANY_ID_REQUIRED') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Select an operational company; this tenant contains multiple companies.', 409);
+    }
+    if (err.message === 'OPERATIONAL_COMPANY_NOT_FOUND') {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Operational company not found for this tenant.', 404);
+    }
     logger.error('[Admin/test email] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, `SMTP test failed: ${err.message}`, 500);
   }
