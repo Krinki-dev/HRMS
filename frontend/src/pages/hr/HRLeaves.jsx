@@ -36,15 +36,15 @@ export default function HRLeaves(){
  <thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
  <tbody>
  {filtered.map(l=>(
- <tr key={l._id}>
- <td><div style={{fontWeight:500}}>{l.employee?.name||l.employeeName||"Employee"}</div><div style={{fontSize:12,color:"var(--text-secondary)"}}>{l.employee?.department||""}</div></td>
- <td>{l.leaveType||l.type||"Annual"}</td>
- <td>{l.startDate?new Date(l.startDate).toLocaleDateString("en-IN"):"-"}</td>
- <td>{l.endDate?new Date(l.endDate).toLocaleDateString("en-IN"):"-"}</td>
- <td>{l.days||1}</td>
+ <tr key={l.id}>
+ <td><div style={{fontWeight:500}}>{[l.employee?.first_name,l.employee?.last_name].filter(Boolean).join(" ")||"Employee"}</div><div style={{fontSize:12,color:"var(--text-secondary)"}}>{l.employee?.employee_code||""}</div></td>
+ <td>{l.leave_type?.name||"Leave"}</td>
+ <td>{l.from_date?new Date(l.from_date).toLocaleDateString("en-IN"):"-"}</td>
+ <td>{l.to_date?new Date(l.to_date).toLocaleDateString("en-IN"):"-"}</td>
+ <td>{l.days??1}</td>
  <td style={{maxWidth:150,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.reason||""}</td>
  <td><span className={`badge ${statusBadge(l.status)}`}>{l.status}</span></td>
- <td><div style={{display:"flex",gap:4}}>{l.status==="pending"&&<><button className="btn btn-sm btn-success" onClick={()=>approve.mutate(l._id)}>✔</button><button className="btn btn-sm btn-danger" onClick={()=>reject.mutate(l._id)}>✖</button></>}</div></td>
+ <td><div style={{display:"flex",gap:4}}>{l.status==="pending"&&<><button className="btn btn-sm btn-success" onClick={()=>approve.mutate(l.id)}>✔</button><button className="btn btn-sm btn-danger" onClick={()=>reject.mutate(l.id)}>✖</button></>}</div></td>
  </tr>
  ))}
  </tbody>
