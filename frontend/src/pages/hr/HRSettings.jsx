@@ -12,12 +12,12 @@ export default function HRSettings(){
  const [dept,setDept]=useState("");
  const [desig,setDesig]=useState("");
  const [holiday,setHoliday]=useState({name:"",date:"",type:"national"});
- const depts=useQuery({queryKey:["departments"],queryFn:()=>api.get("/hr/departments").then(r=>r.data),retry:false});
- const desigs=useQuery({queryKey:["designations"],queryFn:()=>api.get("/hr/designations").then(r=>r.data),retry:false});
- const holidays=useQuery({queryKey:["holidays"],queryFn:()=>api.get("/hr/holidays").then(r=>r.data),retry:false});
- const addDept=useMutation({mutationFn:()=>api.post("/hr/departments",{name:dept}),onSuccess:()=>{qc.invalidateQueries(["departments"]);setDept("")}});
- const addDesig=useMutation({mutationFn:()=>api.post("/hr/designations",{name:desig}),onSuccess:()=>{qc.invalidateQueries(["designations"]);setDesig("")}});
- const addHoliday=useMutation({mutationFn:()=>api.post("/hr/holidays",holiday),onSuccess:()=>{qc.invalidateQueries(["holidays"]);setHoliday({name:"",date:"",type:"national"})}});
+ const depts=useQuery({queryKey:["departments"],queryFn:()=>api.get("/settings/departments").then(r=>r.data),retry:false});
+ const desigs=useQuery({queryKey:["designations"],queryFn:()=>api.get("/settings/designations").then(r=>r.data),retry:false});
+ const holidays=useQuery({queryKey:["holidays"],queryFn:()=>api.get("/settings/holidays").then(r=>r.data),retry:false});
+ const addDept=useMutation({mutationFn:()=>api.post("/settings/departments",{name:dept}),onSuccess:()=>{qc.invalidateQueries(["departments"]);setDept("")}});
+ const addDesig=useMutation({mutationFn:()=>api.post("/settings/designations",{name:desig}),onSuccess:()=>{qc.invalidateQueries(["designations"]);setDesig("")}});
+ const addHoliday=useMutation({mutationFn:()=>api.post("/settings/holidays",holiday),onSuccess:()=>{qc.invalidateQueries(["holidays"]);setHoliday({name:"",date:"",type:"national"})}});
  const TABS=[{k:"company",label:"Company Profile"},{k:"departments",label:"Departments"},{k:"designations",label:"Designations"},{k:"holidays",label:"Holidays"},{k:"shifts",label:"Shifts"}];
  return(
  <div>
