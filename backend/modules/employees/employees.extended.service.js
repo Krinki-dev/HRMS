@@ -27,7 +27,7 @@ const draftService = {
     if (!d) return null;
     const linkedEmployee = d.employee_id
       ? await db.employees.findFirst({
-          where: { id: d.employee_id, company_id: companyId, deleted_at: null },
+          where: { id: d.employee_id, company_id: companyId, status: 'active', deleted_at: null },
           select: { id: true },
         })
       : null;
@@ -121,7 +121,7 @@ const draftService = {
     if (!draft) throw new Error('NOT_FOUND');
     if (draft.employee_id) {
       const linkedEmployee = await db.employees.findFirst({
-        where: { id: draft.employee_id, company_id: companyId, deleted_at: null },
+        where: { id: draft.employee_id, company_id: companyId, status: 'active', deleted_at: null },
         select: { id: true },
       });
       if (!linkedEmployee) throw new Error('NOT_FOUND');
@@ -178,7 +178,7 @@ const draftService = {
 async function requireCompanyEmployee(db, companyId, employeeId) {
   if (!employeeId || !companyId) throw new Error('NOT_FOUND');
   const employee = await db.employees.findFirst({
-    where: { id: employeeId, company_id: companyId, deleted_at: null },
+    where: { id: employeeId, company_id: companyId, status: 'active', deleted_at: null },
     select: { id: true, company_id: true },
   });
   if (!employee) throw new Error('NOT_FOUND');
