@@ -12,7 +12,7 @@ test('every Attendance controller service call resolves to an implemented servic
     'utf8',
   );
   const calledMethods = [...new Set(
-    [...controllerSource.matchAll(/\\bsvc\\.([A-Za-z][A-Za-z0-9_]*)/g)].map((match) => match[1]),
+    [...controllerSource.matchAll(/\bsvc\.([A-Za-z][A-Za-z0-9_]*)/g)].map((match) => match[1]),
   )];
 
   assert.ok(calledMethods.length > 0);
