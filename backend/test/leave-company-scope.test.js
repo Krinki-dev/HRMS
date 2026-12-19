@@ -111,6 +111,58 @@ test('leave type deletion refuses a record owned by another company', async () =
   assert.equal(updateCalled, false);
 });
 
+test('leave type update repeats id and company ownership in the conditional write', async () => {
+  let mutationWhere = null;
+  const db = baseDb({
+    leave_types: {
+      findFirst: async () => ({
+        id: 'leave-type-a',
+        name: 'Annual',
+        is_paid: true,
+        accrual_type: 'yearly',
+        accrual_days: 12,
+        carry_forward: false,
+        max_carry_forward: null,
+        encashable: false,
+        half_day_allowed: true,
+        document_required: 'never',
+        gender_specific: 'all',
+        min_service_months: 0,
+        is_active: true,
+      }),
+      updateMany: async (args) => {
+        mutationWhere = args.where;
+        return { count: 0 }; // Ownership changed after the preflight read.
+      },
+    },
+  });
+
+  await assert.rejects(
+    leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }),
+    /NOT_FOUND/
+  );
+  assert.deepEqual(mutationWhere, { id: 'leave-type-a', company_id: COMPANY_A });
+});
+
+test('leave type delete repeats id and company ownership in the conditional write', async () => {
+  let mutationWhere = null;
+  const db = baseDb({
+    leave_types: {
+      updateMany: async (args) => {
+        mutationWhere = args.where;
+        return { count: 0 }; // Foreign/reassigned row must not be mutated.
+      },
+    },
+  });
+
+  await assert.rejects(
+    leaveService.deleteLeaveType(db, 'leave-type-b', COMPANY_A),
+    /NOT_FOUND/
+  );
+  assert.deepEqual(mutationWhere, { id: 'leave-type-b', company_id: COMPANY_A });
+});
+
+
 test('company-wide leave listing requires the leave.view permission middleware', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.routes.js'), 'utf8');
   assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\),\s*ctrl\.list\)/);
