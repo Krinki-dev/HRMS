@@ -44,7 +44,7 @@ test('phone, employee ID and email-plus-phone lookups return all eligible tenant
 });
 
 test('refresh tokens and refresh resolution remain bound to the selected workspace', () => {
-  assert.match(authSource, /signRefreshToken\(userId, centralTenantId = null, companyId = null, centralPrincipalId = null\)/);
+  assert.match(authSource, /signRefreshToken\(userId, centralTenantId = null, companyId = null, centralPrincipalId = null, tokenVersion = 0\)/);
   assert.match(authSource, /centralTenantId: centralTenantId \|\| null, companyId: companyId \|\| null, centralPrincipalId: centralPrincipalId \|\| null/);
   const refreshStart = authRoutesSource.indexOf("router.post('/refresh'");
   const refreshEnd = authRoutesSource.indexOf("router.post('/logout'", refreshStart);
