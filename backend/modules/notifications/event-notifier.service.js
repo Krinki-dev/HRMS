@@ -96,7 +96,6 @@ async function dispatch({
   link,
   priority = 'normal',
   emailSubject,
-  emailHtml,
   smsText,
   recipients = [],
   inAppUserIds = [],
