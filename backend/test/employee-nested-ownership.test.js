@@ -81,6 +81,7 @@ test('onboarding draft saveStep rejects a foreign or inactive employee link befo
   let draftLookup = false;
   let draftUpdate = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => null },
     employee_onboarding_draft: {
       findFirst: async () => { draftLookup = true; return { completed_steps: '[]' }; },
@@ -99,6 +100,10 @@ test('onboarding draft saveStep rejects a foreign or inactive employee link befo
 test('onboarding draft saveStep accepts only an active employee in the same company', async () => {
   let update;
   const db = {
+    $transaction: async (callback, options) => {
+      assert.deepEqual(options, { isolationLevel: 'Serializable' });
+      return callback(db);
+    },
     employees: { findFirst: async ({ where }) => {
       assert.equal(where.company_id, COMPANY_A);
       assert.deepEqual(where.status, { in: ['active', 'probation', 'notice'] });
