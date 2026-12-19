@@ -41,19 +41,18 @@ test('leave cancellation refuses cross-company employee/application identifiers'
   assert.equal(queried, false);
 });
 
-test('leave type deletion scopes the type to the company before update', async () => {
-  let updateCalled = false;
+test('leave type deletion scopes the conditional mutation to the company', async () => {
+  let mutationWhere = null;
   const db = {
     leave_types: {
-      findFirst: async ({ where }) => {
-        assert.equal(where.company_id, companyA);
-        return null;
+      updateMany: async ({ where }) => {
+        mutationWhere = where;
+        return { count: 0 };
       },
-      update: async () => { updateCalled = true; },
     },
   };
   await assert.rejects(service.deleteLeaveType(db, 'leave-type-b', companyA), /NOT_FOUND/);
-  assert.equal(updateCalled, false);
+  assert.deepEqual(mutationWhere, { id: 'leave-type-b', company_id: companyA });
 });
 
 test('company-wide leave balances are filtered through employee ownership', async () => {

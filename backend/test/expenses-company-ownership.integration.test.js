@@ -47,6 +47,29 @@ test('expenses service enforces company ownership on claims and claim items', {
     assert.equal(await db.expense_claims.count({ where: { employee_id: employeeB.id } }), 1);
   });
 
+  await t.test('claim creation rejects arbitrary and foreign-company receipt references', async () => {
+    for (const receiptUrl of [
+      'https://evil.invalid/receipt.pdf',
+      companyB.id + '/expenses/550e8400-e29b-41d4-a716-446655440000.pdf',
+      companyA.id + '/expenses/../receipt.pdf',
+    ]) {
+      await assert.rejects(
+        () => expenses.createClaim(db, employeeA.id, companyA.id, {
+          items: [{ ...item('travel'), receiptUrl }],
+        }),
+        { message: 'INVALID_RECEIPT_REFERENCE' },
+      );
+    }
+    assert.equal(await db.expense_claims.count({ where: { employee_id: employeeA.id } }), 1);
+  });
+
+  await t.test('receipt URL lookup rejects a claim owned by another company', async () => {
+    await assert.rejects(
+      () => expenses.getReceiptUrl(db, companyA.id, claimB.id, claimBItem.id),
+      { message: 'NOT_FOUND' },
+    );
+  });
+
   await t.test('company list and claim detail do not return another company claim', async () => {
     const claims = await expenses.listClaims(db, null, companyA.id);
     assert.deepEqual(claims.map((claim) => claim.id), [claimA.id]);
@@ -77,6 +100,31 @@ test('expenses service enforces company ownership on claims and claim items', {
     });
     assert.equal(unchanged.claim_id, claimB.id);
     assert.equal(unchanged.is_approved, null);
+  });
+
+  await t.test('mixed valid and foreign item IDs roll back every approval write', async () => {
+    const ownItem = claimA.items[0];
+    await assert.rejects(
+      () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+        approveItems: [
+          { itemId: ownItem.id, approved: true, approvedAmount: 12500 },
+          { itemId: claimBItem.id, approved: true, approvedAmount: 12500 },
+        ],
+      }),
+      { message: 'ITEM_NOT_FOUND' },
+    );
+
+    const [unchangedOwnItem, unchangedForeignItem, unchangedClaim] = await Promise.all([
+      db.expense_items.findUnique({ where: { id: ownItem.id }, select: { is_approved: true, claim_id: true } }),
+      db.expense_items.findUnique({ where: { id: claimBItem.id }, select: { is_approved: true, claim_id: true } }),
+      db.expense_claims.findUnique({ where: { id: claimA.id }, select: { status: true, approved_amount: true } }),
+    ]);
+    assert.equal(unchangedOwnItem.claim_id, claimA.id);
+    assert.equal(unchangedOwnItem.is_approved, null);
+    assert.equal(unchangedForeignItem.claim_id, claimB.id);
+    assert.equal(unchangedForeignItem.is_approved, null);
+    assert.equal(unchangedClaim.status, 'pending');
+    assert.equal(unchangedClaim.approved_amount, null);
   });
 
   await t.test('rejection cannot target another company claim', async () => {

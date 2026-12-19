@@ -1,23 +1,26 @@
 'use strict';
 
 const crypto = require('crypto');
+const IORedis = require('ioredis');
 
-/**
- * One-time WebSocket ticket carrying the authenticated, immutable workspace
- * identity. A ticket must never be issued from browser-supplied tenant values.
- */
-const store = new Map();
 const TICKET_TTL_MS = 15_000;
+const KEY_PREFIX = 'hrms:ws-ticket:';
+let redis = null;
 
-function gc() {
-  if (store.size < 200) return;
-  const now = Date.now();
-  for (const [key, value] of store) {
-    if (value.expiresAt < now) store.delete(key);
+function getRedis() {
+  const redisUrl = String(process.env.REDIS_URL || '').trim();
+  if (!redisUrl) throw new Error('REDIS_URL is required for shared WebSocket ticket storage.');
+  if (!redis) {
+    redis = new IORedis(redisUrl, { maxRetriesPerRequest: null, enableReadyCheck: true });
   }
+  return redis;
 }
 
-function issueTicket({ userId, tenantId, companyId } = {}) {
+/**
+ * One-time WebSocket ticket carrying authenticated immutable workspace identity.
+ * Redis SET NX + Lua GET/DEL provides cross-process atomic one-time consumption.
+ */
+async function issueTicket({ userId, tenantId, companyId } = {}) {
   if (typeof userId !== 'string' || !userId.trim()) {
     throw new TypeError('userId is required to issue a WebSocket ticket.');
   }
@@ -26,24 +29,39 @@ function issueTicket({ userId, tenantId, companyId } = {}) {
     throw new TypeError('tenantId and companyId are required to issue a WebSocket ticket.');
   }
 
-  gc();
   const ticket = crypto.randomUUID();
-  store.set(ticket, {
-    userId,
-    tenantId,
-    companyId,
-    expiresAt: Date.now() + TICKET_TTL_MS,
-  });
+  const value = JSON.stringify({ userId, tenantId, companyId });
+  const stored = await getRedis().set(`${KEY_PREFIX}${ticket}`, value, 'PX', TICKET_TTL_MS, 'NX');
+  if (stored !== 'OK') throw new Error('WS_TICKET_STORE_WRITE_FAILED');
   return ticket;
 }
 
-function consumeTicket(ticket) {
-  if (!ticket) return null;
-  const record = store.get(ticket);
-  store.delete(ticket);
-  if (!record || record.expiresAt < Date.now()) return null;
-  const { userId, tenantId, companyId } = record;
-  return { userId, tenantId, companyId };
+async function consumeTicket(ticket) {
+  if (typeof ticket !== 'string' || !ticket.trim()) return null;
+  const script = `
+    local value = redis.call('GET', KEYS[1])
+    if value then redis.call('DEL', KEYS[1]) end
+    return value
+  `;
+  const raw = await getRedis().eval(script, 1, `${KEY_PREFIX}${ticket}`);
+  if (!raw) return null;
+  try {
+    const record = JSON.parse(raw);
+    if (!record?.userId || !record?.tenantId || !record?.companyId) return null;
+    return {
+      userId: record.userId,
+      tenantId: record.tenantId,
+      companyId: record.companyId,
+    };
+  } catch {
+    return null;
+  }
 }
 
-module.exports = { issueTicket, consumeTicket };
+async function closeTicketStore() {
+  const connection = redis;
+  redis = null;
+  if (connection) await connection.quit().catch(() => {});
+}
+
+module.exports = { issueTicket, consumeTicket, closeTicketStore };

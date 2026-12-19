@@ -3,12 +3,66 @@ const path = require('path');
 
 const { combine, timestamp, printf, colorize, errors, json } = format;
 
+const SENSITIVE_TOKENS = new Set([
+  'aadhaar', 'aadhar', 'pan', 'uan', 'esi', 'gstin', 'account', 'ifsc',
+  'otp', 'password', 'token', 'authorization', 'cookie', 'dob',
+  'dateofbirth', 'email', 'phone', 'mobile',
+]);
+
+function isSensitiveKey(key) {
+  const normalized = String(key).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  return normalized.split(/[^a-z0-9]+/).some((part) => SENSITIVE_TOKENS.has(part));
+}
+
+function maskEmail(value) {
+  const [local, domain] = String(value).split('@');
+  if (!domain) return '[REDACTED]';
+  return `${String(local).slice(0, 1)}***@${domain}`;
+}
+
+function maskPhone(value) {
+  const digits = String(value).replace(/\D/g, '');
+  return digits.length >= 4 ? '******' + digits.slice(-4) : '[REDACTED]';
+}
+
+function redactText(value) {
+  return String(value)
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, '[REDACTED_PAN]')
+    .replace(/\b\d{12}\b/g, '[REDACTED_12_DIGIT_ID]')
+    .replace(/([\w.+-])[\w.+-]*@([\w.-]+\.[A-Za-z]{2,})/g, '$1***@$2');
+}
+
+function redactValue(value, key = '', depth = 0) {
+  if (isSensitiveKey(key)) {
+    if (/email/i.test(key)) return maskEmail(value);
+    if (/(phone|mobile)/i.test(key)) return maskPhone(value);
+    return '[REDACTED]';
+  }
+  if (typeof value === 'string') return redactText(value);
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, key, depth + 1));
+  if (value && typeof value === 'object' && depth < 8) {
+    return Object.fromEntries(Object.entries(value).map(([childKey, childValue]) => [
+      childKey,
+      redactValue(childValue, childKey, depth + 1),
+    ]));
+  }
+  return value;
+}
+
+const redactSensitive = format((info) => {
+  for (const [key, value] of Object.entries(info)) {
+    if (key !== 'level' && key !== 'timestamp') info[key] = redactValue(value, key);
+  }
+  return info;
+})();
+
 const consoleFormat = printf(({ level, message, timestamp, stack, ...meta }) => {
   const metaStr = Object.keys(meta).length ? ' ' + JSON.stringify(meta) : '';
   return `${timestamp} [${level}]: ${stack || message}${metaStr}`;
 });
 
 const fileFormat = combine(
+  redactSensitive,
   timestamp(),
   errors({ stack: true }),
   json()
@@ -23,6 +77,7 @@ const logger = createLogger({
     
     new transports.Console({
       format: combine(
+        redactSensitive,
         colorize({ all: true }),
         timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
         errors({ stack: true }),

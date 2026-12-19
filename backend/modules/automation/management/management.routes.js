@@ -4,6 +4,7 @@ const router  = express.Router();
 const auth    = require('../../../shared/middleware/auth');
 const requireCompanyContext = require('../../../shared/middleware/requireCompanyContext');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
+const { updateCompanyTask } = require('../taskOwnership');
 
 router.use(auth);
 router.use(requireCompanyContext);
@@ -93,16 +94,15 @@ router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res)
       return sendError(res, ERROR_CODES.VALIDATION, 'captcha required', 400);
 
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.companyId },
+      where: { id: req.params.taskId, company_id: req.user.companyId, task_type: { not: 'aadhaar_kyc' } },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
     if (task.status !== 'captcha_required')
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "captcha_required"`, 400);
 
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ captcha: captcha.trim() }) },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({ captcha: captcha.trim() }),
     });
     return sendSuccess(res, null, 'Captcha submitted');
   } catch (e) {
@@ -125,9 +125,8 @@ router.post('/task/:taskId/otp', requireUidaiPortalRelease, async (req, res) => 
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "otp_required"`, 400);
 
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ otp: otp.trim() }) },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({ otp: otp.trim() }),
     });
     return sendSuccess(res, null, 'OTP submitted');
   } catch (e) {
@@ -154,16 +153,13 @@ router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res)
 
     const { encrypt } = require('../../../shared/utils/encryption');
 
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data: {
-        input_data: JSON.stringify({
-          confirm:        'YES',
-          mobile:         encrypt(mobile),
-          email:          encrypt(email),
-        }),
-        status: 'running',
-      },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({
+        confirm: 'YES',
+        mobile: encrypt(mobile),
+        email: encrypt(email),
+      }),
+      status: 'running',
     });
     return sendSuccess(res, null, 'Confirmed — saving to central database');
   } catch (e) {
@@ -174,14 +170,21 @@ router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res)
 
 router.post('/task/:taskId/cancel', async (req, res) => {
   try {
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId, company_id: req.user.companyId },
-      data:  { status: 'cancelled', completed_at: new Date() },
+    const cancelled = await req.db.automation_tasks.updateMany({
+      where: {
+        id: req.params.taskId,
+        company_id: req.user.companyId,
+        status: { in: ['queued', 'running', 'captcha_required', 'otp_required', 'review_required'] },
+      },
+      data: { status: 'cancelled', completed_at: new Date() },
     });
+    if (cancelled.count !== 1) {
+      return sendError(res, ERROR_CODES.CONFLICT, 'Task is not active or was already completed.', 409);
+    }
     return sendSuccess(res, null, 'Task cancelled');
   } catch (e) {
     console.error('[Management/cancel]', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message, 500);
+    return sendError(res, ERROR_CODES.SERVER, 'Task cancellation failed.', 500);
   }
 });
 
@@ -195,9 +198,8 @@ router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (r
       return sendError(res, ERROR_CODES.VALIDATION,
         `Status is "${task.status}", expected "captcha_required"`, 400);
 
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId },
-      data:  { input_data: JSON.stringify({ refreshCaptcha: true }) },
+    await updateCompanyTask(req.db, req.user.companyId, req.params.taskId, {
+      input_data: JSON.stringify({ refreshCaptcha: true }),
     });
     return sendSuccess(res, null, 'Refresh requested — new captcha image will appear shortly');
   } catch (e) {

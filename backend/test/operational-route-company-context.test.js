@@ -40,3 +40,43 @@ test('every authenticated Operational router requires an explicit company contex
     );
   }
 });
+
+test('every mounted Operational router is either company-guarded or explicitly exempted', () => {
+  const backendRoot = path.resolve(__dirname, '..');
+  const serverSource = fs.readFileSync(path.join(backendRoot, 'server.js'), 'utf8');
+  const automationIndex = fs.readFileSync(path.join(backendRoot, 'modules/automation/index.js'), 'utf8');
+
+  const directModules = [...serverSource.matchAll(/require\(['"]\.\/(modules\/[^'"]+)['"]\)/g)]
+    .map((match) => match[1]);
+  const safeUseModules = [...serverSource.matchAll(/safeUse\([^,]+,\s*['"]\.\/(modules\/[^'"]+)['"]\)/g)]
+    .map((match) => match[1]);
+  const nestedAutomationModules = [...automationIndex.matchAll(/router\.use\([^,]+,\s*require\(['"]\.\/([^'"]+)['"]\)\)/g)]
+    .map((match) => 'modules/automation/' + match[1]);
+
+  const mountedRouteModules = [...directModules, ...safeUseModules, ...nestedAutomationModules]
+    .filter((modulePath) => modulePath.endsWith('.routes'))
+    .map((modulePath) => modulePath.replace(/\.js$/, ''));
+
+  // These routes intentionally use a different trust boundary: platform identity,
+  // login/session bootstrap, or signed candidate sessions. GST is public by current
+  // product contract and is tracked separately for rate/cost/ownership controls.
+  const explicitPublicOrPlatformExemptions = new Set([
+    'modules/platform/platform.routes',
+    'modules/platform/brand.routes',
+    'modules/platform/plans.routes',
+    'modules/platform/admin.routes',
+    'modules/platform/subscription.routes',
+    'modules/auth/auth.routes',
+    'modules/recruitment/candidate-onboarding.public.routes',
+    'modules/automation/gst/gst.routes',
+  ]);
+  const guarded = new Set(protectedRoutes.map((modulePath) => modulePath.replace(/\.js$/, '')));
+
+  for (const modulePath of mountedRouteModules) {
+    if (explicitPublicOrPlatformExemptions.has(modulePath)) continue;
+    assert.ok(
+      guarded.has(modulePath),
+      modulePath + ' is mounted by server.js/automation index but is missing from the company-context guard inventory',
+    );
+  }
+});

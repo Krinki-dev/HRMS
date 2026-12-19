@@ -25,10 +25,16 @@ const draftService = {
       where: { id: draftId, company_id: companyId, is_complete: false },
     });
     if (!d) return null;
+    const linkedEmployee = d.employee_id
+      ? await db.employees.findFirst({
+          where: { id: d.employee_id, company_id: companyId, status: 'active', deleted_at: null },
+          select: { id: true },
+        })
+      : null;
     const step1 = stripSensitiveAadhaarFields(safeJson(d.step1_data, {}));
     return {
       id: d.id,
-      employeeId: d.employee_id,
+      employeeId: linkedEmployee?.id || null,
       currentStep: d.current_step,
       completedSteps: safeJson(d.completed_steps, []),
       step1,
@@ -59,53 +65,72 @@ const draftService = {
   },
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
+    if (employeeId && (typeof employeeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(employeeId))) {
+      throw new Error('INVALID_EMPLOYEE_ID');
+    }
     if (typeof data === 'string') {
       try { data = JSON.parse(data); } catch { throw new Error('INVALID_DRAFT_DATA'); }
     }
     data = stripSensitiveAadhaarFields(data);
-    if (employeeId) {
+    return db.$transaction(async (tx) => {
+      if (employeeId) {
+        const linkedEmployee = await tx.employees.findFirst({
+          where: {
+            id: employeeId,
+            company_id: companyId,
+            deleted_at: null,
+            status: { in: ['active', 'probation', 'notice'] },
+          },
+          select: { id: true },
+        });
+        if (!linkedEmployee) throw new Error('NOT_FOUND');
+      }
+      const existing = await tx.employee_onboarding_draft.findFirst({
+        where: { id: draftId, company_id: companyId },
+        select: { completed_steps: true },
+      });
+      if (!existing) throw new Error('Draft not found');
+
+      const completed = safeJson(existing.completed_steps, []);
+      if (!completed.includes(stepNumber)) completed.push(stepNumber);
+      completed.sort((a, b) => a - b);
+
+      const stepKey = `step${stepNumber}_data`;
+      const updateData = {
+        [stepKey]: JSON.stringify(data),
+        current_step: stepNumber,
+        completed_steps: JSON.stringify(completed),
+        last_saved_at: new Date(),
+      };
+      if (employeeId) updateData.employee_id = employeeId;
+
+      const updated = await tx.employee_onboarding_draft.updateMany({
+        where: { id: draftId, company_id: companyId },
+        data: updateData,
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return { saved: true, completedSteps: completed };
+    }, { isolationLevel: 'Serializable' });
+  },
+
+  async completeDraft(db, companyId, draftId) {
+    const draft = await db.employee_onboarding_draft.findFirst({
+      where: { id: draftId, company_id: companyId },
+      select: { employee_id: true },
+    });
+    if (!draft) throw new Error('NOT_FOUND');
+    if (draft.employee_id) {
       const linkedEmployee = await db.employees.findFirst({
-        where: {
-          id: employeeId,
-          company_id: companyId,
-          deleted_at: null,
-          status: { in: ['active', 'probation', 'notice'] },
-        },
+        where: { id: draft.employee_id, company_id: companyId, status: 'active', deleted_at: null },
         select: { id: true },
       });
       if (!linkedEmployee) throw new Error('NOT_FOUND');
     }
-    const existing = await db.employee_onboarding_draft.findFirst({
-      where: { id: draftId, company_id: companyId },
-      select: { completed_steps: true },
-    });
-    if (!existing) throw new Error('Draft not found');
-
-    const completed = safeJson(existing.completed_steps, []);
-    if (!completed.includes(stepNumber)) completed.push(stepNumber);
-    completed.sort((a, b) => a - b);
-
-    const stepKey = `step${stepNumber}_data`;
-    const updateData = {
-      [stepKey]: JSON.stringify(data),
-      current_step: stepNumber,
-      completed_steps: JSON.stringify(completed),
-      last_saved_at: new Date(),
-    };
-    if (employeeId) updateData.employee_id = employeeId;
-
-    await db.employee_onboarding_draft.updateMany({
-      where: { id: draftId, company_id: companyId },
-      data: updateData,
-    });
-    return { saved: true, completedSteps: completed };
-  },
-
-  async completeDraft(db, companyId, draftId) {
-    await db.employee_onboarding_draft.updateMany({
+    const updated = await db.employee_onboarding_draft.updateMany({
       where: { id: draftId, company_id: companyId },
       data: { is_complete: true, last_saved_at: new Date() },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
     return { completed: true };
   },
 
@@ -125,12 +150,20 @@ const draftService = {
         completed_steps: true, step1_data: true, last_saved_at: true,
       },
     });
+    const linkedEmployeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))];
+    const ownedEmployees = linkedEmployeeIds.length
+      ? await db.employees.findMany({
+          where: { id: { in: linkedEmployeeIds }, company_id: companyId, deleted_at: null },
+          select: { id: true },
+        })
+      : [];
+    const ownedEmployeeIds = new Set(ownedEmployees.map((employee) => employee.id));
 
     return rows.map(d => {
       const p = safeJson(d.step1_data);
       return {
         draftId: d.id,
-        employeeId: d.employee_id,
+        employeeId: ownedEmployeeIds.has(d.employee_id) ? d.employee_id : null,
         currentStep: d.current_step,
         completedSteps: safeJson(d.completed_steps, []),
         name: p
@@ -145,73 +178,98 @@ const draftService = {
 async function requireCompanyEmployee(db, companyId, employeeId) {
   if (!employeeId || !companyId) throw new Error('NOT_FOUND');
   const employee = await db.employees.findFirst({
-    where: { id: employeeId, company_id: companyId, deleted_at: null },
+    where: { id: employeeId, company_id: companyId, status: 'active', deleted_at: null },
     select: { id: true, company_id: true },
   });
   if (!employee) throw new Error('NOT_FOUND');
   return employee;
 }
 
-const addressService = {
+async function withLockedCompanyEmployee(db, companyId, employeeId, operation) {
+  if (!employeeId || !companyId) throw new Error('NOT_FOUND');
+  return db.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw`
+      SELECT id FROM employees
+      WHERE id = ${employeeId}
+        AND company_id = ${companyId}
+        AND status = 'active'
+        AND deleted_at IS NULL
+      FOR SHARE
+    `;
+    if (!rows.length) throw new Error('NOT_FOUND');
+    return operation(tx);
+  });
+}
 
-  async getAll(db, companyId, employeeId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const rows = await db.employee_addresses.findMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      orderBy: { address_type: 'asc' },
+async function upsertAddressInTransaction(tx, employeeId, type, data) {
+  const existing = await tx.employee_addresses.findFirst({
+    where: { employee_id: employeeId, address_type: type, deleted_at: null },
+  });
+  const payload = {
+    address_type: type,
+    house_no: data.houseNo || null,
+    street: data.street || null,
+    village_city: data.villageCity || null,
+    district: data.district || null,
+    state: data.state || null,
+    country: data.country || 'India',
+    pincode: data.pincode || null,
+  };
+  if (existing) {
+    const updated = await tx.employee_addresses.updateMany({
+      where: { id: existing.id, employee_id: employeeId, deleted_at: null },
+      data: payload,
     });
-    return rows.map(r => ({
-      id: r.id,
-      addressType: r.address_type,
-      houseNo: r.house_no,
-      street: r.street,
-      villageCity: r.village_city,
-      district: r.district,
-      state: r.state,
-      country: r.country,
-      pincode: r.pincode,
-    }));
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return { id: existing.id, updated: true };
+  }
+  const created = await tx.employee_addresses.create({
+    data: { ...payload, employee_id: employeeId },
+  });
+  return { id: created.id, created: true };
+}
+
+const addressService = {
+  async getAll(db, companyId, employeeId) {
+    return withLockedCompanyEmployee(db, companyId, employeeId, async (tx) => {
+      const rows = await tx.employee_addresses.findMany({
+        where: { employee_id: employeeId, deleted_at: null },
+        orderBy: { address_type: 'asc' },
+      });
+      return rows.map(r => ({
+        id: r.id,
+        addressType: r.address_type,
+        houseNo: r.house_no,
+        street: r.street,
+        villageCity: r.village_city,
+        district: r.district,
+        state: r.state,
+        country: r.country,
+        pincode: r.pincode,
+      }));
+    });
   },
 
   async upsert(db, companyId, employeeId, type, data) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const existing = await db.employee_addresses.findFirst({
-      where: { employee_id: employeeId, address_type: type, deleted_at: null },
-    });
-    const payload = {
-      address_type: type,
-      house_no: data.houseNo || null,
-      street: data.street || null,
-      village_city: data.villageCity || null,
-      district: data.district || null,
-      state: data.state || null,
-      country: data.country || 'India',
-      pincode: data.pincode || null,
-    };
-    if (existing) {
-      await db.employee_addresses.update({ where: { id: existing.id }, data: payload });
-      return { id: existing.id, updated: true };
-    }
-    const created = await db.employee_addresses.create({
-      data: { ...payload, employee_id: employeeId },
-    });
-    return { id: created.id, created: true };
+    return withLockedCompanyEmployee(db, companyId, employeeId,
+      (tx) => upsertAddressInTransaction(tx, employeeId, type, data));
   },
 
   async copyLocalToPermanent(db, companyId, employeeId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const local = await db.employee_addresses.findFirst({
-      where: { employee_id: employeeId, address_type: 'local', deleted_at: null },
-    });
-    if (!local) throw new Error('No local address found');
-    return addressService.upsert(db, companyId, employeeId, 'permanent', {
-      houseNo: local.house_no,
-      street: local.street,
-      villageCity: local.village_city,
-      district: local.district,
-      state: local.state,
-      country: local.country,
-      pincode: local.pincode,
+    return withLockedCompanyEmployee(db, companyId, employeeId, async (tx) => {
+      const local = await tx.employee_addresses.findFirst({
+        where: { employee_id: employeeId, address_type: 'local', deleted_at: null },
+      });
+      if (!local) throw new Error('No local address found');
+      return upsertAddressInTransaction(tx, employeeId, 'permanent', {
+        houseNo: local.house_no,
+        street: local.street,
+        villageCity: local.village_city,
+        district: local.district,
+        state: local.state,
+        country: local.country,
+        pincode: local.pincode,
+      });
     });
   },
 };

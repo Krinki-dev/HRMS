@@ -95,7 +95,7 @@ test('authMiddleware — JWT verification + central DB admin lookup', { skip: !C
   await t.test('valid token for a platform-admin active user -> is_platform_admin true (sourced from central DB, not JWT)', async () => {
     // The JWT payload itself does NOT claim is_platform_admin — proving the
     // middleware ignores any such claim in the token and looks it up server-side.
-    const token = signToken({ id: ADMIN_USER_ID, email: 'admin@syntern.in', role: 'super_admin' });
+    const token = signToken({ id: ADMIN_USER_ID, email: 'admin@syntern.in', role: 'super_admin', centralTenantId: TENANT_ID, tenantId: TENANT_ID });
     const res = await fetch(`${baseUrl}/protected`, { headers: { Authorization: `Bearer ${token}` } });
     assert.equal(res.status, 200);
     const body = await res.json();

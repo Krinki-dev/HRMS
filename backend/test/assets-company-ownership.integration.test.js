@@ -15,15 +15,29 @@ test('asset allocation return rejects a foreign-company employee reference', {
   const employeeB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'ASSET-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
   });
+  const branchA = await db.branches.create({ data: { company_id: companyA.id, name: 'Asset Branch A' } });
+  const branchB = await db.branches.create({ data: { company_id: companyB.id, name: 'Asset Branch B' } });
   const assetA = await db.assets.create({
     data: { company_id: companyA.id, name: 'Company A laptop', category: 'laptop', status: 'allocated' },
   });
   const allocation = await db.asset_allocations.create({
     data: { asset_id: assetA.id, employee_id: employeeB.id, allocated_date: new Date() },
   });
+  await t.test('asset detail and list hide allocations assigned to a foreign-company employee', async () => {
+    const detail = await assets.get(db, companyA.id, assetA.id);
+    assert.deepEqual(detail.allocations, []);
+
+    const listed = await assets.list(db, companyA.id);
+    const row = listed.data.find((asset) => asset.id === assetA.id);
+    assert.ok(row);
+    assert.deepEqual(row.allocations, []);
+    assert.equal(row.currentHolder, null);
+  });
+
   t.after(async () => {
     await db.asset_allocations.deleteMany({ where: { id: allocation.id } });
-    await db.assets.deleteMany({ where: { id: assetA.id } });
+    await db.assets.deleteMany({ where: { company_id: companyA.id } });
+    await db.branches.deleteMany({ where: { id: { in: [branchA.id, branchB.id] } } });
     await db.employees.deleteMany({ where: { id: employeeB.id } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
@@ -43,4 +57,21 @@ test('asset allocation return rejects a foreign-company employee reference', {
   });
   assert.equal(unchanged.returned_at, null);
   assert.equal(unchanged.deduct_from_fnf, false);
+
+  await assert.rejects(
+    () => assets.create(db, companyA.id, {
+      name: 'Foreign branch asset',
+      category: 'laptop',
+      branchId: branchB.id,
+    }),
+    { message: 'NOT_FOUND' },
+  );
+
+  const created = await assets.create(db, companyA.id, {
+    name: 'Company A branch asset',
+    category: 'laptop',
+    branchId: branchA.id,
+  });
+  assert.equal(created.company_id, companyA.id);
+  assert.equal(created.branch_id, branchA.id);
 });

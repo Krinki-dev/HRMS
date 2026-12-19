@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildSmtpTransportOptions } = require('../modules/platform/smtpTransportOptions');
 
-test('platform SMTP transport preserves connection settings without disabling TLS verification', () => {
+test('platform SMTP transport preserves connection settings and explicitly verifies TLS certificates', () => {
   const options = buildSmtpTransportOptions({
     host: 'smtp.example.test',
     port: 587,
@@ -20,7 +20,7 @@ test('platform SMTP transport preserves connection settings without disabling TL
     user: 'mailer@example.test',
     pass: 'test-only-secret',
   });
-  assert.equal(options.tls, undefined, 'must retain Nodemailer default certificate verification');
+  assert.deepEqual(options.tls, { rejectUnauthorized: true });
 });
 
 test('platform SMTP transport does not coerce STARTTLS or implicit TLS to an insecure mode', () => {
@@ -30,6 +30,6 @@ test('platform SMTP transport does not coerce STARTTLS or implicit TLS to an ins
   assert.equal(startTls.secure, false);
   assert.equal(implicitTls.secure, true);
   for (const options of [startTls, implicitTls]) {
-    assert.notEqual(options.tls?.rejectUnauthorized, false);
+    assert.equal(options.tls.rejectUnauthorized, true);
   }
 });

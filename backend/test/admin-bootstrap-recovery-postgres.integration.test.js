@@ -231,6 +231,7 @@ test('failed provisioning administrator can recover once with a short-lived emai
   assert.equal(completed.status, 200, JSON.stringify(await completed.clone().json()));
   const updatedUser = await tenantDb.users.findUnique({ where: { id: userId } });
   assert.equal(await bcrypt.compare(newPassword, updatedUser.password_hash), true);
+  assert.equal(updatedUser.token_version, 1, 'bootstrap password recovery must revoke prior refresh/access sessions');
   const tenantRows = await central.query(
     'SELECT is_active, storage_status, is_setup_complete FROM public.tenants WHERE id = $1::uuid',
     [tenantId]

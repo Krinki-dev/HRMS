@@ -63,7 +63,13 @@ const ctrl = {
       const { date, records } = req.body;
       if (!date || !records?.length) return sendError(res, ERROR_CODES.VALIDATION, 'Date and records are required.');
       const result = await svc.bulkMark(req.db, req.user.companyId, req.user.id, { date, records });
-      sendSuccess(res, result, `${result.saved} attendance records saved.`);
+      sendSuccess(
+        res,
+        result,
+        result.auditLogFailed
+          ? `${result.saved} attendance records saved, but the audit log could not be written.`
+          : `${result.saved} attendance records saved.`
+      );
     } catch (e) {
       if (e.message === 'FUTURE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Cannot mark attendance for future dates.');
       if (e.message === 'INVALID_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A valid attendance date is required.', 400);

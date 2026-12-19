@@ -11,6 +11,7 @@ test('compliance UAN updates encrypt the identifier before database persistence'
   let saved;
   const tx = {
     employees: {
+      findMany: async ({ where }) => where.id.in.map((id) => ({ id })),
       updateMany: async ({ where, data }) => {
         saved = { where, data };
         return { count: 1 };

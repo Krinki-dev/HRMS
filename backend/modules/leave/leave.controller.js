@@ -254,7 +254,12 @@ const ctrl = {
   }),
 
   manualAccrue: wrap(async (req, res) => {
-    sendSuccess(res, await svc.manualAccrue(req.db, req.user.companyId, req.user.id), 'Accrual processed.');
+    const result = await svc.manualAccrue(req.db, req.user.companyId, req.user.id);
+    sendSuccess(
+      res,
+      result,
+      result.auditLogFailed ? 'Accrual processed, but the audit log could not be written.' : 'Accrual processed.'
+    );
   }),
 
   accrualLog: wrap(async (req, res) => {

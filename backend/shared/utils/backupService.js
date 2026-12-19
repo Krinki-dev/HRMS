@@ -25,6 +25,83 @@ function tmpPath(filename) {
   return path.join(require('os').tmpdir(), filename);
 }
 
+const BACKUP_ENVELOPE_MAGIC = Buffer.from('HRMSBK01', 'ascii');
+const BACKUP_ENVELOPE_HEADER_BYTES = 36;
+
+function deriveBackupKey(companyId) {
+  const secret = String(process.env.BACKUP_ENCRYPTION_KEY || '').trim();
+  if (secret.length < 32) {
+    throw new Error('BACKUP_ENCRYPTION_KEY must be configured with at least 32 characters.');
+  }
+  return crypto.scryptSync(secret, `syntern-backup:${companyId}`, 32);
+}
+
+async function encryptBackupFile(filePath, companyId) {
+  const key = deriveBackupKey(companyId);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encryptedPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.enc`;
+
+  try {
+    const output = fs.createWriteStream(encryptedPath, { flags: 'wx', mode: 0o600 });
+    output.write(Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES));
+    await pipeline(fs.createReadStream(filePath), cipher, output);
+
+    const header = Buffer.concat([BACKUP_ENVELOPE_MAGIC, iv, cipher.getAuthTag()]);
+    const handle = await fs.promises.open(encryptedPath, 'r+');
+    try {
+      await handle.write(header, 0, header.length, 0);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+
+    const stats = await fs.promises.stat(encryptedPath);
+    await fs.promises.unlink(filePath);
+    return {
+      filePath: encryptedPath,
+      filename: `${path.basename(filePath)}.enc`,
+      sizeBytes: stats.size,
+    };
+  } catch (error) {
+    await fs.promises.unlink(encryptedPath).catch(() => {});
+    throw error;
+  }
+}
+
+async function decryptBackupFile(encryptedPath, companyId, outputPath) {
+  if (!outputPath) throw new Error('BACKUP_DECRYPT_OUTPUT_REQUIRED');
+  const key = deriveBackupKey(companyId);
+  const handle = await fs.promises.open(encryptedPath, 'r');
+  const header = Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES);
+  let bytesRead;
+  try {
+    ({ bytesRead } = await handle.read(header, 0, header.length, 0));
+  } finally {
+    await handle.close();
+  }
+  if (bytesRead !== BACKUP_ENVELOPE_HEADER_BYTES ||
+      !header.subarray(0, BACKUP_ENVELOPE_MAGIC.length).equals(BACKUP_ENVELOPE_MAGIC)) {
+    throw new Error('BACKUP_ENVELOPE_INVALID');
+  }
+
+  const iv = header.subarray(8, 20);
+  const authTag = header.subarray(20, 36);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+  try {
+    await pipeline(
+      fs.createReadStream(encryptedPath, { start: BACKUP_ENVELOPE_HEADER_BYTES }),
+      decipher,
+      fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
+    );
+    return outputPath;
+  } catch (error) {
+    await fs.promises.unlink(outputPath).catch(() => {});
+    throw new Error('BACKUP_DECRYPTION_OR_AUTHENTICATION_FAILED');
+  }
+}
+
 function parseDbUrl(url) {
   try {
     const parsed = new URL(url);
@@ -162,6 +239,9 @@ async function uploadToOneDrive(config, filePath, filename) {
   const tenantId     = config.onedrive_tenant_id || 'common';
   const clientSecret = tryDecrypt(config.onedrive_client_secret_enc);
   const folderPath   = config.onedrive_folder_path || '/HRMS_Backups';
+  const serviceUser  = String(process.env.ONEDRIVE_SERVICE_USER || '').trim();
+  if (!serviceUser) throw new Error('ONEDRIVE_SERVICE_USER must identify the OneDrive service account for app-only Graph access.');
+  const driveRoot = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/root`;
 
   const tokenRes = await fetch(
     `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
@@ -183,7 +263,7 @@ async function uploadToOneDrive(config, filePath, filename) {
   const uploadPath  = `${folderPath}/${filename}`.replace('//', '/');
 
   const uploadRes = await fetch(
-    `https://graph.microsoft.com/v1.0/me/drive/root:${uploadPath}:/content`,
+    `${driveRoot}:${uploadPath}:/content`,
     {
       method:  'PUT',
       headers: {
@@ -219,12 +299,20 @@ async function cleanOldBackups(config, provider) {
       oauth2Client.setCredentials({ refresh_token: refreshToken });
       const drive = google.drive({ version: 'v3', auth: oauth2Client });
 
-      const res = await drive.files.list({
-        q: `'${folderId}' in parents and trashed = false and name contains 'backup_'`,
-        fields: 'files(id, name, createdTime)',
-      });
+      const files = [];
+      let pageToken = undefined;
+      do {
+        const page = await drive.files.list({
+          q: `'${folderId}' in parents and trashed = false and name contains 'backup_'`,
+          fields: 'nextPageToken,files(id, name, createdTime)',
+          pageSize: 1000,
+          pageToken,
+        });
+        files.push(...(page.data.files || []));
+        pageToken = page.data.nextPageToken || undefined;
+      } while (pageToken);
 
-      for (const file of res.data.files) {
+      for (const file of files) {
         if (new Date(file.createdTime) < cutoffDate) {
           await drive.files.delete({ fileId: file.id });
           logger.info(`[Backup] GDrive: Deleted expired backup ${file.name}`);
@@ -238,6 +326,9 @@ async function cleanOldBackups(config, provider) {
       const tenantId     = config.onedrive_tenant_id || 'common';
       const clientSecret = tryDecrypt(config.onedrive_client_secret_enc);
       const folderPath   = config.onedrive_folder_path || '/HRMS_Backups';
+      const serviceUser  = String(process.env.ONEDRIVE_SERVICE_USER || '').trim();
+      if (!serviceUser) throw new Error('ONEDRIVE_SERVICE_USER must identify the OneDrive service account for app-only Graph access.');
+      const driveRoot = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/root`;
 
       // Get Token
       const tokenRes = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
@@ -253,21 +344,33 @@ async function cleanOldBackups(config, provider) {
       const token = await tokenRes.json();
       if (!token.access_token) return;
 
-      // List Files
-      const listRes = await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:${folderPath}:/children`, {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-      });
-      const list = await listRes.json();
+      // Follow every Graph page before applying retention deletions.
+      const items = [];
+      let nextLink = `${driveRoot}:${folderPath}:/children?$top=200`;
+      while (nextLink) {
+        const pageUrl = new URL(nextLink);
+        if (pageUrl.hostname !== 'graph.microsoft.com' || pageUrl.protocol !== 'https:') {
+          throw new Error('OneDrive returned an unexpected pagination URL.');
+        }
+        const listRes = await fetch(pageUrl.toString(), {
+          headers: { Authorization: `Bearer ${token.access_token}` },
+        });
+        if (!listRes.ok) throw new Error(`OneDrive retention listing failed: HTTP ${listRes.status}`);
+        const list = await listRes.json();
+        if (Array.isArray(list.value)) items.push(...list.value);
+        nextLink = list['@odata.nextLink'] || null;
+      }
 
-      if (list.value && Array.isArray(list.value)) {
-        for (const item of list.value) {
-          if (item.name.startsWith('backup_') && new Date(item.createdDateTime) < cutoffDate) {
-            await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${item.id}`, {
-              method: 'DELETE',
-              headers: { Authorization: `Bearer ${token.access_token}` },
-            });
-            logger.info(`[Backup] OneDrive: Deleted expired backup ${item.name}`);
+      for (const item of items) {
+        if (item.name?.startsWith('backup_') && new Date(item.createdDateTime) < cutoffDate) {
+          const deleteRes = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/items/${item.id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token.access_token}` },
+          });
+          if (!deleteRes.ok && deleteRes.status !== 404) {
+            throw new Error(`OneDrive backup deletion failed: HTTP ${deleteRes.status}`);
           }
+          logger.info(`[Backup] OneDrive: Deleted expired backup ${item.name}`);
         }
       }
     }
@@ -312,8 +415,9 @@ async function runBackup(db, companyId) {
     
     logger.debug(`[Backup] Creating dump for company ${companyId}...`);
     ({ filePath, filename, sizeBytes } = await createDump(dbUrl, companyId, dbType));
+    ({ filePath, filename, sizeBytes } = await encryptBackupFile(filePath, companyId));
 
-    logger.debug(`[Backup] Uploading to ${config.provider}...`);
+    logger.debug(`[Backup] Uploading encrypted artifact to ${config.provider}...`);
     switch (config.provider) {
       case 'gdrive':
         uploadResult = await uploadToGoogleDrive(config, filePath, filename);
@@ -391,42 +495,63 @@ async function runBackup(db, companyId) {
   }
 }
 
+function shouldRunScheduledBackup(config, now = new Date()) {
+  const nowIST = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const currentTime = `${String(nowIST.getUTCHours()).padStart(2, '0')}:${String(nowIST.getUTCMinutes()).padStart(2, '0')}`;
+  if (String(config.schedule_time || '02:00') !== currentTime) return false;
+
+  const schedule = String(config.schedule || 'daily').toLowerCase();
+  if (!['daily', 'weekly', 'monthly'].includes(schedule)) return false;
+  if (schedule === 'weekly' && nowIST.getUTCDay() !== 1) return false;
+  if (schedule === 'monthly' && nowIST.getUTCDate() !== 1) return false;
+
+  if (config.last_backup_at && config.last_backup_status === 'success') {
+    const lastIST = new Date(new Date(config.last_backup_at).getTime() + 5.5 * 60 * 60 * 1000);
+    if (schedule === 'daily' &&
+        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
+        lastIST.getUTCMonth() === nowIST.getUTCMonth() &&
+        lastIST.getUTCDate() === nowIST.getUTCDate()) return false;
+    if (schedule === 'weekly' &&
+        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
+        Math.floor((nowIST - lastIST) / (7 * 24 * 60 * 60 * 1000)) === 0) return false;
+    if (schedule === 'monthly' &&
+        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
+        lastIST.getUTCMonth() === nowIST.getUTCMonth()) return false;
+  }
+  return true;
+}
+
 function scheduleAll() {
-  
   let cron;
   try {
     cron = require('node-cron');
   } catch {
-    logger.warn('[Backup] node-cron not installed. Install for scheduled backups: npm install node-cron');
+    logger.warn('[Backup] node-cron not installed. Scheduled backups remain disabled.');
     return;
   }
 
-  cron.schedule('0 * * * *', async () => {
-    const nowIST    = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-    const currentHH = nowIST.getHours().toString().padStart(2, '0');
-    const currentMM = nowIST.getMinutes().toString().padStart(2, '0');
-    const currentTime = `${currentHH}:${currentMM}`;
-
+  cron.schedule('* * * * *', async () => {
+    const now = new Date();
+    const nowIST = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+    const currentTime = `${String(nowIST.getUTCHours()).padStart(2, '0')}:${String(nowIST.getUTCMinutes()).padStart(2, '0')}`;
     logger.debug(`[Backup] Scheduler tick at ${currentTime} IST`);
 
     try {
       const configs = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_config.findMany({
         where: { enabled: true },
       }));
-
       for (const config of configs) {
-        if (config.backup_time === currentTime) {
-          runBackup(centralPrisma, config.company_id).catch(err => {
-            logger.error(`[Backup] Scheduled run failed for ${config.company_id}:`, err.message);
-          });
-        }
+        if (!shouldRunScheduledBackup(config, now)) continue;
+        runBackup(centralPrisma, config.company_id).catch((err) => {
+          logger.error(`[Backup] Scheduled run failed for ${config.company_id}:`, err.message);
+        });
       }
     } catch (err) {
       logger.error('[Backup] Scheduler query failed:', err.message);
     }
   });
 
-  logger.info('[Backup] Scheduler started (hourly tick)');
+  logger.info('[Backup] Scheduler started (minute tick; tenant frequency/timezone evaluated in IST)');
 }
 
 const gdriveOAuth = {
@@ -453,4 +578,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, gdriveOAuth };

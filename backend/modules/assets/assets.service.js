@@ -58,16 +58,29 @@
     const hasMore = items.length > limit;
     const data    = hasMore ? items.slice(0, -1) : items;
     return {
-      data: data.map(a => ({
-        ...a,
-        currentHolder: a.allocations[0] ? empMap[a.allocations[0].employee_id] || null : null,
-      })),
+      data: data.map(a => {
+        const ownedAllocations = a.allocations.filter(al => empMap[al.employee_id]);
+        return {
+          ...a,
+          allocations: ownedAllocations,
+          currentHolder: ownedAllocations[0] ? empMap[ownedAllocations[0].employee_id] : null,
+        };
+      }),
       pagination: { hasMore, cursor: hasMore ? data[data.length - 1].id : null },
     };
   },
 
-  create: async (db, companyId, data) => {
-    return db.assets.create({
+  create: async (db, companyId, data) => db.$transaction(async (tx) => {
+    const branchId = data.branchId || null;
+    if (branchId) {
+      const branch = await tx.branches.findFirst({
+        where: { id: branchId, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
+      });
+      if (!branch) throw new Error('NOT_FOUND');
+    }
+
+    return tx.assets.create({
       data: {
         company_id:      companyId,
         name:            data.name,
@@ -80,13 +93,13 @@
         vendor_name:     data.vendorName      || null,
         warranty_expiry: data.warrantyExpiry  ? new Date(data.warrantyExpiry)  : null,
         amc_expiry:      data.amcExpiry       ? new Date(data.amcExpiry)       : null,
-        branch_id:       data.branchId        || null,
+        branch_id:       branchId,
         condition:       data.condition       || 'good',
         notes:           data.notes           || null,
         status:          'available',
       },
     });
-  },
+  }),
 
   get: async (db, companyId, id) => {
     const a = await db.assets.findFirst({
@@ -104,9 +117,12 @@
     }) : [];
     const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
 
+    // Allocation rows contain employee-linked details (including FnF deductions).
+    // The asset FK alone does not prove the scalar employee_id belongs to this company.
+    const ownedAllocations = a.allocations.filter(al => empMap[al.employee_id]);
     return {
       ...a,
-      allocations: a.allocations.map(al => ({ ...al, employee: empMap[al.employee_id] || null })),
+      allocations: ownedAllocations.map(al => ({ ...al, employee: empMap[al.employee_id] })),
     };
   },
 
@@ -138,56 +154,91 @@
   },
 
   allocate: async (db, companyId, assetId, { employeeId, allocatedDate, conditionAtAlloc, allocatedBy }) => {
-    const asset = await db.assets.findFirst({ where: { id: assetId, company_id: companyId } });
-    if (!asset) throw new Error('NOT_FOUND');
-    if (asset.status === 'allocated') throw new Error('ALREADY_ALLOCATED');
-    const employee = await db.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
+    return db.$transaction(async (tx) => {
+      const asset = await tx.assets.findFirst({
+        where: { id: assetId, company_id: companyId, deleted_at: null },
+      });
+      if (!asset) throw new Error('NOT_FOUND');
 
-    const alloc = await db.asset_allocations.create({
-      data: {
-        asset_id:           assetId,
-        employee_id:        employeeId,
-        allocated_date:     allocatedDate ? new Date(allocatedDate) : new Date(),
-        condition_at_alloc: conditionAtAlloc || asset.condition,
-        allocated_by:       allocatedBy || null,
-      },
-    });
+      const lockKey = `asset-allocation:${companyId}:${assetId}`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
 
-    await db.assets.update({ where: { id: assetId }, data: { status: 'allocated' } });
-    return alloc;
+      const active = await tx.asset_allocations.findFirst({
+        where: { asset_id: assetId, returned_at: null },
+        select: { id: true },
+      });
+      if (active || asset.status === 'allocated') throw new Error('ALREADY_ALLOCATED');
+
+      const employee = await tx.employees.findFirst({
+        where: { id: employeeId, company_id: companyId, status: 'active', deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
+
+      const alloc = await tx.asset_allocations.create({
+        data: {
+          asset_id: assetId,
+          employee_id: employeeId,
+          allocated_date: allocatedDate ? new Date(allocatedDate) : new Date(),
+          condition_at_alloc: conditionAtAlloc || asset.condition,
+          allocated_by: allocatedBy || null,
+        },
+      });
+
+      const updatedAsset = await tx.assets.updateMany({
+        where: { id: assetId, company_id: companyId, status: asset.status, deleted_at: null },
+        data: { status: 'allocated' },
+      });
+      if (updatedAsset.count !== 1) throw new Error('ALREADY_ALLOCATED');
+      return alloc;
+    }, { isolationLevel: 'Serializable' });
   },
 
   returnAsset: async (db, companyId, assetId, { returnDate, conditionAtReturn, damageNotes, deductFromFnF, deductionAmount }) => {
-    const asset = await db.assets.findFirst({ where: { id: assetId, company_id: companyId, deleted_at: null } });
-    if (!asset) throw new Error('NOT_FOUND');
-    const alloc = await db.asset_allocations.findFirst({
-      where: { asset_id: assetId, returned_at: null },
-    });
-    if (!alloc) throw new Error('NOT_ALLOCATED');
-    const employee = await db.employees.findFirst({
-      where: { id: alloc.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
+    return db.$transaction(async (tx) => {
+      const asset = await tx.assets.findFirst({
+        where: { id: assetId, company_id: companyId, deleted_at: null },
+      });
+      if (!asset) throw new Error('NOT_FOUND');
+      if (asset.status !== 'allocated') throw new Error('NOT_ALLOCATED');
 
-    await db.asset_allocations.update({
-      where: { id: alloc.id },
-      data: {
-        returned_at:         returnDate ? new Date(returnDate) : new Date(),
-        condition_at_return: conditionAtReturn || null,
-        damage_notes:        damageNotes       || null,
-        deduct_from_fnf:     deductFromFnF     || false,
-        deduction_amount:    deductionAmount   ? parseInt(deductionAmount) : null,
-      },
-    });
+      const alloc = await tx.asset_allocations.findFirst({
+        where: { asset_id: assetId, returned_at: null },
+      });
+      if (!alloc) throw new Error('NOT_ALLOCATED');
 
-    const newStatus = conditionAtReturn === 'damaged' ? 'under_repair' : 'available';
-    await db.assets.update({ where: { id: assetId }, data: { status: newStatus } });
-    return { returned: true };
+      const employee = await tx.employees.findFirst({
+        where: { id: alloc.employee_id, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
+
+      const allocationUpdate = await tx.asset_allocations.updateMany({
+        where: {
+          id: alloc.id,
+          asset_id: assetId,
+          employee_id: employee.id,
+          returned_at: null,
+        },
+        data: {
+          returned_at:         returnDate ? new Date(returnDate) : new Date(),
+          condition_at_return: conditionAtReturn || null,
+          damage_notes:        damageNotes       || null,
+          deduct_from_fnf:     deductFromFnF     || false,
+          deduction_amount:    deductionAmount   ? parseInt(deductionAmount) : null,
+        },
+      });
+      if (allocationUpdate.count !== 1) throw new Error('NOT_ALLOCATED');
+
+      const newStatus = conditionAtReturn === 'damaged' ? 'under_repair' : 'available';
+      const assetUpdate = await tx.assets.updateMany({
+        where: { id: assetId, company_id: companyId, deleted_at: null, status: 'allocated' },
+        data: { status: newStatus },
+      });
+      if (assetUpdate.count !== 1) throw new Error('ASSET_STATE_CHANGED');
+
+      return { returned: true };
+    });
   },
 
   byEmployee: async (db, companyId, employeeId) => {

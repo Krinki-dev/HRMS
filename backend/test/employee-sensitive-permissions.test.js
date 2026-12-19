@@ -135,7 +135,10 @@ test('tenant admin role does not bypass strict sensitive bank-write permission',
 
 test('employee PII and bank details stay masked until audited sensitive reveal', () => {
   const service = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.service.js'), 'utf8');
-  assert.match(service, /accountMasked:\s+mask\(decrypt\(b\.account_number \|\| ''\)/);
+  const formatterStart = service.indexOf('const formatEmployee =');
+  const formatterEnd = service.indexOf('const employeeInclude =', formatterStart);
+  assert.ok(formatterStart >= 0 && formatterEnd > formatterStart);
+  assert.doesNotMatch(service.slice(formatterStart, formatterEnd), /account_number|bankAccounts/);
   assert.match(service, /aadhaarMasked:\s+e\.aadhaar_number \? mask\(decrypt\(e\.aadhaar_number\)/);
   assert.match(service, /panMasked:\s+e\.pan_number \? mask\(decrypt\(e\.pan_number\)/);
   assert.match(service, /uanMasked:\s+e\.uan_number \? mask\(decrypt\(e\.uan_number\)/);

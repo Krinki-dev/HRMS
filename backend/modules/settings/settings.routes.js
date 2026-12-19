@@ -85,7 +85,7 @@ router.post(
   ctrl.assignShift
 );
 
-router.get('/departments',      ctrl.listDepartments);  
+router.get('/departments',      can('view'), ctrl.listDepartments);  
 router.post(
   '/departments',
   requireSetupComplete,
@@ -108,7 +108,7 @@ router.delete(
   ctrl.deleteDepartment
 );
 
-router.get('/designations',     ctrl.listDesignations);  
+router.get('/designations',     can('view'), ctrl.listDesignations);  
 router.post(
   '/designations',
   requireSetupComplete,
@@ -131,7 +131,7 @@ router.delete(
   ctrl.deleteDesignation
 );
 
-router.get('/branches',         ctrl.listBranches);  
+router.get('/branches',         can('view'), ctrl.listBranches);  
 router.post(
   '/branches',
   requireSetupComplete,

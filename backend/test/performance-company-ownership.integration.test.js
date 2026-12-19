@@ -30,6 +30,15 @@ test('performance goals and appraisals cannot cross company boundaries through s
       status: 'active',
     },
   });
+  const cycleB = await db.appraisal_cycles.create({
+    data: {
+      company_id: companyB.id,
+      name: 'Company B Review Cycle',
+      period_start: new Date('2026-04-01T00:00:00.000Z'),
+      period_end: new Date('2027-03-31T23:59:59.000Z'),
+      status: 'active',
+    },
+  });
   const roleA = await db.roles.create({
     data: { company_id: companyA.id, name: 'Performance Approver A', permissions: '[]' },
   });
@@ -60,7 +69,7 @@ test('performance goals and appraisals cannot cross company boundaries through s
     await db.performance_goals.deleteMany({ where: { id: { in: [goalA.id, goalB.id] } } });
     await db.users.deleteMany({ where: { id: approverA.id } });
     await db.roles.deleteMany({ where: { id: roleA.id } });
-    await db.appraisal_cycles.deleteMany({ where: { id: cycleA.id } });
+    await db.appraisal_cycles.deleteMany({ where: { id: { in: [cycleA.id, cycleB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
@@ -78,6 +87,27 @@ test('performance goals and appraisals cannot cross company boundaries through s
     assert.deepEqual(goals.map((goal) => goal.id), [goalA.id]);
     const appraisals = await performance.getTeamAppraisals(db, companyA.id, cycleA.id);
     assert.deepEqual(appraisals.map((appraisal) => appraisal.id), [appraisalA.id]);
+  });
+
+  await t.test('foreign appraisal cycles cannot be updated, activated or closed', async () => {
+    await assert.rejects(
+      () => performance.updateCycle(db, companyA.id, cycleB.id, { name: 'Hijacked cycle' }),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => performance.activateCycle(db, companyA.id, cycleB.id),
+      { message: 'CYCLE_NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => performance.closeCycle(db, companyA.id, cycleB.id),
+      { message: 'CYCLE_NOT_FOUND' },
+    );
+    const [foreignCycle, companyACycle] = await Promise.all([
+      db.appraisal_cycles.findUnique({ where: { id: cycleB.id }, select: { name: true, status: true } }),
+      db.appraisal_cycles.findUnique({ where: { id: cycleA.id }, select: { status: true } }),
+    ]);
+    assert.deepEqual(foreignCycle, { name: 'Company B Review Cycle', status: 'active' });
+    assert.equal(companyACycle.status, 'active');
   });
 
   await t.test('approval and finalization reject foreign employee child records', async () => {

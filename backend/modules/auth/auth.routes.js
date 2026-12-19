@@ -67,7 +67,7 @@ const safeParseJSON = (str, fallback = {}) => {
   try { return JSON.parse(str); } catch { return fallback; }
 };
 
-function signAccessToken(user, permissions, centralTenantId = null) {
+function signAccessToken(user, permissions, centralTenantId = null, centralPrincipalId = null, tokenVersion = 0) {
   if (!process.env.JWT_ACCESS_SECRET) throw new Error('SERVER_CONFIG_ERROR: JWT_ACCESS_SECRET is not set');
   return jwt.sign(
     {
@@ -76,6 +76,8 @@ function signAccessToken(user, permissions, centralTenantId = null) {
       companyId:  user.company_id,
       centralTenantId: centralTenantId || null,
       tenantId:   centralTenantId || null,
+      centralPrincipalId: centralPrincipalId || null,
+      tokenVersion: Number(tokenVersion) || 0,
       role:       user.role?.name || 'employee',
       permissions,
       email:      user.email,
@@ -85,10 +87,10 @@ function signAccessToken(user, permissions, centralTenantId = null) {
   );
 }
 
-function signRefreshToken(userId, centralTenantId = null, companyId = null) {
+function signRefreshToken(userId, centralTenantId = null, companyId = null, centralPrincipalId = null, tokenVersion = 0) {
   if (!process.env.JWT_REFRESH_SECRET) throw new Error('SERVER_CONFIG_ERROR: JWT_REFRESH_SECRET is not set');
   return jwt.sign(
-    { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null },
+    { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, centralPrincipalId: centralPrincipalId || null, tokenVersion: Number(tokenVersion) || 0 },
     process.env.JWT_REFRESH_SECRET,
     { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
   );
@@ -120,7 +122,7 @@ function buildUserPayload(user, permissions, tenantInfo = {}) {
       id:        user.employee.id || null,
       firstName: user.employee.first_name,
       lastName:  user.employee.last_name,
-      photoUrl:  user.employee.photo_url || null,
+      photoUrl:  user.employee.photo_url ? `/employees/${user.employee.id}/photo` : null,
     } : null,
     plan:            tenantInfo.plan            || 'free',
     isSetupComplete: tenantInfo.isSetupComplete ?? true,
@@ -371,12 +373,17 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
         where: { id: companyResolution.userId, email: normalizedEmail, company_id: companyResolution.companyId, is_active: true },
         include: { role: true, employee: true },
       });
+      if (!user || !authService.hasValidCompanyRelations(user)) {
+        if (isTemporary) await activeDb.$disconnect();
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
+      }
       const permissions = safeParseJSON(user.role?.permissions);
-      const accessToken = authService.signAccessToken(user, permissions, tenantId || null);
-      const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null);
+      const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
+      const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
+      const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null, user.token_version || 0);
+      const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null, user.token_version || 0);
       setRefreshCookie(res, refreshToken);
       const tenantInfo = await authService.getTenantInfo(tenantId || null);
-      const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
       const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
       eventNotifier.notifyLogin({
         db: activeDb,
@@ -416,11 +423,12 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
     const { user } = result;
     const permissions = safeParseJSON(user.role?.permissions);
-    const accessToken = authService.signAccessToken(user, permissions, tenantId || null);
-    const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null);
+    const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
+    const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
+    const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null, user.token_version || 0);
+    const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null, user.token_version || 0);
     setRefreshCookie(res, refreshToken);
     const tenantInfo = await authService.getTenantInfo(tenantId || null);
-    const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
     eventNotifier.notifyLogin({
       db: activeDb,
@@ -498,6 +506,13 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'User not found.', 401);
     }
+    const currentTokenVersion = Number(user.token_version || 0);
+    const presentedTokenVersion = Number(decoded.tokenVersion ?? 0);
+    if (!Number.isInteger(presentedTokenVersion) || presentedTokenVersion !== currentTokenVersion) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Password changed. Please log in again.', 401);
+    }
     if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
@@ -507,6 +522,22 @@ router.post('/refresh', async (req, res) => {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token company identity does not match the user.', 401);
+    }
+    if (!authService.hasValidCompanyRelations(user)) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
+    }
+
+    const centralPrincipal = await authService.getCentralPrincipal(
+      user.id,
+      resolvedCentralTenantId,
+      decoded.centralPrincipalId || null
+    );
+    if (decoded.centralPrincipalId && !centralPrincipal) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central identity binding changed. Please log in again.', 401);
     }
 
     // Atomically claim the presented refresh token before issuing its successor.
@@ -544,11 +575,11 @@ router.post('/refresh', async (req, res) => {
     }
 
     const permissions = safeParseJSON(user.role?.permissions);
-    const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId);
-    const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null);
+    const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
+    const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId, centralPrincipal?.id || null, user.token_version || 0);
+    const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null, centralPrincipal?.id || null, user.token_version || 0);
     setRefreshCookie(res, rotatedRefreshToken);
     const tenantInfo = await authService.getTenantInfo(resolvedCentralTenantId);
-    const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
     if (isTemporary) await activeDb.$disconnect();
     return sendSuccess(res, { accessToken, user: payload }, 'Token refreshed');
@@ -560,35 +591,39 @@ router.post('/refresh', async (req, res) => {
 });
 
 router.post('/logout', auth, async (req, res) => {
+  const refreshToken = req.cookies?.refreshToken;
+  if (!refreshToken) {
+    res.clearCookie('refreshToken');
+    return sendSuccess(res, null, 'Logged out successfully');
+  }
+  if (!req.db || !req.user?.id) {
+    return sendError(res, ERROR_CODES.SERVER, 'Session revocation is unavailable. Please retry logout.', 503);
+  }
   try {
-    const refreshToken = req.cookies?.refreshToken;
-    if (refreshToken && req.db) {
-      if (req.user?.id) {
-        const userExists = await req.db.users.findUnique({
-          where: { id: req.user.id },
-          select: { id: true }
+    const userExists = await req.db.users.findUnique({
+      where: { id: req.user.id },
+      select: { id: true },
+    });
+    if (userExists) {
+      const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+      try {
+        await req.db.token_blacklist.create({
+          data: {
+            token_hash: tokenHash,
+            user_id: req.user.id,
+            expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
         });
-        if (userExists) {
-          const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-          try {
-            await req.db.token_blacklist.create({
-              data: {
-                token_hash: tokenHash,
-                user_id:    req.user.id,
-                expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-              },
-            });
-          } catch (e) {
-            logger.warn(`[Auth/Logout] Blacklist failed: ${e.message}`);
-          }
-        }
+      } catch (error) {
+        if (!['P2002', '23505'].includes(error.code)) throw error;
+        // Duplicate means this exact refresh token was already revoked.
       }
     }
     res.clearCookie('refreshToken');
     return sendSuccess(res, null, 'Logged out successfully');
-  } catch (err) {
-    res.clearCookie('refreshToken');
-    return sendSuccess(res, null, 'Logged out');
+  } catch (error) {
+    logger.error('[Auth/Logout] Session revocation failed', { error: error.message, userId: req.user?.id });
+    return sendError(res, ERROR_CODES.SERVER, 'Unable to revoke this session. Please retry logout.', 503);
   }
 });
 
@@ -665,9 +700,10 @@ router.post('/forgot-password', async (req, res) => {
     const companyId = companyResolution.companyId;
     const user = await activeDb.users.findFirst({
       where: { id: companyResolution.userId, email: normalizedEmail, company_id: companyResolution.companyId, is_active: true },
-      include: { employee: true },
+      include: { role: true, employee: true },
     });
-    if (!user) {
+    if (!user || !authService.hasValidCompanyRelations(user)
+        || (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated'))) {
       return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
     }
 
@@ -730,8 +766,26 @@ router.post('/reset-password', async (req, res) => {
     });
     if (!resetRecord) return sendError(res, ERROR_CODES.VALIDATION, 'INVALID_TOKEN', 400);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    const updatedByReset = await req.db.users.update({ where: { id: resetRecord.user_id }, data: { password_hash: passwordHash, is_first_login: false } });
-    await req.db.password_resets.update({ where: { id: resetRecord.id }, data: { used: true } });
+    const updatedByReset = await req.db.$transaction(async (tx) => {
+      const claimed = await tx.password_resets.updateMany({
+        where: {
+          id: resetRecord.id,
+          token_hash: tokenHash,
+          used: false,
+          expires_at: { gt: new Date() },
+        },
+        data: { used: true },
+      });
+      if (claimed.count !== 1) throw new Error('INVALID_RESET_TOKEN');
+      return tx.users.update({
+        where: { id: resetRecord.user_id },
+        data: {
+          password_hash: passwordHash,
+          is_first_login: false,
+          token_version: { increment: 1 },
+        },
+      });
+    });
     eventNotifier.notifyPasswordChanged({
       db: req.db,
       tenantId: req.tenant?.id || null,
@@ -742,6 +796,9 @@ router.post('/reset-password', async (req, res) => {
     });
     return sendSuccess(res, null, 'Password updated. You can now sign in.');
   } catch (err) {
+    if (err.message === 'INVALID_RESET_TOKEN') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'INVALID_TOKEN', 400);
+    }
     console.error('[Auth/ResetPwd] Error:', err.message);
     return sendError(res, ERROR_CODES.SERVER, 'Password reset failed. Please try again.', 500);
   }
@@ -762,14 +819,15 @@ router.post('/change-password', auth, async (req, res) => {
     const sameAsOld = await bcrypt.compare(newPassword, user.password_hash);
     if (sameAsOld) return sendError(res, ERROR_CODES.VALIDATION, 'New password must be different from your current password', 400);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    const changedUser = await req.db.users.update({ where: { id: user.id }, data: { password_hash: passwordHash, is_first_login: false } });
+    const changedUser = await req.db.users.update({ where: { id: user.id }, data: { password_hash: passwordHash, is_first_login: false, token_version: { increment: 1 } } });
     const updatedUser = await req.db.users.findUnique({ where: { id: user.id }, include: { employee: true } });
     if (updatedUser) {
       try {
         await emailSvc.sendCustom(req.db, req.tenant?.id, {
           to: updatedUser.email,
           subject: 'Your password has been changed',
-          html: `<p>Hello ${updatedUser.employee?.first_name || updatedUser.email},</p><p>Your password was changed. If this wasn't you, contact support immediately.</p>`,
+          html: `<p>Hello ${emailSvc.escapeHtml(updatedUser.employee?.first_name || updatedUser.email)},</p><p>Your password was changed. If this wasn't you, contact support immediately.</p>`,
+          trustedHtml: true,
         });
       } catch (err) {
         logger.error('[Auth/ChangePwd] Notification failed', { error: err.message });
@@ -791,62 +849,17 @@ router.post('/change-password', auth, async (req, res) => {
 });
 
 // ── OTT (One-Time Token for tenant switching) ────────────────────────────────
-const ottStore = new Map();
-function cleanExpiredOTTs() {
-  if (ottStore.size < 500) return;
-  const now = Date.now();
-  for (const [k, v] of ottStore) {
-    if (v.expiresAt < now) ottStore.delete(k);
-  }
-}
-
-router.post('/ott/create', auth, async (req, res) => {
-  try {
-    const { userId, subdomain, accessToken } = req.body;
-    if (!userId || !subdomain || !accessToken) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'userId, subdomain, and accessToken are required', 400);
-    }
-    cleanExpiredOTTs();
-    const ott = crypto.randomBytes(32).toString('hex');
-    ottStore.set(ott, { userId, subdomain, accessToken, expiresAt: Date.now() + 60_000 });
-    return sendSuccess(res, { ott });
-  } catch (err) {
-    console.error('[Auth/OTT/Create] Error:', err.message);
-    return sendError(res, ERROR_CODES.SERVER, 'OTT creation failed', 500);
-  }
+// Disabled fail-closed: the former process-local exchange accepted caller-supplied
+// access tokens and did not bind exchanges to a verified target-tenant membership.
+// Re-enable only with a shared atomic token store and Central membership validation.
+router.post('/ott/create', auth, async (_req, res) => {
+  return sendError(res, ERROR_CODES.NOT_IMPLEMENTED,
+    'Cross-tenant one-time token exchange is temporarily disabled. Sign in directly on the destination tenant.', 410);
 });
 
-router.post('/ott/exchange', async (req, res) => {
-  try {
-    const { ott } = req.body;
-    if (!ott) return sendError(res, ERROR_CODES.VALIDATION, 'ott is required', 400);
-    const record = ottStore.get(ott);
-    if (!record || record.expiresAt < Date.now()) {
-      ottStore.delete(ott);
-      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'OTT expired or invalid.', 401);
-    }
-    ottStore.delete(ott);
-    if (req.db) {
-      const user = await req.db.users.findFirst({
-        where:   { id: record.userId, is_active: true },
-        include: { role: true, employee: true },
-      });
-      if (user) {
-        const permissions  = safeParseJSON(user.role?.permissions);
-        const accessToken  = signAccessToken(user, permissions, req.tenant?.id || null);
-        const refreshToken = signRefreshToken(user.id, req.tenant?.id || null, user.company_id || null);
-        setRefreshCookie(res, refreshToken);
-        const tenantInfo = await authService.getTenantInfo(req.tenant?.id || null);
-        const payload = buildUserPayload(user, permissions, tenantInfo);
-        payload.is_platform_admin = req.user?.is_platform_admin || false;
-        return sendSuccess(res, { accessToken, user: payload });
-      }
-    }
-    return sendSuccess(res, { accessToken: record.accessToken });
-  } catch (err) {
-    console.error('[Auth/OTT/Exchange] Error:', err.message);
-    return sendError(res, ERROR_CODES.SERVER, 'OTT exchange failed', 500);
-  }
+router.post('/ott/exchange', async (_req, res) => {
+  return sendError(res, ERROR_CODES.NOT_IMPLEMENTED,
+    'Cross-tenant one-time token exchange is temporarily disabled. Sign in directly on the destination tenant.', 410);
 });
 
 // ── Phase-0: WS Ticket endpoint ──────────────────────────────────────────────
@@ -868,7 +881,7 @@ router.post('/ws-ticket', auth, async (req, res) => {
       return sendError(res, ERROR_CODES.FORBIDDEN, 'Active company membership is required for real-time notifications.', 403);
     }
 
-    const ticket = issueTicket({
+    const ticket = await issueTicket({
       userId: membership.id,
       tenantId,
       companyId: membership.company_id,

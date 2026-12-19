@@ -34,23 +34,54 @@ const authMiddleware = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
 
-    // ── Fetch is_platform_admin from central DB (non-fatal fallback) ──────────
+    // Password reset/change increments token_version. Check it on every
+    // authenticated request so existing access and refresh sessions are revoked.
+    if (req.db?.users?.findFirst) {
+      const sessionUser = await req.db.users.findFirst({
+        where: { id: decoded.id, is_active: true, deleted_at: null },
+        select: { token_version: true },
+      });
+      const currentVersion = Number(sessionUser?.token_version || 0);
+      const presentedVersion = decoded.tokenVersion === undefined ? 0 : Number(decoded.tokenVersion);
+      if (!sessionUser || !Number.isInteger(presentedVersion) || presentedVersion !== currentVersion) {
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session has been revoked. Please log in again.', 401);
+      }
+    } else if (decoded.tokenVersion !== undefined) {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
+    }
+
+    // Bind the Central principal to the signed/request tenant before reading
+    // any privilege flag. Operational user UUIDs are tenant-database-local.
+    const signedCentralTenantId = decoded.centralTenantId || decoded.tenantId || req.tenant?.id || null;
+    const signedPrincipalId = decoded.centralPrincipalId || null;
     let isPlatformAdmin = false;
     let indexedTenantId = null;
+    let indexedPrincipalId = null;
     try {
-      const central = getCentralClient();
-      const rows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
-        SELECT is_platform_admin, company_id FROM central_user_index
-        WHERE user_id = ${decoded.id}::uuid AND is_active = true
-        LIMIT 1
-      `);
-      if (rows.length > 0) {
-        isPlatformAdmin = rows[0].is_platform_admin;
-        indexedTenantId = rows[0].company_id || null;
+      if (signedCentralTenantId) {
+        const central = getCentralClient();
+        const rows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
+          SELECT ui.id, ui.is_platform_admin, ui.company_id
+          FROM central_user_index ui
+          INNER JOIN tenants t ON t.id = ui.company_id
+          WHERE ui.user_id = ${decoded.id}::uuid
+            AND ui.company_id = ${signedCentralTenantId}::uuid
+            AND ui.is_active = true
+            AND t.deleted_at IS NULL
+            AND (${signedPrincipalId}::uuid IS NULL OR ui.id = ${signedPrincipalId}::uuid)
+          ORDER BY ui.id
+          LIMIT 2
+        `);
+        if (rows.length === 1) {
+          isPlatformAdmin = rows[0].is_platform_admin === true;
+          indexedTenantId = rows[0].company_id || null;
+          indexedPrincipalId = rows[0].id || null;
+        }
+        // Zero or multiple matches fail closed: no tenant binding, no privilege.
       }
     } catch (e) {
-      // Non-fatal – fallback to false so a central DB hiccup doesn't lock out users
-      console.warn('[Auth] Could not fetch is_platform_admin from central DB:', e.message);
+      // Central lookup failures never grant platform-admin privileges.
+      console.warn('[Auth] Could not resolve tenant-bound Central principal:', e.message);
     }
 
     const tenantIdentity = resolveTenantIdentity({
@@ -73,6 +104,7 @@ const authMiddleware = async (req, res, next) => {
       employeeId:        decoded.employeeId,
       companyId:         tenantIdentity.companyId,
       centralTenantId:   tenantIdentity.centralTenantId,
+      centralPrincipalId: indexedPrincipalId,
       tenantId:          tenantIdentity.tenantId,
       role:              decoded.role,
       permissions:       decoded.permissions,

@@ -68,6 +68,9 @@ test('recovery verifies the existing tenant administrator role before activation
   const tenantId = '11111111-1111-4111-8111-111111111111';
   const companyId = '22222222-2222-4222-8222-222222222222';
   const adminId = '33333333-3333-4333-8333-333333333333';
+  const foreignAdminId = '77777777-7777-4777-8777-777777777777';
+  const deletedAdminId = '88888888-8888-4888-8888-888888888888';
+  const foreignCompanyId = '99999999-9999-4999-8999-999999999999';
   const roleId = '44444444-4444-4444-8444-444444444444';
   let roleLookupCount = 0;
   let activationCount = 0;
@@ -103,19 +106,32 @@ test('recovery verifies the existing tenant administrator role before activation
     },
     $executeRaw: async () => 1,
   });
+  const adminCandidates = [
+    { id: adminId, company_id: companyId, role_id: roleId, is_active: true, deleted_at: null },
+    { id: foreignAdminId, company_id: foreignCompanyId, role_id: roleId, is_active: true, deleted_at: null },
+    { id: deletedAdminId, company_id: companyId, role_id: roleId, is_active: true, deleted_at: new Date() },
+  ];
   class MockPrismaClient {
     constructor() {
       return {
         $connect: async () => {},
         $disconnect: async () => {},
-        $queryRaw: async (strings) => {
+        $queryRaw: async (strings, ...values) => {
           const sql = strings.join(' ');
           if (sql.includes('to_regclass')) return [{ companies: 'companies', users: 'users', roles: 'roles' }];
           if (sql.includes('FROM companies')) {
             assert.match(sql, /WHERE id =/);
             return tenantRow.operational_company_id === companyId ? [{ id: companyId }] : [];
           }
-          if (sql.includes('FROM users')) return [{ id: adminId, company_id: companyId, role_id: roleId }];
+          if (sql.includes('FROM users')) {
+            assert.match(sql, /company_id =/i, 'admin lookup must be scoped to the tenant operational company');
+            assert.match(sql, /deleted_at IS NULL/i, 'soft-deleted admins must not be eligible for recovery');
+            const scopedCompanyId = values.find((value) => value === tenantRow.operational_company_id);
+            assert.ok(scopedCompanyId, 'admin lookup must bind the immutable operational company ID');
+            return adminCandidates.filter((row) =>
+              row.company_id === scopedCompanyId && row.is_active && row.deleted_at === null
+            );
+          }
           if (sql.includes('FROM roles')) {
             roleLookupCount += 1;
             assert.match(sql, /name = 'Super Admin'/);

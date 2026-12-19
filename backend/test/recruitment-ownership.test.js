@@ -20,24 +20,26 @@ test('interview detail refuses an interview belonging to another company', async
 
 test('interview update refuses a foreign-company interview before writing', async () => {
   let updateCalled = false;
-  const db = {
+  const tx = {
     interviews: {
       findFirst: async () => null,
       update: async () => { updateCalled = true; },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(recruitment.updateInterview(db, COMPANY_A, INTERVIEW_ID, { venue: 'A' }), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 
 test('interview cancellation refuses a foreign-company interview before writing', async () => {
   let updateCalled = false;
-  const db = {
+  const tx = {
     interviews: {
       findFirst: async () => null,
-      update: async () => { updateCalled = true; },
+      updateMany: async () => { updateCalled = true; return { count: 0 }; },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(recruitment.cancelInterview(db, COMPANY_A, INTERVIEW_ID), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
@@ -62,6 +64,10 @@ test('feedback is limited to an interviewer assigned to the company-owned interv
       findFirst: async () => null,
       create: async ({ data }) => { feedbackWritten = true; return data; },
     },
+    users: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'assigned-user', company_id: COMPANY_A, is_active: true, deleted_at: null });
+      return { id: 'assigned-user' };
+    } },
   };
   await assert.rejects(recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'other-user', {}), /INTERVIEWER_NOT_ASSIGNED/);
   assert.equal(feedbackWritten, false);
@@ -135,4 +141,223 @@ test('recruitment controller passes authenticated company context to interview a
   assert.match(controller, /svc\.submitFeedback\(req\.db, companyId, req\.params\.id, req\.user\.id, req\.body\)/);
   assert.match(controller, /svc\.acceptOffer\(req\.db, companyId, req\.params\.id\)/);
   assert.match(controller, /svc\.declineOffer\(req\.db, companyId, req\.params\.id\)/);
+});
+
+
+test('interview detail filters feedback authors by the authenticated company', async () => {
+  let userWhere;
+  const db = {
+    interviews: {
+      findFirst: async () => ({
+        id: INTERVIEW_ID,
+        feedback: [
+          { id: 'feedback-a', interviewer_id: 'user-a', comments: 'Company A review' },
+          { id: 'feedback-b', interviewer_id: 'user-b', comments: 'Company B private review' },
+        ],
+      }),
+    },
+    users: {
+      findMany: async ({ where }) => {
+        userWhere = where;
+        return [{ id: 'user-a' }];
+      },
+    },
+  };
+  const result = await recruitment.getInterview(db, COMPANY_A, INTERVIEW_ID);
+  assert.deepEqual(userWhere, {
+    id: { in: ['user-a', 'user-b'] },
+    company_id: COMPANY_A,
+  });
+  assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
+});
+
+test('candidate detail filters nested interview feedback authors by company', async () => {
+  const db = {
+    candidates: {
+      findFirst: async () => ({
+        id: 'candidate-a',
+        interviews: [{
+          id: INTERVIEW_ID,
+          feedback: [
+            { id: 'feedback-a', interviewer_id: 'user-a' },
+            { id: 'feedback-b', interviewer_id: 'user-b' },
+          ],
+        }],
+      }),
+    },
+    users: { findMany: async () => [{ id: 'user-a' }] },
+  };
+  const result = await recruitment.getCandidate(db, COMPANY_A, 'candidate-a');
+  assert.deepEqual(result.interviews[0].feedback.map((row) => row.id), ['feedback-a']);
+});
+
+
+test('candidate list hides a corrupted cross-company job and requisition relation', async () => {
+  const db = {
+    candidates: {
+      findMany: async (args) => {
+        assert.equal(args.where.company_id, COMPANY_A);
+        // The returned relation is sanitized below; Prisma include shape is covered by service source.
+        return [{
+          id: 'candidate-a',
+          company_id: COMPANY_A,
+          job: {
+            id: 'job-b',
+            company_id: COMPANY_B,
+            requisition: { company_id: COMPANY_B, deleted_at: null, job_title: 'Company B confidential role' },
+          },
+        }];
+      },
+    },
+  };
+  const result = await recruitment.listCandidates(db, COMPANY_A, {});
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].job, null);
+});
+
+test('candidate detail hides a corrupted cross-company job and requisition relation', async () => {
+  const db = {
+    candidates: {
+      findFirst: async (args) => {
+        assert.deepEqual(args.where, { id: 'candidate-a', company_id: COMPANY_A, deleted_at: null });
+        assert.equal(args.include.job.include.requisition.select.company_id, true);
+        return {
+          id: 'candidate-a',
+          company_id: COMPANY_A,
+          job: {
+            id: 'job-b',
+            company_id: COMPANY_B,
+            requisition: { company_id: COMPANY_B, deleted_at: null, job_title: 'Company B confidential role' },
+          },
+          interviews: [],
+        };
+      },
+    },
+  };
+  const result = await recruitment.getCandidate(db, COMPANY_A, 'candidate-a');
+  assert.equal(result.job, null);
+});
+
+test('candidate reads retain a valid same-company job relation', async () => {
+  const job = {
+    id: 'job-a',
+    company_id: COMPANY_A,
+    requisition: { company_id: COMPANY_A, deleted_at: null, job_title: 'Company A role' },
+  };
+  const db = {
+    candidates: { findMany: async () => [{ id: 'candidate-a', company_id: COMPANY_A, job }] },
+  };
+  const result = await recruitment.listCandidates(db, COMPANY_A, {});
+  assert.deepEqual(result.items[0].job, job);
+});
+
+test('candidate conversion rejects a corrupted foreign-company job before employee creation', async () => {
+  let employeeCreated = false;
+  const tx = {
+    candidates: {
+      findFirst: async () => ({
+        id: 'candidate-a',
+        company_id: COMPANY_A,
+        stage: 'offer',
+        converted_employee_id: null,
+        job: {
+          company_id: COMPANY_B,
+          requisition: { company_id: COMPANY_B, deleted_at: null },
+        },
+      }),
+    },
+    offers: { findFirst: async () => null },
+    employees: { create: async () => { employeeCreated = true; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    recruitment.convertToEmployee(db, COMPANY_A, 'candidate-a'),
+    /JOB_NOT_FOUND_OR_NOT_IN_COMPANY/
+  );
+  assert.equal(employeeCreated, false);
+});
+
+
+test('candidate creation rejects a foreign-company job even if a corrupted lookup returns it', async () => {
+  let lookupWhere;
+  let candidateCreated = false;
+  let historyCreated = false;
+  const tx = {
+    job_postings: {
+      findFirst: async ({ where }) => {
+        lookupWhere = where;
+        return {
+          id: 'job-b',
+          company_id: COMPANY_B,
+          requisition: { company_id: COMPANY_B, deleted_at: null },
+        };
+      },
+    },
+    candidates: {
+      findFirst: async () => null,
+      create: async () => { candidateCreated = true; },
+    },
+    candidate_stage_history: { create: async () => { historyCreated = true; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+
+  await assert.rejects(
+    recruitment.addCandidate(db, COMPANY_A, { jobId: 'job-b', firstName: 'Candidate' }),
+    /JOB_NOT_FOUND_OR_NOT_IN_COMPANY/
+  );
+  assert.deepEqual(lookupWhere, { id: 'job-b', company_id: COMPANY_A, status: 'active' });
+  assert.equal(candidateCreated, false);
+  assert.equal(historyCreated, false);
+});
+
+test('candidate creation accepts an active same-company job and records company ownership', async () => {
+  let createdData;
+  let historyData;
+  let transactionOptions;
+  const tx = {
+    job_postings: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'job-a', company_id: COMPANY_A, status: 'active' });
+        return {
+          id: 'job-a',
+          company_id: COMPANY_A,
+          requisition: { company_id: COMPANY_A, deleted_at: null },
+        };
+      },
+    },
+    candidates: {
+      findFirst: async ({ where }) => {
+        assert.equal(where.company_id, COMPANY_A);
+        return null;
+      },
+      create: async ({ data }) => {
+        createdData = data;
+        return { id: 'candidate-a', ...data };
+      },
+    },
+    candidate_stage_history: { create: async ({ data }) => { historyData = data; } },
+  };
+  const db = {
+    $transaction: async (callback, options) => {
+      transactionOptions = options;
+      return callback(tx);
+    },
+  };
+
+  const result = await recruitment.addCandidate(db, COMPANY_A, {
+    jobId: 'job-a',
+    firstName: 'Candidate',
+    lastName: 'A',
+  });
+
+  assert.equal(result.candidate.company_id, COMPANY_A);
+  assert.equal(result.candidate.job_id, 'job-a');
+  assert.equal(createdData.company_id, COMPANY_A);
+  assert.equal(createdData.job_id, 'job-a');
+  assert.deepEqual(historyData, {
+    candidate_id: 'candidate-a',
+    to_stage: 'applied',
+    notes: 'Candidate added',
+  });
+  assert.deepEqual(transactionOptions, { isolationLevel: 'Serializable' });
 });

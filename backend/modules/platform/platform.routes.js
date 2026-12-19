@@ -14,6 +14,9 @@ const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const logger = require('../../shared/utils/logger');
+const auth = require('../../shared/middleware/auth');
+const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
+const { checkPermission } = require('../../shared/middleware/permission');
 
 /**
  * Constants for GSTIN analysis
@@ -71,14 +74,42 @@ router.post('/admin-bootstrap/request', adminBootstrapLimiter, requestAdminBoots
 router.post('/admin-bootstrap/complete', adminBootstrapLimiter, completeAdminBootstrapRecovery);
 
 
-router.post('/link-branch', async (req, res) => {
+const branchLinkLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+router.post('/link-branch', auth, requireCompanyContext, checkPermission('settings', 'edit'), branchLinkLimiter, async (req, res) => {
   const { gstin, targetTenantId, branchNo, branchName, city, state, pincode } = req.body || {};
   if (!gstin || !targetTenantId) {
     return sendError(res, ERROR_CODES.VALIDATION, 'gstin and targetTenantId are required', 400);
   }
 
+  const authenticatedTenantId = req.user?.centralTenantId || req.tenant?.id;
+  if (!authenticatedTenantId || String(targetTenantId) !== String(authenticatedTenantId) ||
+      String(req.tenant?.id || '') !== String(authenticatedTenantId)) {
+    return sendError(res, ERROR_CODES.FORBIDDEN, 'You may request a branch link only for your authenticated tenant.', 403);
+  }
+
   try {
-    const result = await requestBranchLink(gstin, targetTenantId, {
+    await req.db.audit_logs.create({
+      data: {
+        company_id: req.user.companyId,
+        user_id: req.user.id,
+        module: 'platform',
+        action: 'branch_link_request_initiated',
+        record_type: 'tenant_branch_link',
+        new_values: JSON.stringify({
+          tenantId: authenticatedTenantId,
+          gstinSuffix: String(gstin).slice(-4),
+          branchNo: branchNo || null,
+        }),
+        ip_address: req.ip,
+      },
+    });
+    const result = await requestBranchLink(gstin, authenticatedTenantId, {
       branchNo,
       branchName,
       city,
@@ -88,8 +119,8 @@ router.post('/link-branch', async (req, res) => {
     });
     return res.json(result);
   } catch (err) {
-    console.error('[platform/link-branch] Error:', err.message);
-    return res.status(400).json({ success: false, message: err.message || 'Unable to create branch link request' });
+    logger.warn('[platform/link-branch] Request failed', { message: err.message, userId: req.user?.id });
+    return sendError(res, ERROR_CODES.VALIDATION, err.message || 'Unable to create branch link request', 400);
   }
 });
 

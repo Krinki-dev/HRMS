@@ -60,3 +60,42 @@ test('Full & Final payment requires an actor distinct from both creator and appr
   assert.throws(() => _test.assertSeparationOfDuties({ created_by: 'hr-a', approved_by: 'hr-b' }, 'hr-b', 'pay'), /SEPARATION_OF_DUTIES_REQUIRED/);
   assert.doesNotThrow(() => _test.assertSeparationOfDuties({ created_by: 'hr-a', approved_by: 'hr-b' }, 'finance-c', 'pay'));
 });
+
+test('FnF settlement lookup binds the scoped exit and employee together', async () => {
+  let captured;
+  let countWhere;
+  const tx = {
+    fnf_settlements: {
+      findFirst: async (args) => { captured = args; return null; },
+      count: async ({ where }) => { countWhere = where; return 0; },
+    },
+  };
+
+  const settlement = await _test.findCompanySettlement(tx, 'exit-company-a', 'employee-company-a');
+
+  assert.equal(settlement, null);
+  assert.deepEqual(captured.where, {
+    exit_id: 'exit-company-a',
+    employee_id: 'employee-company-a',
+  });
+  assert.deepEqual(countWhere, { exit_id: 'exit-company-a' });
+});
+
+test('FnF settlement lookup fails closed on a foreign employee without loading the foreign row', async () => {
+  let countWhere;
+  const tx = {
+    fnf_settlements: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { exit_id: 'exit-company-a', employee_id: 'employee-company-a' });
+        return null;
+      },
+      count: async ({ where }) => { countWhere = where; return 1; },
+    },
+  };
+
+  await assert.rejects(
+    _test.findCompanySettlement(tx, 'exit-company-a', 'employee-company-a'),
+    /SETTLEMENT_NOT_FOUND/
+  );
+  assert.deepEqual(countWhere, { exit_id: 'exit-company-a' });
+});

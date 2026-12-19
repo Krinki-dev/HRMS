@@ -18,7 +18,7 @@ const { buildOtpIdentifier } = require('../../shared/utils/otpIdentity');
 const authService = {
   // ─── Token Management ───────────────────────────────────────────────
 
-  signAccessToken(user, permissions, centralTenantId = null) {
+  signAccessToken(user, permissions, centralTenantId = null, centralPrincipalId = null, tokenVersion = 0) {
     return jwt.sign(
       {
         id: user.id,
@@ -26,6 +26,8 @@ const authService = {
         companyId: user.company_id,
         centralTenantId: centralTenantId || null,
         tenantId: centralTenantId || null,
+        centralPrincipalId: centralPrincipalId || null,
+        tokenVersion: Number(tokenVersion) || 0,
         role: user.role?.name || 'employee',
         permissions,
         email: user.email,
@@ -35,9 +37,9 @@ const authService = {
     );
   },
 
-  signRefreshToken(userId, centralTenantId = null, companyId = null) {
+  signRefreshToken(userId, centralTenantId = null, companyId = null, centralPrincipalId = null, tokenVersion = 0) {
     return jwt.sign(
-      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, jti: crypto.randomUUID() },
+      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, centralPrincipalId: centralPrincipalId || null, tokenVersion: Number(tokenVersion) || 0, jti: crypto.randomUUID() },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
     );
@@ -69,6 +71,18 @@ const authService = {
     } catch { return {}; }
   },
 
+  hasValidCompanyRelations(user) {
+    if (!user || !user.role || user.role.deleted_at) return false;
+    const roleIsCompanyOwned = user.role.company_id === user.company_id;
+    const roleIsGlobalSystem = user.role.company_id == null && user.role.is_system === true;
+    if (!roleIsCompanyOwned && !roleIsGlobalSystem) return false;
+    if (user.employee_id && (
+      !user.employee
+      || user.employee.company_id !== user.company_id
+    )) return false;
+    return true;
+  },
+
   buildUserPayload(user, permissions, tenantInfo = {}, isPlatformAdmin = false) {
     const firstName = user.employee?.first_name || '';
     const lastName = user.employee?.last_name || '';
@@ -87,7 +101,7 @@ const authService = {
         id: user.employee.id || null,
         firstName: user.employee.first_name,
         lastName: user.employee.last_name,
-        photoUrl: user.employee.photo_url || null,
+        photoUrl: user.employee.photo_url ? `/employees/${user.employee.id}/photo` : null,
       } : null,
       plan: tenantInfo.plan || 'free',
       isSetupComplete: tenantInfo.isSetupComplete ?? true,
@@ -174,8 +188,6 @@ const authService = {
         INNER JOIN tenants t ON t.id = ui.company_id
         WHERE LOWER(ui.email) = ${normalizedEmail}
           AND ui.is_active = true
-          AND t.is_active = true
-          AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
           AND (${selectedTenantId}::uuid IS NULL OR ui.company_id = ${selectedTenantId}::uuid)
         ORDER BY ui.company_id
@@ -271,31 +283,56 @@ const authService = {
 
   async verifyOtp(db, tenantId, companyId, email, otp, purpose) {
     const identifier = buildOtpIdentifier(tenantId, companyId, email);
-    const otpRecord = await db.otp_store.findFirst({
-      where: {
-        identifier,
-        purpose,
-        expires_at: { gt: new Date() },
-      },
-      orderBy: { created_at: 'desc' },
-    });
-
-    if (!otpRecord) return { valid: false, message: 'Invalid or expired OTP' };
-
-    const otpHash = crypto.createHash('sha256').update(otp.trim()).digest('hex');
-    if (otpHash !== otpRecord.otp_hash) {
-      await db.otp_store.update({
-        where: { id: otpRecord.id },
-        data: { attempts: otpRecord.attempts + 1 }
+    const now = new Date();
+    return db.$transaction(async (tx) => {
+      const otpRecord = await tx.otp_store.findFirst({
+        where: {
+          identifier,
+          purpose,
+          expires_at: { gt: now },
+        },
+        orderBy: { created_at: 'desc' },
       });
-      if (otpRecord.attempts + 1 >= 5) {
-        await db.otp_store.delete({ where: { id: otpRecord.id } });
-      }
-      return { valid: false, message: 'Invalid OTP' };
-    }
 
-    await db.otp_store.delete({ where: { id: otpRecord.id } });
-    return { valid: true };
+      if (!otpRecord) return { valid: false, message: 'Invalid or expired OTP' };
+
+      const otpHash = crypto.createHash('sha256').update(otp.trim()).digest('hex');
+      if (otpHash !== otpRecord.otp_hash) {
+        const attempt = await tx.otp_store.updateMany({
+          where: {
+            id: otpRecord.id,
+            attempts: { lt: 5 },
+            expires_at: { gt: now },
+          },
+          data: { attempts: { increment: 1 } },
+        });
+        if (attempt.count === 1) {
+          const updatedOtp = await tx.otp_store.findUnique({
+            where: { id: otpRecord.id },
+            select: { attempts: true },
+          });
+          if (updatedOtp?.attempts >= 5) {
+            await tx.otp_store.deleteMany({
+              where: { id: otpRecord.id, attempts: { gte: 5 } },
+            });
+          }
+        }
+        return { valid: false, message: 'Invalid OTP' };
+      }
+
+      const consumed = await tx.otp_store.deleteMany({
+        where: {
+          id: otpRecord.id,
+          identifier,
+          purpose,
+          otp_hash: otpHash,
+          expires_at: { gt: now },
+        },
+      });
+      return consumed.count === 1
+        ? { valid: true }
+        : { valid: false, message: 'Invalid or expired OTP' };
+    }, { isolationLevel: 'Serializable' });
   },
 
   async resolveUserIdentity(db, tenantId, email, requestedCompanyId = null) {
@@ -360,7 +397,7 @@ const authService = {
       },
       include: { role: true, employee: true, company: true },
     });
-    if (!user || !user.company?.is_active || user.company.deleted_at) {
+    if (!user || !user.company?.is_active || user.company.deleted_at || !this.hasValidCompanyRelations(user)) {
       return { success: false, code: 'ACCOUNT_INACTIVE' };
     }
     if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
@@ -378,28 +415,55 @@ const authService = {
     return { success: true, user };
   },
 
-  async isPlatformAdmin(userId) {
-    if (!process.env.CENTRAL_DATABASE_URL) return false;
+  async getCentralPrincipal(userId, tenantId, principalId = null) {
+    if (!process.env.CENTRAL_DATABASE_URL || !userId || !tenantId) return null;
     try {
       const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-        SELECT is_platform_admin FROM central_user_index
-        WHERE user_id = ${userId}::uuid AND is_active = true
-        LIMIT 1
+        SELECT ui.id, ui.company_id, ui.user_id, ui.is_platform_admin
+        FROM central_user_index ui
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE ui.user_id = ${userId}::uuid
+          AND ui.company_id = ${tenantId}::uuid
+          AND ui.is_active = true
+          AND t.deleted_at IS NULL
+          AND (${principalId}::uuid IS NULL OR ui.id = ${principalId}::uuid)
+        ORDER BY ui.id
+        LIMIT 2
       `);
-      return rows.length > 0 ? rows[0].is_platform_admin : false;
-    } catch { return false; }
+      // A tenant/user pair must resolve to exactly one Central principal.
+      // Missing or ambiguous bindings never grant platform-admin privileges.
+      return rows.length === 1 ? rows[0] : null;
+    } catch {
+      return null;
+    }
   },
 
-  async isPlatformAdminByEmail(email) {
-    if (!process.env.CENTRAL_DATABASE_URL) return false;
+  async isPlatformAdmin(userId, tenantId, principalId = null) {
+    const principal = await this.getCentralPrincipal(userId, tenantId, principalId);
+    return principal?.is_platform_admin === true;
+  },
+
+  async isPlatformAdminByEmail(email, tenantId, principalId = null) {
+    if (!process.env.CENTRAL_DATABASE_URL || !email || !tenantId) return false;
     try {
       const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-        SELECT is_platform_admin FROM central_user_index
-        WHERE email = ${email.toLowerCase().trim()} AND is_active = true
-        LIMIT 1
+        SELECT ui.id, ui.is_platform_admin
+        FROM central_user_index ui
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE LOWER(ui.email) = ${email.toLowerCase().trim()}
+          AND ui.company_id = ${tenantId}::uuid
+          AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
+          AND t.deleted_at IS NULL
+          AND (${principalId}::uuid IS NULL OR ui.id = ${principalId}::uuid)
+        ORDER BY ui.id
+        LIMIT 2
       `);
-      return rows.length > 0 ? rows[0].is_platform_admin : false;
-    } catch { return false; }
+      return rows.length === 1 && rows[0].is_platform_admin === true;
+    } catch {
+      return false;
+    }
   },
 
   // ─── Alternative Lookup Methods (Phone, User ID) ────────────────────

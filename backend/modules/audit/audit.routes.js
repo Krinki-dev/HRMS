@@ -4,6 +4,7 @@ const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission } = require('../../shared/middleware/permission');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { buildAuditWhere } = require('./auditQuery');
 
 router.use(auth);
 router.use(requireCompanyContext);
@@ -70,36 +71,25 @@ router.get('/', checkPermission('settings', 'view'), async (req, res) => {
     const companyId       = req.user.companyId;
     const take            = Math.min(parseInt(limit, 10) || 50, 200);
 
-    const where = {
-      company_id: companyId,
-      ...(mod      && { module:      mod }),
-      ...(action   && { action }),
-      ...(userId   && { user_id:     userId }),
-      ...(recordId && { record_id:   recordId }),
-      ...(from || to) && {
-        created_at: {
-          ...(from && { gte: new Date(from) }),
-          ...(to   && { lte: new Date(to + 'T23:59:59.999Z') }),
-        },
-      },
-      ...(search && {
-        OR: [
-          { new_values: { contains: search } },
-          { old_values: { contains: search } },
-          { record_id:  { contains: search } },
-        ],
-      }),
-      
-      ...(!canSeeSensitive && { action: { not: 'view_sensitive' } }),
-    };
+    const where = buildAuditWhere({
+      companyId,
+      module: mod,
+      action,
+      userId,
+      recordId,
+      from,
+      to,
+      search,
+      canSeeSensitive,
+    });
 
     const total = await prisma.audit_logs.count({ where });
 
     const rows = await prisma.audit_logs.findMany({
       where,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       take: take + 1,
-      cursor: cursor ? { id: cursor } : undefined,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     const hydratedRows = await attachCompanyActors(prisma, companyId, rows);
 

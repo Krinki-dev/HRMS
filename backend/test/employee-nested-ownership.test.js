@@ -7,10 +7,14 @@ const path = require('node:path');
 const extended = require('../modules/employees/employees.extended.service');
 
 const COMPANY_A = 'company-a';
-const FOREIGN_EMPLOYEE = 'employee-from-company-b';
+const FOREIGN_EMPLOYEE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const ACTIVE_EMPLOYEE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 function foreignParentDb() {
-  const db = { employees: { findFirst: async () => null } };
+  const db = {
+    employees: { findFirst: async () => null },
+    $queryRaw: async () => [],
+  };
   db.$transaction = (callback) => callback(db);
   return db;
 }
@@ -47,6 +51,55 @@ test('all nested employee address, education, family, and previous-employment op
   }
 });
 
+test('nested address reads and writes hold the authenticated employee ownership lock', async () => {
+  let lock;
+  let mutation;
+  const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async (strings, ...values) => {
+      lock = { sql: strings.join('?'), values };
+      return [{ id: ACTIVE_EMPLOYEE }];
+    },
+    employee_addresses: {
+      findFirst: async () => ({ id: 'address-a' }),
+      updateMany: async (args) => { mutation = args; return { count: 1 }; },
+    },
+  };
+
+  await extended.addressService.upsert(db, COMPANY_A, ACTIVE_EMPLOYEE, 'local', {
+    houseNo: '12',
+    street: 'Main Road',
+  });
+
+  assert.match(lock.sql, /company_id = \?/);
+  assert.match(lock.sql, /status = 'active'/);
+  assert.match(lock.sql, /deleted_at IS NULL/);
+  assert.match(lock.sql, /FOR SHARE/);
+  assert.deepEqual(lock.values, [ACTIVE_EMPLOYEE, COMPANY_A]);
+  assert.deepEqual(mutation.where, {
+    id: 'address-a',
+    employee_id: ACTIVE_EMPLOYEE,
+    deleted_at: null,
+  });
+});
+
+test('nested address reads fail before child lookup when the employee ownership lock misses', async () => {
+  let childRead = false;
+  const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async () => [],
+    employee_addresses: {
+      findMany: async () => { childRead = true; return []; },
+    },
+  };
+
+  await assert.rejects(
+    () => extended.addressService.getAll(db, COMPANY_A, FOREIGN_EMPLOYEE),
+    /NOT_FOUND/,
+  );
+  assert.equal(childRead, false);
+});
+
 test('nested employee controllers pass the authenticated company to every child service', () => {
   const controller = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.extended.controller.js'), 'utf8');
   for (const serviceName of ['addressService', 'educationService', 'familyService', 'prevEmploymentService']) {
@@ -80,6 +133,7 @@ test('onboarding draft saveStep rejects a foreign or inactive employee link befo
   let draftLookup = false;
   let draftUpdate = false;
   const db = {
+    $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => null },
     employee_onboarding_draft: {
       findFirst: async () => { draftLookup = true; return { completed_steps: '[]' }; },
@@ -98,10 +152,14 @@ test('onboarding draft saveStep rejects a foreign or inactive employee link befo
 test('onboarding draft saveStep accepts only an active employee in the same company', async () => {
   let update;
   const db = {
+    $transaction: async (callback, options) => {
+      assert.deepEqual(options, { isolationLevel: 'Serializable' });
+      return callback(db);
+    },
     employees: { findFirst: async ({ where }) => {
       assert.equal(where.company_id, COMPANY_A);
       assert.deepEqual(where.status, { in: ['active', 'probation', 'notice'] });
-      return { id: 'employee-a' };
+      return { id: ACTIVE_EMPLOYEE };
     } },
     employee_onboarding_draft: {
       findFirst: async () => ({ completed_steps: '[]' }),
@@ -109,7 +167,75 @@ test('onboarding draft saveStep accepts only an active employee in the same comp
     },
   };
 
-  await extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, 'employee-a');
-  assert.equal(update.data.employee_id, 'employee-a');
+  await extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, ACTIVE_EMPLOYEE);
+  assert.equal(update.data.employee_id, ACTIVE_EMPLOYEE);
   assert.equal(update.where.company_id, COMPANY_A);
+});
+
+
+test('onboarding draft reads suppress foreign employee identifiers and completion fails closed', async () => {
+  const foreignDraft = {
+    id: 'draft-a',
+    employee_id: FOREIGN_EMPLOYEE,
+    current_step: 1,
+    completed_steps: '[]',
+    step1_data: '{}',
+    step2_data: '{}',
+    step3_data: '[]',
+    step4_data: '[]',
+    step5_data: '[]',
+    step6_data: '[]',
+    step7_data: '{}',
+    step8_data: '{}',
+  };
+  const db = {
+    employees: {
+      findFirst: async ({ where }) => {
+        assert.equal(where.company_id, COMPANY_A);
+        return null;
+      },
+      findMany: async ({ where }) => {
+        assert.equal(where.company_id, COMPANY_A);
+        return [];
+      },
+    },
+    employee_onboarding_draft: {
+      findFirst: async () => foreignDraft,
+      findMany: async () => [foreignDraft],
+      updateMany: async () => { throw new Error('foreign-linked draft must not be completed'); },
+    },
+  };
+
+  const detail = await extended.draftService.getDraft(db, COMPANY_A, 'draft-a');
+  assert.equal(detail.employeeId, null);
+
+  const listed = await extended.draftService.listDrafts(db, COMPANY_A);
+  assert.equal(listed[0].employeeId, null);
+
+  await assert.rejects(
+    () => extended.draftService.completeDraft(db, COMPANY_A, 'draft-a'),
+    /NOT_FOUND/,
+  );
+});
+
+
+test('onboarding draft saveStep rejects malformed employee UUID before any database lookup', async () => {
+  let employeeLookup = false;
+  let draftLookup = false;
+  let draftUpdate = false;
+  const db = {
+    employees: { findFirst: async () => { employeeLookup = true; return null; } },
+    employee_onboarding_draft: {
+      findFirst: async () => { draftLookup = true; return { completed_steps: '[]' }; },
+      updateMany: async () => { draftUpdate = true; return { count: 1 }; },
+    },
+  };
+
+  await assert.rejects(
+    () => extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, 'not-a-uuid'),
+    { message: 'INVALID_EMPLOYEE_ID' }
+  );
+  assert.equal(employeeLookup, false);
+  assert.equal(draftLookup, false);
+  assert.equal(draftUpdate, false);
 });

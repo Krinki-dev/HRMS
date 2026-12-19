@@ -117,7 +117,7 @@ function buildDependentInventoryQuery({ sourceSchema, table, relations, rootTabl
   return {
     sql: `SELECT
       COUNT(*) FILTER (WHERE ${ownerPredicate})::text AS tenant_owned_rows,
-      COUNT(*) FILTER (WHERE ${rootAlias}.${quoteIdentifier(rootKey)} IS NULL OR (${rootTable !== 'companies' ? `${rootAlias}.${quoteIdentifier('company_id')} IS NULL` : 'FALSE'}))::text AS orphan_rows,
+      COUNT(*) FILTER (WHERE (${rootAlias}.${quoteIdentifier(rootKey)} IS NULL OR (${rootTable !== 'companies' ? `${rootAlias}.${quoteIdentifier('company_id')} IS NULL` : 'FALSE'})) AND NOT (${nullablePredicate}))::text AS orphan_rows,
       COUNT(*) FILTER (WHERE ${nullablePredicate})::text AS nullable_reference_rows
       FROM ${from}`,
   };

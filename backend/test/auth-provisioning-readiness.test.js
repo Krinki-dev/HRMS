@@ -44,8 +44,9 @@ test('phone, employee ID and email-plus-phone lookups return all eligible tenant
 });
 
 test('refresh tokens and refresh resolution remain bound to the selected workspace', () => {
-  assert.match(authSource, /signRefreshToken\(userId, centralTenantId = null, companyId = null\)/);
-  assert.match(authSource, /centralTenantId: centralTenantId \|\| null, companyId: companyId \|\| null/);
+  assert.match(authSource, /signAccessToken\(user, permissions, centralTenantId = null, centralPrincipalId = null, tokenVersion = 0\)/);
+  assert.match(authSource, /signRefreshToken\(userId, centralTenantId = null, companyId = null, centralPrincipalId = null, tokenVersion = 0\)/);
+  assert.match(authSource, /centralTenantId: centralTenantId \|\| null, companyId: companyId \|\| null, centralPrincipalId: centralPrincipalId \|\| null, tokenVersion: Number\(tokenVersion\) \|\| 0/);
   const refreshStart = authRoutesSource.indexOf("router.post('/refresh'");
   const refreshEnd = authRoutesSource.indexOf("router.post('/logout'", refreshStart);
   const refreshBlock = authRoutesSource.slice(refreshStart, refreshEnd);
@@ -53,6 +54,8 @@ test('refresh tokens and refresh resolution remain bound to the selected workspa
   assert.match(refreshBlock, /central_user_index\.findMany/);
   assert.match(refreshBlock, /memberships\.length !== 1/);
   assert.match(refreshBlock, /decoded\.companyId/);
+  assert.match(refreshBlock, /getCentralPrincipal\(/);
+  assert.match(refreshBlock, /decoded\.centralPrincipalId/);
   assert.match(refreshBlock, /setRefreshCookie\(res, rotatedRefreshToken\)/);
 });
 

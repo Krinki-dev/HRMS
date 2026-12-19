@@ -4,10 +4,14 @@ const { randomUUID } = require('node:crypto');
 const { decrypt } = require('../../shared/utils/encryption');
 
 function validateSalaryComponents(components) {
+  const allowedCodes = new Set([
+    'basic', 'hra', 'da', 'ta', 'overtime',
+    'conveyance', 'medical', 'special', 'lta', 'pf', 'esi', 'pt', 'tds',
+  ]);
   if (!Array.isArray(components)) throw new Error('INVALID_SALARY_COMPONENTS');
   const seen = new Set();
   for (const component of components) {
-    if (!component || !['basic', 'hra', 'da', 'ta', 'overtime'].includes(component.code) || seen.has(component.code)) {
+    if (!component || !allowedCodes.has(component.code) || seen.has(component.code)) {
       throw new Error('INVALID_SALARY_COMPONENTS');
     }
     seen.add(component.code);
@@ -16,8 +20,59 @@ function validateSalaryComponents(components) {
     if (['basic', 'hra'].includes(component.code) && value > 100) throw new Error('INVALID_SALARY_COMPONENTS');
     if (['da', 'ta'].includes(component.code) && !Number.isSafeInteger(value)) throw new Error('INVALID_SALARY_COMPONENTS');
     if (component.code === 'overtime' && value > 5) throw new Error('INVALID_SALARY_COMPONENTS');
+    if (component.type != null && !['earning', 'deduction'].includes(component.type)) {
+      throw new Error('INVALID_SALARY_COMPONENTS');
+    }
+    if (component.calculationType != null && !['percentage', 'fixed'].includes(component.calculationType)) {
+      throw new Error('INVALID_SALARY_COMPONENTS');
+    }
   }
   return components;
+}
+
+async function assertCompanyLeaveEncashments(tx, companyId, encashments) {
+  if (!encashments.length) return;
+  const employeeIds = [...new Set(encashments.map((row) => row.employee_id))];
+  const leaveTypeIds = [...new Set(encashments.map((row) => row.leave_type_id))];
+  const [employees, leaveTypes] = await Promise.all([
+    tx.employees.findMany({
+      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    }),
+    tx.leave_types.findMany({
+      where: { id: { in: leaveTypeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    }),
+  ]);
+  if (employees.length !== employeeIds.length || leaveTypes.length !== leaveTypeIds.length) {
+    throw new Error('INVALID_LEAVE_ENCASHMENT_OWNERSHIP');
+  }
+}
+
+async function assertCompanyPayrollBonuses(tx, companyId, bonuses) {
+  if (!bonuses.length) return;
+  const employeeIds = [...new Set(bonuses.map((row) => row.employee_id))];
+  const employees = await tx.employees.findMany({
+    where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+    select: { id: true },
+  });
+  if (employees.length !== employeeIds.length) throw new Error('INVALID_PAYROLL_BONUS_OWNERSHIP');
+}
+
+function sanitizeEmployeeOrgReferences(employee, companyId) {
+  if (!employee) return employee;
+  const safe = { ...employee };
+  for (const relationName of ['department', 'designation']) {
+    const relation = safe[relationName];
+    if (!relation) continue;
+    if (relation.company_id !== companyId) {
+      safe[relationName] = null;
+      continue;
+    }
+    const { company_id: _companyId, ...publicFields } = relation;
+    safe[relationName] = publicFields;
+  }
+  return safe;
 }
 
 const payrollService = {
@@ -125,8 +180,15 @@ const payrollService = {
           select: { id: true },
         });
         if (previousPayslips.length > 0) {
-          await tx.leave_encashments.updateMany({
+          const previousEncashments = await tx.leave_encashments.findMany({
             where: { payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
+            // Ownership validation needs identifiers only. Do not load foreign
+            // encashment amounts or notes before the company check.
+            select: { id: true, employee_id: true, leave_type_id: true },
+          });
+          await assertCompanyLeaveEncashments(tx, companyId, previousEncashments);
+          await tx.leave_encashments.updateMany({
+            where: { id: { in: previousEncashments.map((row) => row.id) }, status: 'paid' },
             data: { status: 'approved', payslip_id: null },
           });
         }
@@ -144,7 +206,7 @@ const payrollService = {
           },
           include: {
             salaries: {
-              include: { salary_structure: { select: { components: true } } },
+              include: { salary_structure: { select: { company_id: true, deleted_at: true, components: true } } },
               where: {
                 effective_from: { lte: endDate },
                 OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
@@ -164,6 +226,7 @@ const payrollService = {
           ? await tx.employee_shifts.findMany({
               where: {
                 employee_id: { in: companyEmpIds },
+                deleted_at: null,
                 effective_from: { lte: endDate },
                 OR: [{ effective_to: null }, { effective_to: { gt: startDate } }],
                 shift: { company_id: companyId, deleted_at: null },
@@ -282,6 +345,7 @@ const payrollService = {
               },
             })
           : [];
+        await assertCompanyLeaveEncashments(tx, companyId, encashments);
 
         const encashMap = {};
         for (const e of encashments) {
@@ -289,8 +353,12 @@ const payrollService = {
         }
 
         const bonuses = await tx.payroll_bonuses.findMany({
-          where: { payroll_run_id: runId, employee_id: { in: companyEmpIds } },
+          where: { payroll_run_id: runId },
+          // The preflight validates employee ownership; avoid reading amount,
+          // notes or other payroll-sensitive fields until it succeeds.
+          select: { id: true, employee_id: true },
         });
+        await assertCompanyPayrollBonuses(tx, companyId, bonuses);
         const bonusMap = {};
         for (const b of bonuses) {
           bonusMap[b.employee_id] = (bonusMap[b.employee_id] || 0) + b.amount;
@@ -302,6 +370,9 @@ const payrollService = {
         for (const emp of employees) {
           const salary = emp.salaries[0];
           if (!salary) continue;
+          if (salary.salary_structure?.company_id !== companyId || salary.salary_structure?.deleted_at !== null) {
+            throw new Error('INVALID_EMPLOYEE_SALARY_OWNERSHIP');
+          }
 
           const att = attMap[emp.id] || { present: 0, onLeave: 0, otHours: 0, byDate: {} };
           const approvedLeave = leaveByEmployeeDate[emp.id] || {};
@@ -401,7 +472,14 @@ const payrollService = {
           const payslipId = payslipByEmployee.get(encashment.employee_id);
           if (!payslipId) continue;
           await tx.leave_encashments.updateMany({
-            where: { id: encashment.id, status: 'approved', payslip_id: null },
+            where: {
+              id: encashment.id,
+              employee_id: encashment.employee_id,
+              leave_type_id: encashment.leave_type_id,
+              status: 'approved',
+              add_to_payroll: true,
+              payslip_id: null,
+            },
             data: { status: 'paid', payslip_id: payslipId },
           });
         }
@@ -611,13 +689,23 @@ const payrollService = {
       select: { id: true },
     });
     if (payslips.length > 0) {
-      await tx.leave_encashments.updateMany({
+      const linkedEncashments = await tx.leave_encashments.findMany({
         where: { payslip_id: { in: payslips.map((payslip) => payslip.id) }, status: 'paid' },
+        select: { id: true, employee_id: true, leave_type_id: true },
+      });
+      await assertCompanyLeaveEncashments(tx, companyId, linkedEncashments);
+      await tx.leave_encashments.updateMany({
+        where: { id: { in: linkedEncashments.map((row) => row.id) }, status: 'paid' },
         data: { status: 'approved', payslip_id: null },
       });
     }
     await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
-    await tx.payroll_bonuses.deleteMany({ where: { payroll_run_id: runId } });
+    const runBonuses = await tx.payroll_bonuses.findMany({
+      where: { payroll_run_id: runId },
+      select: { id: true, employee_id: true },
+    });
+    await assertCompanyPayrollBonuses(tx, companyId, runBonuses);
+    await tx.payroll_bonuses.deleteMany({ where: { id: { in: runBonuses.map((bonus) => bonus.id) } } });
     await tx.payroll_runs.delete({ where: { id: runId } });
     return { deleted: true };
   }, { isolationLevel: 'Serializable' }),
@@ -633,8 +721,8 @@ const payrollService = {
         employee: {
           select: {
             id: true, first_name: true, last_name: true, employee_code: true,
-            department:  { select: { name: true } },
-            designation: { select: { name: true } },
+            department:  { select: { name: true, company_id: true } },
+            designation: { select: { name: true, company_id: true } },
             bank_accounts: {
               where:  { is_primary: true, deleted_at: null },
               select: { bank_name: true, ifsc_code: true, account_number: true },
@@ -658,7 +746,11 @@ const payrollService = {
       );
     }
 
-    return { data: filtered, run, cursor: filtered.at(-1)?.id || null, hasMore: payslips.length === limit };
+    const safeFiltered = filtered.map((payslip) => ({
+      ...payslip,
+      employee: sanitizeEmployeeOrgReferences(payslip.employee, companyId),
+    }));
+    return { data: safeFiltered, run, cursor: safeFiltered.at(-1)?.id || null, hasMore: payslips.length === limit };
   },
 
   getPayslip: async (db, runId, empId, companyId) => {
@@ -671,8 +763,8 @@ const payrollService = {
         employee: {
           select: {
             id: true, first_name: true, last_name: true, employee_code: true,
-            department:    { select: { name: true } },
-            designation:   { select: { name: true } },
+            department:    { select: { name: true, company_id: true } },
+            designation:   { select: { name: true, company_id: true } },
             uan_number: true, esi_ip_number: true,
             bank_accounts: { where: { is_primary: true, deleted_at: null }, take: 1 },
           },
@@ -680,7 +772,10 @@ const payrollService = {
       },
     });
     if (!payslip) throw new Error('NOT_FOUND');
-    return payslip;
+    return {
+      ...payslip,
+      employee: sanitizeEmployeeOrgReferences(payslip.employee, companyId),
+    };
   },
 
   updatePayslip: async (db, runId, empId, data, companyId) => db.$transaction(async (tx) => {
@@ -717,8 +812,12 @@ const payrollService = {
           OR: [{ effective_to: null }, { effective_to: { gt: monthStart } }],
         },
         orderBy: { effective_from: 'desc' },
+        include: { salary_structure: { select: { company_id: true, deleted_at: true } } },
       });
       if (!salary) throw new Error('NO_SALARY');
+      if (salary.salary_structure?.company_id !== companyId || salary.salary_structure?.deleted_at !== null) {
+        throw new Error('INVALID_EMPLOYEE_SALARY_OWNERSHIP');
+      }
 
       const paidDays = Math.max(0, payslip.working_days - lopDays);
       const ratio = payslip.working_days > 0 ? paidDays / payslip.working_days : 1;
@@ -809,8 +908,12 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
     if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_LOCKED');
 
+    // payroll_bonuses has no declared Employee relation. Read only the
+    // ownership identifiers first, then validate the Employee before loading
+    // or deleting any payroll-sensitive bonus fields.
     const bonus = await tx.payroll_bonuses.findFirst({
       where: { id: bonusId, payroll_run_id: runId },
+      select: { id: true, employee_id: true },
     });
     if (!bonus) throw new Error('NOT_FOUND');
     const employee = await tx.employees.findFirst({
@@ -826,9 +929,24 @@ const payrollService = {
     const structures = await db.salary_structures.findMany({
       where:   { company_id: companyId, deleted_at: null },
       orderBy: { created_at: 'desc' },
-      include: { _count: { select: { employee_salaries: true } } },
     });
-    return structures.map(s => ({ ...s, components: payrollService._parseJSON(s.components, []) }));
+    const structureIds = structures.map((structure) => structure.id);
+    const salaryCounts = structureIds.length
+      ? await db.employee_salaries.groupBy({
+          by: ['salary_structure_id'],
+          where: {
+            salary_structure_id: { in: structureIds },
+            employee: { company_id: companyId },
+          },
+          _count: { _all: true },
+        })
+      : [];
+    const countByStructure = new Map(salaryCounts.map((row) => [row.salary_structure_id, row._count._all]));
+    return structures.map((structure) => ({
+      ...structure,
+      _count: { employee_salaries: countByStructure.get(structure.id) || 0 },
+      components: payrollService._parseJSON(structure.components, []),
+    }));
   },
 
   createSalaryStructure: async (db, companyId, data) => {
@@ -842,7 +960,9 @@ const payrollService = {
   updateSalaryStructure: async (db, id, companyId, data) => {
     const s = await db.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
-    const assignedCount = await db.employee_salaries.count({ where: { salary_structure_id: id } });
+    const assignedCount = await db.employee_salaries.count({
+      where: { salary_structure_id: id, employee: { company_id: companyId } },
+    });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     const components = data.components === undefined ? s.components : JSON.stringify(validateSalaryComponents(data.components));
     return db.salary_structures.update({
@@ -857,7 +977,9 @@ const payrollService = {
   deleteSalaryStructure: async (db, id, companyId) => {
     const s = await db.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
-    const assignedCount = await db.employee_salaries.count({ where: { salary_structure_id: id } });
+    const assignedCount = await db.employee_salaries.count({
+      where: { salary_structure_id: id, employee: { company_id: companyId } },
+    });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     return db.salary_structures.update({ where: { id }, data: { deleted_at: new Date() } });
   },
@@ -999,12 +1121,18 @@ const payrollService = {
     const payslips = await db.payslips.findMany({
       where:   { payroll_run_id: run.id, employee: { company_id: companyId, deleted_at: null } },
       include: {
-        employee: { select: { first_name: true, last_name: true, employee_code: true, department: { select: { name: true } } } },
+        employee: { select: { first_name: true, last_name: true, employee_code: true, department: { select: { name: true, company_id: true } } } },
       },
       orderBy: { employee: { employee_code: 'asc' } },
     });
 
-    return { run, payslips };
+    return {
+      run,
+      payslips: payslips.map((payslip) => ({
+        ...payslip,
+        employee: sanitizeEmployeeOrgReferences(payslip.employee, companyId),
+      })),
+    };
   },
 
   bankTransferReport: async (db, companyId, month, year) => {

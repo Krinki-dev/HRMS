@@ -246,3 +246,28 @@ runs in the Backend Tests workflow against the disposable PostgreSQL service.
 This test does not connect to production or certify the live tenant baseline.
 The migration still requires baseline reconciliation and review before any
 production use.
+
+# Employee shift company-ownership integration test
+
+`employee-shift-company-ownership.integration.test.js` uses
+`OPERATIONAL_RESTRICTED_TEST_DATABASE_URL` and the restricted non-owner
+Operational application role. It seeds two companies in the same Operational
+database, then deliberately creates a corrupt assignment linking a Company A
+employee to a Company B shift. It verifies that Leave working-day calculation
+and Attendance check-in/check-out ignore the foreign shift's weekly-off policy,
+start time and scheduled hours. The fixture is removed after the test.
+
+The test skips when the restricted Operational test URL is not configured.
+It never connects to a production/customer database.
+
+## Run
+
+```bash
+OPERATIONAL_RESTRICTED_TEST_DATABASE_URL="postgresql://hrms_operational_app:...@localhost:5432/hrms_tenant_test?schema=public" \
+  node --test test/employee-shift-company-ownership.integration.test.js
+```
+
+
+# Scalar parent-reference company-ownership integration test
+
+`scalar-parent-reference-company-ownership.integration.test.js` uses `OPERATIONAL_RESTRICTED_TEST_DATABASE_URL` and the restricted non-owner Operational role. It creates two companies and verifies that Training creation rejects a foreign trainer Employee and foreign target Department, while accepting same-company references. It also verifies that Asset creation rejects a foreign Branch and accepts a same-company Branch. All fixtures are cleaned up after the test; it skips outside environments where the restricted Operational URL is not configured.

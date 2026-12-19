@@ -9,6 +9,9 @@ const express = require('express');
 const crypto  = require('crypto');
 const router  = express.Router();
 const auth    = require('../../../shared/middleware/auth');
+const requireCompanyContext = require('../../../shared/middleware/requireCompanyContext');
+const { checkPermission, checkModuleEnabled } = require('../../../shared/middleware/permission');
+const rateLimit = require('express-rate-limit');
 
 const {
   GSTIN_REGEX,
@@ -25,10 +28,41 @@ const {
   isGstRecordStale
 } = require('./gst.service');
 
-// In-memory task store (for progress tracking)
+// Bounded, company-owned progress cache. Task details expire after 24 hours.
 const taskStore = new Map();
+const assistedSessionOwners = new Map();
+const TASK_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_TASKS = 500;
+const MAX_ASSISTED_SESSIONS = 100;
+const gstReadLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
+const gstLookupLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+
+router.use(auth);
+router.use(requireCompanyContext);
+router.use(checkModuleEnabled('compliance'));
+
+function pruneStores() {
+  const cutoff = Date.now() - TASK_TTL_MS;
+  for (const [id, task] of taskStore.entries()) {
+    if (new Date(task.updatedAt).getTime() < cutoff) taskStore.delete(id);
+  }
+  for (const [id, owner] of assistedSessionOwners.entries()) {
+    if (owner.expiresAt <= Date.now()) assistedSessionOwners.delete(id);
+  }
+  while (taskStore.size >= MAX_TASKS) {
+    const oldest = taskStore.keys().next().value;
+    if (!oldest) break;
+    taskStore.delete(oldest);
+  }
+  while (assistedSessionOwners.size >= MAX_ASSISTED_SESSIONS) {
+    const oldest = assistedSessionOwners.keys().next().value;
+    if (!oldest) break;
+    assistedSessionOwners.delete(oldest);
+  }
+}
 
 function setTask(taskId, data) {
+  pruneStores();
   taskStore.set(taskId, { ...data, updatedAt: new Date().toISOString() });
 }
 
@@ -49,7 +83,7 @@ function addLog(taskId, message) {
 //  GET /api/gst/central/:gstin
 //  Retrieve cached GST record (no scraping)
 // ============================================================
-router.get('/central/:gstin', async (req, res) => {
+router.get('/central/:gstin', gstReadLimiter, checkPermission('compliance', 'view'), async (req, res) => {
   try {
     const gstin = (req.params.gstin || '').trim().toUpperCase();
     if (!GSTIN_REGEX.test(gstin)) {
@@ -95,7 +129,7 @@ router.get('/central/:gstin', async (req, res) => {
 //  POST /api/gst/automation/trigger/:gstin
 //  Start GST lookup (async) and return task ID
 // ============================================================
-router.post('/automation/trigger/:gstin', async (req, res) => {
+router.post('/automation/trigger/:gstin', gstLookupLimiter, checkPermission('compliance', 'create'), async (req, res) => {
   try {
     const gstin = (req.params.gstin || '').trim().toUpperCase();
     if (!GSTIN_REGEX.test(gstin)) {
@@ -125,7 +159,9 @@ router.post('/automation/trigger/:gstin', async (req, res) => {
       gstin,
       status: 'pending',
       logs: [{ timestamp: new Date().toISOString(), message: 'Task created' }],
-      startedAt: new Date().toISOString()
+      startedAt: new Date().toISOString(),
+      companyId: req.user.companyId,
+      userId: req.user.id,
     });
 
     console.log(`[GST] Created task ${taskId} for ${gstin}`);
@@ -196,7 +232,7 @@ router.post('/automation/trigger/:gstin', async (req, res) => {
 //  POST /api/gst/automation/assisted/start/:gstin
 //  Start assisted flow: return captcha image for user to solve
 // ============================================================
-router.post('/automation/assisted/start/:gstin', async (req, res) => {
+router.post('/automation/assisted/start/:gstin', gstLookupLimiter, checkPermission('compliance', 'create'), async (req, res) => {
   try {
     const gstin = (req.params.gstin || '').trim().toUpperCase();
     if (!GSTIN_REGEX.test(gstin)) {
@@ -218,6 +254,13 @@ router.post('/automation/assisted/start/:gstin', async (req, res) => {
     }
 
     const session = await createAssistedCaptchaSession(gstin);
+    if (!session?.sessionId) throw new Error('ASSISTED_SESSION_CREATION_FAILED');
+    pruneStores();
+    assistedSessionOwners.set(session.sessionId, {
+      companyId: req.user.companyId,
+      userId: req.user.id,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    });
     return res.json({
       success: true,
       cached: false,
@@ -239,10 +282,14 @@ router.post('/automation/assisted/start/:gstin', async (req, res) => {
 //  POST /api/gst/automation/assisted/submit/:sessionId
 //  Submit user-entered captcha and fetch GST result
 // ============================================================
-router.post('/automation/assisted/submit/:sessionId', async (req, res) => {
+router.post('/automation/assisted/submit/:sessionId', gstLookupLimiter, checkPermission('compliance', 'create'), async (req, res) => {
   try {
     const sessionId = (req.params.sessionId || '').trim();
     const captcha = String(req.body?.captcha || '').trim();
+    const owner = assistedSessionOwners.get(sessionId);
+    if (!owner || owner.companyId !== req.user.companyId || owner.userId !== req.user.id || owner.expiresAt <= Date.now()) {
+      return res.status(404).json({ success: false, code: 'ASSISTED_SESSION_NOT_FOUND', message: 'Assisted session not found.' });
+    }
     if (!sessionId || !captcha) {
       return res.status(400).json({
         success: false,
@@ -253,6 +300,7 @@ router.post('/automation/assisted/submit/:sessionId', async (req, res) => {
 
     const result = await submitAssistedCaptchaSession(sessionId, captcha);
     if (result.status === 'expired') {
+      assistedSessionOwners.delete(sessionId);
       return res.status(410).json({
         success: false,
         code: 'ASSISTED_SESSION_EXPIRED',
@@ -278,6 +326,7 @@ router.post('/automation/assisted/submit/:sessionId', async (req, res) => {
       });
     }
 
+    assistedSessionOwners.delete(sessionId);
     let persistedData = result.data;
     try {
       await saveGstData(result.data, {
@@ -315,9 +364,13 @@ router.post('/automation/assisted/submit/:sessionId', async (req, res) => {
 //  POST /api/gst/automation/assisted/cancel/:sessionId
 //  Cancel assisted session and release browser resources
 // ============================================================
-router.post('/automation/assisted/cancel/:sessionId', async (req, res) => {
+router.post('/automation/assisted/cancel/:sessionId', checkPermission('compliance', 'create'), async (req, res) => {
   try {
     const sessionId = (req.params.sessionId || '').trim();
+    const owner = assistedSessionOwners.get(sessionId);
+    if (!owner || owner.companyId !== req.user.companyId || owner.userId !== req.user.id || owner.expiresAt <= Date.now()) {
+      return res.status(404).json({ success: false, code: 'ASSISTED_SESSION_NOT_FOUND', message: 'Assisted session not found.' });
+    }
     if (!sessionId) {
       return res.status(400).json({
         success: false,
@@ -326,6 +379,7 @@ router.post('/automation/assisted/cancel/:sessionId', async (req, res) => {
       });
     }
     await closeAssistedSession(sessionId);
+    assistedSessionOwners.delete(sessionId);
     return res.json({ success: true, message: 'Assisted session cancelled' });
   } catch (err) {
     console.error('[GST] Error in /automation/assisted/cancel:', err);
@@ -341,11 +395,11 @@ router.post('/automation/assisted/cancel/:sessionId', async (req, res) => {
 //  GET /api/gst/automation/status/:taskId
 //  Check task progress
 // ============================================================
-router.get('/automation/status/:taskId', (req, res) => {
+router.get('/automation/status/:taskId', gstReadLimiter, checkPermission('compliance', 'view'), (req, res) => {
   const taskId = req.params.taskId;
   const task = getTask(taskId);
 
-  if (!task) {
+  if (!task || task.companyId !== req.user.companyId) {
     return res.status(404).json({
       success: false,
       code: 'TASK_NOT_FOUND',
@@ -371,7 +425,7 @@ router.get('/automation/status/:taskId', (req, res) => {
 //  GET /api/gst/lookup/:gstin
 //  Combined endpoint: check cache → trigger if needed → return results
 // ============================================================
-router.get('/lookup/:gstin', async (req, res) => {
+router.get('/lookup/:gstin', gstLookupLimiter, checkPermission('compliance', 'view'), async (req, res) => {
   try {
     const gstin = (req.params.gstin || '').trim().toUpperCase();
     if (!GSTIN_REGEX.test(gstin)) {

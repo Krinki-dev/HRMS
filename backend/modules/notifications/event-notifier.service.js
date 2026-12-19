@@ -78,11 +78,13 @@ async function getStakeholderUsers(db, companyId) {
   if (!db || !companyId) return [];
   const rows = await db.users.findMany({
     where: { company_id: companyId, is_active: true, deleted_at: null },
-    include: { role: true, employee: true },
+    include: { role: { select: { name: true, company_id: true, is_system: true, deleted_at: true } } },
   });
 
   const allowedRoles = new Set(['super admin', 'super_admin', 'admin', 'hr admin', 'hr_admin', 'hr', 'manager']);
-  return rows.filter((u) => allowedRoles.has((u.role?.name || '').toLowerCase()));
+  return rows.filter((u) => u.role && !u.role.deleted_at
+    && (u.role.company_id === companyId || (u.role.company_id == null && u.role.is_system === true))
+    && allowedRoles.has((u.role.name || '').toLowerCase()));
 }
 
 async function dispatch({
@@ -94,7 +96,6 @@ async function dispatch({
   link,
   priority = 'normal',
   emailSubject,
-  emailHtml,
   smsText,
   recipients = [],
   inAppUserIds = [],
@@ -123,7 +124,8 @@ async function dispatch({
       await emailService.sendCustom(db, companyId, {
         to,
         subject: emailSubject || title,
-        html: emailHtml || `<p>${body}</p>`,
+        html: `<p>${emailService.escapeHtml(body)}</p>`,
+        trustedHtml: true,
       });
     } catch (err) {
       logger.warn('[EventNotifier] Email dispatch failed', { error: err.message, to, title });
@@ -290,13 +292,24 @@ const eventNotifier = {
 
   async notifyRoleAssigned({ db, tenantId, companyId, userId, roleId, actorLabel }) {
     const [user, role, stakeholders] = await Promise.all([
-      db.users.findFirst({ where: { id: userId, company_id: companyId, deleted_at: null }, include: { employee: true } }),
-      db.roles.findFirst({ where: { id: roleId, deleted_at: null } }),
+      db.users.findFirst({
+        where: { id: userId, company_id: companyId, deleted_at: null },
+        select: { id: true, email: true, phone: true, employee_id: true },
+      }),
+      db.roles.findFirst({
+        where: { id: roleId, deleted_at: null, OR: [{ company_id: companyId }, { company_id: null, is_system: true }] },
+      }),
       getStakeholderUsers(db, companyId),
     ]);
 
-    if (!user) return;
-    const userName = `${user.employee?.first_name || ''} ${user.employee?.last_name || ''}`.trim() || user.email;
+    if (!user || !role) return;
+    const employee = user.employee_id
+      ? await db.employees.findFirst({
+          where: { id: user.employee_id, company_id: companyId, deleted_at: null },
+          select: { first_name: true, last_name: true },
+        })
+      : null;
+    const userName = `${employee?.first_name || ''} ${employee?.last_name || ''}`.trim() || user.email;
     const roleName = role?.name || 'Role';
     const title = 'Role assignment updated';
     const body = `${userName} was assigned role ${roleName} by ${actorLabel || 'system'}.`;
@@ -458,9 +471,19 @@ const eventNotifier = {
 
   async notifyRegularizationDecision({ db, tenantId, companyId, requestId, decision, reason }) {
     if (!requestId) return;
-    const request = await db.regularization_requests.findFirst({
-      where: { id: requestId },
-    });
+    // regularization_requests has no declared Employee relation or company_id.
+    // Resolve the child through its Employee in SQL so a guessed foreign request
+    // ID is never read outside the authenticated company's ownership boundary.
+    const requestRows = await db.$queryRaw`
+      SELECT rr.employee_id
+      FROM regularization_requests AS rr
+      INNER JOIN employees AS e ON e.id = rr.employee_id
+      WHERE rr.id = ${requestId}
+        AND e.company_id = ${companyId}
+        AND e.deleted_at IS NULL
+      LIMIT 1
+    `;
+    const request = requestRows[0];
     if (!request) return;
 
     const employee = await db.employees.findFirst({

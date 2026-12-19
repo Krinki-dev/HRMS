@@ -22,26 +22,45 @@ const invite = {
   },
 };
 
-function mockDb({ consent = null } = {}) {
-  const calls = { consentCreate: null, inviteUpdates: [], lockQueries: [] };
+function mockDb({ consent = null, inviteRow = invite } = {}) {
+  const calls = { consentCreate: null, consentQuery: null, inviteUpdates: [], lockQueries: [] };
   const db = {
     $transaction: async (callback) => callback(db),
-    $queryRaw: async (strings) => { calls.lockQueries.push(strings.join('?')); return [{ id: invite.id }]; },
+    $queryRaw: async (strings) => { calls.lockQueries.push(strings.join('?')); return [{ id: inviteRow.id }]; },
     candidate_onboarding_invites: {
-      findFirst: async () => invite,
+      findFirst: async () => inviteRow,
       updateMany: async ({ data }) => { calls.inviteUpdates.push(data); return { count: 1 }; },
     },
     candidate_onboarding_consents: {
-      findFirst: async () => consent,
+      findFirst: async (args) => { calls.consentQuery = args; return consent; },
       create: async ({ data }) => { calls.consentCreate = data; return { id: 'consent-1', ...data }; },
     },
   };
   return { db, calls };
 }
 
+test('candidate invite cannot resolve a candidate from another company', async () => {
+  const foreignCandidateInvite = {
+    ...invite,
+    candidate: { ...invite.candidate, company_id: 'company-b' },
+  };
+  const { db, calls } = mockDb({ inviteRow: foreignCandidateInvite });
+  await assert.rejects(
+    onboarding.getSession(db, token),
+    { message: 'INVITE_NOT_FOUND_OR_EXPIRED' },
+  );
+  assert.equal(calls.inviteUpdates.length, 0, 'foreign candidate invite must not be touched');
+  assert.equal(calls.consentQuery, null, 'foreign candidate consent must not be read');
+});
+
 test('candidate onboarding session exposes both methods without leaking token details', async () => {
-  const { db } = mockDb();
+  const { db, calls } = mockDb();
   const result = await onboarding.getSession(db, token);
+  assert.deepEqual(calls.consentQuery.where, {
+    invite_id: invite.id,
+    company_id: invite.company_id,
+    candidate_id: invite.candidate_id,
+  });
   assert.equal(result.candidate.firstName, 'Asha');
   assert.equal(result.selectedMethod, 'zip_upload');
   assert.equal(result.methods.find(item => item.id === 'zip_upload').consentRequired, true);
@@ -89,12 +108,19 @@ test('ZIP consent cannot be recorded unless ZIP upload was selected', async () =
   );
 });
 
-test('ZIP upload is blocked when no active consent exists', async () => {
-  const { db } = mockDb({ consent: null });
+test('ZIP upload requires active consent for the same invite, company and candidate', async () => {
+  const { db, calls } = mockDb({ consent: null });
   await assert.rejects(
     onboarding.uploadZip(db, token, Buffer.from('PK\\x03\\x04'), 'docs.zip'),
     { message: 'ACTIVE_ZIP_CONSENT_REQUIRED' },
   );
+  assert.deepEqual(calls.consentQuery.where, {
+    invite_id: invite.id,
+    company_id: invite.company_id,
+    candidate_id: invite.candidate_id,
+    method: 'zip_upload',
+    withdrawn_at: null,
+  });
 });
 
 
@@ -108,6 +134,8 @@ test('withdrawing ZIP consent disables every previously active ZIP consent', asy
   const result = await onboarding.withdrawConsent(db, token);
   assert.equal(result.furtherUploadsDisabled, true);
   assert.equal(updatedWhere.where.invite_id, 'invite-1');
+  assert.equal(updatedWhere.where.company_id, 'company-1');
+  assert.equal(updatedWhere.where.candidate_id, 'candidate-1');
   assert.equal(updatedWhere.where.method, 'zip_upload');
   assert.equal(updatedWhere.where.withdrawn_at, null);
   assert.ok(updatedWhere.data.withdrawn_at instanceof Date);

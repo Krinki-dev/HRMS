@@ -30,8 +30,8 @@ const DEFAULT_PLANS = [
     is_popular: false,
     sort_order: 1,
     base_price_paise: 0,
-    employee_cap: 200,
-    per_employee_excess_paise: 5000,
+    employee_cap: null,
+    per_employee_excess_paise: 0,
     included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation'],
     addon_modules: ['recruitment','performance','training','expenses','assets','fieldforce','ai'],
     highlights: [
@@ -327,13 +327,8 @@ function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, pla
   }
 
   const baseUnit = plan.base_price_paise;
-  let excessPaise = 0;
-  if (plan.employee_cap != null && employeeCount > plan.employee_cap) {
-    if (!Number.isSafeInteger(plan.employee_cap) || plan.employee_cap < 1) throw new Error('Selected plan has an invalid employee cap');
-    const overageRate = plan.per_employee_excess_paise ?? 5000;
-    if (!Number.isSafeInteger(overageRate) || overageRate < 0) throw new Error('Selected plan has an invalid employee overage price');
-    excessPaise = (employeeCount - plan.employee_cap) * overageRate;
-  }
+  // Employee count is never charged as an overage; paid modules may still be priced per employee.
+  const excessPaise = 0;
 
   let addonTotalMonthly = 0;
   const addonDetails = [];

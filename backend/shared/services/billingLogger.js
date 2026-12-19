@@ -96,8 +96,9 @@ async function log({
 }
 
 /** Convenience wrapper for the highest-risk case: an invalid webhook signature. */
-async function logInvalidSignature({ gateway, referenceId = null, req = null, metadata = null }) {
+async function logInvalidSignature({ tenantId = null, gateway, referenceId = null, req = null, metadata = null }) {
   return log({
+    tenantId,
     gateway,
     eventType: 'signature_invalid',
     status: 'error',

@@ -22,13 +22,14 @@ test('cycle activation refuses a cycle owned by another company before changing 
 
 test('goal creation rejects a cycle outside the employee company', async () => {
   let createCalled = false;
-  const db = {
+  const tx = {
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     appraisal_cycles: { findFirst: async () => null },
     performance_goals: { create: async () => { createCalled = true; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
-    service.createGoal(db, companyA, 'employee-a', { cycleId: cycleB, title: 'Goal' }),
+    service.createGoal(db, companyA, 'employee-a', { cycleId: cycleB, title: 'Goal', weightage: 20 }),
     /CYCLE_NOT_FOUND/
   );
   assert.equal(createCalled, false);
@@ -46,12 +47,13 @@ test('my-goal listing rejects an employee from another company', async () => {
 
 test('manager appraisal rejects a cross-company employee before writing', async () => {
   let createCalled = false;
-  const db = {
+  const tx = {
     users: { findFirst: async () => ({ id: 'manager-a' }) },
     employees: { findFirst: async () => null },
     appraisal_cycles: { findFirst: async () => ({ id: 'cycle-a' }) },
     appraisals: { findFirst: async () => null, create: async () => { createCalled = true; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
     service.submitManagerAppraisal(db, companyA, 'manager-a', { employeeId: employeeB }),
     /NOT_FOUND/
@@ -79,4 +81,55 @@ test('team appraisal query requires the selected cycle to belong to the company'
   };
   await assert.rejects(service.getTeamAppraisals(db, companyA, cycleB), /CYCLE_NOT_FOUND/);
   assert.equal(appraisalsQueried, false);
+});
+
+
+test('foreign-company cycle close performs no write', async () => {
+  let updateCalled = false;
+  const db = {
+    appraisal_cycles: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: cycleB, company_id: companyA });
+        return null;
+      },
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
+    },
+  };
+  await assert.rejects(service.closeCycle(db, companyA, cycleB), /CYCLE_NOT_FOUND/);
+  assert.equal(updateCalled, false);
+});
+
+test('foreign-company goal approval performs no write', async () => {
+  let updateCalled = false;
+  const db = {
+    users: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'manager-a', company_id: companyA, is_active: true, deleted_at: null });
+        return { id: 'manager-a' };
+      },
+    },
+    performance_goals: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'goal-b', cycle: { company_id: companyA } });
+        return null;
+      },
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
+    },
+  };
+  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-b'), /NOT_FOUND/);
+  assert.equal(updateCalled, false);
+});
+
+test('goal approval refuses an employee from another company before write', async () => {
+  let updateCalled = false;
+  const db = {
+    users: { findFirst: async () => ({ id: 'manager-a' }) },
+    performance_goals: {
+      findFirst: async () => ({ id: 'goal-a', employee_id: employeeB }),
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
+    },
+    employees: { findFirst: async () => null },
+  };
+  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-a'), /NOT_FOUND/);
+  assert.equal(updateCalled, false);
 });

@@ -57,6 +57,8 @@ test('forgot-password route contains no unordered Central membership fallback', 
   assert.match(handler, /selectPasswordResetWorkspace/);
   assert.match(handler, /resolveCompanyForEmail/);
   assert.match(handler, /company_id: companyResolution\.companyId/);
+  assert.match(handler, /include: \{ role: true, employee: true \}/);
+  assert.match(handler, /authService\.hasValidCompanyRelations\(user\)/);
   assert.match(handler, /activeDb\.password_resets\.create/);
   assert.match(handler, /sendPasswordReset\(activeDb, tenantId/);
 });

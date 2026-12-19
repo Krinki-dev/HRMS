@@ -18,8 +18,9 @@ test('check-in rejects an employee outside the authenticated company', async () 
   assert.equal(attendanceQueried, false);
 });
 
-test('check-in does not persist location or IP until a privacy policy is approved', async () => {
+test('check-in scopes the effective shift to the authenticated company and does not persist location or IP', async () => {
   let created;
+  let shiftWhere;
   const db = {
     $transaction: async (callback) => callback(db),
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
@@ -27,12 +28,45 @@ test('check-in does not persist location or IP until a privacy policy is approve
       findFirst: async () => null,
       create: async ({ data }) => { created = data; },
     },
-    employee_shifts: { findFirst: async () => null },
+    employee_shifts: {
+      findFirst: async ({ where }) => { shiftWhere = where; return null; },
+    },
   };
   await service.checkIn(db, companyA, 'employee-a');
+  assert.deepEqual(shiftWhere.shift, { company_id: companyA, deleted_at: null, is_active: true });
+  assert.equal(shiftWhere.deleted_at, null, 'soft-deleted assignments must not affect check-in');
+  assert.equal(shiftWhere.employee_id, 'employee-a');
   assert.equal(created.location_lat, null);
   assert.equal(created.location_lng, null);
   assert.equal(created.ip_address, null);
+});
+
+test('check-out scopes the effective shift to the authenticated company', async () => {
+  let shiftWhere;
+  let updateWhere;
+  const db = {
+    $transaction: async (callback) => callback(db),
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    attendance: {
+      findFirst: async () => ({
+        id: 'attendance-a',
+        check_in: new Date(Date.now() - 9 * 60 * 60 * 1000),
+        check_out: null,
+      }),
+      updateMany: async ({ where }) => { updateWhere = where; return { count: 1 }; },
+    },
+    employee_shifts: {
+      findFirst: async ({ where }) => {
+        shiftWhere = where;
+        return { shift: { total_hours: 8, end_time: '18:00', early_leave_mins: 15 } };
+      },
+    },
+  };
+  await service.checkOut(db, companyA, 'employee-a');
+  assert.deepEqual(shiftWhere.shift, { company_id: companyA, deleted_at: null, is_active: true });
+  assert.equal(shiftWhere.deleted_at, null, 'soft-deleted assignments must not affect check-out');
+  assert.equal(shiftWhere.employee_id, 'employee-a');
+  assert.deepEqual(updateWhere, { id: 'attendance-a', check_out: null });
 });
 
 test('check-out rejects an employee outside the authenticated company', async () => {
@@ -84,30 +118,28 @@ test('regularization submission rejects an employee outside the company', async 
   assert.equal(createCalled, false);
 });
 
-test('regularization rejection verifies request employee ownership before update', async () => {
-  let employeeQuery;
+test('regularization rejection filters foreign requests in the company-bound lookup before update', async () => {
+  let sql = '';
+  let values = [];
   let updateCalled = false;
   const db = {
     $transaction: async (callback) => callback(db),
-    regularization_requests: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'request-b', status: 'pending' });
-        return { id: 'request-b', employee_id: employeeB };
-      },
-      updateMany: async () => { updateCalled = true; return { count: 1 }; },
+    $queryRaw: async (strings, ...params) => {
+      sql = strings.join('');
+      values = params;
+      return [];
     },
-    employees: {
-      findFirst: async ({ where }) => {
-        employeeQuery = where;
-        return null;
-      },
+    regularization_requests: {
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
     },
   };
   await assert.rejects(
     service.rejectRegularization(db, 'request-b', companyA, 'manager-a', 'Invalid'),
     /NOT_FOUND/
   );
-  assert.deepEqual(employeeQuery, { id: employeeB, company_id: companyA, deleted_at: null });
+  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /e\.company_id =/);
+  assert.deepEqual(values, ['request-b', 'pending', companyA]);
   assert.equal(updateCalled, false);
 });
 
@@ -203,6 +235,10 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
   });
 
   assert.equal(result.saved, 1);
+  assert.equal(auditData.company_id, companyA);
+  assert.equal(auditData.user_id, 'manager-a');
+  assert.equal(auditData.module, 'attendance');
+  assert.equal(auditData.action, 'bulk_mark');
   assert.ok(auditData.new_values);
   assert.equal(Object.hasOwn(auditData, 'meta'), false);
   assert.deepEqual(JSON.parse(auditData.new_values), { date: '2026-11-28', count: 1 });
@@ -223,23 +259,18 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
   assert.deepEqual(upsertArgs.update.check_out, existingAttendance.check_out);
 });
 
-test('regularization rejection performs ownership check and compare-and-set in one transaction', async () => {
+test('regularization rejection performs company-bound lookup and compare-and-set in one transaction', async () => {
   const calls = [];
   const tx = {
+    $queryRaw: async (strings, ...params) => {
+      const sql = strings.join('');
+      calls.push(['lookup', sql, params]);
+      return [{ id: 'request-a', employee_id: 'employee-a' }];
+    },
     regularization_requests: {
-      findFirst: async ({ where }) => {
-        calls.push(['find', where]);
-        return { id: 'request-a', employee_id: 'employee-a' };
-      },
       updateMany: async ({ where, data }) => {
         calls.push(['update', where, data]);
         return { count: 1 };
-      },
-    },
-    employees: {
-      findFirst: async ({ where }) => {
-        calls.push(['employee', where]);
-        return { id: 'employee-a' };
       },
     },
   };
@@ -254,8 +285,11 @@ test('regularization rejection performs ownership check and compare-and-set in o
   const result = await service.rejectRegularization(db, 'request-a', companyA, 'manager-a', 'Duplicate entry');
   assert.deepEqual(result, { rejected: true });
   assert.equal(transactionStarted, true);
-  assert.deepEqual(calls[2][1], { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
-  assert.deepEqual(calls[2][2], {
+  assert.match(calls[0][1], /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(calls[0][1], /e\.company_id =/);
+  assert.deepEqual(calls[0][2], ['request-a', 'pending', companyA]);
+  assert.deepEqual(calls[1][1], { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
+  assert.deepEqual(calls[1][2], {
     status: 'rejected',
     approved_by: 'manager-a',
     rejection_reason: 'Duplicate entry',
@@ -265,11 +299,10 @@ test('regularization rejection performs ownership check and compare-and-set in o
 test('regularization rejection fails closed when another approver already decided the request', async () => {
   let updateWhere;
   const tx = {
+    $queryRaw: async () => [{ id: 'request-a', employee_id: 'employee-a' }],
     regularization_requests: {
-      findFirst: async () => ({ id: 'request-a', employee_id: 'employee-a' }),
       updateMany: async ({ where }) => { updateWhere = where; return { count: 0 }; },
     },
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
   };
   const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
@@ -331,4 +364,26 @@ test('regularization submission fails closed when a concurrent duplicate is dete
     /DUPLICATE_REQUEST/
   );
   assert.equal(createCalled, false);
+});
+
+
+test('bulk attendance keeps saved records but explicitly reports an audit write failure', async () => {
+  const db = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    employee_shifts: { findFirst: async () => null },
+    attendance: {
+      findUnique: async () => null,
+      upsert: async () => ({ id: 'attendance-a' }),
+    },
+    audit_logs: { create: async () => { throw new Error('audit store unavailable'); } },
+  };
+
+  const result = await service.bulkMark(db, companyA, 'manager-a', {
+    date: '2026-11-28',
+    records: [{ employeeId: 'employee-a', status: 'present' }],
+  });
+
+  assert.equal(result.saved, 1);
+  assert.equal(result.auditLogFailed, true);
+  assert.deepEqual(result.errors, []);
 });

@@ -24,6 +24,15 @@ test('legacy database configuration endpoints fail closed with HTTP 410', async 
   }
 });
 
+test('legacy database configuration routes remain disabled at the HTTP boundary', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../modules/settings/settings.routes.js'), 'utf8');
+  assert.match(source, /router\.get\(['"]\/db-config['"][^\n]*ctrl\.getDbConfig/);
+  assert.match(source, /router\.put\(['"]\/db-config['"][^\n]*ctrl\.updateDbConfig/);
+  assert.match(source, /router\.post\(['"]\/db-config\/test['"][^\n]*ctrl\.testDbConnection/);
+  const controllerSource = fs.readFileSync(path.join(__dirname, '../modules/settings/settings.controller.js'), 'utf8');
+  assert.equal((controllerSource.match(/LEGACY_DB_CONFIG_DISABLED/g) || []).length, 3);
+});
+
 test('legacy settings controller no longer opens direct database connections or reads/writes tenant_db_config', () => {
   const source = fs.readFileSync(path.join(__dirname, '../modules/settings/settings.controller.js'), 'utf8');
   assert.doesNotMatch(source, /new PrismaClient/);

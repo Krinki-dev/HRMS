@@ -52,7 +52,11 @@ async function resolveInvite(db, token) {
 async function getSession(db, token) {
   const { invite, candidate } = await resolveInvite(db, token);
   const latestConsent = await db.candidate_onboarding_consents.findFirst({
-    where: { invite_id: invite.id },
+    where: {
+      invite_id: invite.id,
+      company_id: invite.company_id,
+      candidate_id: candidate.id,
+    },
     orderBy: { consented_at: 'desc' },
     select: { method: true, notice_version: true, consented_at: true, withdrawn_at: true },
   });
@@ -137,7 +141,7 @@ async function recordZipConsent(db, token, accepted, metadata = {}) {
 
 async function withdrawConsent(db, token) {
   return db.$transaction(async tx => {
-    const { invite } = await resolveInvite(tx, token);
+    const { invite, candidate } = await resolveInvite(tx, token);
     const locked = await tx.$queryRaw`
       SELECT id FROM candidate_onboarding_invites
       WHERE id = ${invite.id}
@@ -148,7 +152,7 @@ async function withdrawConsent(db, token) {
     `;
     if (!locked.length) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
     const result = await tx.candidate_onboarding_consents.updateMany({
-      where: { invite_id: invite.id, company_id: invite.company_id, method: 'zip_upload', withdrawn_at: null },
+      where: { invite_id: invite.id, company_id: invite.company_id, candidate_id: candidate.id, method: 'zip_upload', withdrawn_at: null },
       data: { withdrawn_at: new Date() },
     });
     if (!result.count) throw new Error('ACTIVE_CONSENT_NOT_FOUND');
@@ -234,7 +238,7 @@ async function uploadZip(db, token, buffer, originalName, metadata = {}) {
   const { invite, candidate } = await resolveInvite(db, token);
   if (invite.selected_method !== 'zip_upload') throw new Error('ZIP_UPLOAD_NOT_SELECTED');
   const consent = await db.candidate_onboarding_consents.findFirst({
-    where: { invite_id: invite.id, method: 'zip_upload', withdrawn_at: null },
+    where: { invite_id: invite.id, company_id: invite.company_id, candidate_id: candidate.id, method: 'zip_upload', withdrawn_at: null },
     orderBy: { consented_at: 'desc' },
   });
   if (!consent) throw new Error('ACTIVE_ZIP_CONSENT_REQUIRED');

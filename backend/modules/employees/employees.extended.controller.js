@@ -63,6 +63,9 @@ exports.saveDraftStep = async (req, res) => {
     );
     return sendSuccess(res, result, `Step ${step} saved`);
   } catch (e) {
+    if (e.message === 'INVALID_EMPLOYEE_ID') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'employeeId must be a valid UUID.', 400);
+    }
     console.error('[saveDraftStep] ERROR:', e.message);
     return sendExtendedError(res, e, 'Failed to save step');
   }

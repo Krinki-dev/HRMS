@@ -13,10 +13,10 @@ const { logOcrStatus } = require('./shared/utils/ocrCheck');
 const logger = require('./shared/utils/logger');
 const minio  = require('./shared/utils/minio');
 const { THEME } = require('./shared/utils/uiConstants');
-const { tenantMiddleware } = require('./shared/middleware/tenant');
+const { tenantMiddleware, disconnectTenantDBs } = require('./shared/middleware/tenant');
 const { tenantSessionMiddleware } = require('./shared/middleware/tenantSession');
 // Phase-0: WS ticket-based auth (replaces raw JWT in WS upgrade URL)
-const { consumeTicket } = require('./shared/utils/wsTicket');
+const { consumeTicket, closeTicketStore } = require('./shared/utils/wsTicket');
 
 logger.info(`${THEME.ICONS.PROCESS} [Server] starting with LOG_LEVEL=${process.env.LOG_LEVEL || 'unset'} NODE_ENV=${process.env.NODE_ENV || 'unset'}`);
 
@@ -124,6 +124,9 @@ app.use((req, res, next) => {
 });
 
 app.get('/health', (_req, res) => res.json({ success: true, message: `${THEME.ICONS.SUCCESS} HRMS System Online` }));
+// Employee photos must be delivered only through the authenticated,
+// company-scoped /employees/:id/photo controller; never expose their disk path.
+app.use('/uploads/employees', (_req, res) => res.status(404).end());
 app.use('/uploads', express.static(require('path').join(__dirname, 'uploads')));
 app.use('/api/v1', tenantMiddleware);
 app.use('/api/v1', tenantSessionMiddleware);
@@ -189,20 +192,22 @@ const notifSvc = require('./modules/notifications/notifications.service');
 // WS upgrade requires a short-lived one-time ticket (see shared/utils/wsTicket.js).
 // Legacy JWT-in-URL upgrades are no longer accepted — raw JWTs in a URL leak into
 // server access logs and browser history. Clients must call POST /auth/ws-ticket first.
-httpServer.on('upgrade', (request, socket, head) => {
-  const { query } = url.parse(request.url, true);
-  const wsIdentity = consumeTicket(query.ticket);
-
-  if (!wsIdentity) {
-    socket.write('HTTP/1.1 401 Unauthorized\r
-\r
-');
+httpServer.on('upgrade', async (request, socket, head) => {
+  try {
+    const { query } = url.parse(request.url, true);
+    const wsIdentity = await consumeTicket(query.ticket);
+    if (!wsIdentity) {
+      socket.write('HTTP/1.1 401 Unauthorized\\r\\n\\r\\n');
+      socket.destroy();
+      return;
+    }
+    request.wsIdentity = wsIdentity;
+    wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
+  } catch (error) {
+    logger.warn('[WS] Shared ticket store unavailable; rejecting upgrade.', { error: error.message });
+    socket.write('HTTP/1.1 503 Service Unavailable\\r\\n\\r\\n');
     socket.destroy();
-    return;
   }
-
-  request.wsIdentity = wsIdentity;
-  wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
 });
 
 wss.on('connection', (ws, request) => {
@@ -211,6 +216,44 @@ wss.on('connection', (ws, request) => {
   notifSvc.register(identity, ws);
   ws.send(JSON.stringify({ type: 'connected', message: 'Real-time notifications active.' }));
 });
+
+let shutdownStarted = false;
+async function gracefulShutdown(signal) {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  logger.warn(`[Server] ${signal} received; draining HTTP/WebSocket connections and tenant DB clients.`);
+
+  for (const ws of wss.clients) {
+    try { ws.close(1001, 'Server shutting down'); } catch {}
+  }
+
+  const stopAutomationWorker = require('./modules/automation/automation.queue').stopWorker;
+  const forceTimer = setTimeout(async () => {
+    await stopAutomationWorker().catch((error) => logger.error('[Server] Automation worker shutdown failed', { error: error.message }));
+    for (const ws of wss.clients) {
+      try { ws.terminate(); } catch {}
+    }
+    await disconnectTenantDBs().catch((error) => {
+      logger.error('[Server] Tenant DB pool shutdown failed', { error: error.message });
+    });
+    process.exit(1);
+  }, 10000);
+  forceTimer.unref();
+
+  httpServer.close(async () => {
+    clearTimeout(forceTimer);
+    await stopAutomationWorker().catch((error) => logger.error('[Server] Automation worker shutdown failed', { error: error.message }));
+    await closeTicketStore().catch((error) => logger.error('[Server] WebSocket ticket store shutdown failed', { error: error.message }));
+    await disconnectTenantDBs().catch((error) => {
+      logger.error('[Server] Tenant DB pool shutdown failed', { error: error.message });
+    });
+    logger.info('[Server] Tenant DB clients disconnected; shutdown complete.');
+    process.exit(0);
+  });
+}
+
+process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 
 async function startServer() {
   // Phase-0: Validate all required env vars at startup — fail fast before any requests
@@ -264,6 +307,14 @@ async function startServer() {
     startBillingCron();
     logger.info(`${THEME.ICONS.SUCCESS} Billing cron scheduler active`);
   } catch (e) { logger.warn(`${THEME.ICONS.WARNING} Billing cron not started`); }
+
+  try {
+    const { scheduleAll } = require('./shared/utils/backupService');
+    scheduleAll();
+    logger.info(`${THEME.ICONS.SUCCESS} Tenant backup scheduler active`);
+  } catch (e) {
+    logger.error(`${THEME.ICONS.ERROR} Tenant backup scheduler failed to initialize`, { error: e.message });
+  }
 }
 
 startServer().catch((err) => {

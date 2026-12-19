@@ -47,12 +47,33 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     data: { company_id: companyB.id, employee_code: 'CB-001', first_name: 'Farhan', last_name: 'Khan', status: 'active', uan_number: 'UANBBB222', esi_ip_number: 'ESIBBB222', pan_number: 'BBBBB2222B' },
   });
 
+  const departmentB = await db.departments.create({
+    data: { company_id: companyB.id, name: 'Compliance Company B Department' },
+  });
+  const empMissingUANA = await db.employees.create({
+    data: {
+      company_id: companyA.id, department_id: departmentB.id,
+      employee_code: 'CA-002', first_name: 'Nisha', last_name: 'Rao',
+      status: 'active', uan_number: null,
+    },
+  });
+
   // Run A created FIRST, run B created SECOND — the bug used
   // `orderBy: { created_at: 'desc' }` with no company filter, so it would
   // always resolve to run B (the most recent) regardless of which company
   // asked. Company A's queries below must still return Company A's own data.
   const runA = await db.payroll_runs.create({ data: { company_id: companyA.id, month: MONTH, year: YEAR, status: 'locked' } });
   const runB = await db.payroll_runs.create({ data: { company_id: companyB.id, month: MONTH, year: YEAR, status: 'locked' } });
+  const filingB = await db.compliance_filings.create({
+    data: {
+      company_id: companyB.id,
+      filing_type: 'pf_ecr',
+      period_month: MONTH,
+      period_year: YEAR,
+      due_date: new Date('2027-06-15T00:00:00.000Z'),
+      status: 'pending',
+    },
+  });
 
   await db.payslips.create({
     data: {
@@ -92,11 +113,40 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
 
   t.after(async () => {
     await db.payroll_publication_deliveries.deleteMany({ where: { payroll_run_id: { in: [runA.id, runB.id] } } }).catch(() => {});
+    await db.compliance_filings.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.tds_declarations.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payslips.deleteMany({ where: { employee_id: { in: [empA.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { id: { in: [runA.id, runB.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [empA.id, empB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [empA.id, empB.id, empMissingUANA.id] } } });
+    await db.departments.deleteMany({ where: { id: departmentB.id } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('compliance filing list and mark-filed operations are company-scoped', async () => {
+    const companyAFilings = await complianceService.listFilings(db, companyA.id, MONTH, YEAR);
+    assert.ok(!companyAFilings.some((filing) => filing.id === filingB.id));
+
+    await assert.rejects(
+      () => complianceService.markFiled(db, companyA.id, filingB.id, { ackNumber: 'FOREIGN-ACK' }),
+      { message: 'NOT_FOUND' },
+    );
+    const unchangedForeignFiling = await db.compliance_filings.findUnique({ where: { id: filingB.id } });
+    assert.equal(unchangedForeignFiling.status, 'pending');
+    assert.equal(unchangedForeignFiling.ack_number, null);
+
+    const filingA = await db.compliance_filings.create({
+      data: {
+        company_id: companyA.id,
+        filing_type: 'pf_ecr',
+        period_month: MONTH,
+        period_year: YEAR,
+        due_date: new Date('2027-06-15T00:00:00.000Z'),
+        status: 'pending',
+      },
+    });
+    const marked = await complianceService.markFiled(db, companyA.id, filingA.id, { ackNumber: 'OWN-ACK' });
+    assert.equal(marked.status, 'filed');
+    assert.equal(marked.ack_number, 'OWN-ACK');
   });
 
   await t.test('pfSummary returns only the requesting company\'s employees and UAN numbers', async () => {
@@ -105,6 +155,13 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     assert.equal(result.employees.length, 1);
     assert.equal(result.employees[0].uan, 'UANAAA111');
     assert.ok(!result.employees.some((e) => e.uan === 'UANBBB222'), 'must not leak Company B\'s UAN');
+  });
+
+  await t.test('missingUAN suppresses a foreign-company department reference on a company-owned employee', async () => {
+    const result = await complianceService.missingUAN(db, companyA.id);
+    const employee = result.find((item) => item.id === empMissingUANA.id);
+    assert.ok(employee, 'the company-owned employee should remain visible');
+    assert.equal(employee.department, null, 'a foreign-company department name must not be exposed');
   });
 
   await t.test('esiSummary is scoped to the requesting company', async () => {

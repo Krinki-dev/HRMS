@@ -260,7 +260,7 @@ async function completeAdminBootstrapRecovery(req, res) {
 
       await tenantDb.users.update({
         where: { id: admin.id },
-        data: { password_hash: passwordHash, is_first_login: false },
+        data: { password_hash: passwordHash, is_first_login: false, token_version: { increment: 1 } },
       });
 
       const activated = await tx.$queryRaw`

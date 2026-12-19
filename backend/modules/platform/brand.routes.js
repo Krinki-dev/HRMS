@@ -16,6 +16,7 @@ const logger = require('../../shared/utils/logger');
 const { recordPlatformAdminAudit } = require('./platformAdminAudit');
 const { normalizeHostname, buildHostnameCandidates } = require('../../shared/utils/domainRouting');
 const { extractPublicThemeSettings } = require('./platformThemeSettings');
+const { validateTenantCompanyDocumentObjectKey } = require('./companyDocumentStorage');
 
 /**
  * GET /theme
@@ -390,6 +391,10 @@ router.get('/company-documents/:id/download', auth, async (req, res) => {
       WHERE id = ${req.params.id}::uuid AND tenant_id = ${tenantId}::uuid LIMIT 1
     `);
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Document not found.', 404);
+    if (!validateTenantCompanyDocumentObjectKey(tenantId, rows[0].object_key)) {
+      logger.warn('[company-documents/download] Rejected object key outside tenant prefix', { documentId: req.params.id, tenantId });
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Document not found.', 404);
+    }
     if (!documentStorageReady()) return sendError(res, ERROR_CODES.SERVER, 'Private document storage is unavailable.', 503);
     const url = await minio.getPresignedUrl(rows[0].object_key, 300);
     return sendSuccess(res, { url, expiresInSeconds: 300, fileName: rows[0].file_name }, 'Short-lived download link created.');
@@ -423,9 +428,13 @@ router.get('/company-documents/:id/review-download', auth, requirePlatformAdmin,
   try {
     if (!documentStorageReady()) return sendError(res, ERROR_CODES.SERVER, 'Private document storage is unavailable.', 503);
     const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-      SELECT object_key, file_name FROM company_documents WHERE id = ${req.params.id}::uuid LIMIT 1
+      SELECT tenant_id, object_key, file_name FROM company_documents WHERE id = ${req.params.id}::uuid LIMIT 1
     `);
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Company document not found.', 404);
+    if (!validateTenantCompanyDocumentObjectKey(rows[0].tenant_id, rows[0].object_key)) {
+      logger.warn('[company-documents/review-download] Rejected object key outside row tenant prefix', { documentId: req.params.id, tenantId: rows[0].tenant_id });
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Company document not found.', 404);
+    }
     const url = await minio.getPresignedUrl(rows[0].object_key, 300);
     return sendSuccess(res, { url, expiresInSeconds: 300, fileName: rows[0].file_name });
   } catch (err) {

@@ -7,16 +7,18 @@ import api from "../../services/api";
 
 export default function HRDashboard(){
  const {user}=useAuthStore();
- const hr=useQuery({queryKey:["hr-stats"],queryFn:()=>api.get("/hr/stats").then(r=>r.data),retry:false});
+ const hr=useQuery({queryKey:["hr-stats"],queryFn:()=>api.get("/dashboard/stats").then(r=>r.data?.data||{}),retry:false});
+ const payroll=useQuery({queryKey:["hr-payroll-stats"],queryFn:()=>api.get("/payroll/dashboard").then(r=>r.data?.data||{}),retry:false});
  const stats=hr.data||{};
+ const payrollTotal=payroll.data?.currentMonth?.run?.total_net;
  const hour=new Date().getHours();
  const greet=hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";
  const cards=[
  {label:"Total Employees",value:stats.totalEmployees??0,icon:"👥",color:"blue",link:"/employees"},
  {label:"Present Today",value:stats.presentToday??0,icon:"✅",color:"green",link:"/attendance"},
- {label:"On Leave",value:stats.onLeave??0,icon:"🏖️",color:"yellow",link:"/leave"},
+ {label:"On Leave",value:stats.onLeaveToday??0,icon:"🏖️",color:"yellow",link:"/leave"},
  {label:"Pending Approvals",value:stats.pendingLeaves??0,icon:"⏳",color:"red",link:"/leave"},
- {label:"This Month Payroll",value:stats.payrollMonth?"₹"+Number(stats.payrollMonth).toLocaleString("en-IN"):"₹0",icon:"💰",color:"purple",link:"/payroll"},
+ {label:"This Month Payroll",value:payrollTotal==null?"—":"₹"+(Number(payrollTotal)/100).toLocaleString("en-IN",{maximumFractionDigits:2}),icon:"💰",color:"purple",link:"/payroll"},
  ];
  return(
  <div>
@@ -45,7 +47,7 @@ export default function HRDashboard(){
  <div className="grid-2">
  <div className="card">
  <div className="card-header"><span className="card-title">🎂 Upcoming Birthdays</span></div>
- {(!stats.birthdays||stats.birthdays.length===0)?(<div className="empty-state" style={{padding:"20px"}}><p>No birthdays this week</p></div>):stats.birthdays.map(b=>(<div key={b._id} style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}><div className="avatar">{b.name[0]}</div><div><div style={{fontSize:14,fontWeight:500}}>{b.name}</div><div style={{fontSize:12,color:"var(--text-secondary)"}}>{b.department}</div></div></div>))}
+ {(!stats.upcomingBirthdays||stats.upcomingBirthdays.length===0)?(<div className="empty-state" style={{padding:"20px"}}><p>No birthdays this week</p></div>):stats.upcomingBirthdays.map(b=>(<div key={b.id} style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}><div className="avatar">{b.name?.[0]||"E"}</div><div><div style={{fontSize:14,fontWeight:500}}>{b.name}</div><div style={{fontSize:12,color:"var(--text-secondary)"}}>{b.code||"Employee"}</div></div></div>))}
  </div>
  <div className="card">
  <div className="card-header"><span className="card-title">📊 Quick Actions</span></div>

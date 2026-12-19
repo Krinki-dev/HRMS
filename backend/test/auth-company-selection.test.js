@@ -85,3 +85,32 @@ test('refresh token cannot renew a session for a deleted or terminated employee'
   const route = routes.slice(start, end > start ? end : undefined);
   assert.match(route, /user\.employee_id && \(!user\.employee \|\| user\.employee\.deleted_at \|\| user\.employee\.status === 'terminated'\)/);
 });
+
+
+test('authentication fails closed when a user references a foreign-company Employee or Role', () => {
+  const helperStart = service.indexOf('hasValidCompanyRelations(user)');
+  const helperEnd = service.indexOf('buildUserPayload(', helperStart);
+  const helper = service.slice(helperStart, helperEnd);
+  assert.match(helper, /user\.role\.company_id === user\.company_id/);
+  assert.match(helper, /user\.role\.company_id == null && user\.role\.is_system === true/);
+  assert.match(helper, /user\.employee\.company_id !== user\.company_id/);
+
+  const loginStart = service.indexOf('async validateUserLogin(');
+  const loginEnd = service.indexOf('async isPlatformAdmin(', loginStart);
+  assert.match(service.slice(loginStart, loginEnd), /!this\.hasValidCompanyRelations\(user\)/);
+
+  const otpStart = routes.indexOf("if (purpose === 'login')");
+  const otpEnd = routes.indexOf("router.", otpStart + 20);
+  assert.match(routes.slice(otpStart, otpEnd), /authService\.hasValidCompanyRelations\(user\)/);
+
+  const refreshStart = routes.indexOf("router.post('/refresh'");
+  const refreshEnd = routes.indexOf("router.", refreshStart + 20);
+  assert.match(routes.slice(refreshStart, refreshEnd), /authService\.hasValidCompanyRelations\(user\)/);
+
+  const ottStart = routes.indexOf("router.post('/ott/exchange'");
+  assert.notEqual(ottStart, -1);
+  const ottRoute = routes.slice(ottStart, routes.indexOf('\n});', ottStart));
+  assert.match(ottRoute, /Cross-tenant one-time token exchange is temporarily disabled/);
+  assert.match(ottRoute, /410/);
+  assert.doesNotMatch(ottRoute, /authService\.hasValidCompanyRelations/);
+});

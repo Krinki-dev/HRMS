@@ -11,6 +11,7 @@ test('payroll publication delivery ledger retries failures and claims concurrent
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: TENANT_DB_URL } } });
   const payrollService = require('../modules/payroll/payroll.service');
+  const complianceService = require('../modules/compliance/compliance.service');
   const emailService = require('../shared/utils/emailService');
   const originalSendPayslip = emailService.sendPayslip;
   const companies = [];
@@ -34,7 +35,19 @@ test('payroll publication delivery ledger retries failures and claims concurrent
   });
 
   const company = await db.companies.create({ data: { name: `Payroll Delivery ${Date.now()}` } });
-  companies.push(company.id);
+  const foreignCompany = await db.companies.create({ data: { name: `Payroll Delivery Foreign ${Date.now()}` } });
+  companies.push(company.id, foreignCompany.id);
+  const foreignEmployee = await db.employees.create({
+    data: {
+      company_id: foreignCompany.id,
+      employee_code: 'PD-FOREIGN-001',
+      first_name: 'Foreign',
+      last_name: 'Recipient',
+      status: 'active',
+      work_email: 'foreign.recipient@example.test',
+    },
+  });
+  employees.push(foreignEmployee.id);
   const structure = await db.salary_structures.create({
     data: {
       company_id: company.id,
@@ -146,6 +159,90 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     assert.ok(payslips.every((payslip) => ledger.some((row) => row.payslip_id === payslip.id)));
     // Restore the shared fixture before the next subtest creates its payroll run.
     await db.employees.update({ where: { id: employees[1] }, data: { deleted_at: null } });
+  });
+
+  await t.test('reports and publication exclude a foreign employee linked to a company-owned payroll run', async () => {
+    const run = await createLockedRun(10);
+    const foreignPayslip = await db.payslips.create({
+      data: {
+        payroll_run_id: run.id,
+        employee_id: foreignEmployee.id,
+        month: run.month,
+        year: run.year,
+        working_days: 30,
+        present_days: 30,
+        paid_days: 30,
+        gross: 250000,
+        basic: 100000,
+        hra: 50000,
+        total_deductions: 1000,
+        net_salary: 249000,
+        pf_employee: 1200,
+        esi_employee: 300,
+        pt: 500,
+        tds: 700,
+        lwf_employee: 800,
+        lwf_employer: 900,
+      },
+    });
+
+    const monthly = await payrollService.monthlyReport(db, company.id, run.month, run.year);
+    const bank = await payrollService.bankTransferReport(db, company.id, run.month, run.year);
+    const pf = await payrollService.pfStatement(db, company.id, run.month, run.year);
+    const esi = await payrollService.esiStatement(db, company.id, run.month, run.year);
+    const payslips = await payrollService.listPayslips(db, run.id, company.id);
+    const compliancePf = await complianceService.pfSummary(db, company.id, run.month, run.year);
+    const complianceEsi = await complianceService.esiSummary(db, company.id, run.month, run.year);
+    const compliancePt = await complianceService.ptSummary(db, company.id, run.month, run.year);
+    const complianceTds = await complianceService.tdsSummary(db, company.id, run.month, run.year);
+    const complianceLwf = await complianceService.lwfSummary(db, company.id, run.month, run.year);
+    const form16 = await complianceService.generateForm16(db, company.id, '2028-29');
+
+    const employeeRows = [
+      monthly.payslips,
+      bank.payslips,
+      pf.payslips,
+      esi.payslips,
+      payslips.data,
+      compliancePf.employees,
+      complianceEsi.employees,
+      compliancePt.employees,
+      complianceTds.employees,
+      complianceLwf.employees,
+    ];
+    for (const rows of employeeRows) {
+      assert.ok(rows.every((row) => row.employee_id !== foreignEmployee.id && row.employeeId !== foreignEmployee.id));
+    }
+    assert.ok(!form16.employees.some((employee) => employee.employeeCode === foreignEmployee.employee_code));
+    await assert.rejects(
+      payrollService.getPayslip(db, run.id, foreignEmployee.id, company.id),
+      /NOT_FOUND/
+    );
+
+    const sentRecipients = [];
+    const previousSender = emailService.sendPayslip;
+    emailService.sendPayslip = async (_db, _companyId, args) => {
+      sentRecipients.push(args.email);
+      return { success: true, messageId: `owned-${args.email}` };
+    };
+    try {
+      const published = await payrollService.publishRun(db, run.id, company.id);
+      assert.equal(published.published, true);
+    } finally {
+      emailService.sendPayslip = previousSender;
+    }
+
+    assert.ok(!sentRecipients.includes('foreign.recipient@example.test'));
+    const foreignAfter = await db.payslips.findUnique({ where: { id: foreignPayslip.id } });
+    assert.equal(foreignAfter.is_published, false);
+    const foreignDelivery = await db.payroll_publication_deliveries.findFirst({
+      where: { company_id: company.id, payroll_run_id: run.id, payslip_id: foreignPayslip.id },
+    });
+    assert.equal(foreignDelivery, null);
+    const ownedLedger = await db.payroll_publication_deliveries.findMany({
+      where: { company_id: company.id, payroll_run_id: run.id },
+    });
+    assert.equal(ownedLedger.length, 2);
   });
 
   await t.test('concurrent publish calls claim each payslip delivery only once', async () => {

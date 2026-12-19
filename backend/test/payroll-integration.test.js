@@ -39,6 +39,12 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   // ── Seed two companies in the SAME tenant database ───────────────────────
   const companyA = await db.companies.create({ data: { name: 'Company A' } });
   const companyB = await db.companies.create({ data: { name: 'Company B' } });
+  const annualLeaveType = await db.leave_types.create({
+    data: { company_id: companyA.id, name: 'Annual Leave', code: 'AL', is_paid: true },
+  });
+  const foreignLeaveType = await db.leave_types.create({
+    data: { company_id: companyB.id, name: 'Company B Leave', code: 'B-LEAVE', is_paid: true },
+  });
 
   const structA = await db.salary_structures.create({
     data: { company_id: companyA.id, name: 'Standard', components: JSON.stringify([{ code: 'basic', value: 40 }, { code: 'hra', value: 50 }, { code: 'da', value: 10000 }, { code: 'ta', value: 5000 }, { code: 'overtime', value: 1.5 }]) },
@@ -75,7 +81,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const encashment1 = await db.leave_encashments.create({
     data: {
       employee_id: emp1.id,
-      leave_type_id: 'leave-type-annual',
+      leave_type_id: annualLeaveType.id,
       days: 1,
       per_day_value: 50000,
       total_amount: 50000,
@@ -142,6 +148,13 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const empB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'B-001', first_name: 'Chetan', last_name: 'Nair', status: 'active' },
   });
+  const foreignDepartment = await db.departments.create({
+    data: { company_id: companyB.id, name: 'Company B Confidential Department' },
+  });
+  await db.employees.update({
+    where: { id: emp1.id },
+    data: { department_id: foreignDepartment.id },
+  });
   const salaryB = await db.employee_salaries.create({
     data: {
       employee_id: empB.id, salary_structure_id: structB.id,
@@ -153,20 +166,32 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const emp3 = await db.employees.create({
     data: { company_id: companyA.id, employee_code: 'A-003', first_name: 'Dev', last_name: 'Test', status: 'active' },
   });
+  const empCorruptSalary = await db.employees.create({
+    data: { company_id: companyA.id, employee_code: 'A-004', first_name: 'Corrupt', last_name: 'Salary', status: 'active' },
+  });
+  const foreignStructureSalary = await db.employee_salaries.create({
+    data: {
+      employee_id: empCorruptSalary.id, salary_structure_id: structB.id,
+      ctc_annual: 1200000, basic: 400000, hra: 0, gross_monthly: 400000,
+      net_monthly: 400000, effective_from: new Date(YEAR, 0, 1),
+    },
+  });
 
+  let softDeletedShift;
   t.after(async () => {
-    await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
-    await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
-    await db.leave_types.deleteMany({ where: { id: { in: [unpaidLeaveType.id, paidLeaveType.id] } } });
+    await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.leave_types.deleteMany({ where: { id: { in: [annualLeaveType.id, foreignLeaveType.id, unpaidLeaveType.id, paidLeaveType.id] } } });
     await db.payroll_publication_deliveries.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } }).catch(() => {});
-    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
+    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.employee_shifts.deleteMany({ where: { employee_id: emp3.id } });
-    await db.shifts.deleteMany({ where: { id: sixDayShift.id } });
-    await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id] } } });
+    await db.shifts.deleteMany({ where: { id: { in: [sixDayShift.id, softDeletedShift?.id].filter(Boolean) } } });
+    await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.departments.deleteMany({ where: { id: foreignDepartment.id } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
@@ -255,11 +280,73 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   await db.employee_shifts.create({
     data: { employee_id: emp3.id, shift_id: sixDayShift.id, effective_from: new Date(YEAR, 0, 1) },
   });
+  softDeletedShift = await db.shifts.create({
+    data: {
+      company_id: companyA.id,
+      name: 'Soft-deleted all-days-off shift',
+      start_time: '00:00',
+      end_time: '01:00',
+      total_hours: 1,
+      week_offs: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+    },
+  });
+  await db.employee_shifts.create({
+    data: {
+      employee_id: emp3.id,
+      shift_id: softDeletedShift.id,
+      effective_from: new Date(YEAR, 1, 1),
+      deleted_at: new Date(YEAR, 1, 2),
+    },
+  });
 
   let run;
   await t.test('createRun + processRun computes gross/PF/ESI/net for Company A only', async () => {
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
+
+    // Deliberately seed corrupt cross-company scalar references. A Company B
+    // bonus attached to Company A's run must fail closed; an unlinked Company B
+    // encashment must remain untouched and outside Company A's payroll.
+    const foreignBonus = await db.payroll_bonuses.create({
+      data: {
+        payroll_run_id: run.id,
+        employee_id: empB.id,
+        bonus_type: 'cross-company-probe',
+        amount: 999999,
+        taxable: true,
+      },
+    });
+    const foreignEmployeeEncashment = await db.leave_encashments.create({
+      data: {
+        employee_id: empB.id,
+        leave_type_id: foreignLeaveType.id,
+        days: 1,
+        per_day_value: 999999,
+        total_amount: 999999,
+        status: 'approved',
+        add_to_payroll: true,
+      },
+    });
+
+    await assert.rejects(
+      () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
+      { message: 'INVALID_PAYROLL_BONUS_OWNERSHIP' },
+    );
+    await db.payroll_bonuses.delete({ where: { id: foreignBonus.id } });
+
+    await assert.rejects(
+      () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
+      { message: 'INVALID_EMPLOYEE_SALARY_OWNERSHIP' },
+    );
+    await db.employee_salaries.delete({ where: { id: foreignStructureSalary.id } });
+
     const result = await payrollService.processRun(db, run.id, companyA.id, 'tester');
+    const untouchedForeignEncashment = await db.leave_encashments.findUnique({
+      where: { id: foreignEmployeeEncashment.id },
+      select: { employee_id: true, status: true, payslip_id: true },
+    });
+    assert.equal(untouchedForeignEncashment.employee_id, empB.id);
+    assert.equal(untouchedForeignEncashment.status, 'approved');
+    assert.equal(untouchedForeignEncashment.payslip_id, null);
 
     assert.equal(result.payslipCount, 3, 'all active Company A employees should be included');
 
@@ -299,6 +386,77 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(leaked, undefined, 'Company B employee must not appear in Company A payroll run');
   });
 
+  await t.test('bonus create and delete bind the employee to the payroll company', async () => {
+    await assert.rejects(
+      () => payrollService.addBonus(db, run.id, companyA.id, {
+        employee_id: empB.id,
+        amount: 777777,
+        bonus_type: 'foreign-company-probe',
+      }),
+      { message: 'NOT_FOUND' },
+    );
+
+    const ownBonus = await payrollService.addBonus(db, run.id, companyA.id, {
+      employee_id: emp1.id,
+      amount: 12345,
+      bonus_type: 'company-a-positive-control',
+    });
+    assert.equal(ownBonus.employee_id, emp1.id);
+    assert.equal(ownBonus.amount, 12345);
+
+    const foreignBonus = await db.payroll_bonuses.create({
+      data: {
+        payroll_run_id: run.id,
+        employee_id: empB.id,
+        bonus_type: 'foreign-company-delete-probe',
+        amount: 987654,
+        taxable: true,
+      },
+    });
+    await assert.rejects(
+      () => payrollService.removeBonus(db, foreignBonus.id, run.id, companyA.id),
+      { message: 'NOT_FOUND' },
+    );
+    const unchangedForeignBonus = await db.payroll_bonuses.findUnique({
+      where: { id: foreignBonus.id },
+      select: { employee_id: true, amount: true },
+    });
+    assert.deepEqual(unchangedForeignBonus, { employee_id: empB.id, amount: 987654 });
+    // Keep the deliberately corrupt fixture isolated to this subtest so later
+    // payroll reprocessing assertions exercise only their own test data.
+    await db.payroll_bonuses.delete({ where: { id: foreignBonus.id } });
+
+    const removedOwnBonus = await payrollService.removeBonus(db, ownBonus.id, run.id, companyA.id);
+    assert.deepEqual(removedOwnBonus, { deleted: true });
+    assert.equal(await db.payroll_bonuses.count({ where: { id: ownBonus.id } }), 0);
+  });
+
+  await t.test('payslip list, detail and monthly report suppress a foreign-company department reference', async () => {
+    const listed = await payrollService.listPayslips(db, run.id, companyA.id);
+    const listedEmployee = listed.data.find((row) => row.employee.id === emp1.id).employee;
+    assert.equal(listedEmployee.department, null);
+    const detailed = await payrollService.getPayslip(db, run.id, emp1.id, companyA.id);
+    assert.equal(detailed.employee.department, null);
+    const monthly = await payrollService.monthlyReport(db, companyA.id, MONTH, YEAR);
+    const monthlyEmployee = monthly.payslips.find((row) => row.employee.employee_code === 'A-001')?.employee;
+    assert.equal(monthlyEmployee.department, null);
+  });
+
+  await t.test('manual LOP edits reject a corrupted foreign-company salary structure', async () => {
+    const corruptSalary = await db.employee_salaries.create({
+      data: {
+        employee_id: emp2.id, salary_structure_id: structB.id,
+        ctc_annual: 1800000, basic: 600000, hra: 0, gross_monthly: 600000,
+        net_monthly: 600000, effective_from: new Date(YEAR, 1, 1),
+      },
+    });
+    await assert.rejects(
+      () => payrollService.updatePayslip(db, run.id, emp2.id, { lop_days: 4 }, companyA.id),
+      { message: 'INVALID_EMPLOYEE_SALARY_OWNERSHIP' },
+    );
+    await db.employee_salaries.delete({ where: { id: corruptSalary.id } });
+  });
+
   await t.test('manual LOP edits recalculate earnings and keep payroll run totals synchronized', async () => {
     const edited = await payrollService.updatePayslip(db, run.id, emp2.id, { lop_days: 4 }, companyA.id);
     assert.equal(edited.lop_days, 4);
@@ -335,6 +493,87 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.notEqual(relinked.payslip_id, firstPayslipId);
     const relinkedPayslip = await db.payslips.findUnique({ where: { id: relinked.payslip_id } });
     assert.equal(relinkedPayslip.other_earnings, expectedOtherEarnings, 'reprocessing must not duplicate leave encashment or overtime');
+  });
+
+  await t.test('reprocessing refuses to mutate a Company B encashment linked to a Company A payslip', async () => {
+    const companyAPayslip = await db.payslips.findFirst({
+      where: { payroll_run_id: run.id, employee_id: emp1.id },
+    });
+    const foreignLinkedEncashment = await db.leave_encashments.create({
+      data: {
+        employee_id: empB.id,
+        leave_type_id: foreignLeaveType.id,
+        days: 1,
+        per_day_value: 999999,
+        total_amount: 999999,
+        status: 'paid',
+        add_to_payroll: true,
+        payslip_id: companyAPayslip.id,
+      },
+    });
+
+    await assert.rejects(
+      () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
+      { message: 'INVALID_LEAVE_ENCASHMENT_OWNERSHIP' },
+    );
+    const unchanged = await db.leave_encashments.findUnique({
+      where: { id: foreignLinkedEncashment.id },
+      select: { employee_id: true, status: true, total_amount: true, payslip_id: true },
+    });
+    assert.equal(unchanged.employee_id, empB.id);
+    assert.equal(unchanged.status, 'paid');
+    assert.equal(unchanged.total_amount, 999999);
+    assert.equal(unchanged.payslip_id, companyAPayslip.id);
+  });
+
+  await t.test('new payroll run rejects a Company A encashment that references Company B leave type', async () => {
+    const nextRun = await payrollService.createRun(db, companyA.id, MONTH + 1, YEAR);
+    const foreignTypeEncashment = await db.leave_encashments.create({
+      data: {
+        employee_id: emp1.id,
+        leave_type_id: foreignLeaveType.id,
+        days: 1,
+        per_day_value: 999999,
+        total_amount: 999999,
+        status: 'approved',
+        add_to_payroll: true,
+      },
+    });
+
+    await assert.rejects(
+      () => payrollService.processRun(db, nextRun.id, companyA.id, 'tester'),
+      { message: 'INVALID_LEAVE_ENCASHMENT_OWNERSHIP' },
+    );
+    const [unchangedRun, payslipCount, unchangedEncashment] = await Promise.all([
+      db.payroll_runs.findUnique({ where: { id: nextRun.id }, select: { status: true } }),
+      db.payslips.count({ where: { payroll_run_id: nextRun.id } }),
+      db.leave_encashments.findUnique({ where: { id: foreignTypeEncashment.id }, select: { status: true, payslip_id: true } }),
+    ]);
+    assert.equal(unchangedRun.status, 'draft');
+    assert.equal(payslipCount, 0);
+    assert.equal(unchangedEncashment.status, 'approved');
+    assert.equal(unchangedEncashment.payslip_id, null);
+
+    const foreignBonus = await db.payroll_bonuses.create({
+      data: {
+        payroll_run_id: nextRun.id,
+        employee_id: empB.id,
+        bonus_type: 'cross-company-delete-probe',
+        amount: 888888,
+        taxable: true,
+      },
+    });
+    await assert.rejects(
+      () => payrollService.deleteRun(db, nextRun.id, companyA.id),
+      { message: 'INVALID_PAYROLL_BONUS_OWNERSHIP' },
+    );
+    const [unchangedBonus, stillDraft] = await Promise.all([
+      db.payroll_bonuses.findUnique({ where: { id: foreignBonus.id }, select: { employee_id: true, amount: true } }),
+      db.payroll_runs.findUnique({ where: { id: nextRun.id }, select: { status: true } }),
+    ]);
+    assert.equal(unchangedBonus.employee_id, empB.id);
+    assert.equal(unchangedBonus.amount, 888888);
+    assert.equal(stillDraft.status, 'draft');
   });
 
   await t.test('employee working days honor assigned shift week-offs', async () => {

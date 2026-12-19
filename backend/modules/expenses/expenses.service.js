@@ -1,5 +1,22 @@
 'use strict';
 
+const { validateExpenseReceiptObjectKey } = require('./expenseReceiptValidation');
+
+async function findCompanyExpenseClaim(db, claimId, companyId) {
+  // expense_claims has no company_id or Prisma Employee relation. Resolve
+  // ownership in SQL before loading the claim and its potentially sensitive items.
+  const rows = await db.$queryRaw`
+    SELECT ec.id, ec.employee_id
+    FROM expense_claims AS ec
+    INNER JOIN employees AS e ON e.id = ec.employee_id
+    WHERE ec.id = ${claimId}
+      AND e.company_id = ${companyId}
+      AND e.deleted_at IS NULL
+    LIMIT 1
+  `;
+  return rows[0] || null;
+}
+
 const expensesService = {
 
   listClaims: async (db, employeeId, companyId, { status, mine } = {}) => {
@@ -28,16 +45,13 @@ const expensesService = {
   },
 
   getClaim: async (db, id, employeeId, companyId) => {
+    const ownership = await findCompanyExpenseClaim(db, id, companyId);
+    if (!ownership) throw new Error('NOT_FOUND');
     const claim = await db.expense_claims.findFirst({
-      where: { id },
+      where: { id, employee_id: ownership.employee_id },
       include: { items: true },
     });
     if (!claim) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({
-      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
     return claim;
   },
 
@@ -48,6 +62,22 @@ const expensesService = {
     });
     if (!employee) throw new Error('NOT_FOUND');
     if (!data.items?.length) throw new Error('NO_ITEMS');
+
+    const receiptItems = data.items.filter((item) => item.receiptUrl);
+    if (receiptItems.length) {
+      const minio = require('../../shared/utils/minio');
+      for (const item of receiptItems) {
+        if (!validateExpenseReceiptObjectKey(companyId, item.receiptUrl)) {
+          throw new Error('INVALID_RECEIPT_REFERENCE');
+        }
+        try {
+          await minio.minioClient.statObject(minio.BUCKET_NAME, item.receiptUrl);
+        } catch (error) {
+          if (['NotFound', 'NoSuchKey'].includes(error.code)) throw new Error('INVALID_RECEIPT_REFERENCE');
+          throw new Error('FILE_STORAGE_NOT_CONFIGURED');
+        }
+      }
+    }
 
     const items = data.items.map((item) => ({
       category: item.category,
@@ -71,82 +101,104 @@ const expensesService = {
   },
 
   approveClaim: async (db, companyId, claimId, approverId, { approveItems, notes } = {}) => {
-    const claim = await db.expense_claims.findFirst({
-      where: { id: claimId },
-      include: { items: true },
-    });
-    if (!claim) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({
-      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
-
-    let approvedAmount = 0;
-    if (approveItems?.length) {
-      for (const item of approveItems) {
-        const updated = await db.expense_items.updateMany({
-          where: { id: item.itemId, claim_id: claimId },
-          data: {
-            is_approved: item.approved,
-            approved_amount: item.approved ? parseInt(item.approvedAmount || 0) : 0,
-            rejection_reason: item.approved ? null : (item.reason || null),
-          },
-        });
-        if (updated.count !== 1) throw new Error('ITEM_NOT_FOUND');
-        if (item.approved) approvedAmount += parseInt(item.approvedAmount || 0);
-      }
-    } else {
-      approvedAmount = claim.total_amount;
-      await db.expense_items.updateMany({
-        where: { claim_id: claimId },
-        data: { is_approved: true },
+    return db.$transaction(async (tx) => {
+      const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
+      if (!ownership) throw new Error('NOT_FOUND');
+      const claim = await tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: ownership.employee_id },
+        include: { items: true },
       });
-    }
+      if (!claim) throw new Error('NOT_FOUND');
+      if (claim.status !== 'pending') throw new Error('CLAIM_NOT_PENDING');
 
-    return db.expense_claims.update({
-      where: { id: claimId },
-      data: {
-        status: 'approved',
-        approved_amount: approvedAmount,
-        approved_by: approverId,
-        approved_at: new Date(),
-        notes: notes || claim.notes,
-      },
+      let approvedAmount = 0;
+      if (approveItems?.length) {
+        const itemIds = approveItems.map((item) => item.itemId);
+        const uniqueItemIds = [...new Set(itemIds)];
+        if (uniqueItemIds.length !== itemIds.length) throw new Error('ITEM_NOT_FOUND');
+
+        // Validate the complete caller-supplied set before any write. A mixed
+        // valid/foreign list must not leave a partial decision behind.
+        const ownedItems = await tx.expense_items.findMany({
+          where: { id: { in: uniqueItemIds }, claim_id: claimId },
+          select: { id: true },
+        });
+        if (ownedItems.length !== uniqueItemIds.length) throw new Error('ITEM_NOT_FOUND');
+
+        for (const item of approveItems) {
+          const updated = await tx.expense_items.updateMany({
+            where: { id: item.itemId, claim_id: claimId },
+            data: {
+              is_approved: item.approved,
+              approved_amount: item.approved ? parseInt(item.approvedAmount || 0) : 0,
+              rejection_reason: item.approved ? null : (item.reason || null),
+            },
+          });
+          if (updated.count !== 1) throw new Error('ITEM_NOT_FOUND');
+          if (item.approved) approvedAmount += parseInt(item.approvedAmount || 0);
+        }
+      } else {
+        approvedAmount = claim.total_amount;
+        await tx.expense_items.updateMany({
+          where: { claim_id: claimId },
+          data: { is_approved: true },
+        });
+      }
+
+      // Bind the state transition to the exact employee/company ownership
+      // observed above and prevent stale/concurrent approvals.
+      const claimed = await tx.expense_claims.updateMany({
+        where: { id: claimId, employee_id: ownership.employee_id, status: 'pending' },
+        data: {
+          status: 'approved',
+          approved_amount: approvedAmount,
+          approved_by: approverId,
+          approved_at: new Date(),
+          notes: notes || claim.notes,
+        },
+      });
+      if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
+      return tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: ownership.employee_id },
+        include: { items: true },
+      });
     });
   },
 
   rejectClaim: async (db, companyId, claimId, approverId, { reason } = {}) => {
-    const claim = await db.expense_claims.findFirst({ where: { id: claimId } });
-    if (!claim) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({
-      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
+    return db.$transaction(async (tx) => {
+      const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
+      if (!ownership) throw new Error('NOT_FOUND');
+      const claim = await tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: ownership.employee_id },
+      });
+      if (!claim) throw new Error('NOT_FOUND');
 
-    return db.expense_claims.update({
-      where: { id: claimId },
-      data: {
-        status: 'rejected',
-        approved_by: approverId,
-        approved_at: new Date(),
-        notes: reason || null,
-      },
+      const claimed = await tx.expense_claims.updateMany({
+        where: { id: claimId, employee_id: ownership.employee_id, status: 'pending' },
+        data: {
+          status: 'rejected',
+          approved_by: approverId,
+          approved_at: new Date(),
+          notes: reason || null,
+        },
+      });
+      if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
+      return tx.expense_claims.findFirst({ where: { id: claimId, employee_id: ownership.employee_id } });
     });
   },
 
   deleteClaim: async (db, employeeId, companyId, claimId) => {
     return db.$transaction(async (tx) => {
-      const claim = await tx.expense_claims.findFirst({
-        where: { id: claimId, employee_id: employeeId },
-      });
-      if (!claim) throw new Error('NOT_FOUND');
       const employee = await tx.employees.findFirst({
         where: { id: employeeId, company_id: companyId, deleted_at: null },
         select: { id: true },
       });
-      if (!employee || claim.employee_id !== employee.id) throw new Error('NOT_FOUND');
+      if (!employee) throw new Error('NOT_FOUND');
+      const claim = await tx.expense_claims.findFirst({
+        where: { id: claimId, employee_id: employee.id },
+      });
+      if (!claim) throw new Error('NOT_FOUND');
       if (claim.status !== 'pending') throw new Error('CANNOT_DELETE');
 
       await tx.expense_items.deleteMany({ where: { claim_id: claimId } });
@@ -187,13 +239,54 @@ const expensesService = {
     });
   },
 
+  getReceiptUrl: async (db, companyId, claimId, itemId) => {
+    const ownership = await findCompanyExpenseClaim(db, claimId, companyId);
+    if (!ownership) throw new Error('NOT_FOUND');
+    const item = await db.expense_items.findFirst({
+      where: { id: itemId, claim_id: claimId },
+      select: { receipt_url: true },
+    });
+    if (!item?.receipt_url || !validateExpenseReceiptObjectKey(companyId, item.receipt_url)) {
+      throw new Error('NOT_FOUND');
+    }
+    const minio = require('../../shared/utils/minio');
+    try {
+      await minio.minioClient.statObject(minio.BUCKET_NAME, item.receipt_url);
+    } catch (error) {
+      if (['NotFound', 'NoSuchKey'].includes(error.code)) throw new Error('NOT_FOUND');
+      throw new Error('FILE_STORAGE_NOT_CONFIGURED');
+    }
+    const expiresInSeconds = 300;
+    try {
+      const url = await minio.getPresignedUrl(item.receipt_url, expiresInSeconds);
+      return { url, expiresInSeconds };
+    } catch {
+      throw new Error('FILE_STORAGE_NOT_CONFIGURED');
+    }
+  },
+
   uploadReceipt: async (db, companyId, file) => {
+    if (!file?.buffer) throw new Error('INVALID_RECEIPT_REFERENCE');
     try {
       const minio = require('../../shared/utils/minio');
-      const objectName = await minio.uploadFile(companyId, 'expenses', file.buffer, file.originalname, file.mimetype);
-      const url = await minio.getPresignedUrl(objectName);
-      return { objectName, url };
+      const extensionByMime = {
+        'application/pdf': 'pdf',
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+      };
+      const extension = extensionByMime[file.mimetype];
+      if (!extension) throw new Error('INVALID_RECEIPT_REFERENCE');
+      const objectName = await minio.uploadFile(companyId, 'expenses', file.buffer, 'receipt.' + extension, file.mimetype);
+      const expiresInSeconds = 300;
+      try {
+        const url = await minio.getPresignedUrl(objectName, expiresInSeconds);
+        return { objectName, url, expiresInSeconds };
+      } catch (error) {
+        await minio.deleteFile(objectName).catch(() => {});
+        throw error;
+      }
     } catch (error) {
+      if (error.message === 'INVALID_RECEIPT_REFERENCE') throw error;
       if (error.code === 'MODULE_NOT_FOUND' || error.message?.includes('not configured')) {
         throw new Error('FILE_STORAGE_NOT_CONFIGURED');
       }

@@ -54,11 +54,11 @@ These are inherited from prior source-audit notes and must be rechecked against 
 | GAP-0021 | C/F | Subscription route registers paymentController.handleWebhook, which is not exported | P0 | Open — Boot Verify | subscription.routes.js + payment.controller.js exports; backend startup smoke test required |
 | GAP-0022 | A | Leave application list returns company-wide records without leave.view permission | P1 | Fixed — Awaiting CI/E2E verification | Current leave.routes.js GET / applies leave.view; leave-company-scope.test.js asserts the route gate. Phase 42 source audit; full authenticated E2E pending |
 | GAP-0023 | A | Leave balances controller omits req.db and accepts arbitrary employeeId query | P1 | Fixed — Awaiting CI/E2E verification | Current controller passes req.db; self-service identity is authenticated, HR override is role-gated and service validates company ownership; Phase 42 tests inspected |
-| GAP-0024 | B | Recruitment interview detail/update/cancel/feedback and offer accept/decline omit company ownership; feedback lacks assigned-interviewer and module-permission checks | P1 | Open — Strengthened Phase 42 | recruitment.controller.js/routes.js + recruitment.service.js: ID-only child operations; feedback route uses auth only; no recruitment ownership regression test found in inspected paths |
-| GAP-0025 | B | Performance cycle/goal/appraisal mutations omit company ownership checks | P1 | Open | closeCycle, approveGoal and finalizeAppraisal service methods; cross-company mutation tests |
-| GAP-0026 | B | Training nominations, attendance, feedback and deletion lack company ownership checks | P1 | Fixed — Awaiting CI/E2E verification | Current training service validates company-owned training and employee before child writes; training-tenant-ownership.test.js covers negative cases; Phase 42 source review; CI/E2E pending |
-| GAP-0027 | B | Asset allocation/return/by-employee operations omit employee or asset company checks | P1 | Open | Asset service methods and controller call contract; cross-company lifecycle tests |
-| GAP-0028 | F | Expense receipt upload has no Multer limits/content filter and bypasses ClamAV | P1 | Open | expenses.routes.js, expenses.service.js and minio upload path; fail-closed upload tests |
+| GAP-0024 | B | Recruitment interview and offer operations now enforce company-scoped candidate/interview/offer ownership; feedback requires active same-company assigned interviewer and filters foreign-company feedback authors; routes use action permissions | P1 | Fixed at source; CI Verified at `84f3e857` | Phase 146; `recruitment-ownership.test.js` covers foreign IDs, assigned interviewer, controller context and feedback filtering; Backend Tests 814/814, Frontend Build and Tenant Migration Integration passed; authenticated API E2E remains |
+| GAP-0025 | B | Performance cycle close and goal approval now validate company-owned cycle/employee/approver and use conditional company-scoped writes; appraisal finalization remains company/cycle/employee scoped | P1 | Fixed at source; Backend CI Verified at `c0f3554d` | Phase 147; `performance-tenant-ownership.test.js` covers foreign cycle close, foreign goal approval, foreign employee approval and finalization; Backend Tests 817/817, 0 failed, 0 skipped; authenticated API E2E remains |
+| GAP-0026 | B | Training lifecycle ownership writes and child mutation atomicity | P1 | Source fixed; exact-head CI verified — authenticated API E2E / certificate lifecycle assessment pending | Phase 148 exact code/test head `815317a6e36665d69fe30ef02983928c699393c0`: Backend Tests 819/819, 0 failed/skipped; Frontend Build passed; Tenant Migration PostgreSQL Integration passed. Do not close until authenticated API evidence and certificate lifecycle disposition are complete. |
+| GAP-0027 | B | Asset return now validates same-company active employee and atomically updates the active allocation plus company-owned asset state with concurrency guards | P1 | Fixed at source; CI Verified at `84f3e857` | Phase 145; `assets.service.js` transaction + conditional updateMany; foreign employee and rollback tests; Backend Tests 814/814, Frontend Build and Tenant Migration Integration passed; authenticated API E2E remains |
+| GAP-0028 | F | Expenses receipt upload partially hardened: explicit `expenses.create`, 5 MiB limit, PDF/JPEG/PNG signature checks, fail-closed ClamAV call, company-scoped MinIO UUID keys, claim/item ownership checks and 5-minute signed reads | P1 | Open — Partial Mitigation; CI Verified at `d39ec080` | Phase 144; `expenses.routes.js`, `expenses.controller.js`, `expenses.service.js`, `expenseReceiptValidation.js`; tests 812/812; real MinIO/ClamAV runtime, browser E2E and orphan cleanup/retention remain unverified |
 | GAP-0029 | A | Payroll payslip GET/update and bonus delete controller contract and ownership checks | P1 | Fixed — Awaiting E2E | Phase 28: req.db contract corrected; run/employee/bonus ownership scoped; regression tests pass CI; authenticated API E2E remains |
 | GAP-0030 | D | Shared operational public schema has no demonstrated company/tenant RLS coverage | P0 | Open | Operational Prisma table inventory + SQL RLS policy scan + non-owner runtime role tests |
 | GAP-0031 | F | RLS/auth/payroll/compliance PostgreSQL integration suites are not configured in standard backend CI | P1 | Open | Test README env requirements vs backend workflow; configure disposable DB roles/services and fail on required skips |
@@ -67,7 +67,7 @@ These are inherited from prior source-audit notes and must be rechecked against 
 | GAP-0034 | E | Notification settings frontend URL differs from mounted notification config route | P2 | Open | settingsApi/adminApi /settings/notifications vs server mount /config/notifications |
 | GAP-0035 | F | PostgreSQL backup dumps are gzip-compressed but not application-layer encrypted before cloud upload | P1 | Open | backupService.js pg_dump/gzip → Google Drive/OneDrive upload; design key management and restore/decrypt tests |
 | GAP-0036 | A | Employee bank/document update/delete service methods omit company ownership checks | P1 | Fixed — Awaiting E2E | Phase 28 validates parent employee company before child lookup/write; negative regression tests pass CI; authenticated API E2E remains |
-| GAP-0037 | E/F | Employee photos are stored under a public static /uploads directory with no read authorization | P1 | Open — Product Visibility Verify | employees.routes.js upload path + server.js express.static; private access or explicit public-avatar consent |
+| GAP-0037 | E/F | Employee photo reads have a partial private-read guard on PR #24; upload validates image signatures and uses fail-closed ClamAV scanning; local-disk storage remains and metadata stripping/consent-revocation controls are incomplete. Source paths show `backend/uploads` static root differs from repository-root `uploads/employees`; public reachability needs runtime verification | P1 | Open — Partial Mitigation; CI Verified at `1eb90d23` | Authenticated `GET /employees/:id/photo` requires `employees.view`, same-company active Employee and safe Employee-bound filename; upload signature + malware scan + read-time signature validation added; verify deployed symlink/mount topology; object-storage migration, metadata stripping and consent/revocation remain open; Backend Tests 806/806, Frontend Build and Tenant Migration Integration passed at exact code/test head `1eb90d23` |
 | GAP-0038 | F | Relational XLSX schema/validator is not wired to actual workbook import/export; current employee pipeline is JSON bulk import + CSV | P2 | Open | No XLSX parser/writer or transactional reusable import/export route; add end-to-end roundtrip tests |
 | GAP-0039 | F | Employee CSV export quotes fields but does not neutralize spreadsheet formula injection | P1 | Open | downloadExportCsv escapeCsv helper; formula-leading/control-character export tests |
 
@@ -155,7 +155,7 @@ These are inherited from prior source-audit notes and must be rechecked against 
 - Evidence: [CYCLE-01-SOURCE-AUDIT-PHASE-18.md](cycles/CYCLE-01-SOURCE-AUDIT-PHASE-18.md).
 - **GAP-0055 (P2):** frontend requests `GET /employees/:id/addresses`; backend only declares `GET /:id/addresses/:type`.
 - **GAP-0056 (P1):** expense receipt frontend calls `/expenses/claims/upload-receipt` with multipart field `receipt`; backend declares `POST /expenses/upload` and accepts field `file`.
-- **GAP-0057 (P1):** employee photo frontend uses POST; backend declares PUT for `/:id/photo`.
+- **GAP-0057 (P1):** Partially addressed on PR #24: `frontend/src/services/employeeApi.js` now uses PUT to match backend `PUT /:id/photo`; `backend/test/employee-photo-route-contract.test.js` guards the method, route and multipart field. Exact PR head `f3768e8985337b2f07aa446871ea9e847815d50a`, Backend Tests run `50037983171` (#3916): 801 passed, 0 failed, 0 skipped. Authenticated multipart API E2E and invalid-image/permission/foreign-employee/persistence cases remain pending. Public photo delivery, content validation, malware scanning and consent remain GAP-0037.
 - Core route prefixes and reviewed endpoint paths for auth, attendance, leave, payroll, compliance, dashboard, recruitment, performance, training, assets, settings and reports were compared. This is static path matching only; payload/response, permissions, object ownership and browser behavior remain unverified.
 - GAP-0034/GAP-0054 notification settings mismatch revalidated. No app code, tests, browser, DB or deployment action performed; main untouched.
 
@@ -414,7 +414,7 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 
 ## Cycle 01 Phase 42 — Operational ownership batch 1
 
-- **GAP-0081 (P1, Payroll): Open.** `setEmployeeSalary(db, companyId, data)` verifies the employee belongs to the company but does not verify `salary_structure_id` belongs to that company before closing the current salary row and creating `employee_salaries`. Validate structure ID + company + active/non-deleted state before any history mutation; transact validation and writes; add foreign-company negative tests. `getEmployeeSalary` also includes the referenced salary structure without a company predicate, so read paths should defensively scope that relation and assess existing mismatched rows. See Phase 42 and Phase 43.
+- **GAP-0081 (P1, Payroll): Fixed for reviewed salary-structure ownership paths on PR #24; full Payroll certification remains separate.** `setEmployeeSalary` validates the target Employee and Salary Structure by authenticated company and non-deleted state before salary-history mutation; `getEmployeeSalary` filters current/history rows through a company-owned, non-deleted Salary Structure. Salary Structure list/update/delete assignment counts now all include only Employee rows belonging to the authenticated company, so a corrupted foreign Employee → Salary Structure scalar reference cannot inflate counts or block the owning company's update/soft-delete. Unit and restricted-role PostgreSQL corruption tests cover the foreign reference and same-company positive control. Exact code/test head `4ad8537f91c1d88faea6146cf915ff37455b4e08`; Backend Tests run `49969766338`: **770 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `49969766467`: **passed**. Remaining Payroll endpoints and full Issue #18 model/route matrix are not certified. See Phase 143.
 - **GAP-0024 strengthened:** recruitment interview get/update/cancel, feedback and offer accept/decline are ID-only at service/controller boundary; feedback route has auth without recruitment permission and no assigned-interviewer validation. Keep Open.
 - **GAP-0022 / GAP-0023:** current Leave source and tests indicate the older findings are addressed; status is Fixed — Awaiting CI/E2E verification, not Production Ready.
 - **GAP-0026:** current Training service and ownership tests indicate company checks are present; status is Fixed — Awaiting CI/E2E verification.
@@ -651,15 +651,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## GAP-0112 — Attendance and Leave audit writers use a non-existent Prisma field
 
 - **Priority:** P2
-- **Status:** Open — source/schema contract defect; runtime failure not executed
+- **Status:** FIXED — schema-valid audit payloads, explicit failure reporting and exact-head CI verified (2026-12-19).
 - **Module / stream:** Attendance / Leave / operational audit trail
-- **Evidence:** `backend/modules/attendance/attendance.service.js` bulk-mark audit write (around lines 295–305); `backend/modules/leave/leave.service.js` manual-accrual audit write (around lines 507–519); current `backend/prisma/schema.prisma::audit_logs` (around lines 1382–1397).
-- **Finding:** Both Prisma `audit_logs.create` payloads include a `meta` property. The current Prisma model has `old_values` and `new_values`, but no `meta` property. Prisma Client validates create input against the model, so these writes cannot persist as authored. Attendance catches and silently discards the error; Leave catches and logs it.
-- **Impact:** Bulk attendance marking and manual leave accrual can complete without their intended audit entry. Attendance provides no observable signal that the audit write failed; Leave emits an error log but still does not persist the audit record.
-- **Required fix:** Serialize the metadata into an approved existing field (for example, a documented JSON envelope in `new_values`); preserve company_id and authenticated user_id; make failure behavior explicit and observable. Do not add a schema field merely to accommodate the typo.
-- **Acceptance tests:** Assert exact Prisma payload for both writers; reject unknown keys; verify company_id/user_id attribution; verify audit failure is surfaced or durably queued according to an approved reliability policy; verify the business operation's intended behavior under audit-store failure.
-- **Verification:** Static branch-source/schema comparison only. No tests or runtime requests executed.
-
+- **Evidence:** `backend/modules/attendance/attendance.service.js::bulkMark`; `backend/modules/attendance/attendance.controller.js::bulkMark`; `backend/modules/leave/leave.service.js::manualAccrue`; `backend/modules/leave/leave.controller.js::manualAccrue`; `backend/prisma/schema.prisma::audit_logs`; `backend/test/attendance-tenant-ownership.test.js`; `backend/test/leave-company-scope.test.js`. Exact code/test head `c8fddd5fbcbce3bd2606ef204bd22292ab55b613`.
+- **Finding at discovery:** The original audit found an invalid `meta` field in the writers and silent/best-effort error handling. The current branch already serializes event details into the declared `new_values` field; the remaining defect was that Attendance silently swallowed audit-store failure and Leave only logged it without surfacing the result to the caller.
+- **Impact:** An audit-store outage can still leave the business operation completed without a corresponding audit row. This is now explicit and observable; the business operation is intentionally not rolled back after partial attendance/balance writes.
+- **Correction:** Both writers use schema-declared `new_values` JSON and preserve `company_id`, authenticated `user_id`, module/action and record attribution. Both now log structured audit-write failures and return `auditLogFailed`; the controllers return an explicit warning message while preserving the completed business operation. No Prisma schema field was added.
+- **Acceptance / verification:** Tests assert the schema-valid payload, absence of `meta`, company/user attribution and JSON event details for both writers. Failure tests inject audit-store errors and verify attendance/balance changes remain completed while `auditLogFailed=true` is returned. Exact-head Backend Tests run `50425673422` (#4019): **845 passed, 0 failed, 0 skipped**; Frontend Build run `50425673386` (#979): **passed**; Tenant Migration PostgreSQL Integration run `50425673331` (#3360): **passed**. This is a source/application closure; no production migration or deployment was performed.
 ## Phase 62 revalidation — 2026-11-30
 
 - **GAP-0110 P2 remains Open:** Razorpay invalid-signature wrapper and both call sites omit already-resolved Central tenantId; Central billing_events also has no actor-principal field. Stable actor attribution remains a design-contract decision.
@@ -690,17 +688,18 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - KYC queue DB URL fallback differs between root and nested KYC start routes; if no URL is supplied, queue passes a null DB helper and worker creates default PrismaClient. Effective datasource binding is configuration-dependent and requires resolver/environment trace; no cross-tenant incident is asserted and no new ID is assigned yet.
 - Phase evidence: `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-64.md`. Source-only; no tests or runtime requests executed.
 
-## GAP-0113 — KYC worker may use a fallback database instead of the resolved tenant datasource
+## GAP-0113 — KYC worker datasource propagation
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed datasource propagation defect; runtime effect not tested
-- **Module / stream:** Automation / Aadhaar KYC queue and worker / tenant database routing
-- **Evidence:** backend/shared/middleware/tenant.js::resolveTenantDB/getTenantDB; backend/shared/utils/tenantStorageResolver.js::resolveTenantStorageTarget; backend/modules/automation/automation.routes.js::POST /kyc/start-otp; backend/modules/automation/kyc/kyc.routes.js::POST /start-otp; backend/modules/automation/automation.queue.js::runWorker; backend/modules/automation/kyc/kyc.worker.js::run/pollForInput; backend/prisma/schema.prisma datasource; backend/package-lock.json Prisma Client version 6.19.3.
-- **Finding:** Tenant middleware resolves the classified, ready tenant storage target and creates a PrismaClient with that exact URL, but it does not propagate the resolved URL as an explicit request/worker datasource handle. Both mounted KYC start routes attempt to read req.db._datasources?.db?.url, an undocumented Prisma Client property. If unavailable, the root route falls back to DEV_TENANT_DATABASE_URL; the nested route falls back to DATABASE_URL and then DEV_TENANT_DATABASE_URL. The operational Prisma schema declares DEV_TENANT_DATABASE_URL as its datasource default. The queue then creates a second PrismaClient from the selected URL, and the worker uses it for task lookup, input polling and status/result writes.
-- **Impact:** Worker operations may be routed to a default/development/shared database rather than the tenant storage chosen by the audited storage resolver. This can break KYC processing and creates a potential cross-company task access surface because worker task lookup and updates are by task ID without company predicate. No runtime cross-tenant read or deployed fallback configuration was observed; do not claim a confirmed data disclosure.
-- **Required fix:** Propagate an explicit trusted tenant datasource handle from the same resolver that created req.db; do not inspect Prisma private internals or fall back to global/default environment URLs for tenant-bound jobs. Document client pooling and worker lifecycle. Fail closed if tenant datasource context is unavailable.
-- **Acceptance tests:** Assert identical resolved datasource target for request and worker across shared, dedicated-schema, dedicated-database, external-cloud and local modes; exercise both mounted KYC start routes; prove no global/default URL fallback; fail closed when target absent; prove cross-company task IDs cannot be read or updated; test pooling, disconnect and concurrent tenant workers.
-- **Verification:** Static source trace and Prisma v6 API documentation comparison only. Official reference documents datasource URL override through the PrismaClient constructor, not a public _datasources getter: https://www.prisma.io/docs/orm/v6/reference/prisma-client-reference. No runtime property probe or tests executed.
+- **Status:** Source defect FIXED on PR #24; deployment-topology/runtime acceptance remains open.
+- **Module / stream:** Automation / Aadhaar KYC in-process queue and worker / tenant database routing.
+- **Evidence:** `backend/shared/middleware/tenant.js::resolveTenantDB/getTenantDB`; `backend/modules/automation/automation.routes.js::POST /kyc/start-otp`; `backend/modules/automation/kyc/kyc.routes.js::POST /start-otp`; `backend/modules/automation/automation.queue.js::runWorker`; `backend/modules/automation/kyc/kyc.worker.js::run/pollForInput`.
+- **Original finding:** Tenant middleware resolved the classified, ready tenant storage target and attached its Prisma client as `req.db`, but the KYC routes tried to recover the URL from undocumented Prisma `_datasources` internals. The nested route also fell back to `DATABASE_URL` / `DEV_TENANT_DATABASE_URL`. The queue constructed a second Prisma client from that URL. A wrong or unavailable fallback could send task operations to a different datasource than the one that created the task. The worker task helper paths also needed explicit company predicates. No deployed cross-tenant read or data disclosure was demonstrated.
+- **Fix on PR #24:** Both mounted KYC start routes now pass the exact middleware-resolved `req.db` object to the in-process queue. The queue no longer reads private Prisma state, accepts URL-only payloads, falls back to generic environment URLs, or constructs a second Prisma client. `runWorker` fails closed without a DB handle and company ID; worker status updates, input polling, logs and screenshots are scoped through the same client and task/company predicates. The queue does not disconnect the middleware-owned cached client.
+- **Verification:** Exact code/test head `54b28ae6cac397672d833eecd73297c1d56dcd8e`; Backend Tests run `49968840900`: **768 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `49968840950`: **passed**. Unit coverage proves URL-only queue payloads are rejected, both mounted routes pass the exact middleware-resolved DB object, the nested route checks context before task creation, and the worker rejects missing DB context. Existing restricted-role PostgreSQL integration coverage proves cross-company task IDs cannot be updated or receive logs/screenshots.
+- **Remaining acceptance:** Runtime tests across shared schema, dedicated schema, dedicated database, external-cloud and customer-local topologies were not run. The current queue remains process-local and is not a durable distributed worker queue. UIDAI automation remains disabled by its release gate.
+- **Disposition:** The source-confirmed datasource propagation defect is fixed for the current in-process queue implementation. Keep deployment-topology and future multi-process queue verification as an explicit residual; do not describe this as a complete Operational tenant-isolation certification. Issue #18 remains OPEN P0.
+
 
 ## Phase 65 revalidation — 2026-11-30
 
@@ -741,13 +740,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## GAP-0114 — Recruitment interview/offer controller-service argument mismatch
 
 - **Priority:** P2
-- **Status:** Open — source-confirmed static contract mismatch; runtime not executed
+- **Status:** FIXED — controller/service contract, two-company PostgreSQL tests and exact-head CI verified (2026-12-19).
 - **Module:** Recruitment / interviews and offers
-- **Evidence:** backend/modules/recruitment/recruitment.routes.js, backend/modules/recruitment/recruitment.controller.js and backend/modules/recruitment/recruitment.service.js; detailed trace in cycles/CYCLE-01-SOURCE-AUDIT-PHASE-69.md.
-- **Finding:** Six mounted controller actions call service functions without the request-scoped Prisma client, although service signatures require db as the first argument: getInterview(db,id), updateInterview(db,id,data), cancelInterview(db,id), submitFeedback(db,interviewId,interviewerId,data), acceptOffer(db,id), declineOffer(db,id). Controller calls shift the route ID/body/user into the db position. These handlers cannot perform their intended Prisma operations as authored.
+- **Evidence:** `backend/modules/recruitment/recruitment.routes.js`, `recruitment.controller.js`, `recruitment.service.js`; `backend/test/recruitment-ownership.test.js`; `backend/test/recruitment-interview-company-ownership.integration.test.js`; `backend/test/recruitment-interviewer-company-ownership.integration.test.js`; Phase 69 trace. Exact code/test head `cd86d161b281f69bd64e5761cca5b5a1d48d8ba6`.
+- **Correction:** All six mounted controller actions now pass the request-scoped Prisma client and authenticated company ID in the declared service argument order. Service reads/writes scope interview and offer targets through the company-owned candidate; feedback additionally checks the assigned active same-company interviewer. Conditional state transitions prevent overwriting decided offers.
 - **Impact:** Interview retrieval/update/cancel/feedback and offer accept/decline workflows are functionally broken at the service boundary. If corrected without also adding operational company and target-object scope, the by-ID methods could expose cross-company objects; no exploit is claimed because runtime was not executed and current argument wiring is already defective.
 - **Required fix:** Pass request-scoped db and authenticated operational companyId; scope interviews through candidate.company_id and offers through candidate.company_id; feedback must verify interviewer assignment/approved reviewer authority; use scoped target resolution and safe state transitions.
-- **Acceptance tests:** all six routes execute with correct db; unknown IDs return 404; foreign-company interview/offer cannot be read or changed; only assigned/authorized interviewer can submit feedback; state transitions and multi-row updates are atomic as required; two-company negative tests cover each route.
+- **Acceptance / verification:** Controller/service argument contract tests passed; two-company PostgreSQL integration verifies Company A cannot read/update/cancel/submit feedback for Company B interviews or accept/decline Company B offers, with persisted state unchanged. Interviewer assignment/company checks are separately covered. Exact-head Backend Tests run `50425171038` (#4013): **842 passed, 0 failed, 0 skipped**; Frontend Build run `50425171082` (#973): **passed**; Tenant Migration PostgreSQL Integration run `50425171307` (#3354): **passed**. GAP-0024 interviewer authorization remains separately tracked; this closure does not close it.
 - **GAP-0024 P1 remains open:** feedback authorization/assigned-interviewer/company ownership is a separate authorization concern and is not closed by correcting the parameter contract.
 
 
@@ -765,13 +764,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## GAP-0115 — malformed PL/pgSQL delimiter in Central migration-job trigger DDL
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed SQL syntax defect; not executed against PostgreSQL
+- **Status:** FIXED — both upgrade migration and fresh-install bootstrap applied successfully; immutable trigger and RLS policy contract verified in disposable PostgreSQL/CI (2026-12-19).
 - **Module:** Central database schema / tenant storage migration audit
 - **Evidence:** `backend/db-migrations/20261125_tenant_migration_jobs.sql:37-43`; `backend/prisma/central_schema.sql:615-621`; phase report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-70.md`.
-- **Finding:** Both files define `public.prevent_tenant_migration_job_mutation()` with a lone-dollar body delimiter (`AS $` ... `$;`). PostgreSQL dollar-quoted function bodies require a valid matching delimiter such as `$$`; the checked-in delimiter is malformed.
-- **Impact:** The standalone migration is transactional, so failure at function creation prevents its migration-job table, indexes, RLS policy and trigger from being committed. The fresh-install bootstrap fails at the same function definition and can leave earlier DDL partially applied because the bootstrap is not wrapped as one transaction.
-- **Required fix:** Correct the delimiter in both files and keep the function definition identical. Review transaction wrapping and ensure bootstrap failure cannot leave an undocumented partial schema.
-- **Acceptance tests:** clean PostgreSQL parse/apply of the standalone migration; clean fresh Central bootstrap; verify table/index/RLS/trigger presence; verify INSERT succeeds and UPDATE/DELETE are rejected; verify intended platform-admin RLS access and denied non-admin access; compare final catalog to all 17 Central Prisma models; verify safe rerun.
+- **Finding at discovery:** Both files previously defined `public.prevent_tenant_migration_job_mutation()` with a malformed lone-dollar body delimiter. The current branch uses the valid matching `$` delimiter in both install paths.
+- **Impact:** Before correction, the standalone upgrade migration could not commit the migration-job table, indexes, RLS policy or immutable trigger; the fresh-install bootstrap failed at the same function definition.
+- **Correction:** Corrected the delimiter to `AS $ ... $;` in both `backend/db-migrations/20261125_tenant_migration_jobs.sql` and `backend/prisma/central_schema.sql`; both definitions are aligned. No production database or migration was run.
+- **Verification:** Backend Tests run `50425950342` (#4021) on exact documentation head `3d2052ab96c85cd5ba117c5ad5af6481ffd42a91`: **847 passed, 0 failed**. The run applied `20261125_tenant_migration_jobs.sql` on the upgrade fixture, applied `central_schema.sql` to a fresh Central database, and executed `tenant-migration-jobs-trigger.integration.test.js` (test `ok 672`) to prove INSERT succeeds and UPDATE/DELETE are rejected by the trigger. `central-rls-policy-parity.test.js` verifies RLS is enabled and the `tenant_migration_jobs_platform_admin` policy is present and gated by `jwt.claims.is_platform_admin`. Frontend Build run `50425950361` (#981) and Tenant Migration PostgreSQL Integration run `50425950402` (#3362) both passed. This closes the malformed-DDL defect; it does not claim a separate production-role deployment test.
 - **No production impact is asserted:** neither artifact was executed in this audit.
 
 
@@ -864,14 +863,14 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## GAP-0118 — onboarding draft employee reference lacks same-company validation
 
 - **Priority:** P2
-- **Status:** Open — source-confirmed writer gap; runtime not executed
+- **Status:** FIXED — same-company employee binding, malformed UUID rejection, serializable save and migration-inventory cross-reference checks verified (2026-12-19).
 - **Module:** Employees / onboarding drafts / tenant migration inventory
 - **Evidence:** `backend/modules/employees/employees.routes.js:83-94`; `backend/modules/employees/employees.extended.controller.js:56-83`; `backend/modules/employees/employees.extended.service.js:117-141`; `backend/prisma/schema.prisma`, `model employee_onboarding_draft`; phase report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-75.md`.
-- **Finding:** Mounted `POST /drafts/:draftId/step/:step` accepts optional `employeeId` from request body. Controller passes it to `draftService.saveStep`. Service scopes the draft by `id + company_id`, then assigns employeeId directly to `employee_onboarding_draft.employee_id` without validating that the employee belongs to the same company.
+- **Finding at discovery:** Mounted `POST /drafts/:draftId/step/:step` accepts optional `employeeId` from the request body. The current service now resolves the employee by `id + company_id + deleted_at IS NULL` and active employment status before assigning the link.
 - **Schema:** `employee_onboarding_draft.company_id` is scalar; `employee_id` is optional and has a single-column FK to `employees.id`. The FK proves existence, not company equality.
 - **Impact:** An authenticated caller with Employees create permission can associate a company-owned onboarding draft with another company's employee in the same operational schema. This creates an invalid ownership graph and may misdirect onboarding/KYC reconciliation or break tenant migration/copy assumptions. No direct foreign employee record read or mutation is established by this writer alone.
-- **Required fix:** When employeeId is present, resolve the employee with `id + company_id + deleted_at IS NULL` before updating the draft. Reject foreign/missing employees. Perform the check and draft update in one transaction where practical; never trust a body-supplied company ID.
-- **Acceptance tests:** two-company same-schema fixture; same-company employee link succeeds; foreign employee UUID is rejected and existing draft.employee_id remains unchanged; invalid UUID handled safely; migration inventory for company A never includes a draft referencing company B; exercise every onboarding step and completion.
+- **Correction:** `saveStep` validates employeeId as a UUID before any Prisma call; resolves an active, non-deleted employee scoped to the authenticated company; then reads and updates the company-owned draft in one Serializable Prisma transaction. The final conditional update must affect exactly one company-owned draft row. The controller returns HTTP 400 for malformed UUIDs. Foreign/missing/inactive employees fail closed. No request-supplied company ID is trusted.
+- **Verification:** Unit tests cover foreign/inactive employee rejection before draft writes, valid same-company link, malformed UUID rejection before database access, and Serializable transaction configuration. Disposable PostgreSQL integration `employee onboarding drafts cannot link an employee from another company in shared PostgreSQL` proves malformed UUID rejection, Company A cannot attach Company B's employee, and Company A can attach its own active employee. The tenant migration inventory PostgreSQL integration now includes a company-A onboarding draft referencing company-B employee and verifies that this cross-tenant reference is reported as a blocker. Exact code/test head `d6662b87d1f5c9deea0088e7e6f38610a19e4d2c`: Backend Tests run `50427124704` (#4026) **849 passed, 0 failed, 0 skipped**; Frontend Build run `50427124707` (#986) **passed**; Tenant Migration PostgreSQL Integration run `50427124678` (#3367) **passed**. No production/customer database or deployment was used.
 - **Related risks remain separate:** GAP-0046 P1 same-company relational integrity and GAP-0102 P2 expected-reference/migration inventory remain Open.
 
 
@@ -915,13 +914,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## GAP-0119 — migration inventory double-counts nullable references as orphan rows
 
 - **Priority:** P2
-- **Status:** Open — source-confirmed diagnostic classification defect; runtime not executed
+- **Status:** FIXED — PostgreSQL regression coverage confirms nullable references and non-NULL dangling references are classified separately (2026-12-19).
 - **Module:** Platform / tenant migration inventory
 - **Evidence:** `backend/modules/platform/tenantMigrationInventory.js`, `buildDependentInventoryQuery()` lines 108–121; `backend/test/tenant-migration-inventory.integration.test.js` lines 44–47, 84–88 and 113–117; Phase 78 report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`.
-- **Finding:** The dependent inventory SQL counts a missing joined root as an orphan, including when the child FK itself is NULL. It separately counts NULL child FK values as nullable references. The integration fixture inserts one nullable attendance.employee_id row and expects both orphanRows=1 and nullableReferenceRows=1, so the same row is counted in both buckets.
+- **Finding at discovery:** The dependent inventory SQL counted a missing joined root as an orphan even when the child FK itself was NULL. It separately counted NULL child FK values as nullable references, double-counting the same row.
 - **Impact:** Diagnostic counts overlap and overstate orphan rows. Inventory remains fail-closed and copyAllowed=false; no unsafe copy path is enabled by this finding.
-- **Required fix:** Count an orphan only when the child reference is non-NULL and the joined parent/ownership root is missing or unowned. Keep nullable references in their separate category and define their blocker policy explicitly.
-- **Acceptance tests:** Assert nullable rows are counted only as nullable; add a distinct non-null dangling-reference fixture where PostgreSQL permits a controlled NOT VALID constraint; preserve NOT VALID blocker behavior; verify table and summary counts; assert inventoryOnly=true and copyAllowed=false in every result.
+- **Correction:** `buildDependentInventoryQuery()` now excludes rows with any NULL child FK component from `orphan_rows`, while retaining the independent `nullable_reference_rows` count. A non-NULL reference whose parent is missing/unowned remains an orphan. The existing fail-closed `copyAllowed=false` behavior and NOT VALID-FK blocker are unchanged.
+- **Verification:** Disposable PostgreSQL integration test `inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows` passes on exact code/test head `084a778e50ffd354bcd455462bb19bcf395dc481`. It asserts a NULL attendance.employee_id row yields `orphanRows=0` and `nullableReferenceRows=1`, and separately executes the dependent inventory query against a non-NULL dangling parent fixture to prove `orphan_rows=1` and `nullable_reference_rows=0`. The NOT VALID FK remains a blocker; inventory remains `inventoryOnly=true` and `copyAllowed=false`. Backend Tests run `50426306838` (#4023): **847 passed, 0 failed, 0 skipped**; Frontend Build run `50426306898` (#983): **passed**; Tenant Migration PostgreSQL Integration run `50426307244` (#3364): **passed**. No production database or copy operation was used.
 
 
 ## Cycle 01 Phase 78 — independent manifest and inventory contract review (2026-11-30)
@@ -969,14 +968,14 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 ## GAP-0120 — Central KYC RLS policy and uniqueness parity
 
 - **Priority:** P1
-- **Status:** Implemented — Awaiting Verification; do not mark closed until the exact-head disposable PostgreSQL CI run passes and fresh-bootstrap behavior is verified.
+- **Status:** FIXED — upgrade and fresh-bootstrap PostgreSQL RLS/uniqueness behavior verified on exact code/test head (2026-12-19); deployed Central role/catalog inspection remains a rollout gate.
 - **Module:** Central database / KYC authorization / RLS migration parity
 - **Evidence:** `backend/shared/utils/centralDb.js` uses `withTenantRLS` and explicit `tenant_id` predicates; `backend/prisma/central.prisma` defines `@@unique([tenant_id, aadhaar_hash])`; Phase 140 implementation report.
 - **Root cause:** Three contracts had drifted: tenant-scoped KYC service calls, platform-admin-only fresh/final policies, and a global Aadhaar unique constraint in the SQL bootstrap. The 2026-11-25 migration introduced tenant policy/composite uniqueness, but the 2026-11-28 completion migration replaced the policy and fresh bootstrap did not match the tenant uniqueness.
 - **Design correction implemented:** KYC rows are tenant-owned. The final upgrade migration drops both historical policy names and recreates one policy allowing platform-admin context OR matching `app.current_tenant`. Fresh bootstrap now uses the same policy. Rows with `tenant_id IS NULL` remain invisible to tenant contexts and visible only to platform admins. Fresh SQL bootstrap and Prisma now use `(tenant_id, aadhaar_hash)` uniqueness, matching the upgrade migration.
 - **Regression coverage added:** static bootstrap/upgrade/Prisma parity; disposable PostgreSQL upgrade path applies 2026-11-25 then 2026-11-28; non-owner/non-superuser/non-BYPASSRLS role; `pg_policies` single-policy assertion; tenant A/B read isolation; tenant-owned insert/update; foreign-row update rejection; legacy NULL row visibility; platform-admin access; same Aadhaar hash allowed across separate tenants.
-- **Remaining acceptance:** exact-head CI pass; a real fresh-bootstrap disposable PostgreSQL behavior run (static bootstrap parity currently exists); inspect deployed Central role attributes and live `pg_policies` only under the separately approved production rollout process.
-- **Safety boundary:** no production/customer DB, migration, backup or deployment operation was performed. GAP-0120 remains open pending verification.
+- **Verification:** Exact code/test head `d6662b87d1f5c9deea0088e7e6f38610a19e4d2c`. Backend Tests run `50427124704` (#4026): **849 passed, 0 failed, 0 skipped**. Both disposable PostgreSQL tests passed: `Central KYC upgrade path enforces tenant CRUD isolation` and `Central KYC fresh bootstrap enforces tenant CRUD isolation`; these exercise non-owner/non-superuser/non-BYPASSRLS roles, tenant A/B isolation, tenant-owned insert/update, foreign-row update rejection, legacy NULL-tenant visibility, platform-admin visibility, and the single intended policy. Static parity tests confirm Prisma, upgrade migration and fresh bootstrap use tenant-scoped `(tenant_id, aadhaar_hash)` uniqueness and the same policy contract. Frontend Build run `50427124707` (#986) and Tenant Migration PostgreSQL Integration run `50427124678` (#3367) also passed. Deployed Central role attributes and live `pg_policies` remain a separate approved production-rollout check; no production database was accessed.
+- **Safety boundary:** no production/customer database, migration, backup or deployment operation was performed. Code and disposable-CI acceptance are closed; production rollout inspection remains pending.
 
 
 ## Cycle 01 Phase 81 — KYC authorization, Central RLS and tenant privilege revalidation (2026-11-30)
@@ -1023,13 +1022,13 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 ## GAP-0121 — Recruitment candidate can reference another company's job posting
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed application ownership gap; runtime exploit not executed
+- **Status:** FIXED — source correction and exact-head CI verified (2026-12-19). No production deployment or migration performed.
 - **Module:** Recruitment / candidate-job ownership
-- **Evidence:** `backend/prisma/schema.prisma` models `job_postings` and `candidates`; `backend/modules/recruitment/recruitment.routes.js` POST /candidates; `recruitment.controller.js::addCandidate`; `recruitment.service.js::addCandidate`, `listCandidates`, `getCandidate`, `convertToEmployee`; Phase 82 report.
-- **Finding:** Candidate and job posting each have their own company_id, but Prisma only relates candidate.job_id to job_postings.id; no composite company/job constraint exists. Mounted candidate creation accepts caller-supplied jobId and writes it without checking job_postings.company_id. List/detail includes the linked job/requisition. Conversion copies requisition department/designation IDs into a new employee under the current company.
+- **Evidence:** `backend/prisma/schema.prisma` composite company/job relation; `backend/modules/recruitment/recruitment.service.js::addCandidate`, `listCandidates`, `getCandidate`, `convertToEmployee`; `backend/test/recruitment-company-ownership.integration.test.js`; `backend/test/recruitment-ownership.test.js`; Phase 82 report. Code/test head `cd86d161b281f69bd64e5761cca5b5a1d48d8ba6`.
+- **Finding at discovery:** Candidate creation accepted caller-supplied jobId without checking job_postings.company_id; list/detail followed the linked job/requisition and conversion copied requisition organization IDs. The current Prisma schema declares the composite `(company_id, job_id)` to `(company_id, id)` relation; the application-layer guards below are retained as defense in depth for corrupted/legacy relation states.
 - **Impact:** A candidate row for company A can be linked to a posting/requisition in company B. This can expose foreign job/requisition details in candidate views and propagate foreign organization IDs during employee conversion.
-- **Required fix:** Before candidate creation, resolve an active job posting with both ID and authenticated company ID; re-check same-company relation in list/detail/conversion; reject missing/foreign/deleted postings. Review a composite relational constraint only after canonical PostgreSQL baseline and data profiling.
-- **Acceptance tests:** Two-company A/B fixtures; A cannot create candidate with B job ID; corrupted cross-company candidate is not returned with B job details and cannot convert; valid same-company create/list/detail/convert succeeds. Keep `copyAllowed=false`.
+- **Correction:** Candidate creation resolves an active posting by `id + authenticated company_id` and rejects missing, foreign or deleted requisitions. List/detail sanitize nested job/requisition data against the authenticated company, hiding corrupt cross-company relations. Conversion rechecks posting/requisition ownership and validates referenced department/designation/branch before creating the employee. The existing Prisma composite company/job relation is retained; no new production DDL was introduced.
+- **Acceptance / verification:** Two-company PostgreSQL candidate ownership integration test plus focused list/detail sanitization, same-company relation retention and conversion rejection tests passed. Exact-head Backend Tests run `50425171038` (#4013): **842 passed, 0 failed, 0 skipped**; Frontend Build run `50425171082` (#973): **passed**; Tenant Migration PostgreSQL Integration run `50425171307` (#3354): **passed**. The backend run included candidate onboarding migration integration and the recruitment ownership suite. Keep `copyAllowed=false`; no production migration/deployment was performed.
 
 
 ## Cycle 01 Phase 82 — operational ownership and relational integrity review
@@ -1071,12 +1070,12 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 ## GAP-0122 — Leave application, balance and attendance transitions are not atomic
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed multi-write integrity defect; no runtime failure reproduced
+- **Status:** FIXED — transactional state/balance/attendance writes and concurrency/fault-injection behavior verified in disposable PostgreSQL CI (2026-12-19); authenticated HTTP E2E and production rollout remain separate release gates.
 - **Module:** Leave / entitlement balance / attendance
 - **Evidence:** `backend/modules/leave/leave.service.js::apply`, `approveLeave`, `rejectLeave`, `cancelLeave`, `_updateBalance`, `_markAttendanceOnLeave`; Phase 88 report.
-- **Finding:** Apply creates a pending leave application then updates pending balance separately. Approve uses Promise.all for application status, balance pending→used delta and attendance on-leave writes. Reject/cancel use Promise.all for application status and balance delta. None are one transaction or guarded by a conditional prior-status transition. Failures or concurrent/replayed requests can leave application, entitlement balance and attendance inconsistent or apply duplicate deltas.
-- **Required fix:** Transactionally combine every application/status/balance/attendance mutation; conditional state transition from expected status; lock/serialize balance reservation under concurrent applications; make retries idempotent; retain company-scoped employee/leave-type checks.
-- **Acceptance:** Fault-injection rollback for each write boundary; concurrent balance reservation; concurrent approve/cancel; repeated state transition; two-company employee/leave type tests. Disposable PostgreSQL only after baseline approval.
+- **Finding at discovery:** Leave application creation, balance reservation, approval/rejection/cancellation status transitions, balance deltas and attendance provenance were not consistently atomic. The current implementation combines each state transition and its dependent writes in one Prisma transaction with conditional expected-status claims.
+- **Correction:** `apply` creates the application and reserves pending balance in one transaction, serialized by the per-employee `employee_leave_locks` row and protected by the active-date exclusion constraint. `approveLeave`, `rejectLeave` and `cancelLeave` use Serializable transactions and conditional expected-status updates; balance deltas and attendance mark/restore operations are in the same transaction. Company-scoped employee and leave-type validation remains in place. Duplicate/replayed transitions cannot apply balance deltas twice.
+- **Verification:** Disposable PostgreSQL lifecycle integration `Leave application, approval, rejection and cancellation transitions are atomic and single-winner in PostgreSQL` passes on exact code/test head `ec8d0d4bd21a7cfe486b9e949c6425a2aad9ae7c`. Fault injection proves rollback when application balance reservation, approval balance movement, approval attendance marking, rejection/cancellation balance release, and approved-cancellation attendance restoration fail. Concurrency tests prove one winner for overlapping applications, one-day balance reservation, approval and cancellation; repeated decisions fail without duplicate balance changes. Existing two-company employee/leave-type ownership tests remain in the Backend suite. Backend Tests run `50428021952` (#4032): **854 passed, 0 failed, 0 skipped**; Frontend Build run `50428022063` (#992): **passed**; Tenant Migration PostgreSQL Integration run `50428022018` (#3373): **passed**. No production database or live payroll operation was used.
 
 ## GAP-0123 — Attendance regularization and overtime approvals are not atomic
 
@@ -1092,12 +1091,12 @@ The Phase 78 report originally recorded that the dedicated Phase 77 report was n
 ## GAP-0124 — platform-admin identity lookup is not bound to Central tenant
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed identity-key scoping defect; no collision/exploit reproduced
+- **Status:** FIXED — tenant-bound Central principal identity is signed and revalidated across password login, OTP, refresh, middleware and OTT exchange; duplicate-ID collision regression passed (2026-12-19).
 - **Module:** Authentication / Central user index / platform authorization
 - **Evidence:** `backend/prisma/central.prisma::central_user_index`; `backend/modules/auth/auth.service.js::isPlatformAdmin`; `backend/shared/middleware/auth.js`; `backend/modules/auth/auth.routes.js` login/OTP/refresh; `backend/modules/platform/admin.routes.js`; Phase 89 report.
-- **Finding:** Central user index has unique (email, company_id), not global user_id uniqueness. Operational user IDs are tenant-database-local. Login/OTP/refresh and auth middleware query platform-admin status by user_id alone, LIMIT 1, without signed Central tenant ID. Middleware uses returned flag to bypass tenant-context matching and platform admin routes trust it. A duplicate/copy UUID across dedicated tenant DBs can bind a normal tenant identity to another tenant's platform-admin row.
-- **Required fix:** Use globally unique Central principal ID or composite Central tenant ID + operational user ID for every lookup; dedicated global principal for platform admins; fail closed on missing/ambiguous tenant binding; audit duplicate user_id rows.
-- **Acceptance:** Simulated duplicate user UUID across tenant A/B with opposite admin flags; login/OTP/refresh/middleware consistently bind admin status to signed tenant; tenant A cannot inherit B's privilege; disposable Central test only.
+- **Finding at discovery:** Central user index has unique (email, company_id), not global user_id uniqueness. Operational user IDs are tenant-database-local. Unscoped user_id-only platform-admin lookups could select another tenant's admin row. The corrected implementation now binds each auth session to a globally unique `central_user_index.id` principal plus its signed Central tenant ID and operational user ID.
+- **Correction:** `central_user_index.id` is carried as the signed `centralPrincipalId` in access and refresh JWTs. Password login, OTP login and refresh resolve the principal using `(company_id, user_id)` and, when present, exact principal ID; zero or multiple matches fail closed. Auth middleware requires a signed/request Central tenant binding and filters by `(company_id, user_id, principalId)` before setting `is_platform_admin`; it never grants admin status without a unique row. OTT exchange preserves the verified principal. `isPlatformAdminByEmail` is also tenant-scoped. Suspended tenants remain eligible for their bound platform-admin principal so an administrator can reactivate them; soft-deleted tenants do not.
+- **Verification:** Disposable Central/PostgreSQL regression creates two active tenant memberships with the same operational `user_id` but opposite `is_platform_admin` flags. It verifies tenant A's password login, OTP login, refresh rotation and authenticated middleware all bind to tenant A's own Central principal (non-admin); direct lookup confirms tenant B's principal remains admin; missing tenant binding returns false. The middleware ignores tenant-local role claims and requires the signed tenant/principal. HTTP tenant-registration integration also proves a bound Central platform admin can reactivate a suspended tenant. Exact code/test head `23b64ff61e0eb571ac49b9bd0890dcd95498165b`: Backend Tests run `50428940153` (#4039): **854 passed, 0 failed, 0 skipped**; Frontend Build run `50428940149` (#999): **passed**; Tenant Migration PostgreSQL Integration run `50428940095` (#3380): **passed**. No production database or user records were inspected.
 
 ## GAP-0125 — refresh token blacklist and rotation are not enforced
 
@@ -1660,3 +1659,218 @@ The following dispositions supersede older snapshot statements above where they 
 - **GAP-0136 / GAP-0137 — SOURCE GUARDS PRESENT; ROLE/RESPONSE ACCEPTANCE OPEN.** Sensitive employee-document listing is permission-gated and callers cannot self-assert document verification. Complete authenticated role-matrix, response-minimization and audit verification remains.
 - **GAP-0139 — DELIVERY LEDGER IMPLEMENTED on main with the newer 20261215 migration and PostgreSQL migration/integration tests.** SMTP semantics remain at-least-once, not exactly-once; operational monitoring and production rollout are separate gates.
 - Payroll, Employee, Recruitment and Attendance are not globally production-signed-off by these scoped fixes. No production/customer database was accessed or migrated.
+
+## 2026-12-16 Phase 143 follow-up — Issue #18 and shift-reader disposition
+
+This is the latest source/CI reconciliation and supersedes older snapshot wording where it conflicts. Historical phase records remain unchanged for traceability.
+
+- **GAP-0002 / Issue #18 — OPEN P0.** The current Operational Prisma inventory is 87 models, not the earlier 82-model snapshot. Backend Tests run 3677 passed 713/713 with zero skips; Tenant Migration PostgreSQL Integration run 3018 passed. These runs verify the current PR #24 head only; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix and full adversarial coverage remain incomplete.
+- **GAP-0094 — FIXED for reviewed Attendance and Leave shift-reader paths (source + restricted-role PostgreSQL corruption test).** Attendance check-in and Leave working-day calculation both require the related Shift to have company_id equal to the authenticated company. A two-company PostgreSQL fixture deliberately links a Company A Employee to a Company B Shift and verifies neither reader uses the foreign shift. The employee_shifts table still has scalar employee_id/shift_id references and no composite same-company FK; no DDL change was made. This fix is on PR #24 and pending merge.
+- Attendance regularization approval compare-and-set now includes the employee_id whose company ownership was validated before the update. A regression test simulates reassignment between read and update and proves no attendance write occurs.
+- Focused Operational raw SQL review found company predicates in Attendance pending regularization join, Employee code allocator, Recruitment candidate conversion allocator and Leave employee mutex lock. Employee CSV export and bulk import use the authenticated company context and company-scoped reference maps. This is not a repository-wide SQL certification.
+- The 15 models without direct company_id or a Prisma relation remain classified as root, global, employee/parent-owned, or dormant; OTP identifiers are explicitly namespaced by tenant + company + normalized email. No dormant table was deleted.
+- GST public lookup remains outside Issue #18's Operational isolation proof and is separately tracked under GAP-0150 for public-route rate/cost/task-lifecycle controls. No GST route policy was changed.
+- No production/customer database, migration, deployment, live provider operation or customer data was touched. PR #24 remains open and unmerged.
+
+
+## 2026-12-16 — parent-owned child reader follow-up (PR #24)
+
+- **Training:** `training.service#get` now filters feedback rows by independently verified company-owned Employee IDs. Previously the Training parent was company-scoped, but the feedback author `employee_id` was scalar-only and unfiltered. Unit regression added; exact code/test head `ec6107d715ed1c97931c0157fd2c386738d43ab7`; Backend Tests run 3682 passed 715/715 with zero skips.
+- **Assets:** `assets.service#get/list` now filter child allocations by independently verified company-owned Employee IDs. This avoids returning foreign Employee allocation rows and their FnF deduction metadata through a Company A Asset. Unit regression added; CI not yet observed for this head.
+- These are selected reader-path remediations, not full module certification. Restricted-role PostgreSQL corruption tests for these two child references remain outstanding. Tenant Migration PostgreSQL Integration run 3023 also passed on the exact code/test head. GAP-0002 / Issue #18 remains OPEN P0. No production/customer database, migration or deployment was touched.
+
+
+## 2026-12-16 — parent-owned child readers and Expense decision atomicity (PR #24)
+
+- **Training feedback:** `training_feedback.employee_id` is scalar-only; the Training detail reader now independently filters feedback authors by Employee company. Same-company historical feedback is retained for soft-deleted employees; foreign-company feedback is omitted. Restricted-role PostgreSQL corruption test and unit regression passed in Backend Tests run 3694.
+- **Asset allocations:** Asset detail/list independently filter child allocations by Employee company. Restricted-role PostgreSQL corruption test proves a Company A Asset linked to a Company B Employee does not expose the allocation or FnF deduction metadata. Backend Tests run 3694 passed.
+- **Recruitment interview feedback:** Interview detail/list and Candidate detail now filter feedback rows by the feedback author's user company; historical inactive same-company users remain visible. Unit and restricted-role PostgreSQL corruption test passed in Backend Tests run 3694.
+- **Expenses / GAP-0083:** approval validates all supplied item IDs belong to the selected claim before writes, uses item ID + claim ID predicates, and wraps item and claim decisions in one transaction. The final claim CAS binds to validated employee ID + pending status. Rejection uses the same owner/status CAS. Mixed valid/foreign item fixture proves rollback. `ITEM_NOT_FOUND` maps to 404; stale/non-pending decision maps to 409. Exact-head Backend Tests run 3694 passed 722/722 with zero skips.
+- **Exact code/test head:** `34e820c00d33afaa4ac01e2c90b6146957a90ca9`; Tenant Migration PostgreSQL Integration run 3035 passed.
+- These are selected path fixes only. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model matrix and complete adversarial coverage remain outstanding. PR #24 remains open and unmerged. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 selected Department aggregate follow-up
+
+- `settings.listDepartments` and `settings.deleteDepartment` previously used unfiltered relation counts for employees. A corrupted foreign-company Employee → Department scalar reference could inflate the displayed count or block the owning company's Department soft-delete.
+- Replaced the relation counts with explicit `employees.company_id = authenticated company_id` group/count queries.
+- Added unit tests and restricted-role PostgreSQL corruption coverage in `settings-company-ownership.integration.test.js`: Company B Employee → Company A Department does not affect Company A's count or prevent Company A from retiring the Department.
+- Exact code/test head `85252e3be138a2a3151cf64b6c8166a947516386`: Backend Tests run 3774 **750 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3115 **passed**.
+- This is one selected aggregate-reader/lifecycle fix. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix and full adversarial coverage are not certified. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 Training and Payroll aggregate follow-up
+
+- Training list totals previously counted all nomination/attendance child rows by training ID, even if a corrupted scalar `employee_id` referenced another company. The service now groups child rows only for Employee IDs belonging to the authenticated company.
+- Payroll salary-structure lists previously counted every employee-salary row referencing a structure. The service now groups rows only where the related Employee belongs to the authenticated company.
+- Added unit coverage and restricted-role PostgreSQL corruption fixtures for both paths. Company B nomination/attendance rows on Company A training and Company B salary rows referencing Company A's salary structure do not affect Company A's displayed totals.
+- Exact code/test head `c148807f8644ef978266d6543f89d1c45c88ae11`: Backend Tests run 3782 **754 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3123 **passed**.
+- These close selected aggregate projections only. GAP-0002 / Issue #18 remains OPEN P0; the complete 87-model × mounted API/service/worker/raw-SQL/import/export matrix is not certified. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 Settings org-reference aggregate follow-up
+
+- Shift list/deletion counts now scope `employee_shifts` through Employee IDs owned by the authenticated company; a foreign-company Employee Shift assignment cannot inflate or block the owning company's Shift lifecycle.
+- Designation and Branch list/deletion counts now scope Employee aggregates by `employees.company_id` plus the relevant designation/branch scalar reference.
+- Restricted-role PostgreSQL corruption coverage deliberately links a Company B Employee to Company A Department, Designation and Branch and creates a Company B Employee Shift assignment to Company A Shift. Company A counts remain unaffected and the foreign references do not block Company A soft-deletion.
+- Exact code/test head `fe875ca1551bd640c465e8eb66749c6c88f9e390`: Backend Tests run 3788 **760 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3129 **passed**.
+- These close selected Settings aggregate/count paths only. GAP-0002 / Issue #18 remains OPEN P0; the full 87-model × mounted API/service/worker/raw-SQL/import/export matrix is not certified. No production/customer DB, migration or deployment was touched.
+
+
+## 2026-12-17 — GAP-0002 Employee document object-key ownership follow-up
+
+- Employee-document downloads previously trusted raw `employee_documents.file_url` after validating only the Employee/document database parent. MinIO object reads did not verify that the object key belonged to the authenticated company.
+- Added a company-prefix validator for the MinIO key layout `${companyId}/employee-documents/`. Document creation rejects foreign keys; metadata responses redact foreign keys; download returns 404 before MinIO access if the key is not owned by the authenticated company.
+- Tests cover the helper, actual controller behavior with MinIO read stubbed, create-time rejection and metadata redaction. Existing restricted-role PostgreSQL parent-ownership coverage remains green.
+- Exact code/test head `7f36e921b305f1140738c2445799a81a637e93b7`: Backend Tests run 3801 **764 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3142 **passed**.
+- Legacy document rows with non-prefixed object keys are now redacted/unavailable until reconciled; no backfill was performed. Other storage domains remain to be reviewed. GAP-0002 / Issue #18 remains OPEN P0. No production/customer storage or database was touched.
+
+
+## 2026-12-17 — GAP-0002 Central company-document object-key ownership follow-up
+
+- Central `company_documents` downloads previously trusted `object_key` after row-level tenant lookup/RLS but did not validate that the key belonged to the row's tenant. The platform-admin review-download path also did not validate the object key against the row's `tenant_id`.
+- Added a tenant-prefix validator for `${tenantId}/company-documents/`. Tenant-facing download checks the resolved tenant ID; platform-admin review download selects and checks the row's own tenant ID before generating a presigned URL. Invalid keys return 404.
+- Added helper and source-order regression coverage for both paths. No real MinIO object was accessed.
+- Exact code/test head `b2721be2abdc4cd367db77da53f000a72758257a`: Backend Tests run 3808 **767 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 3149 **passed**.
+- This closes selected Central company-document object-key paths only. Other storage domains and the full Operational isolation matrix remain open. Issue #18 remains OPEN P0; no production/customer storage or database was touched.
+
+## 2026-12-17 — Phase 143 continued: shift and payroll query-boundary verification
+
+- **GAP-0094 — FIXED for reviewed Attendance and Leave readers; exact-head restricted-role PostgreSQL corruption test passed.** The fixture links a Company A employee to a Company B shift whose schedule would alter both attendance timing/overtime and leave working days. Attendance check-in/check-out and Leave calculation ignore that foreign shift. Attendance/Leave readers also exclude soft-deleted assignments; Settings shift replacement excludes soft-deleted assignments from its lookup and update. The scalar `employee_shifts.employee_id` / `shift_id` relationship still lacks a composite same-company FK; this is a service/query-boundary fix, not a schema-level guarantee.
+- **Payroll bonus ownership hardening:** `removeBonus` now reads only bonus identifiers before validating its scalar `employee_id` under the authenticated company, then deletes. Payroll processing and run deletion use identifier-only preflight for bonuses and linked encashments before ownership validation. Restricted-role PostgreSQL tests cover foreign-company rejection and same-company positive controls.
+- **Candidate onboarding:** added a regression proving an invite whose candidate belongs to a different company fails closed before touching the invitation or consent.
+- **Exact-head CI:** code/test head `4c965c20c6a1454cb21c50078ddb8592c03c78c5`; Backend Tests run `49983403201` (**783 passed, 0 failed, 0 skipped**); Tenant Migration PostgreSQL Integration run `49983403177` (**passed**).
+- **GAP-0002 / Issue #18 remains OPEN P0.** The 87-model matrix is maintained at `cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md`: **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Selected module and query-boundary proofs do not certify all routes, workers, raw SQL, import/export paths, physical constraints or runtime grants. No production/customer DB or deployment was used.
+
+### Payroll employee-shift soft-delete reader — 2026-12-17
+
+- Payroll `processRun` now excludes soft-deleted `employee_shifts` rows. The restricted-role PostgreSQL payroll integration fixture creates a later-effective soft-deleted all-days-off assignment and proves it does not override the employee's active shift.
+- Exact-head code/test run: Backend Tests `49983887039` (#3882), **783 passed / 0 failed / 0 skipped**; Tenant Migration PostgreSQL Integration `49983887042` (#3223), **passed**.
+- This extends the GAP-0094 shift-reader remediation across Attendance, Leave and Payroll; it does not establish a composite same-company FK or certify every 87-model access path.
+
+
+## Follow-up source reconciliation — Training and Assets (2026-12-17)
+
+- Current branch source now contains same-company active-parent validation in training.service.create: trainer employee lookup requires authenticated company_id, deleted_at: null, and active/probation/notice status; target department lookup requires authenticated company_id, is_active: true, and deleted_at: null, all before the training insert in one Prisma transaction. Historical Phase 50/82/124 descriptions that say these checks are absent are stale relative to the current branch source.
+- Added focused regression tests in backend/test/training-tenant-ownership.test.js for a foreign trainer, inactive/deleted trainer (not returned by the active lookup), foreign department, and valid same-company references. GAP-0105 is source-fixed with tests added; pending exact-head CI and restricted-role PostgreSQL evidence; not closed. Scalar fields still have no composite same-company database constraint.
+- Current branch source also validates an asset's optional branch at create time by id + company_id + is_active + deleted_at: null inside a transaction. Added tests in backend/test/assets-tenant-ownership.test.js for foreign branch rejection and valid same-company branch selection.
+- Asset return now checks the active allocation's employee by id + company_id + deleted_at: null before mutation. Added a corrupted foreign-employee allocation regression proving neither allocation nor asset is updated. GAP-0027 remains open for full atomicity/concurrency and restricted-role lifecycle evidence; GAP-0084 is source-fixed with focused tests added but pending exact-head CI and DB-level constraints.
+- No 87-model status was promoted. No production/customer DB, migration, or deployment was used.
+
+
+## Audit-log list query ownership follow-up — 2026-12-17
+
+- Current source binds the mounted audit-log root list/count to req.db and authenticated company_id; the exact same company-scoped where object is passed to count and findMany. Actor hydration independently scopes Users and Employees to that company. Export and detail are also company-scoped. Earlier Phase 52/53 source descriptions are stale relative to current branch source.
+- Extracted the list filter construction into backend/modules/audit/auditQuery.js and added backend/test/audit-query-ownership.test.js covering unconditional company binding, optional filter composition and non-admin exclusion of sensitive events.
+- GAP-0108 is source-fixed with focused query-builder tests added; route-level two-company list/count/cursor/API and restricted-role PostgreSQL evidence remain pending. Not closed.
+- No production/customer database, migration or deployment was used.
+
+
+## Recruitment requisition parent-ownership verification — 2026-12-17
+
+- Current source validates non-null requisition department, designation and branch IDs through assertRequisitionReferences using authenticated company_id, active state and deleted_at:null. Create/update execute the validation and write in a transaction; candidate conversion revalidates inherited requisition references before Employee creation. Earlier Phase 50/82 statements that these validations were absent are stale relative to current branch source.
+- Added tests in backend/test/recruitment-candidate-conversion.test.js for foreign department on create, foreign branch on update, valid same-company department/designation/branch references; existing candidate-conversion foreign/inactive organization-reference test remains.
+- GAP-0104 is source-fixed with focused regression evidence; restricted-role PostgreSQL proof remains pending. Not closed.
+- Combined current code/test head c56dbea1f13ae045d73711b5ee7a84c4dbf9ccef also includes Training trainer/department, Asset branch/corrupted return, and Audit list filter regressions. Backend Tests run 50029000751 (#3898): 797 passed, 0 failed, 0 skipped. Tenant Migration PostgreSQL Integration run 50029000784 (#3239): passed.
+- No 87-model inventory status was promoted. No production/customer database, migration or deployment was used.
+
+
+## Restricted-role scalar parent ownership verification — 2026-12-17
+
+- Added backend/test/scalar-parent-reference-company-ownership.integration.test.js. It connects using OPERATIONAL_RESTRICTED_TEST_DATABASE_URL (the non-owner Operational application role), creates two companies in one disposable Operational database, and verifies foreign trainer/department references in Training and foreign Branch references in Asset are rejected while same-company references succeed.
+- Exact PR-head verification at 4f1b6df1f045481ec8a218835a48cdb2f5c1aea0: Backend Tests run 50029760149 (#3903), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50029760289 (#3244), **passed**. A prior attempt failed in an unrelated Payroll publication fixture with ALREADY_EXISTS; rerunning the same exact-head Backend Tests passed, confirming a transient existing test collision rather than a failure in the new ownership suites.
+- GAP-0105 and GAP-0084 now have restricted-role two-company PostgreSQL evidence for the reviewed create paths. They remain not closed because their scalar parent references still lack schema-level composite same-company guarantees and broader lifecycle coverage is incomplete.
+- GAP-0104 Recruitment has create/update/conversion source checks and unit regressions; its restricted-role PostgreSQL fixture remains pending. GAP-0108 Audit list/count has company-scoped query-builder tests; route-level two-company list/count/cursor API proof remains pending.
+- No model was promoted to VERIFIED. Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
+
+
+## Audit-log pagination regression follow-up — 2026-12-17
+
+- Extended backend/test/audit-company-ownership.integration.test.js to seed two Company A audit events and one Company B event with deterministic timestamps. Through the actual mounted list handler and restricted Operational PostgreSQL role, the test now asserts Company A-only count, first-page ordering, hasMore/cursor, second-page results and no Company B rows; export and foreign detail checks remain.
+- This closes the prior test-inventory gap for route-level list/count/cursor pagination evidence in the disposable restricted-role environment, pending exact-head CI. Production role/catalog validation remains outside this CI proof.
+
+
+## Audit pagination defect fix and exact-head verification — 2026-12-17
+
+- The expanded two-company restricted-role audit integration test exposed that GET /audit cursor pagination reused the cursor row because the query omitted skip: 1. Fixed the mounted query to skip the cursor row and use deterministic created_at DESC, id DESC ordering.
+- backend/test/audit-company-ownership.integration.test.js now proves the count excludes Company B rows, Company A first-page ordering/cursor, second-page non-duplication and completion, plus export and foreign detail rejection. The test passed in the exact-head run.
+- Exact code/test head bc8cf3e06435f5243e8b0975cd86154a554e3986: Backend Tests run 50031192564 (#3910), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50031192479 (#3251), **passed**.
+- GAP-0108 now has restricted-role route-level list/count/cursor/export/detail proof in disposable CI. Live deployed Operational role/catalog verification and remaining wider audit lifecycle/permission checks are still not certified.
+
+
+## GAP-0001 — Central tenant UUID / Operational company UUID separation — VERIFIED CLOSED (2026-12-18)
+
+- Current source reviewed: `backend/modules/auth/auth.routes.js`, `backend/modules/auth/auth.service.js`, `backend/shared/utils/tenantStorageResolver.js`, `backend/shared/utils/tenantSelection.js`, and the selected-workspace frontend login flow.
+- Added `backend/test/auth-tenant-company-binding.integration.test.js`. This starts the real Express authentication router against disposable Central and Operational PostgreSQL databases and verifies:
+  - Password login resolves the Central tenant's indexed Operational user and emits distinct `centralTenantId` / `tenantId` and `companyId` JWT claims.
+  - A request whose selected Central tenant conflicts with the middleware-resolved tenant is rejected.
+  - OTP send and verify use the resolved Central tenant + Operational company context and issue the same correctly separated token identity.
+  - Refresh works without request tenant/DB context by resolving the signed Central tenant UUID, retains the Operational company UUID, rotates the refresh token and blacklists the consumed token.
+  - A refresh token from one Central tenant is rejected under a different tenant context.
+- Existing `auth-company-selection.test.js`, `auth-refresh-tenant-binding.test.js`, and `tenant-selection.test.js` remain in place as focused contract/regression checks.
+- **Exact verification SHA:** `b6a3c33c4127c033e614a811f4dec11958b6eb99`.
+- **Backend Tests:** run `50215163756` — completed successfully. The workflow uses `node --test` and provides both disposable Central and Operational PostgreSQL URLs, so this DB-backed test is enabled rather than skipped.
+- **Frontend Build:** run `50215163773` — completed successfully.
+- **Tenant Migration PostgreSQL Integration:** run `50215163774` — completed successfully.
+- **Disposition: VERIFIED CLOSED.** The finding's acceptance scope—separate immutable Central tenant identity and Operational company identity through password login, OTP login, refresh and tenant-context mismatch rejection—is now verified at the exact PR head. This does not close separate findings for same-email multi-company membership design, WebSocket delivery, or other downstream ownership controls.
+- All test data is created in disposable CI PostgreSQL databases. No production/customer database, migration, deployment, or live email provider was used.
+
+
+## 2026-12-18 — GAP-0002 Automation task write-boundary correction (PR #24)
+
+- Revalidation found four nested Automation Management handlers (CAPTCHA, OTP, confirm and refresh-captcha) that first loaded a task using `id + authenticated company_id`, but then updated it using only the task ID. This left a read/write ownership race if the task's company association changed between those operations.
+- Added shared `backend/modules/automation/taskOwnership.js`; both root Automation and nested Management task updates now use conditional `updateMany` with `id + company_id`, rejecting a zero-row result as `TASK_NOT_FOUND`.
+- Added unit tests for company-bound predicates, foreign/reassigned task rejection and missing company context; added restricted-role two-company PostgreSQL coverage for foreign rejection and same-company success; added a route-source guard requiring all four nested Management writes to use the helper.
+- **Code/test head:** `d8450e67327f1834c11866391bf808ece851c513`. Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were queued at this exact PR head when recorded; final conclusions must wait for all three exact-head runs.
+- This is one scoped GAP-0002 correction only. It does not certify the remaining 87-model access paths or close GAP-0002. No production/customer database, migration, deployment or live provider operation was used.
+
+
+## 2026-12-18 — GAP-0002 exact-head verification: Automation writes + 87-model matrix parity
+
+- **Exact code/test head:** `d08cb40fdf4f5cae6b934e88d0260366bc38befa`.
+- **Backend Tests:** run `50217506515` — **825 passed, 0 failed, 0 skipped**. The log confirms the new company-bound Automation helper test, the nested Management route guard test, the matrix/schema parity test, and the restricted-role PostgreSQL automation task test all executed and passed.
+- **Frontend Build:** run `50217506600` — **passed**.
+- **Tenant Migration PostgreSQL Integration:** run `50217506519` — **passed**.
+- The matrix now has an automated exact-set check against the 87-model Operational Prisma schema. The Automation Management write race is fixed by conditional `id + company_id` updates and has positive/negative test evidence.
+- **GAP-0002 remains OPEN P0.** Matrix parity does not certify all 87 models' mounted API/service/worker/raw-SQL/import/export paths, and the existing `NOT_ASSESSED` dispositions and remaining adversarial coverage still require resolution. No production/customer database, migration, deployment or live provider operation was used.
+- **Current PR-head revalidation (2026-12-18):** head `7ea66754761dfc63e84179786308a644b8c073a2`; Backend Tests run `50222558977` (#3976) **825 passed, 0 failed, 0 skipped**; Frontend Build run `50222558990` (#936) **passed**, including frontend/Platform Admin browser tests and production build; Tenant Migration PostgreSQL Integration run `50222559057` (#3317) **passed**. The exact-head Backend job created disposable Central/Operational PostgreSQL databases and the restricted `hrms_operational_app` role; all setup/test steps completed successfully. The four commits after `d08cb40` include the restricted-role grant/ownership/inheritance checks plus documentation/matrix reconciliation. This revalidation does not promote any model to VERIFIED.
+
+
+## 2026-12-18 — GAP-0002 Automation child-write reassignment race
+
+- Further review of `backend/modules/automation/automation.queue.js` found that `addTaskLog()` and `saveScreenshot()` checked task ownership before inserting child rows, but the check and insert were not atomic. A task could be reassigned to another company between those operations.
+- Added `withCompanyTaskLock()`: inside one Prisma interactive transaction it executes `SELECT id FROM "automation_tasks" WHERE id = $taskId AND company_id = $companyId FOR SHARE`, then creates the log/screenshot using that same transaction. `FOR SHARE` is held through insertion and conflicts with a concurrent update of the task's `company_id`. Screenshot capture remains outside the transaction; ownership is rechecked under lock immediately before persistence.
+- Added `backend/test/automation-task-child-write-ownership.test.js`; isolated Node execution passed **5/5**. Extended `backend/test/automation-task-company-ownership.integration.test.js` with a restricted-role PostgreSQL regression that reassigns the task after screenshot preflight and proves no stale-company screenshot/log is written.
+- **Code/test head:** `2afc53dae592b310afdaf4b6a0cce0bd43a3b2ea`; the CI-verified head is `b7b0fdcc700fb68a016d7b89f0ea7073e12c6e75`. All commits after that CI head are documentation-only and do not change application code or tests. The focused unit tests passed locally **5/5**.
+- **Exact PR-head CI at `b7b0fdcc700fb68a016d7b89f0ea7073e12c6e75`:** Backend Tests run `50236138275` (#3985) **830 passed, 0 failed, 0 skipped**; logs confirm the new child-write unit cases and restricted-role PostgreSQL reassignment integration test executed and passed (not skipped). Frontend Build run `50236138379` (#945) **passed**; Tenant Migration PostgreSQL Integration run `50236138326` (#3326) **passed**.
+- **GAP-0002 remains OPEN P0.** This verifies the identified Automation child-write race only; it does not certify the full 87-model access-path matrix. Matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. No production/customer database, migration, deployment or live provider operation was used.
+
+
+## 2026-12-18 — GAP-0002 notification_config tenant-write boundary
+
+- Revalidated the two mounted tenant configuration route families: `/api/v1/notifications` (`notifications.routes.js`) and `/api/v1/config/notifications` (`notification.routes.js`). Their config service previously read by `company_id` and then updated the selected row by `id` alone. The plural router also duplicated the save implementation and marked SMTP config verified by ID alone after sending the test email.
+- Centralized the plural router save path through `notification.config.service.js`. Added `updateConfig(db, companyId, configId, data)` using conditional `updateMany({ where: { id, company_id } })`; zero affected rows fail with `NOTIFICATION_CONFIG_NOT_FOUND`. Both service `saveConfig` and `sendTestEmail`, plus the plural route's post-test verification write, now use this helper. `getConfig`, `saveConfig`, `sendTestEmail`, and `updateConfig` fail closed when company context is absent.
+- Added `backend/test/notification-config-company-ownership.test.js` (7 focused tests) and `backend/test/notification-config-company-ownership.integration.test.js` (restricted-role PostgreSQL two-company reassignment and positive-control coverage). Local isolated unit execution passed **7/7**. **Exact PR-head CI:** head `beb90c50370affa7ac4b6de5c47478a981573b78`; Backend Tests run `50237029114` (#4001) **838 passed, 0 failed, 0 skipped**; logs confirm the restricted-role notification-config PostgreSQL test and both Automation ownership integration tests executed and passed. Frontend Build run `50237028938` (#961) **passed**; Tenant Migration PostgreSQL Integration run `50237029162` (#3342) **passed**. Nodemailer is stubbed in the unit test; no real email/SMS provider was contacted.
+- **Scope boundary:** `backend/modules/platform/admin.routes.js` still contains separate Platform Admin tenant-notification lookups/writes that require the distinct existing GAP-0103 remediation. Those handlers were not changed under this GAP-0002 batch. `notification_config` therefore remains NEEDS_RECHECK, not VERIFIED.
+- GAP-0002 remains OPEN P0. No production/customer database, migration, deployment or live provider operation was used.
+
+
+## 2026-12-19 — Reconciled GAP-0155–GAP-0157 workstreams
+
+These three IDs were added in the consolidated register after the earlier 37_MASTER_GAP_AND_RISK_REGISTER snapshot. Preserve their existing IDs; do not create replacements. Their earlier scoped code/test checkpoint is `404959b64fc2dfce2f7d536db746500f877115f1` (Backend Tests 706/706, 0 failed, 0 skipped; Tenant Migration PostgreSQL Integration passed). These findings are not promoted to Verified Closed by the historical checkpoint alone; retain the current acceptance boundary and the newer GAP-0156 write-boundary addendum below.
+
+### GAP-0155 — FnF settlement employee-reference ownership (P1)
+- Scoped implementation in PR #24 validates settlement employee_id against the authenticated company's selected exit and constrains salary-structure and leave-type inputs to the same company.
+- Restricted-role PostgreSQL coverage exercises corrupted settlement employee references and foreign salary/leave references.
+- Status: Fixed in PR #24 — retain pending final canonical acceptance/closure reconciliation. Do not treat this note as a production rollout approval.
+
+### GAP-0156 — Leave-type ownership across applications, balances and leave-type administration (P1)
+- Existing scoped implementation constrains leave application/balance reads and decisions by both authenticated-company Employee and Leave Type; balance writes validate the leave type. Restricted-role PostgreSQL tests cover deliberately corrupted foreign leave-type references.
+- Additional GAP-0002 impact-scoped review on 2026-12-19 found a preflight-read/write race in leave_types update/delete: the read used id + company_id but the subsequent mutation used id alone.
+- The update/delete paths now use conditional updateMany predicates containing id + authenticated company_id and require exactly one affected row. Unit tests assert the exact predicate and zero-row fail-closed behavior; restricted-role PostgreSQL coverage adds foreign-company rejection, unchanged foreign-row assertions and same-company positive controls.
+- Exact code/test head `accb5a73a36845eb3da7275fd7bedb9d73656ab7` passed Backend Tests run `50434579794` (#4079): **857/857, 0 failed, 0 skipped**; Frontend Build run `50434579750` (#1039): passed; Tenant Migration PostgreSQL Integration run `50434579770` (#3420): passed; Tenant PostgreSQL Baseline Generation run `50434579763` (#297): passed. Logs confirm leave update/delete unit tests and the restricted-role two-company PostgreSQL CRUD subtest executed and passed.
+- Status: Fixed — Awaiting Verification for the additional CRUD mutation boundary. Keep leave_types at NEEDS_RECHECK; do not close GAP-0156 or GAP-0002 until exact-head CI and remaining path evidence pass.
+
+### GAP-0157 — Payroll bonus and leave-encashment scalar ownership (P1)
+- Scoped implementation in PR #24 validates bonus employee ownership and leave-encashment employee + leave-type ownership during processing, reprocessing and run deletion. Restricted-role PostgreSQL tests prove foreign rows fail closed and remain unchanged.
+- Status: Fixed in PR #24 — retain pending final canonical acceptance/closure reconciliation. This does not close separate Payroll processing atomicity or payslip traceability findings.

@@ -14,6 +14,7 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const { sendError }       = require('../../shared/utils/response');
+const { scanBuffer } = require('../../shared/utils/clamavScanner');
 
 const UPLOAD_DIR = path.join(__dirname, '../../../uploads/employees');
 
@@ -21,10 +22,17 @@ if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
+const PHOTO_EXTENSION_BY_MIME = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
+
 const photoStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => {
-    const ext  = path.extname(file.originalname).toLowerCase() || '.jpg';
+    const ext = PHOTO_EXTENSION_BY_MIME[file.mimetype] || '.jpg';
     const name = `photo_${req.params.id}_${Date.now()}${ext}`;
     cb(null, name);
   },
@@ -71,6 +79,32 @@ router.use(auth);
 router.use(requireCompanyContext);
 router.use(checkModuleEnabled('employees'));
 
+async function validateAndScanEmployeeDocument(req, res, next) {
+  const file = req.file;
+  if (!file?.buffer) {
+    return sendError(res, 'VALIDATION', 'An employee document file is required.', 400);
+  }
+
+  const signatures = {
+    'application/pdf': file.buffer.subarray(0, 5).toString() === '%PDF-',
+    'image/jpeg': file.buffer[0] === 0xff && file.buffer[1] === 0xd8 && file.buffer[2] === 0xff,
+    'image/png': file.buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+  };
+  if (!signatures[file.mimetype]) {
+    return sendError(res, 'VALIDATION', 'Uploaded document content does not match its declared file type.', 400);
+  }
+
+  try {
+    await scanBuffer(file.buffer);
+    return next();
+  } catch (error) {
+    if (error.message === 'MALWARE_DETECTED') {
+      return sendError(res, 'VALIDATION', 'Uploaded document failed malware scanning.', 400);
+    }
+    return sendError(res, 'ERR_UPLOAD_SCAN', 'Document upload is unavailable because malware scanning could not be completed.', 503);
+  }
+}
+
 function rejectAadhaarDocumentType(req, res, next) {
   const documentType = String(req.body?.documentType || '').toLowerCase();
   const documentName = String(req.body?.documentName || '').toLowerCase();
@@ -95,12 +129,16 @@ function rejectAadhaarNumberInput(req, res, next) {
 }
 
 
-// Nested employee resources must resolve their parent inside the authenticated company.
+// Every dynamic employee route must resolve its parent inside the authenticated company.
+// Static collection endpoints are excluded so they remain available without an employee ID.
 const requireCompanyEmployee = require('./employeeOwnership.middleware');
-router.use('/:id/addresses', requireCompanyEmployee);
-router.use('/:id/education', requireCompanyEmployee);
-router.use('/:id/family', requireCompanyEmployee);
-router.use('/:id/prev-employment', requireCompanyEmployee);
+const STATIC_EMPLOYEE_PATHS = new Set([
+  'drafts', 'update-requests', 'bulk-import', 'export.csv', 'deleted', 'meta',
+]);
+router.use('/:id', (req, res, next) => {
+  if (STATIC_EMPLOYEE_PATHS.has(req.params.id)) return next();
+  return requireCompanyEmployee(req, res, next);
+});
 
 let extLoaded = true;
 try {
@@ -172,7 +210,7 @@ router.post('/bulk-import/xlsx/preview', requireSetupComplete, checkPermission('
   ctrl.previewWorkbookImport
 );
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
-router.get('/export.csv', checkPermission('employees', 'view'), ctrl.downloadExportCsv);
+router.get('/export.csv', checkPermission('employees', 'export'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.downloadExportCsv);
 
 router.get('/deleted', checkPermission('employees', 'view'), ctrl.listDeleted);
 
@@ -234,6 +272,8 @@ router.post(
   ctrl.restore
 );
 
+router.get('/:id/photo', checkPermission('employees', 'view'), ctrl.getPhoto);
+
 router.put(
   '/:id/photo',
   requireSetupComplete,
@@ -285,8 +325,16 @@ router.post(
       if (err) return sendError(res, 'VALIDATION', err.message || 'Document upload failed.', 400);
       next();
     }),
+  validateAndScanEmployeeDocument,
   rejectAadhaarDocumentType,
   ctrl.uploadDocument
+);
+router.post(
+  '/:id/documents/:did/verify',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
+  ctrl.verifyDocument
 );
 router.get(
   '/:id/documents/:did/download',
@@ -298,6 +346,7 @@ router.post(
   '/:id/documents',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   rejectAadhaarDocumentType,
   ctrl.addDocument
 );
@@ -305,6 +354,7 @@ router.delete(
   '/:id/documents/:did',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   ctrl.deleteDocument
 );
 
@@ -321,6 +371,7 @@ router.put(
   ctrl.toggleLogin
 );
 
+router.get('/:id/addresses', checkPermission('employees', 'view'), ext('getAddresses'));
 router.get('/:id/addresses/:type', checkPermission('employees', 'view'), ext('getAddresses'));
 router.put(
   '/:id/addresses/:type',

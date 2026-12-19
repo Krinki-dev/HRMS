@@ -1,8 +1,9 @@
 ﻿const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const minio = require('../../shared/utils/minio');
 const clamavScanner = require('../../shared/utils/clamavScanner');
-const { validateEmployeeDocumentBuffer } = require('./employeeDocumentValidation');
+const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer } = require('./employeeDocumentValidation');
 const svc  = require('./employees.service');
 const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
@@ -21,6 +22,8 @@ const wrap = (fn) => async (req, res) => {
   } catch (e) {
     if (e.message === 'NOT_FOUND')
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found.', 404);
+    if (e.message === 'INVALID_DOCUMENT_STORAGE_OWNERSHIP')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Document storage reference is invalid for this company.', 400);
     if (e.message === 'MALWARE_DETECTED')
       return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded document failed malware scanning.', 422);
     if (['MALWARE_SCANNER_NOT_CONFIGURED', 'MALWARE_SCANNER_TIMEOUT', 'MALWARE_SCANNER_INVALID_RESPONSE', 'MALWARE_SCANNER_UNAVAILABLE'].includes(e.message))
@@ -146,10 +149,62 @@ module.exports = {
     sendSuccess(res, await svc.unmask(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
 
+  getPhoto: wrap(async (req, res) => {
+    const photoPath = await svc.getPhotoFilePath(req.db, req.user.companyId, req.params.id);
+    const buffer = await fs.promises.readFile(photoPath);
+    const mimeTypeByExtension = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+    };
+    const mimeType = mimeTypeByExtension[path.extname(photoPath).toLowerCase()];
+    if (!mimeType || !validateEmployeePhotoBuffer(buffer, mimeType)) {
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee photo not found.', 404);
+    }
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'inline');
+    res.send(buffer);
+  }),
+
   uploadPhoto: wrap(async (req, res) => {
     if (!req.file) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
+
+    let buffer;
+    try {
+      buffer = await fs.promises.readFile(req.file.path);
+    } catch (error) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      throw error;
+    }
+
+    if (!validateEmployeePhotoBuffer(buffer, req.file.mimetype)) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      return sendError(res, ERROR_CODES.VALIDATION, 'The file content does not match an allowed JPEG, PNG, WebP, or GIF image.', 400);
+    }
+
+    try {
+      await clamavScanner.scanBuffer(buffer);
+    } catch (error) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      if (error.message === 'MALWARE_DETECTED') throw error;
+      const scannerError = new Error('MALWARE_SCANNER_UNAVAILABLE');
+      scannerError.cause = error;
+      throw scannerError;
+    }
+
     const photoPath = `/uploads/employees/${req.file.filename}`;
-    sendSuccess(res, await svc.updatePhoto(req.db, req.user.companyId, req.params.id, photoPath, actor(req)), 'Photo updated.');
+    try {
+      const result = await svc.updatePhoto(req.db, req.user.companyId, req.params.id, photoPath, actor(req));
+      sendSuccess(res, result, 'Photo updated.');
+    } catch (error) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      throw error;
+    }
   }),
 
   getBankAccounts: wrap(async (req, res) => {
@@ -218,11 +273,25 @@ module.exports = {
     }
   }),
 
+  verifyDocument: wrap(async (req, res) => {
+    const result = await svc.verifyDocument(
+      req.db, req.user.companyId, req.params.id, req.params.did, actor(req), req.ip
+    );
+    sendSuccess(res, result, 'Document verified.');
+  }),
+
   downloadDocument: wrap(async (req, res) => {
     const document = await svc.getDocumentFile(req.db, req.user.companyId, req.params.id, req.params.did);
     if (!document.file_url) return sendError(res, ERROR_CODES.NOT_FOUND, 'No file is attached to this document.', 404);
     if (!document.file_url || /^https?:\/\//i.test(document.file_url)) {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'No private file is attached to this document.', 404);
+    }
+    if (!validateEmployeeDocumentObjectKey(req.user.companyId, document.file_url)) {
+      logger.warn('[Employees/DocumentDownload] Rejected object key outside authenticated company prefix', {
+        documentId: document.id,
+        companyId: req.user.companyId,
+      });
+      return sendError(res, ERROR_CODES.NOT_FOUND, 'Document file is unavailable.', 404);
     }
     const fileName = path.basename(document.file_name || document.file_url).replace(/["\\\\\r\n]/g, '_');
     const ext = path.extname(fileName).toLowerCase();

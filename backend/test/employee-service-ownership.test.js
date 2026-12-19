@@ -91,9 +91,9 @@ test('employee update can explicitly clear nullable profile and identity fields'
     $transaction: (callback) => callback(db),
     employees: {
       findFirst: async () => existing,
-      update: async ({ data }) => {
+      updateMany: async ({ data }) => {
         updateData = data;
-        return { ...existing, ...data, bank_accounts: [], documents: [] };
+        return { count: 1 };
       },
     },
     audit_logs: { create: async () => ({ id: 'audit-a' }) },

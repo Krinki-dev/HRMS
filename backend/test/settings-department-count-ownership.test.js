@@ -1,0 +1,68 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const settings = require('../modules/settings/settings.service');
+
+const COMPANY_A = 'company-a';
+const DEPARTMENT_A = 'department-a';
+
+test('department list counts only employees belonging to the authenticated company', async () => {
+  let countQuery;
+  const db = {
+    departments: {
+      findMany: async () => [{ id: DEPARTMENT_A, company_id: COMPANY_A, name: 'HR' }],
+    },
+    employees: {
+      groupBy: async (args) => {
+        countQuery = args;
+        return [{ department_id: DEPARTMENT_A, _count: { _all: 2 } }];
+      },
+    },
+  };
+
+  const result = await settings.listDepartments(db, COMPANY_A);
+  assert.deepEqual(countQuery.where, {
+    company_id: COMPANY_A,
+    department_id: { in: [DEPARTMENT_A] },
+  });
+  assert.deepEqual(result[0]._count, { employees: 2 });
+});
+
+test('department removal ignores a foreign-company employee linked through a corrupted department scalar', async () => {
+  let employeeCountQuery;
+  let updateCalled = false;
+  const db = {
+    departments: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: DEPARTMENT_A, company_id: COMPANY_A, deleted_at: null });
+        return { id: DEPARTMENT_A };
+      },
+      update: async () => { updateCalled = true; return { id: DEPARTMENT_A }; },
+    },
+    employees: {
+      count: async ({ where }) => {
+        employeeCountQuery = where;
+        return 0;
+      },
+    },
+  };
+
+  await settings.deleteDepartment(db, COMPANY_A, DEPARTMENT_A);
+  assert.deepEqual(employeeCountQuery, { department_id: DEPARTMENT_A, company_id: COMPANY_A });
+  assert.equal(updateCalled, true);
+});
+
+test('department removal remains blocked by employees owned by that company', async () => {
+  let updateCalled = false;
+  const db = {
+    departments: { findFirst: async () => ({ id: DEPARTMENT_A }), update: async () => { updateCalled = true; } },
+    employees: { count: async ({ where }) => {
+      assert.deepEqual(where, { department_id: DEPARTMENT_A, company_id: COMPANY_A });
+      return 1;
+    } },
+  };
+
+  await assert.rejects(settings.deleteDepartment(db, COMPANY_A, DEPARTMENT_A), { message: 'HAS_EMPLOYEES' });
+  assert.equal(updateCalled, false);
+});

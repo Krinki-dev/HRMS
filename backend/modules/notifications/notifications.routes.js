@@ -6,9 +6,10 @@ const nodemailer = require('nodemailer');
 const auth       = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission } = require('../../shared/middleware/permission');
-const { encrypt, decrypt } = require('../../shared/utils/encryption');
+const { decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { buildSmtpTransportOptions } = require('../platform/smtpTransportOptions');
+const configService = require('./notification.config.service');
 
 const can = (action) => checkPermission('settings', action);
 
@@ -57,47 +58,7 @@ router.put('/notifications', auth, requireCompanyContext, can('edit'), async (re
     const db        = req.db;
     const companyId = req.user.companyId;
 
-    const {
-      emailProvider = 'smtp',
-      emailHost, emailPort = 587, emailUser, emailPass,
-      emailFrom, emailSsl = false,
-      smsProvider = 'none', smsApiKey, smsSenderId,
-      waProvider = 'none', waApiKey, waPhoneId,
-    } = req.body;
-
-    const data = {
-      email_provider:  emailProvider,
-      email_host:      emailHost   || null,
-      email_port:      emailPort   ? Number(emailPort) : 587,
-      email_user:      emailUser   || null,
-      email_from:      emailFrom   || null,
-      email_ssl:       !!emailSsl,
-      email_verified:  false, 
-      sms_provider:    smsProvider || 'none',
-      sms_sender_id:   smsSenderId || null,
-      wa_provider:     waProvider  || 'none',
-      wa_phone_id:     waPhoneId   || null,
-      updated_at:      new Date(),
-    };
-
-    if (emailPass)  data.email_pass_enc   = encrypt(emailPass);
-    if (smsApiKey)  data.sms_api_key_enc  = encrypt(smsApiKey);
-    if (waApiKey)   data.wa_api_key_enc   = encrypt(waApiKey);
-
-    const existing = await db.notification_config.findFirst({
-      where: { company_id: companyId },
-    });
-
-    if (existing) {
-      await db.notification_config.update({
-        where: { id: existing.id },
-        data,
-      });
-    } else {
-      await db.notification_config.create({
-        data: { ...data, company_id: companyId },
-      });
-    }
+    await configService.saveConfig(db, companyId, req.body);
 
     return sendSuccess(res, null, 'Notification settings saved');
   } catch (err) {
@@ -168,9 +129,9 @@ async function testEmailHandler(req, res) {
       `,
     });
 
-    await db.notification_config.update({
-      where: { id: cfg.id },
-      data:  { email_verified: true, updated_at: new Date() },
+    await configService.updateConfig(db, companyId, cfg.id, {
+      email_verified: true,
+      updated_at: new Date(),
     });
 
     return sendSuccess(res, { sentTo: toEmail }, `Test email sent to ${toEmail}`);

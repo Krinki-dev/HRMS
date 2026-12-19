@@ -21,12 +21,20 @@ const auth    = require('../../../shared/middleware/auth');
 const requireCompanyContext = require('../../../shared/middleware/requireCompanyContext');
 const { resolveCentralTenantId } = require('../../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
+const { scanBuffer } = require('../../../shared/utils/clamavScanner');
 
 router.use(auth);
 router.use(requireCompanyContext);
 router.use(requireUidaiPortalRelease);
 
 const HR = ['super_admin', 'admin', 'hr_admin', 'hr', 'Super Admin', 'Admin', 'HR'];
+function requireHR(req, res, next) {
+  if (!HR.includes(req.user?.role)) {
+    return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  }
+  return next();
+}
+
 
 const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
 function requireUidaiPortalRelease(_req, res, next) {
@@ -51,14 +59,29 @@ const multerStore = multer.diskStorage({
 
 const upload = multer({
   storage:    multerStore,
-  limits:     { fileSize: 20 * 1024 * 1024 },
+  limits:     { fileSize: 10 * 1024 * 1024, files: 1 },
   fileFilter: (_q, f, cb) => {
-    const ok = ['.zip', '.xml', '.jpg', '.jpeg', '.png'].includes(
+    const ok = ['.zip', '.xml'].includes(
       path.extname(f.originalname).toLowerCase()
     );
     cb(null, ok);
   },
 });
+
+async function scanKycUpload(req, res, next) {
+  if (!req.file?.path) return next();
+  try {
+    const buffer = await fs.promises.readFile(req.file.path);
+    await scanBuffer(buffer);
+    return next();
+  } catch (error) {
+    await fs.promises.unlink(req.file.path).catch(() => {});
+    if (error.message === 'MALWARE_DETECTED') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded KYC file failed malware scanning.', 422);
+    }
+    return sendError(res, ERROR_CODES.SERVER, 'Secure file scanning is unavailable. Try again later.', 503);
+  }
+}
 
 function encodePhoto(base64Data) {
   if (!base64Data) return null;
@@ -185,6 +208,7 @@ router.get('/:kycId', async (req, res) => {
 });
 
 router.post('/:kycId/verify-contact', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { mobile, email } = req.body;
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
@@ -213,7 +237,7 @@ router.post('/:kycId/link', async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'employeeId required', 400);
 
     const employee = await req.db.employees.findFirst({
-      where: { id: employeeId, company_id: req.user.companyId, deleted_at: null },
+      where: { id: employeeId, company_id: req.user.companyId, status: 'active', deleted_at: null },
       select: { id: true },
     });
     if (!employee) return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee not found', 404);
@@ -243,7 +267,10 @@ router.post('/start-otp', async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Aadhaar must be 12 digits', 400);
 
     const companyId = req.user.companyId;
-    const db        = req.db;
+    const db = req.db;
+    if (!db) {
+      return sendError(res, ERROR_CODES.DB_CONNECTION, 'The resolved Operational database is unavailable.', 503);
+    }
 
     const running = await db.automation_tasks.findFirst({
       where: {
@@ -266,21 +293,13 @@ router.post('/start-otp', async (req, res) => {
       },
     });
 
-    const dbUrl = req.db?._datasources?.db?.url
-      || process.env.DATABASE_URL
-      || process.env.DEV_TENANT_DATABASE_URL;
-
-    if (!dbUrl) {
-      throw new Error('Tenant database URL is not available for automation worker');
-    }
-
     await enqueue('aadhaar_kyc', task.id, {
       aadhaarNumber: clean,
       companyId,
       centralTenantId: resolveCentralTenantId(req),
       mode,
       createdBy: req.user.id,
-      dbUrl, 
+      db: req.db,
     });
 
     await audit(db, companyId, req.user.id, 'kyc_otp_started',
@@ -294,13 +313,13 @@ router.post('/start-otp', async (req, res) => {
 });
 
 router.post('/upload-xml',
+  requireHR,
   (req, res, next) => upload.single('kycFile')(req, res, err => {
     if (err) return sendError(res, 'UPLOAD_ERROR', err.message, 400);
     next();
   }),
+  scanKycUpload,
   async (req, res) => {
-    if (!HR.includes(req.user.role))
-      return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
     if (!req.file)
       return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded', 400);
 
@@ -320,15 +339,33 @@ router.post('/upload-xml',
       if (ext === '.xml') {
         xmlContent = fs.readFileSync(req.file.path, 'utf-8');
       } else if (ext === '.zip') {
-        const zip   = new AdmZip(req.file.path);
-        const entry = zip.getEntries().find(e => e.name.toLowerCase().endsWith('.xml'))
-                   || zip.getEntries()[0];
-        if (!entry)
-          return sendError(res, ERROR_CODES.VALIDATION, 'No XML inside ZIP', 400);
+        const zip = new AdmZip(req.file.path);
+        const entries = zip.getEntries();
+        if (entries.length > 100) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP contains too many entries.', 400);
+        }
+        const totalUncompressedBytes = entries.reduce((sum, entry) =>
+          sum + (Number(entry.header?.size) || 0), 0);
+        if (totalUncompressedBytes > 25 * 1024 * 1024) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP expands beyond the allowed 25 MB limit.', 400);
+        }
+        const xmlEntries = entries.filter((entry) =>
+          !entry.isDirectory && path.extname(entry.entryName).toLowerCase() === '.xml');
+        if (xmlEntries.length !== 1) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP must contain exactly one XML document.', 400);
+        }
+        const entry = xmlEntries[0];
+        const compressedBytes = Number(entry.header?.compressedSize) || 0;
+        const expandedBytes = Number(entry.header?.size) || 0;
+        if (expandedBytes > 10 * 1024 * 1024 ||
+            (expandedBytes > 0 && compressedBytes === 0) ||
+            (compressedBytes > 0 && expandedBytes / compressedBytes > 100)) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP XML entry exceeds safe expansion limits.', 400);
+        }
         const buf = zip.readFile(entry, shareCode);
         if (!buf)
           return sendError(res, ERROR_CODES.VALIDATION,
-            `Cannot decrypt ZIP — share code "${shareCode}" may be wrong`, 400);
+            'Cannot decrypt ZIP; verify the share code.', 400);
         xmlContent = buf.toString('utf-8');
       } else {
         return sendError(res, ERROR_CODES.VALIDATION, 'File must be .zip or .xml', 400);
@@ -340,8 +377,6 @@ router.post('/upload-xml',
 
       await audit(req.db, companyId, req.user.id, 'kyc_xml_parsed',
         { method: 'xml_upload', mode, aadhaarHash }, req.ip);
-
-      try { fs.unlinkSync(req.file.path); } catch {}
 
       return sendSuccess(res, {
         requiresReview: true,
@@ -361,9 +396,12 @@ router.post('/upload-xml',
         mode,
       });
     } catch (e) {
-      try { fs.unlinkSync(req.file?.path); } catch {}
       console.error('[KYC/upload-xml]', e.message);
-      return sendError(res, ERROR_CODES.SERVER, e.message, 500);
+      return sendError(res, ERROR_CODES.SERVER, 'KYC document processing failed.', 500);
+    } finally {
+      if (req.file?.path) {
+        await fs.promises.unlink(req.file.path).catch(() => {});
+      }
     }
   }
 );

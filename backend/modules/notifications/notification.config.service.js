@@ -3,6 +3,7 @@
 const nodemailer = require('nodemailer');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const logger = require('../../shared/utils/logger');
+const emailService = require('../../shared/utils/emailService');
 const { THEME } = require('../../shared/utils/uiConstants');
 const { buildSmtpTransportOptions } = require('../platform/smtpTransportOptions');
 
@@ -16,6 +17,7 @@ function tryDecrypt(val) {
  */
 const notificationConfigService = {
   async getConfig(db, companyId) {
+    if (!db?.notification_config || !companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
     const cfg = await db.notification_config.findFirst({
       where: { company_id: companyId },
     });
@@ -40,7 +42,21 @@ const notificationConfigService = {
     };
   },
 
+  async updateConfig(db, companyId, configId, data) {
+    if (!db?.notification_config || !companyId || !configId) {
+      throw new Error('COMPANY_CONTEXT_REQUIRED');
+    }
+    const result = await db.notification_config.updateMany({
+      where: { id: configId, company_id: companyId },
+      data,
+    });
+    if (result.count !== 1) throw new Error('NOTIFICATION_CONFIG_NOT_FOUND');
+    emailService.invalidateTransportCache();
+    return result;
+  },
+
   async saveConfig(db, companyId, data) {
+    if (!db?.notification_config || !companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
     const existing = await db.notification_config.findFirst({
       where: { company_id: companyId },
     });
@@ -65,18 +81,18 @@ const notificationConfigService = {
     if (data.waApiKey)  payload.wa_api_key_enc  = encrypt(data.waApiKey);
 
     if (existing) {
-      return await db.notification_config.update({
-        where: { id: existing.id },
-        data: payload,
-      });
+      return await notificationConfigService.updateConfig(db, companyId, existing.id, payload);
     } else {
-      return await db.notification_config.create({
+      const created = await db.notification_config.create({
         data: { ...payload, company_id: companyId },
       });
+      emailService.invalidateTransportCache();
+      return created;
     }
   },
 
   async sendTestEmail(db, companyId, toEmail) {
+    if (!db?.notification_config || !companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
     const cfg = await db.notification_config.findFirst({ where: { company_id: companyId } });
     if (!cfg || !cfg.email_host || !cfg.email_user) {
       throw new Error('SMTP is not configured. Fill in host, port, username and password first.');
@@ -91,23 +107,27 @@ const notificationConfigService = {
       pass,
     }));
 
-    await transporter.verify();
-    await transporter.sendMail({
-      from: cfg.email_from || cfg.email_user,
-      to: toEmail,
-      subject: `✅ Email configuration verified — Syntern HRMS`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto">
-          <h2 style="color:#1E40AF">Email configuration is working!</h2>
-          <p>This test email confirms that your SMTP settings are correctly configured.</p>
-          <p style="font-size:12px;color:#9CA3AF">Syntern HRMS · syntern.in</p>
-        </div>
-      `,
-    });
+    try {
+      await transporter.verify();
+      await transporter.sendMail({
+        from: cfg.email_from || cfg.email_user,
+        to: toEmail,
+        subject: `✅ Email configuration verified — Syntern HRMS`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto">
+            <h2 style="color:#1E40AF">Email configuration is working!</h2>
+            <p>This test email confirms that your SMTP settings are correctly configured.</p>
+            <p style="font-size:12px;color:#9CA3AF">Syntern HRMS · syntern.in</p>
+          </div>
+        `,
+      });
+    } finally {
+      transporter.close();
+    }
 
-    await db.notification_config.update({
-      where: { id: cfg.id },
-      data: { email_verified: true, updated_at: new Date() },
+    await notificationConfigService.updateConfig(db, companyId, cfg.id, {
+      email_verified: true,
+      updated_at: new Date(),
     });
 
     logger.info(`${THEME.ICONS.SUCCESS} [NotifConfig] Test email sent to ${toEmail}`);

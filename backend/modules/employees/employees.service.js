@@ -2,6 +2,8 @@
  * @file employees.service.js
  * @description Core business logic for employee management with Mac-style enriched logging.
  */
+const fs = require('fs');
+const path = require('path');
 const { encrypt, decrypt, mask } = require('../../shared/utils/encryption');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
@@ -9,6 +11,7 @@ const logger = require('../../shared/utils/logger');
 const minio = require('../../shared/utils/minio');
 const { THEME } = require('../../shared/utils/uiConstants');
 const { resolveEmployeeImportReferences } = require('./employeeImportValidation');
+const { validateEmployeeDocumentObjectKey } = require('./employeeDocumentValidation');
 
 async function writeAuditLog(db, { companyId, userId, module = 'employees', action, recordId, recordType = 'employee', oldValues, newValues, ip }) {
   try {
@@ -35,7 +38,7 @@ async function writeAuditLog(db, { companyId, userId, module = 'employees', acti
 async function generateEmployeeCode(db, companyId) {
   logger.debug(`${THEME.ICONS.PROCESS} Generating new unique employee code for company ${companyId}`);
   if (typeof db.$queryRaw === 'function') {
-    await db.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))`;
+    await db.$queryRaw`SELECT pg_advisory_xact_lock(0, hashtext(${companyId}))::text AS lock_acquired`;
   }
   const existingCodes = await db.employees.findMany({
     where: { company_id: companyId },
@@ -65,12 +68,22 @@ async function assertCompanyReferences(db, companyId, data, currentEmployeeId = 
     if (!row) throw new Error('INVALID_REFERENCE');
   }
   if (data.reportingTo !== undefined && data.reportingTo !== null && data.reportingTo !== '') {
-    if (currentEmployeeId && data.reportingTo === currentEmployeeId) throw new Error('INVALID_REFERENCE');
-    const manager = await db.employees.findFirst({
-      where: { id: data.reportingTo, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!manager) throw new Error('INVALID_REFERENCE');
+    let managerId = data.reportingTo;
+    const visited = new Set();
+    let depth = 0;
+    while (managerId) {
+      if ((currentEmployeeId && managerId === currentEmployeeId) || visited.has(managerId) || depth >= 200) {
+        throw new Error('INVALID_REFERENCE');
+      }
+      visited.add(managerId);
+      const manager = await db.employees.findFirst({
+        where: { id: managerId, company_id: companyId, deleted_at: null, status: 'active' },
+        select: { id: true, reporting_to: true },
+      });
+      if (!manager) throw new Error('INVALID_REFERENCE');
+      managerId = manager.reporting_to;
+      depth++;
+    }
   }
 }
 
@@ -94,7 +107,7 @@ const formatEmployee = (e) => {
     phone:            e.phone             || null,
     personalEmail:    e.personal_email    || null,
     workEmail:        e.work_email        || null,
-    photoUrl:         e.photo_url         || null,
+    photoUrl:         e.photo_url         ? `/employees/${e.id}/photo` : null,
     address:          e.address           || null,
     city:             e.city              || null,
     state:            e.state             || null,
@@ -114,31 +127,15 @@ const formatEmployee = (e) => {
     probationEndDate: e.probation_end_date || null,
     confirmationDate: e.confirmation_date  || null,
     isUserCreated:    e.is_user_created     || false,
-    department:  e.department  ? { id: e.department.id,  name: e.department.name }  : null,
-    designation: e.designation ? { id: e.designation.id, name: e.designation.name } : null,
-    branch:      e.branch      ? { id: e.branch.id,      name: e.branch.name }      : null,
-    manager:     e.manager     ? {
+    department:  e.department?.company_id === e.company_id ? { id: e.department.id, name: e.department.name } : null,
+    designation: e.designation?.company_id === e.company_id ? { id: e.designation.id, name: e.designation.name } : null,
+    branch:      e.branch?.company_id === e.company_id ? { id: e.branch.id, name: e.branch.name } : null,
+    manager:     e.manager?.company_id === e.company_id ? {
       id: e.manager.id,
       firstName: e.manager.first_name,
       lastName:  e.manager.last_name,
     } : null,
-    bankAccounts: (e.bank_accounts || []).map(b => ({
-      id:            b.id,
-      bankName:      b.bank_name,
-      accountMasked: mask(decrypt(b.account_number || '') || b.account_number || '', 4),
-      ifscCode:      b.ifsc_code,
-      accountType:   b.account_type,
-      isPrimary:     b.is_primary,
-    })),
-    documents: (e.documents || []).map(d => ({
-      id:           d.id,
-      documentType: d.document_type,
-      documentName: d.document_name,
-      fileUrl:      d.file_url,
-      isVerified:   d.is_verified,
-      expiryDate:   d.expiry_date,
-    })),
-    loginAccount: e.user ? {
+    loginAccount: e.user?.company_id === e.company_id ? {
       id:          e.user.id,
       email:       e.user.email,
       isActive:    e.user.is_active,
@@ -149,18 +146,16 @@ const formatEmployee = (e) => {
 };
 
 const employeeInclude = {
-  department:    { select: { id: true, name: true } },
-  designation:   { select: { id: true, name: true } },
-  branch:        { select: { id: true, name: true } },
-  manager:       { select: { id: true, first_name: true, last_name: true } },
-  bank_accounts: { where: { deleted_at: null } },
-  documents:     { where: { deleted_at: null } },
-  user:          { select: { id: true, email: true, is_active: true, is_first_login: true, last_login_at: true } },
+  department:    { select: { id: true, name: true, company_id: true } },
+  designation:   { select: { id: true, name: true, company_id: true } },
+  branch:        { select: { id: true, name: true, company_id: true } },
+  manager:       { select: { id: true, first_name: true, last_name: true, company_id: true } },
+  user:          { select: { id: true, email: true, company_id: true, is_active: true, is_first_login: true, last_login_at: true } },
 };
 
 async function lockEmployeeBankAccounts(tx, employeeId) {
   if (typeof tx.$queryRaw === 'function') {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))::text AS lock_acquired`;
   }
 }
 
@@ -190,9 +185,9 @@ const employeeService = {
       take:    parseInt(limit, 10) + 1,
       cursor:  cursor ? { id: cursor } : undefined,
       include: {
-        department:  { select: { id: true, name: true } },
-        designation: { select: { id: true, name: true } },
-        branch:      { select: { id: true, name: true } },
+        department:  { select: { id: true, name: true, company_id: true } },
+        designation: { select: { id: true, name: true, company_id: true } },
+        branch:      { select: { id: true, name: true, company_id: true } },
       },
     });
 
@@ -224,10 +219,10 @@ const employeeService = {
       orderBy: { employee_code: 'asc' },
       take:    2000,
       include: {
-        department:  { select: { id: true, name: true } },
-        designation: { select: { id: true, name: true } },
-        branch:      { select: { id: true, name: true } },
-        manager:     { select: { id: true, first_name: true, last_name: true } },
+        department:  { select: { id: true, name: true, company_id: true } },
+        designation: { select: { id: true, name: true, company_id: true } },
+        branch:      { select: { id: true, name: true, company_id: true } },
+        manager:     { select: { id: true, first_name: true, last_name: true, company_id: true } },
       },
     });
 
@@ -324,9 +319,8 @@ const employeeService = {
       departmentId: emp.department_id, designationId: emp.designation_id,
     };
 
-    const updated = await tx.employees.update({
-      where:   { id },
-      include: employeeInclude,
+    const updated = await tx.employees.updateMany({
+      where: { id, company_id: companyId, deleted_at: null },
       data: {
         first_name:              data.firstName     ?? emp.first_name,
         last_name:               data.lastName      ?? emp.last_name,
@@ -365,6 +359,12 @@ const employeeService = {
         confirmation_date:       data.confirmationDate !== undefined ? (data.confirmationDate ? new Date(data.confirmationDate) : null) : emp.confirmation_date,
       },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    const updatedEmployee = await tx.employees.findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+      include: employeeInclude,
+    });
+    if (!updatedEmployee) throw new Error('NOT_FOUND');
 
     if (data.status === 'terminated') {
       await tx.users.updateMany({
@@ -373,7 +373,7 @@ const employeeService = {
       });
     }
 
-    await writeAuditLog(db, {
+    await writeAuditLog(tx, {
       companyId, userId, ip,
       action:    'update',
       recordId:  id,
@@ -381,7 +381,7 @@ const employeeService = {
       newValues: { firstName: data.firstName, lastName: data.lastName, phone: data.phone, status: data.status },
     });
 
-    return formatEmployee(updated);
+    return formatEmployee(updatedEmployee);
   }),
 
   softDelete: async (db, companyId, id, { userId, ip } = {}) => db.$transaction(async (tx) => {
@@ -488,6 +488,33 @@ const employeeService = {
     };
   },
 
+  getPhotoFilePath: async (db, companyId, id) => {
+    const employee = await db.employees.findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+      select: { id: true, photo_url: true },
+    });
+    if (!employee?.photo_url) throw new Error('NOT_FOUND');
+
+    const prefix = '/uploads/employees/';
+    const storedPath = employee.photo_url;
+    if (typeof storedPath !== 'string' || !storedPath.startsWith(prefix)) {
+      throw new Error('NOT_FOUND');
+    }
+
+    const filename = storedPath.slice(prefix.length);
+    const allowedName = new RegExp('^photo_' + id + '_[0-9]+\\.(?:jpe?g|png|webp|gif)$', 'i');
+    if (!filename || filename !== path.basename(filename) || !allowedName.test(filename)) {
+      throw new Error('NOT_FOUND');
+    }
+
+    const uploadDir = path.resolve(__dirname, '../../../uploads/employees');
+    const filePath = path.resolve(uploadDir, filename);
+    if (!filePath.startsWith(uploadDir + path.sep)) throw new Error('NOT_FOUND');
+
+    const stats = await fs.promises.stat(filePath).catch(() => null);
+    if (!stats?.isFile()) throw new Error('NOT_FOUND');
+    return filePath;
+  },
   updatePhoto: async (db, companyId, id, photoPath, { userId, ip } = {}) => {
     const emp = await db.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
@@ -622,7 +649,11 @@ const employeeService = {
     const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
     if (!emp) throw new Error('NOT_FOUND');
     logger.debug(`${THEME.ICONS.DOCUMENTS} Fetching documents for employee: ${employeeId}`);
-    return db.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    const documents = await db.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    return documents.map((document) => ({
+      ...document,
+      file_url: validateEmployeeDocumentObjectKey(companyId, document.file_url) ? document.file_url : null,
+    }));
   },
 
 
@@ -677,6 +708,9 @@ const employeeService = {
   addDocument: async (db, companyId, employeeId, data) => {
   const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
   if (!emp) throw new Error('NOT_FOUND');
+  if (data.fileUrl && !validateEmployeeDocumentObjectKey(companyId, data.fileUrl)) {
+    throw new Error('INVALID_DOCUMENT_STORAGE_OWNERSHIP');
+  }
   logger.info(`${THEME.ICONS.FILE} Uploading document "${data.documentType}" for employee: ${employeeId}`);
   return db.employee_documents.create({
     data: {
@@ -691,6 +725,43 @@ const employeeService = {
     },
   });
 },
+
+  verifyDocument: async (db, companyId, employeeId, docId, actorId, ip = null) => db.$transaction(async (tx) => {
+    const employee = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+
+    const document = await tx.employee_documents.findFirst({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+      select: { id: true, is_verified: true },
+    });
+    if (!document) throw new Error('NOT_FOUND');
+    if (document.is_verified) throw new Error('DOCUMENT_ALREADY_VERIFIED');
+
+    const updated = await tx.employee_documents.updateMany({
+      where: { id: document.id, employee_id: employeeId, is_verified: false, deleted_at: null },
+      data: { is_verified: true },
+    });
+    if (updated.count !== 1) throw new Error('DOCUMENT_VERIFICATION_CONFLICT');
+
+    await tx.audit_logs.create({
+      data: {
+        company_id: companyId,
+        user_id: actorId || null,
+        module: 'employees',
+        action: 'document_verified',
+        record_id: document.id,
+        record_type: 'employee_document',
+        old_values: JSON.stringify({ is_verified: false }),
+        new_values: JSON.stringify({ is_verified: true, employee_id: employeeId }),
+        ip_address: ip || null,
+      },
+    });
+
+    return { id: document.id, isVerified: true, verifiedBy: actorId || null };
+  }),
 
   getDocumentFile: async (db, companyId, employeeId, docId) => {
     const emp = await db.employees.findFirst({

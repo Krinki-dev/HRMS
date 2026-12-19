@@ -36,6 +36,7 @@ jobs:
       CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_test?schema=public
       AUTH_TEST_CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_test?schema=public
       AUTH_TEST_JWT_SECRET: auth-integration-test-secret-32-chars-min
+      ENCRYPTION_KEY: ci-only-hrms-encryption-key-not-for-production
       DEV_TENANT_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       DEV_TENANT_DIRECT_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test?schema=public
       BASELINE_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_tenant_test
@@ -122,5 +123,11 @@ jobs:
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_tenant_operational_company_identity.sql
       - name: Apply administrator bootstrap recovery token migration
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_platform_admin_bootstrap_tokens.sql
+      - name: Apply user refresh-token version migration twice (idempotency)
+        run: |
+          TENANT_PSQL_URL="${DEV_TENANT_DATABASE_URL%%\?*}"
+          psql "$TENANT_PSQL_URL" -v ON_ERROR_STOP=1 -f db-migrations/20261219_user_token_version.sql
+          psql "$TENANT_PSQL_URL" -v ON_ERROR_STOP=1 -f db-migrations/20261219_user_token_version.sql
+
       - name: Run backend tests
         run: npm test

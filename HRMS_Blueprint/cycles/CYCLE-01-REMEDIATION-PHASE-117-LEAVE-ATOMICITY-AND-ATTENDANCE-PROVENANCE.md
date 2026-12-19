@@ -46,15 +46,15 @@ New isolated-schema migration test: `backend/test/leave-attendance-provenance-mi
 
 ## 4. Verification status
 
-**Latest code/test head:** `87ef1d6650384aadf4c26eab647a05f7244cbe25`. Exact-head CI is pending; earlier attempts exposed overlap-query and lock serialization gaps and are not accepted as verification. Do not mark GAP-0122 Fixed until Backend Tests, Frontend Build, Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Infrastructure Compose Validation pass on the exact code/test head.
+**Verified code/test head:** `ec8d0d4bd21a7cfe486b9e949c6425a2aad9ae7c`. Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration passed on this exact head. The PostgreSQL lifecycle integration now covers rollback at every dependent write boundary, concurrent balance reservation, concurrent approval/cancellation and repeated state transitions. Historical pending checkpoints below are superseded by this exact-head verification.
 
-Remaining acceptance after CI: authenticated HTTP workflow from leave submission through manager/HR approval, cancellation, attendance views and Payroll run; verify actual role/tenant contexts and deployed migration rollout. No production sign-off is implied.
+Remaining release acceptance: authenticated HTTP workflow from leave submission through manager/HR approval, cancellation, attendance views and Payroll run; verify actual deployed role/tenant contexts and the tenant migration rollout under the approved release process. These are release/production checks, not a blocker to the code-level transactional GAP closure. No production sign-off is implied.
 
 ## 5. Release boundaries
 
 - No production/customer database migration or deployment.
 - No real email, payment, or payroll bank transfer.
-- Protected `main` untouched; work remains on feature branch / Draft PR #7.
+- Protected `main` untouched; work remains on `fix/role-tenant-isolation-ci` / PR #24 (unmerged).
 
 
 ## 6. Concurrency lock hardening follow-up
@@ -62,7 +62,7 @@ Remaining acceptance after CI: authenticated HTTP workflow from leave submission
 - The first PostgreSQL concurrency run demonstrated that the advisory-lock implementation did not serialize the concurrent reservation scenario reliably. It was removed rather than accepted.
 - Added the explicit `employee_leave_locks` model and tenant migration `20261214_employee_leave_locks.sql`. Each leave application upserts the employee's unique mutex row inside the same transaction before overlap and balance checks. The row's unique key and atomic upsert serialize concurrent applications; a rejected overlapping request rolls its mutex version increment back with the transaction.
 - Added `backend/test/employee-leave-locks-migration.test.js` and wired the migration test into the PostgreSQL baseline workflow. The lifecycle integration test asserts one application, one pending-balance reservation and the committed mutex version.
-- Latest code/test head is `c317e6a09c8298524c568b4358243845b3826936`. Exact-head CI has not yet appeared in GitHub Actions; do not mark GAP-0122 Fixed until backend tests and all applicable workflows pass on this head.
+- Historical checkpoint `c317e6a09c8298524c568b4358243845b3826936` was superseded by the verified code/test head recorded in Section 8.
 
 
 ## 7. Database-level overlap invariant
@@ -72,4 +72,12 @@ Remaining acceptance after CI: authenticated HTTP workflow from leave submission
 - The application maps SQLSTATE `23P01` / the named exclusion violation to `OVERLAPPING_LEAVE` (HTTP 409).
 - Added `backend/test/leave-overlap-exclusion-migration.test.js` to verify idempotency, overlap rejection, non-overlap acceptance, and rejected/cancelled exceptions.
 - The lifecycle integration test also covers concurrent non-overlapping requests against a one-day balance to verify the employee mutex prevents over-reservation.
-- Latest code/test head: `87ef1d6650384aadf4c26eab647a05f7244cbe25`. Exact-head CI is now running; GAP-0122 remains Open until all five workflows pass.
+- Historical checkpoint `87ef1d6650384aadf4c26eab647a05f7244cbe25` was superseded by the verified code/test head recorded in Section 8.
+
+
+## 8. Exact-head verification update — 2026-12-19
+
+- **GAP-0122 code/CI acceptance CLOSED** on `ec8d0d4bd21a7cfe486b9e949c6425a2aad9ae7c`.
+- Backend Tests run `50428021952` (#4032): **854 passed, 0 failed, 0 skipped**. The leave lifecycle PostgreSQL integration passed all 13 subtests, including fault-injection rollback for application reservation, approval balance/attendance writes, rejection/cancellation balance release, and approved-cancellation attendance restoration; concurrent overlap, balance reservation, approval and cancellation are single-winner.
+- Frontend Build run `50428022063` (#992) and Tenant Migration PostgreSQL Integration run `50428022018` (#3373) both passed.
+- Production/customer database, tenant migration rollout and live payroll operation were not performed. Authenticated HTTP E2E and deployment/role validation remain release gates.

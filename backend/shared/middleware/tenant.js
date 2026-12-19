@@ -15,20 +15,69 @@ const { resolveTenantStorageTarget } = require('../utils/tenantStorageResolver')
 const { withPlatformAdminRLS } = require('../utils/rlsContext');
 const { normalizeHostname, isPlatformRootHost, isPreviewHost } = require('../utils/domainRouting');
 
-// ── DB connection pool — one PrismaClient per unique DB URL ──────
-const dbPool = {};
+// ── Bounded DB connection pool — one PrismaClient per unique DB URL ──
+const dbPool = new Map();
+const MAX_TENANT_DB_CLIENTS = Math.max(1, Number.parseInt(process.env.TENANT_DB_POOL_MAX_CLIENTS || '50', 10) || 50);
 
-const getTenantDB = (databaseUrl) => {
+function leaseTenantClient(entry, req, res) {
+  if (!req || !res || res.writableEnded || res.destroyed) return;
+  entry.activeRequests += 1;
+  entry.lastUsedAt = Date.now();
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    entry.activeRequests = Math.max(0, entry.activeRequests - 1);
+    entry.lastUsedAt = Date.now();
+    res.removeListener('finish', release);
+    res.removeListener('close', release);
+  };
+  res.once('finish', release);
+  res.once('close', release);
+}
+
+function disconnectPooledClient(databaseUrl, entry) {
+  dbPool.delete(databaseUrl);
+  entry.client.$disconnect().catch((error) => {
+    console.warn('[TenantDB] Idle Prisma client disconnect failed:', error.message);
+  });
+}
+
+const getTenantDB = (databaseUrl, req = null, res = null) => {
   if (!databaseUrl) throw new Error('getTenantDB: databaseUrl is required');
-  if (dbPool[databaseUrl]) return dbPool[databaseUrl];
+  const existing = dbPool.get(databaseUrl);
+  if (existing) {
+    leaseTenantClient(existing, req, res);
+    return existing.client;
+  }
+
+  if (dbPool.size >= MAX_TENANT_DB_CLIENTS) {
+    const idle = [...dbPool.entries()]
+      .filter(([, entry]) => entry.activeRequests === 0)
+      .sort((left, right) => left[1].lastUsedAt - right[1].lastUsedAt)[0];
+    if (!idle) {
+      const error = new Error('Tenant database connection pool is at capacity; retry after active requests finish.');
+      error.code = 'TENANT_DB_POOL_EXHAUSTED';
+      throw error;
+    }
+    disconnectPooledClient(idle[0], idle[1]);
+  }
 
   const client = new PrismaClient({
     datasources: { db: { url: databaseUrl } },
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
-  dbPool[databaseUrl] = client;
+  const entry = { client, activeRequests: 0, lastUsedAt: Date.now() };
+  dbPool.set(databaseUrl, entry);
+  leaseTenantClient(entry, req, res);
   return client;
 };
+
+async function disconnectTenantDBs() {
+  const entries = [...dbPool.values()];
+  dbPool.clear();
+  await Promise.allSettled(entries.map((entry) => entry.client.$disconnect()));
+}
 
 // ── Central DB singleton ────────────────────────────────────────
 let _centralDB = null;
@@ -49,7 +98,7 @@ function getCentralDB() {
 // Resolve only tenants with an audited, ready PostgreSQL storage allocation.
 // Legacy/unclassified records fail closed; they must be inventoried and classified
 // before this router is enabled for production traffic.
-async function resolveTenantDB(tenant) {
+async function resolveTenantDB(tenant, req = null, res = null) {
   const target = resolveTenantStorageTarget(tenant, {
     cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
     // Supports both previously encrypted values and explicitly configured
@@ -57,7 +106,7 @@ async function resolveTenantDB(tenant) {
     // URL validation rather than being used as a connection string.
     decryptValue: (value) => decrypt(value) || value,
   });
-  return getTenantDB(target.databaseUrl);
+  return getTenantDB(target.databaseUrl, req, res);
 }
 
 // ── Platform roots ─────────────────────────────────────────────
@@ -144,7 +193,7 @@ const tenantMiddleware = async (req, res, next) => {
           finalUrl = urlObj.toString();
         }
 
-        req.db = getTenantDB(finalUrl);
+        req.db = getTenantDB(finalUrl, req, res);
         req.tenant = {
           id: process.env.DEV_TENANT_ID || '00000000-0000-0000-0000-000000000000',
           name: 'Dev Company',
@@ -190,7 +239,7 @@ const tenantMiddleware = async (req, res, next) => {
 
       // A known tenant must never be routed to the generic development DB
       // when its own storage record is missing, unclassified or unavailable.
-      req.db = await resolveTenantDB(tenant);
+      req.db = await resolveTenantDB(tenant, req, res);
 
       req.tenant = {
         id:             tenant.id,
@@ -295,4 +344,4 @@ const tenantMiddleware = async (req, res, next) => {
   }
 };
 
-module.exports = { tenantMiddleware, getTenantDB, resolveTenantDB, extractTenantSubdomain };
+module.exports = { tenantMiddleware, getTenantDB, resolveTenantDB, disconnectTenantDBs, extractTenantSubdomain };

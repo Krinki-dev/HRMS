@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { Client } = require('pg');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const crypto = require('node:crypto');
 
 const CENTRAL_URL = process.env.AUTH_TEST_CENTRAL_DATABASE_URL;
 const TENANT_URL = process.env.DEV_TENANT_DATABASE_URL;
@@ -67,6 +69,7 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
       await central.query('DELETE FROM public.central_user_index WHERE company_id = $1::uuid', [tenantId]);
       await central.query('DELETE FROM public.tenants WHERE id = $1::uuid', [tenantId]);
       await tenantDb.token_blacklist.deleteMany({ where: { user_id: userId } });
+      await tenantDb.password_resets.deleteMany({ where: { user_id: userId } });
       await tenantDb.otp_store.deleteMany({ where: { identifier: { contains: email } } });
       await tenantDb.users.deleteMany({ where: { id: userId } });
       await tenantDb.roles.deleteMany({ where: { id: roleId } });
@@ -184,4 +187,112 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   assert.equal(logoutResponse.status, 200);
   assert.equal((await logoutResponse.json()).success, true);
   assert.match(logoutResponse.headers.get('set-cookie') || '', /refreshToken=;/);
+
+  const postLogoutRefresh = await fetch(`${baseUrl}/refresh`, {
+    method: 'POST',
+    headers: { cookie: otpCookie },
+  });
+  assert.equal(postLogoutRefresh.status, 401, 'a successfully logged-out refresh token must be rejected');
+
+
+  const changedPassword = 'Changed-E2E-password-456!';
+  const changePasswordResponse = await fetch(`${baseUrl}/change-password`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${otpBody.data.accessToken}`,
+    },
+    body: JSON.stringify({ currentPassword: password, newPassword: changedPassword }),
+  });
+  assert.equal(changePasswordResponse.status, 200);
+  assert.equal((await tenantDb.users.findUnique({ where: { id: userId } })).token_version, 1);
+  const oldAccessAfterChange = await fetch(`${baseUrl}/me`, {
+    headers: { authorization: `Bearer ${otpBody.data.accessToken}` },
+  });
+  assert.equal(oldAccessAfterChange.status, 401, 'password change must revoke already-issued access tokens too');
+  const refreshAfterChange = await fetch(`${baseUrl}/refresh`, {
+    method: 'POST',
+    headers: { cookie: rotatedCookie },
+  });
+  assert.equal(refreshAfterChange.status, 401, 'password change must revoke every previously issued refresh session');
+
+  const resetLogin = await fetch(`${baseUrl}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: changedPassword, companyId }),
+  });
+  assert.equal(resetLogin.status, 200);
+  const resetLoginBody = await resetLogin.json();
+  const resetLoginCookie = resetLogin.headers.get('set-cookie')?.split(';')[0];
+  const resetClaims = jwt.decode(decodeURIComponent(resetLoginCookie.split('=')[1]));
+  assert.equal(resetClaims.tokenVersion, 1);
+
+  const functionName = `auth_blacklist_fail_${userId.replace(/-/g, '')}`;
+  const triggerName = `auth_blacklist_fail_trg_${userId.replace(/-/g, '')}`;
+  let triggerCreated = false;
+  try {
+    await tenantDb.$executeRawUnsafe(`
+      CREATE FUNCTION public."${functionName}"() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.user_id = '${userId}'::uuid THEN
+          RAISE EXCEPTION 'INJECTED_TOKEN_BLACKLIST_FAILURE';
+        END IF;
+        RETURN NEW;
+      END;
+      $$;
+    `);
+    await tenantDb.$executeRawUnsafe(`
+      CREATE TRIGGER "${triggerName}"
+      BEFORE INSERT ON token_blacklist
+      FOR EACH ROW EXECUTE FUNCTION public."${functionName}"()
+    `);
+    triggerCreated = true;
+    const failedLogout = await fetch(`${baseUrl}/logout`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${resetLoginBody.data.accessToken}`,
+        cookie: resetLoginCookie,
+      },
+    });
+    assert.equal(failedLogout.status, 503, 'logout must not claim success when revocation storage fails');
+    assert.doesNotMatch(failedLogout.headers.get('set-cookie') || '', /refreshToken=;/, 'retain the cookie so the client can retry revocation');
+    const failedRefresh = await fetch(`${baseUrl}/refresh`, {
+      method: 'POST',
+      headers: { cookie: resetLoginCookie },
+    });
+    assert.equal(failedRefresh.status, 401, 'refresh must fail closed when blacklist persistence fails');
+  } finally {
+    if (triggerCreated) await tenantDb.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON token_blacklist`).catch(() => {});
+    await tenantDb.$executeRawUnsafe(`DROP FUNCTION IF EXISTS public."${functionName}"()`).catch(() => {});
+  }
+
+  const resetToken = randomUUID();
+  await tenantDb.password_resets.create({
+    data: {
+      user_id: userId,
+      token_hash: crypto.createHash('sha256').update(resetToken).digest('hex'),
+      expires_at: new Date(Date.now() + 10 * 60 * 1000),
+      used: false,
+      type: 'reset',
+    },
+  });
+  const resetPassword = 'Reset-E2E-password-789!';
+  const resetResponse = await fetch(`${baseUrl}/reset-password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: resetToken, newPassword: resetPassword }),
+  });
+  assert.equal(resetResponse.status, 200);
+  assert.equal((await tenantDb.users.findUnique({ where: { id: userId } })).token_version, 2);
+  const oldAccessAfterReset = await fetch(`${baseUrl}/me`, {
+    headers: { authorization: `Bearer ${resetLoginBody.data.accessToken}` },
+  });
+  assert.equal(oldAccessAfterReset.status, 401, 'password reset must revoke already-issued access tokens too');
+  const refreshAfterReset = await fetch(`${baseUrl}/refresh`, {
+    method: 'POST',
+    headers: { cookie: resetLoginCookie },
+  });
+  assert.equal(refreshAfterReset.status, 401, 'password reset must revoke every previously issued refresh session');
+
 });
