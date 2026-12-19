@@ -56,9 +56,8 @@ test('updating a primary bank account demotes siblings and encrypts replacement 
       return [{ lock_acquired: true }];
     },
     employee_bank_accounts: {
-      findFirst: async () => ({ id: 'bank-a', employee_id: 'employee-a', account_number: 'old-cipher', ifsc_code: 'SBIN0001234', bank_name: 'State Bank', account_type: 'savings', is_primary: false }),
       updateMany: async (args) => { updates.push(args); return { count: 1 }; },
-      findFirst: async ({ where }) => where.id === 'bank-a' ? { id: 'bank-a', employee_id: 'employee-a', account_number: 'new-cipher', ifsc_code: 'HDFC0001234', bank_name: 'State Bank', account_type: 'savings', is_primary: true } : null,
+      findFirst: async ({ where }) => where.id === 'bank-a' ? { id: 'bank-a', employee_id: 'employee-a', account_number: 'old-cipher', ifsc_code: 'SBIN0001234', bank_name: 'State Bank', account_type: 'savings', is_primary: false } : null,
     },
   };
   const db = { $transaction: (callback) => callback(tx) };
