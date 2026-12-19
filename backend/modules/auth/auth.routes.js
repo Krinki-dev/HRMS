@@ -597,7 +597,6 @@ router.post('/logout', auth, async (req, res) => {
     return sendSuccess(res, null, 'Logged out successfully');
   }
   if (!req.db || !req.user?.id) {
-    res.clearCookie('refreshToken');
     return sendError(res, ERROR_CODES.SERVER, 'Session revocation is unavailable. Please retry logout.', 503);
   }
   try {
@@ -624,7 +623,6 @@ router.post('/logout', auth, async (req, res) => {
     return sendSuccess(res, null, 'Logged out successfully');
   } catch (error) {
     logger.error('[Auth/Logout] Session revocation failed', { error: error.message, userId: req.user?.id });
-    res.clearCookie('refreshToken');
     return sendError(res, ERROR_CODES.SERVER, 'Unable to revoke this session. Please retry logout.', 503);
   }
 });
