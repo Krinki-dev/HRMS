@@ -100,6 +100,62 @@ test('nested address reads fail before child lookup when the employee ownership 
   assert.equal(childRead, false);
 });
 
+test('nested education, family, and previous-employment reads hold the employee ownership lock', async () => {
+  const events = [];
+  const db = {
+    $transaction: async callback => callback({
+      $queryRaw: async (strings, ...values) => {
+        events.push({ type: 'lock', sql: strings.join('?'), values });
+        return [{ id: ACTIVE_EMPLOYEE }];
+      },
+      employee_education: { findMany: async () => { events.push({ type: 'education-read' }); return []; } },
+      employee_family: { findMany: async () => { events.push({ type: 'family-read' }); return []; } },
+      employee_prev_employment: { findMany: async () => { events.push({ type: 'previous-read' }); return []; } },
+    }),
+  };
+
+  await extended.educationService.list(db, COMPANY_A, ACTIVE_EMPLOYEE);
+  await extended.familyService.list(db, COMPANY_A, ACTIVE_EMPLOYEE);
+  await extended.prevEmploymentService.list(db, COMPANY_A, ACTIVE_EMPLOYEE);
+
+  assert.deepEqual(events.map(event => event.type), [
+    'lock', 'education-read', 'lock', 'family-read', 'lock', 'previous-read',
+  ]);
+  for (const event of events.filter(event => event.type === 'lock')) {
+    assert.match(event.sql, /company_id = \?/);
+    assert.match(event.sql, /status = 'active'/);
+    assert.match(event.sql, /deleted_at IS NULL/);
+    assert.match(event.sql, /FOR SHARE/);
+    assert.deepEqual(event.values, [ACTIVE_EMPLOYEE, COMPANY_A]);
+  }
+});
+
+test('nested child updates and deletes fail closed when the child does not belong to the locked employee', async () => {
+  const db = {
+    $transaction: async callback => callback(db),
+    $queryRaw: async () => [{ id: ACTIVE_EMPLOYEE }],
+    employee_education: { updateMany: async args => {
+      assert.deepEqual(args.where, { id: 'foreign-child', employee_id: ACTIVE_EMPLOYEE, deleted_at: null });
+      return { count: 0 };
+    } },
+    employee_family: { updateMany: async args => {
+      assert.deepEqual(args.where, { id: 'foreign-child', employee_id: ACTIVE_EMPLOYEE, deleted_at: null });
+      return { count: 0 };
+    } },
+    employee_prev_employment: { updateMany: async args => {
+      assert.deepEqual(args.where, { id: 'foreign-child', employee_id: ACTIVE_EMPLOYEE, deleted_at: null });
+      return { count: 0 };
+    } },
+  };
+
+  await assert.rejects(() => extended.educationService.update(db, COMPANY_A, ACTIVE_EMPLOYEE, 'foreign-child', {}), /NOT_FOUND/);
+  await assert.rejects(() => extended.educationService.remove(db, COMPANY_A, ACTIVE_EMPLOYEE, 'foreign-child'), /NOT_FOUND/);
+  await assert.rejects(() => extended.familyService.update(db, COMPANY_A, ACTIVE_EMPLOYEE, 'foreign-child', {}), /NOT_FOUND/);
+  await assert.rejects(() => extended.familyService.remove(db, COMPANY_A, ACTIVE_EMPLOYEE, 'foreign-child'), /NOT_FOUND/);
+  await assert.rejects(() => extended.prevEmploymentService.update(db, COMPANY_A, ACTIVE_EMPLOYEE, 'foreign-child', {}), /NOT_FOUND/);
+  await assert.rejects(() => extended.prevEmploymentService.remove(db, COMPANY_A, ACTIVE_EMPLOYEE, 'foreign-child'), /NOT_FOUND/);
+});
+
 test('nested employee controllers pass the authenticated company to every child service', () => {
   const controller = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.extended.controller.js'), 'utf8');
   for (const serviceName of ['addressService', 'educationService', 'familyService', 'prevEmploymentService']) {
@@ -115,7 +171,7 @@ test('nested employee controllers pass the authenticated company to every child 
 test('empty bulk replacements atomically clear education, family, and prior employment records', async () => {
   const cleared = [];
   const db = {
-    employees: { findFirst: async () => ({ id: 'employee-a', company_id: COMPANY_A }) },
+    $queryRaw: async () => [{ id: 'employee-a' }],
     employee_education: { updateMany: async () => { cleared.push('education'); return { count: 2 }; } },
     employee_family: { updateMany: async () => { cleared.push('family'); return { count: 2 }; } },
     employee_prev_employment: { updateMany: async () => { cleared.push('previous'); return { count: 2 }; } },

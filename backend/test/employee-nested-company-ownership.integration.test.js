@@ -403,6 +403,62 @@ test('Employee nested bank and document operations cannot cross company boundari
     for (const row of [address, education, family, previous]) assert.equal(row.deleted_at, null);
   });
 
+  await t.test('nested child IDs cannot be substituted across employees and same-company writes still work', async () => {
+    await assert.rejects(
+      () => extended.educationService.update(db, companyA.id, employeeA.id, educationB.id, { eduLevel: 'changed' }),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => extended.educationService.remove(db, companyA.id, employeeA.id, educationB.id),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => extended.familyService.update(db, companyA.id, employeeA.id, familyB.id, { name: 'Changed by A' }),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => extended.familyService.remove(db, companyA.id, employeeA.id, familyB.id),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => extended.prevEmploymentService.update(db, companyA.id, employeeA.id, previousEmploymentB.id, { organizationName: 'Changed by A' }),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => extended.prevEmploymentService.remove(db, companyA.id, employeeA.id, previousEmploymentB.id),
+      { message: 'NOT_FOUND' },
+    );
+
+    const educationA = await extended.educationService.create(db, companyA.id, employeeA.id, {
+      eduLevel: 'degree',
+      institutionName: 'Company A University',
+    });
+    const familyA = await extended.familyService.create(db, companyA.id, employeeA.id, {
+      name: 'Company A Family Member',
+      relationship: 'child',
+    });
+    const previousA = await extended.prevEmploymentService.create(db, companyA.id, employeeA.id, {
+      organizationName: 'Company A Previous Employer',
+    });
+
+    await extended.educationService.update(db, companyA.id, employeeA.id, educationA.id, { eduLevel: 'masters' });
+    await extended.familyService.update(db, companyA.id, employeeA.id, familyA.id, { name: 'Company A Updated' });
+    await extended.prevEmploymentService.update(db, companyA.id, employeeA.id, previousA.id, { organizationName: 'Company A Updated Employer' });
+    await extended.educationService.remove(db, companyA.id, employeeA.id, educationA.id);
+    await extended.familyService.remove(db, companyA.id, employeeA.id, familyA.id);
+    await extended.prevEmploymentService.remove(db, companyA.id, employeeA.id, previousA.id);
+
+    const [foreignEducation, foreignFamily, foreignPrevious] = await Promise.all([
+      db.employee_education.findUnique({ where: { id: educationB.id }, select: { edu_level: true, deleted_at: true } }),
+      db.employee_family.findUnique({ where: { id: familyB.id }, select: { name: true, deleted_at: true } }),
+      db.employee_prev_employment.findUnique({ where: { id: previousEmploymentB.id }, select: { organization_name: true, deleted_at: true } }),
+    ]);
+    assert.equal(foreignEducation.edu_level, 'degree');
+    assert.equal(foreignFamily.name, 'Company B Family Member');
+    assert.equal(foreignPrevious.organization_name, 'Company B Previous Employer');
+    for (const row of [foreignEducation, foreignFamily, foreignPrevious]) assert.equal(row.deleted_at, null);
+  });
+
   await t.test('Company A can create bank data for its own employee', async () => {
     const bankA = await employees.addBankAccount(db, companyA.id, employeeA.id, {
       bankName: 'Company A Bank',

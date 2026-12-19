@@ -175,30 +175,24 @@ const draftService = {
   },
 };
 
-async function requireCompanyEmployee(db, companyId, employeeId) {
+async function lockCompanyEmployee(tx, companyId, employeeId) {
   if (!employeeId || !companyId) throw new Error('NOT_FOUND');
-  const employee = await db.employees.findFirst({
-    where: { id: employeeId, company_id: companyId, status: 'active', deleted_at: null },
-    select: { id: true, company_id: true },
-  });
-  if (!employee) throw new Error('NOT_FOUND');
-  return employee;
+  const rows = await tx.$queryRaw`
+    SELECT id FROM employees
+    WHERE id = ${employeeId}
+      AND company_id = ${companyId}
+      AND status = 'active'
+      AND deleted_at IS NULL
+    FOR SHARE
+  `;
+  if (!rows.length) throw new Error('NOT_FOUND');
 }
 
-async function withLockedCompanyEmployee(db, companyId, employeeId, operation) {
-  if (!employeeId || !companyId) throw new Error('NOT_FOUND');
+async function withLockedCompanyEmployee(db, companyId, employeeId, operation, options) {
   return db.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw`
-      SELECT id FROM employees
-      WHERE id = ${employeeId}
-        AND company_id = ${companyId}
-        AND status = 'active'
-        AND deleted_at IS NULL
-      FOR SHARE
-    `;
-    if (!rows.length) throw new Error('NOT_FOUND');
+    await lockCompanyEmployee(tx, companyId, employeeId);
     return operation(tx);
-  });
+  }, options);
 }
 
 async function upsertAddressInTransaction(tx, employeeId, type, data) {
@@ -274,95 +268,102 @@ const addressService = {
   },
 };
 
+function educationPayload(employeeId, data) {
+  return {
+    employee_id: employeeId, edu_level: data.eduLevel,
+    course_type: data.courseType || null, stream_subject: data.streamSubject || null,
+    course_name: data.courseName || null, institution_name: data.institutionName || null,
+    board_university: data.boardUniversity || null,
+    passing_year: data.passingYear ? parseInt(data.passingYear, 10) : null,
+    percentage: data.percentage ? parseFloat(data.percentage) : null,
+    grade: data.grade || null, roll_number: data.rollNumber || null,
+    certificate_url: data.certificateUrl || null, is_current: data.isCurrent || false,
+  };
+}
+
+function familyPayload(employeeId, data, includeAadhaar = true) {
+  const payload = {
+    employee_id: employeeId, name: data.name,
+    date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+    age: data.age ? parseInt(data.age, 10) : null, relationship: data.relationship,
+    gender: data.gender || null, is_dependent: data.isDependent || false,
+    is_nominee: data.isNominee || false,
+    nominee_percentage: parseFloat(data.nomineePercentage || 0),
+    nominee_for: data.nomineeFor || null, is_minor: data.isMinor || false,
+    guardian_name: data.guardianName || null, guardian_relation: data.guardianRelation || null,
+    disability_status: data.disabilityStatus || false,
+  };
+  if (includeAadhaar) payload.aadhaar_number = data.aadhaarNumber
+    ? encrypt(data.aadhaarNumber.replace(/\s/g, '')) : null;
+  return payload;
+}
+
+function previousEmploymentPayload(employeeId, data) {
+  return {
+    employee_id: employeeId, is_fresher: data.isFresher || false,
+    organization_name: data.organizationName || null, designation: data.designation || null,
+    department: data.department || null,
+    joining_date: data.joiningDate ? new Date(data.joiningDate) : null,
+    leaving_date: data.leavingDate ? new Date(data.leavingDate) : null,
+    last_ctc: data.lastCtcRupees ? Math.round(parseFloat(data.lastCtcRupees) * 100) : null,
+    reason_for_leaving: data.reasonForLeaving || null, reference_name: data.referenceName || null,
+    reference_phone: data.referencePhone || null,
+    experience_letter_url: data.experienceLetterUrl || null,
+    relieving_letter_url: data.relievingLetterUrl || null,
+  };
+}
+
 const educationService = {
-
   async list(db, companyId, employeeId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const rows = await db.employee_education.findMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      orderBy: [{ passing_year: 'desc' }],
-    });
-    return rows.map(r => ({
-      id: r.id,
-      eduLevel: r.edu_level,
-      courseType: r.course_type,
-      streamSubject: r.stream_subject,
-      courseName: r.course_name,
-      institutionName: r.institution_name,
-      boardUniversity: r.board_university,
-      passingYear: r.passing_year,
-      percentage: r.percentage,
-      grade: r.grade,
-      rollNumber: r.roll_number,
-      certificateUrl: r.certificate_url,
-      isCurrent: r.is_current,
-    }));
-  },
-
-  async create(db, companyId, employeeId, data) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const row = await db.employee_education.create({
-      data: {
-        employee_id: employeeId,
-        edu_level: data.eduLevel,
-        course_type: data.courseType || null,
-        stream_subject: data.streamSubject || null,
-        course_name: data.courseName || null,
-        institution_name: data.institutionName || null,
-        board_university: data.boardUniversity || null,
-        passing_year: data.passingYear ? parseInt(data.passingYear, 10) : null,
-        percentage: data.percentage ? parseFloat(data.percentage) : null,
-        grade: data.grade || null,
-        roll_number: data.rollNumber || null,
-        certificate_url: data.certificateUrl || null,
-        is_current: data.isCurrent || false,
-      },
-    });
-    return { id: row.id };
-  },
-
-  async update(db, companyId, employeeId, eduId, data) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    await db.employee_education.updateMany({
-      where: { id: eduId, employee_id: employeeId, deleted_at: null },
-      data: {
-        edu_level: data.eduLevel,
-        course_type: data.courseType || null,
-        stream_subject: data.streamSubject || null,
-        course_name: data.courseName || null,
-        institution_name: data.institutionName || null,
-        board_university: data.boardUniversity || null,
-        passing_year: data.passingYear ? parseInt(data.passingYear, 10) : null,
-        percentage: data.percentage ? parseFloat(data.percentage) : null,
-        grade: data.grade || null,
-        roll_number: data.rollNumber || null,
-        certificate_url: data.certificateUrl || null,
-        is_current: data.isCurrent || false,
-        updated_at: new Date(),
-      },
-    });
-    return { updated: true };
-  },
-
-  async remove(db, companyId, employeeId, eduId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    await db.employee_education.updateMany({
-      where: { id: eduId, employee_id: employeeId },
-      data: { deleted_at: new Date() },
-    });
-    return { deleted: true };
-  },
-
-  async bulkReplace(db, companyId, employeeId, rows) {
-    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
-    return db.$transaction(async (tx) => {
-      await requireCompanyEmployee(tx, companyId, employeeId);
-      await tx.employee_education.updateMany({
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const rows = await tx.employee_education.findMany({
         where: { employee_id: employeeId, deleted_at: null },
+        orderBy: [{ passing_year: 'desc' }],
+      });
+      return rows.map(r => ({
+        id: r.id, eduLevel: r.edu_level, courseType: r.course_type,
+        streamSubject: r.stream_subject, courseName: r.course_name,
+        institutionName: r.institution_name, boardUniversity: r.board_university,
+        passingYear: r.passing_year, percentage: r.percentage, grade: r.grade,
+        rollNumber: r.roll_number, certificateUrl: r.certificate_url, isCurrent: r.is_current,
+      }));
+    });
+  },
+  async create(db, companyId, employeeId, data) {
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const row = await tx.employee_education.create({ data: educationPayload(employeeId, data) });
+      return { id: row.id };
+    });
+  },
+  async update(db, companyId, employeeId, eduId, data) {
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const result = await tx.employee_education.updateMany({
+        where: { id: eduId, employee_id: employeeId, deleted_at: null },
+        data: { ...educationPayload(employeeId, data), updated_at: new Date() },
+      });
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      return { updated: true };
+    });
+  },
+  async remove(db, companyId, employeeId, eduId) {
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const result = await tx.employee_education.updateMany({
+        where: { id: eduId, employee_id: employeeId, deleted_at: null },
         data: { deleted_at: new Date() },
       });
-      for (const row of rows) {
-      if (row.eduLevel) await educationService.create(tx, companyId, employeeId, row);
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      return { deleted: true };
+    });
+  },
+  async bulkReplace(db, companyId, employeeId, rows) {
+    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    return db.$transaction(async tx => {
+      await lockCompanyEmployee(tx, companyId, employeeId);
+      await tx.employee_education.updateMany({
+        where: { employee_id: employeeId, deleted_at: null }, data: { deleted_at: new Date() },
+      });
+      for (const row of rows) if (row.eduLevel) {
+        await tx.employee_education.create({ data: educationPayload(employeeId, row) });
       }
       return { count: rows.filter(r => r.eduLevel).length };
     }, { isolationLevel: 'Serializable' });
@@ -370,123 +371,71 @@ const educationService = {
 };
 
 const familyService = {
-
   async list(db, companyId, employeeId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const rows = await db.employee_family.findMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      orderBy: { relationship: 'asc' },
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const rows = await tx.employee_family.findMany({
+        where: { employee_id: employeeId, deleted_at: null }, orderBy: { relationship: 'asc' },
+      });
+      return rows.map(r => ({
+        id: r.id, name: r.name, relationship: r.relationship, gender: r.gender,
+        dateOfBirth: r.date_of_birth, age: r.age, isDependent: r.is_dependent,
+        isNominee: r.is_nominee, nomineePercentage: r.nominee_percentage, nomineeFor: r.nominee_for,
+        isMinor: r.is_minor, guardianName: r.guardian_name, guardianRelation: r.guardian_relation,
+        disabilityStatus: r.disability_status,
+        aadhaarMasked: r.aadhaar_number ? '****-****-' + (decrypt(r.aadhaar_number) || '').slice(-4) : null,
+      }));
     });
-    return rows.map(r => ({
-      id: r.id,
-      name: r.name,
-      relationship: r.relationship,
-      gender: r.gender,
-      dateOfBirth: r.date_of_birth,
-      age: r.age,
-      isDependent: r.is_dependent,
-      isNominee: r.is_nominee,
-      nomineePercentage: r.nominee_percentage,
-      nomineeFor: r.nominee_for,
-      isMinor: r.is_minor,
-      guardianName: r.guardian_name,
-      guardianRelation: r.guardian_relation,
-      disabilityStatus: r.disability_status,
-      aadhaarMasked: r.aadhaar_number
-        ? '****-****-' + (decrypt(r.aadhaar_number) || '').slice(-4)
-        : null,
-    }));
   },
-
   async create(db, companyId, employeeId, data) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const encAadhaar = data.aadhaarNumber
-      ? encrypt(data.aadhaarNumber.replace(/\s/g, ''))
-      : null;
-
-    const row = await db.employee_family.create({
-      data: {
-        employee_id: employeeId,
-        aadhaar_number: encAadhaar,
-        name: data.name,
-        date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-        age: data.age ? parseInt(data.age, 10) : null,
-        relationship: data.relationship,
-        gender: data.gender || null,
-        is_dependent: data.isDependent || false,
-        is_nominee: data.isNominee || false,
-        nominee_percentage: parseFloat(data.nomineePercentage || 0),
-        nominee_for: data.nomineeFor || null,
-        is_minor: data.isMinor || false,
-        guardian_name: data.guardianName || null,
-        guardian_relation: data.guardianRelation || null,
-        disability_status: data.disabilityStatus || false,
-      },
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const row = await tx.employee_family.create({ data: familyPayload(employeeId, data) });
+      return { id: row.id };
     });
-    return { id: row.id };
   },
-
   async update(db, companyId, employeeId, memberId, data) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const encAadhaar = data.aadhaarNumber
-      ? encrypt(data.aadhaarNumber.replace(/\s/g, ''))
-      : undefined;
-
-    const payload = {
-      name: data.name,
-      date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-      age: data.age ? parseInt(data.age, 10) : null,
-      relationship: data.relationship,
-      gender: data.gender || null,
-      is_dependent: data.isDependent || false,
-      is_nominee: data.isNominee || false,
-      nominee_percentage: parseFloat(data.nomineePercentage || 0),
-      nominee_for: data.nomineeFor || null,
-      is_minor: data.isMinor || false,
-      guardian_name: data.guardianName || null,
-      guardian_relation: data.guardianRelation || null,
-      disability_status: data.disabilityStatus || false,
-      updated_at: new Date(),
-    };
-    if (encAadhaar !== undefined) payload.aadhaar_number = encAadhaar;
-
-    await db.employee_family.updateMany({
-      where: { id: memberId, employee_id: employeeId, deleted_at: null },
-      data: payload,
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const payload = familyPayload(employeeId, data, false);
+      if (data.aadhaarNumber) payload.aadhaar_number = encrypt(data.aadhaarNumber.replace(/\s/g, ''));
+      else delete payload.aadhaar_number;
+      delete payload.employee_id;
+      payload.updated_at = new Date();
+      const result = await tx.employee_family.updateMany({
+        where: { id: memberId, employee_id: employeeId, deleted_at: null }, data: payload,
+      });
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      return { updated: true };
     });
-    return { updated: true };
   },
-
   async remove(db, companyId, employeeId, memberId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    await db.employee_family.updateMany({
-      where: { id: memberId, employee_id: employeeId },
-      data: { deleted_at: new Date() },
-    });
-    return { deleted: true };
-  },
-
-  async validateNomineeTotal(db, companyId, employeeId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const nominees = await db.employee_family.findMany({
-      where: { employee_id: employeeId, is_nominee: true, deleted_at: null },
-      select: { nominee_percentage: true },
-    });
-    const total = nominees.reduce((s, n) => s + (n.nominee_percentage || 0), 0);
-    const rounded = Math.round(total * 100) / 100;
-    return { total: rounded, valid: rounded === 0 || Math.abs(rounded - 100) < 0.01 };
-  },
-
-  async bulkReplace(db, companyId, employeeId, rows) {
-    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
-    return db.$transaction(async (tx) => {
-      await requireCompanyEmployee(tx, companyId, employeeId);
-      await tx.employee_family.updateMany({
-        where: { employee_id: employeeId, deleted_at: null },
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const result = await tx.employee_family.updateMany({
+        where: { id: memberId, employee_id: employeeId, deleted_at: null },
         data: { deleted_at: new Date() },
       });
-      for (const row of rows) {
-      if (row.name && row.relationship) await familyService.create(tx, companyId, employeeId, row);
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      return { deleted: true };
+    });
+  },
+  async validateNomineeTotal(db, companyId, employeeId) {
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const nominees = await tx.employee_family.findMany({
+        where: { employee_id: employeeId, is_nominee: true, deleted_at: null },
+        select: { nominee_percentage: true },
+      });
+      const total = nominees.reduce((sum, row) => sum + (row.nominee_percentage || 0), 0);
+      const rounded = Math.round(total * 100) / 100;
+      return { total: rounded, valid: rounded === 0 || Math.abs(rounded - 100) < 0.01 };
+    });
+  },
+  async bulkReplace(db, companyId, employeeId, rows) {
+    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    return db.$transaction(async tx => {
+      await lockCompanyEmployee(tx, companyId, employeeId);
+      await tx.employee_family.updateMany({
+        where: { employee_id: employeeId, deleted_at: null }, data: { deleted_at: new Date() },
+      });
+      for (const row of rows) if (row.name && row.relationship) {
+        await tx.employee_family.create({ data: familyPayload(employeeId, row) });
       }
       return { count: rows.filter(r => r.name && r.relationship).length };
     }, { isolationLevel: 'Serializable' });
@@ -494,98 +443,58 @@ const familyService = {
 };
 
 const prevEmploymentService = {
-
   async list(db, companyId, employeeId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const rows = await db.employee_prev_employment.findMany({
-      where: { employee_id: employeeId, deleted_at: null },
-      orderBy: { leaving_date: 'desc' },
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const rows = await tx.employee_prev_employment.findMany({
+        where: { employee_id: employeeId, deleted_at: null }, orderBy: { leaving_date: 'desc' },
+      });
+      return rows.map(r => ({
+        id: r.id, isFresher: r.is_fresher, organizationName: r.organization_name,
+        designation: r.designation, department: r.department, joiningDate: r.joining_date,
+        leavingDate: r.leaving_date, lastCtcRupees: r.last_ctc ? Number(r.last_ctc) / 100 : null,
+        reasonForLeaving: r.reason_for_leaving, referenceName: r.reference_name,
+        referencePhone: r.reference_phone, experienceLetterUrl: r.experience_letter_url,
+        relievingLetterUrl: r.relieving_letter_url,
+      }));
     });
-    return rows.map(r => ({
-      id: r.id,
-      isFresher: r.is_fresher,
-      organizationName: r.organization_name,
-      designation: r.designation,
-      department: r.department,
-      joiningDate: r.joining_date,
-      leavingDate: r.leaving_date,
-      lastCtcRupees: r.last_ctc ? Number(r.last_ctc) / 100 : null,
-      reasonForLeaving: r.reason_for_leaving,
-      referenceName: r.reference_name,
-      referencePhone: r.reference_phone,
-      experienceLetterUrl: r.experience_letter_url,
-      relievingLetterUrl: r.relieving_letter_url,
-    }));
   },
-
   async create(db, companyId, employeeId, data) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const row = await db.employee_prev_employment.create({
-      data: {
-        employee_id: employeeId,
-        is_fresher: data.isFresher || false,
-        organization_name: data.organizationName || null,
-        designation: data.designation || null,
-        department: data.department || null,
-        joining_date: data.joiningDate ? new Date(data.joiningDate) : null,
-        leaving_date: data.leavingDate ? new Date(data.leavingDate) : null,
-        last_ctc: data.lastCtcRupees
-          ? Math.round(parseFloat(data.lastCtcRupees) * 100)
-          : null,
-        reason_for_leaving: data.reasonForLeaving || null,
-        reference_name: data.referenceName || null,
-        reference_phone: data.referencePhone || null,
-        experience_letter_url: data.experienceLetterUrl || null,
-        relieving_letter_url: data.relievingLetterUrl || null,
-      },
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const row = await tx.employee_prev_employment.create({ data: previousEmploymentPayload(employeeId, data) });
+      return { id: row.id };
     });
-    return { id: row.id };
   },
-
   async update(db, companyId, employeeId, prevId, data) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    await db.employee_prev_employment.updateMany({
-      where: { id: prevId, employee_id: employeeId, deleted_at: null },
-      data: {
-        is_fresher: data.isFresher || false,
-        organization_name: data.organizationName || null,
-        designation: data.designation || null,
-        department: data.department || null,
-        joining_date: data.joiningDate ? new Date(data.joiningDate) : null,
-        leaving_date: data.leavingDate ? new Date(data.leavingDate) : null,
-        last_ctc: data.lastCtcRupees
-          ? Math.round(parseFloat(data.lastCtcRupees) * 100)
-          : null,
-        reason_for_leaving: data.reasonForLeaving || null,
-        reference_name: data.referenceName || null,
-        reference_phone: data.referencePhone || null,
-        experience_letter_url: data.experienceLetterUrl || null,
-        relieving_letter_url: data.relievingLetterUrl || null,
-        updated_at: new Date(),
-      },
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const payload = previousEmploymentPayload(employeeId, data);
+      delete payload.employee_id;
+      payload.updated_at = new Date();
+      const result = await tx.employee_prev_employment.updateMany({
+        where: { id: prevId, employee_id: employeeId, deleted_at: null }, data: payload,
+      });
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      return { updated: true };
     });
-    return { updated: true };
   },
-
   async remove(db, companyId, employeeId, prevId) {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    await db.employee_prev_employment.updateMany({
-      where: { id: prevId, employee_id: employeeId },
-      data: { deleted_at: new Date() },
-    });
-    return { deleted: true };
-  },
-
-  async bulkReplace(db, companyId, employeeId, rows) {
-    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
-    return db.$transaction(async (tx) => {
-      await requireCompanyEmployee(tx, companyId, employeeId);
-      await tx.employee_prev_employment.updateMany({
-        where: { employee_id: employeeId, deleted_at: null },
+    return withLockedCompanyEmployee(db, companyId, employeeId, async tx => {
+      const result = await tx.employee_prev_employment.updateMany({
+        where: { id: prevId, employee_id: employeeId, deleted_at: null },
         data: { deleted_at: new Date() },
       });
+      if (result.count !== 1) throw new Error('NOT_FOUND');
+      return { deleted: true };
+    });
+  },
+  async bulkReplace(db, companyId, employeeId, rows) {
+    if (!Array.isArray(rows)) throw new Error('INVALID_ROWS');
+    return db.$transaction(async tx => {
+      await lockCompanyEmployee(tx, companyId, employeeId);
+      await tx.employee_prev_employment.updateMany({
+        where: { employee_id: employeeId, deleted_at: null }, data: { deleted_at: new Date() },
+      });
       for (const row of rows) {
-      await prevEmploymentService.create(tx, companyId, employeeId, row);
+        await tx.employee_prev_employment.create({ data: previousEmploymentPayload(employeeId, row) });
       }
       return { count: rows.length };
     }, { isolationLevel: 'Serializable' });
