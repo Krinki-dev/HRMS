@@ -11,7 +11,10 @@ const FOREIGN_EMPLOYEE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ACTIVE_EMPLOYEE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 function foreignParentDb() {
-  const db = { employees: { findFirst: async () => null } };
+  const db = {
+    employees: { findFirst: async () => null },
+    $queryRaw: async () => [],
+  };
   db.$transaction = (callback) => callback(db);
   return db;
 }
@@ -46,6 +49,55 @@ test('all nested employee address, education, family, and previous-employment op
   for (const operation of operations) {
     await assert.rejects(operation, /NOT_FOUND/);
   }
+});
+
+test('nested address reads and writes hold the authenticated employee ownership lock', async () => {
+  let lock;
+  let mutation;
+  const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async (strings, ...values) => {
+      lock = { sql: strings.join('?'), values };
+      return [{ id: ACTIVE_EMPLOYEE }];
+    },
+    employee_addresses: {
+      findFirst: async () => ({ id: 'address-a' }),
+      updateMany: async (args) => { mutation = args; return { count: 1 }; },
+    },
+  };
+
+  await extended.addressService.upsert(db, COMPANY_A, ACTIVE_EMPLOYEE, 'local', {
+    houseNo: '12',
+    street: 'Main Road',
+  });
+
+  assert.match(lock.sql, /company_id = \?/);
+  assert.match(lock.sql, /status = 'active'/);
+  assert.match(lock.sql, /deleted_at IS NULL/);
+  assert.match(lock.sql, /FOR SHARE/);
+  assert.deepEqual(lock.values, [ACTIVE_EMPLOYEE, COMPANY_A]);
+  assert.deepEqual(mutation.where, {
+    id: 'address-a',
+    employee_id: ACTIVE_EMPLOYEE,
+    deleted_at: null,
+  });
+});
+
+test('nested address reads fail before child lookup when the employee ownership lock misses', async () => {
+  let childRead = false;
+  const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async () => [],
+    employee_addresses: {
+      findMany: async () => { childRead = true; return []; },
+    },
+  };
+
+  await assert.rejects(
+    () => extended.addressService.getAll(db, COMPANY_A, FOREIGN_EMPLOYEE),
+    /NOT_FOUND/,
+  );
+  assert.equal(childRead, false);
 });
 
 test('nested employee controllers pass the authenticated company to every child service', () => {
