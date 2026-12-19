@@ -72,42 +72,45 @@ const draftService = {
       try { data = JSON.parse(data); } catch { throw new Error('INVALID_DRAFT_DATA'); }
     }
     data = stripSensitiveAadhaarFields(data);
-    if (employeeId) {
-      const linkedEmployee = await db.employees.findFirst({
-        where: {
-          id: employeeId,
-          company_id: companyId,
-          deleted_at: null,
-          status: { in: ['active', 'probation', 'notice'] },
-        },
-        select: { id: true },
+    return db.$transaction(async (tx) => {
+      if (employeeId) {
+        const linkedEmployee = await tx.employees.findFirst({
+          where: {
+            id: employeeId,
+            company_id: companyId,
+            deleted_at: null,
+            status: { in: ['active', 'probation', 'notice'] },
+          },
+          select: { id: true },
+        });
+        if (!linkedEmployee) throw new Error('NOT_FOUND');
+      }
+      const existing = await tx.employee_onboarding_draft.findFirst({
+        where: { id: draftId, company_id: companyId },
+        select: { completed_steps: true },
       });
-      if (!linkedEmployee) throw new Error('NOT_FOUND');
-    }
-    const existing = await db.employee_onboarding_draft.findFirst({
-      where: { id: draftId, company_id: companyId },
-      select: { completed_steps: true },
-    });
-    if (!existing) throw new Error('Draft not found');
+      if (!existing) throw new Error('Draft not found');
 
-    const completed = safeJson(existing.completed_steps, []);
-    if (!completed.includes(stepNumber)) completed.push(stepNumber);
-    completed.sort((a, b) => a - b);
+      const completed = safeJson(existing.completed_steps, []);
+      if (!completed.includes(stepNumber)) completed.push(stepNumber);
+      completed.sort((a, b) => a - b);
 
-    const stepKey = `step${stepNumber}_data`;
-    const updateData = {
-      [stepKey]: JSON.stringify(data),
-      current_step: stepNumber,
-      completed_steps: JSON.stringify(completed),
-      last_saved_at: new Date(),
-    };
-    if (employeeId) updateData.employee_id = employeeId;
+      const stepKey = `step${stepNumber}_data`;
+      const updateData = {
+        [stepKey]: JSON.stringify(data),
+        current_step: stepNumber,
+        completed_steps: JSON.stringify(completed),
+        last_saved_at: new Date(),
+      };
+      if (employeeId) updateData.employee_id = employeeId;
 
-    await db.employee_onboarding_draft.updateMany({
-      where: { id: draftId, company_id: companyId },
-      data: updateData,
-    });
-    return { saved: true, completedSteps: completed };
+      const updated = await tx.employee_onboarding_draft.updateMany({
+        where: { id: draftId, company_id: companyId },
+        data: updateData,
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return { saved: true, completedSteps: completed };
+    }, { isolationLevel: 'Serializable' });
   },
 
   async completeDraft(db, companyId, draftId) {
