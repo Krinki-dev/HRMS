@@ -170,14 +170,21 @@ router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res)
 
 router.post('/task/:taskId/cancel', async (req, res) => {
   try {
-    await req.db.automation_tasks.update({
-      where: { id: req.params.taskId, company_id: req.user.companyId },
-      data:  { status: 'cancelled', completed_at: new Date() },
+    const cancelled = await req.db.automation_tasks.updateMany({
+      where: {
+        id: req.params.taskId,
+        company_id: req.user.companyId,
+        status: { in: ['queued', 'running', 'captcha_required', 'otp_required', 'review_required'] },
+      },
+      data: { status: 'cancelled', completed_at: new Date() },
     });
+    if (cancelled.count !== 1) {
+      return sendError(res, ERROR_CODES.CONFLICT, 'Task is not active or was already completed.', 409);
+    }
     return sendSuccess(res, null, 'Task cancelled');
   } catch (e) {
     console.error('[Management/cancel]', e.message);
-    return sendError(res, ERROR_CODES.SERVER, e.message, 500);
+    return sendError(res, ERROR_CODES.SERVER, 'Task cancellation failed.', 500);
   }
 });
 
