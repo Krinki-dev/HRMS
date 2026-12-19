@@ -301,6 +301,7 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
       },
     });
     assert.equal(failedLogout.status, 503, 'logout must not claim success when revocation storage fails');
+    assert.doesNotMatch(failedLogout.headers.get('set-cookie') || '', /refreshToken=;/, 'retain the cookie so the client can retry revocation');
     const failedRefresh = await fetch(`${baseUrl}/refresh`, {
       method: 'POST',
       headers: { cookie: finalCookie },
