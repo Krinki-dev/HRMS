@@ -68,12 +68,22 @@ async function assertCompanyReferences(db, companyId, data, currentEmployeeId = 
     if (!row) throw new Error('INVALID_REFERENCE');
   }
   if (data.reportingTo !== undefined && data.reportingTo !== null && data.reportingTo !== '') {
-    if (currentEmployeeId && data.reportingTo === currentEmployeeId) throw new Error('INVALID_REFERENCE');
-    const manager = await db.employees.findFirst({
-      where: { id: data.reportingTo, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!manager) throw new Error('INVALID_REFERENCE');
+    let managerId = data.reportingTo;
+    const visited = new Set();
+    let depth = 0;
+    while (managerId) {
+      if ((currentEmployeeId && managerId === currentEmployeeId) || visited.has(managerId) || depth >= 200) {
+        throw new Error('INVALID_REFERENCE');
+      }
+      visited.add(managerId);
+      const manager = await db.employees.findFirst({
+        where: { id: managerId, company_id: companyId, deleted_at: null, status: 'active' },
+        select: { id: true, reporting_to: true },
+      });
+      if (!manager) throw new Error('INVALID_REFERENCE');
+      managerId = manager.reporting_to;
+      depth++;
+    }
   }
 }
 
@@ -309,9 +319,8 @@ const employeeService = {
       departmentId: emp.department_id, designationId: emp.designation_id,
     };
 
-    const updated = await tx.employees.update({
-      where:   { id },
-      include: employeeInclude,
+    const updated = await tx.employees.updateMany({
+      where: { id, company_id: companyId, deleted_at: null },
       data: {
         first_name:              data.firstName     ?? emp.first_name,
         last_name:               data.lastName      ?? emp.last_name,
@@ -350,6 +359,12 @@ const employeeService = {
         confirmation_date:       data.confirmationDate !== undefined ? (data.confirmationDate ? new Date(data.confirmationDate) : null) : emp.confirmation_date,
       },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    const updatedEmployee = await tx.employees.findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+      include: employeeInclude,
+    });
+    if (!updatedEmployee) throw new Error('NOT_FOUND');
 
     if (data.status === 'terminated') {
       await tx.users.updateMany({
@@ -358,7 +373,7 @@ const employeeService = {
       });
     }
 
-    await writeAuditLog(db, {
+    await writeAuditLog(tx, {
       companyId, userId, ip,
       action:    'update',
       recordId:  id,
@@ -366,7 +381,7 @@ const employeeService = {
       newValues: { firstName: data.firstName, lastName: data.lastName, phone: data.phone, status: data.status },
     });
 
-    return formatEmployee(updated);
+    return formatEmployee(updatedEmployee);
   }),
 
   softDelete: async (db, companyId, id, { userId, ip } = {}) => db.$transaction(async (tx) => {
