@@ -97,17 +97,20 @@ test('cross-company employee IDs are rejected before self-service queries', asyn
 });
 
 test('leave type deletion refuses a record owned by another company', async () => {
-  let updateCalled = false;
+  let mutationWhere = null;
   const db = baseDb({
     leave_types: {
-      updateMany: async () => { updateCalled = true; return { count: 1 }; },
+      updateMany: async (args) => {
+        mutationWhere = args.where;
+        return { count: 0 };
+      },
     },
   });
   await assert.rejects(
     leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A),
     /NOT_FOUND/
   );
-  assert.equal(updateCalled, true, 'the scoped conditional write is attempted and rejects the foreign ID');
+  assert.deepEqual(mutationWhere, { id: 'foreign-leave-type', company_id: COMPANY_A });
 });
 
 test('leave type update repeats id and company ownership in the conditional write', async () => {
