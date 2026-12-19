@@ -54,6 +54,11 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
         company_id UUID NOT NULL,
         employee_id UUID NOT NULL REFERENCES ${quoteIdentifier(sourceSchema)}.employees(id)
       );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.employee_onboarding_draft (
+        id UUID PRIMARY KEY,
+        company_id UUID NOT NULL,
+        employee_id UUID REFERENCES ${quoteIdentifier(sourceSchema)}.employees(id)
+      );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.lookup_values (
         id UUID PRIMARY KEY, code TEXT NOT NULL
       );
@@ -100,6 +105,11 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
        VALUES ($1, $2, $3)`,
       [noteId, companyId, otherEmployeeId]
     );
+    await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.employee_onboarding_draft (id, company_id, employee_id)
+       VALUES ($1, $2, $3)`,
+      [randomUUID(), companyId, otherEmployeeId]
+    );
 
     const result = await inspectTenantMigration({
       databaseUrl,
@@ -114,7 +124,7 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
     assert.equal(result.inventoryOnly, true);
     assert.equal(result.summary.destinationSchemaExists, false);
     assert.equal(result.summary.crossSchemaForeignKeyCount, 1);
-    assert.equal(result.summary.crossTenantReferenceCount, 1);
+    assert.equal(result.summary.crossTenantReferenceCount, 2);
     assert.ok(result.blockers.some((item) => item.includes('NOT VALID')));
     assert.ok(result.blockers.some((item) => item.includes('cross the source schema boundary')));
     assert.ok(result.blockers.some((item) => item.includes('another tenant')));
@@ -148,6 +158,7 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
     assert.equal(result.tables.find((item) => item.name === 'lookup_values').scope, 'unclassified');
     assert.ok(result.foreignKeys.some((fk) => fk.constraint === 'unvalidated_employee_fk' && !fk.validated));
     assert.ok(result.crossTenantReferences.some((item) => item.constraint === 'employee_notes_employee_id_fkey' && item.rows === 1));
+    assert.ok(result.crossTenantReferences.some((item) => item.constraint === 'employee_onboarding_draft_employee_id_fkey' && item.rows === 1));
   } finally {
     await setupPool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(sourceSchema)} CASCADE`);
     await setupPool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(sharedSchema)} CASCADE`);
