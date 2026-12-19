@@ -599,7 +599,7 @@ const leaveService = {
           const employeeLock = await tx.$queryRaw`SELECT id FROM employees WHERE id = ${emp.id} AND company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL FOR SHARE`;
           if (!employeeLock.length) continue;
           const leaveTypeLock = await tx.$queryRaw`SELECT id FROM leave_types WHERE id = ${lt.id} AND company_id = ${companyId} AND deleted_at IS NULL AND is_active = TRUE FOR SHARE`;
-          if (!employeeLock.length || !leaveTypeLock.length) continue;
+          if (!leaveTypeLock.length) continue;
 
           await tx.leave_balances.upsert({
             where: { employee_id_leave_type_id_year: { employee_id: emp.id, leave_type_id: lt.id, year } },
