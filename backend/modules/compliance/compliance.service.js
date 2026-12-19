@@ -296,7 +296,7 @@ const complianceService = {
     const normalized = updates.map((update) => {
       const employeeId = typeof update?.employeeId === 'string' ? update.employeeId.trim() : '';
       const uanNumber = typeof update?.uanNumber === 'string' ? update.uanNumber.trim() : '';
-      if (!employeeId || !/^\\d{12}$/.test(uanNumber)) throw new Error('INVALID_UAN');
+      if (!employeeId || !/^\d{12}$/.test(uanNumber)) throw new Error('INVALID_UAN');
       return { employeeId, uanNumber };
     });
 
