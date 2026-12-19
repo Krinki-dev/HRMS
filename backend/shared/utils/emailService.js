@@ -180,15 +180,14 @@ function baseTemplate(content, accentColor = '#1E40AF') {
 const emailService = {
 
   async testConnection(smtpConfig) {
+    const transporter = getTransporter(smtpConfig);
     try {
-      const transporter = getTransporter(smtpConfig);
       await transporter.verify();
-      
-      const key = getCacheKey(smtpConfig);
-      invalidateTransportCache(smtpConfig);
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };
+    } finally {
+      invalidateTransportCache(smtpConfig);
     }
   },
 
