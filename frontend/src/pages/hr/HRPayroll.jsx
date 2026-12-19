@@ -10,10 +10,10 @@ export default function HRPayroll(){
  const payroll=useQuery({
   queryKey:["payroll",month,year],
   queryFn:async()=>{
-   const runs=await api.get(`/payroll/runs?year=${year}&limit=24`).then(r=>r.data||[]);
+   const runs=await api.get(`/payroll/runs?year=${year}&limit=24`).then(r=>r.data?.data||[]);
    const run=runs.find(item=>Number(item.month)===month&&Number(item.year)===year)||null;
    if(!run)return {run:null,records:[]};
-   const records=await api.get(`/payroll/runs/${run.id}/payslips?limit=200`).then(r=>r.data||[]);
+   const records=await api.get(`/payroll/runs/${run.id}/payslips?limit=200`).then(r=>r.data?.data||[]);
    return {run,records};
   },
   retry:false
@@ -24,7 +24,7 @@ export default function HRPayroll(){
   mutationFn:async()=>{
    let selectedRun=run;
    if(!selectedRun){
-    selectedRun=(await api.post("/payroll/runs",{month,year})).data;
+    selectedRun=(await api.post("/payroll/runs",{month,year})).data?.data;
    }
    if(["draft","processed"].includes(selectedRun.status)){
     await api.post(`/payroll/runs/${selectedRun.id}/process`);
