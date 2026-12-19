@@ -40,6 +40,7 @@ const authMiddleware = async (req, res, next) => {
     const signedPrincipalId = decoded.centralPrincipalId || null;
     let isPlatformAdmin = false;
     let indexedTenantId = null;
+    let indexedPrincipalId = null;
     try {
       if (signedCentralTenantId) {
         const central = getCentralClient();
@@ -60,6 +61,7 @@ const authMiddleware = async (req, res, next) => {
         if (rows.length === 1) {
           isPlatformAdmin = rows[0].is_platform_admin === true;
           indexedTenantId = rows[0].company_id || null;
+          indexedPrincipalId = rows[0].id || null;
         }
         // Zero or multiple matches fail closed: no tenant binding, no privilege.
       }
@@ -88,6 +90,7 @@ const authMiddleware = async (req, res, next) => {
       employeeId:        decoded.employeeId,
       companyId:         tenantIdentity.companyId,
       centralTenantId:   tenantIdentity.centralTenantId,
+      centralPrincipalId: indexedPrincipalId,
       tenantId:          tenantIdentity.tenantId,
       role:              decoded.role,
       permissions:       decoded.permissions,
