@@ -11,7 +11,7 @@ const {
 test('education bulk replacement clears and recreates rows inside one transaction', async () => {
   const calls = [];
   const tx = {
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    $queryRaw: async () => [{ id: 'employee-a' }],
     employee_education: {
       updateMany: async (args) => { calls.push(['delete', args]); return { count: 1 }; },
       create: async ({ data }) => { calls.push(['create', data]); return { id: 'edu-new' }; },
@@ -29,7 +29,7 @@ test('education bulk replacement clears and recreates rows inside one transactio
 test('family bulk replacement clears and recreates rows inside one transaction', async () => {
   const calls = [];
   const tx = {
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    $queryRaw: async () => [{ id: 'employee-a' }],
     employee_family: {
       updateMany: async (args) => { calls.push(['delete', args]); return { count: 1 }; },
       create: async ({ data }) => { calls.push(['create', data]); return { id: 'family-new' }; },
@@ -47,7 +47,7 @@ test('family bulk replacement clears and recreates rows inside one transaction',
 test('previous-employment bulk replacement clears and recreates rows inside one transaction', async () => {
   const calls = [];
   const tx = {
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    $queryRaw: async () => [{ id: 'employee-a' }],
     employee_prev_employment: {
       updateMany: async (args) => { calls.push(['delete', args]); return { count: 1 }; },
       create: async ({ data }) => { calls.push(['create', data]); return { id: 'prev-new' }; },
@@ -69,7 +69,7 @@ test('empty bulk replacement is an atomic clear rather than a silent no-op', asy
     [prevEmploymentService, 'employee_prev_employment'],
   ]) {
     let cleared = false;
-    const tx = { employees: { findFirst: async () => ({ id: 'employee-a' }) }, [model]: { updateMany: async () => { cleared = true; return { count: 2 }; } } };
+    const tx = { $queryRaw: async () => [{ id: 'employee-a' }], [model]: { updateMany: async () => { cleared = true; return { count: 2 }; } } };
     const db = { $transaction: async (callback) => callback(tx) };
     const result = await service.bulkReplace(db, 'company-a', 'employee-a', []);
     assert.deepEqual(result, { count: 0 });
@@ -80,7 +80,7 @@ test('empty bulk replacement is an atomic clear rather than a silent no-op', asy
 test('bulk replacement propagates insert failures so the database transaction can roll back', async () => {
   let transactionEntered = false;
   const tx = {
-    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    $queryRaw: async () => [{ id: 'employee-a' }],
     employee_education: {
       updateMany: async () => ({ count: 1 }),
       create: async () => { throw new Error('INJECTED_INSERT_FAILURE'); },
