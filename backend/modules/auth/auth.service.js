@@ -18,7 +18,7 @@ const { buildOtpIdentifier } = require('../../shared/utils/otpIdentity');
 const authService = {
   // ─── Token Management ───────────────────────────────────────────────
 
-  signAccessToken(user, permissions, centralTenantId = null, centralPrincipalId = null) {
+  signAccessToken(user, permissions, centralTenantId = null, centralPrincipalId = null, tokenVersion = 0) {
     return jwt.sign(
       {
         id: user.id,
@@ -27,6 +27,7 @@ const authService = {
         centralTenantId: centralTenantId || null,
         tenantId: centralTenantId || null,
         centralPrincipalId: centralPrincipalId || null,
+        tokenVersion: Number(tokenVersion) || 0,
         role: user.role?.name || 'employee',
         permissions,
         email: user.email,
