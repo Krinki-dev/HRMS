@@ -485,7 +485,7 @@ function shouldRunScheduledBackup(config, now = new Date()) {
   if (schedule === 'weekly' && nowIST.getUTCDay() !== 1) return false;
   if (schedule === 'monthly' && nowIST.getUTCDate() !== 1) return false;
 
-  if (config.last_backup_at) {
+  if (config.last_backup_at && config.last_backup_status === 'success') {
     const lastIST = new Date(new Date(config.last_backup_at).getTime() + 5.5 * 60 * 60 * 1000);
     if (schedule === 'daily' &&
         lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
