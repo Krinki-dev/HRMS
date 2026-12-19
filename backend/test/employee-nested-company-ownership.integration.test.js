@@ -342,7 +342,6 @@ test('Employee nested bank and document operations cannot cross company boundari
       () => employees.addDocument(db, companyA.id, employeeB.id, {
         documentType: 'identity',
         documentName: 'Unauthorized',
-        fileUrl: 'https://example.test/private/unauthorized.pdf',
       }),
       { message: 'NOT_FOUND' },
     );
@@ -457,6 +456,58 @@ test('Employee nested bank and document operations cannot cross company boundari
     assert.equal(foreignFamily.name, 'Company B Family Member');
     assert.equal(foreignPrevious.organization_name, 'Company B Previous Employer');
     for (const row of [foreignEducation, foreignFamily, foreignPrevious]) assert.equal(row.deleted_at, null);
+  });
+
+  await t.test('bank and document child IDs cannot be substituted across employees', async () => {
+    await assert.rejects(
+      () => employees.updateBankAccount(db, companyA.id, employeeA.id, bankB.id, { bankName: 'Changed by A' }),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => employees.deleteBankAccount(db, companyA.id, employeeA.id, bankB.id),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => employees.getDocumentFile(db, companyA.id, employeeA.id, documentB.id),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => employees.verifyDocument(db, companyA.id, employeeA.id, documentB.id, null),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => employees.deleteDocument(db, companyA.id, employeeA.id, documentB.id),
+      { message: 'NOT_FOUND' },
+    );
+
+    const [foreignBank, foreignDocument] = await Promise.all([
+      db.employee_bank_accounts.findUnique({ where: { id: bankB.id }, select: { bank_name: true, deleted_at: true } }),
+      db.employee_documents.findUnique({ where: { id: documentB.id }, select: { document_name: true, deleted_at: true } }),
+    ]);
+    assert.equal(foreignBank.bank_name, 'Example Bank');
+    assert.equal(foreignBank.deleted_at, null);
+    assert.equal(foreignDocument.document_name, 'Passport');
+    assert.equal(foreignDocument.deleted_at, null);
+
+    const bankA = await employees.addBankAccount(db, companyA.id, employeeA.id, {
+      bankName: 'Company A Bank',
+      accountNumber: '111122223333',
+      ifscCode: 'SBIN0123456',
+    });
+    await employees.updateBankAccount(db, companyA.id, employeeA.id, bankA.id, { bankName: 'Company A Updated Bank' });
+    const updatedBank = await db.employee_bank_accounts.findFirst({
+      where: { id: bankA.id, employee_id: employeeA.id, deleted_at: null },
+      select: { bank_name: true },
+    });
+    assert.equal(updatedBank.bank_name, 'Company A Updated Bank');
+
+    const documentA = await employees.addDocument(db, companyA.id, employeeA.id, {
+      documentType: 'identity',
+      documentName: 'Company A ID',
+    });
+    assert.ok((await employees.getDocuments(db, companyA.id, employeeA.id)).some(row => row.id === documentA.id));
+    assert.equal((await employees.getDocumentFile(db, companyA.id, employeeA.id, documentA.id)).id, documentA.id);
+    await employees.deleteDocument(db, companyA.id, employeeA.id, documentA.id);
   });
 
   await t.test('Company A can create bank data for its own employee', async () => {

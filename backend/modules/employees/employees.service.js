@@ -153,10 +153,21 @@ const employeeInclude = {
   user:          { select: { id: true, email: true, company_id: true, is_active: true, is_first_login: true, last_login_at: true } },
 };
 
-async function lockEmployeeBankAccounts(tx, employeeId) {
-  if (typeof tx.$queryRaw === 'function') {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))::text AS lock_acquired`;
-  }
+async function lockCompanyEmployee(tx, companyId, employeeId) {
+  if (!companyId || !employeeId || typeof tx.$queryRaw !== 'function') throw new Error('NOT_FOUND');
+  const rows = await tx.$queryRaw`
+    SELECT id FROM employees
+    WHERE id = ${employeeId}
+      AND company_id = ${companyId}
+      AND deleted_at IS NULL
+    FOR SHARE
+  `;
+  if (!rows.length) throw new Error('NOT_FOUND');
+}
+
+async function lockEmployeeBankAccounts(tx, companyId, employeeId) {
+  await lockCompanyEmployee(tx, companyId, employeeId);
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))::text AS lock_acquired`;
 }
 
 const employeeService = {
@@ -536,25 +547,17 @@ const employeeService = {
     return { photoUrl: photoPath };
   },
 
-  getBankAccounts: async (db, companyId, employeeId) => {
-    const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId } });
-    if (!emp) throw new Error('NOT_FOUND');
-    logger.debug(`${THEME.ICONS.INFO} Fetching bank accounts for employee: ${employeeId}`);
-    return db.employee_bank_accounts.findMany({ where: { employee_id: employeeId, deleted_at: null } });
-  },
+  getBankAccounts: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    return tx.employee_bank_accounts.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+  }),
 
   addBankAccount: async (db, companyId, employeeId, data) => {
     if (!data.bankName?.trim() || !data.accountNumber?.trim() || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(data.ifscCode || '').toUpperCase())) {
       throw new Error('INVALID_BANK_ACCOUNT');
     }
     return db.$transaction(async (tx) => {
-      await lockEmployeeBankAccounts(tx, employeeId);
-      const emp = await tx.employees.findFirst({
-        where: { id: employeeId, company_id: companyId, deleted_at: null },
-        select: { id: true },
-      });
-      if (!emp) throw new Error('NOT_FOUND');
-      logger.info(`${THEME.ICONS.BANK} Adding new bank account for employee: ${employeeId}`);
+      await lockEmployeeBankAccounts(tx, companyId, employeeId);
       if (data.isPrimary !== false) {
         await tx.employee_bank_accounts.updateMany({
           where: { employee_id: employeeId, deleted_at: null },
@@ -582,25 +585,19 @@ const employeeService = {
       throw new Error('INVALID_BANK_ACCOUNT');
     }
     return db.$transaction(async (tx) => {
-      await lockEmployeeBankAccounts(tx, employeeId);
-      const emp = await tx.employees.findFirst({
-        where: { id: employeeId, company_id: companyId, deleted_at: null },
-        select: { id: true },
-      });
-      if (!emp) throw new Error('NOT_FOUND');
+      await lockEmployeeBankAccounts(tx, companyId, employeeId);
       const bank = await tx.employee_bank_accounts.findFirst({
-        where: { id: bankId, employee_id: emp.id, deleted_at: null },
+        where: { id: bankId, employee_id: employeeId, deleted_at: null },
       });
       if (!bank) throw new Error('NOT_FOUND');
-      logger.info(`${THEME.ICONS.PROCESS} Updating bank account ${bankId} for employee: ${employeeId}`);
       if (data.isPrimary === true) {
         await tx.employee_bank_accounts.updateMany({
           where: { employee_id: employeeId, id: { not: bankId }, deleted_at: null },
           data: { is_primary: false },
         });
       }
-      return tx.employee_bank_accounts.update({
-        where: { id: bankId },
+      const updated = await tx.employee_bank_accounts.updateMany({
+        where: { id: bankId, employee_id: employeeId, deleted_at: null },
         data: {
           bank_name: data.bankName !== undefined ? data.bankName.trim() : bank.bank_name,
           account_number: data.accountNumber !== undefined ? encrypt(String(data.accountNumber).trim()) : bank.account_number,
@@ -609,52 +606,49 @@ const employeeService = {
           is_primary: data.isPrimary ?? bank.is_primary,
         },
       });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.employee_bank_accounts.findFirst({
+        where: { id: bankId, employee_id: employeeId, deleted_at: null },
+      });
     }, { isolationLevel: 'Serializable' });
   },
 
   deleteBankAccount: async (db, companyId, employeeId, bankId) => db.$transaction(async (tx) => {
-    await lockEmployeeBankAccounts(tx, employeeId);
-    const emp = await tx.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!emp) throw new Error('NOT_FOUND');
+    await lockEmployeeBankAccounts(tx, companyId, employeeId);
     const bank = await tx.employee_bank_accounts.findFirst({
-      where: { id: bankId, employee_id: emp.id, deleted_at: null },
+      where: { id: bankId, employee_id: employeeId, deleted_at: null },
     });
     if (!bank) throw new Error('NOT_FOUND');
 
-    await tx.employee_bank_accounts.update({
-      where: { id: bankId },
+    const deleted = await tx.employee_bank_accounts.updateMany({
+      where: { id: bankId, employee_id: employeeId, deleted_at: null },
       data: { deleted_at: new Date(), is_primary: false },
     });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
 
     if (bank.is_primary) {
       const replacement = await tx.employee_bank_accounts.findFirst({
-        where: { employee_id: emp.id, id: { not: bankId }, deleted_at: null },
+        where: { employee_id: employeeId, id: { not: bankId }, deleted_at: null },
         orderBy: { created_at: 'desc' },
       });
       if (replacement) {
         await tx.employee_bank_accounts.updateMany({
-          where: { id: replacement.id, employee_id: emp.id, deleted_at: null },
+          where: { id: replacement.id, employee_id: employeeId, deleted_at: null },
           data: { is_primary: true },
         });
       }
     }
-    logger.warn(`${THEME.ICONS.LOCK} Deleting bank account ${bankId} for employee: ${employeeId}`);
     return { deleted: true };
   }),
 
-  getDocuments: async (db, companyId, employeeId) => {
-    const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
-    if (!emp) throw new Error('NOT_FOUND');
-    logger.debug(`${THEME.ICONS.DOCUMENTS} Fetching documents for employee: ${employeeId}`);
-    const documents = await db.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+  getDocuments: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    const documents = await tx.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
     return documents.map((document) => ({
       ...document,
       file_url: validateEmployeeDocumentObjectKey(companyId, document.file_url) ? document.file_url : null,
     }));
-  },
+  }),
 
 
   getCandidateOnboardingDocuments: async (db, companyId, employeeId, { userId, ip } = {}) => {
@@ -706,33 +700,28 @@ const employeeService = {
 
 
   addDocument: async (db, companyId, employeeId, data) => {
-  const emp = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null } });
-  if (!emp) throw new Error('NOT_FOUND');
-  if (data.fileUrl && !validateEmployeeDocumentObjectKey(companyId, data.fileUrl)) {
-    throw new Error('INVALID_DOCUMENT_STORAGE_OWNERSHIP');
-  }
-  logger.info(`${THEME.ICONS.FILE} Uploading document "${data.documentType}" for employee: ${employeeId}`);
-  return db.employee_documents.create({
-    data: {
-      employee_id:    employeeId,
-      document_type:  data.documentType,
-      document_name:  data.documentName,
-      document_number: data.documentNumber || null,
-      file_name:      data.fileName || null,
-      file_url:       data.fileUrl || '',
-      expiry_date:    data.expiryDate ? new Date(data.expiryDate) : null,
-      is_verified:    false,
-    },
-  });
-},
+    if (data.fileUrl && !validateEmployeeDocumentObjectKey(companyId, data.fileUrl)) {
+      throw new Error('INVALID_DOCUMENT_STORAGE_OWNERSHIP');
+    }
+    return db.$transaction(async (tx) => {
+      await lockCompanyEmployee(tx, companyId, employeeId);
+      return tx.employee_documents.create({
+        data: {
+          employee: { connect: { id: employeeId } },
+          document_type: data.documentType,
+          document_name: data.documentName,
+          document_number: data.documentNumber || '',
+          file_name: data.fileName || '',
+          file_url: data.fileUrl || '',
+          expiry_date: data.expiryDate ? new Date(data.expiryDate) : null,
+          is_verified: false,
+        },
+      });
+    });
+  },
 
   verifyDocument: async (db, companyId, employeeId, docId, actorId, ip = null) => db.$transaction(async (tx) => {
-    const employee = await tx.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
-
+    await lockCompanyEmployee(tx, companyId, employeeId);
     const document = await tx.employee_documents.findFirst({
       where: { id: docId, employee_id: employeeId, deleted_at: null },
       select: { id: true, is_verified: true },
@@ -759,36 +748,31 @@ const employeeService = {
         ip_address: ip || null,
       },
     });
-
     return { id: document.id, isVerified: true, verifiedBy: actorId || null };
   }),
 
-  getDocumentFile: async (db, companyId, employeeId, docId) => {
-    const emp = await db.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!emp) throw new Error('NOT_FOUND');
-    const document = await db.employee_documents.findFirst({
+  getDocumentFile: async (db, companyId, employeeId, docId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    const document = await tx.employee_documents.findFirst({
       where: { id: docId, employee_id: employeeId, deleted_at: null },
     });
     if (!document) throw new Error('NOT_FOUND');
     return document;
-  },
+  }),
 
-  deleteDocument: async (db, companyId, employeeId, docId) => {
-    const emp = await db.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!emp) throw new Error('NOT_FOUND');
-    const doc = await db.employee_documents.findFirst({
-      where: { id: docId, employee_id: emp.id, deleted_at: null },
+  deleteDocument: async (db, companyId, employeeId, docId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    const doc = await tx.employee_documents.findFirst({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
     });
     if (!doc) throw new Error('NOT_FOUND');
-    logger.warn(`${THEME.ICONS.LOCK} Deleting document ${docId} for employee: ${employeeId}`);
-    return db.employee_documents.update({ where: { id: docId }, data: { deleted_at: new Date() } });
-  },
+    const deleted = await tx.employee_documents.updateMany({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
+  }),
 
   createLogin: async (db, companyId, employeeId, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
     const emp = await tx.employees.findFirst({
