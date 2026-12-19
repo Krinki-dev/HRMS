@@ -273,6 +273,13 @@ module.exports = {
     }
   }),
 
+  verifyDocument: wrap(async (req, res) => {
+    const result = await svc.verifyDocument(
+      req.db, req.user.companyId, req.params.id, req.params.did, actor(req), req.ip
+    );
+    sendSuccess(res, result, 'Document verified.');
+  }),
+
   downloadDocument: wrap(async (req, res) => {
     const document = await svc.getDocumentFile(req.db, req.user.companyId, req.params.id, req.params.did);
     if (!document.file_url) return sendError(res, ERROR_CODES.NOT_FOUND, 'No file is attached to this document.', 404);
