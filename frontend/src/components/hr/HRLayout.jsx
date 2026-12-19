@@ -13,8 +13,8 @@ const NAV=[
  {to:"/recruitment",icon:"🔍",label:"Recruitment",section:"MAIN"},
  {to:"/performance",icon:"📈",label:"Performance",section:"HR"},
  {to:"/training",icon:"🎓",label:"Training",section:"HR"},
- {to:"/documents",icon:"📄",label:"Documents",section:"HR"},
- {to:"/announcements",icon:"📢",label:"Announcements",section:"HR"},
+ {to:"/assets",icon:"📦",label:"Assets",section:"HR"},
+ {to:"/expenses",icon:"🧾",label:"Expenses",section:"HR"},
  {to:"/settings",icon:"⚙️",label:"Settings",section:"ADMIN"},
 ];
 
