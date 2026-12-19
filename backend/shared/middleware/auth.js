@@ -34,6 +34,22 @@ const authMiddleware = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
 
+    // Password reset/change increments token_version. Check it on every
+    // authenticated request so existing access and refresh sessions are revoked.
+    if (req.db?.users?.findFirst) {
+      const sessionUser = await req.db.users.findFirst({
+        where: { id: decoded.id, is_active: true, deleted_at: null },
+        select: { token_version: true },
+      });
+      const currentVersion = Number(sessionUser?.token_version || 0);
+      const presentedVersion = decoded.tokenVersion === undefined ? 0 : Number(decoded.tokenVersion);
+      if (!sessionUser || !Number.isInteger(presentedVersion) || presentedVersion !== currentVersion) {
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session has been revoked. Please log in again.', 401);
+      }
+    } else if (decoded.tokenVersion !== undefined) {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
+    }
+
     // Bind the Central principal to the signed/request tenant before reading
     // any privilege flag. Operational user UUIDs are tenant-database-local.
     const signedCentralTenantId = decoded.centralTenantId || decoded.tenantId || req.tenant?.id || null;
