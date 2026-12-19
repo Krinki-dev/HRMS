@@ -112,7 +112,8 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
       0,
     );
   });
-}  await t.test('leave type update and delete reject foreign ownership and preserve same-company controls', async () => {
+
+  await t.test('leave type update and delete reject foreign ownership and preserve same-company controls', async () => {
     const beforeForeign = await db.leave_types.findUnique({
       where: { id: leaveTypeB.id },
       select: { name: true, is_active: true, deleted_at: true },
