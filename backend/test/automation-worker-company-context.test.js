@@ -8,15 +8,15 @@ const queue = require('../modules/automation/automation.queue');
 
 test('automation queue fails closed without a middleware-resolved Operational DB handle and company context', () => {
   assert.throws(
-    () => queue.enqueue('aadhaar_kyc', 'missing-company', { db: { automation_tasks: { findFirst() {} } } }),
+    () => queue.enqueue('aadhaar_kyc', 'missing-company', { centralTenantId: 'tenant-a', db: { automation_tasks: { findFirst() {} } } }),
     /middleware-resolved Operational database handle and authenticated company context are required/i,
   );
   assert.throws(
-    () => queue.enqueue('aadhaar_kyc', 'missing-db', { companyId: 'company-a', dbUrl: 'postgresql://wrong-database/test' }),
+    () => queue.enqueue('aadhaar_kyc', 'missing-db', { companyId: 'company-a', centralTenantId: 'tenant-a', dbUrl: 'postgresql://wrong-database/test' }),
     /middleware-resolved Operational database handle and authenticated company context are required/i,
   );
   assert.throws(
-    () => queue.enqueue('aadhaar_kyc', 'missing-task-delegate', { companyId: 'company-a', db: {} }),
+    () => queue.enqueue('aadhaar_kyc', 'missing-task-delegate', { companyId: 'company-a', centralTenantId: 'tenant-a', db: {} }),
     /middleware-resolved Operational database handle and authenticated company context are required/i,
   );
 });
@@ -58,6 +58,7 @@ test('worker receives the exact middleware-resolved database handle and company-
   const previousWorker = require.cache[workerPath];
   const calls = [];
   const db = {
+    companies: { findFirst: async ({ where }) => ({ id: where.id }) },
     automation_tasks: {
       findFirst: async () => ({ id: 'task-a' }),
       updateMany: async (args) => {
