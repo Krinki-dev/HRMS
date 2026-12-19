@@ -275,3 +275,88 @@ test('candidate conversion rejects a corrupted foreign-company job before employ
   );
   assert.equal(employeeCreated, false);
 });
+
+
+test('candidate creation rejects a foreign-company job even if a corrupted lookup returns it', async () => {
+  let lookupWhere;
+  let candidateCreated = false;
+  let historyCreated = false;
+  const tx = {
+    job_postings: {
+      findFirst: async ({ where }) => {
+        lookupWhere = where;
+        return {
+          id: 'job-b',
+          company_id: COMPANY_B,
+          requisition: { company_id: COMPANY_B, deleted_at: null },
+        };
+      },
+    },
+    candidates: {
+      findFirst: async () => null,
+      create: async () => { candidateCreated = true; },
+    },
+    candidate_stage_history: { create: async () => { historyCreated = true; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+
+  await assert.rejects(
+    recruitment.addCandidate(db, COMPANY_A, { jobId: 'job-b', firstName: 'Candidate' }),
+    /JOB_NOT_FOUND_OR_NOT_IN_COMPANY/
+  );
+  assert.deepEqual(lookupWhere, { id: 'job-b', company_id: COMPANY_A, status: 'active' });
+  assert.equal(candidateCreated, false);
+  assert.equal(historyCreated, false);
+});
+
+test('candidate creation accepts an active same-company job and records company ownership', async () => {
+  let createdData;
+  let historyData;
+  let transactionOptions;
+  const tx = {
+    job_postings: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, { id: 'job-a', company_id: COMPANY_A, status: 'active' });
+        return {
+          id: 'job-a',
+          company_id: COMPANY_A,
+          requisition: { company_id: COMPANY_A, deleted_at: null },
+        };
+      },
+    },
+    candidates: {
+      findFirst: async ({ where }) => {
+        assert.equal(where.company_id, COMPANY_A);
+        return null;
+      },
+      create: async ({ data }) => {
+        createdData = data;
+        return { id: 'candidate-a', ...data };
+      },
+    },
+    candidate_stage_history: { create: async ({ data }) => { historyData = data; } },
+  };
+  const db = {
+    $transaction: async (callback, options) => {
+      transactionOptions = options;
+      return callback(tx);
+    },
+  };
+
+  const result = await recruitment.addCandidate(db, COMPANY_A, {
+    jobId: 'job-a',
+    firstName: 'Candidate',
+    lastName: 'A',
+  });
+
+  assert.equal(result.candidate.company_id, COMPANY_A);
+  assert.equal(result.candidate.job_id, 'job-a');
+  assert.equal(createdData.company_id, COMPANY_A);
+  assert.equal(createdData.job_id, 'job-a');
+  assert.deepEqual(historyData, {
+    candidate_id: 'candidate-a',
+    to_stage: 'applied',
+    notes: 'Candidate added',
+  });
+  assert.deepEqual(transactionOptions, { isolationLevel: 'Serializable' });
+});
