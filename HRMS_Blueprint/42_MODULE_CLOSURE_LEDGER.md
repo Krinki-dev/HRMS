@@ -218,3 +218,11 @@ No production/customer database, production migration, live storage/provider ope
 - The current `backend/test/operational-route-company-context.test.js` checks all server-mounted route modules plus nested Automation mounts and explicit exemptions. Its exact-PR-head CI execution was included in Backend Tests run `50237435809` (#4004), which passed **838/838, 0 failed, 0 skipped**.
 - No missing mounted Operational router was found in this pass. This is route-mount/context middleware evidence only; it does not prove every handler's query/write ownership, and it does not promote any of the 87 model rows to VERIFIED. GAP-0002 remains OPEN P0; matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
 - No source code, test code, schema, SQL or migration was changed in this recheck. No production/customer database, production migration, deployment, or live provider operation was performed.
+
+
+## 2026-12-19 — GAP-0121 and GAP-0114 verified closures
+
+- **GAP-0121 (P1) CLOSED:** Candidate creation enforces active job posting + authenticated company ownership; candidate list/detail hide corrupt foreign job/requisition relations; conversion rejects foreign posting/requisition and validates organization references before employee creation. Focused unit tests and two-company PostgreSQL ownership integration passed.
+- **GAP-0114 (P2) CLOSED:** All six interview/offer controller actions pass the request-scoped Prisma client and authenticated company ID correctly. Company-scoped interview/offer service operations and assigned same-company interviewer checks are covered by focused tests and two-company PostgreSQL integration.
+- Exact code/test head: `cd86d161b281f69bd64e5761cca5b5a1d48d8ba6`. Backend Tests run `50425171038` (#4013): **842 passed, 0 failed, 0 skipped**; Frontend Build run `50425171082` (#973): **passed**; Tenant Migration PostgreSQL Integration run `50425171307` (#3354): **passed**.
+- These are scoped GAP closures only. The 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; no production/customer database, production migration, deployment or live provider operation was used. PR #24 remains unmerged.
