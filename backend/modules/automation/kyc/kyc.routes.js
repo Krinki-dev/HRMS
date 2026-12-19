@@ -185,6 +185,7 @@ router.get('/:kycId', async (req, res) => {
 });
 
 router.post('/:kycId/verify-contact', async (req, res) => {
+  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { mobile, email } = req.body;
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
