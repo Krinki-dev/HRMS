@@ -486,48 +486,54 @@ const leaveService = {
 
   createLeaveType: async (db, companyId, data) => {
     return db.$transaction(async (tx) => {
-    const lt = await tx.leave_types.create({
-      data: {
-        company_id:          companyId,
-        name:                data.name,
-        code:                data.code?.toUpperCase(),
-        is_paid:             data.isPaid !== false,
-        accrual_type:        data.accrualType        || 'yearly',
-        accrual_days:        parseFloat(data.accrualDays) || 0,
-        max_balance:         data.maxBalance          ? parseFloat(data.maxBalance) : null,
-        carry_forward:       data.carryForward        || false,
-        max_carry_forward:   data.maxCarryForward      ? parseFloat(data.maxCarryForward) : null,
-        encashable:          data.encashable           || false,  
-        min_days_per_app:    data.minDaysPerApp        ? parseFloat(data.minDaysPerApp) : 0.5,
-        max_days_per_app:    data.maxDaysPerApp        ? parseFloat(data.maxDaysPerApp) : null,
-        advance_notice_days: data.advanceNoticeDays    || 0,
-        allow_past_date:     data.allowPastDate        || false,
-        half_day_allowed:    data.halfDayAllowed !== false,       
-        document_required:   data.documentRequired     || 'never',
-        document_after_days: data.documentAfterDays    || null,
-        gender_specific:     data.genderSpecific        || 'all', 
-        min_service_months:  data.minServiceMonths      || 0,     
-        is_active:           true,
-      },
-    });
-
-    // Lock the selected parent rows until their balance rows are initialized.
-    // A concurrent company reassignment must wait rather than creating a cross-company balance.
-    const employees = await tx.$queryRaw`\n      SELECT id FROM employees\n      WHERE company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL\n      FOR SHARE\n    `;
-    const year = new Date().getFullYear();
-    if (employees.length > 0) {
-      await tx.leave_balances.createMany({
-        data: employees.map(e => ({
-          employee_id:   e.id,
-          leave_type_id: lt.id,
-          year,
-          opening: 0, accrued: 0, used: 0, pending: 0,
-        })),
-        skipDuplicates: true,
+      const lt = await tx.leave_types.create({
+        data: {
+          company_id:          companyId,
+          name:                data.name,
+          code:                data.code?.toUpperCase(),
+          is_paid:             data.isPaid !== false,
+          accrual_type:        data.accrualType        || 'yearly',
+          accrual_days:        parseFloat(data.accrualDays) || 0,
+          max_balance:         data.maxBalance          ? parseFloat(data.maxBalance) : null,
+          carry_forward:       data.carryForward        || false,
+          max_carry_forward:   data.maxCarryForward      ? parseFloat(data.maxCarryForward) : null,
+          encashable:          data.encashable           || false,
+          min_days_per_app:    data.minDaysPerApp        ? parseFloat(data.minDaysPerApp) : 0.5,
+          max_days_per_app:    data.maxDaysPerApp        ? parseFloat(data.maxDaysPerApp) : null,
+          advance_notice_days: data.advanceNoticeDays    || 0,
+          allow_past_date:     data.allowPastDate        || false,
+          half_day_allowed:    data.halfDayAllowed !== false,
+          document_required:   data.documentRequired     || 'never',
+          document_after_days: data.documentAfterDays    || null,
+          gender_specific:     data.genderSpecific        || 'all',
+          min_service_months:  data.minServiceMonths      || 0,
+          is_active:           true,
+        },
       });
-    }
-    return lt;
-  },
+
+      // Lock the selected parent rows until their balance rows are initialized.
+      // A concurrent company reassignment must wait rather than creating a cross-company balance.
+      const employees = await tx.$queryRaw`
+        SELECT id FROM employees
+        WHERE company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL
+        FOR SHARE
+      `;
+      const year = new Date().getFullYear();
+      if (employees.length > 0) {
+        await tx.leave_balances.createMany({
+          data: employees.map((employee) => ({
+            employee_id: employee.id,
+            leave_type_id: lt.id,
+            year,
+            opening: 0,
+            accrued: 0,
+            used: 0,
+            pending: 0,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      return lt;
     });
   },
 
@@ -572,61 +578,73 @@ const leaveService = {
 
   manualAccrue: async (db, companyId, userId = null) => {
     return db.$transaction(async (tx) => {
-    const leaveTypes = await tx.leave_types.findMany({
-      where: { company_id: companyId, deleted_at: null, is_active: true },
-    });
-    const employees = await tx.employees.findMany({
-      where: { company_id: companyId, status: 'active', deleted_at: null },
-      select: { id: true, date_of_joining: true },
-    });
-    const year = new Date().getFullYear();
-    let accrued = 0;
+      const leaveTypes = await tx.leave_types.findMany({
+        where: { company_id: companyId, deleted_at: null, is_active: true },
+      });
+      const employees = await tx.employees.findMany({
+        where: { company_id: companyId, status: 'active', deleted_at: null },
+        select: { id: true, date_of_joining: true },
+      });
+      const year = new Date().getFullYear();
+      let accrued = 0;
 
-    for (const lt of leaveTypes) {
-      if (lt.accrual_type === 'one_time') continue;
-      for (const emp of employees) {
-        const monthsEmployed = Math.floor((new Date() - new Date(emp.date_of_joining)) / (1000 * 60 * 60 * 24 * 30));
-        if (monthsEmployed < (lt.min_service_months || 0)) continue;
+      for (const lt of leaveTypes) {
+        if (lt.accrual_type === 'one_time') continue;
+        for (const emp of employees) {
+          const monthsEmployed = Math.floor((new Date() - new Date(emp.date_of_joining)) / (1000 * 60 * 60 * 24 * 30));
+          if (monthsEmployed < (lt.min_service_months || 0)) continue;
 
-        // Hold both company-owned parent rows through the balance mutation.\n        // This closes the gap between the scoped list reads above and the ID-only unique-key upsert.\n        const [employeeLock, leaveTypeLock] = await Promise.all([\n          tx.$queryRaw`SELECT id FROM employees WHERE id = ${emp.id} AND company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL FOR SHARE`,\n          tx.$queryRaw`SELECT id FROM leave_types WHERE id = ${lt.id} AND company_id = ${companyId} AND deleted_at IS NULL AND is_active = TRUE FOR SHARE`,\n        ]);\n        if (!employeeLock.length || !leaveTypeLock.length) continue;\n\n        await tx.leave_balances.upsert({
-          where: { employee_id_leave_type_id_year: { employee_id: emp.id, leave_type_id: lt.id, year } },
-          update: { accrued: { increment: lt.accrual_days } },
-          create: {
-            employee_id: emp.id, leave_type_id: lt.id, year,
-            opening: 0, accrued: lt.accrual_days, used: 0, pending: 0,
+          // Hold both company-owned parent rows through the balance mutation.
+          // This closes the gap between the scoped list reads and the ID-only unique-key upsert.
+          const [employeeLock, leaveTypeLock] = await Promise.all([
+            tx.$queryRaw`SELECT id FROM employees WHERE id = ${emp.id} AND company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL FOR SHARE`,
+            tx.$queryRaw`SELECT id FROM leave_types WHERE id = ${lt.id} AND company_id = ${companyId} AND deleted_at IS NULL AND is_active = TRUE FOR SHARE`,
+          ]);
+          if (!employeeLock.length || !leaveTypeLock.length) continue;
+
+          await tx.leave_balances.upsert({
+            where: { employee_id_leave_type_id_year: { employee_id: emp.id, leave_type_id: lt.id, year } },
+            update: { accrued: { increment: lt.accrual_days } },
+            create: {
+              employee_id: emp.id,
+              leave_type_id: lt.id,
+              year,
+              opening: 0,
+              accrued: lt.accrual_days,
+              used: 0,
+              pending: 0,
+            },
+          });
+          accrued++;
+        }
+      }
+
+      let auditLogFailed = false;
+      try {
+        await tx.audit_logs.create({
+          data: {
+            company_id: companyId,
+            user_id: userId,
+            module: 'leave',
+            action: 'manual_accrue',
+            record_type: 'leave_balances',
+            record_id: String(year),
+            new_values: JSON.stringify({ year, processed: employees.length, accrued }),
           },
         });
-        accrued++;
+      } catch (err) {
+        auditLogFailed = true;
+        logger.error('[Leave/manualAccrue] Audit log write failed', {
+          error: err.message,
+          companyId,
+          userId,
+          year,
+          processed: employees.length,
+          accrued,
+        });
       }
-    }
 
-    let auditLogFailed = false;
-    try {
-      await tx.audit_logs.create({
-        data: {
-          company_id: companyId,
-          user_id: userId,
-          module: 'leave',
-          action: 'manual_accrue',
-          record_type: 'leave_balances',
-          record_id: String(year),
-          new_values: JSON.stringify({ year, processed: employees.length, accrued }),
-        },
-      });
-    } catch (err) {
-      auditLogFailed = true;
-      logger.error('[Leave/manualAccrue] Audit log write failed', {
-        error: err.message,
-        companyId,
-        userId,
-        year,
-        processed: employees.length,
-        accrued,
-      });
-    }
-
-    return { processed: employees.length, accrued, auditLogFailed };
-  },
+      return { processed: employees.length, accrued, auditLogFailed };
     });
   },
 
