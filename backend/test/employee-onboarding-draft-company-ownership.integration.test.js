@@ -48,6 +48,20 @@ test('employee onboarding drafts cannot link an employee from another company in
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
+  await t.test('malformed employee UUID is rejected before Prisma receives it', async () => {
+    await assert.rejects(
+      () => draftService.saveStep(db, companyA.id, draftA.id, 3, { personal: { firstName: 'Invalid' } }, 'not-a-uuid'),
+      { message: 'INVALID_EMPLOYEE_ID' },
+    );
+    const unchanged = await db.employee_onboarding_draft.findUnique({
+      where: { id: draftA.id },
+      select: { employee_id: true, step3_data: true, completed_steps: true },
+    });
+    assert.equal(unchanged.employee_id, null);
+    assert.equal(unchanged.step3_data, null);
+    assert.equal(unchanged.completed_steps, '[]');
+  });
+
   await t.test('Company A cannot attach Company B employee to its draft', async () => {
     await assert.rejects(
       () => draftService.saveStep(db, companyA.id, draftA.id, 3, { personal: { firstName: 'Foreign' } }, employeeB.id),
