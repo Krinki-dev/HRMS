@@ -1,8 +1,16 @@
 'use strict';
 
-const MAX_CONCURRENT = parseInt(process.env.AADHAAR_MAX_CONCURRENT) || 2;
-let activeWorkers = 0;
-const taskQueue = [];
+const { Queue, Worker } = require('bullmq');
+const IORedis = require('ioredis');
+const { PrismaClient } = require('@prisma/client');
+const authService = require('../auth/auth.service');
+const { encrypt, decrypt } = require('../../shared/utils/encryption');
+
+const MAX_CONCURRENT = Math.max(1, Number.parseInt(process.env.AUTOMATION_MAX_CONCURRENT || '2', 10) || 2);
+const QUEUE_NAME = 'hrms-automation-tasks';
+let queue = null;
+let workerInstance = null;
+let redisConnection = null;
 
 async function updateTask(db, taskId, updates, companyId) {
   if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
@@ -29,8 +37,6 @@ async function withCompanyTaskLock(db, taskId, companyId, operation) {
   if (typeof db?.$transaction !== 'function') throw new Error('TRANSACTION_REQUIRED');
 
   return db.$transaction(async (tx) => {
-    // FOR SHARE conflicts with updates to company_id and remains held until
-    // the child write commits. This closes the check-then-create reassignment race.
     const ownedTasks = await tx.$queryRaw`
       SELECT id
       FROM "automation_tasks"
@@ -57,8 +63,6 @@ async function addTaskLog(db, taskId, companyId, stepNumber, description, status
 }
 
 async function saveScreenshot(db, taskId, companyId, page, purpose = 'progress') {
-  // Check before capturing to avoid work for an already-foreign task. Recheck
-  // under a row lock at insertion because ownership can change during capture.
   await requireCompanyTask(db, taskId, companyId);
   const buf = await page.screenshot({ type: 'png' });
   const dataUrl = `data:image/png;base64,${buf.toString('base64')}`;
@@ -85,52 +89,133 @@ async function runWorker(taskId, payload) {
   await worker.run(taskId, { ...workerPayload, companyId }, helpers);
 }
 
-async function processQueue() {
-  if (activeWorkers >= MAX_CONCURRENT || taskQueue.length === 0) return;
+async function processDurableJob(job) {
+  const { taskId, tenantId, companyId, payload = {} } = job.data || {};
+  if (!taskId || !tenantId || !companyId) throw new Error('AUTOMATION_JOB_CONTEXT_INVALID');
 
-  const { taskId, payload } = taskQueue.shift();
-  activeWorkers++;
-  console.log(`[AutoQueue] Starting job | taskId: ${taskId} | active: ${activeWorkers}/${MAX_CONCURRENT}`);
+  const tenantContext = await authService.resolveTenantDbById(tenantId);
+  if (!tenantContext?.url) throw new Error('AUTOMATION_TENANT_DATABASE_UNAVAILABLE');
 
-  runWorker(taskId, payload)
-    .catch(async (err) => {
-      console.error(`[AutoQueue] Job failed | taskId: ${taskId} |`, err.message);
-      const { db, companyId } = payload || {};
-      if (db && companyId) {
-        try {
-          await updateTask(db, taskId, {
-            status: 'failed',
-            completed_at: new Date(),
-            error_message: err.message,
-          }, companyId);
-        } catch (updateError) {
-          console.error('[AutoQueue] Failed to record task failure:', updateError.message);
-        }
-      }
-    })
-    .finally(() => {
-      activeWorkers--;
-      console.log(`[AutoQueue] Job finished | taskId: ${taskId} | active: ${activeWorkers}/${MAX_CONCURRENT}`);
-      processQueue();
-    });
+  const aadhaarNumber = decrypt(payload.aadhaarNumberEncrypted);
+  if (!aadhaarNumber) throw new Error('AUTOMATION_SENSITIVE_PAYLOAD_DECRYPTION_FAILED');
 
-  processQueue();
-}
+  const db = new PrismaClient({
+    datasources: { db: { url: tenantContext.url } },
+    log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
+  });
 
-function enqueue(taskType, taskId, payload) {
-  if (taskType !== 'aadhaar_kyc') throw new Error(`Unknown taskType: ${taskType}`);
-  if (!payload?.companyId || !payload?.db || typeof payload.db.automation_tasks?.findFirst !== 'function') {
-    throw new Error('A middleware-resolved Operational database handle and authenticated company context are required.');
+  try {
+    const { aadhaarNumberEncrypted: _encrypted, ...safePayload } = payload;
+    await runWorker(taskId, { ...safePayload, aadhaarNumber, companyId, db });
+  } catch (error) {
+    const finalAttempt = job.attemptsMade + 1 >= Number(job.opts.attempts || 1);
+    if (finalAttempt) {
+      await updateTask(db, taskId, {
+        status: 'failed',
+        completed_at: new Date(),
+        error_message: error.message,
+      }, companyId).catch((updateError) => {
+        console.error('[AutoQueue] Failed to persist terminal task failure:', updateError.message);
+      });
+    }
+    throw error;
+  } finally {
+    await db.$disconnect();
   }
-  taskQueue.push({ taskId, payload });
-  console.log(`[AutoQueue] Enqueued | taskId: ${taskId} | queue length: ${taskQueue.length}`);
-  processQueue();
-  return Promise.resolve({ id: taskId });
 }
 
 function startWorker() {
-  console.log(`[AutoQueue] In-process queue | concurrency: ${MAX_CONCURRENT}`);
-  return null;
+  if (workerInstance) return workerInstance;
+  const redisUrl = String(process.env.REDIS_URL || '').trim();
+  if (!redisUrl) throw new Error('REDIS_URL is required for durable automation jobs; in-memory queue fallback is disabled.');
+
+  redisConnection = new IORedis(redisUrl, {
+    maxRetriesPerRequest: null,
+    enableReadyCheck: true,
+  });
+  queue = new Queue(QUEUE_NAME, {
+    connection: redisConnection,
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 5000 },
+      removeOnComplete: 1000,
+      removeOnFail: 5000,
+    },
+  });
+  workerInstance = new Worker(QUEUE_NAME, processDurableJob, {
+    connection: redisConnection,
+    concurrency: MAX_CONCURRENT,
+  });
+  workerInstance.on('error', (error) => {
+    console.error('[AutoQueue] Durable worker error:', error.message);
+  });
+  queue.on('error', (error) => {
+    console.error('[AutoQueue] Durable queue error:', error.message);
+  });
+  console.log(`[AutoQueue] Durable Redis queue active | concurrency: ${MAX_CONCURRENT}`);
+  return workerInstance;
 }
 
-module.exports = { enqueue, startWorker, runWorker, updateTask, addTaskLog, saveScreenshot, requireCompanyTask };
+async function enqueue(taskType, taskId, payload) {
+  if (taskType !== 'aadhaar_kyc') throw new Error(`Unknown taskType: ${taskType}`);
+  if (!payload?.companyId || !payload?.centralTenantId || !payload?.db ||
+      typeof payload.db.automation_tasks?.findFirst !== 'function') {
+    throw new Error('A middleware-resolved Operational database handle, tenant ID, and authenticated company context are required.');
+  }
+  if (!queue) throw new Error('AUTOMATION_QUEUE_UNAVAILABLE: durable Redis worker is not initialized.');
+
+  const { db, companyId, centralTenantId, aadhaarNumber, ...safePayload } = payload;
+  if (!/^\d{12}$/.test(String(aadhaarNumber || ''))) throw new Error('INVALID_AADHAAR_INPUT');
+  const jobData = {
+    taskId,
+    tenantId: centralTenantId,
+    companyId,
+    payload: {
+      ...safePayload,
+      aadhaarNumberEncrypted: encrypt(String(aadhaarNumber)),
+    },
+  };
+
+  try {
+    await queue.add(taskType, jobData, {
+      jobId: String(taskId),
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 5000 },
+      removeOnComplete: 1000,
+      removeOnFail: 5000,
+    });
+  } catch (error) {
+    await updateTask(db, taskId, {
+      status: 'failed',
+      completed_at: new Date(),
+      error_message: 'Durable automation queue submission failed.',
+    }, companyId).catch(() => {});
+    throw error;
+  }
+  return { id: taskId };
+}
+
+async function stopWorker() {
+  const worker = workerInstance;
+  const activeQueue = queue;
+  const connection = redisConnection;
+  workerInstance = null;
+  queue = null;
+  redisConnection = null;
+  await Promise.allSettled([
+    worker?.close(),
+    activeQueue?.close(),
+  ]);
+  if (connection) await connection.quit().catch(() => {});
+}
+
+module.exports = {
+  enqueue,
+  startWorker,
+  stopWorker,
+  runWorker,
+  updateTask,
+  addTaskLog,
+  saveScreenshot,
+  requireCompanyTask,
+};
