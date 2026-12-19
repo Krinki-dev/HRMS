@@ -4,7 +4,7 @@
 - **Date:** 2026-12-03 (Asia/Kolkata)
 - **Repository:** `Krinki-dev/HRMS`
 - **Branch:** `architecture/postgres-tenant-isolation`
-- **Coverage:** GAP-0001 through GAP-0154 (154 historical IDs)
+- **Coverage:** GAP-0001 through GAP-0157 (157 historical IDs; GAP-0155–GAP-0157 were appended after the original 154-ID reconciliation)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
 ## Reading this register
@@ -197,8 +197,8 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 ## Counts and limits
 
-- Historical IDs represented: **154 / 154**.
-- IDs intentionally preserved: all 154.
+- Historical IDs represented: **157 / 157** (GAP-0001–GAP-0157).
+- IDs intentionally preserved: all 157.
 - Explicit duplicate/supersession/consolidation mappings: **11**. Confirmed one-task aliases/duplicates: GAP-0041→0003, GAP-0053→0035, GAP-0054→0034, GAP-0097→0039, GAP-0109→0091, GAP-0117→0082 and GAP-0154→0089. GAP-0052 remains scope expansion under GAP-0006; GAP-0059 remains residual scope under GAP-0032. GAP-0030 is not a defect under frozen architecture; GAP-0033 is superseded at source with residual runtime acceptance tracked separately.
 - Canonical finding/workstream groups after the explicit disposition crosswalk: **143** (154 historical IDs less 7 confirmed duplicate aliases, 1 residual-scope ID, 1 scope-expansion ID and 2 superseded records). This is not an exact technical root-cause count: broad findings can bundle multiple causes and related findings can share controls. Exact unique root-cause count remains unverified.
 - Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
@@ -390,3 +390,11 @@ Phase 138 allocated GAP-0154 for the KYC task cancellation handler's ID-only upd
 ## Ownership reconciliation result
 
 The previous handoff's count of 10 provisional owners was not supported by the actual table. The owner map contains six deliberately cross-cutting workstreams (GAP-0007, GAP-0009, GAP-0012, GAP-0013, GAP-0014 and GAP-0019); these are now explicitly named cross-cutting workstreams, not unresolved or unassigned ownership. GAP-0089's former “phase source lookup required” label is resolved to Automation / KYC task lifecycle and cancellation authorization from Phase 42 and later register evidence. All 154 historical IDs therefore have an accountable primary module/workstream classification; individual staffing is outside this ownership map.
+
+
+## 2026-12-19 — Coverage extension and count limitation
+
+- The master table now includes GAP-0155, GAP-0156 and GAP-0157 in addition to the original GAP-0001–GAP-0154 set: **157 historical IDs** are represented.
+- The explicit disposition crosswalk and **143 canonical finding/workstream groups** were calculated for the original 154 IDs only. GAP-0155–GAP-0157 have not yet been independently adjudicated against all earlier canonical scopes. Do not simply add three to 143 and publish 146 as an authoritative count until that crosswalk is refreshed.
+- Current closure evidence is maintained in HRMS_Blueprint/42_MODULE_CLOSURE_LEDGER.md; this document's historical reconciliation count of zero closures means this draft itself performed no new closure verification. It does not override later exact-head closure entries.
+- Current total Open / Fixed-awaiting-verification / Verified Closed / Superseded counts remain **not authoritative** until a single status row per ID is reconciled against the latest register, ledger, source commits and exact-head CI. Do not derive a pending count by subtracting historical aliases or stale status snapshots.
