@@ -299,13 +299,18 @@ export default function OnboardingWizard({ onComplete }) {
     try {
       const selected = components.filter(c => c.selected);
       await api.post('/platform/onboarding/save-step', { step: 'payroll', data: { components: selected.map(c => c.key) } });
-      for (const comp of selected) {
-        await api.post('/payroll/salary-components', {
-          name: comp.label, code: comp.key.toUpperCase(), type: comp.type,
-          calculation_type: comp.pct ? 'percentage' : 'fixed',
-          value: comp.pct || comp.fixed || 0, is_taxable: comp.type === 'earning', is_active: true,
-        });
-      }
+      await api.post('/payroll/salary-structures', {
+        name: 'Default Salary Structure',
+        components: selected.map((comp) => ({
+          code: comp.key,
+          name: comp.label,
+          type: comp.type,
+          calculationType: comp.pct ? 'percentage' : 'fixed',
+          value: comp.pct || comp.fixed || 0,
+          isTaxable: comp.type === 'earning',
+          isActive: true,
+        })),
+      });
       await api.post('/platform/onboarding/save-step', { step: 'payroll' });
       toast.success(`${selected.length} salary components configured`);
       setStep(s => s + 1);
