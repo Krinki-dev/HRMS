@@ -329,6 +329,13 @@ router.post(
   rejectAadhaarDocumentType,
   ctrl.uploadDocument
 );
+router.post(
+  '/:id/documents/:did/verify',
+  requireSetupComplete,
+  checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
+  ctrl.verifyDocument
+);
 router.get(
   '/:id/documents/:did/download',
   checkPermission('employees', 'view'),
