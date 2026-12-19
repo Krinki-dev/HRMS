@@ -13,7 +13,7 @@ export default function HREmployees(){
  const designations=useQuery({queryKey:["employee-designations"],queryFn:()=>api.get("/employees/meta/designations").then(r=>r.data||[]),retry:false});
  const employees=emp.data||[];
  const filtered=employees.filter(e=>[e.fullName,e.workEmail,e.department?.name,e.designation?.name].join(" ").toLowerCase().includes(search.toLowerCase()));
- const add=useMutation({mutationFn:d=>{const parts=d.name.trim().split(/\\s+/);return api.post("/employees",{firstName:parts.shift(),lastName:parts.join(" "),workEmail:d.email,phone:d.phone,departmentId:d.departmentId||undefined,designationId:d.designationId||undefined,dateOfJoining:d.joiningDate||undefined})},onSuccess:()=>{qc.invalidateQueries(["employees"]);setShowAdd(false);setForm({name:"",email:"",phone:"",departmentId:"",designationId:"",joiningDate:""})}});
+ const add=useMutation({mutationFn:d=>{const parts=d.name.trim().split(/\s+/);return api.post("/employees",{firstName:parts.shift(),lastName:parts.join(" "),workEmail:d.email,phone:d.phone,departmentId:d.departmentId||undefined,designationId:d.designationId||undefined,dateOfJoining:d.joiningDate||undefined})},onSuccess:()=>{qc.invalidateQueries(["employees"]);setShowAdd(false);setForm({name:"",email:"",phone:"",departmentId:"",designationId:"",joiningDate:""})}});
  const del=useMutation({mutationFn:id=>api.delete(`/employees/${id}`),onSuccess:()=>qc.invalidateQueries(["employees"])});
  const fld=(k,v)=>setForm(f=>({...f,[k]:v}));
  return(
