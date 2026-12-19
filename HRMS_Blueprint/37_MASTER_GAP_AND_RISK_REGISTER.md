@@ -1853,3 +1853,24 @@ This is the latest source/CI reconciliation and supersedes older snapshot wordin
 - Added `backend/test/notification-config-company-ownership.test.js` (7 focused tests) and `backend/test/notification-config-company-ownership.integration.test.js` (restricted-role PostgreSQL two-company reassignment and positive-control coverage). Local isolated unit execution passed **7/7**. **Exact PR-head CI:** head `beb90c50370affa7ac4b6de5c47478a981573b78`; Backend Tests run `50237029114` (#4001) **838 passed, 0 failed, 0 skipped**; logs confirm the restricted-role notification-config PostgreSQL test and both Automation ownership integration tests executed and passed. Frontend Build run `50237028938` (#961) **passed**; Tenant Migration PostgreSQL Integration run `50237029162` (#3342) **passed**. Nodemailer is stubbed in the unit test; no real email/SMS provider was contacted.
 - **Scope boundary:** `backend/modules/platform/admin.routes.js` still contains separate Platform Admin tenant-notification lookups/writes that require the distinct existing GAP-0103 remediation. Those handlers were not changed under this GAP-0002 batch. `notification_config` therefore remains NEEDS_RECHECK, not VERIFIED.
 - GAP-0002 remains OPEN P0. No production/customer database, migration, deployment or live provider operation was used.
+
+
+## 2026-12-19 — Reconciled GAP-0155–GAP-0157 workstreams
+
+These three IDs were added in the consolidated register after the earlier 37_MASTER_GAP_AND_RISK_REGISTER snapshot. Preserve their existing IDs; do not create replacements. Their earlier scoped code/test checkpoint is `404959b64fc2dfce2f7d536db746500f877115f1` (Backend Tests 706/706, 0 failed, 0 skipped; Tenant Migration PostgreSQL Integration passed). These findings are not promoted to Verified Closed by the historical checkpoint alone; retain the current acceptance boundary and the newer GAP-0156 write-boundary addendum below.
+
+### GAP-0155 — FnF settlement employee-reference ownership (P1)
+- Scoped implementation in PR #24 validates settlement employee_id against the authenticated company's selected exit and constrains salary-structure and leave-type inputs to the same company.
+- Restricted-role PostgreSQL coverage exercises corrupted settlement employee references and foreign salary/leave references.
+- Status: Fixed in PR #24 — retain pending final canonical acceptance/closure reconciliation. Do not treat this note as a production rollout approval.
+
+### GAP-0156 — Leave-type ownership across applications, balances and leave-type administration (P1)
+- Existing scoped implementation constrains leave application/balance reads and decisions by both authenticated-company Employee and Leave Type; balance writes validate the leave type. Restricted-role PostgreSQL tests cover deliberately corrupted foreign leave-type references.
+- Additional GAP-0002 impact-scoped review on 2026-12-19 found a preflight-read/write race in leave_types update/delete: the read used id + company_id but the subsequent mutation used id alone.
+- The update/delete paths now use conditional updateMany predicates containing id + authenticated company_id and require exactly one affected row. Unit tests assert the exact predicate and zero-row fail-closed behavior; restricted-role PostgreSQL coverage adds foreign-company rejection, unchanged foreign-row assertions and same-company positive controls.
+- New code/test head: `72f22332c431357943f4a293048032195c3e0627`. The latest successful exact CI before this change was on `0b9ad03d8045fd0c22396a906e2b04b2314be768` (Backend 854/854, Frontend Build, Tenant Migration PostgreSQL Integration and Tenant PostgreSQL Baseline Generation passed). No exact-head CI has yet verified the new update/delete correction.
+- Status: Fixed — Awaiting Verification for the additional CRUD mutation boundary. Keep leave_types at NEEDS_RECHECK; do not close GAP-0156 or GAP-0002 until exact-head CI and remaining path evidence pass.
+
+### GAP-0157 — Payroll bonus and leave-encashment scalar ownership (P1)
+- Scoped implementation in PR #24 validates bonus employee ownership and leave-encashment employee + leave-type ownership during processing, reprocessing and run deletion. Restricted-role PostgreSQL tests prove foreign rows fail closed and remain unchanged.
+- Status: Fixed in PR #24 — retain pending final canonical acceptance/closure reconciliation. This does not close separate Payroll processing atomicity or payslip traceability findings.
