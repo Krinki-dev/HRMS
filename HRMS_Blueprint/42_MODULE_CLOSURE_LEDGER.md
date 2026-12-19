@@ -162,3 +162,12 @@ No production/customer database, production migration, live storage/provider ope
 
 
 **GAP-0002 notification_config scoped-write follow-up:** Both mounted tenant notification route families now route saves and SMTP verification-state writes through `notification.config.service.updateConfig`, which conditionally updates by `id + company_id`; service reads/saves/test-email fail closed without company context. Added seven focused unit tests (local isolated execution **7/7 passed**) and a restricted-role PostgreSQL reassignment integration test. Exact CI head `beb90c50370affa7ac4b6de5c47478a981573b78`: Backend Tests run `50237029114` (#4001) **838 passed, 0 failed, 0 skipped**, including the new restricted-role notification-config integration test; Frontend Build run `50237028938` (#961) **passed**; Tenant Migration PostgreSQL Integration run `50237029162` (#3342) **passed**. The separate Platform Admin tenant-notification handlers remain GAP-0103 work; do not mark `notification_config` VERIFIED until those paths and the rest of its model lifecycle are reconciled.
+
+
+## 2026-12-18 — GAP-0002 Automation ownership CI reconciliation
+
+- Rechecked exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5`: Backend Tests run `50237435809` (#4004) **838 passed, 0 failed, 0 skipped**; Frontend Build run `50237435683` (#964) **passed**; Tenant Migration PostgreSQL Integration run `50237435583` (#3345) **passed**.
+- Backend job evidence confirms disposable Central/Operational PostgreSQL setup, restricted `hrms_operational_app` role creation, and successful completion of the backend suite. The Automation parent-lock/reassignment integration test is therefore no longer pending exact-head CI.
+- Updated the 87-model matrix to record this evidence for `automation_tasks`, `automation_logs` and `automation_screenshots`; their status remains NEEDS_RECHECK because other model access paths and the full catalog/constraint audit remain incomplete.
+- GAP-0002 remains OPEN P0. Matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Do not start GAP-0003 until GAP-0002 has complete path-level dispositions and acceptance evidence.
+- No production/customer database, production migration, deployment, live storage/provider operation or destructive action was performed. PR #24 remains the only workstream; no new branch or PR.
