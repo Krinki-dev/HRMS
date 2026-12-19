@@ -503,12 +503,13 @@ const registerTenant = async (req, res) => {
             <h2>New tenant registration</h2>
             <p>A new client workspace has been created on Syntern HRMS.</p>
             <table style="border-collapse:collapse;width:100%;margin-top:16px">
-              <tr><td style="padding:8px 0;color:#6B7280">Company</td><td>${company.name.trim()}</td></tr>
-              <tr><td style="padding:8px 0;color:#6B7280">Admin</td><td>${admin.name.trim()} (${cleanEmail})</td></tr>
-              <tr><td style="padding:8px 0;color:#6B7280">Portal</td><td><a href="${portalUrl}">${portalUrl}</a></td></tr>
-              <tr><td style="padding:8px 0;color:#6B7280">DB mode</td><td>${dbMode || 'cloud'}</td></tr>
+              <tr><td style="padding:8px 0;color:#6B7280">Company</td><td>${emailService.escapeHtml(company.name.trim())}</td></tr>
+              <tr><td style="padding:8px 0;color:#6B7280">Admin</td><td>${emailService.escapeHtml(admin.name.trim())} (${emailService.escapeHtml(cleanEmail)})</td></tr>
+              <tr><td style="padding:8px 0;color:#6B7280">Portal</td><td><a href="${emailService.escapeHtml(emailService.safeEmailUrl(portalUrl))}">${emailService.escapeHtml(emailService.safeEmailUrl(portalUrl))}</a></td></tr>
+              <tr><td style="padding:8px 0;color:#6B7280">DB mode</td><td>${emailService.escapeHtml(dbMode || 'cloud')}</td></tr>
             </table>
           </div>`,
+          trustedHtml: true,
         });
       } catch (emailErr) {
         logger.error('[registerTenant] Support notification email failed', { error: emailErr.message, email: supportEmail, subdomain: cleanSubdomain });
