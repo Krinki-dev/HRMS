@@ -35,7 +35,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `roles` | Direct company_id | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `shifts` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths |
 | `holidays` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths |
-| `leave_types` | Direct company_id | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `leave_types` | Direct company_id | NEEDS_RECHECK | Leave application/balance reads and decisions have restricted-role two-company foreign-reference coverage; update/delete now use conditional id + authenticated company_id writes with unit and restricted-role PostgreSQL regressions added at head `72f22332c431357943f4a293048032195c3e0627` (exact-head CI pending). Create/list/accrual and full CRUD/path inventory remain to be reconciled before model verification |
 | `salary_structures` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
 | `payroll_runs` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
 | `payroll_publication_deliveries` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
