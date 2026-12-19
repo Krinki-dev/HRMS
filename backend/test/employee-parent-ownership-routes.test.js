@@ -10,14 +10,15 @@ const routes = fs.readFileSync(path.join(__dirname, '../modules/employees/employ
 
 test('nested employee profile route groups register the shared company-ownership middleware', () => {
   assert.match(routes, /const requireCompanyEmployee = require\('\.\/employeeOwnership\.middleware'\)/);
+  assert.match(routes, /router\.use\('\/:id',[\s\S]*?requireCompanyEmployee\(req, res, next\)/);
   for (const group of ['addresses', 'education', 'family', 'prev-employment']) {
-    assert.ok(routes.includes(`router.use('/:id/${group}', requireCompanyEmployee);`));
+    assert.match(routes, new RegExp(`router\\.(?:get|post|put|delete)\\(['"]/:id/${group}\\b`));
   }
 });
 
 test('parent ownership middleware runs after authentication and before nested handlers', () => {
   const authIndex = routes.indexOf('router.use(auth);');
-  const guardIndex = routes.indexOf("router.use('/:id/addresses', requireCompanyEmployee);");
+  const guardIndex = routes.indexOf("router.use('/:id',");
   const firstNestedRoute = routes.indexOf("router.get('/:id/addresses/:type'");
   assert.ok(authIndex >= 0 && guardIndex > authIndex && firstNestedRoute > guardIndex);
 });
