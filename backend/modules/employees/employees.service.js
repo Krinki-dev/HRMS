@@ -125,22 +125,6 @@ const formatEmployee = (e) => {
       firstName: e.manager.first_name,
       lastName:  e.manager.last_name,
     } : null,
-    bankAccounts: (e.bank_accounts || []).map(b => ({
-      id:            b.id,
-      bankName:      b.bank_name,
-      accountMasked: mask(decrypt(b.account_number || '') || b.account_number || '', 4),
-      ifscCode:      b.ifsc_code,
-      accountType:   b.account_type,
-      isPrimary:     b.is_primary,
-    })),
-    documents: (e.documents || []).map(d => ({
-      id:           d.id,
-      documentType: d.document_type,
-      documentName: d.document_name,
-      fileUrl:      validateEmployeeDocumentObjectKey(e.company_id, d.file_url) ? d.file_url : null,
-      isVerified:   d.is_verified,
-      expiryDate:   d.expiry_date,
-    })),
     loginAccount: e.user?.company_id === e.company_id ? {
       id:          e.user.id,
       email:       e.user.email,
@@ -156,8 +140,6 @@ const employeeInclude = {
   designation:   { select: { id: true, name: true, company_id: true } },
   branch:        { select: { id: true, name: true, company_id: true } },
   manager:       { select: { id: true, first_name: true, last_name: true, company_id: true } },
-  bank_accounts: { where: { deleted_at: null } },
-  documents:     { where: { deleted_at: null } },
   user:          { select: { id: true, email: true, company_id: true, is_active: true, is_first_login: true, last_login_at: true } },
 };
 
