@@ -786,6 +786,7 @@ exports.handleWebhook = async (req, res) => {
 
   const payloadSha = crypto.createHash('sha256').update(rawBody).digest('hex');
   let eventRow;
+  let claimTime = null;
   try {
     eventRow = await withPlatformAdminRLS(centralPrisma, (tx) =>
       tx.payment_webhook_events.findFirst({
@@ -819,14 +820,7 @@ exports.handleWebhook = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Razorpay event ID payload mismatch.' });
     }
 
-    const updateEvent = (data) => withPlatformAdminRLS(centralPrisma, (tx) =>
-      tx.payment_webhook_events.update({
-        where: { id: eventRow.id },
-        data: { ...data, processing_started_at: null },
-      })
-    );
-
-    const claimTime = new Date();
+    claimTime = new Date();
     const disposition = webhookEventDisposition(eventRow, claimTime);
     if (disposition === 'completed') {
       return res.status(200).json({ success: true, received: true, duplicate: true });
@@ -847,6 +841,18 @@ exports.handleWebhook = async (req, res) => {
     if (claim.count !== 1) {
       return res.status(200).json({ success: true, received: true, inProgress: true, duplicate: true });
     }
+
+    // Fence terminal inbox updates to the lease owner so a slow worker cannot
+    // overwrite the result of a newer retry after its lease has expired.
+    const updateEvent = async (data) => {
+      const result = await withPlatformAdminRLS(centralPrisma, (tx) =>
+        tx.payment_webhook_events.updateMany({
+          where: { id: eventRow.id, status: 'processing', processing_started_at: claimTime },
+          data: { ...data, processing_started_at: null },
+        })
+      );
+      if (result.count !== 1) throw new Error('WEBHOOK_EVENT_CLAIM_LOST');
+    };
 
     const eventType = payload.event;
     const payment = payload.payload?.payment?.entity || null;
@@ -934,7 +940,12 @@ exports.handleWebhook = async (req, res) => {
     try {
       await withPlatformAdminRLS(centralPrisma, (tx) =>
         tx.payment_webhook_events.updateMany({
-          where: { gateway: 'razorpay', gateway_event_id: eventId },
+          where: {
+            gateway: 'razorpay',
+            gateway_event_id: eventId,
+            status: 'processing',
+            ...(claimTime ? { processing_started_at: claimTime } : {}),
+          },
           data: { status: 'failed', processing_started_at: null, last_error: String(error.message).slice(0, 500) },
         })
       );
