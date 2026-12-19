@@ -914,13 +914,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## GAP-0119 — migration inventory double-counts nullable references as orphan rows
 
 - **Priority:** P2
-- **Status:** Open — source-confirmed diagnostic classification defect; runtime not executed
+- **Status:** FIXED — PostgreSQL regression coverage confirms nullable references and non-NULL dangling references are classified separately (2026-12-19).
 - **Module:** Platform / tenant migration inventory
 - **Evidence:** `backend/modules/platform/tenantMigrationInventory.js`, `buildDependentInventoryQuery()` lines 108–121; `backend/test/tenant-migration-inventory.integration.test.js` lines 44–47, 84–88 and 113–117; Phase 78 report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-78.md`.
-- **Finding:** The dependent inventory SQL counts a missing joined root as an orphan, including when the child FK itself is NULL. It separately counts NULL child FK values as nullable references. The integration fixture inserts one nullable attendance.employee_id row and expects both orphanRows=1 and nullableReferenceRows=1, so the same row is counted in both buckets.
+- **Finding at discovery:** The dependent inventory SQL counted a missing joined root as an orphan even when the child FK itself was NULL. It separately counted NULL child FK values as nullable references, double-counting the same row.
 - **Impact:** Diagnostic counts overlap and overstate orphan rows. Inventory remains fail-closed and copyAllowed=false; no unsafe copy path is enabled by this finding.
-- **Required fix:** Count an orphan only when the child reference is non-NULL and the joined parent/ownership root is missing or unowned. Keep nullable references in their separate category and define their blocker policy explicitly.
-- **Acceptance tests:** Assert nullable rows are counted only as nullable; add a distinct non-null dangling-reference fixture where PostgreSQL permits a controlled NOT VALID constraint; preserve NOT VALID blocker behavior; verify table and summary counts; assert inventoryOnly=true and copyAllowed=false in every result.
+- **Correction:** `buildDependentInventoryQuery()` now excludes rows with any NULL child FK component from `orphan_rows`, while retaining the independent `nullable_reference_rows` count. A non-NULL reference whose parent is missing/unowned remains an orphan. The existing fail-closed `copyAllowed=false` behavior and NOT VALID-FK blocker are unchanged.
+- **Verification:** Disposable PostgreSQL integration test `inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows` passes on exact code/test head `084a778e50ffd354bcd455462bb19bcf395dc481`. It asserts a NULL attendance.employee_id row yields `orphanRows=0` and `nullableReferenceRows=1`, and separately executes the dependent inventory query against a non-NULL dangling parent fixture to prove `orphan_rows=1` and `nullable_reference_rows=0`. The NOT VALID FK remains a blocker; inventory remains `inventoryOnly=true` and `copyAllowed=false`. Backend Tests run `50426306838` (#4023): **847 passed, 0 failed, 0 skipped**; Frontend Build run `50426306898` (#983): **passed**; Tenant Migration PostgreSQL Integration run `50426307244` (#3364): **passed**. No production database or copy operation was used.
 
 
 ## Cycle 01 Phase 78 — independent manifest and inventory contract review (2026-11-30)
