@@ -256,7 +256,7 @@ exports.verifyPayment = async (req, res) => {
       signature: resolvedSignature,
       secret,
     })) {
-      await billingLogger.logInvalidSignature({ gateway: 'razorpay', req });
+      await billingLogger.logInvalidSignature({ tenantId: await resolveTenantId(req), gateway: 'razorpay', req });
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Invalid payment signature', 400);
     }
 
@@ -578,7 +578,7 @@ exports.verifySubscription = async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Payment verification details are incomplete.', 400);
     }
     if (!req.webhookVerified && !verifyRazorpaySignature({ orderId, paymentId, signature, secret })) {
-      await billingLogger.logInvalidSignature({ gateway: 'razorpay', req });
+      await billingLogger.logInvalidSignature({ tenantId: await resolveTenantId(req), gateway: 'razorpay', req });
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Invalid Razorpay payment signature.', 400);
     }
     const stored = await withBillingRLS(req, tenantId, (tx) => tx.payment_orders.findFirst({
