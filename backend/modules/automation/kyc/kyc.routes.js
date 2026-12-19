@@ -214,7 +214,7 @@ router.post('/:kycId/link', async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'employeeId required', 400);
 
     const employee = await req.db.employees.findFirst({
-      where: { id: employeeId, company_id: req.user.companyId, deleted_at: null },
+      where: { id: employeeId, company_id: req.user.companyId, status: 'active', deleted_at: null },
       select: { id: true },
     });
     if (!employee) return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee not found', 404);
