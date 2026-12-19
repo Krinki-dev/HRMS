@@ -136,8 +136,12 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password: adminPassword, tenantId: tenant.id }),
   });
-  assert.equal(loginResponse.status, 200);
   const loginBody = await loginResponse.json();
+  assert.equal(
+    loginResponse.status,
+    200,
+    `Tenant registration login failed: ${JSON.stringify(loginBody)}`
+  );
   assert.equal(loginBody.success, true);
   assert.equal(loginBody.data.user.is_platform_admin, false);
   assert.equal(loginBody.data.user.tenantId, tenant.id);
