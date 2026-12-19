@@ -124,7 +124,7 @@ jobs:
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_platform_admin_bootstrap_tokens.sql
       - name: Apply user refresh-token version migration twice (idempotency)
         run: |
-          TENANT_PSQL_URL="${DEV_TENANT_DATABASE_URL%%\\?*}"
+          TENANT_PSQL_URL="${DEV_TENANT_DATABASE_URL%%\?*}"
           psql "$TENANT_PSQL_URL" -v ON_ERROR_STOP=1 -f db-migrations/20261219_user_token_version.sql
           psql "$TENANT_PSQL_URL" -v ON_ERROR_STOP=1 -f db-migrations/20261219_user_token_version.sql
 
