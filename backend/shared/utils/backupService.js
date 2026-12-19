@@ -397,42 +397,63 @@ async function runBackup(db, companyId) {
   }
 }
 
+function shouldRunScheduledBackup(config, now = new Date()) {
+  const nowIST = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const currentTime = `${String(nowIST.getUTCHours()).padStart(2, '0')}:${String(nowIST.getUTCMinutes()).padStart(2, '0')}`;
+  if (String(config.schedule_time || '02:00') !== currentTime) return false;
+
+  const schedule = String(config.schedule || 'daily').toLowerCase();
+  if (!['daily', 'weekly', 'monthly'].includes(schedule)) return false;
+  if (schedule === 'weekly' && nowIST.getUTCDay() !== 1) return false;
+  if (schedule === 'monthly' && nowIST.getUTCDate() !== 1) return false;
+
+  if (config.last_backup_at) {
+    const lastIST = new Date(new Date(config.last_backup_at).getTime() + 5.5 * 60 * 60 * 1000);
+    if (schedule === 'daily' &&
+        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
+        lastIST.getUTCMonth() === nowIST.getUTCMonth() &&
+        lastIST.getUTCDate() === nowIST.getUTCDate()) return false;
+    if (schedule === 'weekly' &&
+        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
+        Math.floor((nowIST - lastIST) / (7 * 24 * 60 * 60 * 1000)) === 0) return false;
+    if (schedule === 'monthly' &&
+        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
+        lastIST.getUTCMonth() === nowIST.getUTCMonth()) return false;
+  }
+  return true;
+}
+
 function scheduleAll() {
-  
   let cron;
   try {
     cron = require('node-cron');
   } catch {
-    logger.warn('[Backup] node-cron not installed. Install for scheduled backups: npm install node-cron');
+    logger.warn('[Backup] node-cron not installed. Scheduled backups remain disabled.');
     return;
   }
 
-  cron.schedule('0 * * * *', async () => {
-    const nowIST    = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-    const currentHH = nowIST.getHours().toString().padStart(2, '0');
-    const currentMM = nowIST.getMinutes().toString().padStart(2, '0');
-    const currentTime = `${currentHH}:${currentMM}`;
-
+  cron.schedule('* * * * *', async () => {
+    const now = new Date();
+    const nowIST = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+    const currentTime = `${String(nowIST.getUTCHours()).padStart(2, '0')}:${String(nowIST.getUTCMinutes()).padStart(2, '0')}`;
     logger.debug(`[Backup] Scheduler tick at ${currentTime} IST`);
 
     try {
       const configs = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_config.findMany({
         where: { enabled: true },
       }));
-
       for (const config of configs) {
-        if (config.schedule_time === currentTime) {
-          runBackup(centralPrisma, config.company_id).catch(err => {
-            logger.error(`[Backup] Scheduled run failed for ${config.company_id}:`, err.message);
-          });
-        }
+        if (!shouldRunScheduledBackup(config, now)) continue;
+        runBackup(centralPrisma, config.company_id).catch((err) => {
+          logger.error(`[Backup] Scheduled run failed for ${config.company_id}:`, err.message);
+        });
       }
     } catch (err) {
       logger.error('[Backup] Scheduler query failed:', err.message);
     }
   });
 
-  logger.info('[Backup] Scheduler started (hourly tick)');
+  logger.info('[Backup] Scheduler started (minute tick; tenant frequency/timezone evaluated in IST)');
 }
 
 const gdriveOAuth = {
@@ -459,4 +480,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, gdriveOAuth };
