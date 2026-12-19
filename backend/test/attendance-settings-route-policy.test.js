@@ -98,5 +98,5 @@ test('Settings compatibility routes enforce Attendance module entitlement', asyn
   const result = await runMiddleware(checkModuleEnabled('attendance'), req);
   assert.equal(result.nextCalled, false);
   assert.equal(result.responseStatus, 403);
-  assert.equal(result.responseBody.code, 'FORBIDDEN');
+  assert.equal(result.responseBody.code, 'ERR_FORBIDDEN');
 });
