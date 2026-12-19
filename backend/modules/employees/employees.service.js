@@ -711,6 +711,43 @@ const employeeService = {
   });
 },
 
+  verifyDocument: async (db, companyId, employeeId, docId, actorId, ip = null) => db.$transaction(async (tx) => {
+    const employee = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+
+    const document = await tx.employee_documents.findFirst({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+      select: { id: true, is_verified: true },
+    });
+    if (!document) throw new Error('NOT_FOUND');
+    if (document.is_verified) throw new Error('DOCUMENT_ALREADY_VERIFIED');
+
+    const updated = await tx.employee_documents.updateMany({
+      where: { id: document.id, employee_id: employeeId, is_verified: false, deleted_at: null },
+      data: { is_verified: true },
+    });
+    if (updated.count !== 1) throw new Error('DOCUMENT_VERIFICATION_CONFLICT');
+
+    await tx.audit_logs.create({
+      data: {
+        company_id: companyId,
+        user_id: actorId || null,
+        module: 'employees',
+        action: 'document_verified',
+        record_id: document.id,
+        record_type: 'employee_document',
+        old_values: JSON.stringify({ is_verified: false }),
+        new_values: JSON.stringify({ is_verified: true, employee_id: employeeId }),
+        ip_address: ip || null,
+      },
+    });
+
+    return { id: document.id, isVerified: true, verifiedBy: actorId || null };
+  }),
+
   getDocumentFile: async (db, companyId, employeeId, docId) => {
     const emp = await db.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
