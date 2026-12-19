@@ -38,6 +38,9 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
   const email = 'gap0001-' + suffix + '@example.test';
   const subdomain = ('gap0001-' + suffix).toLowerCase().replace(/[^a-z0-9-]/g, '-');
   let centralTenant;
+  let collisionTenant;
+  let centralPrincipalA;
+  let centralPrincipalB;
   let company;
   let role;
   let user;
@@ -61,9 +64,10 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
     }
     if (role) await operationalDb.roles.deleteMany({ where: { id: role.id } });
     if (company) await operationalDb.companies.deleteMany({ where: { id: company.id } });
-    if (centralTenant) {
-      await centralPrisma.central_user_index.deleteMany({ where: { company_id: centralTenant.id } });
-      await centralPrisma.tenants.deleteMany({ where: { id: centralTenant.id } });
+    const tenantIds = [centralTenant?.id, collisionTenant?.id].filter(Boolean);
+    if (tenantIds.length) {
+      await centralPrisma.central_user_index.deleteMany({ where: { company_id: { in: tenantIds } } });
+      await centralPrisma.tenants.deleteMany({ where: { id: { in: tenantIds } } });
     }
     await operationalDb.otp_store.deleteMany({ where: { identifier: { contains: suffix.toLowerCase() } } });
     await operationalDb.$disconnect();
@@ -73,6 +77,20 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
     data: {
       name: 'GAP-0001 ' + suffix,
       subdomain,
+      admin_email: email,
+      storage_tier: 'shared',
+      storage_status: 'ready',
+      schema_name: 'public',
+      db_mode: 'cloud',
+      db_url: null,
+      is_active: true,
+    },
+  });
+
+  collisionTenant = await centralPrisma.tenants.create({
+    data: {
+      name: 'GAP-0001 Collision ' + suffix,
+      subdomain: subdomain + '-collision',
       admin_email: email,
       storage_tier: 'shared',
       storage_status: 'ready',
@@ -98,20 +116,39 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
       is_active: true,
     },
   });
-  await centralPrisma.central_user_index.create({
+  // Deliberately create the opposite-privilege membership first. Operational
+  // user UUIDs are local to tenant databases and may collide across tenants.
+  centralPrincipalB = await centralPrisma.central_user_index.create({
+    data: {
+      email,
+      subdomain: collisionTenant.subdomain,
+      company_id: collisionTenant.id,
+      user_id: user.id,
+      is_platform_admin: true,
+      is_active: true,
+    },
+  });
+  centralPrincipalA = await centralPrisma.central_user_index.create({
     data: {
       email,
       subdomain,
       company_id: centralTenant.id,
       user_id: user.id,
+      is_platform_admin: false,
       is_active: true,
     },
   });
+  const duplicateMemberships = await centralPrisma.central_user_index.findMany({
+    where: { user_id: user.id, is_active: true },
+  });
+  assert.equal(duplicateMemberships.length, 2, 'fixture must contain the same operational UUID in two Central tenant memberships');
 
   assert.notEqual(centralTenant.id, company.id, 'fixture must use distinct Central and Operational UUIDs');
 
   const express = require('express');
   const authRoutes = require('../modules/auth/auth.routes');
+  const authMiddleware = require('../shared/middleware/auth');
+  const authService = require('../modules/auth/auth.service');
   const app = express();
   app.use(express.json());
   let requestTenantId = centralTenant.id;
@@ -132,6 +169,10 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
     next();
   });
   app.use('/auth', authRoutes);
+  app.get('/auth-probe', authMiddleware, (req, res) => res.json({
+    isPlatformAdmin: req.user.is_platform_admin,
+    centralTenantId: req.user.centralTenantId,
+  }));
   const server = app.listen(0);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const baseUrl = 'http://127.0.0.1:' + server.address().port;
@@ -160,12 +201,15 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
     assert.equal(claims.centralTenantId, centralTenant.id);
     assert.equal(claims.tenantId, centralTenant.id);
     assert.equal(claims.companyId, company.id);
+    assert.equal(claims.centralPrincipalId, centralPrincipalA.id);
     assert.notEqual(claims.centralTenantId, claims.companyId);
     const refreshCookie = result.setCookie.match(/refreshToken=([^;]+)/)?.[1];
     assert.ok(refreshCookie, 'response must set an httpOnly refresh cookie');
     const refreshClaims = jwt.verify(decodeURIComponent(refreshCookie), JWT_REFRESH_SECRET);
     assert.equal(refreshClaims.centralTenantId, centralTenant.id);
     assert.equal(refreshClaims.companyId, company.id);
+    assert.equal(refreshClaims.centralPrincipalId, centralPrincipalA.id);
+    assert.equal(result.body.data.user.is_platform_admin, false);
     return { accessToken, refreshToken: decodeURIComponent(refreshCookie) };
   }
 
@@ -176,6 +220,16 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
     companyId: company.id,
   });
   const passwordTokens = tokenPairFrom(passwordLogin);
+  assert.equal(await authService.isPlatformAdmin(user.id, centralTenant.id, centralPrincipalA.id), false);
+  assert.equal(await authService.isPlatformAdmin(user.id, collisionTenant.id, centralPrincipalB.id), true);
+  assert.equal(await authService.isPlatformAdmin(user.id, null), false, 'missing tenant binding must fail closed');
+  const probeResponse = await fetch(baseUrl + '/auth-probe', {
+    headers: { authorization: 'Bearer ' + passwordTokens.accessToken },
+  });
+  assert.equal(probeResponse.status, 200);
+  const probe = await probeResponse.json();
+  assert.equal(probe.isPlatformAdmin, false, 'middleware must use the signed tenant-bound Central principal');
+  assert.equal(probe.centralTenantId, centralTenant.id);
 
   const mismatch = await post('/login', {
     email,
