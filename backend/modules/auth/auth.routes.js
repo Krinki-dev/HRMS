@@ -880,7 +880,7 @@ router.post('/ws-ticket', auth, async (req, res) => {
       return sendError(res, ERROR_CODES.FORBIDDEN, 'Active company membership is required for real-time notifications.', 403);
     }
 
-    const ticket = issueTicket({
+    const ticket = await issueTicket({
       userId: membership.id,
       tenantId,
       companyId: membership.company_id,
