@@ -848,66 +848,17 @@ router.post('/change-password', auth, async (req, res) => {
 });
 
 // ── OTT (One-Time Token for tenant switching) ────────────────────────────────
-const ottStore = new Map();
-function cleanExpiredOTTs() {
-  if (ottStore.size < 500) return;
-  const now = Date.now();
-  for (const [k, v] of ottStore) {
-    if (v.expiresAt < now) ottStore.delete(k);
-  }
-}
-
-router.post('/ott/create', auth, async (req, res) => {
-  try {
-    const { userId, subdomain, accessToken } = req.body;
-    if (!userId || !subdomain || !accessToken) {
-      return sendError(res, ERROR_CODES.VALIDATION, 'userId, subdomain, and accessToken are required', 400);
-    }
-    cleanExpiredOTTs();
-    const ott = crypto.randomBytes(32).toString('hex');
-    ottStore.set(ott, { userId, subdomain, accessToken, expiresAt: Date.now() + 60_000 });
-    return sendSuccess(res, { ott });
-  } catch (err) {
-    console.error('[Auth/OTT/Create] Error:', err.message);
-    return sendError(res, ERROR_CODES.SERVER, 'OTT creation failed', 500);
-  }
+// Disabled fail-closed: the former process-local exchange accepted caller-supplied
+// access tokens and did not bind exchanges to a verified target-tenant membership.
+// Re-enable only with a shared atomic token store and Central membership validation.
+router.post('/ott/create', auth, async (_req, res) => {
+  return sendError(res, ERROR_CODES.NOT_IMPLEMENTED,
+    'Cross-tenant one-time token exchange is temporarily disabled. Sign in directly on the destination tenant.', 410);
 });
 
-router.post('/ott/exchange', async (req, res) => {
-  try {
-    const { ott } = req.body;
-    if (!ott) return sendError(res, ERROR_CODES.VALIDATION, 'ott is required', 400);
-    const record = ottStore.get(ott);
-    if (!record || record.expiresAt < Date.now()) {
-      ottStore.delete(ott);
-      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'OTT expired or invalid.', 401);
-    }
-    ottStore.delete(ott);
-    if (req.db) {
-      const user = await req.db.users.findFirst({
-        where:   { id: record.userId, is_active: true },
-        include: { role: true, employee: true },
-      });
-      if (user) {
-        if (!authService.hasValidCompanyRelations(user)) {
-          return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
-        }
-        const permissions  = safeParseJSON(user.role?.permissions);
-        const centralPrincipalId = req.user?.centralPrincipalId || null;
-        const accessToken  = signAccessToken(user, permissions, req.tenant?.id || null, centralPrincipalId, user.token_version || 0);
-        const refreshToken = signRefreshToken(user.id, req.tenant?.id || null, user.company_id || null, centralPrincipalId, user.token_version || 0);
-        setRefreshCookie(res, refreshToken);
-        const tenantInfo = await authService.getTenantInfo(req.tenant?.id || null);
-        const payload = buildUserPayload(user, permissions, tenantInfo);
-        payload.is_platform_admin = req.user?.is_platform_admin || false;
-        return sendSuccess(res, { accessToken, user: payload });
-      }
-    }
-    return sendSuccess(res, { accessToken: record.accessToken });
-  } catch (err) {
-    console.error('[Auth/OTT/Exchange] Error:', err.message);
-    return sendError(res, ERROR_CODES.SERVER, 'OTT exchange failed', 500);
-  }
+router.post('/ott/exchange', async (_req, res) => {
+  return sendError(res, ERROR_CODES.NOT_IMPLEMENTED,
+    'Cross-tenant one-time token exchange is temporarily disabled. Sign in directly on the destination tenant.', 410);
 });
 
 // ── Phase-0: WS Ticket endpoint ──────────────────────────────────────────────
