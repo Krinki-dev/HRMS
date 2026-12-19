@@ -15,14 +15,26 @@ function responseRecorder() {
   };
 }
 
-test('platform admin guard accepts only Central-indexed platform administrators', () => {
+test('platform admin guard accepts only Central-indexed platform administrators', async () => {
+  const authService = require('../modules/auth/auth.service');
+  const original = authService.isPlatformAdmin;
+  authService.isPlatformAdmin = async (userId, tenantId, principalId) => {
+    assert.equal(userId, 'platform-user');
+    assert.equal(tenantId, 'tenant-a');
+    assert.equal(principalId, null);
+    return true;
+  };
   const res = responseRecorder();
   let continued = false;
-  requirePlatformAdmin(
-    { user: { id: 'platform-user', is_platform_admin: true, role: 'employee' } },
-    res,
-    () => { continued = true; }
-  );
+  try {
+    await requirePlatformAdmin(
+      { user: { id: 'platform-user', is_platform_admin: true, role: 'employee', centralTenantId: 'tenant-a' } },
+      res,
+      () => { continued = true; }
+    );
+  } finally {
+    authService.isPlatformAdmin = original;
+  }
   assert.equal(continued, true);
   assert.equal(res.statusCode, 200);
 });
