@@ -298,7 +298,6 @@ export default function OnboardingWizard({ onComplete }) {
     setBusy(true);
     try {
       const selected = components.filter(c => c.selected);
-      await api.post('/platform/onboarding/save-step', { step: 'payroll', data: { components: selected.map(c => c.key) } });
       await api.post('/payroll/salary-structures', {
         name: 'Default Salary Structure',
         components: selected.map((comp) => ({
@@ -311,6 +310,7 @@ export default function OnboardingWizard({ onComplete }) {
           isActive: true,
         })),
       });
+      await api.post('/platform/onboarding/save-step', { step: 'payroll', data: { components: selected.map(c => c.key) } });
       await api.post('/platform/onboarding/save-step', { step: 'payroll' });
       toast.success(`${selected.length} salary components configured`);
       setStep(s => s + 1);
