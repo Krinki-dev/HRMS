@@ -589,6 +589,7 @@ const leaveService = {
       }
     }
 
+    let auditLogFailed = false;
     try {
       await db.audit_logs.create({
         data: {
@@ -602,10 +603,18 @@ const leaveService = {
         },
       });
     } catch (err) {
-      logger.error('[Leave/manualAccrue] Audit log write failed', { error: err.message, companyId });
+      auditLogFailed = true;
+      logger.error('[Leave/manualAccrue] Audit log write failed', {
+        error: err.message,
+        companyId,
+        userId,
+        year,
+        processed: employees.length,
+        accrued,
+      });
     }
 
-    return { processed: employees.length, accrued };
+    return { processed: employees.length, accrued, auditLogFailed };
   },
 
   accrualLog: async (db, companyId, query = {}) => {
