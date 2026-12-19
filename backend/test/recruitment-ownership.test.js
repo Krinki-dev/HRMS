@@ -33,12 +33,13 @@ test('interview update refuses a foreign-company interview before writing', asyn
 
 test('interview cancellation refuses a foreign-company interview before writing', async () => {
   let updateCalled = false;
-  const db = {
+  const tx = {
     interviews: {
       findFirst: async () => null,
-      update: async () => { updateCalled = true; },
+      updateMany: async () => { updateCalled = true; return { count: 0 }; },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(recruitment.cancelInterview(db, COMPANY_A, INTERVIEW_ID), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
