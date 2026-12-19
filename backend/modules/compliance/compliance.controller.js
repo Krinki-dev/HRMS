@@ -64,7 +64,7 @@ const ctrl = {
       sendSuccess(res, await svc.updateUAN(req.db, req.user.companyId, updates), 'UAN updated.');
     } catch (e) {
       console.error('[Compliance/updateUAN]', e.message);
-      if (e.message === 'INVALID_UAN') return sendError(res, ERROR_CODES.VALIDATION, 'Each UAN must be a non-empty value.', 400);
+      if (e.message === 'INVALID_UAN') return sendError(res, ERROR_CODES.VALIDATION, 'Each UAN must contain exactly 12 digits.', 400);\n      if (e.message === 'INVALID_UAN_BATCH') return sendError(res, ERROR_CODES.VALIDATION, 'Submit between 1 and 500 UAN updates.', 400);\n      if (e.message === 'DUPLICATE_UAN_EMPLOYEE') return sendError(res, ERROR_CODES.VALIDATION, 'An employee may appear only once in a UAN batch.', 400);
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee not found for this company.', 404);
       sendError(res, ERROR_CODES.SERVER, 'Failed to update UAN.', 500);
     }
