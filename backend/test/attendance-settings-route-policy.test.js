@@ -37,6 +37,17 @@ test('Attendance and Settings shift/holiday writes share the same entitlement an
   const attendanceSource = attendanceRoutes.replace(/\s+/g, '');
   const settingsSource = settingsRoutes.replace(/\s+/g, '');
 
+  for (const path of ['/shifts', '/holidays']) {
+    assert.ok(
+      attendanceSource.includes(`router.get('${path}',checkPermission('attendance','view'),`),
+      `Attendance GET ${path} must use attendance.view`,
+    );
+    assert.ok(
+      settingsSource.includes(`router.get('${path}',attendanceModuleEnabled,canAttendance('view'),`),
+      `Settings GET ${path} must use the same Attendance view policy`,
+    );
+  }
+
   for (const [method, path, action] of [
     ['post', '/shifts', 'create'],
     ['put', '/shifts/:id', 'edit'],
