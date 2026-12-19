@@ -796,6 +796,9 @@ router.post('/reset-password', async (req, res) => {
     });
     return sendSuccess(res, null, 'Password updated. You can now sign in.');
   } catch (err) {
+    if (err.message === 'INVALID_RESET_TOKEN') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'INVALID_TOKEN', 400);
+    }
     console.error('[Auth/ResetPwd] Error:', err.message);
     return sendError(res, ERROR_CODES.SERVER, 'Password reset failed. Please try again.', 500);
   }
