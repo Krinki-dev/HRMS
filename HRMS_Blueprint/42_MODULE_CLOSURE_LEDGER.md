@@ -171,3 +171,13 @@ No production/customer database, production migration, live storage/provider ope
 - Updated the 87-model matrix to record this evidence for `automation_tasks`, `automation_logs` and `automation_screenshots`; their status remains NEEDS_RECHECK because other model access paths and the full catalog/constraint audit remain incomplete.
 - GAP-0002 remains OPEN P0. Matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Do not start GAP-0003 until GAP-0002 has complete path-level dispositions and acceptance evidence.
 - No production/customer database, production migration, deployment, live storage/provider operation or destructive action was performed. PR #24 remains the only workstream; no new branch or PR.
+
+
+## 2026-12-19 — GAP-0002 mounted-route company-context source recheck
+
+- Re-read the current PR branch `backend/server.js`, the Automation router index, and all 28 `backend/modules/**/**.routes.js` files. The standard server mounts the expected Operational route groups; the nested Automation index mounts root Automation, Management and public GST routes.
+- All mounted Operational route groups are covered by the route-context inventory: the HR/Operational routers apply `auth` followed by `requireCompanyContext`; the two Notification configuration routers apply `auth, requireCompanyContext` on every route; Employee nested child paths apply the company-owned Employee parent guard.
+- Explicit non-Operational trust boundaries remain separate: Platform Admin routes require platform-admin identity; platform/signup/auth routes use their own identity/session contracts; candidate onboarding uses its signed public-session contract; GST remains a public route with its separate abuse/ownership findings. These exemptions are not treated as ordinary tenant Operational routes.
+- The current `backend/test/operational-route-company-context.test.js` checks all server-mounted route modules plus nested Automation mounts and explicit exemptions. Its exact-PR-head CI execution was included in Backend Tests run `50237435809` (#4004), which passed **838/838, 0 failed, 0 skipped**.
+- No missing mounted Operational router was found in this pass. This is route-mount/context middleware evidence only; it does not prove every handler's query/write ownership, and it does not promote any of the 87 model rows to VERIFIED. GAP-0002 remains OPEN P0; matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
+- No source code, test code, schema, SQL or migration was changed in this recheck. No production/customer database, production migration, deployment, or live provider operation was performed.
