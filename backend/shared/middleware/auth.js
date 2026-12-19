@@ -51,8 +51,6 @@ const authMiddleware = async (req, res, next) => {
           WHERE ui.user_id = ${decoded.id}::uuid
             AND ui.company_id = ${signedCentralTenantId}::uuid
             AND ui.is_active = true
-            AND t.is_active = true
-            AND t.storage_status = 'ready'
             AND t.deleted_at IS NULL
             AND (${signedPrincipalId}::uuid IS NULL OR ui.id = ${signedPrincipalId}::uuid)
           ORDER BY ui.id
