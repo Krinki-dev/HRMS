@@ -36,12 +36,12 @@ export default function HRAttendance(){
  <thead><tr><th>Employee</th><th>Department</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Status</th></tr></thead>
  <tbody>
  {records.map(r=>(
- <tr key={r._id}>
- <td><div style={{display:"flex",alignItems:"center",gap:8}}><div className="avatar">{(r.employee?.name||"E")[0]}</div><span style={{fontWeight:500}}>{r.employee?.name||"Employee"}</span></div></td>
+ <tr key={r.id}>
+ <td><div style={{display:"flex",alignItems:"center",gap:8}}><div className="avatar">{(r.employee?.fullName||"E")[0]}</div><span style={{fontWeight:500}}>{r.employee?.fullName||"Employee"}</span></div></td>
  <td>{r.employee?.department||""}</td>
  <td>{r.checkIn||"--:--"}</td>
  <td>{r.checkOut||"--:--"}</td>
- <td>{r.totalHours||"0"}</td>
+ <td>{r.workingHours??"0"}</td>
  <td><span className={`badge ${r.status==="present"?"badge-green":r.status==="late"?"badge-yellow":"badge-red"}`}>{r.status}</span></td>
  </tr>
  ))}
