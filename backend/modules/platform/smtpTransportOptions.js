@@ -3,17 +3,18 @@
 const dns = require('dns');
 const net = require('net');
 
-function isBlockedIPv4(address) {
-  const octets = address.split('.').map(Number);
-  if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
-  const [a, b, c] = octets;
+function isPrivateIPv4(address) {
+  const [a, b] = address.split('.').map(Number);
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+function isAlwaysBlockedIPv4(address) {
+  const [a, b, c] = address.split('.').map(Number);
   return a === 0 || a === 127 || a >= 224 ||
-    a === 10 ||
     (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 192 && b === 0) ||
+    (a === 192 && b === 0 && c === 2) ||
     (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
     (a === 203 && b === 0 && c === 113);
 }
@@ -21,13 +22,15 @@ function isBlockedIPv4(address) {
 function isBlockedIPv6(address) {
   const value = String(address).toLowerCase().split('%')[0];
   if (value === '::' || value === '::1' ||
-      value.startsWith('fc') || value.startsWith('fd') ||
       value.startsWith('fe8') || value.startsWith('fe9') ||
       value.startsWith('fea') || value.startsWith('feb') ||
-      value.startsWith('ff')) return true;
+      value.startsWith('ff') || value.startsWith('2001:db8:')) return true;
+  if (value.startsWith('fc') || value.startsWith('fd')) {
+    return process.env.SMTP_ALLOW_PRIVATE_NETWORKS !== 'true';
+  }
   if (value.startsWith('::ffff:')) {
     const mapped = value.slice(7);
-    return net.isIP(mapped) === 4 ? isBlockedIPv4(mapped) : true;
+    return net.isIP(mapped) === 4 ? isBlockedAddress(mapped) : true;
   }
   return false;
 }
@@ -36,10 +39,9 @@ function isBlockedAddress(address) {
   const family = net.isIP(address);
   if (family === 4) {
     if (address === '169.254.169.254' || address === '100.100.100.200') return true;
-    if (process.env.SMTP_ALLOW_PRIVATE_NETWORKS === 'true') {
-      return address === '169.254.169.254' || address === '100.100.100.200';
-    }
-    return isBlockedIPv4(address);
+    if (isAlwaysBlockedIPv4(address)) return true;
+    if (isPrivateIPv4(address)) return process.env.SMTP_ALLOW_PRIVATE_NETWORKS !== 'true';
+    return false;
   }
   if (family === 6) return isBlockedIPv6(address);
   return true;
