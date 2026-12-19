@@ -6,7 +6,7 @@ import api from "../../services/api";
 export default function HRAttendance(){
  const today=new Date().toISOString().split("T")[0];
  const [date,setDate]=useState(today);
- const att=useQuery({queryKey:["attendance",date],queryFn:()=>api.get(`/hr/attendance?date=${date}`).then(r=>r.data),retry:false});
+ const att=useQuery({queryKey:["attendance",date],queryFn:()=>api.get(`/attendance?date=${date}`).then(r=>r.data?.data || []),retry:false});
  const records=att.data||[];
  const present=records.filter(r=>r.status==="present").length;
  const absent=records.filter(r=>r.status==="absent").length;
