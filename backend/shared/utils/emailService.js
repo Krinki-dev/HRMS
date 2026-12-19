@@ -140,6 +140,26 @@ async function send(db, companyId, { to, subject, html, attachments = [] }) {
   return { success: true, messageId: info.messageId };
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]);
+}
+
+function safeEmailUrl(value, fallback = 'https://syntern.in/login') {
+  try {
+    const parsed = new URL(String(value || ''));
+    if (!['https:', 'http:'].includes(parsed.protocol)) return fallback;
+    return parsed.toString();
+  } catch {
+    return fallback;
+  }
+}
+
 function baseTemplate(content, accentColor = '#1E40AF') {
   const product = process.env.PRODUCT_NAME || 'Syntern HRMS';
   return `<!DOCTYPE html>
@@ -200,14 +220,14 @@ const emailService = {
         <p>Your account is ready</p>
       </div>
       <div class="body">
-        <p>Hi <strong>${name}</strong>,</p>
+        <p>Hi <strong>${escapeHtml(name)}</strong>,</p>
         <p>Welcome! Your HRMS account has been created. Use the credentials below to log in.</p>
         <div class="highlight">
-          <div style="margin-bottom:8px">Email: <strong>${email}</strong></div>
-          <div>Temporary password: <code>${tempPassword}</code></div>
+          <div style="margin-bottom:8px">Email: <strong>${escapeHtml(email)}</strong></div>
+          <div>Temporary password: <code>${escapeHtml(tempPassword)}</code></div>
         </div>
         <p>You will be prompted to set a new password on first login.</p>
-        <a href="${url}" class="btn">Login now →</a>
+        <a href="${escapeHtml(safeEmailUrl(url))}" class="btn">Login now →</a>
         <p style="margin-top:20px;font-size:12px;color:#9CA3AF">
           If you did not expect this email, please contact your HR department.
         </p>
@@ -235,7 +255,7 @@ const emailService = {
       <div class="body">
         <p>Your one-time password for <strong>${label.toLowerCase()}</strong>:</p>
         <div class="highlight" style="text-align:center">
-          <code>${otp}</code>
+          <code>${escapeHtml(otp)}</code>
         </div>
         <p>Expires in <strong>${expiryMinutes} minutes</strong>. Do not share it with anyone.</p>
         <p style="font-size:12px;color:#9CA3AF">
@@ -256,11 +276,11 @@ const emailService = {
         <p>${process.env.PRODUCT_NAME || 'Syntern HRMS'}</p>
       </div>
       <div class="body">
-        <p>Hi <strong>${name || email}</strong>,</p>
+        <p>Hi <strong>${escapeHtml(name || email)}</strong>,</p>
         <p>We received a request to reset your password. This link expires in <strong>${Number(expiryMinutes) || 60} minutes</strong>.</p>
-        <a href="${resetLink}" class="btn">Reset password</a>
+        <a href="${escapeHtml(safeEmailUrl(resetLink))}" class="btn">Reset password</a>
         <p style="word-break:break-all;font-size:12px;color:#6B7280;margin-top:12px">
-          Or copy: ${resetLink}
+          Or copy: ${escapeHtml(safeEmailUrl(resetLink))}
         </p>
         <p style="font-size:12px;color:#9CA3AF;margin-top:16px">
           If you did not request this, you can safely ignore this email.
@@ -283,17 +303,17 @@ const emailService = {
         <p>Your company workspace is ready</p>
       </div>
       <div class="body">
-        <p>Hi <strong>${adminName || email}</strong>,</p>
-        <p>Your company <strong>${companyName || 'workspace'}</strong> has been created successfully.</p>
+        <p>Hi <strong>${escapeHtml(adminName || email)}</strong>,</p>
+        <p>Your company <strong>${escapeHtml(companyName || 'workspace')}</strong> has been created successfully.</p>
         <div style="border:1px solid #E5E7EB;border-radius:8px;padding:16px;margin:16px 0">
-          <div class="info-row"><span class="info-label">Portal URL</span><span class="info-value"><a href="${safePortalUrl}">${safePortalUrl}</a></span></div>
-          <div class="info-row"><span class="info-label">Login URL</span><span class="info-value"><a href="${safeLoginUrl}">${safeLoginUrl}</a></span></div>
-          <div class="info-row"><span class="info-label">Login email</span><span class="info-value">${email}</span></div>
+          <div class="info-row"><span class="info-label">Portal URL</span><span class="info-value"><a href="${escapeHtml(safeEmailUrl(safePortalUrl))}">${escapeHtml(safeEmailUrl(safePortalUrl))}</a></span></div>
+          <div class="info-row"><span class="info-label">Login URL</span><span class="info-value"><a href="${escapeHtml(safeEmailUrl(safeLoginUrl))}">${escapeHtml(safeEmailUrl(safeLoginUrl))}</a></span></div>
+          <div class="info-row"><span class="info-label">Login email</span><span class="info-value">${escapeHtml(email)}</span></div>
         </div>
         <p>Use the password you set during registration to sign in.</p>
-        <a href="${safeLoginUrl}" class="btn">Open company HR portal</a>
+        <a href="${escapeHtml(safeEmailUrl(safeLoginUrl))}" class="btn">Open company HR portal</a>
         <p style="font-size:12px;color:#9CA3AF;margin-top:16px">
-          Need help? Contact ${supportEmail || process.env.SUPPORT_EMAIL || 'support@syntern.in'}.
+          Need help? Contact ${escapeHtml(supportEmail || process.env.SUPPORT_EMAIL || 'support@syntern.in')}.
         </p>
       </div>`);
     return send(db, companyId, {
@@ -312,7 +332,7 @@ const emailService = {
         <p>${process.env.PRODUCT_NAME || 'Syntern HRMS'}</p>
       </div>
       <div class="body">
-        <p>Hi <strong>${name}</strong>,</p>
+        <p>Hi <strong>${escapeHtml(name)}</strong>,</p>
         <p>Your payslip for <strong>${label}</strong> ${pdfBuffer ? 'is attached to this email.' : 'is available in your HRMS portal.'}${net ? ` Net salary: <strong>${net}</strong>.` : ''}</p>
         <p>You can also view it in your portal under <strong>Payroll → My Payslips</strong>.</p>
         <p style="font-size:12px;color:#9CA3AF">System-generated — do not reply to this email.</p>
@@ -341,9 +361,9 @@ const emailService = {
         <p>${process.env.PRODUCT_NAME || 'Syntern HRMS'}</p>
       </div>
       <div class="body">
-        <p>Hi <strong>${name}</strong>, your leave application has been <strong>${label.toLowerCase()}</strong>.</p>
+        <p>Hi <strong>${escapeHtml(name)}</strong>, your leave application has been <strong>${label.toLowerCase()}</strong>.</p>
         <div style="border:1px solid #E5E7EB;border-radius:8px;padding:16px;margin:16px 0">
-          <div class="info-row"><span class="info-label">Leave type</span><span class="info-value">${leaveType}</span></div>
+          <div class="info-row"><span class="info-label">Leave type</span><span class="info-value">${escapeHtml(leaveType)}</span></div>
           <div class="info-row"><span class="info-label">From</span><span class="info-value">${fmt(fromDate)}</span></div>
           <div class="info-row"><span class="info-label">To</span><span class="info-value">${fmt(toDate)}</span></div>
           <div class="info-row"><span class="info-label">Days</span><span class="info-value">${days}</span></div>
@@ -351,7 +371,7 @@ const emailService = {
             <span class="info-label">Status</span>
             <span class="info-value" style="color:${color};font-weight:600">${label}</span>
           </div>
-          ${rejectionReason ? `<div class="info-row"><span class="info-label">Reason</span><span class="info-value">${rejectionReason}</span></div>` : ''}
+          ${rejectionReason ? `<div class="info-row"><span class="info-label">Reason</span><span class="info-value">${escapeHtml(rejectionReason)}</span></div>` : ''}
         </div>
       </div>`, color);
     return send(db, companyId, {
@@ -374,11 +394,11 @@ const emailService = {
       <div class="body">
         <p>Your scheduled database backup has ${ok ? 'completed successfully.' : '<strong>failed</strong>.'}</p>
         <div style="border:1px solid #E5E7EB;border-radius:8px;padding:16px;margin:16px 0">
-          <div class="info-row"><span class="info-label">Provider</span><span class="info-value">${provider}</span></div>
+          <div class="info-row"><span class="info-label">Provider</span><span class="info-value">${escapeHtml(provider)}</span></div>
           <div class="info-row"><span class="info-label">Time</span><span class="info-value">${time} IST</span></div>
           ${ok ? `<div class="info-row"><span class="info-label">Size</span><span class="info-value">${size}</span></div>` : ''}
           ${ok ? `<div class="info-row"><span class="info-label">Duration</span><span class="info-value">${duration}s</span></div>` : ''}
-          ${!ok && error ? `<div class="info-row"><span class="info-label">Error</span><span class="info-value" style="color:#DC2626">${error}</span></div>` : ''}
+          ${!ok && error ? `<div class="info-row"><span class="info-label">Error</span><span class="info-value" style="color:#DC2626">${escapeHtml(error)}</span></div>` : ''}
         </div>
         ${!ok ? '<p>Check your backup settings in <strong>Settings → Backup</strong> and retry.</p>' : ''}
       </div>`, color);
