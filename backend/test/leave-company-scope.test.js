@@ -331,7 +331,10 @@ test('leave working-day calculation ignores soft-deleted employee shift assignme
 
 test('manual leave accrual keeps completed balances but explicitly reports an audit write failure', async () => {
   let balanceUpserts = 0;
+  let parentLocks = 0;
   const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async () => { parentLocks++; return [{ id: 'locked-parent' }]; },
     leave_types: {
       findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
     },
@@ -345,6 +348,7 @@ test('manual leave accrual keeps completed balances but explicitly reports an au
   const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
 
   assert.equal(balanceUpserts, 1);
+  assert.equal(parentLocks, 2, 'employee and leave type are locked before the balance upsert');
   assert.equal(result.processed, 1);
   assert.equal(result.accrued, 1);
   assert.equal(result.auditLogFailed, true);
@@ -354,6 +358,8 @@ test('manual leave accrual keeps completed balances but explicitly reports an au
 test('manual leave accrual writes schema-valid company and actor-attributed audit data', async () => {
   let auditData;
   const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async () => [{ id: 'locked-parent' }],
     leave_types: {
       findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
     },
