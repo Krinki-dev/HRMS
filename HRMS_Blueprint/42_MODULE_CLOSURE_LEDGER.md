@@ -240,3 +240,10 @@ No production/customer database, production migration, live storage/provider ope
 - **GAP-0115 (P1) CLOSED:** Corrected the PL/pgSQL dollar-quote delimiter in both the tenant migration-jobs upgrade SQL and fresh Central bootstrap. Backend CI applied both paths successfully; PostgreSQL integration confirmed INSERT succeeds while UPDATE/DELETE are rejected by the immutable trigger. Central RLS parity tests confirm the table's platform-admin-only policy contract.
 - Exact verification head: `3d2052ab96c85cd5ba117c5ad5af6481ffd42a91`. Backend Tests run `50425950342` (#4021): **847 passed, 0 failed**; Frontend Build run `50425950361` (#981): **passed**; Tenant Migration PostgreSQL Integration run `50425950402` (#3362): **passed**.
 - No production/customer database, production migration, or deployment was used. PR #24 remains unmerged.
+
+
+## 2026-12-19 — GAP-0119 verified closure
+
+- **GAP-0119 (P2) CLOSED:** Tenant migration inventory no longer counts a NULL child foreign key as an orphan. Nullable references and non-NULL dangling references now occupy distinct diagnostic buckets. The NOT VALID constraint blocker and fail-closed `copyAllowed=false` behavior remain intact.
+- Exact code/test head: `084a778e50ffd354bcd455462bb19bcf395dc481`. Backend Tests run `50426306838` (#4023): **847 passed, 0 failed, 0 skipped**; Frontend Build run `50426306898` (#983): **passed**; Tenant Migration PostgreSQL Integration run `50426307244` (#3364): **passed**.
+- PostgreSQL regression coverage checks both nullable and dangling-reference cases. No production/customer database, migration copy, or deployment was performed. PR #24 remains unmerged.
