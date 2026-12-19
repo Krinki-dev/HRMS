@@ -215,6 +215,10 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   });
   assert.equal(changePasswordResponse.status, 200);
   assert.equal((await tenantDb.users.findUnique({ where: { id: userId } })).token_version, 1);
+  const oldAccessAfterChange = await fetch(`${baseUrl}/me`, {
+    headers: { authorization: `Bearer ${changeLoginBody.data.accessToken}` },
+  });
+  assert.equal(oldAccessAfterChange.status, 401, 'password change must revoke already-issued access tokens too');
   const refreshAfterChange = await fetch(`${baseUrl}/refresh`, {
     method: 'POST',
     headers: { cookie: changeCookie },
@@ -227,6 +231,7 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
     body: JSON.stringify({ email, password: changedPassword, companyId }),
   });
   assert.equal(resetLogin.status, 200);
+  const resetLoginBody = await resetLogin.json();
   const resetLoginCookie = resetLogin.headers.get('set-cookie')?.split(';')[0];
   const resetToken = randomUUID();
   await tenantDb.password_resets.create({
@@ -246,6 +251,10 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   });
   assert.equal(resetResponse.status, 200);
   assert.equal((await tenantDb.users.findUnique({ where: { id: userId } })).token_version, 2);
+  const oldAccessAfterReset = await fetch(`${baseUrl}/me`, {
+    headers: { authorization: `Bearer ${resetLoginBody.data.accessToken}` },
+  });
+  assert.equal(oldAccessAfterReset.status, 401, 'password reset must revoke already-issued access tokens too');
   const refreshAfterReset = await fetch(`${baseUrl}/refresh`, {
     method: 'POST',
     headers: { cookie: resetLoginCookie },
