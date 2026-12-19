@@ -330,6 +330,7 @@ router.put(
   ctrl.toggleLogin
 );
 
+router.get('/:id/addresses', checkPermission('employees', 'view'), ext('getAddresses'));
 router.get('/:id/addresses/:type', checkPermission('employees', 'view'), ext('getAddresses'));
 router.put(
   '/:id/addresses/:type',
