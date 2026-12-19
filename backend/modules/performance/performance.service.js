@@ -292,63 +292,80 @@ const performanceService = {
   },
 
   submitSelfAppraisal: async (db, companyId, employeeId, data) => {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const cycle = await db.appraisal_cycles.findFirst({
-      where: { company_id: companyId, status: 'active' },
-      orderBy: { created_at: 'desc' },
-    });
-    if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      const cycle = await tx.appraisal_cycles.findFirst({
+        where: { company_id: companyId, status: 'active' },
+        orderBy: { created_at: 'desc' },
+      });
+      if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
 
-    const existing = await db.appraisals.findFirst({
-      where: { employee_id: employeeId, cycle_id: cycle.id, type: 'self' },
-    });
-
-    const payload = {
-      employee_id:    employeeId,
-      cycle_id:       cycle.id,
-      type:           'self',
-      goal_ratings:   JSON.stringify(data.goalRatings || []),
-      overall_rating: parseFloat(data.overallRating) || null,
-      comments:       data.comments || null,
-      status:         'submitted',
-      submitted_at:   new Date(),
-      submitted_by:   employeeId,
-    };
-
-    if (existing) return db.appraisals.update({ where: { id: existing.id }, data: payload });
-    return db.appraisals.create({ data: payload });
+      const lockKey = `appraisal:${companyId}:${cycle.id}:${employeeId}:self`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      const payload = {
+        employee_id: employeeId,
+        cycle_id: cycle.id,
+        type: 'self',
+        goal_ratings: JSON.stringify(data.goalRatings || []),
+        overall_rating: parseFloat(data.overallRating) || null,
+        comments: data.comments || null,
+        status: 'submitted',
+        submitted_at: new Date(),
+        submitted_by: employeeId,
+      };
+      const existing = await tx.appraisals.findFirst({
+        where: { employee_id: employeeId, cycle_id: cycle.id, type: 'self' },
+      });
+      if (!existing) return tx.appraisals.create({ data: payload });
+      const updated = await tx.appraisals.updateMany({
+        where: { id: existing.id, employee_id: employeeId, cycle_id: cycle.id, type: 'self' },
+        data: payload,
+      });
+      if (updated.count !== 1) throw new Error('APPRAISAL_SUBMISSION_CONFLICT');
+      return tx.appraisals.findFirst({ where: { id: existing.id, employee_id: employeeId, cycle_id: cycle.id, type: 'self' } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   submitManagerAppraisal: async (db, companyId, managerId, data) => {
-    const manager = await db.users.findFirst({ where: { id: managerId, company_id: companyId, is_active: true }, select: { id: true } });
-    if (!manager) throw new Error('NOT_FOUND');
-    const employee = await requireCompanyEmployee(db, companyId, data.employeeId);
-    const cycle = await db.appraisal_cycles.findFirst({
-      where: { company_id: companyId, status: 'active' },
-      orderBy: { created_at: 'desc' },
-    });
-    if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
+    return db.$transaction(async (tx) => {
+      const manager = await tx.users.findFirst({
+        where: { id: managerId, company_id: companyId, is_active: true },
+        select: { id: true },
+      });
+      if (!manager) throw new Error('NOT_FOUND');
+      await requireCompanyEmployee(tx, companyId, data.employeeId);
+      const cycle = await tx.appraisal_cycles.findFirst({
+        where: { company_id: companyId, status: 'active' },
+        orderBy: { created_at: 'desc' },
+      });
+      if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
 
-    const existing = await db.appraisals.findFirst({
-      where: { employee_id: data.employeeId, cycle_id: cycle.id, type: 'manager' },
-    });
-
-    const payload = {
-      employee_id:           data.employeeId,
-      cycle_id:              cycle.id,
-      type:                  'manager',
-      goal_ratings:          JSON.stringify(data.goalRatings || []),
-      overall_rating:        parseFloat(data.overallRating) || null,
-      comments:              data.comments || null,
-      promotion_recommended: data.promotionRecommended || false,
-      increment_recommended: data.incrementRecommended ? parseInt(data.incrementRecommended) : null,
-      status:                'submitted',
-      submitted_at:          new Date(),
-      submitted_by:          managerId,
-    };
-
-    if (existing) return db.appraisals.update({ where: { id: existing.id }, data: payload });
-    return db.appraisals.create({ data: payload });
+      const lockKey = `appraisal:${companyId}:${cycle.id}:${data.employeeId}:manager`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      const payload = {
+        employee_id: data.employeeId,
+        cycle_id: cycle.id,
+        type: 'manager',
+        goal_ratings: JSON.stringify(data.goalRatings || []),
+        overall_rating: parseFloat(data.overallRating) || null,
+        comments: data.comments || null,
+        promotion_recommended: data.promotionRecommended || false,
+        increment_recommended: data.incrementRecommended ? parseInt(data.incrementRecommended) : null,
+        status: 'submitted',
+        submitted_at: new Date(),
+        submitted_by: managerId,
+      };
+      const existing = await tx.appraisals.findFirst({
+        where: { employee_id: data.employeeId, cycle_id: cycle.id, type: 'manager' },
+      });
+      if (!existing) return tx.appraisals.create({ data: payload });
+      const updated = await tx.appraisals.updateMany({
+        where: { id: existing.id, employee_id: data.employeeId, cycle_id: cycle.id, type: 'manager' },
+        data: payload,
+      });
+      if (updated.count !== 1) throw new Error('APPRAISAL_SUBMISSION_CONFLICT');
+      return tx.appraisals.findFirst({ where: { id: existing.id, employee_id: data.employeeId, cycle_id: cycle.id, type: 'manager' } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   finalizeAppraisal: async (db, companyId, id, data) => {
