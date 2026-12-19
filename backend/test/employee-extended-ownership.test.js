@@ -8,9 +8,11 @@ const requireCompanyEmployee = require('../modules/employees/employeeOwnership.m
 
 const routes = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.routes.js'), 'utf8');
 
-test('all nested employee resources require an active employee owned by the authenticated company', () => {
+test('all nested employee resources share the dynamic parent company-ownership guard', () => {
+  assert.match(routes, /const requireCompanyEmployee = require\('\.\/employeeOwnership\.middleware'\)/);
+  assert.match(routes, /router\.use\('\/:id',[\s\S]*?requireCompanyEmployee\(req, res, next\)/);
   for (const resource of ['addresses', 'education', 'family', 'prev-employment']) {
-    assert.ok(routes.includes(`router.use('/:id/${resource}', requireCompanyEmployee);`));
+    assert.match(routes, new RegExp(`router\\.(?:get|post|put|delete)\\(['"]/:id/${resource}\\b`));
   }
   const middleware = fs.readFileSync(path.join(__dirname, '../modules/employees/employeeOwnership.middleware.js'), 'utf8');
   assert.match(middleware, /id: req\.params\.id/);
