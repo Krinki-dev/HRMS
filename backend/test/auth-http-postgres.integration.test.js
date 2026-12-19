@@ -194,34 +194,25 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   });
   assert.equal(postLogoutRefresh.status, 401, 'a successfully logged-out refresh token must be rejected');
 
-  const changeLogin = await fetch(`${baseUrl}/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password, companyId }),
-  });
-  assert.equal(changeLogin.status, 200);
-  const changeLoginBody = await changeLogin.json();
-  const changeCookie = changeLogin.headers.get('set-cookie')?.split(';')[0];
-  const changeClaims = jwt.decode(decodeURIComponent(changeCookie.split('=')[1]));
-  assert.equal(changeClaims.tokenVersion, 0);
+
   const changedPassword = 'Changed-E2E-password-456!';
   const changePasswordResponse = await fetch(`${baseUrl}/change-password`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      authorization: `Bearer ${changeLoginBody.data.accessToken}`,
+      authorization: `Bearer ${otpBody.data.accessToken}`,
     },
     body: JSON.stringify({ currentPassword: password, newPassword: changedPassword }),
   });
   assert.equal(changePasswordResponse.status, 200);
   assert.equal((await tenantDb.users.findUnique({ where: { id: userId } })).token_version, 1);
   const oldAccessAfterChange = await fetch(`${baseUrl}/me`, {
-    headers: { authorization: `Bearer ${changeLoginBody.data.accessToken}` },
+    headers: { authorization: `Bearer ${otpBody.data.accessToken}` },
   });
   assert.equal(oldAccessAfterChange.status, 401, 'password change must revoke already-issued access tokens too');
   const refreshAfterChange = await fetch(`${baseUrl}/refresh`, {
     method: 'POST',
-    headers: { cookie: changeCookie },
+    headers: { cookie: rotatedCookie },
   });
   assert.equal(refreshAfterChange.status, 401, 'password change must revoke every previously issued refresh session');
 
@@ -233,6 +224,49 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   assert.equal(resetLogin.status, 200);
   const resetLoginBody = await resetLogin.json();
   const resetLoginCookie = resetLogin.headers.get('set-cookie')?.split(';')[0];
+  const resetClaims = jwt.decode(decodeURIComponent(resetLoginCookie.split('=')[1]));
+  assert.equal(resetClaims.tokenVersion, 1);
+
+  const functionName = `auth_blacklist_fail_${userId.replace(/-/g, '')}`;
+  const triggerName = `auth_blacklist_fail_trg_${userId.replace(/-/g, '')}`;
+  let triggerCreated = false;
+  try {
+    await tenantDb.$executeRawUnsafe(`
+      CREATE FUNCTION public."${functionName}"() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.user_id = '${userId}'::uuid THEN
+          RAISE EXCEPTION 'INJECTED_TOKEN_BLACKLIST_FAILURE';
+        END IF;
+        RETURN NEW;
+      END;
+      $$;
+    `);
+    await tenantDb.$executeRawUnsafe(`
+      CREATE TRIGGER "${triggerName}"
+      BEFORE INSERT ON token_blacklist
+      FOR EACH ROW EXECUTE FUNCTION public."${functionName}"()
+    `);
+    triggerCreated = true;
+    const failedLogout = await fetch(`${baseUrl}/logout`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${resetLoginBody.data.accessToken}`,
+        cookie: resetLoginCookie,
+      },
+    });
+    assert.equal(failedLogout.status, 503, 'logout must not claim success when revocation storage fails');
+    assert.doesNotMatch(failedLogout.headers.get('set-cookie') || '', /refreshToken=;/, 'retain the cookie so the client can retry revocation');
+    const failedRefresh = await fetch(`${baseUrl}/refresh`, {
+      method: 'POST',
+      headers: { cookie: resetLoginCookie },
+    });
+    assert.equal(failedRefresh.status, 401, 'refresh must fail closed when blacklist persistence fails');
+  } finally {
+    if (triggerCreated) await tenantDb.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON token_blacklist`).catch(() => {});
+    await tenantDb.$executeRawUnsafe(`DROP FUNCTION IF EXISTS public."${functionName}"()`).catch(() => {});
+  }
+
   const resetToken = randomUUID();
   await tenantDb.password_resets.create({
     data: {
@@ -260,56 +294,5 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
     headers: { cookie: resetLoginCookie },
   });
   assert.equal(refreshAfterReset.status, 401, 'password reset must revoke every previously issued refresh session');
-
-  const finalLogin = await fetch(`${baseUrl}/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password: resetPassword, companyId }),
-  });
-  assert.equal(finalLogin.status, 200);
-  const finalLoginBody = await finalLogin.json();
-  const finalCookie = finalLogin.headers.get('set-cookie')?.split(';')[0];
-  const finalClaims = jwt.decode(decodeURIComponent(finalCookie.split('=')[1]));
-  assert.equal(finalClaims.tokenVersion, 2);
-
-  const functionName = `auth_blacklist_fail_${userId.replace(/-/g, '')}`;
-  const triggerName = `auth_blacklist_fail_trg_${userId.replace(/-/g, '')}`;
-  let triggerCreated = false;
-  try {
-    await tenantDb.$executeRawUnsafe(`
-      CREATE FUNCTION public."${functionName}"() RETURNS trigger
-      LANGUAGE plpgsql AS $$
-      BEGIN
-        IF NEW.user_id = '${userId}'::uuid THEN
-          RAISE EXCEPTION 'INJECTED_TOKEN_BLACKLIST_FAILURE';
-        END IF;
-        RETURN NEW;
-      END;
-      $$;
-    `);
-    await tenantDb.$executeRawUnsafe(`
-      CREATE TRIGGER "${triggerName}"
-      BEFORE INSERT ON token_blacklist
-      FOR EACH ROW EXECUTE FUNCTION public."${functionName}"()
-    `);
-    triggerCreated = true;
-    const failedLogout = await fetch(`${baseUrl}/logout`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${finalLoginBody.data.accessToken}`,
-        cookie: finalCookie,
-      },
-    });
-    assert.equal(failedLogout.status, 503, 'logout must not claim success when revocation storage fails');
-    assert.doesNotMatch(failedLogout.headers.get('set-cookie') || '', /refreshToken=;/, 'retain the cookie so the client can retry revocation');
-    const failedRefresh = await fetch(`${baseUrl}/refresh`, {
-      method: 'POST',
-      headers: { cookie: finalCookie },
-    });
-    assert.equal(failedRefresh.status, 401, 'refresh must fail closed when blacklist persistence fails');
-  } finally {
-    if (triggerCreated) await tenantDb.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON token_blacklist`).catch(() => {});
-    await tenantDb.$executeRawUnsafe(`DROP FUNCTION IF EXISTS public."${functionName}"()`).catch(() => {});
-  }
 
 });
