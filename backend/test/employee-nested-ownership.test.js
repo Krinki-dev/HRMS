@@ -7,7 +7,8 @@ const path = require('node:path');
 const extended = require('../modules/employees/employees.extended.service');
 
 const COMPANY_A = 'company-a';
-const FOREIGN_EMPLOYEE = 'employee-from-company-b';
+const FOREIGN_EMPLOYEE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const ACTIVE_EMPLOYEE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 function foreignParentDb() {
   const db = { employees: { findFirst: async () => null } };
@@ -101,7 +102,7 @@ test('onboarding draft saveStep accepts only an active employee in the same comp
     employees: { findFirst: async ({ where }) => {
       assert.equal(where.company_id, COMPANY_A);
       assert.deepEqual(where.status, { in: ['active', 'probation', 'notice'] });
-      return { id: 'employee-a' };
+      return { id: ACTIVE_EMPLOYEE };
     } },
     employee_onboarding_draft: {
       findFirst: async () => ({ completed_steps: '[]' }),
@@ -109,8 +110,8 @@ test('onboarding draft saveStep accepts only an active employee in the same comp
     },
   };
 
-  await extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, 'employee-a');
-  assert.equal(update.data.employee_id, 'employee-a');
+  await extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, ACTIVE_EMPLOYEE);
+  assert.equal(update.data.employee_id, ACTIVE_EMPLOYEE);
   assert.equal(update.where.company_id, COMPANY_A);
 });
 
