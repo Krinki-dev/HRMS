@@ -289,17 +289,36 @@ const complianceService = {
   },
 
   updateUAN: async (db, companyId, updates) => db.$transaction(async (tx) => {
-    const results = [];
-    for (const update of updates) {
-      if (!update.uanNumber || !String(update.uanNumber).trim()) throw new Error('INVALID_UAN');
+    if (!Array.isArray(updates) || updates.length < 1 || updates.length > 500) {
+      throw new Error('INVALID_UAN_BATCH');
+    }
+
+    const normalized = updates.map((update) => {
+      const employeeId = typeof update?.employeeId === 'string' ? update.employeeId.trim() : '';
+      const uanNumber = typeof update?.uanNumber === 'string' ? update.uanNumber.trim() : '';
+      if (!employeeId || !/^\\d{12}$/.test(uanNumber)) throw new Error('INVALID_UAN');
+      return { employeeId, uanNumber };
+    });
+
+    const employeeIds = normalized.map((update) => update.employeeId);
+    if (new Set(employeeIds).size !== employeeIds.length) throw new Error('DUPLICATE_UAN_EMPLOYEE');
+
+    // Resolve the entire target set before the first write. The transaction
+    // remains all-or-nothing if an employee changes or a later update fails.
+    const employees = await tx.employees.findMany({
+      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (employees.length !== employeeIds.length) throw new Error('NOT_FOUND');
+
+    for (const update of normalized) {
       const result = await tx.employees.updateMany({
         where: { id: update.employeeId, company_id: companyId, deleted_at: null },
-        data: { uan_number: encrypt(String(update.uanNumber).trim()) },
+        data: { uan_number: encrypt(update.uanNumber) },
       });
       if (result.count !== 1) throw new Error('NOT_FOUND');
-      results.push(update.employeeId);
     }
-    return { updated: results.length };
+    return { updated: normalized.length };
   }, { isolationLevel: 'Serializable' }),
 
   esiSummary: async (db, companyId, month, year) => {
