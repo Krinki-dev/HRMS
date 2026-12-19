@@ -22,13 +22,14 @@ test('cycle activation refuses a cycle owned by another company before changing 
 
 test('goal creation rejects a cycle outside the employee company', async () => {
   let createCalled = false;
-  const db = {
+  const tx = {
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     appraisal_cycles: { findFirst: async () => null },
     performance_goals: { create: async () => { createCalled = true; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
-    service.createGoal(db, companyA, 'employee-a', { cycleId: cycleB, title: 'Goal' }),
+    service.createGoal(db, companyA, 'employee-a', { cycleId: cycleB, title: 'Goal', weightage: 20 }),
     /CYCLE_NOT_FOUND/
   );
   assert.equal(createCalled, false);
@@ -46,12 +47,13 @@ test('my-goal listing rejects an employee from another company', async () => {
 
 test('manager appraisal rejects a cross-company employee before writing', async () => {
   let createCalled = false;
-  const db = {
+  const tx = {
     users: { findFirst: async () => ({ id: 'manager-a' }) },
     employees: { findFirst: async () => null },
     appraisal_cycles: { findFirst: async () => ({ id: 'cycle-a' }) },
     appraisals: { findFirst: async () => null, create: async () => { createCalled = true; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
     service.submitManagerAppraisal(db, companyA, 'manager-a', { employeeId: employeeB }),
     /NOT_FOUND/
