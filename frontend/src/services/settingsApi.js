@@ -31,9 +31,9 @@ export const settingsApi = {
   deleteHoliday: (id) => api.delete(`/settings/holidays/${id}`).then(r => r.data),
   loadNationalHolidays: (year) => api.post('/settings/holidays/load-national', { year }).then(r => r.data),
 
-  getNotifications: () => api.get('/settings/notifications').then(r => r.data),
-  saveNotifications: (data) => api.put('/settings/notifications', data).then(r => r.data),
-  testEmail: (toEmail) => api.post('/settings/notifications/test-email', { toEmail }).then(r => r.data),
+  getNotifications: () => api.get('/config/notifications/notifications').then(r => r.data),
+  saveNotifications: (data) => api.put('/config/notifications/notifications', data).then(r => r.data),
+  testEmail: (toEmail) => api.post('/config/notifications/notifications/test-email', { toEmail }).then(r => r.data),
 };
 
 export default settingsApi;
