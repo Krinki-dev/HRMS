@@ -283,31 +283,50 @@ const authService = {
 
   async verifyOtp(db, tenantId, companyId, email, otp, purpose) {
     const identifier = buildOtpIdentifier(tenantId, companyId, email);
-    const otpRecord = await db.otp_store.findFirst({
-      where: {
-        identifier,
-        purpose,
-        expires_at: { gt: new Date() },
-      },
-      orderBy: { created_at: 'desc' },
-    });
-
-    if (!otpRecord) return { valid: false, message: 'Invalid or expired OTP' };
-
-    const otpHash = crypto.createHash('sha256').update(otp.trim()).digest('hex');
-    if (otpHash !== otpRecord.otp_hash) {
-      await db.otp_store.update({
-        where: { id: otpRecord.id },
-        data: { attempts: otpRecord.attempts + 1 }
+    const now = new Date();
+    return db.$transaction(async (tx) => {
+      const otpRecord = await tx.otp_store.findFirst({
+        where: {
+          identifier,
+          purpose,
+          expires_at: { gt: now },
+        },
+        orderBy: { created_at: 'desc' },
       });
-      if (otpRecord.attempts + 1 >= 5) {
-        await db.otp_store.delete({ where: { id: otpRecord.id } });
-      }
-      return { valid: false, message: 'Invalid OTP' };
-    }
 
-    await db.otp_store.delete({ where: { id: otpRecord.id } });
-    return { valid: true };
+      if (!otpRecord) return { valid: false, message: 'Invalid or expired OTP' };
+
+      const otpHash = crypto.createHash('sha256').update(otp.trim()).digest('hex');
+      if (otpHash !== otpRecord.otp_hash) {
+        const attempt = await tx.otp_store.updateMany({
+          where: {
+            id: otpRecord.id,
+            attempts: otpRecord.attempts,
+            expires_at: { gt: now },
+          },
+          data: { attempts: { increment: 1 } },
+        });
+        if (attempt.count === 1) {
+          await tx.otp_store.deleteMany({
+            where: { id: otpRecord.id, attempts: { gte: 5 } },
+          });
+        }
+        return { valid: false, message: 'Invalid OTP' };
+      }
+
+      const consumed = await tx.otp_store.deleteMany({
+        where: {
+          id: otpRecord.id,
+          identifier,
+          purpose,
+          otp_hash: otpHash,
+          expires_at: { gt: now },
+        },
+      });
+      return consumed.count === 1
+        ? { valid: true }
+        : { valid: false, message: 'Invalid or expired OTP' };
+    }, { isolationLevel: 'Serializable' });
   },
 
   async resolveUserIdentity(db, tenantId, email, requestedCompanyId = null) {
