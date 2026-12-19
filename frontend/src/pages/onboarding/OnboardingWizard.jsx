@@ -127,11 +127,11 @@ export default function OnboardingWizard({ onComplete }) {
     let active = true;
     api.get('/platform/onboarding/progress').then((response) => {
       if (!active) return;
-      const progress = response.data?.data?.progress || {};
+      const progress = response.data?.progress || {};
       const next = ['org', 'branding', 'work', 'payroll', 'email', 'compliance', 'documents', 'backup']
         .find((key) => progress[key]?.completed !== true);
       if (next) setStep(STEPS.findIndex((item) => item.key === next));
-      else if (response.data?.data?.isSetupComplete) navigate('/dashboard', { replace: true });
+      else if (response.data?.isSetupComplete) navigate('/dashboard', { replace: true });
       else setStep(STEPS.findIndex((item) => item.key === 'done'));
     }).catch(() => { /* New accounts may not have progress yet; start normally. */ });
     return () => { active = false; };
@@ -197,7 +197,7 @@ export default function OnboardingWizard({ onComplete }) {
         method: method || 'razorpay',
       });
 
-      const orderData = orderResp.data?.data;
+      const orderData = orderResp.data;
 
       if (orderData?.method === 'phonepe' && orderData.redirectUrl) {
         window.location.assign(orderData.redirectUrl);
