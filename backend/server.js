@@ -13,7 +13,7 @@ const { logOcrStatus } = require('./shared/utils/ocrCheck');
 const logger = require('./shared/utils/logger');
 const minio  = require('./shared/utils/minio');
 const { THEME } = require('./shared/utils/uiConstants');
-const { tenantMiddleware } = require('./shared/middleware/tenant');
+const { tenantMiddleware, disconnectTenantDBs } = require('./shared/middleware/tenant');
 const { tenantSessionMiddleware } = require('./shared/middleware/tenantSession');
 // Phase-0: WS ticket-based auth (replaces raw JWT in WS upgrade URL)
 const { consumeTicket } = require('./shared/utils/wsTicket');
@@ -214,6 +214,40 @@ wss.on('connection', (ws, request) => {
   notifSvc.register(identity, ws);
   ws.send(JSON.stringify({ type: 'connected', message: 'Real-time notifications active.' }));
 });
+
+let shutdownStarted = false;
+async function gracefulShutdown(signal) {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  logger.warn(`[Server] ${signal} received; draining HTTP/WebSocket connections and tenant DB clients.`);
+
+  for (const ws of wss.clients) {
+    try { ws.close(1001, 'Server shutting down'); } catch {}
+  }
+
+  const forceTimer = setTimeout(async () => {
+    for (const ws of wss.clients) {
+      try { ws.terminate(); } catch {}
+    }
+    await disconnectTenantDBs().catch((error) => {
+      logger.error('[Server] Tenant DB pool shutdown failed', { error: error.message });
+    });
+    process.exit(1);
+  }, 10000);
+  forceTimer.unref();
+
+  httpServer.close(async () => {
+    clearTimeout(forceTimer);
+    await disconnectTenantDBs().catch((error) => {
+      logger.error('[Server] Tenant DB pool shutdown failed', { error: error.message });
+    });
+    logger.info('[Server] Tenant DB clients disconnected; shutdown complete.');
+    process.exit(0);
+  });
+}
+
+process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 
 async function startServer() {
   // Phase-0: Validate all required env vars at startup — fail fast before any requests
