@@ -376,11 +376,12 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
         return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
       }
       const permissions = safeParseJSON(user.role?.permissions);
-      const accessToken = authService.signAccessToken(user, permissions, tenantId || null);
-      const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null);
+      const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
+      const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
+      const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null);
+      const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null);
       setRefreshCookie(res, refreshToken);
       const tenantInfo = await authService.getTenantInfo(tenantId || null);
-      const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
       const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
       eventNotifier.notifyLogin({
         db: activeDb,
@@ -420,11 +421,12 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
     const { user } = result;
     const permissions = safeParseJSON(user.role?.permissions);
-    const accessToken = authService.signAccessToken(user, permissions, tenantId || null);
-    const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null);
+    const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
+    const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
+    const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null);
+    const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null);
     setRefreshCookie(res, refreshToken);
     const tenantInfo = await authService.getTenantInfo(tenantId || null);
-    const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
     eventNotifier.notifyLogin({
       db: activeDb,
@@ -518,6 +520,17 @@ router.post('/refresh', async (req, res) => {
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
     }
 
+    const centralPrincipal = await authService.getCentralPrincipal(
+      user.id,
+      resolvedCentralTenantId,
+      decoded.centralPrincipalId || null
+    );
+    if (decoded.centralPrincipalId && !centralPrincipal) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Central identity binding changed. Please log in again.', 401);
+    }
+
     // Atomically claim the presented refresh token before issuing its successor.
     // The unique token_hash index makes concurrent replay attempts single-winner.
     const presentedTokenHash = crypto.createHash('sha256').update(token).digest('hex');
@@ -553,11 +566,11 @@ router.post('/refresh', async (req, res) => {
     }
 
     const permissions = safeParseJSON(user.role?.permissions);
-    const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId);
-    const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null);
+    const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
+    const accessToken = authService.signAccessToken(user, permissions, resolvedCentralTenantId, centralPrincipal?.id || null);
+    const rotatedRefreshToken = authService.signRefreshToken(user.id, resolvedCentralTenantId, user.company_id || decoded.companyId || null, centralPrincipal?.id || null);
     setRefreshCookie(res, rotatedRefreshToken);
     const tenantInfo = await authService.getTenantInfo(resolvedCentralTenantId);
-    const isPlatformAdmin = await authService.isPlatformAdmin(user.id);
     const payload = authService.buildUserPayload(user, permissions, tenantInfo, isPlatformAdmin);
     if (isTemporary) await activeDb.$disconnect();
     return sendSuccess(res, { accessToken, user: payload }, 'Token refreshed');
