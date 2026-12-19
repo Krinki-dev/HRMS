@@ -179,7 +179,7 @@ router.post('/bulk-import/xlsx/preview', requireSetupComplete, checkPermission('
   ctrl.previewWorkbookImport
 );
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
-router.get('/export.csv', checkPermission('employees', 'view'), ctrl.downloadExportCsv);
+router.get('/export.csv', checkPermission('employees', 'export'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.downloadExportCsv);
 
 router.get('/deleted', checkPermission('employees', 'view'), ctrl.listDeleted);
 
