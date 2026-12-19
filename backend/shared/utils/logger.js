@@ -3,7 +3,16 @@ const path = require('path');
 
 const { combine, timestamp, printf, colorize, errors, json } = format;
 
-const SENSITIVE_KEY = /(aadhaar|aadhar|pan|uan|esi|gstin|account(number)?|ifsc|otp|password|token|authorization|cookie|dob|dateofbirth|email|phone|mobile)/i;
+const SENSITIVE_TOKENS = new Set([
+  'aadhaar', 'aadhar', 'pan', 'uan', 'esi', 'gstin', 'account', 'ifsc',
+  'otp', 'password', 'token', 'authorization', 'cookie', 'dob',
+  'dateofbirth', 'email', 'phone', 'mobile',
+]);
+
+function isSensitiveKey(key) {
+  const normalized = String(key).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  return normalized.split(/[^a-z0-9]+/).some((part) => SENSITIVE_TOKENS.has(part));
+}
 
 function maskEmail(value) {
   const [local, domain] = String(value).split('@');
@@ -24,7 +33,7 @@ function redactText(value) {
 }
 
 function redactValue(value, key = '', depth = 0) {
-  if (SENSITIVE_KEY.test(key)) {
+  if (isSensitiveKey(key)) {
     if (/email/i.test(key)) return maskEmail(value);
     if (/(phone|mobile)/i.test(key)) return maskPhone(value);
     return '[REDACTED]';
