@@ -65,6 +65,9 @@ const draftService = {
   },
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
+    if (employeeId && (typeof employeeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(employeeId))) {
+      throw new Error('INVALID_EMPLOYEE_ID');
+    }
     if (typeof data === 'string') {
       try { data = JSON.parse(data); } catch { throw new Error('INVALID_DRAFT_DATA'); }
     }
