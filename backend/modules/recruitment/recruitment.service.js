@@ -902,33 +902,50 @@ const recruitmentService = {
     return db.$transaction(async (tx) => {
       const existing = await tx.interviews.findFirst({
         where: { id, candidate: { company_id: companyId, deleted_at: null } },
-        select: { id: true },
+        select: { id: true, candidate_id: true },
       });
       if (!existing) throw new Error('NOT_FOUND');
 
       const interviewerIds = data.interviewerIds !== undefined
         ? await assertCompanyInterviewers(tx, companyId, data.interviewerIds)
         : undefined;
-      return tx.interviews.update({
-        where: { id: existing.id },
+      const updated = await tx.interviews.updateMany({
+        where: { id: existing.id, candidate_id: existing.candidate_id },
         data: {
-          scheduled_at:    data.scheduledAt ? new Date(data.scheduledAt) : undefined,
-          duration_mins:   data.durationMins || undefined,
-          venue:           data.venue ?? undefined,
-          meeting_link:    data.meetingLink ?? undefined,
+          scheduled_at: data.scheduledAt ? new Date(data.scheduledAt) : undefined,
+          duration_mins: data.durationMins || undefined,
+          venue: data.venue ?? undefined,
+          meeting_link: data.meetingLink ?? undefined,
           interviewer_ids: interviewerIds !== undefined ? JSON.stringify(interviewerIds) : undefined,
         },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.interviews.findFirst({
+        where: { id: existing.id, candidate_id: existing.candidate_id },
       });
     }, { isolationLevel: 'Serializable' });
   },
 
   cancelInterview: async (db, companyId, id) => {
-    const existing = await db.interviews.findFirst({
-      where: { id, candidate: { company_id: companyId, deleted_at: null } },
-      select: { id: true },
-    });
-    if (!existing) throw new Error('NOT_FOUND');
-    return db.interviews.update({ where: { id: existing.id }, data: { status: 'cancelled' } });
+    return db.$transaction(async (tx) => {
+      const existing = await tx.interviews.findFirst({
+        where: { id, candidate: { company_id: companyId, deleted_at: null } },
+        select: { id: true, candidate_id: true, status: true },
+      });
+      if (!existing) throw new Error('NOT_FOUND');
+      const updated = await tx.interviews.updateMany({
+        where: {
+          id: existing.id,
+          candidate_id: existing.candidate_id,
+          status: { not: 'cancelled' },
+        },
+        data: { status: 'cancelled' },
+      });
+      if (updated.count === 0 && existing.status !== 'cancelled') throw new Error('NOT_FOUND');
+      return tx.interviews.findFirst({
+        where: { id: existing.id, candidate_id: existing.candidate_id },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   submitFeedback: async (db, companyId, interviewId, interviewerId, data) => {
