@@ -341,6 +341,7 @@ router.post('/upload-xml',
         const compressedBytes = Number(entry.header?.compressedSize) || 0;
         const expandedBytes = Number(entry.header?.size) || 0;
         if (expandedBytes > 10 * 1024 * 1024 ||
+            (expandedBytes > 0 && compressedBytes === 0) ||
             (compressedBytes > 0 && expandedBytes / compressedBytes > 100)) {
           return sendError(res, ERROR_CODES.VALIDATION, 'ZIP XML entry exceeds safe expansion limits.', 400);
         }
