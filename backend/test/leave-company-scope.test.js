@@ -329,6 +329,44 @@ test('leave working-day calculation ignores soft-deleted employee shift assignme
 });
 
 
+test('leave type creation and initial balances share a transaction with locked company employees', async () => {
+  let transactionCalls = 0;
+  let lockQuery;
+  let balanceRows;
+  const tx = {
+    leave_types: {
+      create: async ({ data }) => ({ id: 'leave-type-new', ...data }),
+    },
+    $queryRaw: async (strings, ...values) => {
+      lockQuery = { sql: strings.join('?'), values };
+      return [{ id: 'employee-a' }, { id: 'employee-b' }];
+    },
+    leave_balances: {
+      createMany: async ({ data }) => { balanceRows = data; return { count: data.length }; },
+    },
+  };
+  const db = {
+    $transaction: async (callback) => {
+      transactionCalls++;
+      return callback(tx);
+    },
+  };
+
+  const created = await leaveService.createLeaveType(db, COMPANY_A, {
+    name: 'Annual Leave',
+    code: 'annual',
+    accrualDays: 12,
+  });
+
+  assert.equal(transactionCalls, 1);
+  assert.equal(created.id, 'leave-type-new');
+  assert.match(lockQuery.sql, /company_id = \?/);
+  assert.match(lockQuery.sql, /FOR SHARE/);
+  assert.ok(lockQuery.values.includes(COMPANY_A));
+  assert.deepEqual(balanceRows.map((row) => row.employee_id), ['employee-a', 'employee-b']);
+  assert.ok(balanceRows.every((row) => row.leave_type_id === 'leave-type-new'));
+});
+
 test('manual leave accrual keeps completed balances but explicitly reports an audit write failure', async () => {
   let balanceUpserts = 0;
   let parentLocks = 0;
