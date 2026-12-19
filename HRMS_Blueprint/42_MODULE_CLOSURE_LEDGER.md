@@ -254,3 +254,10 @@ No production/customer database, production migration, live storage/provider ope
 - **GAP-0118 (P2) CLOSED:** Onboarding draft employee links are UUID-validated, bound to an active employee in the authenticated company, and saved with the ownership check inside a Serializable transaction. Foreign employee links are rejected; malformed IDs return a validation error. The migration inventory test now explicitly detects a company-A draft referencing a company-B employee and blocks safe-copy classification.
 - Exact code/test head: `d6662b87d1f5c9deea0088e7e6f38610a19e4d2c`. Backend Tests run `50427124704` (#4026): **849 passed, 0 failed, 0 skipped**; Frontend Build run `50427124707` (#986): **passed**; Tenant Migration PostgreSQL Integration run `50427124678` (#3367): **passed**.
 - No production/customer database, migration copy, or deployment was performed. PR #24 remains unmerged.
+
+
+## 2026-12-19 — GAP-0120 verified closure
+
+- **GAP-0120 (P1) CLOSED at code/CI scope:** Central KYC upgrade migration and fresh SQL bootstrap now have matching tenant-scoped RLS and `(tenant_id, aadhaar_hash)` uniqueness. Disposable PostgreSQL tests verified tenant A/B CRUD isolation, non-owner/non-superuser/non-BYPASSRLS role behavior, platform-admin visibility, and legacy NULL-tenant handling in both upgrade and fresh-bootstrap databases.
+- Exact code/test head: `d6662b87d1f5c9deea0088e7e6f38610a19e4d2c`. Backend Tests run `50427124704` (#4026): **849 passed, 0 failed, 0 skipped**; Frontend Build run `50427124707` (#986): **passed**; Tenant Migration PostgreSQL Integration run `50427124678` (#3367): **passed**.
+- Production Central role attributes and live `pg_policies` were not inspected; those remain a separately approved rollout gate. No production/customer database, migration, backup or deployment operation was performed. PR #24 remains unmerged.
