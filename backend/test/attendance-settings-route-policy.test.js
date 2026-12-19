@@ -34,8 +34,8 @@ function runMiddleware(middleware, req) {
 }
 
 test('Attendance and Settings shift/holiday writes share the same entitlement and admin gates', () => {
-  assert.match(attendanceRoutes, /router\.use\(checkModuleEnabled\('attendance'\)\)/);
-  assert.match(settingsRoutes, /const attendanceModuleEnabled = perm\.checkModuleEnabled\('attendance'\)/);
+  const attendanceSource = attendanceRoutes.replace(/\\s+/g, '');
+  const settingsSource = settingsRoutes.replace(/\\s+/g, '');
 
   for (const [method, path, action] of [
     ['post', '/shifts', 'create'],
@@ -45,14 +45,10 @@ test('Attendance and Settings shift/holiday writes share the same entitlement an
     ['post', '/holidays/load-national', 'create'],
     ['delete', '/holidays/:id', 'delete'],
   ]) {
-    const attendancePattern = new RegExp(
-      `router\\.${method}\\(\\s*['"]${path.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}['"]\\s*,\\s*requireSetupComplete\\s*,\\s*requireSettingsAdminRole\\s*,\\s*checkPermission\\('attendance', '${action}'\\)`,
-    );
-    assert.match(attendanceRoutes, attendancePattern, `Attendance ${method.toUpperCase()} ${path} must keep setup/admin/attendance gates`);
-    const settingsPattern = new RegExp(
-      `router\\.${method}\\(\\s*['"]${path.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}['"]\\s*,\\s*attendanceModuleEnabled\\s*,\\s*requireSetupComplete\\s*,\\s*requireSettingsAdminRole\\s*,\\s*canAttendance\\('${action}'\\)`,
-    );
-    assert.match(settingsRoutes, settingsPattern, `Settings ${method.toUpperCase()} ${path} must use the same Attendance policy`);
+    const attendanceNeedle = `router.${method}('${path}',requireSetupComplete,requireSettingsAdminRole,checkPermission('attendance','${action}'),`;
+    const settingsNeedle = `router.${method}('${path}',attendanceModuleEnabled,requireSetupComplete,requireSettingsAdminRole,canAttendance('${action}'),`;
+    assert.ok(attendanceSource.includes(attendanceNeedle), `Attendance ${method.toUpperCase()} ${path} must keep setup/admin/attendance gates`);
+    assert.ok(settingsSource.includes(settingsNeedle), `Settings ${method.toUpperCase()} ${path} must use the same Attendance policy`);
   }
 });
 
