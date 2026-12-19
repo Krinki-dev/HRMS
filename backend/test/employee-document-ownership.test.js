@@ -33,7 +33,7 @@ function transactionDb({ lockRows = [{ id: EMPLOYEE }], documents = {} } = {}) {
 
 function assertParentLock(event) {
   assert.equal(event.type, 'lock');
-  assert.match(event.sql, /company_id = \\?/);
+  assert.match(event.sql, /company_id = \?/);
   assert.match(event.sql, /deleted_at IS NULL/);
   assert.match(event.sql, /FOR SHARE/);
   assert.deepEqual(event.values, [EMPLOYEE, COMPANY]);
