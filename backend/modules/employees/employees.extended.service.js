@@ -18,35 +18,66 @@ function safeJson(str, fallback = null) {
   try { return str ? JSON.parse(str) : fallback; } catch { return fallback; }
 }
 
-const draftService = {
+async function lockOnboardingDraftEmployee(tx, companyId, employeeId, statusMode = 'any') {
+  if (!companyId || !employeeId) return false;
+  let rows;
+  if (statusMode === 'active') {
+    rows = await tx.$queryRaw`
+      SELECT id FROM employees
+      WHERE id = ${employeeId}
+        AND company_id = ${companyId}
+        AND status = 'active'
+        AND deleted_at IS NULL
+      FOR SHARE
+    `;
+  } else if (statusMode === 'save') {
+    rows = await tx.$queryRaw`
+      SELECT id FROM employees
+      WHERE id = ${employeeId}
+        AND company_id = ${companyId}
+        AND status IN ('active', 'probation', 'notice')
+        AND deleted_at IS NULL
+      FOR SHARE
+    `;
+  } else {
+    rows = await tx.$queryRaw`
+      SELECT id FROM employees
+      WHERE id = ${employeeId}
+        AND company_id = ${companyId}
+        AND deleted_at IS NULL
+      FOR SHARE
+    `;
+  }
+  return rows.length > 0;
+}
 
+const draftService = {
   async getDraft(db, companyId, draftId) {
-    const d = await db.employee_onboarding_draft.findFirst({
-      where: { id: draftId, company_id: companyId, is_complete: false },
+    return db.$transaction(async (tx) => {
+      const d = await tx.employee_onboarding_draft.findFirst({
+        where: { id: draftId, company_id: companyId, is_complete: false },
+      });
+      if (!d) return null;
+      const linkedEmployeeOwned = d.employee_id
+        ? await lockOnboardingDraftEmployee(tx, companyId, d.employee_id, 'active')
+        : false;
+      const step1 = stripSensitiveAadhaarFields(safeJson(d.step1_data, {}));
+      return {
+        id: d.id,
+        employeeId: linkedEmployeeOwned ? d.employee_id : null,
+        currentStep: d.current_step,
+        completedSteps: safeJson(d.completed_steps, []),
+        step1,
+        step2: stripSensitiveAadhaarFields(safeJson(d.step2_data, {})),
+        step3: stripSensitiveAadhaarFields(safeJson(d.step3_data, [])),
+        step4: stripSensitiveAadhaarFields(safeJson(d.step4_data, [])),
+        step5: stripSensitiveAadhaarFields(safeJson(d.step5_data, [])),
+        step6: stripSensitiveAadhaarFields(safeJson(d.step6_data, [])),
+        step7: stripSensitiveAadhaarFields(safeJson(d.step7_data, {})),
+        step8: stripSensitiveAadhaarFields(safeJson(d.step8_data, {})),
+        lastSavedAt: d.last_saved_at,
+      };
     });
-    if (!d) return null;
-    const linkedEmployee = d.employee_id
-      ? await db.employees.findFirst({
-          where: { id: d.employee_id, company_id: companyId, status: 'active', deleted_at: null },
-          select: { id: true },
-        })
-      : null;
-    const step1 = stripSensitiveAadhaarFields(safeJson(d.step1_data, {}));
-    return {
-      id: d.id,
-      employeeId: linkedEmployee?.id || null,
-      currentStep: d.current_step,
-      completedSteps: safeJson(d.completed_steps, []),
-      step1,
-      step2: stripSensitiveAadhaarFields(safeJson(d.step2_data, {})),
-      step3: stripSensitiveAadhaarFields(safeJson(d.step3_data, [])),
-      step4: stripSensitiveAadhaarFields(safeJson(d.step4_data, [])),
-      step5: stripSensitiveAadhaarFields(safeJson(d.step5_data, [])),
-      step6: stripSensitiveAadhaarFields(safeJson(d.step6_data, [])),
-      step7: stripSensitiveAadhaarFields(safeJson(d.step7_data, {})),
-      step8: stripSensitiveAadhaarFields(safeJson(d.step8_data, {})),
-      lastSavedAt: d.last_saved_at,
-    };
   },
 
   async createDraft(db, companyId, createdBy) {
@@ -73,17 +104,8 @@ const draftService = {
     }
     data = stripSensitiveAadhaarFields(data);
     return db.$transaction(async (tx) => {
-      if (employeeId) {
-        const linkedEmployee = await tx.employees.findFirst({
-          where: {
-            id: employeeId,
-            company_id: companyId,
-            deleted_at: null,
-            status: { in: ['active', 'probation', 'notice'] },
-          },
-          select: { id: true },
-        });
-        if (!linkedEmployee) throw new Error('NOT_FOUND');
+      if (employeeId && !await lockOnboardingDraftEmployee(tx, companyId, employeeId, 'save')) {
+        throw new Error('NOT_FOUND');
       }
       const existing = await tx.employee_onboarding_draft.findFirst({
         where: { id: draftId, company_id: companyId },
@@ -114,63 +136,62 @@ const draftService = {
   },
 
   async completeDraft(db, companyId, draftId) {
-    const draft = await db.employee_onboarding_draft.findFirst({
-      where: { id: draftId, company_id: companyId },
-      select: { employee_id: true },
-    });
-    if (!draft) throw new Error('NOT_FOUND');
-    if (draft.employee_id) {
-      const linkedEmployee = await db.employees.findFirst({
-        where: { id: draft.employee_id, company_id: companyId, status: 'active', deleted_at: null },
-        select: { id: true },
+    return db.$transaction(async (tx) => {
+      const draft = await tx.employee_onboarding_draft.findFirst({
+        where: { id: draftId, company_id: companyId },
+        select: { employee_id: true },
       });
-      if (!linkedEmployee) throw new Error('NOT_FOUND');
-    }
-    const updated = await db.employee_onboarding_draft.updateMany({
-      where: { id: draftId, company_id: companyId },
-      data: { is_complete: true, last_saved_at: new Date() },
-    });
-    if (updated.count !== 1) throw new Error('NOT_FOUND');
-    return { completed: true };
+      if (!draft) throw new Error('NOT_FOUND');
+      if (draft.employee_id && !await lockOnboardingDraftEmployee(tx, companyId, draft.employee_id, 'active')) {
+        throw new Error('NOT_FOUND');
+      }
+      const updated = await tx.employee_onboarding_draft.updateMany({
+        where: { id: draftId, company_id: companyId },
+        data: { is_complete: true, last_saved_at: new Date() },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return { completed: true };
+    }, { isolationLevel: 'Serializable' });
   },
 
   async listDrafts(db, companyId, createdBy = null) {
-    const where = {
-      company_id: companyId,
-      is_complete: false,
-      expires_at: { gt: new Date() },
-    };
-    if (createdBy) where.created_by = createdBy;
-
-    const rows = await db.employee_onboarding_draft.findMany({
-      where,
-      orderBy: { last_saved_at: 'desc' },
-      select: {
-        id: true, employee_id: true, current_step: true,
-        completed_steps: true, step1_data: true, last_saved_at: true,
-      },
-    });
-    const linkedEmployeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))];
-    const ownedEmployees = linkedEmployeeIds.length
-      ? await db.employees.findMany({
-          where: { id: { in: linkedEmployeeIds }, company_id: companyId, deleted_at: null },
-          select: { id: true },
-        })
-      : [];
-    const ownedEmployeeIds = new Set(ownedEmployees.map((employee) => employee.id));
-
-    return rows.map(d => {
-      const p = safeJson(d.step1_data);
-      return {
-        draftId: d.id,
-        employeeId: ownedEmployeeIds.has(d.employee_id) ? d.employee_id : null,
-        currentStep: d.current_step,
-        completedSteps: safeJson(d.completed_steps, []),
-        name: p
-          ? `${p.personal?.firstName || ''} ${p.personal?.lastName || ''}`.trim() || 'Incomplete'
-          : 'Incomplete',
-        lastSaved: d.last_saved_at,
+    return db.$transaction(async (tx) => {
+      const where = {
+        company_id: companyId,
+        is_complete: false,
+        expires_at: { gt: new Date() },
       };
+      if (createdBy) where.created_by = createdBy;
+
+      const rows = await tx.employee_onboarding_draft.findMany({
+        where,
+        orderBy: { last_saved_at: 'desc' },
+        select: {
+          id: true, employee_id: true, current_step: true,
+          completed_steps: true, step1_data: true, last_saved_at: true,
+        },
+      });
+      const linkedEmployeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))].sort();
+      const ownedEmployeeIds = new Set();
+      for (const employeeId of linkedEmployeeIds) {
+        if (await lockOnboardingDraftEmployee(tx, companyId, employeeId, 'any')) {
+          ownedEmployeeIds.add(employeeId);
+        }
+      }
+
+      return rows.map(d => {
+        const p = safeJson(d.step1_data);
+        return {
+          draftId: d.id,
+          employeeId: ownedEmployeeIds.has(d.employee_id) ? d.employee_id : null,
+          currentStep: d.current_step,
+          completedSteps: safeJson(d.completed_steps, []),
+          name: p
+            ? `${p.personal?.firstName || ''} ${p.personal?.lastName || ''}`.trim() || 'Incomplete'
+            : 'Incomplete',
+          lastSaved: d.last_saved_at,
+        };
+      });
     });
   },
 };
