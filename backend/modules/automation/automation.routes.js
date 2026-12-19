@@ -26,6 +26,10 @@ router.use(auth);
 router.use(requireCompanyContext);
 
 const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
+function requireHR(req, res, next) {
+  if (!HR.includes(req.user?.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  return next();
+}
 
 const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
 function requireUidaiPortalRelease(req, res, next) {
@@ -54,9 +58,9 @@ const multerStore = multer.diskStorage({
 });
 const upload = multer({
   storage:    multerStore,
-  limits:     { fileSize: 20 * 1024 * 1024 },
+  limits:     { fileSize: 10 * 1024 * 1024, files: 1 },
   fileFilter: (_q, f, cb) => {
-    const ok = ['.zip','.xml','.jpg','.jpeg','.png'].includes(
+    const ok = ['.zip','.xml'].includes(
       path.extname(f.originalname).toLowerCase()
     );
     cb(null, ok);
@@ -293,13 +297,12 @@ router.post('/kyc/start-otp', requireUidaiPortalRelease, async (req, res) => {
 
 router.post('/kyc/upload-xml',
   requireUidaiPortalRelease,
+  requireHR,
   (req, res, next) => upload.single('kycFile')(req, res, err => {
     if (err) return sendError(res, 'UPLOAD_ERROR', err.message, 400);
     next();
   }),
   async (req, res) => {
-    if (!HR.includes(req.user.role))
-      return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
     if (!req.file)
       return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded', 400);
 
@@ -319,15 +322,33 @@ router.post('/kyc/upload-xml',
       if (ext === '.xml') {
         xmlContent = fs.readFileSync(req.file.path, 'utf-8');
       } else if (ext === '.zip') {
-        const zip   = new AdmZip(req.file.path);
-        const entry = zip.getEntries().find(e => e.name.toLowerCase().endsWith('.xml'))
-                   || zip.getEntries()[0];
-        if (!entry)
-          return sendError(res, ERROR_CODES.VALIDATION, 'No XML inside ZIP', 400);
+        const zip = new AdmZip(req.file.path);
+        const entries = zip.getEntries();
+        if (entries.length > 100) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP contains too many entries.', 400);
+        }
+        const totalUncompressedBytes = entries.reduce((sum, entry) =>
+          sum + (Number(entry.header?.size) || 0), 0);
+        if (totalUncompressedBytes > 25 * 1024 * 1024) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP expands beyond the allowed 25 MB limit.', 400);
+        }
+        const xmlEntries = entries.filter((entry) =>
+          !entry.isDirectory && path.extname(entry.entryName).toLowerCase() === '.xml');
+        if (xmlEntries.length !== 1) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP must contain exactly one XML document.', 400);
+        }
+        const entry = xmlEntries[0];
+        const compressedBytes = Number(entry.header?.compressedSize) || 0;
+        const expandedBytes = Number(entry.header?.size) || 0;
+        if (expandedBytes > 10 * 1024 * 1024 ||
+            (expandedBytes > 0 && compressedBytes === 0) ||
+            (compressedBytes > 0 && expandedBytes / compressedBytes > 100)) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'ZIP XML entry exceeds safe expansion limits.', 400);
+        }
         const buf = zip.readFile(entry, shareCode);
-        if (!buf)
-          return sendError(res, ERROR_CODES.VALIDATION,
-            `Cannot decrypt ZIP — share code "${shareCode}" may be wrong`, 400);
+        if (!buf) {
+          return sendError(res, ERROR_CODES.VALIDATION, 'Cannot decrypt ZIP; verify the share code.', 400);
+        }
         xmlContent = buf.toString('utf-8');
       } else {
         return sendError(res, ERROR_CODES.VALIDATION, 'File must be .zip or .xml', 400);
@@ -360,8 +381,11 @@ router.post('/kyc/upload-xml',
         mode,
       });
     } catch (e) {
-      try { fs.unlinkSync(req.file?.path); } catch {}
-      return sendError(res, ERROR_CODES.SERVER, e.message, 500);
+      return sendError(res, ERROR_CODES.SERVER, 'KYC document processing failed.', 500);
+    } finally {
+      if (req.file?.path) {
+        await fs.promises.unlink(req.file.path).catch(() => {});
+      }
     }
   }
 );
