@@ -162,6 +162,9 @@ async function uploadToOneDrive(config, filePath, filename) {
   const tenantId     = config.onedrive_tenant_id || 'common';
   const clientSecret = tryDecrypt(config.onedrive_client_secret_enc);
   const folderPath   = config.onedrive_folder_path || '/HRMS_Backups';
+  const serviceUser  = String(process.env.ONEDRIVE_SERVICE_USER || '').trim();
+  if (!serviceUser) throw new Error('ONEDRIVE_SERVICE_USER must identify the OneDrive service account for app-only Graph access.');
+  const driveRoot = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/root`;
 
   const tokenRes = await fetch(
     `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
@@ -183,7 +186,7 @@ async function uploadToOneDrive(config, filePath, filename) {
   const uploadPath  = `${folderPath}/${filename}`.replace('//', '/');
 
   const uploadRes = await fetch(
-    `https://graph.microsoft.com/v1.0/me/drive/root:${uploadPath}:/content`,
+    `${driveRoot}:${uploadPath}:/content`,
     {
       method:  'PUT',
       headers: {
@@ -238,6 +241,9 @@ async function cleanOldBackups(config, provider) {
       const tenantId     = config.onedrive_tenant_id || 'common';
       const clientSecret = tryDecrypt(config.onedrive_client_secret_enc);
       const folderPath   = config.onedrive_folder_path || '/HRMS_Backups';
+      const serviceUser  = String(process.env.ONEDRIVE_SERVICE_USER || '').trim();
+      if (!serviceUser) throw new Error('ONEDRIVE_SERVICE_USER must identify the OneDrive service account for app-only Graph access.');
+      const driveRoot = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/root`;
 
       // Get Token
       const tokenRes = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
@@ -254,7 +260,7 @@ async function cleanOldBackups(config, provider) {
       if (!token.access_token) return;
 
       // List Files
-      const listRes = await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:${folderPath}:/children`, {
+      const listRes = await fetch(`${driveRoot}:${folderPath}:/children`, {
         headers: { Authorization: `Bearer ${token.access_token}` },
       });
       const list = await listRes.json();
@@ -262,7 +268,7 @@ async function cleanOldBackups(config, provider) {
       if (list.value && Array.isArray(list.value)) {
         for (const item of list.value) {
           if (item.name.startsWith('backup_') && new Date(item.createdDateTime) < cutoffDate) {
-            await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${item.id}`, {
+            await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/items/${item.id}`, {
               method: 'DELETE',
               headers: { Authorization: `Bearer ${token.access_token}` },
             });
