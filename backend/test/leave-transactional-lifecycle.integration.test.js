@@ -333,14 +333,14 @@ test('Leave application, approval, rejection and cancellation transitions are at
         FOR EACH ROW EXECUTE FUNCTION public."${functionName}"()
       `);
       triggerCreated = true;
-      await assert.rejects(apply(9, 'Balance failure should roll back application'), /INJECTED_LEAVE_BALANCE_FAILURE/);
+      await assert.rejects(apply(20, 'Balance failure should roll back application'), /INJECTED_LEAVE_BALANCE_FAILURE/);
     } finally {
       if (triggerCreated) await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON leave_balances`).catch(() => {});
       await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS public."${functionName}"()`).catch(() => {});
     }
 
     const application = await db.leave_applications.findFirst({
-      where: { employee_id: employee.id, from_date: new Date('2027-01-09T00:00:00.000Z') },
+      where: { employee_id: employee.id, from_date: new Date('2027-01-20T00:00:00.000Z') },
     });
     const after = await db.leave_balances.findUnique({
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
@@ -351,7 +351,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
   });
 
   await t.test('approval rolls back its status claim when the balance write fails', async () => {
-    const application = await apply(10, 'Approval balance failure');
+    const application = await apply(21, 'Approval balance failure');
     const before = await db.leave_balances.findUnique({
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
@@ -390,7 +390,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
     const attendance = await db.attendance.findMany({
-      where: { employee_id: employee.id, date: new Date('2027-01-10T00:00:00.000Z') },
+      where: { employee_id: employee.id, date: new Date('2027-01-21T00:00:00.000Z') },
     });
     assert.equal(finalApplication.status, 'pending');
     assert.equal(after.pending, before.pending);
@@ -399,8 +399,8 @@ test('Leave application, approval, rejection and cancellation transitions are at
   });
 
   await t.test('rejection and pending cancellation roll back status when balance release fails', async () => {
-    const rejected = await apply(16, 'Reject balance rollback');
-    const cancelled = await apply(17, 'Cancel balance rollback');
+    const rejected = await apply(22, 'Reject balance rollback');
+    const cancelled = await apply(25, 'Cancel balance rollback');
     const before = await db.leave_balances.findUnique({
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
@@ -451,7 +451,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
   });
 
   await t.test('concurrent cancellation has one winner and reverses the pending balance once', async () => {
-    const application = await apply(19, 'Concurrent cancellation');
+    const application = await apply(26, 'Concurrent cancellation');
     const before = await db.leave_balances.findUnique({
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
     });
