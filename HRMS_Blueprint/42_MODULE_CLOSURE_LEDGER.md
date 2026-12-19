@@ -298,3 +298,14 @@ No production/customer database, production migration, live storage/provider ope
 - **Code commits:** `385ebb3bf3c372e61cecff6a2f5630c5b48c9615` (initial write); `1e014b35fe160bc2353ff834ae27ccdc9ae88d48` (correct transaction boundaries); `7cc73322f1f4171872cf3a3e23afdc9ea5951b30` (stable lock order); `82472f59626824c8c87394a30da0e4f200498903` (restricted-role regression); `d57bca3abf93bcd642af9cdc67cc272c7f4ea555` (unit regressions); `64779e411f0906f04b06c8f42e71296e555c4c1f` (service adjustment); `6d26fdcd5393fdef0015d5dd340b054e459fa33f` (deterministic parent lock ordering).
 - **Verification boundary:** source was re-fetched and manually inspected after the final edit. No tests, CI, full audit, live database, migration, deployment or provider operation was run. Keep GAP-0156 **Fixed — Awaiting Verification** and GAP-0002 / Issue #18 **OPEN P0** until focused tests and required CI are explicitly authorized and pass.
 - **Out of scope:** Leave application decisions/transaction lifecycle already tracked under GAP-0122; production database/catalog state; all other Operational models and access paths; automatic leave accrual scheduling.
+
+
+## 2026-12-19 — GAP-0004 lifecycle / paid-promotion review
+
+- Re-read the active branch signup, storage resolver, payment checkout/verification, paid-storage guard, migration inventory and disposable HTTP/PostgreSQL registration test.
+- Confirmed the registration integration test source covers shared signup, tenant seed, Central identity activation, first login and guarded Platform Admin reactivation. Its disposable DB prerequisites mean source presence is not a passing runtime result; it was not executed in this review.
+- Confirmed paid checkout and post-capture plan activation both require ready UUID-derived dedicated storage. The guard is intentionally retained; shared storage cannot receive paid entitlements.
+- Confirmed the existing tenant migration preview is inventory-only. The repository does not yet contain a reviewed complete table manifest, schema-equivalent destination provisioning, ownership-safe copy engine, write-quiescence/final-sync, verified cutover, rollback or end-to-end paid-promotion proof.
+- Added `HRMS_Blueprint/cycles/CYCLE-01-REMEDIATION-PHASE-145-GAP-0004-LIFECYCLE-AND-PAID-PROMOTION.md` with the impact/threat model, explicit assumptions, safe promotion protocol and blockers.
+- **Status: GAP-0004 remains OPEN / partially implemented.** Do not weaken the payment guard or mutate storage metadata to simulate completion. A generic copy based on incomplete inventory could leak or lose tenant data.
+- No application/test code changed; no tests/CI, DB, migration, payment provider, deployment, customer network or production operation was performed.
