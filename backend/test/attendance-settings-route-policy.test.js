@@ -34,8 +34,8 @@ function runMiddleware(middleware, req) {
 }
 
 test('Attendance and Settings shift/holiday writes share the same entitlement and admin gates', () => {
-  const attendanceSource = attendanceRoutes.replace(/\\s+/g, '');
-  const settingsSource = settingsRoutes.replace(/\\s+/g, '');
+  const attendanceSource = attendanceRoutes.replace(/\s+/g, '');
+  const settingsSource = settingsRoutes.replace(/\s+/g, '');
 
   for (const [method, path, action] of [
     ['post', '/shifts', 'create'],
