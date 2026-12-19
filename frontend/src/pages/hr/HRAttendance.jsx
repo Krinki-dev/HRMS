@@ -10,7 +10,7 @@ export default function HRAttendance(){
  const records=att.data||[];
  const present=records.filter(r=>r.status==="present").length;
  const absent=records.filter(r=>r.status==="absent").length;
- const late=records.filter(r=>r.status==="late").length;
+ const late=records.filter(r=>r.isLateArrival).length;
  return(
  <div>
  <div className="page-header">
