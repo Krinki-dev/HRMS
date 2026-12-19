@@ -36,9 +36,9 @@ const authService = {
     );
   },
 
-  signRefreshToken(userId, centralTenantId = null, companyId = null, centralPrincipalId = null) {
+  signRefreshToken(userId, centralTenantId = null, companyId = null, centralPrincipalId = null, tokenVersion = 0) {
     return jwt.sign(
-      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, centralPrincipalId: centralPrincipalId || null, jti: crypto.randomUUID() },
+      { id: userId, centralTenantId: centralTenantId || null, companyId: companyId || null, centralPrincipalId: centralPrincipalId || null, tokenVersion: Number(tokenVersion) || 0, jti: crypto.randomUUID() },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
     );
