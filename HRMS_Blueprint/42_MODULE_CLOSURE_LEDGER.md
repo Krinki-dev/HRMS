@@ -233,3 +233,10 @@ No production/customer database, production migration, live storage/provider ope
 - **GAP-0112 (P2) CLOSED:** Attendance bulk marking and Leave manual accrual use the declared `audit_logs.new_values` JSON field with company and actor attribution. Audit-store failures are logged with context and surfaced through `auditLogFailed` plus an explicit API warning. Business operations are not rolled back after partial writes; this failure policy is now explicit and tested.
 - Focused success/failure tests cover both writers. Exact code/test head: `c8fddd5fbcbce3bd2606ef204bd22292ab55b613`. Backend Tests run `50425673422` (#4019): **845 passed, 0 failed, 0 skipped**; Frontend Build run `50425673386` (#979): **passed**; Tenant Migration PostgreSQL Integration run `50425673331` (#3360): **passed**.
 - No schema field or production migration was added. No production/customer database or deployment was used. PR #24 remains unmerged; the 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
+
+
+## 2026-12-19 — GAP-0115 verified closure
+
+- **GAP-0115 (P1) CLOSED:** Corrected the PL/pgSQL dollar-quote delimiter in both the tenant migration-jobs upgrade SQL and fresh Central bootstrap. Backend CI applied both paths successfully; PostgreSQL integration confirmed INSERT succeeds while UPDATE/DELETE are rejected by the immutable trigger. Central RLS parity tests confirm the table's platform-admin-only policy contract.
+- Exact verification head: `3d2052ab96c85cd5ba117c5ad5af6481ffd42a91`. Backend Tests run `50425950342` (#4021): **847 passed, 0 failed**; Frontend Build run `50425950361` (#981): **passed**; Tenant Migration PostgreSQL Integration run `50425950402` (#3362): **passed**.
+- No production/customer database, production migration, or deployment was used. PR #24 remains unmerged.
