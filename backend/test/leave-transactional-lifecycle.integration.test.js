@@ -472,4 +472,64 @@ test('Leave application, approval, rejection and cancellation transitions are at
     );
   });
 
+
+  await t.test('approved cancellation rolls back status and balance when attendance restoration fails', async () => {
+    const attendanceDate = new Date('2027-01-27T00:00:00.000Z');
+    await db.attendance.create({
+      data: {
+        employee_id: employee.id,
+        date: attendanceDate,
+        status: 'present',
+        check_in: new Date('2027-01-27T03:30:00.000Z'),
+      },
+    });
+    const application = await apply(27, 'Cancellation attendance rollback');
+    await leaveService.approveLeave(db, application.id, company.id, 'approver', null, true);
+    const before = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    const functionName = `leave_restore_fail_${suffix}`;
+    const triggerName = `leave_restore_fail_trg_${suffix}`;
+    let triggerCreated = false;
+    try {
+      await db.$executeRawUnsafe(`
+        CREATE FUNCTION public."${functionName}"() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+          IF OLD.leave_application_id = '${application.id}' AND NEW.leave_application_id IS NULL THEN
+            RAISE EXCEPTION 'INJECTED_ATTENDANCE_RESTORE_FAILURE';
+          END IF;
+          RETURN NEW;
+        END;
+        $$;
+      `);
+      await db.$executeRawUnsafe(`
+        CREATE TRIGGER "${triggerName}"
+        BEFORE UPDATE ON attendance
+        FOR EACH ROW EXECUTE FUNCTION public."${functionName}"()
+      `);
+      triggerCreated = true;
+      await assert.rejects(
+        leaveService.cancelLeave(db, application.id, employee.id, company.id),
+        /INJECTED_ATTENDANCE_RESTORE_FAILURE/
+      );
+    } finally {
+      if (triggerCreated) await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON attendance`).catch(() => {});
+      await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS public."${functionName}"()`).catch(() => {});
+    }
+
+    const finalApplication = await db.leave_applications.findUnique({ where: { id: application.id } });
+    const after = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    const restored = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: attendanceDate } },
+    });
+    assert.equal(finalApplication.status, 'approved');
+    assert.equal(after.pending, before.pending);
+    assert.equal(after.used, before.used);
+    assert.equal(restored.status, 'on_leave');
+    assert.equal(restored.leave_application_id, application.id);
+  });
+
 });
