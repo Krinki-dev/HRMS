@@ -7,16 +7,52 @@
 **PR:** [#24](https://github.com/Krinki-dev/HRMS/pull/24)  
 **P0 parent issue:** [#18](https://github.com/Krinki-dev/HRMS/issues/18)
 
-## 1. Mandatory operating rules — PR #24 findings first
+## 1. Permanent audit and GAP-correction protocol — user-approved
 
-1. **First priority: close the existing PR #24 gap backlog, one canonical finding at a time.** Do not begin the next improvement cycle until every existing finding in the canonical register has an explicit, evidence-backed disposition.
-2. For each existing GAP ID, inspect the current PR branch source, existing tests, prior phase evidence and related/duplicate IDs. Work the findings strictly in their existing order: **GAP-1, finish and verify it, then GAP-2, and so on**. Do not create minor/major/already-addressed categories or combine separate GAPs into a grouped work item for reporting.
-3. Take each finding through: **inspect → implement only where needed → test → verify → update that same existing GAP row → mark Verified Closed**. A code change or a passing unrelated suite alone never closes a finding.
-4. Keep every existing canonical GAP ID. A rediscovery updates its existing row; do not create a duplicate ID or another phase report for the same root cause. Preserve historical aliases and use the canonical disposition already recorded in the register.
-5. Maintain exactly one active GAP at a time. Do not start the next GAP until the current one has been fixed (where needed), tested, verified and closed with evidence.
-6. Reuse passing tests and existing source evidence. Add only missing tests or controls. Do not repeat broad scans or recreate passing tests without a demonstrated gap.
-7. After the PR #24 backlog is dispositioned and verified, begin the module improvement cycle in dependency order. Work one module at a time, but use the bounded **cycle baseline acceptance** defined below; do not demand that a module become permanently or exhaustively complete.
-8. All work must stay on the existing branch `fix/role-tenant-isolation-ci` and inside existing PR #24. **Do not create another branch or another PR.** The user has explicitly authorized merging PR #24 after all existing GAP findings have been processed and closed, required tests pass, and the final PR state is verified. Do not merge early. Do not touch production/customer databases, live storage, migrations or deployments as part of this remediation.
+**This section is the controlling, stable workflow decision. Do not silently replace it with a different audit cadence.** It supersedes any older wording in this ledger that requires a full 87-model re-audit for every correction, or that requires unrelated GAPs to be processed serially one-by-one.
+
+### A. Full Audit Cycle — discovery across all 87 models
+
+1. At the start of a new full audit cycle, audit the complete 87-model inventory and its relevant access paths to discover and record gaps.
+2. Record the cycle identifier, audit date, 87-model baseline, evidence, discovered GAP IDs, severity and initial status in the canonical Master Gap and Risk Register and this ledger.
+3. This is the broad discovery pass. Do not repeat it merely because one GAP is being corrected.
+4. A later full audit cycle deliberately rechecks all 87 models and can rediscover residual, missed, regressed or newly introduced gaps. That is the planned safety net.
+
+### B. Individual GAP Correction Cycle — impact-scoped
+
+For each discovered GAP, use this fixed sequence:
+
+1. **Understand the finding:** read its canonical GAP entry, acceptance criteria, prior decisions, source evidence and existing tests.
+2. **Impact/assumption analysis first:** before editing code, write down the root-cause hypothesis, assumptions, affected trust boundary/data flow, plausible side effects and likely impacted models/components. Identify what is explicitly out of scope.
+3. **Select a bounded impact set:** inspect only the models, relations, routes, controllers, services, workers, raw SQL, migrations, imports/exports or UI flows that the impact analysis says could be affected. Reuse existing evidence; add to the set only when new evidence justifies it.
+4. **Correct the defect:** implement the smallest safe correction that satisfies the GAP's acceptance criteria.
+5. **Targeted verification:** add/run focused regression tests for the affected paths, plus relevant integration tests and required CI checks. Do not rerun or demand a fresh full 87-model audit for this individual correction.
+6. **Record residual risk:** if a possible issue remains outside the scoped impact or cannot be verified in this correction cycle, record it transparently against the relevant existing GAP or as a deferred/residual item. Do not hide it and do not expand the current correction indefinitely without evidence.
+7. **Close with evidence:** update the same canonical GAP ID with impacted scope, code/test evidence, exact commit SHA, CI run/results and residual-risk disposition. Mark **Verified Closed** only when its own acceptance criteria pass. Otherwise keep it open, blocked or awaiting verification.
+8. Move to another GAP when the current correction batch is adequately verified or explicitly dispositioned; unrelated GAPs do not need to be serially blocked behind it. Preserve one clearly identified active correction focus at a time unless a genuine dependency requires parallel work.
+
+### C. Scope-control rules
+
+- **Full 87-model audit = cycle-level discovery.** **Impact-scoped model checks = GAP-level correction.** Never confuse these two scopes.
+- Do not re-audit all 87 models during every GAP fix. Do not mark unaffected models VERIFIED merely because a neighbouring GAP was corrected.
+- If the impact analysis reveals a wider blast radius than expected, expand only to the newly implicated models/paths and document why.
+- A narrow fix can close its own GAP without certifying the entire 87-model inventory or closing the parent P0 issue.
+- Do not create duplicate GAP IDs. Update the canonical finding and preserve historical aliases/crosswalks.
+- Keep all PR #24 work on `fix/role-tenant-isolation-ci` and within existing PR #24. Do not create another branch or PR. Do not touch production/customer databases, live storage, migrations or deployments as part of this remediation.
+- Any proposed change to this permanent workflow requires explaining the concrete reason and obtaining the user's agreement first.
+
+### D. Durable decision record — required fields for every GAP batch
+
+Record these fields in the canonical register/ledger:
+- Full Audit Cycle ID and source GAP ID.
+- Finding/root cause and acceptance criteria.
+- Assumptions and impact hypothesis (including trust boundary/data flow).
+- In-scope impacted models/components/paths and why each is included.
+- Explicitly excluded scope and rationale.
+- Code changes and exact commit SHA.
+- Focused tests, integration tests and exact-head CI evidence.
+- Residual risks/deferred checks and how the next full audit can rediscover them.
+- Final disposition: Verified Closed, Fixed — Awaiting Verification, Open, Blocked, Accepted Risk or Superseded.
 
 ## 2. Finding and module-cycle states
 
@@ -50,14 +86,15 @@ The baseline is deliberately finite. It is not a claim that every edge case, UX 
 
 ## 3. Execution sequence
 
-### Phase A — close the existing PR #24 gap findings first
+### Phase A — full-cycle discovery and impact-scoped GAP remediation
 
-1. Use `HRMS_Blueprint/37_MASTER_GAP_AND_RISK_REGISTER.md` as the canonical list of findings and preserve its existing IDs and duplicate/supersession crosswalks.
-2. Reconcile the full existing register against the current PR #24 branch and prior evidence. Do not assume old “Open” labels are still true, and do not assume a previous code change means a finding is closed.
-3. Process findings strictly one at a time in canonical order. For the active GAP, record source evidence, required correction (if any), acceptance criteria, test evidence, exact commit SHA and final disposition.
-4. Close the active finding only after its own acceptance criteria are satisfied. Do not group it with another GAP, even if code areas overlap; process the next GAP only after the active one is closed.
-5. Keep progress reporting tied to the current GAP and verified evidence. Do not invent totals from stale snapshots.
-6. Do not start the next improvement cycle until every existing PR #24 finding has a documented final disposition. A blocked or accepted-risk item must be explicitly surfaced; it must not be silently counted as fixed.
+1. At the beginning of each full audit cycle, inspect all 87 models and the associated access paths needed for discovery. Record the complete findings in the canonical Master Gap and Risk Register.
+2. For each finding selected for correction, complete the impact/assumption analysis before code changes. The analysis defines the bounded model/path set for that GAP.
+3. Re-check only that bounded impact set during the correction. Do not repeat the full 87-model audit for each GAP.
+4. Implement the correction, add/run targeted regression coverage, run relevant integration/CI checks, and update the same canonical GAP ID with exact evidence.
+5. Record anything not proven or outside the correction scope as residual risk/deferred work. The next full audit cycle will revisit all 87 models and rediscover any remaining/new gap.
+6. A GAP is Verified Closed only when its own acceptance criteria are met. Closing a narrow GAP does not certify the full model matrix or close parent issue #18.
+7. Keep the active correction focus clear. Do not force unrelated GAPs into a serial queue merely because another GAP is being worked.
 
 ### Phase B — repeatable module improvement cycle
 
