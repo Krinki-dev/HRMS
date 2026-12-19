@@ -10,10 +10,11 @@ const employeeB = 'employee-b';
 
 test('asset allocation rejects an employee from another company', async () => {
   let createCalled = false;
-  const db = {
+  const tx = {
+    $queryRaw: async () => [],
     assets: {
       findFirst: async () => ({ id: assetA, company_id: companyA, status: 'available', condition: 'good' }),
-      update: async () => {},
+      updateMany: async () => ({ count: 1 }),
     },
     employees: { findFirst: async ({ where }) => {
       assert.equal(where.company_id, companyA);
@@ -21,6 +22,7 @@ test('asset allocation rejects an employee from another company', async () => {
     } },
     asset_allocations: { create: async () => { createCalled = true; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
     service.allocate(db, companyA, assetA, { employeeId: employeeB }),
     /NOT_FOUND/
