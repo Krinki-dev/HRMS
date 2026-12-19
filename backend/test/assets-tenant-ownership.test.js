@@ -20,7 +20,7 @@ test('asset allocation rejects an employee from another company', async () => {
       assert.equal(where.company_id, companyA);
       return null;
     } },
-    asset_allocations: { create: async () => { createCalled = true; } },
+    asset_allocations: { findFirst: async () => null, create: async () => { createCalled = true; } },
   };
   const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
