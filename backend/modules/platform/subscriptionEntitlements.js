@@ -16,8 +16,8 @@ function buildFreePlanEntitlements(plan) {
   }
 
   const modules = [...new Set(plan.included_modules.map((module) => module.trim()))];
-  const employeeCap = plan.employee_cap == null ? null : Number(plan.employee_cap);
-  const overagePrice = Number(plan.per_employee_excess_paise ?? 0);
+  const employeeCap = null;
+  const overagePrice = 0;
   if ((employeeCap !== null && (!Number.isSafeInteger(employeeCap) || employeeCap < 1)) ||
       !Number.isSafeInteger(overagePrice) || overagePrice < 0) {
     throw new Error('The Free plan has invalid employee pricing limits');
@@ -77,7 +77,8 @@ function buildTrialPlanEntitlements(plan, selectedAddons = []) {
     throw new Error('One or more selected trial add-ons are not available for this plan');
   }
 
-  const modules = [...new Set([...included, ...requested])];
+  const standardTrialModules = ['employees', 'attendance', 'leave', 'payroll', 'compliance', 'reports', 'automation', 'recruitment', 'performance', 'training', 'expenses', 'assets'];
+  const modules = [...new Set([...standardTrialModules, ...included, ...requested])];
   if (!modules.length) throw new Error('The selected trial plan must define included modules');
   const basePrice = plan.base_price_paise == null ? 0 : Number(plan.base_price_paise);
   const employeeCap = plan.employee_cap == null ? null : Number(plan.employee_cap);
