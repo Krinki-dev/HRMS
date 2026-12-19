@@ -214,8 +214,8 @@ test('onboarding draft saveStep accepts only an active employee in the same comp
   const tx = {
     $queryRaw: async (strings, ...values) => {
       const sql = strings.join('?');
-      assert.match(sql, /company_id = \\?/);
-      assert.match(sql, /status IN \\('active', 'probation', 'notice'\\)/);
+      assert.match(sql, /company_id = \?/);
+      assert.match(sql, /status IN \('active', 'probation', 'notice'\)/);
       assert.match(sql, /FOR SHARE/);
       assert.deepEqual(values, [ACTIVE_EMPLOYEE, COMPANY_A]);
       return [{ id: ACTIVE_EMPLOYEE }];
