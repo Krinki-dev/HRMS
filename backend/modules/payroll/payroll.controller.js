@@ -17,7 +17,7 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'INVALID_BONUS_AMOUNT') return sendError(res, ERROR_CODES.VALIDATION, 'Bonus amount must be a positive whole paise value.', 400);
     if (e.message === 'CANNOT_DELETE_LOCKED')   return sendError(res, ERROR_CODES.VALIDATION,  'Cannot delete a locked run.');
     if (e.message === 'NAME_REQUIRED')          return sendError(res, ERROR_CODES.VALIDATION,  'Name is required.');
-    if (e.message === 'INVALID_SALARY_COMPONENTS') return sendError(res, ERROR_CODES.VALIDATION, 'Salary components must be unique Basic/HRA/DA/TA rules with valid values.', 400);
+    if (e.message === 'INVALID_SALARY_COMPONENTS') return sendError(res, ERROR_CODES.VALIDATION, 'Salary components must use supported unique earning or deduction codes and valid values.', 400);
     if (e.message === 'EMPLOYEE_NOT_FOUND')     return sendError(res, ERROR_CODES.NOT_FOUND,   'Employee not found.', 404);
     if (e.message === 'SALARY_STRUCTURE_NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Salary structure not found for this company.', 404);
     if (e.message === 'STRUCTURE_IN_USE') return sendError(res, ERROR_CODES.VALIDATION, 'This salary structure is referenced by salary history. Create a new structure instead of editing or deleting it.', 409);
