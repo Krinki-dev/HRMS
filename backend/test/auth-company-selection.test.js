@@ -109,5 +109,8 @@ test('authentication fails closed when a user references a foreign-company Emplo
 
   const ottStart = routes.indexOf("router.post('/ott/exchange'");
   assert.notEqual(ottStart, -1);
-  assert.match(routes.slice(ottStart), /authService\.hasValidCompanyRelations\(user\)/);
+  const ottRoute = routes.slice(ottStart, routes.indexOf('\n});', ottStart));
+  assert.match(ottRoute, /Cross-tenant one-time token exchange is temporarily disabled/);
+  assert.match(ottRoute, /410/);
+  assert.doesNotMatch(ottRoute, /authService\.hasValidCompanyRelations/);
 });
