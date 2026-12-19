@@ -783,6 +783,9 @@ const attendanceService = {
     return db.holidays.update({ where: { id: holiday.id }, data: { deleted_at: new Date() } });
   },
 
+  loadNationalHolidays: async (db, companyId, year) =>
+    settingsService.loadNationalHolidays(db, companyId, year),
+
   monthlyReport: async (db, companyId, month, year) => {
     const m     = parseInt(month);
     const y     = parseInt(year);

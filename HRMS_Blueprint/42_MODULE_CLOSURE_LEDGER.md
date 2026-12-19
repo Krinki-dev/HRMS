@@ -184,13 +184,13 @@ A CI failure on a different ref must not be attributed to PR #24. Compare the fa
 
 Issue #18 remains **OPEN P0**. The model matrix checkpoint remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Selected module fixes and passing tests are meaningful progress, but they are not full 87-model certification.
 
-PR #24 merged into `main` at `949518599b8df39bfb8fa7e0352b776e4ce8`; PR #25 at `1705d718f1af3c5aa500581c7cea2ec3b2700492`; PR #26 at `60cd665e4c17c833b667ed6aecafc934ee540f38`; PR #27 at `81d33c5441bf3e9e871ac4657085b2d9c60e2113`. PR #28 is the active evidence-reconciliation continuation. No production/customer database, production migration, live storage/provider operation or deployment was used.
+PR #24 merged into `main` at `949518599b8df39bfb8fa7e0352b776e4ce8`; PR #25 at `1705d718f1af3c5aa500581c7cea2ec3b2700492`; PR #26 at `60cd665e4c17c833b667ed6aecafc934ee540f38`; PR #27 at `81d33c5441bf3e9e871ac4657085b2d9c60e2113`; PR #28 at `0d0e55ddcc10c65d9c990314f142e4e1f468558e`. PR #29 is the active Attendance contract continuation. No production/customer database, production migration, live storage/provider operation or deployment was used.
 
 
 ## 8. Current repository and merge instruction (latest user-confirmed)
 
 - Start each authorized work batch from the latest `main` commit on a separate working branch; do not commit directly to `main`.
-- Current working branch: `fix/gap-0083-expense-approval-atomicity-2026-12-19`, created from PR #27 merge commit `81d33c5441bf3e9e871ac4657085b2d9c60e2113`. Current PR: [#28](https://github.com/Krinki-dev/HRMS/pull/28).
+- Current working branch: `fix/gap-0071-attendance-contract-2026-12-19`, created from PR #28 merge commit `0d0e55ddcc10c65d9c990314f142e4e1f468558e`. Current PR: [#29](https://github.com/Krinki-dev/HRMS/pull/29).
 - Continue the agreed open-GAP sequence. Do not start GAP-0003 until GAP-0002 is fully dispositioned with model × route/service/worker/raw-SQL/import/export evidence and its acceptance criteria.
 - Run focused tests and required PR CI for the authorized batch. Before merging, verify the final head SHA, all required checks, complete PR diff and GitHub mergeability. Merge only after those gates pass; otherwise keep the PR open and report the blocker.
 - GAP-0004 remains explicitly on hold. Do not touch it unless the user lifts the hold.
@@ -352,3 +352,14 @@ PR #24 merged into `main` at `949518599b8df39bfb8fa7e0352b776e4ce8`; PR #25 at `
 - Phase 149 records evidence reconciliation only; no source code changes for GAP-0083 or GAP-0084 were needed in PR #28.
 - GAP-0083 and GAP-0084 are fixed for the reviewed paths. GAP-0002 / Issue #18 remains OPEN P0 at **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
 - No production/customer database, live migration, deployment, provider operation or destructive action was used. GAP-0004 remains on hold.
+
+
+## 2026-12-19 — PR #28 merged; PR #29 Attendance contract continuation
+
+- PR #28 merged into `main` at `0d0e55ddcc10c65d9c990314f142e4e1f468558e`; it reconciled GAP-0083 expense approval and GAP-0084 asset branch ownership with exact-head evidence from PR #27's green 881-test run.
+- New PR #29 branch `fix/gap-0071-attendance-contract-2026-12-19` was created from that exact main commit; no direct `main` edits were made.
+- PR #29 adds the missing Attendance `loadNationalHolidays` service delegate to canonical Settings and a controller/service contract regression test.
+- Exact PR #29 code/test head `6670031aad3fb7c00965cf4602c7381a7c1cb835`: Backend Tests run `50480457316` (#4225) **883 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `50480457317` (#3566) **passed**. Both new contract tests executed and passed.
+- GAP-0071 is fixed for the missing Attendance service method contract. GAP-0073 remains open for separate route authorization/setup policy differences.
+- GAP-0002 / Issue #18 remains OPEN P0 at **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. GAP-0004 remains on hold.
+- No production/customer database, live migration, deployment, provider operation or destructive action was used.
