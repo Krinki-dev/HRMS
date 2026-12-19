@@ -339,6 +339,7 @@ router.post(
   '/:id/documents',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   rejectAadhaarDocumentType,
   ctrl.addDocument
 );
@@ -346,6 +347,7 @@ router.delete(
   '/:id/documents/:did',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
+  checkSensitivePermission('employees', 'edit_sensitive'),
   ctrl.deleteDocument
 );
 
