@@ -352,8 +352,9 @@ const emailService = {
 
   async sendLeaveUpdate(db, companyId, { email, name, status, leaveType, fromDate, toDate, days, rejectionReason }) {
     const colorMap = { approved: '#16A34A', rejected: '#DC2626', cancelled: '#6B7280' };
-    const color    = colorMap[status] || '#1E40AF';
-    const label    = status.charAt(0).toUpperCase() + status.slice(1);
+    const safeStatus = Object.prototype.hasOwnProperty.call(colorMap, status) ? status : 'updated';
+    const color    = colorMap[safeStatus] || '#1E40AF';
+    const label    = safeStatus.charAt(0).toUpperCase() + safeStatus.slice(1);
     const fmt      = (d) => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     const html = baseTemplate(`
       <div class="header" style="background:${color}">
@@ -409,12 +410,17 @@ const emailService = {
     });
   },
 
-  async sendCustom(db, companyId, { to, subject, html, attachments }) {
-    return send(db, companyId, { to, subject, html, attachments });
+  async sendCustom(db, companyId, { to, subject, html, attachments, trustedHtml = false }) {
+    const safeHtml = trustedHtml === true
+      ? html
+      : `<div>${escapeHtml(html)}</div>`;
+    return send(db, companyId, { to, subject, html: safeHtml, attachments });
   },
 
 };
 
 emailService.invalidateTransportCache = invalidateTransportCache;
+emailService.escapeHtml = escapeHtml;
+emailService.safeEmailUrl = safeEmailUrl;
 
 module.exports = emailService;
