@@ -159,3 +159,25 @@ test('onboarding draft reads suppress foreign employee identifiers and completio
     /NOT_FOUND/,
   );
 });
+
+
+test('onboarding draft saveStep rejects malformed employee UUID before any database lookup', async () => {
+  let employeeLookup = false;
+  let draftLookup = false;
+  let draftUpdate = false;
+  const db = {
+    employees: { findFirst: async () => { employeeLookup = true; return null; } },
+    employee_onboarding_draft: {
+      findFirst: async () => { draftLookup = true; return { completed_steps: '[]' }; },
+      updateMany: async () => { draftUpdate = true; return { count: 1 }; },
+    },
+  };
+
+  await assert.rejects(
+    () => extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, 'not-a-uuid'),
+    { message: 'INVALID_EMPLOYEE_ID' }
+  );
+  assert.equal(employeeLookup, false);
+  assert.equal(draftLookup, false);
+  assert.equal(draftUpdate, false);
+});
