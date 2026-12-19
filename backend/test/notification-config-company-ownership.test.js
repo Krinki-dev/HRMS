@@ -100,6 +100,7 @@ test('notification test-email does not mark a reassigned config verified', async
   const calls = [];
   nodemailer.createTransport = () => ({
     verify: async () => true,
+    close: () => {},
     sendMail: async () => {
       sent = true;
       return { messageId: 'stubbed-message' };
