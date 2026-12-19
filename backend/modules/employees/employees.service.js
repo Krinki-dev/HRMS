@@ -707,11 +707,11 @@ const employeeService = {
       await lockCompanyEmployee(tx, companyId, employeeId);
       return tx.employee_documents.create({
         data: {
-          employee_id: employeeId,
+          employee: { connect: { id: employeeId } },
           document_type: data.documentType,
           document_name: data.documentName,
-          document_number: data.documentNumber || null,
-          file_name: data.fileName || null,
+          document_number: data.documentNumber || '',
+          file_name: data.fileName || '',
           file_url: data.fileUrl || '',
           expiry_date: data.expiryDate ? new Date(data.expiryDate) : null,
           is_verified: false,
