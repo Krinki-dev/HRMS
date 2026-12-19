@@ -27,6 +27,9 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
   const leaveTypeB = await db.leave_types.create({
     data: { company_id: companyB.id, name: 'Company B Confidential Leave', code: 'B-CONFIDENTIAL' },
   });
+  const leaveTypeDeleteA = await db.leave_types.create({
+    data: { company_id: companyA.id, name: 'Company A Deletable Leave', code: 'A-DELETE' },
+  });
   const corruptBalance = await db.leave_balances.create({
     data: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, year: 2026, opening: 50 },
   });
@@ -48,7 +51,7 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     await db.employee_leave_locks.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
-    await db.leave_types.deleteMany({ where: { id: { in: [leaveTypeA.id, leaveTypeB.id] } } });
+    await db.leave_types.deleteMany({ where: { id: { in: [leaveTypeA.id, leaveTypeB.id, leaveTypeDeleteA.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
@@ -108,5 +111,37 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
       await db.leave_applications.count({ where: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, from_date: new Date('2026-12-17T00:00:00.000Z') } }),
       0,
     );
+  });
+}  await t.test('leave type update and delete reject foreign ownership and preserve same-company controls', async () => {
+    const beforeForeign = await db.leave_types.findUnique({
+      where: { id: leaveTypeB.id },
+      select: { name: true, is_active: true, deleted_at: true },
+    });
+
+    await assert.rejects(
+      () => leave.updateLeaveType(db, leaveTypeB.id, companyA.id, { name: 'Company A takeover' }),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => leave.deleteLeaveType(db, leaveTypeB.id, companyA.id),
+      { message: 'NOT_FOUND' },
+    );
+
+    const afterForeign = await db.leave_types.findUnique({
+      where: { id: leaveTypeB.id },
+      select: { name: true, is_active: true, deleted_at: true },
+    });
+    assert.deepEqual(afterForeign, beforeForeign);
+
+    const updatedOwn = await leave.updateLeaveType(db, leaveTypeA.id, companyA.id, { name: 'Company A Annual Leave Updated' });
+    assert.equal(updatedOwn.name, 'Company A Annual Leave Updated');
+
+    await leave.deleteLeaveType(db, leaveTypeDeleteA.id, companyA.id);
+    const deletedOwn = await db.leave_types.findUnique({
+      where: { id: leaveTypeDeleteA.id },
+      select: { is_active: true, deleted_at: true },
+    });
+    assert.equal(deletedOwn.is_active, false);
+    assert.ok(deletedOwn.deleted_at);
   });
 });
