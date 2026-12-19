@@ -100,15 +100,14 @@ test('leave type deletion refuses a record owned by another company', async () =
   let updateCalled = false;
   const db = baseDb({
     leave_types: {
-      findFirst: async () => null,
-      update: async () => { updateCalled = true; },
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
     },
   });
   await assert.rejects(
     leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A),
     /NOT_FOUND/
   );
-  assert.equal(updateCalled, false);
+  assert.equal(updateCalled, true, 'the scoped conditional write is attempted and rejects the foreign ID');
 });
 
 test('leave type update repeats id and company ownership in the conditional write', async () => {
