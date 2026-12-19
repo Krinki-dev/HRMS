@@ -415,7 +415,7 @@ function scheduleAll() {
       }));
 
       for (const config of configs) {
-        if (config.backup_time === currentTime) {
+        if (config.schedule_time === currentTime) {
           runBackup(centralPrisma, config.company_id).catch(err => {
             logger.error(`[Backup] Scheduled run failed for ${config.company_id}:`, err.message);
           });
