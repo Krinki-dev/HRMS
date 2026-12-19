@@ -226,3 +226,10 @@ No production/customer database, production migration, live storage/provider ope
 - **GAP-0114 (P2) CLOSED:** All six interview/offer controller actions pass the request-scoped Prisma client and authenticated company ID correctly. Company-scoped interview/offer service operations and assigned same-company interviewer checks are covered by focused tests and two-company PostgreSQL integration.
 - Exact code/test head: `cd86d161b281f69bd64e5761cca5b5a1d48d8ba6`. Backend Tests run `50425171038` (#4013): **842 passed, 0 failed, 0 skipped**; Frontend Build run `50425171082` (#973): **passed**; Tenant Migration PostgreSQL Integration run `50425171307` (#3354): **passed**.
 - These are scoped GAP closures only. The 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**; no production/customer database, production migration, deployment or live provider operation was used. PR #24 remains unmerged.
+
+
+## 2026-12-19 — GAP-0112 verified closure
+
+- **GAP-0112 (P2) CLOSED:** Attendance bulk marking and Leave manual accrual use the declared `audit_logs.new_values` JSON field with company and actor attribution. Audit-store failures are logged with context and surfaced through `auditLogFailed` plus an explicit API warning. Business operations are not rolled back after partial writes; this failure policy is now explicit and tested.
+- Focused success/failure tests cover both writers. Exact code/test head: `c8fddd5fbcbce3bd2606ef204bd22292ab55b613`. Backend Tests run `50425673422` (#4019): **845 passed, 0 failed, 0 skipped**; Frontend Build run `50425673386` (#979): **passed**; Tenant Migration PostgreSQL Integration run `50425673331` (#3360): **passed**.
+- No schema field or production migration was added. No production/customer database or deployment was used. PR #24 remains unmerged; the 87-model matrix remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
