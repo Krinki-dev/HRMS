@@ -225,7 +225,9 @@ async function gracefulShutdown(signal) {
     try { ws.close(1001, 'Server shutting down'); } catch {}
   }
 
+  const stopAutomationWorker = require('./modules/automation/automation.queue').stopWorker;
   const forceTimer = setTimeout(async () => {
+    await stopAutomationWorker().catch((error) => logger.error('[Server] Automation worker shutdown failed', { error: error.message }));
     for (const ws of wss.clients) {
       try { ws.terminate(); } catch {}
     }
@@ -238,6 +240,7 @@ async function gracefulShutdown(signal) {
 
   httpServer.close(async () => {
     clearTimeout(forceTimer);
+    await stopAutomationWorker().catch((error) => logger.error('[Server] Automation worker shutdown failed', { error: error.message }));
     await disconnectTenantDBs().catch((error) => {
       logger.error('[Server] Tenant DB pool shutdown failed', { error: error.message });
     });
