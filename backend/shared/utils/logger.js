@@ -22,7 +22,7 @@ function maskEmail(value) {
 
 function maskPhone(value) {
   const digits = String(value).replace(/\D/g, '');
-  return digits.length >= 4 ? \`******\${digits.slice(-4)}\` : '[REDACTED]';
+  return digits.length >= 4 ? '******' + digits.slice(-4) : '[REDACTED]';
 }
 
 function redactText(value) {
