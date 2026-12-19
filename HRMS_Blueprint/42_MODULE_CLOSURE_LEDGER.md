@@ -184,13 +184,13 @@ A CI failure on a different ref must not be attributed to PR #24. Compare the fa
 
 Issue #18 remains **OPEN P0**. The model matrix checkpoint remains **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. Selected module fixes and passing tests are meaningful progress, but they are not full 87-model certification.
 
-PR #24 merged into `main` at `949518599b8df39bfb8fa7e0352b776e4ce8`. PR #25 merged at `1705d718f1af3c5aa500581c7cea2ec3b2700492`. PR #26 is the active continuation and remains open pending final exact-head verification and merge. No production/customer database, production migration, live storage/provider operation or deployment was used.
+PR #24 merged into `main` at `949518599b8df39bfb8fa7e0352b776e4ce8`. PR #25 merged at `1705d718f1af3c5aa500581c7cea2ec3b2700492`; PR #26 merged at `60cd665e4c17c833b667ed6aecafc934ee540f38`. PR #27 is the active continuation and remains open pending final exact-head verification and merge. No production/customer database, production migration, live storage/provider operation or deployment was used.
 
 
 ## 8. Current repository and merge instruction (latest user-confirmed)
 
 - Start each authorized work batch from the latest `main` commit on a separate working branch; do not commit directly to `main`.
-- Current working branch: `fix/gap-0002-next-batch-2026-12-19`, created from PR #25 merge commit `1705d718f1af3c5aa500581c7cea2ec3b2700492`. Current PR: [#26](https://github.com/Krinki-dev/HRMS/pull/26).
+- Current working branch: `fix/gap-0002-onboarding-draft-locks-2026-12-19`, created from PR #26 merge commit `60cd665e4c17c833b667ed6aecafc934ee540f38`. Current PR: [#27](https://github.com/Krinki-dev/HRMS/pull/27).
 - Continue the agreed open-GAP sequence. Do not start GAP-0003 until GAP-0002 is fully dispositioned with model × route/service/worker/raw-SQL/import/export evidence and its acceptance criteria.
 - Run focused tests and required PR CI for the authorized batch. Before merging, verify the final head SHA, all required checks, complete PR diff and GitHub mergeability. Merge only after those gates pass; otherwise keep the PR open and report the blocker.
 - GAP-0004 remains explicitly on hold. Do not touch it unless the user lifts the hold.
@@ -331,4 +331,14 @@ PR #24 merged into `main` at `949518599b8df39bfb8fa7e0352b776e4ce8`. PR #25 merg
 - Exact PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71`: Backend Tests run `50478827452` (#4213) **881 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `50478827488` (#3554) **passed**. New bank/document lock, foreign-child-ID and same-company positive-control tests executed and passed.
 - PR #26's first CI run found legacy document-test mocks, a storage-validation-order assertion, and a missing Prisma Employee relation connection in the positive document-create path. These were corrected; the final exact-head run passed. One unrelated payroll integration test also transiently returned `RUN_ALREADY_PROCESSING` on the failed run; it passed on the final exact-head run.
 - `employee_bank_accounts` and `employee_documents` remain NEEDS_RECHECK; this is scoped evidence only. GAP-0002 / Issue #18 remains OPEN P0 at **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
+- No production/customer database, live migration, deployment, provider operation or destructive action was used. GAP-0004 remains on hold.
+
+
+## 2026-12-19 — PR #26 merged; PR #27 onboarding-draft continuation
+
+- PR #26 merged into `main` at `60cd665e4c17c833b667ed6aecafc934ee540f38` after final-head Backend Tests 881/881 (0 failed/skipped) and Tenant Migration PostgreSQL Integration passed.
+- New PR #27 branch `fix/gap-0002-onboarding-draft-locks-2026-12-19` was created from that exact main commit; no direct `main` edits were made.
+- PR #27 holds a transaction-bound Employee `FOR SHARE` lock for onboarding-draft detail/list/save/completion when a draft references an Employee. It preserves the existing status policy and locks multiple list-linked Employees in sorted order.
+- Exact PR #27 code/test head `cbc9841eb58650768bc6a7b9a71978607dd2accf`: Backend Tests run `50479483554` (#4218) **881 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run `50479483769` (#3559) **passed**. New lock-predicate/status-policy unit tests and existing restricted-role two-company corrupted-link integration passed.
+- `employee_onboarding_draft` remains NEEDS_RECHECK; this is scoped evidence only. GAP-0002 / Issue #18 remains OPEN P0 at **70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**.
 - No production/customer database, live migration, deployment, provider operation or destructive action was used. GAP-0004 remains on hold.
