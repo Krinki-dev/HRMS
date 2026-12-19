@@ -14,6 +14,7 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const { sendError }       = require('../../shared/utils/response');
+const { scanBuffer } = require('../../shared/utils/clamavScanner');
 
 const UPLOAD_DIR = path.join(__dirname, '../../../uploads/employees');
 
@@ -77,6 +78,32 @@ const workbookUpload = multer({
 router.use(auth);
 router.use(requireCompanyContext);
 router.use(checkModuleEnabled('employees'));
+
+async function validateAndScanEmployeeDocument(req, res, next) {
+  const file = req.file;
+  if (!file?.buffer) {
+    return sendError(res, 'VALIDATION', 'An employee document file is required.', 400);
+  }
+
+  const signatures = {
+    'application/pdf': file.buffer.subarray(0, 5).toString() === '%PDF-',
+    'image/jpeg': file.buffer[0] === 0xff && file.buffer[1] === 0xd8 && file.buffer[2] === 0xff,
+    'image/png': file.buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+  };
+  if (!signatures[file.mimetype]) {
+    return sendError(res, 'VALIDATION', 'Uploaded document content does not match its declared file type.', 400);
+  }
+
+  try {
+    await scanBuffer(file.buffer);
+    return next();
+  } catch (error) {
+    if (error.message === 'MALWARE_DETECTED') {
+      return sendError(res, 'VALIDATION', 'Uploaded document failed malware scanning.', 400);
+    }
+    return sendError(res, 'ERR_UPLOAD_SCAN', 'Document upload is unavailable because malware scanning could not be completed.', 503);
+  }
+}
 
 function rejectAadhaarDocumentType(req, res, next) {
   const documentType = String(req.body?.documentType || '').toLowerCase();
@@ -298,6 +325,7 @@ router.post(
       if (err) return sendError(res, 'VALIDATION', err.message || 'Document upload failed.', 400);
       next();
     }),
+  validateAndScanEmployeeDocument,
   rejectAadhaarDocumentType,
   ctrl.uploadDocument
 );
