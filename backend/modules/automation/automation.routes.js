@@ -444,7 +444,7 @@ router.get('/task/:taskId', requireUidaiPortalRelease, async (req, res) => {
   try {
     if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
     const task = await req.db.automation_tasks.findFirst({
-      where: { id: req.params.taskId, company_id: req.user.companyId },
+      where: { id: req.params.taskId, company_id: req.user.companyId, task_type: { not: 'aadhaar_kyc' } },
       include: { logs: { orderBy: { step_number: 'asc' } } },
     });
     if (!task) return sendError(res, ERROR_CODES.NOT_FOUND, 'Task not found', 404);
