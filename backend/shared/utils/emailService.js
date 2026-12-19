@@ -8,16 +8,40 @@ const { centralPrisma } = require('./centralPrisma');
 const { withPlatformAdminRLS } = require('./rlsContext');
 const { buildSmtpTransportOptions } = require('../../modules/platform/smtpTransportOptions');
 
-const transporterCache = {};
+const transporterCache = new Map();
+const MAX_CACHED_TRANSPORTERS = 20;
+
+function closeTransporter(transporter) {
+  try { transporter?.close?.(); } catch (error) {
+    logger.warn('[EmailService] SMTP transporter close failed:', error.message);
+  }
+}
+
+function invalidateTransportCache(config = null) {
+  if (!config) {
+    for (const transporter of transporterCache.values()) closeTransporter(transporter);
+    transporterCache.clear();
+    return;
+  }
+  const key = getCacheKey(config);
+  const transporter = transporterCache.get(key);
+  if (transporter) closeTransporter(transporter);
+  transporterCache.delete(key);
+}
 
 function getCacheKey(cfg) {
   const passFingerprint = crypto.createHash('sha256').update(String(cfg.pass || '')).digest('hex');
-  return `${cfg.host}:${cfg.port}:${cfg.user}:${passFingerprint}`;
+  return `${cfg.host}:${cfg.port}:${cfg.secure === true ? 'tls' : 'plain'}:${cfg.user}:${passFingerprint}`;
 }
 
 function getTransporter(smtpConfig) {
   const key = getCacheKey(smtpConfig);
-  if (transporterCache[key]) return transporterCache[key];
+  if (transporterCache.has(key)) {
+    const cached = transporterCache.get(key);
+    transporterCache.delete(key);
+    transporterCache.set(key, cached);
+    return cached;
+  }
 
   const transporter = nodemailer.createTransport(buildSmtpTransportOptions({
     host: smtpConfig.host,
@@ -27,9 +51,12 @@ function getTransporter(smtpConfig) {
     pass: smtpConfig.pass,
   }));
 
-  transporterCache[key] = transporter;
-  const cacheKeys = Object.keys(transporterCache);
-  if (cacheKeys.length > 20) delete transporterCache[cacheKeys[0]];
+  transporterCache.set(key, transporter);
+  while (transporterCache.size > MAX_CACHED_TRANSPORTERS) {
+    const oldestKey = transporterCache.keys().next().value;
+    closeTransporter(transporterCache.get(oldestKey));
+    transporterCache.delete(oldestKey);
+  }
   return transporter;
 }
 
@@ -158,7 +185,7 @@ const emailService = {
       await transporter.verify();
       
       const key = getCacheKey(smtpConfig);
-      delete transporterCache[key];
+      invalidateTransportCache(smtpConfig);
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };
@@ -368,5 +395,7 @@ const emailService = {
   },
 
 };
+
+emailService.invalidateTransportCache = invalidateTransportCache;
 
 module.exports = emailService;
