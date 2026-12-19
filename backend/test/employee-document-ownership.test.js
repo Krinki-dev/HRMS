@@ -56,7 +56,7 @@ test('employee document create holds the company ownership lock in the write tra
   assert.equal(created.id, 'document-new');
   assert.deepEqual(events.map(event => event.type), ['lock', 'create']);
   assertParentLock(events[0]);
-  assert.equal(events[1].data.employee_id, EMPLOYEE);
+  assert.equal(events[1].data.employee.connect.id, EMPLOYEE);
 });
 
 test('employee document verification locks the parent before child mutation and audit', async () => {
