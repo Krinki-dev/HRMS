@@ -654,8 +654,9 @@ CREATE TABLE IF NOT EXISTS public.payment_webhook_events (
   event_type TEXT NOT NULL,
   payload_sha256 TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'received'
-    CHECK (status IN ('received', 'processed', 'ignored', 'failed')),
+    CHECK (status IN ('received', 'processing', 'processed', 'ignored', 'failed')),
   received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  processing_started_at TIMESTAMPTZ,
   processed_at TIMESTAMPTZ,
   last_error TEXT,
   CONSTRAINT uq_payment_webhook_gateway_event UNIQUE (gateway, gateway_event_id)
