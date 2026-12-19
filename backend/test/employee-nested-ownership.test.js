@@ -188,14 +188,18 @@ test('empty bulk replacements atomically clear education, family, and prior empl
 test('onboarding draft saveStep rejects a foreign or inactive employee link before updating the draft', async () => {
   let draftLookup = false;
   let draftUpdate = false;
-  const db = {
-    $transaction: async (callback) => callback(db),
-    employees: { findFirst: async () => null },
+  const tx = {
+    $queryRaw: async (strings, ...values) => {
+      assert.match(strings.join('?'), /FOR SHARE/);
+      assert.deepEqual(values, [FOREIGN_EMPLOYEE, COMPANY_A]);
+      return [];
+    },
     employee_onboarding_draft: {
       findFirst: async () => { draftLookup = true; return { completed_steps: '[]' }; },
       updateMany: async () => { draftUpdate = true; return { count: 1 }; },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await assert.rejects(
     () => extended.draftService.saveStep(db, COMPANY_A, 'draft-a', 3, { name: 'Test' }, FOREIGN_EMPLOYEE),
@@ -207,19 +211,24 @@ test('onboarding draft saveStep rejects a foreign or inactive employee link befo
 
 test('onboarding draft saveStep accepts only an active employee in the same company', async () => {
   let update;
-  const db = {
-    $transaction: async (callback, options) => {
-      assert.deepEqual(options, { isolationLevel: 'Serializable' });
-      return callback(db);
+  const tx = {
+    $queryRaw: async (strings, ...values) => {
+      const sql = strings.join('?');
+      assert.match(sql, /company_id = \\?/);
+      assert.match(sql, /status IN \\('active', 'probation', 'notice'\\)/);
+      assert.match(sql, /FOR SHARE/);
+      assert.deepEqual(values, [ACTIVE_EMPLOYEE, COMPANY_A]);
+      return [{ id: ACTIVE_EMPLOYEE }];
     },
-    employees: { findFirst: async ({ where }) => {
-      assert.equal(where.company_id, COMPANY_A);
-      assert.deepEqual(where.status, { in: ['active', 'probation', 'notice'] });
-      return { id: ACTIVE_EMPLOYEE };
-    } },
     employee_onboarding_draft: {
       findFirst: async () => ({ completed_steps: '[]' }),
       updateMany: async (args) => { update = args; return { count: 1 }; },
+    },
+  };
+  const db = {
+    $transaction: async (callback, options) => {
+      assert.deepEqual(options, { isolationLevel: 'Serializable' });
+      return callback(tx);
     },
   };
 
@@ -244,16 +253,11 @@ test('onboarding draft reads suppress foreign employee identifiers and completio
     step7_data: '{}',
     step8_data: '{}',
   };
-  const db = {
-    employees: {
-      findFirst: async ({ where }) => {
-        assert.equal(where.company_id, COMPANY_A);
-        return null;
-      },
-      findMany: async ({ where }) => {
-        assert.equal(where.company_id, COMPANY_A);
-        return [];
-      },
+  const tx = {
+    $queryRaw: async (strings, ...values) => {
+      assert.match(strings.join('?'), /FOR SHARE/);
+      assert.equal(values[1], COMPANY_A);
+      return [];
     },
     employee_onboarding_draft: {
       findFirst: async () => foreignDraft,
@@ -261,6 +265,7 @@ test('onboarding draft reads suppress foreign employee identifiers and completio
       updateMany: async () => { throw new Error('foreign-linked draft must not be completed'); },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   const detail = await extended.draftService.getDraft(db, COMPANY_A, 'draft-a');
   assert.equal(detail.employeeId, null);
