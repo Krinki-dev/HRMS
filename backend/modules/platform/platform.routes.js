@@ -94,20 +94,12 @@ router.post('/link-branch', auth, requireCompanyContext, checkPermission('settin
   }
 
   try {
-    const result = await requestBranchLink(gstin, authenticatedTenantId, {
-      branchNo,
-      branchName,
-      city,
-      state,
-      pincode,
-      address: null,
-    });
     await req.db.audit_logs.create({
       data: {
         company_id: req.user.companyId,
         user_id: req.user.id,
         module: 'platform',
-        action: 'branch_link_requested',
+        action: 'branch_link_request_initiated',
         record_type: 'tenant_branch_link',
         new_values: JSON.stringify({
           tenantId: authenticatedTenantId,
@@ -116,6 +108,14 @@ router.post('/link-branch', auth, requireCompanyContext, checkPermission('settin
         }),
         ip_address: req.ip,
       },
+    });
+    const result = await requestBranchLink(gstin, authenticatedTenantId, {
+      branchNo,
+      branchName,
+      city,
+      state,
+      pincode,
+      address: null,
     });
     return res.json(result);
   } catch (err) {
