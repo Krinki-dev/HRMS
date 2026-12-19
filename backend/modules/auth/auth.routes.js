@@ -766,8 +766,26 @@ router.post('/reset-password', async (req, res) => {
     });
     if (!resetRecord) return sendError(res, ERROR_CODES.VALIDATION, 'INVALID_TOKEN', 400);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    const updatedByReset = await req.db.users.update({ where: { id: resetRecord.user_id }, data: { password_hash: passwordHash, is_first_login: false, token_version: { increment: 1 } } });
-    await req.db.password_resets.update({ where: { id: resetRecord.id }, data: { used: true } });
+    const updatedByReset = await req.db.$transaction(async (tx) => {
+      const claimed = await tx.password_resets.updateMany({
+        where: {
+          id: resetRecord.id,
+          token_hash: tokenHash,
+          used: false,
+          expires_at: { gt: new Date() },
+        },
+        data: { used: true },
+      });
+      if (claimed.count !== 1) throw new Error('INVALID_RESET_TOKEN');
+      return tx.users.update({
+        where: { id: resetRecord.user_id },
+        data: {
+          password_hash: passwordHash,
+          is_first_login: false,
+          token_version: { increment: 1 },
+        },
+      });
+    });
     eventNotifier.notifyPasswordChanged({
       db: req.db,
       tenantId: req.tenant?.id || null,
