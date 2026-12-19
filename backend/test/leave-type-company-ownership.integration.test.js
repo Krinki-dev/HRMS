@@ -70,6 +70,33 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     assert.equal(dashboard.pendingApprovals, 0);
   });
 
+  await t.test('manual accrual leaves corrupted foreign leave-type balances untouched', async () => {
+    await leave.manualAccrue(db, companyA.id, null);
+
+    const foreignBalanceAfter = await db.leave_balances.findUnique({
+      where: { id: corruptBalance.id },
+      select: { opening: true, accrued: true, used: true, pending: true },
+    });
+    assert.deepEqual(foreignBalanceAfter, {
+      opening: 50,
+      accrued: corruptBalance.accrued,
+      used: corruptBalance.used,
+      pending: 0,
+    });
+
+    const ownBalance = await db.leave_balances.findUnique({
+      where: {
+        employee_id_leave_type_id_year: {
+          employee_id: employeeA.id,
+          leave_type_id: leaveTypeA.id,
+          year: new Date().getFullYear(),
+        },
+      },
+      select: { employee_id: true, leave_type_id: true },
+    });
+    assert.deepEqual(ownBalance, { employee_id: employeeA.id, leave_type_id: leaveTypeA.id });
+  });
+
   await t.test('company A cannot approve, reject, cancel or adjust a foreign leave-type record', async () => {
     await assert.rejects(
       () => leave.approveLeave(db, corruptApplication.id, companyA.id, 'company-a-approver', null, true),
