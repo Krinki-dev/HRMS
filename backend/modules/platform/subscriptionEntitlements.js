@@ -69,24 +69,21 @@ function buildTrialPlanEntitlements(plan, selectedAddons = []) {
       plan.included_modules.some((module) => typeof module !== 'string' || !module.trim())) {
     throw new Error('The selected trial plan must define included modules');
   }
-  const included = new Set(plan.included_modules.map((module) => module.trim()));
-  const allowed = new Set(Array.isArray(plan.addon_modules)
-    ? plan.addon_modules.filter((module) => typeof module === 'string').map((module) => module.trim())
-    : []);
-  if (requested.some((module) => included.has(module) || !allowed.has(module))) {
-    throw new Error('One or more selected trial add-ons are not available for this plan');
-  }
-
-  const standardTrialModules = ['employees', 'attendance', 'leave', 'payroll', 'compliance', 'reports', 'automation', 'recruitment', 'performance', 'training', 'expenses', 'assets'];
-  const modules = [...new Set([...standardTrialModules, ...included, ...requested])];
-  if (!modules.length) throw new Error('The selected trial plan must define included modules');
-  const basePrice = plan.base_price_paise == null ? 0 : Number(plan.base_price_paise);
-  const employeeCap = plan.employee_cap == null ? null : Number(plan.employee_cap);
-  const overagePrice = Number(plan.per_employee_excess_paise ?? 0);
+  // Trial access is independent of the paid plan selected during onboarding.
+  // Keep this catalogue aligned with all standard and optional product modules.
+  const standardTrialModules = [
+    'employees', 'attendance', 'leave', 'payroll', 'compliance', 'reports',
+    'automation', 'recruitment', 'performance', 'training', 'expenses',
+    'assets', 'fieldforce', 'ai',
+  ];
+  const modules = [...standardTrialModules];
+  const basePrice = 0;
+  const employeeCap = null;
+  const overagePrice = 0;
   if (!Number.isSafeInteger(basePrice) || basePrice < 0 ||
-      (employeeCap !== null && (!Number.isSafeInteger(employeeCap) || employeeCap < 1)) ||
-      !Number.isSafeInteger(overagePrice) || overagePrice < 0) {
-    throw new Error('The selected trial plan has invalid pricing limits');
+      employeeCap !== null ||
+      !Number.isSafeInteger(overagePrice) || overagePrice !== 0) {
+    throw new Error('Trial must remain full-featured and free of employee overage pricing');
   }
 
   return {
