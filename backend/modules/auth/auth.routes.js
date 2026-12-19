@@ -425,7 +425,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     const permissions = safeParseJSON(user.role?.permissions);
     const centralPrincipal = await authService.getCentralPrincipal(user.id, tenantId || null);
     const isPlatformAdmin = centralPrincipal?.is_platform_admin === true;
-    const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null);
+    const accessToken = authService.signAccessToken(user, permissions, tenantId || null, centralPrincipal?.id || null, user.token_version || 0);
     const refreshToken = authService.signRefreshToken(user.id, tenantId || null, user.company_id || null, centralPrincipal?.id || null, user.token_version || 0);
     setRefreshCookie(res, refreshToken);
     const tenantInfo = await authService.getTenantInfo(tenantId || null);
