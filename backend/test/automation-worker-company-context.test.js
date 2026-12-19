@@ -6,18 +6,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const queue = require('../modules/automation/automation.queue');
 
-test('automation queue fails closed without a middleware-resolved Operational DB handle and company context', () => {
-  assert.throws(
-    () => queue.enqueue('aadhaar_kyc', 'missing-company', { centralTenantId: 'tenant-a', db: { automation_tasks: { findFirst() {} } } }),
-    /middleware-resolved Operational database handle and authenticated company context are required/i,
+test('automation queue fails closed without a middleware-resolved Operational DB handle and company context', async () => {
+  await assert.rejects(
+    queue.enqueue('aadhaar_kyc', 'missing-company', { centralTenantId: 'tenant-a', db: { automation_tasks: { findFirst() {} } } }),
+    /middleware-resolved Operational database handle, tenant ID, and authenticated company context are required/i,
   );
-  assert.throws(
-    () => queue.enqueue('aadhaar_kyc', 'missing-db', { companyId: 'company-a', centralTenantId: 'tenant-a', dbUrl: 'postgresql://wrong-database/test' }),
-    /middleware-resolved Operational database handle and authenticated company context are required/i,
+  await assert.rejects(
+    queue.enqueue('aadhaar_kyc', 'missing-db', { companyId: 'company-a', centralTenantId: 'tenant-a', dbUrl: 'postgresql://wrong-database/test' }),
+    /middleware-resolved Operational database handle, tenant ID, and authenticated company context are required/i,
   );
-  assert.throws(
-    () => queue.enqueue('aadhaar_kyc', 'missing-task-delegate', { companyId: 'company-a', centralTenantId: 'tenant-a', db: {} }),
-    /middleware-resolved Operational database handle and authenticated company context are required/i,
+  await assert.rejects(
+    queue.enqueue('aadhaar_kyc', 'missing-task-delegate', { companyId: 'company-a', centralTenantId: 'tenant-a', db: {} }),
+    /middleware-resolved Operational database handle, tenant ID, and authenticated company context are required/i,
   );
 });
 
