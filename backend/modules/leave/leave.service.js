@@ -485,7 +485,8 @@ const leaveService = {
   },
 
   createLeaveType: async (db, companyId, data) => {
-    const lt = await db.leave_types.create({
+    return db.$transaction(async (tx) => {
+    const lt = await tx.leave_types.create({
       data: {
         company_id:          companyId,
         name:                data.name,
@@ -510,13 +511,12 @@ const leaveService = {
       },
     });
 
-    const employees = await db.employees.findMany({
-      where: { company_id: companyId, status: 'active', deleted_at: null },
-      select: { id: true },
-    });
+    // Lock the selected parent rows until their balance rows are initialized.
+    // A concurrent company reassignment must wait rather than creating a cross-company balance.
+    const employees = await tx.$queryRaw`\n      SELECT id FROM employees\n      WHERE company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL\n      FOR SHARE\n    `;
     const year = new Date().getFullYear();
     if (employees.length > 0) {
-      await db.leave_balances.createMany({
+      await tx.leave_balances.createMany({
         data: employees.map(e => ({
           employee_id:   e.id,
           leave_type_id: lt.id,
@@ -527,6 +527,8 @@ const leaveService = {
       });
     }
     return lt;
+  },
+    });
   },
 
   updateLeaveType: async (db, id, companyId, data) => {
@@ -569,10 +571,11 @@ const leaveService = {
   },
 
   manualAccrue: async (db, companyId, userId = null) => {
-    const leaveTypes = await db.leave_types.findMany({
+    return db.$transaction(async (tx) => {
+    const leaveTypes = await tx.leave_types.findMany({
       where: { company_id: companyId, deleted_at: null, is_active: true },
     });
-    const employees = await db.employees.findMany({
+    const employees = await tx.employees.findMany({
       where: { company_id: companyId, status: 'active', deleted_at: null },
       select: { id: true, date_of_joining: true },
     });
@@ -585,7 +588,7 @@ const leaveService = {
         const monthsEmployed = Math.floor((new Date() - new Date(emp.date_of_joining)) / (1000 * 60 * 60 * 24 * 30));
         if (monthsEmployed < (lt.min_service_months || 0)) continue;
 
-        await db.leave_balances.upsert({
+        // Hold both company-owned parent rows through the balance mutation.\n        // This closes the gap between the scoped list reads above and the ID-only unique-key upsert.\n        const [employeeLock, leaveTypeLock] = await Promise.all([\n          tx.$queryRaw`SELECT id FROM employees WHERE id = ${emp.id} AND company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL FOR SHARE`,\n          tx.$queryRaw`SELECT id FROM leave_types WHERE id = ${lt.id} AND company_id = ${companyId} AND deleted_at IS NULL AND is_active = TRUE FOR SHARE`,\n        ]);\n        if (!employeeLock.length || !leaveTypeLock.length) continue;\n\n        await tx.leave_balances.upsert({
           where: { employee_id_leave_type_id_year: { employee_id: emp.id, leave_type_id: lt.id, year } },
           update: { accrued: { increment: lt.accrual_days } },
           create: {
@@ -599,7 +602,7 @@ const leaveService = {
 
     let auditLogFailed = false;
     try {
-      await db.audit_logs.create({
+      await tx.audit_logs.create({
         data: {
           company_id: companyId,
           user_id: userId,
@@ -623,6 +626,8 @@ const leaveService = {
     }
 
     return { processed: employees.length, accrued, auditLogFailed };
+  },
+    });
   },
 
   accrualLog: async (db, companyId, query = {}) => {
