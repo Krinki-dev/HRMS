@@ -530,7 +530,7 @@ const recruitmentService = {
       take: limit + 1,
       cursor: cursor ? { id: cursor } : undefined,
       include: {
-        job: { include: { requisition: { select: { job_title: true } } } },
+        job: { include: { requisition: { select: { job_title: true, department_id: true, company_id: true, deleted_at: true } } } },
         interviews: { orderBy: { scheduled_at: 'desc' }, take: 1 },
         offers:     { orderBy: { created_at: 'desc' }, take: 1 },
       },
