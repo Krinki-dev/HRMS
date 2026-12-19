@@ -301,15 +301,21 @@ const authService = {
         const attempt = await tx.otp_store.updateMany({
           where: {
             id: otpRecord.id,
-            attempts: otpRecord.attempts,
+            attempts: { lt: 5 },
             expires_at: { gt: now },
           },
           data: { attempts: { increment: 1 } },
         });
         if (attempt.count === 1) {
-          await tx.otp_store.deleteMany({
-            where: { id: otpRecord.id, attempts: { gte: 5 } },
+          const updatedOtp = await tx.otp_store.findUnique({
+            where: { id: otpRecord.id },
+            select: { attempts: true },
           });
+          if (updatedOtp?.attempts >= 5) {
+            await tx.otp_store.deleteMany({
+              where: { id: otpRecord.id, attempts: { gte: 5 } },
+            });
+          }
         }
         return { valid: false, message: 'Invalid OTP' };
       }
