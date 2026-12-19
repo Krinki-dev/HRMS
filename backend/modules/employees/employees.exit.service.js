@@ -94,7 +94,7 @@ const employeeExitService = {
       const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
       if (['terminated', 'resigned', 'retired'].includes(employee.status)) throw new Error('EMPLOYEE_ALREADY_EXITED');
       const existing = await tx.employee_exits.findFirst({
-        where: { employee_id: employeeId, status: { not: 'completed' } },
+        where: { employee_id: employeeId, employee: { company_id: companyId, deleted_at: null }, status: { not: 'completed' } },
       });
       if (existing) throw new Error('EXIT_ALREADY_OPEN');
       const exit = await tx.employee_exits.create({
@@ -109,10 +109,11 @@ const employeeExitService = {
           created_by: actorId,
         },
       });
-      await tx.employees.update({
-        where: { id: employeeId },
+      const employeeUpdated = await tx.employees.updateMany({
+        where: { id: employeeId, company_id: companyId, status: employee.status, deleted_at: null },
         data: { status: 'notice', date_of_leaving: lastWorkingDate },
       });
+      if (employeeUpdated.count !== 1) throw new Error('EMPLOYEE_EXIT_STATE_CHANGED');
       await tx.exit_checklist_items.createMany({
         data: CHECKLIST_ITEMS.map(item_name => ({ exit_id: exit.id, item_name, completed: false })),
       });
@@ -130,11 +131,13 @@ const employeeExitService = {
     return db.$transaction(async (tx) => {
       const exit = await findCompanyExit(tx, companyId, employeeId, tx);
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
-      const item = await tx.exit_checklist_items.findFirst({ where: { id: itemId, exit_id: exit.id } });
+      const item = await tx.exit_checklist_items.findFirst({
+        where: { id: itemId, exit_id: exit.id, exit: { employee_id: employeeId, employee: { company_id: companyId, deleted_at: null } } },
+      });
       if (!item) throw new Error('CHECKLIST_ITEM_NOT_FOUND');
       const completed = data.completed === true;
-      return tx.exit_checklist_items.update({
-        where: { id: item.id },
+      const updated = await tx.exit_checklist_items.updateMany({
+        where: { id: item.id, exit_id: exit.id, exit: { employee_id: employeeId, employee: { company_id: companyId, deleted_at: null } } },
         data: {
           completed,
           completed_by: completed ? actorId : null,
@@ -142,6 +145,8 @@ const employeeExitService = {
           notes: data.notes == null ? item.notes : String(data.notes).slice(0, 2000),
         },
       });
+      if (updated.count !== 1) throw new Error('CHECKLIST_ITEM_NOT_FOUND');
+      return tx.exit_checklist_items.findFirst({ where: { id: item.id, exit_id: exit.id } });
     });
   },
 
@@ -228,11 +233,11 @@ const employeeExitService = {
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
       if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
       const claimed = await tx.fnf_settlements.updateMany({
-        where: { id: settlement.id, employee_id: employeeId, status: 'draft', created_by: { not: actorId } },
+        where: { id: settlement.id, exit_id: exit.id, employee_id: employeeId, status: 'draft', created_by: { not: actorId } },
         data: { status: 'approved', approved_by: actorId, approved_at: new Date() },
       });
       if (claimed.count !== 1) throw new Error('SETTLEMENT_NOT_DRAFT');
-      return tx.fnf_settlements.findFirst({ where: { id: settlement.id, employee_id: employeeId } });
+      return tx.fnf_settlements.findFirst({ where: { id: settlement.id, exit_id: exit.id, employee_id: employeeId } });
     }, { isolationLevel: 'Serializable' });
   },
 
@@ -251,25 +256,27 @@ const employeeExitService = {
       assertSeparationOfDuties(settlement, actorId, 'pay');
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
       const claimed = await tx.fnf_settlements.updateMany({
-        where: { id: settlement.id, employee_id: employeeId, status: 'approved', created_by: { not: actorId }, approved_by: { not: actorId } },
+        where: { id: settlement.id, exit_id: exit.id, employee_id: employeeId, status: 'approved', created_by: { not: actorId }, approved_by: { not: actorId } },
         data: { status: 'paid', payment_reference: reference, payment_date: paymentDate, payment_notes: notes, processed_by: actorId, processed_at: new Date() },
       });
       if (claimed.count !== 1) throw new Error('SETTLEMENT_NOT_APPROVED');
       const paid = await tx.fnf_settlements.findFirst({ where: { id: settlement.id, employee_id: employeeId } });
       const terminalStatus = exit.separation_type === 'retirement' ? 'retired'
         : exit.separation_type === 'resignation' ? 'resigned' : 'terminated';
-      await tx.employees.update({
-        where: { id: employee.id },
+      const employeeUpdated = await tx.employees.updateMany({
+        where: { id: employee.id, company_id: companyId, status: employee.status, deleted_at: null },
         data: { status: terminalStatus, date_of_leaving: exit.last_working_date },
       });
+      if (employeeUpdated.count !== 1) throw new Error('EMPLOYEE_EXIT_STATE_CHANGED');
       await tx.users.updateMany({
         where: { employee_id: employee.id, company_id: companyId },
         data: { is_active: false },
       });
-      await tx.employee_exits.update({
-        where: { id: exit.id },
+      const exitUpdated = await tx.employee_exits.updateMany({
+        where: { id: exit.id, employee_id: employee.id, employee: { company_id: companyId, deleted_at: null }, status: { not: 'completed' }, fnf_processed: false },
         data: { status: 'completed', fnf_processed: true },
       });
+      if (exitUpdated.count !== 1) throw new Error('EXIT_ALREADY_COMPLETED');
       logger.info('[EmployeeExit] FnF payment recorded', { employeeId, companyId, exitId: exit.id, settlementId: paid.id });
       return paid;
     }, { isolationLevel: 'Serializable' });
