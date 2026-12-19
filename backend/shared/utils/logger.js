@@ -21,15 +21,15 @@ function maskEmail(value) {
 }
 
 function maskPhone(value) {
-  const digits = String(value).replace(/\\D/g, '');
-  return digits.length >= 4 ? `******${digits.slice(-4)}` : '[REDACTED]';
+  const digits = String(value).replace(/\D/g, '');
+  return digits.length >= 4 ? \`******\${digits.slice(-4)}\` : '[REDACTED]';
 }
 
 function redactText(value) {
   return String(value)
-    .replace(/\\b[A-Z]{5}\\d{4}[A-Z]\\b/gi, '[REDACTED_PAN]')
-    .replace(/\\b\\d{12}\\b/g, '[REDACTED_12_DIGIT_ID]')
-    .replace(/([\\w.+-])[\\w.+-]*@([\\w.-]+\\.[A-Za-z]{2,})/g, '$1***@$2');
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, '[REDACTED_PAN]')
+    .replace(/\b\d{12}\b/g, '[REDACTED_12_DIGIT_ID]')
+    .replace(/([\w.+-])[\w.+-]*@([\w.-]+\.[A-Za-z]{2,})/g, '$1***@$2');
 }
 
 function redactValue(value, key = '', depth = 0) {
