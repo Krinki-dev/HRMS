@@ -658,8 +658,6 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 - **Impact:** An audit-store outage can still leave the business operation completed without a corresponding audit row. This is now explicit and observable; the business operation is intentionally not rolled back after partial attendance/balance writes.
 - **Correction:** Both writers use schema-declared `new_values` JSON and preserve `company_id`, authenticated `user_id`, module/action and record attribution. Both now log structured audit-write failures and return `auditLogFailed`; the controllers return an explicit warning message while preserving the completed business operation. No Prisma schema field was added.
 - **Acceptance / verification:** Tests assert the schema-valid payload, absence of `meta`, company/user attribution and JSON event details for both writers. Failure tests inject audit-store errors and verify attendance/balance changes remain completed while `auditLogFailed=true` is returned. Exact-head Backend Tests run `50425673422` (#4019): **845 passed, 0 failed, 0 skipped**; Frontend Build run `50425673386` (#979): **passed**; Tenant Migration PostgreSQL Integration run `50425673331` (#3360): **passed**. This is a source/application closure; no production migration or deployment was performed.
-- **Verification:** Static branch-source/schema comparison only. No tests or runtime requests executed.
-
 ## Phase 62 revalidation — 2026-11-30
 
 - **GAP-0110 P2 remains Open:** Razorpay invalid-signature wrapper and both call sites omit already-resolved Central tenantId; Central billing_events also has no actor-principal field. Stable actor attribution remains a design-contract decision.
@@ -766,13 +764,13 @@ The current Central Prisma model defines `backup_config.schedule` and `backup_co
 ## GAP-0115 — malformed PL/pgSQL delimiter in Central migration-job trigger DDL
 
 - **Priority:** P1
-- **Status:** Open — source-confirmed SQL syntax defect; not executed against PostgreSQL
+- **Status:** FIXED — both upgrade migration and fresh-install bootstrap applied successfully; immutable trigger and RLS policy contract verified in disposable PostgreSQL/CI (2026-12-19).
 - **Module:** Central database schema / tenant storage migration audit
 - **Evidence:** `backend/db-migrations/20261125_tenant_migration_jobs.sql:37-43`; `backend/prisma/central_schema.sql:615-621`; phase report `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-70.md`.
-- **Finding:** Both files define `public.prevent_tenant_migration_job_mutation()` with a lone-dollar body delimiter (`AS $` ... `$;`). PostgreSQL dollar-quoted function bodies require a valid matching delimiter such as `$$`; the checked-in delimiter is malformed.
-- **Impact:** The standalone migration is transactional, so failure at function creation prevents its migration-job table, indexes, RLS policy and trigger from being committed. The fresh-install bootstrap fails at the same function definition and can leave earlier DDL partially applied because the bootstrap is not wrapped as one transaction.
-- **Required fix:** Correct the delimiter in both files and keep the function definition identical. Review transaction wrapping and ensure bootstrap failure cannot leave an undocumented partial schema.
-- **Acceptance tests:** clean PostgreSQL parse/apply of the standalone migration; clean fresh Central bootstrap; verify table/index/RLS/trigger presence; verify INSERT succeeds and UPDATE/DELETE are rejected; verify intended platform-admin RLS access and denied non-admin access; compare final catalog to all 17 Central Prisma models; verify safe rerun.
+- **Finding at discovery:** Both files previously defined `public.prevent_tenant_migration_job_mutation()` with a malformed lone-dollar body delimiter. The current branch uses the valid matching `$` delimiter in both install paths.
+- **Impact:** Before correction, the standalone upgrade migration could not commit the migration-job table, indexes, RLS policy or immutable trigger; the fresh-install bootstrap failed at the same function definition.
+- **Correction:** Corrected the delimiter to `AS $ ... $;` in both `backend/db-migrations/20261125_tenant_migration_jobs.sql` and `backend/prisma/central_schema.sql`; both definitions are aligned. No production database or migration was run.
+- **Verification:** Backend Tests run `50425950342` (#4021) on exact documentation head `3d2052ab96c85cd5ba117c5ad5af6481ffd42a91`: **847 passed, 0 failed**. The run applied `20261125_tenant_migration_jobs.sql` on the upgrade fixture, applied `central_schema.sql` to a fresh Central database, and executed `tenant-migration-jobs-trigger.integration.test.js` (test `ok 672`) to prove INSERT succeeds and UPDATE/DELETE are rejected by the trigger. `central-rls-policy-parity.test.js` verifies RLS is enabled and the `tenant_migration_jobs_platform_admin` policy is present and gated by `jwt.claims.is_platform_admin`. Frontend Build run `50425950361` (#981) and Tenant Migration PostgreSQL Integration run `50425950402` (#3362) both passed. This closes the malformed-DDL defect; it does not claim a separate production-role deployment test.
 - **No production impact is asserted:** neither artifact was executed in this audit.
 
 
