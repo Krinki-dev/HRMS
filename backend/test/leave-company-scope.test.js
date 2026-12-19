@@ -295,3 +295,33 @@ test('manual leave accrual keeps completed balances but explicitly reports an au
   assert.equal(result.accrued, 1);
   assert.equal(result.auditLogFailed, true);
 });
+
+
+test('manual leave accrual writes schema-valid company and actor-attributed audit data', async () => {
+  let auditData;
+  const db = {
+    leave_types: {
+      findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
+    },
+    employees: {
+      findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
+    },
+    leave_balances: { upsert: async () => ({}) },
+    audit_logs: { create: async ({ data }) => { auditData = data; return { id: 'audit-a' }; } },
+  };
+
+  const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
+
+  assert.equal(result.auditLogFailed, false);
+  assert.equal(auditData.company_id, COMPANY_A);
+  assert.equal(auditData.user_id, 'manager-a');
+  assert.equal(auditData.module, 'leave');
+  assert.equal(auditData.action, 'manual_accrue');
+  assert.ok(auditData.new_values);
+  assert.equal(Object.hasOwn(auditData, 'meta'), false);
+  assert.deepEqual(JSON.parse(auditData.new_values), {
+    year: new Date().getFullYear(),
+    processed: 1,
+    accrued: 1,
+  });
+});
