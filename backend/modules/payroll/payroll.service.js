@@ -4,10 +4,14 @@ const { randomUUID } = require('node:crypto');
 const { decrypt } = require('../../shared/utils/encryption');
 
 function validateSalaryComponents(components) {
+  const allowedCodes = new Set([
+    'basic', 'hra', 'da', 'ta', 'overtime',
+    'conveyance', 'medical', 'special', 'lta', 'pf', 'esi', 'pt', 'tds',
+  ]);
   if (!Array.isArray(components)) throw new Error('INVALID_SALARY_COMPONENTS');
   const seen = new Set();
   for (const component of components) {
-    if (!component || !['basic', 'hra', 'da', 'ta', 'overtime'].includes(component.code) || seen.has(component.code)) {
+    if (!component || !allowedCodes.has(component.code) || seen.has(component.code)) {
       throw new Error('INVALID_SALARY_COMPONENTS');
     }
     seen.add(component.code);
@@ -16,6 +20,12 @@ function validateSalaryComponents(components) {
     if (['basic', 'hra'].includes(component.code) && value > 100) throw new Error('INVALID_SALARY_COMPONENTS');
     if (['da', 'ta'].includes(component.code) && !Number.isSafeInteger(value)) throw new Error('INVALID_SALARY_COMPONENTS');
     if (component.code === 'overtime' && value > 5) throw new Error('INVALID_SALARY_COMPONENTS');
+    if (component.type != null && !['earning', 'deduction'].includes(component.type)) {
+      throw new Error('INVALID_SALARY_COMPONENTS');
+    }
+    if (component.calculationType != null && !['percentage', 'fixed'].includes(component.calculationType)) {
+      throw new Error('INVALID_SALARY_COMPONENTS');
+    }
   }
   return components;
 }
