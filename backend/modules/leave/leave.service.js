@@ -532,8 +532,11 @@ const leaveService = {
   updateLeaveType: async (db, id, companyId, data) => {
     const lt = await db.leave_types.findFirst({ where: { id, company_id: companyId } });
     if (!lt) throw new Error('NOT_FOUND');
-    return db.leave_types.update({
-      where: { id },
+
+    // Repeat the authenticated company predicate at the mutation boundary.
+    // The preflight read alone is vulnerable to a concurrent ownership change.
+    const updated = await db.leave_types.updateMany({
+      where: { id, company_id: companyId },
       data: {
         name:               data.name              ?? lt.name,
         is_paid:            data.isPaid             ?? lt.is_paid,
@@ -549,15 +552,20 @@ const leaveService = {
         is_active:          data.isActive               ?? lt.is_active,
       },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+
+    const updatedType = await db.leave_types.findFirst({ where: { id, company_id: companyId } });
+    if (!updatedType) throw new Error('NOT_FOUND');
+    return updatedType;
   },
 
   deleteLeaveType: async (db, id, companyId) => {
-    const leaveType = await db.leave_types.findFirst({ where: { id, company_id: companyId } });
-    if (!leaveType) throw new Error('NOT_FOUND');
-    return db.leave_types.update({
-      where: { id: leaveType.id },
+    const updated = await db.leave_types.updateMany({
+      where: { id, company_id: companyId },
       data: { deleted_at: new Date(), is_active: false },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return db.leave_types.findFirst({ where: { id, company_id: companyId } });
   },
 
   manualAccrue: async (db, companyId, userId = null) => {
