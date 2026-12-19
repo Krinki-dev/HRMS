@@ -124,6 +124,9 @@ app.use((req, res, next) => {
 });
 
 app.get('/health', (_req, res) => res.json({ success: true, message: `${THEME.ICONS.SUCCESS} HRMS System Online` }));
+// Employee photos must be delivered only through the authenticated,
+// company-scoped /employees/:id/photo controller; never expose their disk path.
+app.use('/uploads/employees', (_req, res) => res.status(404).end());
 app.use('/uploads', express.static(require('path').join(__dirname, 'uploads')));
 app.use('/api/v1', tenantMiddleware);
 app.use('/api/v1', tenantSessionMiddleware);
