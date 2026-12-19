@@ -235,6 +235,10 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
   });
 
   assert.equal(result.saved, 1);
+  assert.equal(auditData.company_id, companyA);
+  assert.equal(auditData.user_id, 'manager-a');
+  assert.equal(auditData.module, 'attendance');
+  assert.equal(auditData.action, 'bulk_mark');
   assert.ok(auditData.new_values);
   assert.equal(Object.hasOwn(auditData, 'meta'), false);
   assert.deepEqual(JSON.parse(auditData.new_values), { date: '2026-11-28', count: 1 });
