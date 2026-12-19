@@ -267,6 +267,14 @@ async function startServer() {
     startBillingCron();
     logger.info(`${THEME.ICONS.SUCCESS} Billing cron scheduler active`);
   } catch (e) { logger.warn(`${THEME.ICONS.WARNING} Billing cron not started`); }
+
+  try {
+    const { scheduleAll } = require('./shared/utils/backupService');
+    scheduleAll();
+    logger.info(`${THEME.ICONS.SUCCESS} Tenant backup scheduler active`);
+  } catch (e) {
+    logger.error(`${THEME.ICONS.ERROR} Tenant backup scheduler failed to initialize`, { error: e.message });
+  }
 }
 
 startServer().catch((err) => {
