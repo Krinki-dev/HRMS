@@ -11,6 +11,7 @@ const billingEmailer = require('../../shared/utils/billingEmailer');
 const plansService = require('./plans.service');
 const billingLogger = require('../../shared/services/billingLogger');
 const { isPaidStorageReady } = require('./paidStorageGuard');
+const { webhookEventDisposition, buildWebhookClaimWhere } = require('./webhookEventClaim');
 const { verifyRazorpaySignature, isRazorpayPaymentForInvoice, verifyRazorpayWebhookSignature } = require('../../shared/utils/razorpayPaymentVerification');
 const { matchesSubscriptionOrderSnapshot } = require('../../shared/utils/subscriptionPaymentVerification');
 const { getLaterExpiry, getSubscriptionExpiry } = require('./billingRenewal');
@@ -825,24 +826,21 @@ exports.handleWebhook = async (req, res) => {
       })
     );
 
-    if (eventRow.status === 'processed' || eventRow.status === 'ignored') {
+    const claimTime = new Date();
+    const disposition = webhookEventDisposition(eventRow, claimTime);
+    if (disposition === 'completed') {
       return res.status(200).json({ success: true, received: true, duplicate: true });
+    }
+    if (disposition === 'in_progress') {
+      return res.status(200).json({ success: true, received: true, inProgress: true, duplicate: true });
     }
 
     // Claim each inbox row atomically. Concurrent deliveries of the same
     // provider event must not execute settlement twice. A two-minute lease
     // allows safe retry after a worker/process crash.
-    const claimTime = new Date();
-    const staleClaimBefore = new Date(claimTime.getTime() - 2 * 60 * 1000);
     const claim = await withPlatformAdminRLS(centralPrisma, (tx) =>
       tx.payment_webhook_events.updateMany({
-        where: {
-          id: eventRow.id,
-          OR: [
-            { status: { in: ['received', 'failed'] } },
-            { status: 'processing', processing_started_at: { lt: staleClaimBefore } },
-          ],
-        },
+        where: buildWebhookClaimWhere(eventRow, claimTime),
         data: { status: 'processing', processing_started_at: claimTime, last_error: null },
       })
     );
