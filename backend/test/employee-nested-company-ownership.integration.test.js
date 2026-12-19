@@ -342,7 +342,6 @@ test('Employee nested bank and document operations cannot cross company boundari
       () => employees.addDocument(db, companyA.id, employeeB.id, {
         documentType: 'identity',
         documentName: 'Unauthorized',
-        fileUrl: 'https://example.test/private/unauthorized.pdf',
       }),
       { message: 'NOT_FOUND' },
     );
