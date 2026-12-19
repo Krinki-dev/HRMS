@@ -299,12 +299,20 @@ async function cleanOldBackups(config, provider) {
       oauth2Client.setCredentials({ refresh_token: refreshToken });
       const drive = google.drive({ version: 'v3', auth: oauth2Client });
 
-      const res = await drive.files.list({
-        q: `'${folderId}' in parents and trashed = false and name contains 'backup_'`,
-        fields: 'files(id, name, createdTime)',
-      });
+      const files = [];
+      let pageToken = undefined;
+      do {
+        const page = await drive.files.list({
+          q: `'${folderId}' in parents and trashed = false and name contains 'backup_'`,
+          fields: 'nextPageToken,files(id, name, createdTime)',
+          pageSize: 1000,
+          pageToken,
+        });
+        files.push(...(page.data.files || []));
+        pageToken = page.data.nextPageToken || undefined;
+      } while (pageToken);
 
-      for (const file of res.data.files) {
+      for (const file of files) {
         if (new Date(file.createdTime) < cutoffDate) {
           await drive.files.delete({ fileId: file.id });
           logger.info(`[Backup] GDrive: Deleted expired backup ${file.name}`);
@@ -336,21 +344,33 @@ async function cleanOldBackups(config, provider) {
       const token = await tokenRes.json();
       if (!token.access_token) return;
 
-      // List Files
-      const listRes = await fetch(`${driveRoot}:${folderPath}:/children`, {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-      });
-      const list = await listRes.json();
+      // Follow every Graph page before applying retention deletions.
+      const items = [];
+      let nextLink = `${driveRoot}:${folderPath}:/children?$top=200`;
+      while (nextLink) {
+        const pageUrl = new URL(nextLink);
+        if (pageUrl.hostname !== 'graph.microsoft.com' || pageUrl.protocol !== 'https:') {
+          throw new Error('OneDrive returned an unexpected pagination URL.');
+        }
+        const listRes = await fetch(pageUrl.toString(), {
+          headers: { Authorization: `Bearer ${token.access_token}` },
+        });
+        if (!listRes.ok) throw new Error(`OneDrive retention listing failed: HTTP ${listRes.status}`);
+        const list = await listRes.json();
+        if (Array.isArray(list.value)) items.push(...list.value);
+        nextLink = list['@odata.nextLink'] || null;
+      }
 
-      if (list.value && Array.isArray(list.value)) {
-        for (const item of list.value) {
-          if (item.name.startsWith('backup_') && new Date(item.createdDateTime) < cutoffDate) {
-            await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/items/${item.id}`, {
-              method: 'DELETE',
-              headers: { Authorization: `Bearer ${token.access_token}` },
-            });
-            logger.info(`[Backup] OneDrive: Deleted expired backup ${item.name}`);
+      for (const item of items) {
+        if (item.name?.startsWith('backup_') && new Date(item.createdDateTime) < cutoffDate) {
+          const deleteRes = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/items/${item.id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token.access_token}` },
+          });
+          if (!deleteRes.ok && deleteRes.status !== 404) {
+            throw new Error(`OneDrive backup deletion failed: HTTP ${deleteRes.status}`);
           }
+          logger.info(`[Backup] OneDrive: Deleted expired backup ${item.name}`);
         }
       }
     }
