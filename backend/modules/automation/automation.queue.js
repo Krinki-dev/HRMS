@@ -162,7 +162,14 @@ async function enqueue(taskType, taskId, payload) {
       typeof payload.db.automation_tasks?.findFirst !== 'function') {
     throw new Error('A middleware-resolved Operational database handle, tenant ID, and authenticated company context are required.');
   }
-  if (!queue) throw new Error('AUTOMATION_QUEUE_UNAVAILABLE: durable Redis worker is not initialized.');
+  if (!queue) {
+    await updateTask(payload.db, taskId, {
+      status: 'failed',
+      completed_at: new Date(),
+      error_message: 'Durable automation queue is unavailable.',
+    }, payload.companyId).catch(() => {});
+    throw new Error('AUTOMATION_QUEUE_UNAVAILABLE: durable Redis worker is not initialized.');
+  }
 
   const { db, companyId, centralTenantId, aadhaarNumber, ...safePayload } = payload;
   if (!/^\d{12}$/.test(String(aadhaarNumber || ''))) throw new Error('INVALID_AADHAAR_INPUT');
