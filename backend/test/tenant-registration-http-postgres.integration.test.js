@@ -46,11 +46,10 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
-  // Mirror the production tenant middleware's operational DB attachment for authenticated routes.
-  app.use((req, res, next) => { req.db = tenantDb; next(); });
   app.use('/platform', platformRoutes);
   app.use('/auth', authRoutes);
-  app.use('/platform/admin', adminRoutes);
+  // Mirror tenant middleware only on the authenticated admin route group.
+  app.use('/platform/admin', (req, res, next) => { req.db = tenantDb; next(); }, adminRoutes);
   const server = app.listen(0);
   const baseUrl = `http://127.0.0.1:${server.address().port}/platform/register`;
 
