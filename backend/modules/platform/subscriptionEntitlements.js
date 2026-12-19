@@ -64,6 +64,10 @@ function buildTrialPlanEntitlements(plan, selectedAddons = []) {
   }
   const requested = selectedAddons.map((module) => module.trim());
   if (new Set(requested).size !== requested.length) throw new Error('Duplicate trial add-ons are not allowed');
+  const availableAddons = Array.isArray(plan.addon_modules) ? plan.addon_modules : [];
+  if (requested.some((module) => !availableAddons.includes(module))) {
+    throw new Error('One or more selected trial add-ons are not available for this plan');
+  }
 
   if (!Array.isArray(plan.included_modules) || plan.included_modules.length === 0 ||
       plan.included_modules.some((module) => typeof module !== 'string' || !module.trim())) {
@@ -76,7 +80,7 @@ function buildTrialPlanEntitlements(plan, selectedAddons = []) {
     'automation', 'recruitment', 'performance', 'training', 'expenses',
     'assets', 'fieldforce', 'ai',
   ];
-  const modules = [...standardTrialModules];
+  const modules = [...new Set([...standardTrialModules, ...requested])];
   const basePrice = 0;
   const employeeCap = null;
   const overagePrice = 0;
