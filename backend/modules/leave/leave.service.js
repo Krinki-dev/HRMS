@@ -516,6 +516,7 @@ const leaveService = {
       const employees = await tx.$queryRaw`
         SELECT id FROM employees
         WHERE company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL
+        ORDER BY id
         FOR SHARE
       `;
       const year = new Date().getFullYear();
@@ -580,10 +581,12 @@ const leaveService = {
     return db.$transaction(async (tx) => {
       const leaveTypes = await tx.leave_types.findMany({
         where: { company_id: companyId, deleted_at: null, is_active: true },
+        orderBy: { id: 'asc' },
       });
       const employees = await tx.employees.findMany({
         where: { company_id: companyId, status: 'active', deleted_at: null },
         select: { id: true, date_of_joining: true },
+        orderBy: { id: 'asc' },
       });
       const year = new Date().getFullYear();
       let accrued = 0;
