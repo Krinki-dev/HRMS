@@ -102,12 +102,16 @@ function rejectAadhaarNumberInput(req, res, next) {
 }
 
 
-// Nested employee resources must resolve their parent inside the authenticated company.
+// Every dynamic employee route must resolve its parent inside the authenticated company.
+// Static collection endpoints are excluded so they remain available without an employee ID.
 const requireCompanyEmployee = require('./employeeOwnership.middleware');
-router.use('/:id/addresses', requireCompanyEmployee);
-router.use('/:id/education', requireCompanyEmployee);
-router.use('/:id/family', requireCompanyEmployee);
-router.use('/:id/prev-employment', requireCompanyEmployee);
+const STATIC_EMPLOYEE_PATHS = new Set([
+  'drafts', 'update-requests', 'bulk-import', 'export.csv', 'deleted', 'meta',
+]);
+router.use('/:id', (req, res, next) => {
+  if (STATIC_EMPLOYEE_PATHS.has(req.params.id)) return next();
+  return requireCompanyEmployee(req, res, next);
+});
 
 let extLoaded = true;
 try {
