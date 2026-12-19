@@ -83,7 +83,7 @@ export default function BillingPage() {
     mutationFn: () => api.post('/platform/subscribe/trial'),
     onSuccess:  (r) => {
       toast.success('14-day free trial activated!');
-      setPlan('trial', r.data?.data?.expiresAt);
+      setPlan('trial', r.data?.expiresAt);
       refetch();
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed'),
@@ -93,17 +93,20 @@ export default function BillingPage() {
     if (paying) return;
     setPaying(true);
     try {
-      const r = await api.post('/platform/subscribe/order', { planId, period });
-      const o = r.data?.data;
-
-      if (o.mock) {
-        
-        await api.post('/platform/subscribe/verify', { planId, period, mock: true });
-        toast.success('Plan activated (dev mode)');
-        setPlan(planId, null);
-        refetch();
-        setPaying(false);
-        return;
+      const plan = plans.find(p => p.id === planId);
+      if (!plan?.slug || plan.slug === 'free' || plan.slug === 'custom') {
+        throw new Error('Select an available paid plan.');
+      }
+      const orderResponse = await api.post('/platform/subscribe/order', {
+        planSlug: plan.slug,
+        selectedAddons: [],
+        billingMonths: period === 'yearly' ? 12 : 1,
+        renewalMode: 'manual',
+        method: 'razorpay',
+      });
+      const o = orderResponse.data;
+      if (!o?.orderId || !o?.keyId || !Number.isSafeInteger(Number(o.amount))) {
+        throw new Error('The payment order response is incomplete.');
       }
 
       if (!window.Razorpay) {
@@ -115,7 +118,6 @@ export default function BillingPage() {
         });
       }
 
-      const plan = plans.find(p => p.id === planId);
       const rzp  = new window.Razorpay({
         key:         o.keyId,
         amount:      o.amount,
@@ -131,10 +133,9 @@ export default function BillingPage() {
               razorpay_order_id: resp.razorpay_order_id,
               razorpay_payment_id: resp.razorpay_payment_id,
               razorpay_signature: resp.razorpay_signature,
-              planId, period,
             });
             toast.success(`${plan?.name} plan activated!`);
-            setPlan(planId, null);
+            setPlan(plan.slug, null);
             refetch();
           } catch { toast.error('Payment verification failed'); }
           finally  { setPaying(false); }
