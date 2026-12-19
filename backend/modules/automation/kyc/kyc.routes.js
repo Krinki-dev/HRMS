@@ -21,6 +21,7 @@ const auth    = require('../../../shared/middleware/auth');
 const requireCompanyContext = require('../../../shared/middleware/requireCompanyContext');
 const { resolveCentralTenantId } = require('../../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
+const { scanBuffer } = require('../../../shared/utils/clamavScanner');
 
 router.use(auth);
 router.use(requireCompanyContext);
@@ -66,6 +67,21 @@ const upload = multer({
     cb(null, ok);
   },
 });
+
+async function scanKycUpload(req, res, next) {
+  if (!req.file?.path) return next();
+  try {
+    const buffer = await fs.promises.readFile(req.file.path);
+    await scanBuffer(buffer);
+    return next();
+  } catch (error) {
+    await fs.promises.unlink(req.file.path).catch(() => {});
+    if (error.message === 'MALWARE_DETECTED') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded KYC file failed malware scanning.', 422);
+    }
+    return sendError(res, ERROR_CODES.SERVER, 'Secure file scanning is unavailable. Try again later.', 503);
+  }
+}
 
 function encodePhoto(base64Data) {
   if (!base64Data) return null;
@@ -302,6 +318,7 @@ router.post('/upload-xml',
     if (err) return sendError(res, 'UPLOAD_ERROR', err.message, 400);
     next();
   }),
+  scanKycUpload,
   async (req, res) => {
     if (!req.file)
       return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded', 400);
