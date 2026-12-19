@@ -78,6 +78,16 @@ async function runWorker(taskId, payload) {
     throw new Error('A middleware-resolved Operational database handle and authenticated company context are required for an automation worker.');
   }
 
+  // Re-bind the queue payload to the actual operational database. A valid
+  // Central tenant ID alone does not prove that the supplied company ID belongs
+  // to the resolved tenant database, and task IDs are not globally trusted.
+  const company = await db.companies.findFirst({
+    where: { id: companyId },
+    select: { id: true },
+  });
+  if (!company) throw new Error('AUTOMATION_COMPANY_CONTEXT_MISMATCH');
+  await requireCompanyTask(db, taskId, companyId);
+
   const worker = require('./kyc/kyc.worker');
   const helpers = {
     updateTask: (tid, updates) => updateTask(db, tid, updates, companyId),
@@ -95,6 +105,9 @@ async function processDurableJob(job) {
 
   const tenantContext = await authService.resolveTenantDbById(tenantId);
   if (!tenantContext?.url) throw new Error('AUTOMATION_TENANT_DATABASE_UNAVAILABLE');
+  if (tenantContext.tenant?.id && tenantContext.tenant.id !== tenantId) {
+    throw new Error('AUTOMATION_TENANT_CONTEXT_MISMATCH');
+  }
 
   const aadhaarNumber = decrypt(payload.aadhaarNumberEncrypted);
   if (!aadhaarNumber) throw new Error('AUTOMATION_SENSITIVE_PAYLOAD_DECRYPTION_FAILED');
