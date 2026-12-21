@@ -126,6 +126,171 @@ const OPERATIONAL_LOGICAL_REFERENCES = Object.freeze([
   },
 ]);
 
+// Multi-parent rows need one explicit tenant anchor plus same-company checks
+// for every additional parent. All identifiers and join paths are reviewed data.
+const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
+  {
+    id: 'employee_shifts.employee_id+shift_id',
+    table: 'employee_shifts',
+    scopeAlias: 'shift',
+    parents: [
+      { alias: 'shift', table: 'shifts', childColumns: ['shift_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; shift is the declared parent and employee is a scalar same-company reference.',
+  },
+  {
+    id: 'leave_balances.employee_id+leave_type_id',
+    table: 'leave_balances',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational Prisma relations; employee and leave type must share the same company.',
+  },
+  {
+    id: 'leave_applications.employee_id+leave_type_id',
+    table: 'leave_applications',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational Prisma relations; employee and leave type must share the same company.',
+  },
+  {
+    id: 'employee_salaries.employee_id+salary_structure_id',
+    table: 'employee_salaries',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'salaryStructure', table: 'salary_structures', childColumns: ['salary_structure_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational Prisma relations; employee and salary structure must share the same company.',
+  },
+  {
+    id: 'payslips.employee_id+payroll_run_id',
+    table: 'payslips',
+    scopeAlias: 'payrollRun',
+    parents: [
+      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['payroll_run_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational Prisma relations; payslip employee and payroll run must share the same company.',
+  },
+  {
+    id: 'payroll_bonuses.employee_id+payroll_run_id',
+    table: 'payroll_bonuses',
+    scopeAlias: 'payrollRun',
+    parents: [
+      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['payroll_run_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational reference ledger; bonus employee and payroll run must share the same company.',
+  },
+  {
+    id: 'leave_encashments.employee_id+leave_type_id',
+    table: 'leave_encashments',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational reference ledger; employee and leave type must share the same company. Payslip pairing remains deferred.',
+  },
+  {
+    id: 'training_nominations.employee_id+training_id',
+    table: 'training_nominations',
+    scopeAlias: 'training',
+    parents: [
+      { alias: 'training', table: 'trainings', childColumns: ['training_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; training and nominated employee must share the same company.',
+  },
+  {
+    id: 'training_attendance.employee_id+training_id',
+    table: 'training_attendance',
+    scopeAlias: 'training',
+    parents: [
+      { alias: 'training', table: 'trainings', childColumns: ['training_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; training and attendee must share the same company.',
+  },
+  {
+    id: 'training_feedback.employee_id+training_id',
+    table: 'training_feedback',
+    scopeAlias: 'training',
+    parents: [
+      { alias: 'training', table: 'trainings', childColumns: ['training_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; training and feedback employee must share the same company.',
+  },
+  {
+    id: 'training_certificates.employee_id+training_id',
+    table: 'training_certificates',
+    scopeAlias: 'training',
+    parents: [
+      { alias: 'training', table: 'trainings', childColumns: ['training_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Schema-only/dormant certificate model; if rows exist, training and employee must share company.',
+  },
+  {
+    id: 'asset_allocations.employee_id+asset_id',
+    table: 'asset_allocations',
+    scopeAlias: 'asset',
+    parents: [
+      { alias: 'asset', table: 'assets', childColumns: ['asset_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; allocated employee and asset must share company. Actor allocated_by remains deferred.',
+  },
+  {
+    id: 'announcement_reads.user_id+announcement_id',
+    table: 'announcement_reads',
+    scopeAlias: 'announcement',
+    parents: [
+      { alias: 'announcement', table: 'announcements', childColumns: ['announcement_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; announcement and reader must share company. Audience authorization remains separate.',
+  },
+  {
+    id: 'survey_responses.employee_id+survey_id',
+    table: 'survey_responses',
+    scopeAlias: 'survey',
+    parents: [
+      { alias: 'survey', table: 'surveys', childColumns: ['survey_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+    ],
+    evidence: 'Schema-only/unwired survey response model; optional employee, when present, must share company.',
+  },
+  {
+    id: 'performance_goals.employee_id+cycle_id',
+    table: 'performance_goals',
+    scopeAlias: 'cycle',
+    parents: [
+      { alias: 'cycle', table: 'appraisal_cycles', childColumns: ['cycle_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; employee and appraisal cycle must share company.',
+  },
+  {
+    id: 'appraisals.employee_id+cycle_id',
+    table: 'appraisals',
+    scopeAlias: 'cycle',
+    parents: [
+      { alias: 'cycle', table: 'appraisal_cycles', childColumns: ['cycle_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Operational schema; employee and appraisal cycle must share company.',
+  },
+]);
+
 // These candidates are intentionally not queried by the same-schema checker.
 // Each needs a different ownership path, actor contract, or cross-database
 // authority decision. They remain explicit blockers until reviewed.
@@ -157,5 +322,6 @@ const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
 
 module.exports = {
   OPERATIONAL_LOGICAL_REFERENCES,
+  OPERATIONAL_COMPOUND_REFERENCES,
   DEFERRED_LOGICAL_REFERENCES,
 };
