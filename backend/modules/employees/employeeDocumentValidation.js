@@ -38,6 +38,15 @@ function validateEmployeePhotoBuffer(buffer, mimeType) {
   return false;
 }
 
+function validateEmployeePhotoObjectKey(companyId, objectKey) {
+  if (typeof companyId !== 'string' || !companyId.trim()) return false;
+  if (typeof objectKey !== 'string') return false;
+  const prefix = `${companyId}/employee-photos/`;
+  if (!objectKey.startsWith(prefix)) return false;
+  const filename = objectKey.slice(prefix.length);
+  return /^[a-f0-9-]{36}\\.(?:jpe?g|png|webp|gif)$/i.test(filename);
+}
+
 function validateEmployeeDocumentObjectKey(companyId, objectKey) {
   if (typeof companyId !== 'string' || !companyId.trim()) return false;
   if (typeof objectKey !== 'string' || !objectKey) return false;
@@ -45,4 +54,4 @@ function validateEmployeeDocumentObjectKey(companyId, objectKey) {
   return objectKey.startsWith(prefix) && objectKey.length > prefix.length;
 }
 
-module.exports = { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer };
+module.exports = { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer, validateEmployeePhotoObjectKey };
