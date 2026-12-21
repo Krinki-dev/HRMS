@@ -44,7 +44,6 @@ const BillingConfigTab = ({ tenantId }) => {
     setLocalConfig({
       ...billingData.config,
       base_price_paise: Number(billingData.config.base_price_paise || 0),
-      employee_cap: billingData.config.employee_cap == null ? null : Number(billingData.config.employee_cap),
       discount_base_pct: Number(billingData.config.discount_base_pct || 0),
       discount_bundle_pct: Number(billingData.config.discount_bundle_pct || 0),
       bundle_trigger_count: Number(billingData.config.bundle_trigger_count || 3),
@@ -79,9 +78,6 @@ const BillingConfigTab = ({ tenantId }) => {
       if (!localConfig) throw new Error('Pricing configuration is not loaded.');
       const payload = {
         base_price_paise: Number(localConfig.base_price_paise),
-        employee_cap: localConfig.employee_cap == null || localConfig.employee_cap === ''
-          ? null
-          : Number(localConfig.employee_cap),
         discount_base_pct: Number(localConfig.discount_base_pct),
         discount_bundle_pct: Number(localConfig.discount_bundle_pct),
         bundle_trigger_count: Number(localConfig.bundle_trigger_count),
@@ -208,32 +204,19 @@ const BillingConfigTab = ({ tenantId }) => {
         </section>
 
         <section className="rounded-xl border border-gray-200 bg-white p-5">
-          <h3 className="mb-4 font-bold text-gray-800">Base Plan & Capacity</h3>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Base price (paise)</label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={localConfig.base_price_paise}
-                onChange={(event) => handleChange('base_price_paise', Number(event.target.value))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Employee seat cap</label>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={localConfig.employee_cap ?? ''}
-                placeholder="Unlimited"
-                onChange={(event) => handleChange('employee_cap', event.target.value === '' ? null : Number(event.target.value))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              />
-            </div>
+          <h3 className="mb-4 font-bold text-gray-800">Base Plan</h3>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase text-gray-500">Base price (paise)</label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={localConfig.base_price_paise}
+              onChange={(event) => handleChange('base_price_paise', Number(event.target.value))}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono"
+            />
           </div>
+          <p className="mt-2 text-xs text-gray-500">Plans have no employee-count cap or overage charge.</p>
         </section>
 
         <section className="rounded-xl border border-gray-200 bg-white p-5">
