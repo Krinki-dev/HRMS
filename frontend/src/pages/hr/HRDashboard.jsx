@@ -7,8 +7,8 @@ import api from "../../services/api";
 
 export default function HRDashboard(){
  const {user}=useAuthStore();
- const hr=useQuery({queryKey:["hr-stats"],queryFn:()=>api.get("/dashboard/stats").then(r=>r.data?.data||{}),retry:false});
- const payroll=useQuery({queryKey:["hr-payroll-stats"],queryFn:()=>api.get("/payroll/dashboard").then(r=>r.data?.data||{}),retry:false});
+ const hr=useQuery({queryKey:["hr-stats"],queryFn:()=>api.get("/dashboard/stats").then(r=>r.data||{}),retry:false});
+ const payroll=useQuery({queryKey:["hr-payroll-stats"],queryFn:()=>api.get("/payroll/dashboard").then(r=>r.data||{}),retry:false});
  const stats=hr.data||{};
  const payrollTotal=payroll.data?.currentMonth?.run?.total_net;
  const hour=new Date().getHours();
