@@ -1,11 +1,11 @@
 # Expected Reference Manifest — Draft / Not Migration Ready
 
-**Date:** 2026-11-30  
+**Last reconciled:** 2026-12-21  
 **Repository:** Krinki-dev/HRMS  
-**Branch:** architecture/postgres-tenant-isolation  
+**Working branch:** `fix/gap-batch-0094-0112-2026-12-21` (PR #33)  
 **Status:** DRAFT — static source ledger only; not an authorization to migrate or copy data  
 **Baseline report:** `HRMS_Blueprint/cycles/CYCLE-01-SOURCE-AUDIT-PHASE-68.md`  
-**Coverage deltas:** Phases 69–75  
+**Coverage deltas:** Phases 69–75, Phase 143, and Batch 31 / current-schema reconciliation  
 **Current safety state:** `inventoryOnly = true`; `copyAllowed = false`
 
 ## 1. Purpose and hard safety rules
@@ -25,7 +25,7 @@ Mandatory identity rules:
 
 ## 2. Schema inventory count correction
 
-The operational Prisma schema contains **82 model declarations** and the Central Prisma schema contains **17 model declarations**. Phase 68's statement that the operational schema had 83 models was an overcount: the line-based count included the scalar field named `model` inside `assets`. The Phase 70 count of 82 model declarations is correct. This correction is also appended as an erratum to the Phase 68 report.
+The Phase 68/70 historical snapshot contained **82 Operational model declarations**; its 83 count was an overcount caused by matching the scalar field named `model` inside `assets`. The current working-branch backend/prisma/schema.prisma contains **87 model declarations**. Phase 143 reconciles the five later additions: employee_leave_locks, payroll_publication_deliveries, candidate_onboarding_invites, candidate_onboarding_consents, and candidate_documents. The Central schema's historical inventory contains 17 model declarations. Do not use the old 82 count as the current Operational baseline.
 
 ## 2. Identity domains — mandatory ledger convention
 
@@ -575,3 +575,39 @@ The following table is a deterministic text inventory of all Prisma relation fie
 | Attendance regularization | Approval uses Promise.all for attendance upsert and request status update; reject reads pending then updates by ID | GAP-0123 P2. Conditional pending-state claim and transaction; concurrent approve/reject and rollback tests. |
 | Attendance overtime / comp-off | Approval query lacks `ot_status = pending`; status update is separate from leave-balance accrual increment | GAP-0123 P2. Atomic pending claim + status + exactly-once comp-off accrual; repeated/concurrent approval tests. |
 | Existing tests | `leave-tenant-ownership.test.js`, `attendance-regularization-schema-contract.test.js`, `attendance-tenant-ownership.test.js` | Ownership/schema coverage only. No transaction fault injection, concurrent state transition, replay or exactly-once accrual acceptance found in inspected suites. |
+
+---
+
+## 10. Current-branch Operational schema delta — 2026-12-21
+
+**Evidence basis:** current working-branch backend/prisma/schema.prisma (87 model declarations; blob b8e822ecca1947786cf07513f20e67835e2415f9), Phase 143 source reconciliation, and Batch 31 source review. Static schema/source reconciliation only; no live catalog was queried and no tenant inventory was executed.
+
+The five models added after the historical 82-model manifest snapshot are now explicitly represented:
+
+| Model | Direct scope / relation shape | Logical-reference and migration treatment | Current source evidence / residual |
+|---|---|---|---|
+| employee_leave_locks | Direct company_id; composite relation (company_id, employee_id) → employees(company_id, id); unique (company_id, employee_id) | Direct company-owned mutex row. Employee reference is structurally company-bound, not merely a single-column Employee FK. Preserve the composite key when reconciling SQL DDL. | Leave lifecycle uses a transaction-held mutex row; Phase 143 records raw lock lookup by both employee_id and company_id. Full model/path matrix remains open. |
+| payroll_publication_deliveries | Direct company_id; composite relation (company_id, payroll_run_id) → payroll_runs(company_id, id); relation (payroll_run_id, payslip_id) → payslips(payroll_run_id, id); unique (payroll_run_id, payslip_id) and globally unique payslip_id | Direct company-owned delivery ledger. Run and payslip must remain the same payroll-run pair; company scope must be retained on every claim/status transition. Do not reduce composite relations to independent scalar existence checks. | Payroll service uses company-bound delivery claim/status updates in the reviewed path. Model remains NEEDS_RECHECK in the 87-model matrix; do not infer full lifecycle certification. |
+| candidate_onboarding_invites | Direct company_id; composite relation (company_id, candidate_id) → candidates(company_id, id); unique (company_id, id); token_hash unique | Direct company-owned invite. Candidate identity must be resolved within the same company. created_by is a scalar actor reference, not automatically an Employee or User FK; classify actor semantics separately. | Candidate onboarding flow is token-authenticated and company-bound in the reviewed service path. Actor lifecycle and every worker/reader path still require reconciliation. |
+| candidate_onboarding_consents | Direct company_id; composite relations to Candidate (company_id, candidate_id) and Invite (company_id, invite_id) | Consent is directly company-owned and both parent references must resolve to the same company. Invite/candidate pairing is a separate invariant; two individually valid references are not sufficient unless they identify the same candidate/invite pair. | Consent writes are tied to invite/candidate context in the reviewed candidate-onboarding flow. Preserve withdrawn/append-only lifecycle semantics; full reader and worker coverage remains open. |
+| candidate_documents | Direct company_id; composite relations to Candidate (company_id, candidate_id), Invite (company_id, invite_id), and optional Employee (company_id, employee_id); object_key unique | Direct company-owned document metadata. Candidate, invite, and optional converted Employee must share the same company. object_key is an opaque storage locator, not an ownership identity. | Candidate document persistence rechecks invite/candidate/consent under transaction/row-lock boundaries in the reviewed path. Storage-object authorization and all read/download/cleanup consumers remain separate checks. |
+
+### 10.1 Current model-count and coverage checkpoint
+
+Phase 143's static ownership-shape reconciliation classifies the 87 models as 38 direct company_id models, 34 parent-relation models, and 15 models with no direct company field or Prisma relation (root/global/legacy/scalar references). These are mutually exclusive schema-shape buckets, not a verified isolation result and not a complete expected-reference manifest. The existing 87-model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. The five models above are not promoted to VERIFIED by this document update.
+
+### 10.2 Explicit inventory implementation boundary
+
+Current backend/modules/platform/tenantMigrationInventory.js still derives direct ownership from company_id and dependent ownership from validated PostgreSQL FK edges. It does not load this document as an executable manifest, and it does not run manifest-defined checks for scalar logical references, JSON/string ID collections, polymorphic IDs, actor references, or cross-database links. A validated single-column FK also does not prove same-company equality. This addendum improves schema/reference documentation only; it does not make inventory migration-ready.
+
+### 10.3 GAP-0102 status after this tranche
+
+**OPEN — partially reconciled; not code-fixed and not migration-ready.** The current 87-model count and five later-added model relationships are now reflected here. Remaining work includes:
+
+1. Complete a structured, machine-readable expected-reference manifest for all Operational and Central models, including explicit global/legacy/opaque/cross-database exemptions and their evidence.
+2. Reconcile every manifest entry against current physical PostgreSQL constraints/catalog evidence; schema declarations alone are insufficient.
+3. Trace active readers/writers for every candidate relationship across routes, services, workers, raw SQL, imports, exports and cleanup jobs.
+4. Implement manifest-driven, identifier-safe, parameterized inventory checks only after the manifest and ownership semantics are reviewed; keep unknown/unvalidated entries as blockers.
+5. Preserve inventoryOnly: true and copyAllowed: false until the full relationship ledger and required acceptance evidence are complete.
+
+No application source, Prisma schema, SQL, migration, database, test file, workflow, deployment, or production data was changed or accessed in this tranche. No tests were run.
