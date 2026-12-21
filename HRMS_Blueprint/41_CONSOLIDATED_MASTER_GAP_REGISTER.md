@@ -857,3 +857,11 @@ For every future code correction, update this section in this file in the same d
 - Code review found and corrected the compound-query SQL line separator before committing. No tests or runtime queries were run under the standing restriction.
 - **GAP-0102 remains OPEN.** Remaining work includes complete source-path (route/service/worker/raw SQL/import/export) reconciliation, residual actor/polymorphic/opaque/cross-database fields, Central-specific runtime/RLS/catalog reconciliation and physical PostgreSQL constraint evidence.
 - `inventoryOnly: true`; `copyAllowed: false`; no copy or migration authorization.
+
+### Batch 35 — GAP-0102 Prisma relation expectation and catalog diff (2026-12-21)
+
+- Added `backend/modules/platform/tenantMigrationSchemaReferenceManifest.js` with all 66 Operational and 10 Central owning-side Prisma relation declarations extracted from current schema source. Static source counts match 66/66 and 10/10.
+- `tenantMigrationInventory.js` now compares the 66 expected Operational relation mappings against physical `pg_constraint` rows when invoked, using child table, parent table and ordered child/parent column arrays. It reports missing physical constraints, absent tables, NOT VALID constraints, cross-schema matches and unexpected physical FKs.
+- Updated the model manifest with per-model disposition notes for all 87 Operational models and all 20 Central models, including global, dormant, legacy, platform-global and cross-database identity boundaries.
+- Central relations remain static-only and are not queried by the Operational tenant inventory. No DB/catalog query or inventory invocation was run; no physical constraint result is claimed.
+- **GAP-0102 remains OPEN.** Reader/writer path reconciliation and authorized physical-catalog evidence remain outstanding. No tests, test-file edits, SQL/DDL, migration, copy, workflow, deployment or production operation. `inventoryOnly: true`; `copyAllowed: false`.
