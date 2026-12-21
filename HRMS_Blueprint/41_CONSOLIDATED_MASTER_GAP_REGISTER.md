@@ -175,21 +175,21 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0133 | P2 | Open — concurrent appraisal submissions can create duplicate records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0134 | P2 | Open — concurrent goal creation can exceed 100% cycle weightage | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0135 | P2 | Open — concurrent asset allocation can create multiple active allocations | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0136 | P1 | Open — employee document metadata and file URL exposed without sensitive-data permission | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0136 | P1 | **Complete (code changed)** — employee document lists and candidate-onboarding document metadata require the sensitive-data view permission; ordinary employee view permission is not sufficient. | Self | Current branch source reviewed in backend/modules/employees/employees.routes.js; restricted-role API verification deferred. |
 | GAP-0137 | P2 | Open — document creator can self-assert verification without separate reviewer authorization | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0138 | P1 | Open — manual LOP edits do not fully recalculate payslip/statutory bases and run aggregates | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0139 | P2 | Open — repeated payroll publication can resend payslip emails without delivery idempotency | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0140 | P2 | Open — backup retention cleanup reads only first Google Drive and OneDrive pages | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0141 | P1 | Open — employee nested-resource bulk replacement deletes then inserts without one transaction | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0142 | P2 | Open — bulk PF/UAN updates can partially commit across employees | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0143 | P1 | Open — employee bank-account mutations lack dedicated sensitive-write permission | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0143 | P1 | **Complete (code changed)** — bank-account create/update/delete require both employees.edit and employees.edit_sensitive; create/update also apply sensitive-payload permission to accountNumber. | Self | Current branch source reviewed in backend/modules/employees/employees.routes.js; restricted-role mutation verification deferred. |
 | GAP-0144 | P1 | Open — Form 16 bulk response lacks dedicated sensitive-export permission | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0145 | P2 | Open — payslip publication email claims PDF attachment but caller supplies no PDF buffer | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0146 | P2 | Open — user-controlled values interpolated into outbound HTML without contextual escaping | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0146 | P2 | **Complete (code changed)** — centralized email templates escape dynamic text and URL values; custom HTML is escaped by default unless the caller explicitly marks it trusted. | Self | Current branch source reviewed in backend/shared/utils/emailService.js; outbound-email rendering tests not run in this cycle. |
 | GAP-0147 | P2 | Open — application logs contain unmasked personal identifiers | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0148 | P1 | Open — KYC upload persists files before HR authorization and leaks temp files on early returns | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0149 | P1 | Open — KYC ZIP parser lacks expanded-size, entry-count and compression-ratio limits | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0150 | P1 | Open — GST automation routes lack authentication/rate limits and retain unbounded task records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0148 | P1 | **Complete (code changed; UIDAI feature remains disabled)** — both active KYC upload routes check HR authorization before Multer writes a temp file and use finally-based cleanup for success and early-return/error paths. | Self | Current branch source reviewed in backend/modules/automation/automation.routes.js and automation/kyc/kyc.routes.js; UIDAI automation remains fail-closed behind release gate. |
+| GAP-0149 | P1 | **Complete (code changed)** — both upload handlers enforce archive/entry/expanded-size/ratio bounds; the OTP worker now uses a shared ZIP reader that checks compressed size before archive parsing, entry count, aggregate expansion, exactly one XML member, per-member size and compression ratio before decompression. | Self | Current branch source changed in backend/modules/automation/kyc/kyc.worker.js and new backend/modules/automation/kyc/kycZipSafety.js; existing upload guards reviewed in both route files. Worker remains disabled by UIDAI release gate; tests/ZIP fixture verification deferred. |
+| GAP-0150 | P1 | **Complete (code changed)** — GST router requires authentication, company context and compliance-module entitlement; lookup/status endpoints have rate limits; task/session stores are company-bound, TTL-pruned and capped. | Self | Current branch source reviewed in backend/modules/automation/gst/gst.routes.js; multi-instance and abuse-load verification deferred. |
 | GAP-0151 | P1 | Open — Aadhaar Offline e-KYC XML parser extracts data without verifying UIDAI XML Digital Signature; save endpoint trusts client-supplied parsed data/hash | Self | Phase 136 source-confirmed; no forged XML test |
 | GAP-0152 | P2 | Open — shared automation router and nested KYC router declare overlapping endpoints; root router is mounted first and shadows nested handlers | Self | Phase 136 source-confirmed mount order; no HTTP route trace |
 | GAP-0153 | P1 | Open — tenant-configurable SMTP host/port can initiate outbound connections without an explicit destination/egress policy | Self | Phase 137 source-confirmed configuration/transport path; no private address contacted |
@@ -453,7 +453,7 @@ These six historical GAPs are now classified **Complete (code changed)** under t
 | GAP-0156 | Leave applications, decisions, balance reads/upserts, leave-type operations and accrual validate both company-owned employee and leave type. | `backend/modules/leave/leave.service.js` | Deferred. |
 | GAP-0157 | Payroll preflights bonus and encashment employee/leave-type ownership before sensitive reads or mutations; bonus create/delete paths validate company ownership. | `backend/modules/payroll/payroll.service.js`; `backend/test/payroll-integration.test.js` | Deferred; regression tests not run in this work cycle. |
 
-**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **33 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
+**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **39 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
 
 ### Batch 3 — onboarding/payroll API contract
 
@@ -523,6 +523,19 @@ The following five historical GAPs are implementation-complete from current bran
 
 **Batch 9 disposition:** 4 additional unique canonical GAPs are implementation-complete from current source; no duplicate source edits.
 
+### Batch 10 — Employee sensitive data, outbound email HTML and KYC/GST automation safeguards
+
+| GAP ID | Code-change status | Current implementation evidence | Files changed/reviewed | Verification / residual |
+|---|---|---|---|---|
+| GAP-0136 | **Complete (code changed)** | Employee document and candidate-onboarding document metadata reads require employees.view_sensitive. | `backend/modules/employees/employees.routes.js` | Restricted-role API verification deferred. |
+| GAP-0143 | **Complete (code changed)** | Bank create/update/delete require employees.edit plus employees.edit_sensitive; create/update also enforce sensitive-payload permission for accountNumber. | `backend/modules/employees/employees.routes.js` | Restricted-role mutation verification deferred. |
+| GAP-0146 | **Complete (code changed)** | Shared email templates escape dynamic text/URL values; custom HTML is escaped unless explicitly marked trusted. | `backend/shared/utils/emailService.js` | Outbound-email rendering tests not run in this cycle. |
+| GAP-0148 | **Complete (code changed; UIDAI feature remains disabled)** | Both KYC upload routes authorize HR before Multer writes and clean temporary files in finally blocks across early returns/errors. | `backend/modules/automation/automation.routes.js`; `automation/kyc/kyc.routes.js` | UIDAI automation remains fail-closed behind its release gate. |
+| GAP-0149 | **Complete (code changed)** | Upload routes enforce archive/entry/expanded-size/ratio bounds; OTP worker now uses a shared pre-parse compressed-size and pre-decompression expansion validator. | `backend/modules/automation/kyc/kyc.worker.js`; new `automation/kyc/kycZipSafety.js`; both KYC route files reviewed | ZIP fixture and worker tests deferred; worker remains disabled by release gate. |
+| GAP-0150 | **Complete (code changed)** | GST routes require auth/company context/module entitlement, rate-limit reads/lookups, and cap/expire task and assisted-session stores. | `backend/modules/automation/gst/gst.routes.js` | Multi-instance and abuse-load verification deferred. |
+
+**Batch 10 disposition:** 6 additional unique canonical GAPs implementation-complete; one new shared KYC ZIP safety helper and one worker integration added in this batch.
+
 ### Already implemented during source review — not new PR #33 code changes
 
 The following findings were checked against current branch source and appeared already implemented in the reviewed scope. They are not included in the five-code-change count above and are not promoted to Verified Closed by this source review alone:
@@ -567,7 +580,7 @@ This list is a focus queue, not a claim that these are the only open findings. R
 - **21 unique canonical GAP IDs** have implementation code corrections present and reconciled in the rolling batches on this branch.
 - This is not the all-time total for the 157 historical IDs. Older PR/closure-ledger history still needs reconciliation before stating the total already complete or exact remaining count.
 - Verification remains a separate status. Do not subtract verification-pending items from the implementation-complete tally.
-- Historical residual aliases GAP-0059 → GAP-0032 and GAP-0097 → GAP-0039 are not additional canonical GAPs. Batch 7 reconciles five existing implementations (GAP-0092, GAP-0100, GAP-0108, GAP-0111 and GAP-0112); Batch 8 reconciles three more (GAP-0099, GAP-0110 and GAP-0115), and Batch 9 reconciles four more (GAP-0101, GAP-0106, GAP-0107 and GAP-0114), all without duplicate source edits.
+- Historical residual aliases GAP-0059 → GAP-0032 and GAP-0097 → GAP-0039 are not additional canonical GAPs. Batch 7 reconciles five existing implementations (GAP-0092, GAP-0100, GAP-0108, GAP-0111 and GAP-0112); Batch 8 reconciles three more (GAP-0099, GAP-0110 and GAP-0115), and Batch 9 reconciles four more (GAP-0101, GAP-0106, GAP-0107 and GAP-0114). Batch 10 reconciles six more (GAP-0136, GAP-0143, GAP-0146, GAP-0148, GAP-0149 and GAP-0150), including one new KYC ZIP safety helper and worker integration.
 
 ### Update protocol going forward
 
