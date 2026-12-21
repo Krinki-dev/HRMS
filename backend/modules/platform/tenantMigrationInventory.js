@@ -2,6 +2,7 @@
 
 const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
+const { OPERATIONAL_LOGICAL_REFERENCES, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
 
 function quoteIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
@@ -141,6 +142,48 @@ function buildCrossTenantReferenceQuery({ sourceSchema, foreignKey, parentIsComp
   };
 }
 
+function buildLogicalReferenceQuery({ sourceSchema, reference }) {
+  const identifierPattern = /^[a-z_][a-z0-9_]*$/i;
+  const identifiers = [
+    sourceSchema,
+    reference.table,
+    reference.parentTable,
+    reference.parentCompanyColumn,
+    ...(reference.childColumns || []),
+    ...(reference.parentColumns || []),
+  ];
+  if (identifiers.some((value) => typeof value !== 'string' || !identifierPattern.test(value))) {
+    throw new Error('Logical-reference manifest contains an invalid SQL identifier.');
+  }
+  if (!Array.isArray(reference.childColumns) || !reference.childColumns.length
+    || !Array.isArray(reference.parentColumns)
+    || reference.childColumns.length !== reference.parentColumns.length) {
+    throw new Error('Logical-reference manifest column mappings are incomplete.');
+  }
+
+  const join = reference.childColumns.map((column, index) =>
+    `child.${quoteIdentifier(column)} = parent.${quoteIdentifier(reference.parentColumns[index])}`
+  ).join(' AND ');
+  const referencePresent = reference.childColumns
+    .map((column) => `child.${quoteIdentifier(column)} IS NOT NULL`)
+    .join(' AND ');
+  const referenceHasNull = reference.childColumns
+    .map((column) => `child.${quoteIdentifier(column)} IS NULL`)
+    .join(' OR ');
+  const parentKey = reference.parentColumns[0];
+  return {
+    sql: `SELECT
+      COUNT(*) FILTER (WHERE (${referencePresent}) AND parent.${quoteIdentifier(parentKey)} IS NULL)::text AS missing_reference_rows,
+      COUNT(*) FILTER (WHERE (${referencePresent}) AND parent.${quoteIdentifier(parentKey)} IS NOT NULL
+        AND parent.${quoteIdentifier(reference.parentCompanyColumn)} IS DISTINCT FROM $1)::text AS cross_tenant_reference_rows,
+      COUNT(*) FILTER (WHERE (${referenceHasNull}))::text AS nullable_reference_rows
+      FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.table)} AS child
+      LEFT JOIN ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.parentTable)} AS parent
+        ON ${join}
+      WHERE child.${quoteIdentifier('company_id')} = $1`,
+  };
+}
+
 async function inspectTenantMigration({
   databaseUrl,
   tenantId,
@@ -241,6 +284,13 @@ async function inspectTenantMigration({
     const directCounts = {};
     const dependentCounts = {};
     const crossTenantReferences = [];
+    const logicalReferences = [];
+    const logicalReferenceUnresolved = [];
+    const columnNamesByTable = new Map();
+    for (const column of columnResult.rows) {
+      if (!columnNamesByTable.has(column.table_name)) columnNamesByTable.set(column.table_name, new Set());
+      columnNamesByTable.get(column.table_name).add(column.column_name);
+    }
     for (const table of tables) {
       if (classification[table].scope !== 'direct') continue;
       const count = table === 'companies'
@@ -271,12 +321,37 @@ async function inspectTenantMigration({
       };
     }
 
-    const directTableNames = new Set(Object.entries(classification).filter(([, item]) => item.scope === 'direct').map(([name]) => name));
-    const columnNamesByTable = new Map();
-    for (const column of columnResult.rows) {
-      if (!columnNamesByTable.has(column.table_name)) columnNamesByTable.set(column.table_name, new Set());
-      columnNamesByTable.get(column.table_name).add(column.column_name);
+    for (const reference of OPERATIONAL_LOGICAL_REFERENCES) {
+      const childColumns = columnNamesByTable.get(reference.table);
+      const parentColumns = columnNamesByTable.get(reference.parentTable);
+      const missing = [];
+      if (!tableSet.has(reference.table)) missing.push(`source table ${reference.table} is absent`);
+      if (!tableSet.has(reference.parentTable)) missing.push(`parent table ${reference.parentTable} is absent`);
+      if (!childColumns?.has('company_id')) missing.push(`child table ${reference.table} has no company_id`);
+      for (const column of reference.childColumns) {
+        if (!childColumns?.has(column)) missing.push(`child column ${reference.table}.${column} is absent`);
+      }
+      for (const column of reference.parentColumns) {
+        if (!parentColumns?.has(column)) missing.push(`parent column ${reference.parentTable}.${column} is absent`);
+      }
+      if (!parentColumns?.has(reference.parentCompanyColumn)) {
+        missing.push(`parent ownership column ${reference.parentTable}.${reference.parentCompanyColumn} is absent`);
+      }
+      if (missing.length) {
+        logicalReferenceUnresolved.push({ id: reference.id, reason: missing.join('; ') });
+        continue;
+      }
+      const query = buildLogicalReferenceQuery({ sourceSchema, reference });
+      const result = await pool.query(query.sql, [companyId]);
+      const counts = {
+        missingReferenceRows: Number(result.rows[0].missing_reference_rows || 0),
+        crossTenantReferenceRows: Number(result.rows[0].cross_tenant_reference_rows || 0),
+        nullableReferenceRows: Number(result.rows[0].nullable_reference_rows || 0),
+      };
+      logicalReferences.push({ id: reference.id, table: reference.table, parentTable: reference.parentTable, ...counts });
     }
+
+    const directTableNames = new Set(Object.entries(classification).filter(([, item]) => item.scope === 'direct').map(([name]) => name));
     for (const fk of fkResult.rows) {
       if (fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema) continue;
       if (!directTableNames.has(fk.table_name) || !directTableNames.has(fk.foreign_table_name)) continue;
@@ -303,6 +378,11 @@ async function inspectTenantMigration({
       ambiguousTables: Object.values(classification).filter((item) => item.scope === 'ambiguous').length,
       crossSchemaForeignKeyCount: fkResult.rows.filter((fk) => fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema).length,
       crossTenantReferenceCount: crossTenantReferences.reduce((total, item) => total + item.rows, 0),
+      logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length,
+      logicalReferenceChecks: logicalReferences.length,
+      logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length,
+      logicalReferenceViolationCount: logicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0),
+      deferredLogicalReferenceCount: DEFERRED_LOGICAL_REFERENCES.length,
       destinationSchemaExists: existingSchemas.has(destinationSchema),
     };
     const blockers = [];
@@ -316,6 +396,9 @@ async function inspectTenantMigration({
     if (fkResult.rows.some((fk) => !fk.is_validated)) blockers.push('One or more foreign-key constraints are NOT VALID and must be validated before migration.');
     if (summary.crossSchemaForeignKeyCount) blockers.push('Foreign-key relationships cross the source schema boundary; external dependencies must be reviewed before migration.');
     if (summary.crossTenantReferenceCount) blockers.push('Tenant-owned rows reference records owned by another tenant; repair and review are required before migration.');
+    if (summary.logicalReferenceUnresolvedCount) blockers.push('One or more reviewed logical-reference manifest entries could not be evaluated against the source schema.');
+    if (summary.logicalReferenceViolationCount) blockers.push('Reviewed logical references contain missing parents or cross-company references; repair and review are required before migration.');
+    if (summary.deferredLogicalReferenceCount) blockers.push('Deferred scalar, actor, opaque, multi-hop and cross-database references remain outside the executable same-schema manifest.');
     if (summary.destinationSchemaExists) blockers.push('The destination schema already exists; automatic migration is disabled to prevent overwriting data.');
 
     return {
@@ -340,6 +423,9 @@ async function inspectTenantMigration({
       foreignKeyCount: fkResult.rows.length,
       crossSchemaForeignKeyCount: fkResult.rows.filter((fk) => fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema).length,
       crossTenantReferences,
+      logicalReferences,
+      logicalReferenceUnresolved,
+      deferredLogicalReferences: DEFERRED_LOGICAL_REFERENCES,
       foreignKeys: fkResult.rows.map((fk) => ({
         schema: fk.child_schema,
         table: fk.table_name,
@@ -359,4 +445,4 @@ async function inspectTenantMigration({
   }
 }
 
-module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, inspectTenantMigration };
+module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, inspectTenantMigration };
