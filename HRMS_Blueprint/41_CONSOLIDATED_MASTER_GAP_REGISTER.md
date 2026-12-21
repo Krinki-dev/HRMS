@@ -798,3 +798,20 @@ For every future code correction, update this section in this file in the same d
 
 **Batch 30 disposition:** one bounded code hardening was added for GAP-0085; GAP-0019/GAP-0031 CI wiring is already present and awaits exact-head execution; remaining findings are explicitly held for measurement, policy, scope or security prerequisites. No production database, migration, deployment or `main` changes were made.
 
+
+### Batch 31 — GAP-0002 Operational company-isolation follow-up (2026-12-21)
+
+**Scope:** First bounded source-review slice of the active P0 GAP-0002. The current Operational Prisma schema contains 87 models. This batch does not complete the 87-model × mounted API/service/worker/raw-SQL/import/export matrix.
+
+| Area / models reviewed | Source-level disposition |
+|---|---|
+| `companies`, `employees` | Company root and employee service paths inspected. Employee list/get/create/update use the authenticated company predicate; department/designation/branch/manager references are checked against that company. |
+| `employee_leave_locks`, `leave_balances` | Leave lock acquisition uses employee + company predicates; the Prisma lock relation carries the composite company/employee ownership. Leave balance readers/writers reviewed in the selected service paths bind both employee and leave-type ownership. |
+| `payroll_publication_deliveries` | Schema relations bind delivery to payroll run and payslip; service creation, claim, status transitions and lookup begin with company/run scope. One internal unique-ID reload follows a previously company-scoped claim; no request-supplied delivery ID path was found in the reviewed service flow. |
+| `candidate_onboarding_invites`, `candidate_onboarding_consents`, `candidate_documents` | Invite lookup validates token hash, candidate ownership and company equality; consent and document queries/transactions bind invite, candidate and company; document persistence rechecks invite/candidate/consent under row locks. The three models have composite same-company parent relations in Prisma. Public access remains token-authenticated and tenant-routed. |
+
+**Source correction committed:** `backend/shared/middleware/auth.js` now adds the signed JWT `companyId` to the Operational user `token_version` lookup when that claim is present. This prevents a same-UUID user row in another company from supplying the token version used for the current session. Commit: `0ab9525c10cc45e72398aafc767f9614657896e8`.
+
+**Status:** Code changed — not tested (owner instruction). No test files were added, edited, deleted or executed. No CI/workflow was deliberately triggered or used as verification. No DB/catalog inspection, SQL/DDL, migration, deployment, production data operation or `main` change was performed.
+
+**GAP-0002 remains OPEN P0.** This slice is not an exhaustive audit or adversarial two-company proof. The inherited checkpoint of 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED is not changed by this source-only review. Continue the remaining model/path inventory and explicitly classify all 17 NOT_ASSESSED models before considering GAP-0002 disposition.
