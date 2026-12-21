@@ -18,10 +18,10 @@ function getAllowedSmtpPorts() {
 }
 
 function validateSmtpDestination({ host, port }) {
-  const normalizedHost = String(host || '').trim().toLowerCase().replace(/\\.$/, '');
+  const normalizedHost = String(host || '').trim().toLowerCase().replace(/\.$/, '');
   const numericPort = Number(port);
-  if (!normalizedHost || /[\\s/?#@]/.test(normalizedHost) ||
-      /^[a-z][a-z0-9+.-]*:\\/\\//i.test(normalizedHost)) {
+  if (!normalizedHost || /[\s/?#@]/.test(normalizedHost) ||
+      /^[a-z][a-z0-9+.-]*:\/\//i.test(normalizedHost)) {
     throw new Error('A valid SMTP hostname or IP address is required.');
   }
   if (!Number.isInteger(numericPort) || numericPort < 1 || numericPort > 65535 ||
@@ -81,7 +81,7 @@ function createGuardedLookup() {
       callback = options;
       options = {};
     }
-    const normalizedHost = String(hostname || '').trim().toLowerCase().replace(/\\.$/, '');
+    const normalizedHost = String(hostname || '').trim().toLowerCase().replace(/\.$/, '');
     if (!normalizedHost || normalizedHost === 'localhost' ||
         normalizedHost.endsWith('.localhost') || normalizedHost.endsWith('.local') ||
         normalizedHost.endsWith('.internal') || normalizedHost.endsWith('.lan')) {
