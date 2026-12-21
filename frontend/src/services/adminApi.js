@@ -88,16 +88,16 @@ export const adminApi = {
 export const notificationSettingsApi = {
 
   get: () =>
-    api.get('/settings/notifications').then(r => r.data),
+    api.get('/config/notifications/notifications').then(r => r.data),
 
   save: (data) =>
-    api.put('/settings/notifications', data).then(r => r.data),
+    api.put('/config/notifications/notifications', data).then(r => r.data),
 
   testEmail: (toEmail) =>
-    api.post('/settings/notifications/test-email', { toEmail }).then(r => r.data),
+    api.post('/config/notifications/notifications/test-email', { toEmail }).then(r => r.data),
 
   testSms: (toPhone) =>
-    api.post('/settings/notifications/test-sms', { toPhone }).then(r => r.data),
+    api.post('/config/notifications/notifications/test-sms', { toPhone }).then(r => r.data),
 
 };
 
