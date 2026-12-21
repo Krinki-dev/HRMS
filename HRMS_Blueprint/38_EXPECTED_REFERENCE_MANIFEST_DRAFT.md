@@ -620,7 +620,7 @@ No application source, Prisma schema, SQL, migration, database, test file, workf
 - `backend/modules/platform/tenantMigrationReferenceManifest.js` — explicit allowlisted logical-reference entries plus explicit deferred reference records. The manifest does not infer relationships from `_id` naming.
 - `backend/modules/platform/tenantMigrationInventory.js` — `buildLogicalReferenceQuery()` builds schema-qualified, identifier-quoted and parameterized LEFT JOIN checks. `inspectTenantMigration()` now evaluates each applicable manifest entry for the resolved Operational company and reports missing-parent rows, cross-company parent rows and nullable references separately.
 
-### 11.1 Currently executable entries
+### 11.1 Currently executable direct-company entries
 
 | Child field | Expected parent | Ownership invariant |
 |---|---|---|
@@ -639,16 +639,40 @@ No application source, Prisma schema, SQL, migration, database, test file, workf
 
 All 12 entries are nullable in the current schema. Null values are reported separately and are not treated as missing-parent violations. A non-null reference with no parent is a missing-reference violation; a parent with a different or NULL company owner is a cross-company violation. The query uses only fixed manifest identifiers and `$1` for the resolved company UUID.
 
-### 11.2 Deferred references and hard boundaries
 
-The executable module also exports an explicit deferred-reference ledger for actor references, multi-hop child references, paired scalar parents, opaque JSON/string collections, polymorphic IDs, dormant tables and cross-database Central/Operational links. These are returned as inventory blockers, not silently ignored or guessed. The current executable tranche does not yet cover all candidate fields in Sections 3–4; remaining items must be added only after their ownership path, actor domain and active/dormant lifecycle are reviewed.
+### 11.2 Currently executable compound / parent-owned entries
 
-Runtime output adds `logicalReferenceManifestEntries`, `logicalReferenceChecks`, `logicalReferenceUnresolvedCount`, `logicalReferenceViolationCount`, `deferredLogicalReferenceCount`, `logicalReferences`, `logicalReferenceUnresolved` and `deferredLogicalReferences`. Missing tables/columns in the live source schema are reported as unresolved; no automatic repair is attempted.
+| Child model | Tenant anchor | Additional same-company parent checks |
+|---|---|---|
+| employee_shifts | shifts via shift_id | employees via employee_id |
+| leave_balances | employees via employee_id | leave_types via leave_type_id |
+| leave_applications | employees via employee_id | leave_types via leave_type_id |
+| employee_salaries | employees via employee_id | salary_structures via salary_structure_id |
+| payslips | payroll_runs via payroll_run_id | employees via employee_id |
+| payroll_bonuses | payroll_runs via payroll_run_id | employees via employee_id |
+| leave_encashments | employees via employee_id | leave_types via leave_type_id; optional payslip pairing remains deferred |
+| training_nominations | trainings via training_id | employees via employee_id |
+| training_attendance | trainings via training_id | employees via employee_id |
+| training_feedback | trainings via training_id | employees via employee_id |
+| training_certificates | trainings via training_id | employees via employee_id (dormant/schema-only lifecycle) |
+| asset_allocations | assets via asset_id | employees via employee_id |
+| announcement_reads | announcements via announcement_id | users via user_id |
+| survey_responses | surveys via survey_id | optional employees via employee_id |
+| performance_goals | appraisal_cycles via cycle_id | employees via employee_id |
+| appraisals | appraisal_cycles via cycle_id | employees via employee_id |
 
-### 11.3 Safety and remaining GAP-0102 work
+The compound query builder joins every declared parent from the child row and anchors the scan to the designated direct-company parent. It reports missing required references, cross-company parents and NULL references separately. This expands the executable same-schema subset to **28 mappings: 12 direct-company child mappings and 16 compound mappings**. It still does not prove that any physical FK exists or is validated; runtime catalog data is required for that distinction.
+
+### 11.3 Deferred references and hard boundaries
+
+The executable module also exports an explicit **24-entry deferred-reference ledger** for actor references, unassignable single-parent orphan cases, employee/payslip pairing, opaque JSON/string collections, polymorphic IDs, dormant references and cross-database Central/Operational links. These are returned as inventory blockers, not silently ignored or guessed. The current executable tranche does not yet cover every candidate field in Sections 3–4; remaining items must be added only after their ownership path, actor domain and active/dormant lifecycle are reviewed.
+
+Runtime output adds `logicalReferenceManifestEntries`, `logicalReferenceChecks`, `logicalReferenceUnresolvedCount`, `logicalReferenceViolationCount`, `deferredLogicalReferenceCount`, `logicalReferences`, `compoundLogicalReferences`, `logicalReferenceUnresolved` and `deferredLogicalReferences`. Missing tables/columns in the live source schema are reported as unresolved; no automatic repair is attempted.
+
+### 11.4 Safety and remaining GAP-0102 work
 
 - `inventoryOnly: true` and `copyAllowed: false` remain hard-coded.
 - No database/catalog query, inventory invocation, SQL execution, DDL, migration, copy, test, workflow, deployment or production operation was run for this code correction.
-- The current 12-entry executable subset is not a complete 87-model Operational plus Central reference manifest. Multi-hop relationships, all remaining scalar fields, Central same-tenant references, cross-database links, actor identity, JSON/string collections and physical catalog reconciliation remain open.
+- The current 28-entry executable subset plus 24 deferred entries is not yet a complete 87-model Operational plus Central reference manifest. Remaining work includes scalar/actor fields not yet explicitly enumerated, multi-hop ownership beyond the current compound joins, Central same-tenant rules, cross-database links, JSON/string collections and physical catalog reconciliation.
 - Existing model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. This tranche does not change any model to VERIFIED.
 - GAP-0102 remains OPEN. This is a source-code correction awaiting owner-authorized verification; it is not migration-ready and does not authorize data copy.
