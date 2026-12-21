@@ -150,8 +150,11 @@ module.exports = {
   }),
 
   getPhoto: wrap(async (req, res) => {
-    const photoPath = await svc.getPhotoFilePath(req.db, req.user.companyId, req.params.id);
-    const buffer = await fs.promises.readFile(photoPath);
+    const source = await svc.getPhotoSource(req.db, req.user.companyId, req.params.id);
+    const photoPath = source.storage === 'object' ? source.objectName : source.filePath;
+    const buffer = source.storage === 'object'
+      ? await minio.getObjectBuffer(source.objectName, 5 * 1024 * 1024)
+      : await fs.promises.readFile(source.filePath);
     const mimeTypeByExtension = {
       '.jpg': 'image/jpeg',
       '.jpeg': 'image/jpeg',
@@ -172,37 +175,47 @@ module.exports = {
   }),
 
   uploadPhoto: wrap(async (req, res) => {
-    if (!req.file) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
+    if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
 
-    let buffer;
-    try {
-      buffer = await fs.promises.readFile(req.file.path);
-    } catch (error) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
-      throw error;
-    }
-
+    const buffer = req.file.buffer;
     if (!validateEmployeePhotoBuffer(buffer, req.file.mimetype)) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
       return sendError(res, ERROR_CODES.VALIDATION, 'The file content does not match an allowed JPEG, PNG, WebP, or GIF image.', 400);
     }
 
     try {
       await clamavScanner.scanBuffer(buffer);
     } catch (error) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
       if (error.message === 'MALWARE_DETECTED') throw error;
       const scannerError = new Error('MALWARE_SCANNER_UNAVAILABLE');
       scannerError.cause = error;
       throw scannerError;
     }
 
-    const photoPath = `/uploads/employees/${req.file.filename}`;
+    const extensionByMime = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/gif': '.gif',
+    };
+    const objectName = await minio.uploadFile(
+      req.user.companyId,
+      'employee-photos',
+      buffer,
+      `photo${extensionByMime[req.file.mimetype]}`,
+      req.file.mimetype
+    );
+
     try {
-      const result = await svc.updatePhoto(req.db, req.user.companyId, req.params.id, photoPath, actor(req));
+      const result = await svc.updatePhoto(req.db, req.user.companyId, req.params.id, objectName, actor(req));
       sendSuccess(res, result, 'Photo updated.');
     } catch (error) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
+      await minio.deleteFile(objectName).catch((cleanupError) => {
+        logger.warn('[Employees/Photo] Failed to clean up unreferenced upload', {
+          companyId: req.user.companyId,
+          employeeId: req.params.id,
+          error: cleanupError.message,
+        });
+      });
       throw error;
     }
   }),
