@@ -69,10 +69,16 @@ async function retryTenantProvisioning({
       WHERE id = ${tenantId}::uuid
         AND deleted_at IS NULL
         AND is_active = false
+        AND operational_company_id IS NOT NULL
+        AND storage_tier <> 'legacy_unclassified'
         AND (
-          storage_status = 'failed'
+          (storage_status = 'failed'
+            AND storage_lease_token IS NULL
+            AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW()))
           OR (storage_status = 'provisioning'
-              AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW()))
+            AND storage_lease_token IS NOT NULL
+            AND storage_lease_expires_at IS NOT NULL
+            AND storage_lease_expires_at <= NOW())
         )
         AND provisioning_attempts < 5
       RETURNING id, name, plan, admin_email, operational_company_id, db_mode, db_url, schema_name, storage_tier,
