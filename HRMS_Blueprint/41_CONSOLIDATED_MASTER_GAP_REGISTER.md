@@ -91,9 +91,9 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0052 | P1 | Consolidated scope; not a separate top-level task | GAP-0006 | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0053 | P1 | Consolidated duplicate | GAP-0035 | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0054 | P2 | Consolidated duplicate | GAP-0034 | Inherited audit record; not revalidated in this reconciliation |
-| GAP-0055 | P2 | Open — Phase 18 static route comparison found frontend requests `GET /employees/:id/addresses` while backend declares `GET /:id/addresses/:type` | Self | Inherited audit record; not revalidated in this reconciliation |
-| GAP-0056 | P1 | Open — Phase 18 static route comparison found receipt upload URL and multipart field mismatch between frontend and Expenses backend | Self | Inherited audit record; not revalidated in this reconciliation |
-| GAP-0057 | P1 | Open — Phase 18 static route comparison found employee-photo frontend uses POST while backend declares PUT `/:id/photo` | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0055 | P2 | **Complete (code changed)** — mounted backend now declares both `GET /:id/addresses` and typed `GET /:id/addresses/:type`, matching the frontend list-all and per-type calls. | Self | Current branch source reviewed in `backend/modules/employees/employees.routes.js`; verification deferred. |
+| GAP-0056 | P1 | **Complete (code changed)** — frontend upload helper posts to `/expenses/upload` using multipart field `file`, matching the mounted Expenses route. | Self | Current branch source reviewed in `frontend/src/services/moduleApis.js` and `backend/modules/expenses/expenses.routes.js`; page-level browser upload flow remains a separate residual UI/acceptance item. |
+| GAP-0057 | P1 | **Complete (code changed)** — frontend employee-photo upload uses `PUT /employees/:id/photo` with multipart field `photo`, matching the backend route. | Self | Current branch source reviewed in `frontend/src/services/employeeApi.js` and `backend/modules/employees/employees.routes.js`; authenticated multipart behavior deferred. |
 | GAP-0058 | P1 | Open — Billing request contract mismatch: frontend sends `planId/period`, backend subscription order requires `planSlug/selectedAddons/billingMonths`; response unwrapping is separately tracked under GAP-0060 | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0059 | P1 | Residual scope under canonical finding | GAP-0032 | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0060 | P1 | Open — global Axios interceptor unwraps `response.data.data` while dashboard, onboarding and Billing consumers also unwrap, risking undefined payloads and failed resume/checkout | Self | Inherited audit record; not revalidated in this reconciliation |
@@ -377,9 +377,9 @@ Ownership means the accountable product/technical module, not an individual assi
 | GAP-0152 | Automation / KYC route ownership | Phase 136 source review |
 | GAP-0153 | Notifications / SMTP outbound network security | Phase 137 source review |
 | GAP-0154 | Automation / KYC task cancellation authorization (historical alias of GAP-0089) | Phase 138 source review; duplicate/subset adjudicated |
-| GAP-0155 | Employees / FnF settlement employee-reference ownership | Phase 144 source review — settlement employee_id must match the authenticated company's scoped exit; salary and leave-type inputs must also remain company-scoped |
-| GAP-0156 | Leave / leave-type ownership on applications and balances | Phase 144 source review — company-owned leave type must match the scoped employee for reads, decisions and balance writes |
-| GAP-0157 | Payroll / scalar bonus and leave-encashment ownership | Phase 144 source review — bonus/encashment employee and leave-type references must match the run's company before processing, reprocessing or deletion |
+| GAP-0155 | Employees / FnF settlement employee-reference ownership | **Complete (code changed)** — active employee-exit/FnF routes pass authenticated company context; service resolves the company-owned employee and exit, matches settlement `employee_id` to the scoped exit, and scopes salary/leave-type references. Verification deferred. |
+| GAP-0156 | Leave / leave-type ownership on applications and balances | **Complete (code changed)** — application, approval/rejection/cancellation, balance reads, leave-type CRUD and balance upserts enforce company ownership for both employee and leave type; accrual holds scoped parent-row locks before upsert. Verification deferred. |
+| GAP-0157 | Payroll / scalar bonus and leave-encashment ownership | **Complete (code changed)** — payroll processing and deletion preflight bonus/encashment employee and leave-type ownership before reading sensitive amounts or mutating; add/remove bonus paths bind employee to company; regression fixtures cover corrupt cross-company references. Verification deferred. |
 
 
 ## Phase 138 duplicate adjudication — GAP-0154 → GAP-0089
@@ -395,7 +395,7 @@ The previous handoff's count of 10 provisional owners was not supported by the a
 ## 2026-12-19 — Coverage extension and count limitation
 
 - The master table now includes GAP-0155, GAP-0156 and GAP-0157 in addition to the original GAP-0001–GAP-0154 set: **157 historical IDs** are represented.
-- The explicit disposition crosswalk and **143 canonical finding/workstream groups** were calculated for the original 154 IDs only. GAP-0155–GAP-0157 have not yet been independently adjudicated against all earlier canonical scopes. Do not simply add three to 143 and publish 146 as an authoritative count until that crosswalk is refreshed.
+- The explicit disposition crosswalk and **143 canonical finding/workstream groups** were calculated for the original 154 IDs only. GAP-0155–GAP-0157 are now individually source-adjudicated as three additional distinct remediation scopes; the earlier 143 count remains historical and should not be presented as a refreshed 157-ID total without a complete crosswalk.
 - Current closure evidence is maintained in HRMS_Blueprint/42_MODULE_CLOSURE_LEDGER.md; this document's historical reconciliation count of zero closures means this draft itself performed no new closure verification. It does not override later exact-head closure entries.
 - Current total Open / Fixed-awaiting-verification / Verified Closed / Superseded counts remain **not authoritative** until a single status row per ID is reconciled against the latest register, ledger, source commits and exact-head CI. Do not derive a pending count by subtracting historical aliases or stale status snapshots.
 
@@ -417,7 +417,7 @@ This is the rolling status section for implementation work on the current workin
 ### Inventory and counting rules
 
 - **Historical GAP IDs:** 157 (GAP-0001–GAP-0157).
-- **Canonical active-workstream count:** 143 was reconciled only for GAP-0001–GAP-0154. GAP-0155–GAP-0157 have not yet been adjudicated against the earlier crosswalk. Therefore **143 is not a current authoritative count for all 157 IDs**; the exact unique active root-cause/workstream count remains pending.
+- **Canonical active-workstream count:** 143 was reconciled only for GAP-0001–GAP-0154. GAP-0155–GAP-0157 have now been individually source-adjudicated as distinct remediation scopes; the full 157-ID crosswalk and authoritative all-time total still require reconciliation against the historic closure ledger.
 - Historical IDs include duplicates, consolidated findings, residual scope and superseded records. They must not be added as if each were an independent defect.
 - **Code-changed in current PR #33 batch:** 5 GAPs, across 9 unique files.
 - **Implementation Complete by this PR #33 batch:** 5. The user has explicitly defined completion as the code correction being implemented. Verification is tracked separately and may remain Pending; it does not prevent the implementation status from being Complete.
@@ -439,6 +439,21 @@ Base: `main`
 | GAP-0153 | **Complete (code changed)** | Hardened SMTP transport with host/port validation, operator-controlled `SMTP_ALLOWED_PORTS`, connection/greeting/socket timeouts, DNS resolution checks against private/reserved destinations, and TLS certificate verification. Private-network SMTP remains an explicit operator setting for client-owned/on-prem deployments. Added focused test coverage and documented the setting. | `backend/modules/platform/smtpTransportOptions.js`; `backend/test/platform-smtp-transport.test.js`; `backend/.env.example` | Test added but not executed; DNS/egress and deployment configuration behavior remain to be verified. |
 
 **Total for this batch:** 5 GAPs implementation-complete by code change; 9 unique files touched. Verification is Pending/Deferred and will be handled separately later. The test file added for GAP-0153 is coverage, not a test result.
+
+### Batch 2 — source-confirmed implementations already present on the working branch
+
+These six historical GAPs are now classified **Complete (code changed)** under the user's implementation-based rule. The relevant corrections already exist in the current branch, so this batch required no duplicate source edits. Verification remains separate and deferred.
+
+| GAP ID | Implementation evidence | Files reviewed | Verification |
+|---|---|---|---|
+| GAP-0055 | Added list-all address route alongside the per-type route, matching the frontend API contract. | `backend/modules/employees/employees.routes.js`; `frontend/src/services/employeeApi.js` | Deferred. |
+| GAP-0056 | Corrected receipt upload URL and multipart field to the mounted backend contract. | `frontend/src/services/moduleApis.js`; `backend/modules/expenses/expenses.routes.js` | Deferred; no active page-level upload UI caller was identified in the earlier audit. |
+| GAP-0057 | Corrected photo upload HTTP method to PUT and retained the matching multipart field. | `frontend/src/services/employeeApi.js`; `backend/modules/employees/employees.routes.js` | Deferred; authenticated multipart E2E remains separate. |
+| GAP-0155 | FnF flow binds employee and exit to authenticated company; settlement lookup/write matches employee ID to scoped exit; salary and leave types are company-filtered. | `backend/modules/employees/employees.exit.service.js`; `backend/modules/employees/employees.routes.js` | Deferred. |
+| GAP-0156 | Leave applications, decisions, balance reads/upserts, leave-type operations and accrual validate both company-owned employee and leave type. | `backend/modules/leave/leave.service.js` | Deferred. |
+| GAP-0157 | Payroll preflights bonus and encashment employee/leave-type ownership before sensitive reads or mutations; bonus create/delete paths validate company ownership. | `backend/modules/payroll/payroll.service.js`; `backend/test/payroll-integration.test.js` | Deferred; regression tests not run in this work cycle. |
+
+**Batch 2 disposition:** 6 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The current implementation-complete work tracked across the two batches is 11 items (5 newly changed in PR #33 + 6 already implemented and reconciled here); this is a working subtotal, not the final all-history closure count.
 
 ### Already implemented during source review — not new PR #33 code changes
 
