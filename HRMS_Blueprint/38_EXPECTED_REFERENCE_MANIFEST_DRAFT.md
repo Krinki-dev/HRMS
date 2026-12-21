@@ -618,6 +618,7 @@ No application source, Prisma schema, SQL, migration, database, test file, workf
 **Code status:** bounded source correction committed; not tested and not GAP-0102 closure. Application changes:
 
 - `backend/modules/platform/tenantMigrationReferenceManifest.js` — explicit allowlisted logical-reference entries plus explicit deferred reference records. The manifest does not infer relationships from `_id` naming.
+- `backend/modules/platform/tenantMigrationModelManifest.js` — static 87-model Operational ledger (38 direct / 34 dependent / 15 unclassified; 70 NEEDS_RECHECK / 17 NOT_ASSESSED) and current 20-model Central identity-domain ledger.
 - `backend/modules/platform/tenantMigrationInventory.js` — `buildLogicalReferenceQuery()` builds schema-qualified, identifier-quoted and parameterized LEFT JOIN checks. `inspectTenantMigration()` now evaluates each applicable manifest entry for the resolved Operational company and reports missing-parent rows, cross-company parent rows and nullable references separately.
 
 ### 11.1 Currently executable direct-company entries
@@ -665,7 +666,7 @@ The compound query builder joins every declared parent from the child row and an
 
 ### 11.3 Deferred references and hard boundaries
 
-The executable module also exports an explicit **24-entry deferred-reference ledger** for actor references, unassignable single-parent orphan cases, employee/payslip pairing, opaque JSON/string collections, polymorphic IDs, dormant references and cross-database Central/Operational links. These are returned as inventory blockers, not silently ignored or guessed. The current executable tranche does not yet cover every candidate field in Sections 3–4; remaining items must be added only after their ownership path, actor domain and active/dormant lifecycle are reviewed.
+The executable module also exports an explicit **31-entry deferred-reference ledger** for actor references, unassignable single-parent orphan cases, employee/payslip pairing, opaque JSON/string collections, polymorphic IDs, dormant references and cross-database Central/Operational links. These are returned as inventory blockers, not silently ignored or guessed. The current executable tranche does not yet cover every candidate field in Sections 3–4; remaining items must be added only after their ownership path, actor domain and active/dormant lifecycle are reviewed.
 
 Runtime output adds `logicalReferenceManifestEntries`, `logicalReferenceChecks`, `logicalReferenceUnresolvedCount`, `logicalReferenceViolationCount`, `deferredLogicalReferenceCount`, `logicalReferences`, `compoundLogicalReferences`, `logicalReferenceUnresolved` and `deferredLogicalReferences`. Missing tables/columns in the live source schema are reported as unresolved; no automatic repair is attempted.
 
@@ -673,6 +674,11 @@ Runtime output adds `logicalReferenceManifestEntries`, `logicalReferenceChecks`,
 
 - `inventoryOnly: true` and `copyAllowed: false` remain hard-coded.
 - No database/catalog query, inventory invocation, SQL execution, DDL, migration, copy, test, workflow, deployment or production operation was run for this code correction.
-- The current 28-entry executable subset plus 24 deferred entries is not yet a complete 87-model Operational plus Central reference manifest. Remaining work includes scalar/actor fields not yet explicitly enumerated, multi-hop ownership beyond the current compound joins, Central same-tenant rules, cross-database links, JSON/string collections and physical catalog reconciliation.
+- The current 28-entry executable subset plus 31 deferred entries is not yet a complete 87-model Operational plus 20-model Central reference manifest. Remaining work includes scalar/actor fields not yet explicitly enumerated, multi-hop ownership beyond the current compound joins, Central same-tenant rules, cross-database links, JSON/string collections and physical catalog reconciliation.
 - Existing model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. This tranche does not change any model to VERIFIED.
 - GAP-0102 remains OPEN. This is a source-code correction awaiting owner-authorized verification; it is not migration-ready and does not authorize data copy.
+### 11.5 Full model inventory reconciliation
+
+`tenantMigrationModelManifest.js` now carries all **87 Operational model names** and their inherited expected ownership shape/status from the current 87-model matrix, plus all **20 current Central model names** and their separate identity-domain disposition. `inspectTenantMigration()` compares discovered source tables with the 87-model Operational ledger and reports missing expected models, unlisted source tables, ownership-shape mismatches and the 17 NOT_ASSESSED models as blockers. The Central list is static only: the Operational tenant inventory never opens or queries the Central database, and the response explicitly reports `centralModelsQueried: 0`.
+
+This is model-name and expected-scope reconciliation, not route/service/worker coverage proof. The 87-model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. The Central 20-model classifications are static reference-domain notes; physical constraints, RLS policy, reader/writer paths and actor/cross-database consistency still need a separate Central audit.
