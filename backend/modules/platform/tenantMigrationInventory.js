@@ -228,12 +228,14 @@ function buildCompoundLogicalReferenceQuery({ sourceSchema, reference }) {
       `COUNT(*) FILTER (WHERE (${hasNull}))::text AS nullable_${index}`,
     ];
   });
-  const scopeParent = reference.parents.find((parent) => parent.alias === reference.scopeAlias);
+  const tenantAnchors = reference.parents.map((parent) =>
+    `${parent.alias}.${quoteIdentifier(parent.companyColumn)} = $1`
+  );
   return {
-    sql: `SELECT ${selects.join(',\n      ')}
+    sql: `SELECT ${selects.join(',\\n      ')}
       FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.table)} AS child
       ${joins}
-      WHERE ${reference.scopeAlias}.${quoteIdentifier(scopeParent.companyColumn)} = $1`,
+      WHERE (${tenantAnchors.join(' OR ')})`,
   };
 }
 
