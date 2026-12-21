@@ -370,72 +370,72 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "otp_store",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "temp_auth_tokens",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NOT_ASSESSED"
   },
   {
     name: "regularization_requests",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "compoff_records",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NOT_ASSESSED"
   },
   {
     name: "leave_encashments",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "payroll_bonuses",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "fnf_settlements",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "tds_declarations",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "pt_slabs",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "lwf_rules",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "expense_claims",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NEEDS_RECHECK"
   },
   {
     name: "portal_urls",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NOT_ASSESSED"
   },
   {
     name: "sync_conflict_logs",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NOT_ASSESSED"
   },
   {
     name: "system_logs",
-    expectedScope: "unclassified",
+    expectedScope: "schema_unlinked",
     status: "NOT_ASSESSED"
   }
 ]);
