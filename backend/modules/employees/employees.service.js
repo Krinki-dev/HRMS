@@ -524,7 +524,9 @@ const employeeService = {
     const filePath = path.resolve(uploadDir, filename);
     if (!filePath.startsWith(uploadDir + path.sep)) throw new Error('NOT_FOUND');
     const stats = await fs.promises.stat(filePath).catch(() => null);
-    if (!stats?.isFile()) throw new Error('NOT_FOUND');
+    if (!stats?.isFile() || stats.size <= 0 || stats.size > 5 * 1024 * 1024) {
+      throw new Error('NOT_FOUND');
+    }
     return { storage: 'local', filePath };
   },
 
