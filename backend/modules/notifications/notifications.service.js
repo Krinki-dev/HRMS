@@ -169,9 +169,26 @@ const markRead = async (db, notificationId, userId, companyId) => {
   if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
   const announcement = await db.announcements.findFirst({
     where: { id: notificationId, company_id: companyId, deleted_at: null },
-    select: { id: true },
+    select: { id: true, audience_type: true, audience_ids: true },
   });
   if (!announcement) throw new Error('NOT_FOUND');
+
+  // A company match alone is insufficient: specific-audience announcements
+  // must not be marked read by another employee in the same company.
+  if (announcement.audience_type !== 'all') {
+    let audienceIds;
+    try {
+      audienceIds = JSON.parse(announcement.audience_ids || '[]');
+    } catch {
+      throw new Error('NOT_FOUND');
+    }
+    if (announcement.audience_type !== 'specific'
+      || !Array.isArray(audienceIds)
+      || !audienceIds.includes(userId)) {
+      throw new Error('NOT_FOUND');
+    }
+  }
+
   await db.announcement_reads.upsert({
     where: { announcement_id_user_id: { announcement_id: notificationId, user_id: userId } },
     create: { announcement_id: notificationId, user_id: userId },
