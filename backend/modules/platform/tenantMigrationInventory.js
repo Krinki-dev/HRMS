@@ -232,7 +232,7 @@ function buildCompoundLogicalReferenceQuery({ sourceSchema, reference }) {
     `${parent.alias}.${quoteIdentifier(parent.companyColumn)} = $1`
   );
   return {
-    sql: `SELECT ${selects.join(',\\n      ')}
+    sql: `SELECT ${selects.join(',\n      ')}
       FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.table)} AS child
       ${joins}
       WHERE (${tenantAnchors.join(' OR ')})`,
