@@ -313,6 +313,12 @@ const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'Central central_kyc_records.employee_id', table: 'central_kyc_records', field: 'employee_id', reason: 'Cross-database operational employee UUID; validate against tenant-resolved Operational company, not Central tenant UUID.' },
   { id: 'Central central_user_index.company_id', table: 'central_user_index', field: 'company_id', reason: 'Despite its name, this is a Central tenants.id reference and a separate identity domain.' },
   { id: 'Central company_document_reviews.document_id/tenant_id', table: 'company_document_reviews', field: 'document_id,tenant_id', reason: 'Two Central parent references must resolve to the same tenant; composite equality is not declared.' },
+  { id: 'tds_declarations.employee_id', table: 'tds_declarations', field: 'employee_id', reason: 'Employee-only scalar ownership; orphan rows cannot be attributed to a company without an approved secondary anchor.' },
+  { id: 'sync_conflict_logs.record_id', table: 'sync_conflict_logs', field: 'record_id', reason: 'Polymorphic record ID lacks an entity-type and company ownership contract; sync feature is dormant.' },
+  { id: 'Central payment_orders.invoice_id/tenant_id', table: 'payment_orders', field: 'invoice_id,tenant_id', reason: 'Central invoice and order must resolve to the same tenants.id; Central DB inventory is not invoked by the Operational tenant checker.' },
+  { id: 'Central company_document_reviews.reviewer_id/uploaded_by', table: 'company_document_reviews', field: 'reviewer_id,uploaded_by', reason: 'Central actor UUID domain and stable identity mapping require an owner-approved contract.' },
+  { id: 'Central tenant_migration_jobs.requested_by_email', table: 'tenant_migration_jobs', field: 'requested_by_email', reason: 'Email is an audit actor label, not a stable actor UUID; retain as explicitly non-relational until identity policy is decided.' },
+  { id: 'Central platform_admin_audit_logs.actor_user_id/target_id', table: 'platform_admin_audit_logs', field: 'actor_user_id,target_id', reason: 'Actor and polymorphic target identity domains require Central-specific manifest rules.' },
 ]);
 
 module.exports = {
