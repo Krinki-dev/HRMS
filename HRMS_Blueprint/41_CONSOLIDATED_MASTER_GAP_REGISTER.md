@@ -167,8 +167,8 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0125 | P1 | **Complete (code changed)** — refresh hashes and atomically claims the presented token under a transaction/advisory lock, rejects previously blacklisted/replayed tokens, and stores the old token hash before issuing its successor; logout also blacklists the presented token. | Self | Current branch source reviewed in backend/modules/auth/auth.routes.js; concurrent replay/revocation-store failure verification deferred. |
 | GAP-0126 | P2 | **Complete (code changed)** — password reset conditionally consumes the unused/unexpired token and updates password plus token_version inside the same transaction; only one concurrent claimant can succeed. | Self | Current branch source reviewed in backend/modules/auth/auth.routes.js; concurrent reset replay verification deferred. |
 | GAP-0127 | P1 | **Complete (code changed)** — OTP verification runs in a Serializable transaction and deletes the exact matching unexpired OTP row as a conditional one-time consume; failed attempts increment conditionally and expire the code at the attempt limit. | Self | Current branch source reviewed in backend/modules/auth/auth.service.js; concurrent OTP replay verification deferred. |
-| GAP-0128 | P1 | Open — SMTP TLS certificate verification disabled in shared and test-email transports | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0129 | P2 | Open — SMTP transporter cache omits password/TLS mode and is not invalidated on settings update | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0128 | P1 | **Complete under canonical SMTP transport remediation GAP-0153** — shared transport and test-email transport both use the hardened SMTP options builder with TLS certificate verification enabled. | GAP-0153 | Historical overlapping TLS finding; count once under GAP-0153. |
+| GAP-0129 | P2 | **Complete (code changed)** — transporter cache identity includes host, port, secure/TLS mode, user and a one-way password fingerprint; the cache is bounded and is invalidated after SMTP configuration create/update. | Self | Current branch source reviewed in backend/shared/utils/emailService.js and backend/modules/notifications/notification.config.service.js; password-rotation/concurrent-send verification deferred. |
 | GAP-0130 | P1 | Fixed in PR #24 for the mounted Dashboard statistics/activity paths — all employee, attendance, leave and requisition queries are company-scoped; approved/pending leave counts additionally require a same-company leave type. Two-company PostgreSQL integration fixture includes deliberately corrupted foreign leave-type references. Exact code head `b90f6d516229e8a9899254d98dbfe437a28c8d07` passed Backend Tests 706/706 (run 3663) and Tenant Migration PostgreSQL Integration (run 3004); pending merge. | Self | `backend/modules/dashboard/dashboard.routes.js`; `backend/test/dashboard-company-ownership.integration.test.js`. Birthday query also filters `company_id`, active and non-deleted employees. |
 | GAP-0131 | P2 | Open — Dashboard frontend calls API methods that are not exported; panels silently empty | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0132 | P1 | Open — candidate conversion writes a field absent from Employee Prisma model | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
@@ -453,7 +453,7 @@ These six historical GAPs are now classified **Complete (code changed)** under t
 | GAP-0156 | Leave applications, decisions, balance reads/upserts, leave-type operations and accrual validate both company-owned employee and leave type. | `backend/modules/leave/leave.service.js` | Deferred. |
 | GAP-0157 | Payroll preflights bonus and encashment employee/leave-type ownership before sensitive reads or mutations; bonus create/delete paths validate company ownership. | `backend/modules/payroll/payroll.service.js`; `backend/test/payroll-integration.test.js` | Deferred; regression tests not run in this work cycle. |
 
-**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **51 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
+**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **52 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
 
 ### Batch 3 — onboarding/payroll API contract
 
@@ -556,7 +556,7 @@ The following five historical GAPs are implementation-complete from current bran
 | GAP-0138 | **Complete (code changed)** | Manual LOP updates recalculate paid days, salary components, statutory PF/ESI, PT, deductions, net salary and run aggregates in one transaction. | backend/modules/payroll/payroll.service.js | Statutory boundary and rollback tests not run in this cycle. |
 | GAP-0152 | **Complete (code changed)** | Automation index mounts the canonical root automation router only; duplicate nested KYC router is no longer mounted, removing effective route overlap/shadowing. | backend/modules/automation/index.js | UIDAI automation remains disabled behind release gate. |
 
-**Batch 12 disposition:** 4 additional unique canonical GAPs implementation-complete from current source; no duplicate source edits. GAP-0130 is not added separately because it is a dashboard company-isolation duplicate/scope overlap with the canonical Dashboard remediation already counted under GAP-0092. Batch 13 reconciles GAP-0124 through GAP-0127.
+**Batch 12 disposition:** 4 additional unique canonical GAPs implementation-complete from current source; no duplicate source edits. GAP-0130 is not added separately because it is a dashboard company-isolation duplicate/scope overlap with the canonical Dashboard remediation already counted under GAP-0092. Batch 13 reconciles GAP-0124 through GAP-0127. Batch 14 adds GAP-0129; GAP-0128 is consolidated under GAP-0153.
 
 ### Batch 13 — Authentication identity binding and one-time token consumption
 
@@ -568,6 +568,15 @@ The following five historical GAPs are implementation-complete from current bran
 | GAP-0127 | **Complete (code changed)** | OTP verification uses Serializable transaction and conditional one-time delete; failed attempts increment atomically and expire at limit. | backend/modules/auth/auth.service.js | Concurrent OTP replay verification deferred. |
 
 **Batch 13 disposition:** 4 additional unique canonical GAPs implementation-complete from current source; no duplicate source edits.
+
+### Batch 14 — SMTP transporter cache identity and invalidation
+
+| GAP ID | Code-change status | Current implementation evidence | Files reviewed | Verification / residual |
+|---|---|---|---|---|
+| GAP-0128 | **Complete under GAP-0153** | Shared and test-email transports both use the common SMTP options builder with TLS certificate verification. | backend/modules/platform/smtpTransportOptions.js; backend/shared/utils/emailService.js; backend/modules/notifications/notification.config.service.js | Historical overlapping TLS issue; count only once under GAP-0153. |
+| GAP-0129 | **Complete (code changed)** | Cache key includes host/port/TLS/user and password fingerprint; cache is bounded and invalidated after SMTP config create/update. | backend/shared/utils/emailService.js; backend/modules/notifications/notification.config.service.js | Password rotation/concurrent-send verification deferred. |
+
+**Batch 14 disposition:** 1 additional unique canonical GAP implementation-complete; GAP-0128 is consolidated under GAP-0153 and not double-counted.
 
 ### Already implemented during source review — not new PR #33 code changes
 
