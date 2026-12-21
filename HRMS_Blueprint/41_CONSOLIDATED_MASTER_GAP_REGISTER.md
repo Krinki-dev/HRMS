@@ -135,7 +135,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0096 | P1 | **Complete (code changed)** — employee CSV export requires `employees.export` plus the sensitive-data view permission, rather than ordinary `employees.view` alone. | Self | Current branch source reviewed in backend/modules/employees/employees.routes.js; permission regression verification deferred. |
 | GAP-0097 | P2 | Duplicate of GAP-0039 — same employee CSV formula-injection weakness: quoted cells are not neutralized against formula prefixes/control-whitespace variants | GAP-0039 | Historical ID retained; one canonical remediation task; source evidence cross-referenced to Phase 45; current implementation still requires fresh verification |
 | GAP-0098 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
-| GAP-0099 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0099 | P2 | **Complete (code changed)** — branch-link requests now require authenticated tenant context and `settings.edit`; caller-supplied targetTenantId must exactly match the signed/resolved tenant ID; requests are rate-limited and audited. | Self | Current branch source reviewed in backend/modules/platform/platform.routes.js; authenticated two-tenant abuse verification deferred. |
 | GAP-0100 | P1 | **Complete (code changed)** — cross-tenant subscription pricing and invoice administration now requires the shared Central-derived `requirePlatformAdmin` guard; controller uses Platform Admin RLS for verified admins and tenant RLS only for authenticated tenant context. | Self | Current branch source reviewed in backend/modules/platform/subscription.routes.js and subscription.controller.js; role-matrix/Central RLS runtime verification deferred. |
 | GAP-0101 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0102 | P2 | Open — revalidated Phase 48/85 | Self | Inherited audit record; not revalidated in this reconciliation |
@@ -146,12 +146,12 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0107 | P2 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0108 | P1 | **Complete (code changed)** — audit list/count filters are built with unconditional `company_id: companyId`; export/detail and hydrated actor/employee lookups are also company-bound. | Self | Current branch source reviewed in backend/modules/audit/auditQuery.js and audit.routes.js; two-company API verification deferred. |
 | GAP-0109 | P1 | Superseded duplicate | GAP-0091 | Inherited audit record; not revalidated in this reconciliation |
-| GAP-0110 | P2 | Open — source-confirmed | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0110 | P2 | **Complete (code changed)** — `logInvalidSignature` accepts/forwards tenantId, and both invoice and subscription signature-failure call sites pass the already-resolved tenant identity. | Self | Current branch source reviewed in backend/shared/services/billingLogger.js and backend/modules/platform/payment.controller.js; Central billing_events RLS runtime verification deferred. |
 | GAP-0111 | P1 | **Complete (code changed; risky feature disabled)** — both OTT create and exchange endpoints now fail closed with HTTP 410; caller-supplied access-token exchange and process-local token behavior are no longer reachable. | Self | Current branch source reviewed in backend/modules/auth/auth.routes.js. Residual: re-enabling cross-tenant switching requires a shared atomic token store and verified Central membership/target-host binding. |
 | GAP-0112 | P2 | **Complete (code changed)** — Attendance bulk-mark and Leave manual-accrual audit writers now persist metadata in the schema-supported `new_values` field and expose/log audit-write failure rather than silently swallowing it. | Self | Current branch source reviewed in backend/modules/attendance/attendance.service.js and backend/modules/leave/leave.service.js; database persistence verification deferred. |
 | GAP-0113 | P1 | Open — revalidated | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0114 | P2 | Source fixed — current Recruitment controller passes `req.db` to interview and offer service methods. PR #24 adds real PostgreSQL service-level ownership coverage; a dedicated controller-service argument contract test remains a follow-up. | Self | `backend/modules/recruitment/recruitment.controller.js`; PR #24 Recruitment integration tests. |
-| GAP-0115 | P1 | Open — migration-job trigger function has malformed PL/pgSQL dollar-quote delimiters in the Central migration SQL; no SQL parse/clean-install test exists for this file | Self | Inherited audit record; not revalidated in this reconciliation |
+| GAP-0115 | P1 | **Complete (code changed)** — the immutable migration-job trigger function uses valid matching PostgreSQL dollar-quote delimiters in both the dedicated migration and fresh-install Central SQL bootstrap. | Self | Current branch source reviewed in backend/db-migrations/20261125_tenant_migration_jobs.sql and backend/prisma/central_schema.sql; no SQL was executed per instruction, so parser/clean-install verification remains deferred. |
 | GAP-0116 | P2 | Open — per-datasource Prisma client cache in tenant middleware is an unbounded process-local object with no idle eviction, disconnect-all or shutdown cleanup | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0117 | P1 | Superseded duplicate | GAP-0082 | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0118 | P2 | Fixed in PR #24 — onboarding draft employee linking verifies employee ownership against the draft company; restricted-role PostgreSQL test proves foreign employee rejection and same-company success. Exact code head `908b659a7b363bac6adfe3515f676ddd7c05cc9e` passed CI; pending merge. | Self | `backend/modules/employees/employees.extended.service.js`; `backend/test/employee-onboarding-draft-company-ownership.integration.test.js`. |
@@ -453,7 +453,7 @@ These six historical GAPs are now classified **Complete (code changed)** under t
 | GAP-0156 | Leave applications, decisions, balance reads/upserts, leave-type operations and accrual validate both company-owned employee and leave type. | `backend/modules/leave/leave.service.js` | Deferred. |
 | GAP-0157 | Payroll preflights bonus and encashment employee/leave-type ownership before sensitive reads or mutations; bonus create/delete paths validate company ownership. | `backend/modules/payroll/payroll.service.js`; `backend/test/payroll-integration.test.js` | Deferred; regression tests not run in this work cycle. |
 
-**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **26 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
+**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **29 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
 
 ### Batch 3 — onboarding/payroll API contract
 
@@ -502,6 +502,16 @@ The following five historical GAPs are implementation-complete from current bran
 
 **Batch 7 disposition:** 5 additional unique canonical GAPs are implementation-complete from current source; 0 duplicate source edits. GAP-0111 is a security mitigation by disabling the vulnerable feature, not a claim that cross-tenant switching is functionally complete.
 
+### Batch 8 — Branch-link authorization, billing event attribution and migration SQL syntax
+
+| GAP ID | Code-change status | Current implementation evidence | Files reviewed | Verification / residual |
+|---|---|---|---|---|
+| GAP-0099 | **Complete (code changed)** | Branch-link route requires auth, company context and settings.edit; target tenant must equal authenticated Central tenant; route is rate-limited and writes a company/actor audit record. | backend/modules/platform/platform.routes.js | Authenticated two-tenant abuse tests deferred. |
+| GAP-0110 | **Complete (code changed)** | Invalid-signature logger accepts/forwards tenantId; both invoice and subscription verification call sites pass the resolved tenant. | backend/shared/services/billingLogger.js; backend/modules/platform/payment.controller.js | Central RLS attribution verification deferred. |
+| GAP-0115 | **Complete (code changed)** | Dedicated tenant-migration-jobs SQL and fresh-install Central SQL both use valid matching $ function-body delimiters. | backend/db-migrations/20261125_tenant_migration_jobs.sql; backend/prisma/central_schema.sql | No SQL was executed. Parser/clean-install/upgrade verification deferred. |
+
+**Batch 8 disposition:** 3 additional unique canonical GAPs are implementation-complete from current source; no duplicate source edits. SQL syntax correction is recorded as code-complete, not migration-executed or database-verified.
+
 ### Already implemented during source review — not new PR #33 code changes
 
 The following findings were checked against current branch source and appeared already implemented in the reviewed scope. They are not included in the five-code-change count above and are not promoted to Verified Closed by this source review alone:
@@ -546,7 +556,7 @@ This list is a focus queue, not a claim that these are the only open findings. R
 - **21 unique canonical GAP IDs** have implementation code corrections present and reconciled in the rolling batches on this branch.
 - This is not the all-time total for the 157 historical IDs. Older PR/closure-ledger history still needs reconciliation before stating the total already complete or exact remaining count.
 - Verification remains a separate status. Do not subtract verification-pending items from the implementation-complete tally.
-- Historical residual aliases GAP-0059 → GAP-0032 and GAP-0097 → GAP-0039 are not additional canonical GAPs. Batch 7 also reconciles five existing implementations (GAP-0092, GAP-0100, GAP-0108, GAP-0111 and GAP-0112) without duplicate source edits.
+- Historical residual aliases GAP-0059 → GAP-0032 and GAP-0097 → GAP-0039 are not additional canonical GAPs. Batch 7 reconciles five existing implementations (GAP-0092, GAP-0100, GAP-0108, GAP-0111 and GAP-0112); Batch 8 reconciles three more (GAP-0099, GAP-0110 and GAP-0115), all without duplicate source edits.
 
 ### Update protocol going forward
 
