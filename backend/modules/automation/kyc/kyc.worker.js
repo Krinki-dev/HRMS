@@ -6,6 +6,7 @@ const { XMLParser, XMLValidator } = require('fast-xml-parser');
 const { upsertKycRecord } = require('../../../shared/utils/centralDb');
 const { encrypt }         = require('../../../shared/utils/encryption');
 const logger = require('../../../shared/utils/logger');
+const { readKycXmlFromZip } = require('./kycZipSafety');
 const { THEME } = require('../../../shared/utils/uiConstants');
 
 // Hard release gate: HR-operated UIDAI portal automation stays disabled until compliance approval.
@@ -316,14 +317,9 @@ async function run(taskId, payload, helpers) {
     await updateTask(taskId, { status: 'failed', error_message: message });
     throw new Error(message);
   }
-  let playwright, AdmZip;
+  let playwright;
   try { playwright = require('playwright'); } catch {
     const msg = 'Playwright not installed.';
-    await updateTask(taskId, { status:'failed', error_message:msg });
-    throw new Error(msg);
-  }
-  try { AdmZip = require('adm-zip'); } catch {
-    const msg = 'adm-zip not installed.';
     await updateTask(taskId, { status:'failed', error_message:msg });
     throw new Error(msg);
   }
@@ -399,8 +395,7 @@ async function run(taskId, payload, helpers) {
     const zipPath = path.join(tmpDir, download.suggestedFilename());
     await download.saveAs(zipPath);
     await browser.close(); browser = null;
-    const zip = new AdmZip(zipPath);
-    const xmlContent = zip.readFile(zip.getEntries()[0], shareCode).toString('utf-8');
+    const xmlContent = await readKycXmlFromZip(zipPath, shareCode);
     const kyc = parseKycXml(xmlContent, clean);
     const photoDataUrl = encodePhoto(kyc.photoBase64);
     const reviewData = { ...kyc, photo: photoDataUrl, shareCode, method: 'otp_based' };
