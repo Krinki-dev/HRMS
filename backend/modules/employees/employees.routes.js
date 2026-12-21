@@ -15,13 +15,6 @@ const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermissi
 const { sendError }       = require('../../shared/utils/response');
 const { scanBuffer } = require('../../shared/utils/clamavScanner');
 
-const PHOTO_EXTENSION_BY_MIME = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/gif': '.gif',
-};
-
 // Employee photos are held in memory only until validation, malware scanning,
  // and private object-store persistence complete. Never stage them in webroot/disk.
 const photoUpload = multer({
