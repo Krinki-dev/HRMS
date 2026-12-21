@@ -253,7 +253,7 @@ const employeeService = {
     const employeeCode = data.employeeCode?.trim() || await generateEmployeeCode(tx, companyId);
     await assertCompanyReferences(tx, companyId, data);
 
-    logger.info(`${THEME.ICONS.USER} Creating employee: ${data.firstName} ${data.lastName} (${employeeCode})`);
+    logger.info(`${THEME.ICONS.USER} Creating employee record`, { employeeCode });
 
     const existing = await tx.employees.findFirst({
       where: { company_id: companyId, employee_code: employeeCode, deleted_at: null },
