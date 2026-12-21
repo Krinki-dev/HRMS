@@ -178,13 +178,13 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0136 | P1 | **Complete (code changed)** — employee document lists and candidate-onboarding document metadata require the sensitive-data view permission; ordinary employee view permission is not sufficient. | Self | Current branch source reviewed in backend/modules/employees/employees.routes.js; restricted-role API verification deferred. |
 | GAP-0137 | P2 | Open — document creator can self-assert verification without separate reviewer authorization | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0138 | P1 | Open — manual LOP edits do not fully recalculate payslip/statutory bases and run aggregates | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0139 | P2 | Open — repeated payroll publication can resend payslip emails without delivery idempotency | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0139 | P2 | **Complete (code changed)** — payroll publication now persists one delivery row per company/run/payslip, skips duplicate row creation, conditionally claims pending/failed deliveries with a lease token, and never resends rows already marked sent. | Self | Current branch source reviewed in backend/modules/payroll/payroll.service.js; delivery retry/concurrency tests not run in this cycle. External SMTP exactly-once delivery cannot be guaranteed across a process crash after provider acceptance but before sent-state persistence. |
 | GAP-0140 | P2 | Open — backup retention cleanup reads only first Google Drive and OneDrive pages | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0141 | P1 | Open — employee nested-resource bulk replacement deletes then inserts without one transaction | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0142 | P2 | Open — bulk PF/UAN updates can partially commit across employees | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0141 | P1 | **Complete (code changed)** — education, family and previous-employment bulk replacements lock the company-owned parent employee and perform soft-delete plus replacement inserts in one Serializable transaction. | Self | Current branch source reviewed in backend/modules/employees/employees.extended.service.js; failure-injection/concurrency verification deferred. |
+| GAP-0142 | P2 | **Complete (code changed)** — bulk UAN update validates the entire batch and all employee/company references before writes, then applies every update inside one transaction; duplicate employee IDs are rejected. | Self | Current branch source reviewed in backend/modules/compliance/compliance.service.js; rollback/failure-injection verification deferred. |
 | GAP-0143 | P1 | **Complete (code changed)** — bank-account create/update/delete require both employees.edit and employees.edit_sensitive; create/update also apply sensitive-payload permission to accountNumber. | Self | Current branch source reviewed in backend/modules/employees/employees.routes.js; restricted-role mutation verification deferred. |
 | GAP-0144 | P1 | Open — Form 16 bulk response lacks dedicated sensitive-export permission | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0145 | P2 | Open — payslip publication email claims PDF attachment but caller supplies no PDF buffer | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0145 | P2 | **Complete (code changed)** — payslip email says the PDF is attached only when a PDF buffer is supplied; otherwise it directs the employee to the HRMS portal and sends no empty attachment. | Self | Current branch source reviewed in backend/shared/utils/emailService.js and payroll publication caller; email rendering/delivery verification deferred. |
 | GAP-0146 | P2 | **Complete (code changed)** — centralized email templates escape dynamic text and URL values; custom HTML is escaped by default unless the caller explicitly marks it trusted. | Self | Current branch source reviewed in backend/shared/utils/emailService.js; outbound-email rendering tests not run in this cycle. |
 | GAP-0147 | P2 | Open — application logs contain unmasked personal identifiers | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0148 | P1 | **Complete (code changed; UIDAI feature remains disabled)** — both active KYC upload routes check HR authorization before Multer writes a temp file and use finally-based cleanup for success and early-return/error paths. | Self | Current branch source reviewed in backend/modules/automation/automation.routes.js and automation/kyc/kyc.routes.js; UIDAI automation remains fail-closed behind release gate. |
@@ -453,7 +453,7 @@ These six historical GAPs are now classified **Complete (code changed)** under t
 | GAP-0156 | Leave applications, decisions, balance reads/upserts, leave-type operations and accrual validate both company-owned employee and leave type. | `backend/modules/leave/leave.service.js` | Deferred. |
 | GAP-0157 | Payroll preflights bonus and encashment employee/leave-type ownership before sensitive reads or mutations; bonus create/delete paths validate company ownership. | `backend/modules/payroll/payroll.service.js`; `backend/test/payroll-integration.test.js` | Deferred; regression tests not run in this work cycle. |
 
-**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **39 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
+**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **43 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
 
 ### Batch 3 — onboarding/payroll API contract
 
@@ -535,6 +535,17 @@ The following five historical GAPs are implementation-complete from current bran
 | GAP-0150 | **Complete (code changed)** | GST routes require auth/company context/module entitlement, rate-limit reads/lookups, and cap/expire task and assisted-session stores. | `backend/modules/automation/gst/gst.routes.js` | Multi-instance and abuse-load verification deferred. |
 
 **Batch 10 disposition:** 6 additional unique canonical GAPs implementation-complete; one new shared KYC ZIP safety helper and one worker integration added in this batch.
+
+### Batch 11 — Payroll delivery idempotency, employee bulk-replace atomicity, UAN batch atomicity and payslip email wording
+
+| GAP ID | Code-change status | Current implementation evidence | Files reviewed | Verification / residual |
+|---|---|---|---|---|
+| GAP-0139 | **Complete (code changed)** | One delivery row per company/run/payslip; duplicate creation skipped; lease-token conditional claim; already-sent rows skipped. | backend/modules/payroll/payroll.service.js | Tests not run. SMTP cannot guarantee exactly-once if the process crashes after provider acceptance but before recording sent status. |
+| GAP-0141 | **Complete (code changed)** | Education, family and previous-employment bulk replacement lock the parent employee and perform soft-delete + inserts in one Serializable transaction. | backend/modules/employees/employees.extended.service.js | Failure-injection/concurrency verification deferred. |
+| GAP-0142 | **Complete (code changed)** | UAN batch validates every employee/company reference and duplicate before writes, then applies the batch in one transaction. | backend/modules/compliance/compliance.service.js | Rollback/failure-injection verification deferred. |
+| GAP-0145 | **Complete (code changed)** | Payslip email claims attachment only when a PDF buffer is present; otherwise it accurately directs employees to the portal. | backend/shared/utils/emailService.js; backend/modules/payroll/payroll.service.js | Email rendering/delivery verification deferred. |
+
+**Batch 11 disposition:** 4 additional unique canonical GAPs implementation-complete from current source; no duplicate source edits.
 
 ### Already implemented during source review — not new PR #33 code changes
 
