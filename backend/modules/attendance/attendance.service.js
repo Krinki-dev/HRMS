@@ -718,8 +718,9 @@ const attendanceService = {
           employee_id: record.employee_id,
           effective_from: { lte: record.date },
           OR: [{ effective_to: null }, { effective_to: { gt: record.date } }],
+          salary_structure: { company_id: companyId, deleted_at: null },
         },
-        include: { salary_structure: { select: { components: true } } },
+        include: { salary_structure: { select: { company_id: true, deleted_at: true, components: true } } },
         orderBy: { effective_from: 'desc' },
       });
       let components = [];
