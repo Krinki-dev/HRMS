@@ -399,6 +399,17 @@ The previous handoff's count of 10 provisional owners was not supported by the a
 - Current closure evidence is maintained in HRMS_Blueprint/42_MODULE_CLOSURE_LEDGER.md; this document's historical reconciliation count of zero closures means this draft itself performed no new closure verification. It does not override later exact-head closure entries.
 - Current total Open / Fixed-awaiting-verification / Verified Closed / Superseded counts remain **not authoritative** until a single status row per ID is reconciled against the latest register, ledger, source commits and exact-head CI. Do not derive a pending count by subtracting historical aliases or stale status snapshots.
 
+## User-approved completion-status rule — 2026-12-21
+
+The user has clarified the project's status semantics:
+
+- A GAP is **Complete** when the required source-code correction has been implemented for the stated problem (for example data exposure, database connection failure, or frontend/backend contract mismatch).
+- **Verification is a separate later activity.** If tests, runtime checks, CI or fresh output have not yet been reviewed, record `Verification: Pending/Deferred`; do not downgrade the implementation status from Complete.
+- A GAP remains **Open / Blocked** when code has not yet been changed, or when the remaining work is a genuine architecture, product-policy or infrastructure decision.
+- Do not require the word `Verified` for the user's requested implementation-completion count.
+- Count one canonical remediation once; do not count duplicate/historical alias IDs as additional completed or remaining independent GAPs.
+- For every new code correction, update this same rolling ledger with the GAP ID, changed files, concise code change and separate verification note. Do not create repetitive analysis documents.
+
 ## 2026-12-21 — Rolling code-change and verification ledger
 
 This is the rolling status section for implementation work on the current working branch. Update this section in this same document whenever a GAP receives a code change; do not create a separate duplicate progress document.
@@ -409,7 +420,7 @@ This is the rolling status section for implementation work on the current workin
 - **Canonical active-workstream count:** 143 was reconciled only for GAP-0001–GAP-0154. GAP-0155–GAP-0157 have not yet been adjudicated against the earlier crosswalk. Therefore **143 is not a current authoritative count for all 157 IDs**; the exact unique active root-cause/workstream count remains pending.
 - Historical IDs include duplicates, consolidated findings, residual scope and superseded records. They must not be added as if each were an independent defect.
 - **Code-changed in current PR #33 batch:** 5 GAPs, across 9 unique files.
-- **Verified Closed by this PR #33 batch:** 0. No tests or CI were run for this batch, per the current execution instruction. These five remain **Fixed — Awaiting Verification**, not closed.
+- **Implementation Complete by this PR #33 batch:** 5. The user has explicitly defined completion as the code correction being implemented. Verification is tracked separately and may remain Pending; it does not prevent the implementation status from being Complete.
 - A source item that was already implemented before this batch is not counted as a new code change. A document-only update is never counted as a code fix.
 
 ### Current PR #33 — code changes
@@ -421,13 +432,13 @@ Base: `main`
 
 | GAP ID | Code-change status | Change made | Files changed | Verification |
 |---|---|---|---|---|
-| GAP-0034 | Fixed — Awaiting Verification | Aligned frontend notification-settings API paths with the backend's mounted `/config/notifications/notifications` routes. | `frontend/src/services/adminApi.js` | Not run; pending focused API contract verification. |
-| GAP-0060 | Fixed — Awaiting Verification | Removed duplicate response-envelope unwrapping in onboarding plan catalog/calculation, company-document listing and tenant-registration success handling. | `frontend/src/pages/onboarding/PlanSelectionStep.jsx`; `frontend/src/pages/onboarding/CompanyDocumentsStep.jsx`; `frontend/src/pages/auth/CompanyRegisterPage.jsx` | Not run; pending focused frontend/API contract verification. |
-| GAP-0137 | Fixed — Awaiting Verification | Document verification now requires the dedicated `employees.verify_documents` permission instead of relying on the document creator's ability to self-assert verification. | `backend/modules/employees/employees.routes.js` | Not run; pending authorization regression verification. |
-| GAP-0144 | Fixed — Awaiting Verification | Bulk Form 16 export now requires `employees.export_sensitive`. | `backend/modules/compliance/compliance.routes.js` | Not run; pending restricted-role/export authorization verification. |
-| GAP-0153 | Fixed — Awaiting Verification | Hardened SMTP transport with host/port validation, operator-controlled `SMTP_ALLOWED_PORTS`, connection/greeting/socket timeouts, DNS resolution checks against private/reserved destinations, and TLS certificate verification. Private-network SMTP remains an explicit operator setting for client-owned/on-prem deployments. Added focused test coverage and documented the setting. | `backend/modules/platform/smtpTransportOptions.js`; `backend/test/platform-smtp-transport.test.js`; `backend/.env.example` | Test added but not executed; DNS/egress and deployment configuration behavior remain to be verified. |
+| GAP-0034 | **Complete (code changed)** | Aligned frontend notification-settings API paths with the backend's mounted `/config/notifications/notifications` routes. | `frontend/src/services/adminApi.js` | Not run; pending focused API contract verification. |
+| GAP-0060 | **Complete (code changed)** | Removed duplicate response-envelope unwrapping in onboarding plan catalog/calculation, company-document listing and tenant-registration success handling. | `frontend/src/pages/onboarding/PlanSelectionStep.jsx`; `frontend/src/pages/onboarding/CompanyDocumentsStep.jsx`; `frontend/src/pages/auth/CompanyRegisterPage.jsx` | Not run; pending focused frontend/API contract verification. |
+| GAP-0137 | **Complete (code changed)** | Document verification now requires the dedicated `employees.verify_documents` permission instead of relying on the document creator's ability to self-assert verification. | `backend/modules/employees/employees.routes.js` | Not run; pending authorization regression verification. |
+| GAP-0144 | **Complete (code changed)** | Bulk Form 16 export now requires `employees.export_sensitive`. | `backend/modules/compliance/compliance.routes.js` | Not run; pending restricted-role/export authorization verification. |
+| GAP-0153 | **Complete (code changed)** | Hardened SMTP transport with host/port validation, operator-controlled `SMTP_ALLOWED_PORTS`, connection/greeting/socket timeouts, DNS resolution checks against private/reserved destinations, and TLS certificate verification. Private-network SMTP remains an explicit operator setting for client-owned/on-prem deployments. Added focused test coverage and documented the setting. | `backend/modules/platform/smtpTransportOptions.js`; `backend/test/platform-smtp-transport.test.js`; `backend/.env.example` | Test added but not executed; DNS/egress and deployment configuration behavior remain to be verified. |
 
-**Total for this batch:** 5 GAPs with code changes; 9 unique files touched; 0 verified closed. The test file added for GAP-0153 is coverage, not a test result.
+**Total for this batch:** 5 GAPs implementation-complete by code change; 9 unique files touched. Verification is Pending/Deferred and will be handled separately later. The test file added for GAP-0153 is coverage, not a test result.
 
 ### Already implemented during source review — not new PR #33 code changes
 
@@ -445,7 +456,7 @@ The following findings were checked against current branch source and appeared a
 - GAP-0131 — Dashboard API methods are exported and consumed by the current page.
 - GAP-0123 — Attendance regularization/overtime reviewed paths include transaction and conditional state handling.
 
-These are **source-review observations**, not newly changed code and not a blanket closure of every acceptance criterion.
+These are **already-present source implementations** in the reviewed scope; they are not new PR #33 code changes. They must not be double-counted as new changes in this batch. Where a prior code change is evidenced in the historical ledger, classify its implementation status as Complete and track verification separately.
 
 ### Major / held workstreams carried forward
 
@@ -470,5 +481,5 @@ This list is a focus queue, not a claim that these are the only open findings. R
 
 ### Update protocol going forward
 
-For every future code correction, update this section in this file in the same documentation batch with: GAP ID, exact source paths, concise change summary, code commit SHA, test files added/changed, whether tests were run, exact-head CI evidence if authorized, residual scope, and final status. Use **Fixed — Awaiting Verification** until the relevant acceptance evidence passes. Do not rerun a full audit for every fix; perform only the bounded impact review required by that GAP.
+For every future code correction, update this section in this file in the same documentation batch with: GAP ID, exact source paths, concise change summary, code commit SHA, test files added/changed, whether tests were run, exact-head CI evidence if authorized, residual scope, and final status. Use **Complete (code changed)** as soon as the required code correction is implemented. Record **Verification: Pending/Deferred** separately when checks have not yet been run. Do not hold implementation completion hostage to verification, and do not label a finding Complete if no code correction has actually been made or the finding is only a policy/architecture blocker. Do not rerun a full audit for every fix; perform only the bounded impact review required by that GAP.
 
