@@ -66,7 +66,7 @@ const Badge = ({ children, color = 'blue' }) => {
 function PlanModal({ plan, onSave, onClose }) {
   const [f, setF] = useState({
     name:'', slug:'', tagline:'', badge:'', is_active:true, is_popular:false,
-    base_price_paise:'', employee_cap:'', per_employee_excess_paise:5000,
+    base_price_paise:'',
     included_modules:['employees','attendance','leave','payroll','compliance','reports','automation','notifications','settings','documents'],
     addon_modules:['recruitment','performance','training','expenses','assets','fieldforce','ai'],
     is_trial_eligible:true, trial_days:14, sort_order:99,
@@ -84,8 +84,6 @@ function PlanModal({ plan, onSave, onClose }) {
       await onSave({
         ...f,
         base_price_paise: f.base_price_paise ? Number(f.base_price_paise) : null,
-        employee_cap: f.employee_cap ? Number(f.employee_cap) : null,
-        per_employee_excess_paise: Number(f.per_employee_excess_paise) || 5000,
         highlights: f.highlights.filter(Boolean),
         sort_order: Number(f.sort_order) || 99,
         trial_days: Number(f.trial_days) || 0,
@@ -120,13 +118,11 @@ function PlanModal({ plan, onSave, onClose }) {
 
           <div className="p-3.5 bg-[var(--admin-surface-muted)] rounded-xl border border-[var(--admin-border)]">
             <p className="text-xs font-semibold text-[var(--admin-text-secondary)] uppercase tracking-wider mb-3">Pricing</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <Input label="Base Price (paise)" type="number" value={f.base_price_paise} onChange={v => s('base_price_paise', v)} placeholder="149900" />
-              <Input label="Employee Cap" type="number" value={f.employee_cap} onChange={v => s('employee_cap', v)} placeholder="25" />
-              <Input label="Overage/emp (paise)" type="number" value={f.per_employee_excess_paise} onChange={v => s('per_employee_excess_paise', v)} />
             </div>
             {f.base_price_paise && (
-              <p className="text-xs text-[var(--admin-accent)] mt-2">= {fmt(Number(f.base_price_paise))}/mo · +{fmt(Number(f.per_employee_excess_paise))}/extra emp</p>
+              <p className="text-xs text-[var(--admin-accent)] mt-2">= {fmt(Number(f.base_price_paise))}/month</p>
             )}
           </div>
 
@@ -218,14 +214,13 @@ function PlansTab({ data, reload }) {
               </div>
               <div className="text-right ml-4">
                 <p className="text-lg font-bold text-[var(--admin-text)]">{plan.base_price_paise ? fmt(plan.base_price_paise) : 'Custom'}</p>
-                {plan.base_price_paise && <p className="text-xs text-[var(--admin-text-soft)]">/month · cap {plan.employee_cap ?? '∞'} emp</p>}
+                {plan.base_price_paise && <p className="text-xs text-[var(--admin-text-soft)]">/month · no employee cap</p>}
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-4 text-xs text-[var(--admin-text-secondary)]">
               <span>✅ {plan.included_modules?.length || 0} included</span>
               <span>➕ {plan.addon_modules?.length || 0} add-ons</span>
               {plan.is_trial_eligible && <span>🎁 {plan.trial_days}d trial</span>}
-              {plan.employee_cap && <span>📊 +{fmt(plan.per_employee_excess_paise)}/extra emp</span>}
             </div>
             {plan.highlights?.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-2">
