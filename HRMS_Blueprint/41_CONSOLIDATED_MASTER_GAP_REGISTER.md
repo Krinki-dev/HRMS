@@ -172,9 +172,9 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0130 | P1 | Fixed in PR #24 for the mounted Dashboard statistics/activity paths — all employee, attendance, leave and requisition queries are company-scoped; approved/pending leave counts additionally require a same-company leave type. Two-company PostgreSQL integration fixture includes deliberately corrupted foreign leave-type references. Exact code head `b90f6d516229e8a9899254d98dbfe437a28c8d07` passed Backend Tests 706/706 (run 3663) and Tenant Migration PostgreSQL Integration (run 3004); pending merge. | Self | `backend/modules/dashboard/dashboard.routes.js`; `backend/test/dashboard-company-ownership.integration.test.js`. Birthday query also filters `company_id`, active and non-deleted employees. |
 | GAP-0131 | P2 | Open — Dashboard frontend calls API methods that are not exported; panels silently empty | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0132 | P1 | Open — candidate conversion writes a field absent from Employee Prisma model | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0133 | P2 | Open — concurrent appraisal submissions can create duplicate records | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0134 | P2 | Open — concurrent goal creation can exceed 100% cycle weightage | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
-| GAP-0135 | P2 | Open — concurrent asset allocation can create multiple active allocations | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
+| GAP-0133 | P2 | **Complete (code changed)** — appraisal create/update operations run in transactions and acquire a PostgreSQL advisory lock keyed to the company/cycle/employee/type identity before checking/upserting the appraisal row. | Self | Current branch source reviewed in backend/modules/performance/performance.service.js; concurrent duplicate-submission verification deferred. |
+| GAP-0134 | P2 | **Complete (code changed)** — goal create/update operations acquire a transaction-scoped advisory lock for the employee/cycle before summing existing weightage and enforcing the 100% ceiling. | Self | Current branch source reviewed in backend/modules/performance/performance.service.js; concurrent over-allocation verification deferred. |
+| GAP-0135 | P2 | **Complete (code changed)** — asset allocation is one transaction with a company/asset advisory lock, active-allocation recheck and conditional asset-state update; return is also transactional with conditional state checks. | Self | Current branch source reviewed in backend/modules/assets/assets.service.js; concurrent allocation/return verification deferred. |
 | GAP-0136 | P1 | **Complete (code changed)** — employee document lists and candidate-onboarding document metadata require the sensitive-data view permission; ordinary employee view permission is not sufficient. | Self | Current branch source reviewed in backend/modules/employees/employees.routes.js; restricted-role API verification deferred. |
 | GAP-0137 | P2 | Open — document creator can self-assert verification without separate reviewer authorization | Self | Inherited source-audit record; no fresh runtime verification in this reconciliation |
 | GAP-0138 | P1 | **Complete (code changed)** — manual LOP edits recalculate paid days, prorated Basic/HRA/DA/TA/Special, gross, employee/employer PF and ESI, PT, deductions, net salary and company-scoped payroll-run aggregates inside one transaction. | Self | Current branch source reviewed in backend/modules/payroll/payroll.service.js; statutory boundary and rollback tests not run in this cycle. |
@@ -453,7 +453,7 @@ These six historical GAPs are now classified **Complete (code changed)** under t
 | GAP-0156 | Leave applications, decisions, balance reads/upserts, leave-type operations and accrual validate both company-owned employee and leave type. | `backend/modules/leave/leave.service.js` | Deferred. |
 | GAP-0157 | Payroll preflights bonus and encashment employee/leave-type ownership before sensitive reads or mutations; bonus create/delete paths validate company ownership. | `backend/modules/payroll/payroll.service.js`; `backend/test/payroll-integration.test.js` | Deferred; regression tests not run in this work cycle. |
 
-**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **52 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
+**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **55 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
 
 ### Batch 3 — onboarding/payroll API contract
 
@@ -556,7 +556,7 @@ The following five historical GAPs are implementation-complete from current bran
 | GAP-0138 | **Complete (code changed)** | Manual LOP updates recalculate paid days, salary components, statutory PF/ESI, PT, deductions, net salary and run aggregates in one transaction. | backend/modules/payroll/payroll.service.js | Statutory boundary and rollback tests not run in this cycle. |
 | GAP-0152 | **Complete (code changed)** | Automation index mounts the canonical root automation router only; duplicate nested KYC router is no longer mounted, removing effective route overlap/shadowing. | backend/modules/automation/index.js | UIDAI automation remains disabled behind release gate. |
 
-**Batch 12 disposition:** 4 additional unique canonical GAPs implementation-complete from current source; no duplicate source edits. GAP-0130 is not added separately because it is a dashboard company-isolation duplicate/scope overlap with the canonical Dashboard remediation already counted under GAP-0092. Batch 13 reconciles GAP-0124 through GAP-0127. Batch 14 adds GAP-0129; GAP-0128 is consolidated under GAP-0153.
+**Batch 12 disposition:** 4 additional unique canonical GAPs implementation-complete from current source; no duplicate source edits. GAP-0130 is not added separately because it is a dashboard company-isolation duplicate/scope overlap with the canonical Dashboard remediation already counted under GAP-0092. Batch 13 reconciles GAP-0124 through GAP-0127. Batch 14 adds GAP-0129; GAP-0128 is consolidated under GAP-0153. Batch 15 reconciles GAP-0133, GAP-0134 and GAP-0135.
 
 ### Batch 13 — Authentication identity binding and one-time token consumption
 
@@ -577,6 +577,16 @@ The following five historical GAPs are implementation-complete from current bran
 | GAP-0129 | **Complete (code changed)** | Cache key includes host/port/TLS/user and password fingerprint; cache is bounded and invalidated after SMTP config create/update. | backend/shared/utils/emailService.js; backend/modules/notifications/notification.config.service.js | Password rotation/concurrent-send verification deferred. |
 
 **Batch 14 disposition:** 1 additional unique canonical GAP implementation-complete; GAP-0128 is consolidated under GAP-0153 and not double-counted.
+
+### Batch 15 — Performance and Assets concurrency controls
+
+| GAP ID | Code-change status | Current implementation evidence | Files reviewed | Verification / residual |
+|---|---|---|---|---|
+| GAP-0133 | **Complete (code changed)** | Appraisal create/update uses transaction-scoped advisory lock keyed by company/cycle/employee/type before checking and writing the appraisal. | backend/modules/performance/performance.service.js | Concurrent duplicate-submission verification deferred. |
+| GAP-0134 | **Complete (code changed)** | Goal create/update locks employee/cycle before summing existing weightage and enforcing the 100% aggregate ceiling. | backend/modules/performance/performance.service.js | Concurrent over-allocation verification deferred. |
+| GAP-0135 | **Complete (code changed)** | Asset allocation/return use transactions, company/asset advisory lock and conditional asset-state checks to prevent concurrent active allocations. | backend/modules/assets/assets.service.js | Concurrent allocation/return verification deferred. |
+
+**Batch 15 disposition:** 3 additional unique canonical GAPs implementation-complete from current source; no duplicate source edits.
 
 ### Already implemented during source review — not new PR #33 code changes
 
