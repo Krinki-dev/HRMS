@@ -3,10 +3,6 @@
 const FIELD_MAP = {
   base_price_paise: 'base_price_paise',
   basePricePaise: 'base_price_paise',
-  employee_cap: 'employee_cap',
-  employeeCap: 'employee_cap',
-  per_employee_excess_paise: 'per_employee_excess_paise',
-  perEmployeeExcessPaise: 'per_employee_excess_paise',
   discount_base_pct: 'discount_base_pct',
   discountBasePct: 'discount_base_pct',
   discount_bundle_pct: 'discount_bundle_pct',
@@ -83,10 +79,6 @@ function validateTenantPricingUpdate(body) {
       case 'base_price_paise':
         data[field] = integer(value, 'Base price');
         break;
-      case 'employee_cap':
-        data[field] = integer(value, 'Employee cap', { nullable: true, min: 1, max: 10000000 });
-        break;
-      case 'per_employee_excess_paise':
       case 'offer_flat_paise':
         data[field] = integer(value, field, { nullable: field === 'offer_flat_paise' });
         break;
