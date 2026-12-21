@@ -325,8 +325,8 @@ async function inspectTenantMigration({
       const childColumns = columnNamesByTable.get(reference.table);
       const parentColumns = columnNamesByTable.get(reference.parentTable);
       const missing = [];
-      if (!tableSet.has(reference.table)) missing.push(`source table ${reference.table} is absent`);
-      if (!tableSet.has(reference.parentTable)) missing.push(`parent table ${reference.parentTable} is absent`);
+      if (!tables.includes(reference.table)) missing.push(`source table ${reference.table} is absent`);
+      if (!tables.includes(reference.parentTable)) missing.push(`parent table ${reference.parentTable} is absent`);
       if (!childColumns?.has('company_id')) missing.push(`child table ${reference.table} has no company_id`);
       for (const column of reference.childColumns) {
         if (!childColumns?.has(column)) missing.push(`child column ${reference.table}.${column} is absent`);
