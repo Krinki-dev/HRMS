@@ -333,7 +333,7 @@ router.post(
   '/:id/documents/:did/verify',
   requireSetupComplete,
   checkPermission('employees', 'edit'),
-  checkSensitivePermission('employees', 'edit_sensitive'),
+  checkSensitivePermission('employees', 'verify_documents'),
   ctrl.verifyDocument
 );
 router.get(
