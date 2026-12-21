@@ -37,8 +37,17 @@ const authMiddleware = async (req, res, next) => {
     // Password reset/change increments token_version. Check it on every
     // authenticated request so existing access and refresh sessions are revoked.
     if (req.db?.users?.findFirst) {
+      // Operational user UUIDs are database-local. Bind the revocation lookup
+      // to the signed company claim so a same-UUID user in another company
+      // cannot supply the token_version used for this session.
+      const sessionUserWhere = {
+        id: decoded.id,
+        is_active: true,
+        deleted_at: null,
+      };
+      if (decoded.companyId) sessionUserWhere.company_id = decoded.companyId;
       const sessionUser = await req.db.users.findFirst({
-        where: { id: decoded.id, is_active: true, deleted_at: null },
+        where: sessionUserWhere,
         select: { token_version: true },
       });
       const currentVersion = Number(sessionUser?.token_version || 0);
