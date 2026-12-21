@@ -3,6 +3,7 @@
 const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
+const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('./tenantMigrationModelManifest');
 
 function quoteIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
@@ -467,8 +468,31 @@ async function inspectTenantMigration({
       });
     }
 
+    const expectedOperationalModels = new Map(OPERATIONAL_MODEL_MANIFEST.map((model) => [model.name, model]));
+    const missingOperationalModels = OPERATIONAL_MODEL_MANIFEST
+      .filter((model) => !tables.includes(model.name))
+      .map((model) => model.name);
+    const unlistedSourceTables = tables.filter((table) => !expectedOperationalModels.has(table));
+    const modelScopeMismatches = OPERATIONAL_MODEL_MANIFEST.flatMap((model) => {
+      if (!tables.includes(model.name)) return [];
+      const expected = model.expectedScope === 'root' ? 'direct' : model.expectedScope;
+      const observed = classification[model.name]?.scope;
+      return expected === observed ? [] : [{ table: model.name, expectedScope: model.expectedScope, observedScope: observed }];
+    });
+    const notAssessedOperationalModels = OPERATIONAL_MODEL_MANIFEST
+      .filter((model) => model.status === 'NOT_ASSESSED')
+      .map((model) => model.name);
+
     const summary = {
       totalTables: tables.length,
+      operationalModelManifestCount: MODEL_MANIFEST_SNAPSHOT.operationalModelCount,
+      operationalModelPresentCount: OPERATIONAL_MODEL_MANIFEST.length - missingOperationalModels.length,
+      missingOperationalModelCount: missingOperationalModels.length,
+      unlistedSourceTableCount: unlistedSourceTables.length,
+      modelScopeMismatchCount: modelScopeMismatches.length,
+      operationalModelNotAssessedCount: notAssessedOperationalModels.length,
+      centralModelManifestCount: MODEL_MANIFEST_SNAPSHOT.centralModelCount,
+      centralModelsQueried: 0,
       directlyScoped: Object.values(classification).filter((item) => item.scope === 'direct').length,
       dependentTables: Object.values(classification).filter((item) => item.scope === 'dependent').length,
       unclassifiedTables: Object.values(classification).filter((item) => item.scope === 'unclassified').length,
@@ -483,6 +507,11 @@ async function inspectTenantMigration({
       destinationSchemaExists: existingSchemas.has(destinationSchema),
     };
     const blockers = [];
+    if (summary.missingOperationalModelCount) blockers.push('One or more expected Operational Prisma models are absent from the source schema inventory.');
+    if (summary.unlistedSourceTableCount) blockers.push('Source tables exist outside the reviewed 87-model Operational manifest and require explicit classification.');
+    if (summary.modelScopeMismatchCount) blockers.push('One or more Operational models have a runtime ownership classification that differs from the reviewed model ledger.');
+    if (summary.operationalModelNotAssessedCount) blockers.push('One or more Operational models remain NOT_ASSESSED in the model verification matrix.');
+    if (summary.centralModelManifestCount) blockers.push('Central Prisma models are listed for identity-domain awareness only; this Operational inventory does not query or certify the Central database.');
     if (!summary.directlyScoped) blockers.push('No company_id-owned tables were discovered; tenant ownership cannot be proven.');
     if (summary.unclassifiedTables) blockers.push('Some tables have no proven tenant ownership path and require explicit classification.');
     if (summary.ambiguousTables) blockers.push('Some tables have multiple foreign-key ownership paths; explicit reviewed ownership rules are required.');
@@ -507,6 +536,18 @@ async function inspectTenantMigration({
       copyAllowed: false,
       summary,
       blockers,
+      modelManifest: OPERATIONAL_MODEL_MANIFEST.map((model) => ({
+        name: model.name,
+        expectedScope: model.expectedScope,
+        observedScope: classification[model.name]?.scope || 'missing',
+        status: model.status,
+      })),
+      missingOperationalModels,
+      unlistedSourceTables,
+      modelScopeMismatches,
+      notAssessedOperationalModels,
+      centralModelManifest: CENTRAL_MODEL_MANIFEST,
+      modelManifestSnapshot: MODEL_MANIFEST_SNAPSHOT,
       tables: tables.map((name) => ({
         name,
         scope: classification[name].scope,
