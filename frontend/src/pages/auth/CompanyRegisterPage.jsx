@@ -610,7 +610,7 @@ export default function CompanyRegisterPage() {
       const res = await api.post('/platform/register', payload);
       return res.data;
     },
-    onSuccess: data => { setResult(data.data); setStep(4); toast.success('Company registered successfully!'); },
+    onSuccess: data => { setResult(data); setStep(4); toast.success('Company registered successfully!'); },
     onError: err => {
       const data = err.response?.data;
       setError(data?.message||'Registration failed. Please try again.');
