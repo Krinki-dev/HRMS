@@ -298,6 +298,8 @@ const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
   { id: 'departments.head_id', table: 'departments', field: 'head_id', reason: 'Scalar actor/employee semantics and active writer contract require confirmation.' },
   { id: 'regularization_requests.employee_id', table: 'regularization_requests', field: 'employee_id', reason: 'No direct company column or declared FK; employee-root path needs dedicated manifest query.' },
+  { id: 'tds_declarations.employee_id', table: 'tds_declarations', field: 'employee_id', reason: 'Employee-only scalar ownership; orphan rows cannot be attributed to a company without an approved secondary anchor.' },
+  { id: 'temp_auth_tokens.user_id', table: 'temp_auth_tokens', field: 'user_id', reason: 'Scalar Operational user reference; active lifecycle and physical constraint need explicit reconciliation.' },
   { id: 'compoff_records.employee_id', table: 'compoff_records', field: 'employee_id', reason: 'Schema-only/dormant lifecycle; owner and active path unconfirmed.' },
   { id: 'fnf_settlements.employee_id/exit_id/payslip_id', table: 'fnf_settlements', field: 'employee_id,exit_id,payslip_id', reason: 'Multiple scalar parents and dormant lifecycle require explicit ownership and employee/exit pairing.' },
   { id: 'leave_encashments.payslip_id', table: 'leave_encashments', field: 'payslip_id', reason: 'Optional payslip must be bound to the same employee and company; employee/leave-type pair is checked separately.' },
