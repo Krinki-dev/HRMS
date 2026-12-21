@@ -1,7 +1,6 @@
 ﻿const express = require('express');
 const multer  = require('multer');
 const path    = require('path');
-const fs      = require('fs');
 const router  = express.Router();
 
 const ctrl    = require('./employees.controller');
@@ -16,12 +15,6 @@ const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermissi
 const { sendError }       = require('../../shared/utils/response');
 const { scanBuffer } = require('../../shared/utils/clamavScanner');
 
-const UPLOAD_DIR = path.join(__dirname, '../../../uploads/employees');
-
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-}
-
 const PHOTO_EXTENSION_BY_MIME = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -29,17 +22,10 @@ const PHOTO_EXTENSION_BY_MIME = {
   'image/gif': '.gif',
 };
 
-const photoStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
-  filename: (req, file, cb) => {
-    const ext = PHOTO_EXTENSION_BY_MIME[file.mimetype] || '.jpg';
-    const name = `photo_${req.params.id}_${Date.now()}${ext}`;
-    cb(null, name);
-  },
-});
-
+// Employee photos are held in memory only until validation, malware scanning,
+ // and private object-store persistence complete. Never stage them in webroot/disk.
 const photoUpload = multer({
-  storage: photoStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
