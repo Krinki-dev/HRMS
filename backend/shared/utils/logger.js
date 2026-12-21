@@ -40,8 +40,14 @@ function redactValue(value, key = '', depth = 0) {
     return '[REDACTED]';
   }
   if (typeof value === 'string') return redactText(value);
-  if (Array.isArray(value)) return value.map((item) => redactValue(item, key, depth + 1));
-  if (value && typeof value === 'object' && depth < 8) {
+  if (Array.isArray(value)) {
+    if (depth >= 8) return '[REDACTED_MAX_DEPTH]';
+    return value.map((item) => redactValue(item, key, depth + 1));
+  }
+  if (value && typeof value === 'object') {
+    // Do not pass an over-deep object through unchanged: it may contain PII or
+    // credentials below the traversal limit. Fail closed at the logger boundary.
+    if (depth >= 8) return '[REDACTED_MAX_DEPTH]';
     return Object.fromEntries(Object.entries(value).map(([childKey, childValue]) => [
       childKey,
       redactValue(childValue, childKey, depth + 1),
