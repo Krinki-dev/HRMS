@@ -618,7 +618,8 @@ No application source, Prisma schema, SQL, migration, database, test file, workf
 **Code status:** bounded source correction committed; not tested and not GAP-0102 closure. Application changes:
 
 - `backend/modules/platform/tenantMigrationReferenceManifest.js` — explicit allowlisted logical-reference entries plus explicit deferred reference records. The manifest does not infer relationships from `_id` naming.
-- `backend/modules/platform/tenantMigrationModelManifest.js` — static 87-model Operational ledger (38 direct / 34 dependent / 15 unclassified; 70 NEEDS_RECHECK / 17 NOT_ASSESSED) and current 20-model Central identity-domain ledger.
+- `backend/modules/platform/tenantMigrationModelManifest.js` — static 87-model Operational ledger (38 direct / 34 dependent / 15 schema-unlinked/root; 70 NEEDS_RECHECK / 17 NOT_ASSESSED) and current 20-model Central identity-domain ledger.
+- `backend/modules/platform/tenantMigrationSchemaReferenceManifest.js` — 66 owning-side Operational Prisma relations and 10 Central Prisma relations, generated from current schema declarations for physical-catalog reconciliation.
 - `backend/modules/platform/tenantMigrationInventory.js` — `buildLogicalReferenceQuery()` builds schema-qualified, identifier-quoted and parameterized LEFT JOIN checks. `inspectTenantMigration()` now evaluates each applicable manifest entry for the resolved Operational company and reports missing-parent rows, cross-company parent rows and nullable references separately.
 
 ### 11.1 Currently executable direct-company entries
@@ -668,7 +669,7 @@ The compound query builder joins every declared parent from the child row and an
 
 The executable module also exports an explicit **31-entry deferred-reference ledger** for actor references, unassignable single-parent orphan cases, employee/payslip pairing, opaque JSON/string collections, polymorphic IDs, dormant references and cross-database Central/Operational links. These are returned as inventory blockers, not silently ignored or guessed. The current executable tranche does not yet cover every candidate field in Sections 3–4; remaining items must be added only after their ownership path, actor domain and active/dormant lifecycle are reviewed.
 
-Runtime output adds `logicalReferenceManifestEntries`, `logicalReferenceChecks`, `logicalReferenceUnresolvedCount`, `logicalReferenceViolationCount`, `deferredLogicalReferenceCount`, `logicalReferences`, `compoundLogicalReferences`, `logicalReferenceUnresolved` and `deferredLogicalReferences`. Missing tables/columns in the live source schema are reported as unresolved; no automatic repair is attempted.
+Runtime output adds `logicalReferenceManifestEntries`, `logicalReferenceChecks`, `logicalReferenceUnresolvedCount`, `logicalReferenceViolationCount`, `deferredLogicalReferenceCount`, `logicalReferences`, `compoundLogicalReferences`, `logicalReferenceUnresolved` and `deferredLogicalReferences`. It also compares the 66 expected Operational Prisma owning-side relations with the source catalog and reports missing, unresolved, unvalidated, cross-schema and unexpected physical foreign keys. The 10 Central relation declarations are exposed as static-only metadata. Missing tables/columns in the live source schema are reported as unresolved; no automatic repair is attempted.
 
 ### 11.4 Safety and remaining GAP-0102 work
 
@@ -686,3 +687,9 @@ This is model-name and expected-scope reconciliation, not route/service/worker c
 ### 11.6 Static schema-name reconciliation (source-only)
 
 After the model-ledger integration, the current Operational Prisma source was compared by model declaration name with the machine-readable Operational ledger: **87/87 exact matches; no missing or extra names**. The current Central Prisma source was compared with the Central ledger: **20/20 exact matches; no missing or extra names**. This is a static file-to-file comparison only; it is not a database catalog check, test run, runtime inventory invocation or verification of deployed schema parity.
+
+### 11.7 Prisma relation-to-catalog reconciliation
+
+`tenantMigrationSchemaReferenceManifest.js` contains **66 Operational owning-side Prisma relation declarations** and **10 Central owning-side relation declarations**. Static parsing of the current Prisma files found exactly 66 and 10 `@relation(fields: [...])` declarations respectively; the manifest counts match both source files. `inspectTenantMigration()` now compares the 66 Operational expectations against `pg_constraint` results when the inventory is invoked, matching child table, parent table and ordered child/parent column arrays. It reports missing constraints, absent source tables, NOT VALID constraints, cross-schema resolutions and physical FKs not represented in Prisma. Central's 10 declarations are not queried by this Operational tool.
+
+This code prepares the catalog comparison but does not provide catalog evidence until a separately authorized inventory execution against a disposable/approved PostgreSQL source. No such execution was performed in this tranche.
