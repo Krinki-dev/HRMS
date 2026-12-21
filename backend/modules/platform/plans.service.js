@@ -76,7 +76,7 @@ const DEFAULT_PLANS = [
     sort_order: 3,
     base_price_paise: 349900,
     employee_cap: null,
-    per_employee_excess_paise: 4000,
+    per_employee_excess_paise: 0,
     included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training','expenses','assets'],
     addon_modules: ['fieldforce','ai'],
     highlights: [
@@ -185,8 +185,10 @@ async function savePlan(planData, transaction = null) {
     return number;
   };
   candidate.base_price_paise = integerField(candidate.base_price_paise, 'Base price', { nullable: true });
-  candidate.employee_cap = integerField(candidate.employee_cap, 'Employee cap', { nullable: true, min: 1, max: 10000000 });
-  candidate.per_employee_excess_paise = integerField(candidate.per_employee_excess_paise ?? 5000, 'Employee overage price');
+  // Owner-approved fixed-plan policy: employee count never creates a plan cap or overage.
+  // Keep legacy columns for compatibility, but write only unlimited/zero values.
+  candidate.employee_cap = null;
+  candidate.per_employee_excess_paise = 0;
   candidate.trial_days = integerField(candidate.trial_days ?? 0, 'Trial days', { min: 0, max: 365 });
   candidate.sort_order = integerField(candidate.sort_order ?? 99, 'Sort order', { min: 0, max: 100000 });
   const allowedModules = new Set(['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training','expenses','assets','fieldforce','ai','notifications','settings','documents']);
@@ -447,8 +449,8 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}, db 
 
   const json = JSON.stringify({
     base_price_paise:           breakdown.base_monthly_paise,
-    employee_cap:               null,          // billed for actual count by billing cron
-    per_employee_excess_paise:  5000,
+    employee_cap:               null,
+    per_employee_excess_paise:  0,
     discount_base_pct:          0,
     discount_module_pct:        moduleDiscountMeta,
     discount_bundle_pct:        breakdown.bundle_discount_pct || 0,
@@ -463,7 +465,7 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}, db 
   await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
     INSERT INTO tenant_pricing_configs (
       tenant_id,
-      base_price_paise, per_employee_excess_paise,
+      base_price_paise, employee_cap, per_employee_excess_paise,
       discount_base_pct, discount_module_pct,
       discount_bundle_pct, bundle_trigger_count,
       discount_tenure_pct, tenure_months,
@@ -472,7 +474,7 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}, db 
     )
     VALUES (
       ${tenantId}::uuid,
-      ${breakdown.base_monthly_paise}, 5000,
+      ${breakdown.base_monthly_paise}, NULL, 0,
       0, ${JSON.stringify(moduleDiscountMeta)}::jsonb,
       ${breakdown.bundle_discount_pct || 0}, 3,
       ${tenurePct}, ${billingMonths},
@@ -482,6 +484,8 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}, db 
     )
     ON CONFLICT (tenant_id) DO UPDATE
       SET base_price_paise          = ${breakdown.base_monthly_paise},
+          employee_cap              = NULL,
+          per_employee_excess_paise  = 0,
           discount_bundle_pct       = ${breakdown.bundle_discount_pct || 0},
           discount_tenure_pct       = ${tenurePct},
           tenure_months             = ${billingMonths},
