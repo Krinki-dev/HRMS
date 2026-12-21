@@ -4,6 +4,7 @@ const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
 const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('./tenantMigrationModelManifest');
+const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('./tenantMigrationSchemaReferenceManifest');
 
 function quoteIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
@@ -470,6 +471,49 @@ async function inspectTenantMigration({
       });
     }
 
+    const sameColumns = (left, right) => Array.isArray(left) && Array.isArray(right)
+      && left.length === right.length && left.every((value, index) => value === right[index]);
+    const relationMatches = (actual, expected) =>
+      actual.table_name === expected.table
+      && actual.foreign_table_name === expected.foreignTable
+      && sameColumns(actual.child_columns, expected.childColumns)
+      && sameColumns(actual.parent_columns, expected.parentColumns);
+    const missingPhysicalRelations = [];
+    const unresolvedExpectedRelations = [];
+    const unvalidatedExpectedRelations = [];
+    const crossSchemaExpectedRelations = [];
+    for (const expected of OPERATIONAL_PRISMA_RELATIONS) {
+      const childExists = tables.includes(expected.table);
+      const parentExists = tables.includes(expected.foreignTable);
+      if (!childExists || !parentExists) {
+        unresolvedExpectedRelations.push({
+          table: expected.table,
+          field: expected.field,
+          referencesTable: expected.foreignTable,
+          reason: !childExists ? 'child table absent' : 'parent table absent',
+        });
+        continue;
+      }
+      const matches = fkResult.rows.filter((actual) => relationMatches(actual, expected));
+      const sameSchemaMatches = matches.filter((actual) =>
+        actual.child_schema === sourceSchema && actual.foreign_schema === sourceSchema
+      );
+      if (!sameSchemaMatches.length) {
+        if (matches.length) {
+          crossSchemaExpectedRelations.push({ table: expected.table, field: expected.field, referencesTable: expected.foreignTable });
+        } else {
+          missingPhysicalRelations.push({ table: expected.table, field: expected.field, referencesTable: expected.foreignTable, childColumns: expected.childColumns, parentColumns: expected.parentColumns });
+        }
+        continue;
+      }
+      if (sameSchemaMatches.some((actual) => actual.is_validated === false)) {
+        unvalidatedExpectedRelations.push({ table: expected.table, field: expected.field, referencesTable: expected.foreignTable });
+      }
+    }
+    const unexpectedPhysicalForeignKeys = fkResult.rows.filter((actual) =>
+      !OPERATIONAL_PRISMA_RELATIONS.some((expected) => relationMatches(actual, expected))
+    );
+
     const expectedOperationalModels = new Map(OPERATIONAL_MODEL_MANIFEST.map((model) => [model.name, model]));
     const missingOperationalModels = OPERATIONAL_MODEL_MANIFEST
       .filter((model) => !tables.includes(model.name))
@@ -497,6 +541,13 @@ async function inspectTenantMigration({
       modelScopeMismatchCount: modelScopeMismatches.length,
       operationalModelNotAssessedCount: notAssessedOperationalModels.length,
       operationalSchemaUnlinkedCount: schemaUnlinkedOperationalModels.length,
+      expectedPrismaRelationCount: PRISMA_RELATION_SNAPSHOT.operationalRelationCount,
+      missingPhysicalRelationCount: missingPhysicalRelations.length,
+      unresolvedExpectedRelationCount: unresolvedExpectedRelations.length,
+      unvalidatedExpectedRelationCount: unvalidatedExpectedRelations.length,
+      crossSchemaExpectedRelationCount: crossSchemaExpectedRelations.length,
+      unexpectedPhysicalForeignKeyCount: unexpectedPhysicalForeignKeys.length,
+      centralPrismaRelationCount: PRISMA_RELATION_SNAPSHOT.centralRelationCount,
       centralModelManifestCount: MODEL_MANIFEST_SNAPSHOT.centralModelCount,
       centralModelsQueried: 0,
       directlyScoped: Object.values(classification).filter((item) => item.scope === 'direct').length,
@@ -518,6 +569,12 @@ async function inspectTenantMigration({
     if (summary.modelScopeMismatchCount) blockers.push('One or more Operational models have a runtime ownership classification that differs from the reviewed model ledger.');
     if (summary.operationalModelNotAssessedCount) blockers.push('One or more Operational models remain NOT_ASSESSED in the model verification matrix.');
     if (summary.operationalSchemaUnlinkedCount) blockers.push('One or more Operational models have no direct company field or declared Prisma relation and require an explicit ownership or global/dormant disposition.');
+    if (summary.missingPhysicalRelationCount) blockers.push('One or more Prisma-declared Operational relations are missing from the source PostgreSQL catalog.');
+    if (summary.unresolvedExpectedRelationCount) blockers.push('One or more Prisma-declared Operational relations reference tables absent from the source catalog.');
+    if (summary.unvalidatedExpectedRelationCount) blockers.push('One or more Prisma-declared Operational foreign keys are present but NOT VALID.');
+    if (summary.crossSchemaExpectedRelationCount) blockers.push('One or more Prisma-declared Operational relations resolve across schema boundaries.');
+    if (summary.unexpectedPhysicalForeignKeyCount) blockers.push('Source PostgreSQL contains physical foreign keys not represented by the Operational Prisma relation manifest.');
+    if (summary.centralPrismaRelationCount) blockers.push('Central Prisma relation declarations are listed for review only; this Operational inventory does not query the Central catalog.');
     if (summary.centralModelManifestCount) blockers.push('Central Prisma models are listed for identity-domain awareness only; this Operational inventory does not query or certify the Central database.');
     if (!summary.directlyScoped) blockers.push('No company_id-owned tables were discovered; tenant ownership cannot be proven.');
     if (summary.unclassifiedTables) blockers.push('Some tables have no proven tenant ownership path and require explicit classification.');
@@ -543,6 +600,14 @@ async function inspectTenantMigration({
       copyAllowed: false,
       summary,
       blockers,
+      expectedPrismaRelations: OPERATIONAL_PRISMA_RELATIONS,
+      missingPhysicalRelations,
+      unresolvedExpectedRelations,
+      unvalidatedExpectedRelations,
+      crossSchemaExpectedRelations,
+      unexpectedPhysicalForeignKeys,
+      centralPrismaRelations: CENTRAL_PRISMA_RELATIONS,
+      prismaRelationSnapshot: PRISMA_RELATION_SNAPSHOT,
       modelManifest: OPERATIONAL_MODEL_MANIFEST.map((model) => ({
         name: model.name,
         expectedScope: model.expectedScope,
