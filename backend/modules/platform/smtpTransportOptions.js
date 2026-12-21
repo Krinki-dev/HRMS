@@ -3,6 +3,34 @@
 const dns = require('dns');
 const net = require('net');
 
+const DEFAULT_SMTP_PORTS = '25,465,587,2525';
+const SMTP_CONNECTION_TIMEOUT_MS = 10000;
+const SMTP_GREETING_TIMEOUT_MS = 10000;
+const SMTP_SOCKET_TIMEOUT_MS = 30000;
+
+function getAllowedSmtpPorts() {
+  const configured = process.env.SMTP_ALLOWED_PORTS || DEFAULT_SMTP_PORTS;
+  const ports = configured.split(',').map((value) => Number(value.trim()));
+  if (!ports.length || ports.some((port) => !Number.isInteger(port) || port < 1 || port > 65535)) {
+    throw new Error('SMTP_ALLOWED_PORTS must contain comma-separated valid TCP ports.');
+  }
+  return new Set(ports);
+}
+
+function validateSmtpDestination({ host, port }) {
+  const normalizedHost = String(host || '').trim().toLowerCase().replace(/\\.$/, '');
+  const numericPort = Number(port);
+  if (!normalizedHost || /[\\s/?#@]/.test(normalizedHost) ||
+      /^[a-z][a-z0-9+.-]*:\\/\\//i.test(normalizedHost)) {
+    throw new Error('A valid SMTP hostname or IP address is required.');
+  }
+  if (!Number.isInteger(numericPort) || numericPort < 1 || numericPort > 65535 ||
+      !getAllowedSmtpPorts().has(numericPort)) {
+    throw new Error('SMTP port is not allowed by the deployment policy.');
+  }
+  return { host: normalizedHost, port: numericPort };
+}
+
 function isPrivateIPv4(address) {
   const [a, b] = address.split('.').map(Number);
   return a === 10 || (a === 172 && b >= 16 && b <= 31) ||
@@ -53,7 +81,7 @@ function createGuardedLookup() {
       callback = options;
       options = {};
     }
-    const normalizedHost = String(hostname || '').trim().toLowerCase().replace(/\.$/, '');
+    const normalizedHost = String(hostname || '').trim().toLowerCase().replace(/\\.$/, '');
     if (!normalizedHost || normalizedHost === 'localhost' ||
         normalizedHost.endsWith('.localhost') || normalizedHost.endsWith('.local') ||
         normalizedHost.endsWith('.internal') || normalizedHost.endsWith('.lan')) {
@@ -76,17 +104,22 @@ function createGuardedLookup() {
 }
 
 /**
- * Build Nodemailer transport options with TLS verification and DNS-level SSRF
- * protection. Private SMTP endpoints require an explicit operator setting for
- * client-owned/on-prem deployments; cloud metadata addresses remain blocked.
+ * Build Nodemailer transport options with deployment-controlled port policy,
+ * TLS verification, bounded connection timeouts and DNS-level SSRF protection.
+ * Private SMTP endpoints require an explicit operator setting for client-owned
+ * or on-prem deployments; cloud metadata addresses remain blocked.
  */
-function buildSmtpTransportOptions({ host, port, user, pass, secure }) {
+function buildSmtpTransportOptions(config) {
+  const destination = validateSmtpDestination(config || {});
   return {
-    host,
-    port: Number(port),
-    secure: Boolean(secure),
-    auth: { user, pass },
+    host: destination.host,
+    port: destination.port,
+    secure: Boolean(config.secure),
+    auth: { user: config.user, pass: config.pass },
     tls: { rejectUnauthorized: true },
+    connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+    greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+    socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
     lookup: createGuardedLookup(),
   };
 }
@@ -94,4 +127,5 @@ function buildSmtpTransportOptions({ host, port, user, pass, secure }) {
 module.exports = {
   buildSmtpTransportOptions,
   isBlockedAddress,
+  validateSmtpDestination,
 };
