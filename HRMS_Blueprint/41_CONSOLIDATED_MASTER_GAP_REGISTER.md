@@ -398,3 +398,77 @@ The previous handoff's count of 10 provisional owners was not supported by the a
 - The explicit disposition crosswalk and **143 canonical finding/workstream groups** were calculated for the original 154 IDs only. GAP-0155–GAP-0157 have not yet been independently adjudicated against all earlier canonical scopes. Do not simply add three to 143 and publish 146 as an authoritative count until that crosswalk is refreshed.
 - Current closure evidence is maintained in HRMS_Blueprint/42_MODULE_CLOSURE_LEDGER.md; this document's historical reconciliation count of zero closures means this draft itself performed no new closure verification. It does not override later exact-head closure entries.
 - Current total Open / Fixed-awaiting-verification / Verified Closed / Superseded counts remain **not authoritative** until a single status row per ID is reconciled against the latest register, ledger, source commits and exact-head CI. Do not derive a pending count by subtracting historical aliases or stale status snapshots.
+
+## 2026-12-21 — Rolling code-change and verification ledger
+
+This is the rolling status section for implementation work on the current working branch. Update this section in this same document whenever a GAP receives a code change; do not create a separate duplicate progress document.
+
+### Inventory and counting rules
+
+- **Historical GAP IDs:** 157 (GAP-0001–GAP-0157).
+- **Canonical active-workstream count:** 143 was reconciled only for GAP-0001–GAP-0154. GAP-0155–GAP-0157 have not yet been adjudicated against the earlier crosswalk. Therefore **143 is not a current authoritative count for all 157 IDs**; the exact unique active root-cause/workstream count remains pending.
+- Historical IDs include duplicates, consolidated findings, residual scope and superseded records. They must not be added as if each were an independent defect.
+- **Code-changed in current PR #33 batch:** 5 GAPs, across 9 unique files.
+- **Verified Closed by this PR #33 batch:** 0. No tests or CI were run for this batch, per the current execution instruction. These five remain **Fixed — Awaiting Verification**, not closed.
+- A source item that was already implemented before this batch is not counted as a new code change. A document-only update is never counted as a code fix.
+
+### Current PR #33 — code changes
+
+Working branch: `fix/gap-batch-0094-0112-2026-12-21`  
+PR: https://github.com/Krinki-dev/HRMS/pull/33  
+Base: `main`  
+`main` was not modified.
+
+| GAP ID | Code-change status | Change made | Files changed | Verification |
+|---|---|---|---|---|
+| GAP-0034 | Fixed — Awaiting Verification | Aligned frontend notification-settings API paths with the backend's mounted `/config/notifications/notifications` routes. | `frontend/src/services/adminApi.js` | Not run; pending focused API contract verification. |
+| GAP-0060 | Fixed — Awaiting Verification | Removed duplicate response-envelope unwrapping in onboarding plan catalog/calculation, company-document listing and tenant-registration success handling. | `frontend/src/pages/onboarding/PlanSelectionStep.jsx`; `frontend/src/pages/onboarding/CompanyDocumentsStep.jsx`; `frontend/src/pages/auth/CompanyRegisterPage.jsx` | Not run; pending focused frontend/API contract verification. |
+| GAP-0137 | Fixed — Awaiting Verification | Document verification now requires the dedicated `employees.verify_documents` permission instead of relying on the document creator's ability to self-assert verification. | `backend/modules/employees/employees.routes.js` | Not run; pending authorization regression verification. |
+| GAP-0144 | Fixed — Awaiting Verification | Bulk Form 16 export now requires `employees.export_sensitive`. | `backend/modules/compliance/compliance.routes.js` | Not run; pending restricted-role/export authorization verification. |
+| GAP-0153 | Fixed — Awaiting Verification | Hardened SMTP transport with host/port validation, operator-controlled `SMTP_ALLOWED_PORTS`, connection/greeting/socket timeouts, DNS resolution checks against private/reserved destinations, and TLS certificate verification. Private-network SMTP remains an explicit operator setting for client-owned/on-prem deployments. Added focused test coverage and documented the setting. | `backend/modules/platform/smtpTransportOptions.js`; `backend/test/platform-smtp-transport.test.js`; `backend/.env.example` | Test added but not executed; DNS/egress and deployment configuration behavior remain to be verified. |
+
+**Total for this batch:** 5 GAPs with code changes; 9 unique files touched; 0 verified closed. The test file added for GAP-0153 is coverage, not a test result.
+
+### Already implemented during source review — not new PR #33 code changes
+
+The following findings were checked against current branch source and appeared already implemented in the reviewed scope. They are not included in the five-code-change count above and are not promoted to Verified Closed by this source review alone:
+
+- GAP-0087 — Settings GET routes include view permission checks.
+- GAP-0088 — Automation task access is HR-gated in reviewed root and management routes; further creator/assignee policy scope remains a product decision.
+- GAP-0089 — Task cancellation uses company-scoped conditional writes and affected-row checks in reviewed paths.
+- GAP-0090 — KYC contact-verification routes are HR-gated in reviewed root/nested paths.
+- GAP-0091 — KYC employee linking validates employee/company/active/deleted state in reviewed paths.
+- GAP-0095 — Centralized platform-admin guard is used in reviewed platform routes.
+- GAP-0103 — Notification configuration uses the current company-selection resolver in reviewed admin routes.
+- GAP-0116 — Tenant Prisma client cache has bounded capacity, request leasing and idle eviction in reviewed middleware.
+- GAP-0130 — Dashboard statistics and activity data are company-scoped in reviewed paths.
+- GAP-0131 — Dashboard API methods are exported and consumed by the current page.
+- GAP-0123 — Attendance regularization/overtime reviewed paths include transaction and conditional state handling.
+
+These are **source-review observations**, not newly changed code and not a blanket closure of every acceptance criterion.
+
+### Major / held workstreams carried forward
+
+These remain major, broad, or decision-dependent and must be handled in focused correction cycles with impact analysis and acceptance criteria before code changes:
+
+- GAP-0002 — exhaustive Operational model × mounted route/service/worker/raw-SQL/import/export isolation and two-company evidence.
+- GAP-0003 — canonical PostgreSQL migration baseline and safe forward-upgrade strategy.
+- GAP-0004 — tenant lifecycle and shared-to-dedicated paid promotion/cutover/rollback.
+- GAP-0005 — expired provisioning lease recovery/reclaim and audited retry.
+- GAP-0006 — complete shared/dedicated backup, restore, integrity and independently evidenced restore drill; destructive deletion remains fail-closed.
+- GAP-0073 — Attendance shift authorization policy decision.
+- GAP-0078 — deployment/migration execution policy and fail-closed behavior.
+- GAP-0079 — pricing/employee-overage policy.
+- GAP-0061 — durable automation queue architecture.
+- GAP-0068 — multi-company same-login identity/membership mapping.
+- GAP-0147 — PII log-redaction strategy across application logging.
+- GAP-0151 — UIDAI XML digital-signature authenticity verification and trusted parsed-data boundary.
+- GAP-0120 — production Central RLS role/policy rollout evidence remains separate from code/CI closure.
+- GAP-0113 — worker datasource/tenant binding needs a supported architecture rather than relying on undocumented Prisma internals or global URL fallbacks.
+
+This list is a focus queue, not a claim that these are the only open findings. Reconcile the remaining IDs and GAP-0155–GAP-0157 before publishing a final open/closed total.
+
+### Update protocol going forward
+
+For every future code correction, update this section in this file in the same documentation batch with: GAP ID, exact source paths, concise change summary, code commit SHA, test files added/changed, whether tests were run, exact-head CI evidence if authorized, residual scope, and final status. Use **Fixed — Awaiting Verification** until the relevant acceptance evidence passes. Do not rerun a full audit for every fix; perform only the bounded impact review required by that GAP.
+
