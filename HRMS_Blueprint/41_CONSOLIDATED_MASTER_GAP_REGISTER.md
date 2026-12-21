@@ -3,9 +3,15 @@
 - **Document ID:** HRMS-AUDIT-M00-002
 - **Date:** 2026-12-03 (Asia/Kolkata)
 - **Repository:** `Krinki-dev/HRMS`
-- **Branch:** `architecture/postgres-tenant-isolation`
+- **Branch:** `fix/gap-batch-0094-0112-2026-12-21`
 - **Coverage:** GAP-0001 through GAP-0157 (157 historical IDs; GAP-0155–GAP-0157 were appended after the original 154-ID reconciliation)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
+
+## Mandatory ChatGPT session-start rules
+
+Before any HRMS work in a new chat, read `HRMS_Blueprint/00_CHATGPT_SESSION_START_RULES.md` in full. It is the operating contract for session continuity, the no-testing restriction, GAP-first sequencing, branch/PR boundaries, and safety limits. If it cannot be accessed, stop and request access; do not ask the owner to repeat the rules.
+
+**Owner's standing instruction:** no test execution, no test workflow dispatch/reruns, and no test-file edits. Use only pre-existing test reports as historical feedback for source-code changes. Do not mark GAPs verified/closed without authorized verification.
 
 ## Reading this register
 
