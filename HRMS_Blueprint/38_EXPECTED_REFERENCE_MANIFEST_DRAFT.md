@@ -611,3 +611,44 @@ Current backend/modules/platform/tenantMigrationInventory.js still derives direc
 5. Preserve inventoryOnly: true and copyAllowed: false until the full relationship ledger and required acceptance evidence are complete.
 
 No application source, Prisma schema, SQL, migration, database, test file, workflow, deployment, or production data was changed or accessed in this tranche. No tests were run.
+---
+
+## 11. Batch 33 — executable same-schema logical-reference inventory tranche (2026-12-21)
+
+**Code status:** bounded source correction committed; not tested and not GAP-0102 closure. Application changes:
+
+- `backend/modules/platform/tenantMigrationReferenceManifest.js` — explicit allowlisted logical-reference entries plus explicit deferred reference records. The manifest does not infer relationships from `_id` naming.
+- `backend/modules/platform/tenantMigrationInventory.js` — `buildLogicalReferenceQuery()` builds schema-qualified, identifier-quoted and parameterized LEFT JOIN checks. `inspectTenantMigration()` now evaluates each applicable manifest entry for the resolved Operational company and reports missing-parent rows, cross-company parent rows and nullable references separately.
+
+### 11.1 Currently executable entries
+
+| Child field | Expected parent | Ownership invariant |
+|---|---|---|
+| employees.branch_id | branches.id | Both rows belong to resolved company |
+| employees.department_id | departments.id | Both rows belong to resolved company |
+| employees.designation_id | designations.id | Both rows belong to resolved company |
+| employees.reporting_to | employees.id | Manager belongs to same company |
+| departments.parent_id | departments.id | Parent department belongs to same company |
+| users.employee_id | employees.id | Linked employee belongs to user company |
+| job_requisitions.department_id | departments.id | Both rows belong to same company |
+| job_requisitions.designation_id | designations.id | Both rows belong to same company |
+| job_requisitions.branch_id | branches.id | Both rows belong to same company |
+| trainings.trainer_employee_id | employees.id | Trainer belongs to training company |
+| trainings.target_dept_id | departments.id | Department belongs to training company |
+| assets.branch_id | branches.id | Branch belongs to asset company |
+
+All 12 entries are nullable in the current schema. Null values are reported separately and are not treated as missing-parent violations. A non-null reference with no parent is a missing-reference violation; a parent with a different or NULL company owner is a cross-company violation. The query uses only fixed manifest identifiers and `$1` for the resolved company UUID.
+
+### 11.2 Deferred references and hard boundaries
+
+The executable module also exports an explicit deferred-reference ledger for actor references, multi-hop child references, paired scalar parents, opaque JSON/string collections, polymorphic IDs, dormant tables and cross-database Central/Operational links. These are returned as inventory blockers, not silently ignored or guessed. The current executable tranche does not yet cover all candidate fields in Sections 3–4; remaining items must be added only after their ownership path, actor domain and active/dormant lifecycle are reviewed.
+
+Runtime output adds `logicalReferenceManifestEntries`, `logicalReferenceChecks`, `logicalReferenceUnresolvedCount`, `logicalReferenceViolationCount`, `deferredLogicalReferenceCount`, `logicalReferences`, `logicalReferenceUnresolved` and `deferredLogicalReferences`. Missing tables/columns in the live source schema are reported as unresolved; no automatic repair is attempted.
+
+### 11.3 Safety and remaining GAP-0102 work
+
+- `inventoryOnly: true` and `copyAllowed: false` remain hard-coded.
+- No database/catalog query, inventory invocation, SQL execution, DDL, migration, copy, test, workflow, deployment or production operation was run for this code correction.
+- The current 12-entry executable subset is not a complete 87-model Operational plus Central reference manifest. Multi-hop relationships, all remaining scalar fields, Central same-tenant references, cross-database links, actor identity, JSON/string collections and physical catalog reconciliation remain open.
+- Existing model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. This tranche does not change any model to VERIFIED.
+- GAP-0102 remains OPEN. This is a source-code correction awaiting owner-authorized verification; it is not migration-ready and does not authorize data copy.
