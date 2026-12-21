@@ -453,7 +453,7 @@ These six historical GAPs are now classified **Complete (code changed)** under t
 | GAP-0156 | Leave applications, decisions, balance reads/upserts, leave-type operations and accrual validate both company-owned employee and leave type. | `backend/modules/leave/leave.service.js` | Deferred. |
 | GAP-0157 | Payroll preflights bonus and encashment employee/leave-type ownership before sensitive reads or mutations; bonus create/delete paths validate company ownership. | `backend/modules/payroll/payroll.service.js`; `backend/test/payroll-integration.test.js` | Deferred; regression tests not run in this work cycle. |
 
-**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The current implementation-complete work tracked across the two batches is 11 items (5 newly changed in PR #33 + 6 already implemented and reconciled here); this is a working subtotal, not the final all-history closure count.
+**Batch 2 disposition:** 7 additional GAPs implementation-complete from existing source; 0 duplicate source edits. These are not added to PR #33's five newly changed GAP count. The cumulative implementation-complete work tracked in Batches 1–6 is now **21 unique canonical GAP IDs**; repeat work on GAP-0060 and historical residual aliases GAP-0059/GAP-0097 are not double-counted. This is a rolling implementation subtotal, not the final all-history closure count.
 
 ### Batch 3 — onboarding/payroll API contract
 
@@ -526,6 +526,13 @@ These remain major, broad, or decision-dependent and must be handled in focused 
 - GAP-0113 — worker datasource/tenant binding needs a supported architecture rather than relying on undocumented Prisma internals or global URL fallbacks.
 
 This list is a focus queue, not a claim that these are the only open findings. Reconcile the remaining IDs and GAP-0155–GAP-0157 before publishing a final open/closed total.
+
+### Cumulative implementation tally — 2026-12-21
+
+- **21 unique canonical GAP IDs** have implementation code corrections present and reconciled in the rolling batches on this branch.
+- This is not the all-time total for the 157 historical IDs. Older PR/closure-ledger history still needs reconciliation before stating the total already complete or exact remaining count.
+- Verification remains a separate status. Do not subtract verification-pending items from the implementation-complete tally.
+- Historical residual aliases GAP-0059 → GAP-0032 and GAP-0097 → GAP-0039 are not additional canonical GAPs.
 
 ### Update protocol going forward
 
