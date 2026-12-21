@@ -888,3 +888,18 @@ For every future code correction, update this section in this file in the same d
 **Batch 37 files:** `backend/modules/employees/employees.routes.js`, `employees.controller.js`, `employees.service.js`, `employeeDocumentValidation.js`, and `backend/shared/utils/minio.js`.
 
 **Safety boundary:** New uploads are private-object backed, but this batch does not claim complete GAP-0037 closure. Existing employee photo data was not moved, changed or deleted. No tests/test-file edits, CI dispatch, database access, SQL/DDL, migration, data copy, deployment, production operation, main change or merge.
+
+### Batch 38 — GAP-0002 authenticated Operational route-context source review (2026-12-21)
+
+| Scope | Source-level finding | Disposition |
+|---|---|---|
+| Mounted Operational route groups | Re-read the current server mount tree and inspected the route entrypoints for Employees, Attendance, Leave, Payroll, Compliance, Dashboard, Recruitment, Performance, Training, Assets, Expenses, Reports, Roles, Settings, Audit Logs, Automation root, Automation Management, and both notification configuration route families. The 17 router-level groups apply `auth` followed by `requireCompanyContext`; the two notification route families apply both guards to every declared endpoint. | No missing company-context guard was identified in this bounded route-entrypoint review. |
+| GST automation | The separately mounted GST router also applies `auth`, `requireCompanyContext`, and the Compliance module entitlement before its route handlers. | Included in the authenticated Operational route boundary. |
+| Public candidate onboarding | The candidate-onboarding router intentionally does not use Operational user auth/company middleware; it is a separate signed candidate-session flow and derives ownership through the Central candidate session. | Do not force Operational user middleware onto this public candidate flow; continue auditing its signed-session ownership separately. |
+| Operational session middleware | `tenantSessionMiddleware` is intentionally a no-op for Operational RLS. Operational company isolation remains dependent on the company-scoped service/query boundary; Central RLS is separate. | No claim of Operational RLS protection or full model-path certification. |
+
+**Evidence paths:** `backend/server.js`, `backend/shared/middleware/auth.js`, `backend/shared/middleware/requireCompanyContext.js`, `backend/shared/middleware/tenantSession.js`, `backend/shared/utils/tenantResolver.js`, and the route entrypoints listed above.
+
+**Impact boundary:** This review covers authenticated route-group entry guards only. It does not prove every controller/service query, nested child reference, worker, queue, raw SQL, import/export or report query is company-scoped. The 87-model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. GAP-0002 remains OPEN P0.
+
+**Disposition:** Source review only; no application code correction was justified by this route-entrypoint slice. Code changed: none. No tests run, no test files edited, no CI/workflow deliberately triggered or used as verification. No database/catalog access, SQL/DDL, migration, copy, deployment, production operation, `main` change or merge.
