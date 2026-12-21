@@ -25,7 +25,7 @@ test('migration deploy guard blocks a non-PostgreSQL provider', () => {
     fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = "mssql"\n');
     const result = validatePostgresMigrationDirectory(root);
     assert.equal(result.ok, false);
-    assert.match(result.reason, /exactly postgresql/);
+    assert.match(result.reason, /exactly one PostgreSQL provider/i);
   });
 });
 
