@@ -474,11 +474,14 @@ async function inspectTenantMigration({
       .map((model) => model.name);
     const unlistedSourceTables = tables.filter((table) => !expectedOperationalModels.has(table));
     const modelScopeMismatches = OPERATIONAL_MODEL_MANIFEST.flatMap((model) => {
-      if (!tables.includes(model.name)) return [];
+      if (!tables.includes(model.name) || model.expectedScope === 'schema_unlinked') return [];
       const expected = model.expectedScope === 'root' ? 'direct' : model.expectedScope;
       const observed = classification[model.name]?.scope;
       return expected === observed ? [] : [{ table: model.name, expectedScope: model.expectedScope, observedScope: observed }];
     });
+    const schemaUnlinkedOperationalModels = OPERATIONAL_MODEL_MANIFEST
+      .filter((model) => model.expectedScope === 'schema_unlinked')
+      .map((model) => model.name);
     const notAssessedOperationalModels = OPERATIONAL_MODEL_MANIFEST
       .filter((model) => model.status === 'NOT_ASSESSED')
       .map((model) => model.name);
@@ -491,6 +494,7 @@ async function inspectTenantMigration({
       unlistedSourceTableCount: unlistedSourceTables.length,
       modelScopeMismatchCount: modelScopeMismatches.length,
       operationalModelNotAssessedCount: notAssessedOperationalModels.length,
+      operationalSchemaUnlinkedCount: schemaUnlinkedOperationalModels.length,
       centralModelManifestCount: MODEL_MANIFEST_SNAPSHOT.centralModelCount,
       centralModelsQueried: 0,
       directlyScoped: Object.values(classification).filter((item) => item.scope === 'direct').length,
@@ -511,6 +515,7 @@ async function inspectTenantMigration({
     if (summary.unlistedSourceTableCount) blockers.push('Source tables exist outside the reviewed 87-model Operational manifest and require explicit classification.');
     if (summary.modelScopeMismatchCount) blockers.push('One or more Operational models have a runtime ownership classification that differs from the reviewed model ledger.');
     if (summary.operationalModelNotAssessedCount) blockers.push('One or more Operational models remain NOT_ASSESSED in the model verification matrix.');
+    if (summary.operationalSchemaUnlinkedCount) blockers.push('One or more Operational models have no direct company field or declared Prisma relation and require an explicit ownership or global/dormant disposition.');
     if (summary.centralModelManifestCount) blockers.push('Central Prisma models are listed for identity-domain awareness only; this Operational inventory does not query or certify the Central database.');
     if (!summary.directlyScoped) blockers.push('No company_id-owned tables were discovered; tenant ownership cannot be proven.');
     if (summary.unclassifiedTables) blockers.push('Some tables have no proven tenant ownership path and require explicit classification.');
@@ -546,6 +551,7 @@ async function inspectTenantMigration({
       unlistedSourceTables,
       modelScopeMismatches,
       notAssessedOperationalModels,
+      schemaUnlinkedOperationalModels,
       centralModelManifest: CENTRAL_MODEL_MANIFEST,
       modelManifestSnapshot: MODEL_MANIFEST_SNAPSHOT,
       tables: tables.map((name) => ({
