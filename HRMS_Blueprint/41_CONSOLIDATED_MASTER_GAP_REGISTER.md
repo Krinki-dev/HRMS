@@ -812,6 +812,8 @@ For every future code correction, update this section in this file in the same d
 
 **Source correction committed:** `backend/shared/middleware/auth.js` now adds the signed JWT `companyId` to the Operational user `token_version` lookup when that claim is present. This prevents a same-UUID user row in another company from supplying the token version used for the current session. Commit: `0ab9525c10cc45e72398aafc767f9614657896e8`.
 
+**Second source correction committed:** `backend/modules/attendance/attendance.service.js` now restricts the salary-structure relation used when approving paid overtime to the authenticated company and an active structure. The prior lookup filtered by employee and effective date but could consume `components` from a corrupted cross-company salary-structure reference. Commit: `03dfb64ba98d236553387581438dd20aae4f67c2`. This is a selected same-company child-reference correction; GAP-0046's broader relational-integrity inventory remains open.
+
 **Status:** Code changed — not tested (owner instruction). No test files were added, edited, deleted or executed. No CI/workflow was deliberately triggered or used as verification. No DB/catalog inspection, SQL/DDL, migration, deployment, production data operation or `main` change was performed.
 
 **GAP-0002 remains OPEN P0.** This slice is not an exhaustive audit or adversarial two-company proof. The inherited checkpoint of 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED is not changed by this source-only review. Continue the remaining model/path inventory and explicitly classify all 17 NOT_ASSESSED models before considering GAP-0002 disposition.
