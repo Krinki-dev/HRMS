@@ -846,6 +846,8 @@ For every future code correction, update this section in this file in the same d
 
 **Static model-name reconciliation:** current Operational Prisma declarations and model ledger match 87/87 with no missing/extra names; current Central Prisma declarations and Central ledger match 20/20 with no missing/extra names. This is source-file comparison only, not database catalog or runtime verification.
 
+**Prisma relation manifest:** current Operational Prisma source has 66 owning-side `@relation(fields: [...])` declarations and Central has 10; the new static relation manifest matches 66/66 and 10/10. The inventory now has code to compare the 66 Operational expectations with `pg_constraint` at invocation time, reporting missing/unresolved/NOT VALID/cross-schema/unexpected FKs. The inventory was not invoked, so no physical catalog result is claimed.
+
 ### Batch 34 — GAP-0102 full model-ledger integration (2026-12-21)
 
 - Added `backend/modules/platform/tenantMigrationModelManifest.js` from the current Operational 87-model verification matrix and current Central Prisma schema. It records all 87 Operational models and all 20 Central models. The earlier 17-model Central count was a historical snapshot and is no longer current.
