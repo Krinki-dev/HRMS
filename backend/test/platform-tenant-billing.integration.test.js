@@ -54,6 +54,7 @@ test('Platform Admin billing changes and audit events commit or roll back togeth
       body: {
         base_price_paise: 275000,
         employee_cap: 250,
+        employee_cap: 250,
         discount_base_pct: 7.5,
         modules: [
           { name: 'employees', isActive: true, customPricePaise: 1200 },
