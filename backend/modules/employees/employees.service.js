@@ -556,22 +556,44 @@ const employeeService = {
     return filePath;
   },
   updatePhoto: async (db, companyId, id, photoPath, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
-      where: { id, company_id: companyId, deleted_at: null },
-    });
-    if (!emp) throw new Error('NOT_FOUND');
+    if (!validateEmployeePhotoObjectKey(companyId, photoPath)) {
+      throw new Error('INVALID_PHOTO_STORAGE_OWNERSHIP');
+    }
 
-    await db.employees.update({
-      where: { id },
-      data:  { photo_url: photoPath },
+    const previousPhotoPath = await db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`
+        SELECT photo_url FROM employees
+        WHERE id = ${id}
+          AND company_id = ${companyId}
+          AND deleted_at IS NULL
+        FOR UPDATE
+      `;
+      if (!rows.length) throw new Error('NOT_FOUND');
+
+      await tx.employees.updateMany({
+        where: { id, company_id: companyId, deleted_at: null },
+        data: { photo_url: photoPath },
+      });
+      return rows[0].photo_url;
     });
 
     await writeAuditLog(db, {
       companyId, userId, ip,
-      action:    'update',
-      recordId:  id,
-      newValues: { photoUpdated: true, photoPath },
+      action: 'update',
+      recordId: id,
+      oldValues: { photoStorage: validateEmployeePhotoObjectKey(companyId, previousPhotoPath) ? 'private_minio' : 'legacy_or_empty' },
+      newValues: { photoUpdated: true, photoStorage: 'private_minio' },
     });
+
+    if (previousPhotoPath !== photoPath && validateEmployeePhotoObjectKey(companyId, previousPhotoPath)) {
+      await minio.deleteFile(previousPhotoPath).catch((cleanupError) => {
+        logger.warn('[Employees/Photo] Failed to clean up replaced private photo', {
+          companyId,
+          employeeId: id,
+          error: cleanupError.message,
+        });
+      });
+    }
 
     return { photoUrl: photoPath };
   },
