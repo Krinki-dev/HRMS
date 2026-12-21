@@ -44,7 +44,7 @@ function validateEmployeePhotoObjectKey(companyId, objectKey) {
   const prefix = `${companyId}/employee-photos/`;
   if (!objectKey.startsWith(prefix)) return false;
   const filename = objectKey.slice(prefix.length);
-  return /^[a-f0-9-]{36}\\.(?:jpe?g|png|webp|gif)$/i.test(filename);
+  return /^[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)$/i.test(filename);
 }
 
 function validateEmployeeDocumentObjectKey(companyId, objectKey) {
