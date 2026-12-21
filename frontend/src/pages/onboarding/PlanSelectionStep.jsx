@@ -237,7 +237,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
     (async () => {
       try {
         const res = await api.get('/platform/plans');
-        const { plans, modulePricing, discounts } = res.data.data;
+        const { plans, modulePricing, discounts } = res.data;
         setCatalog({ plans, modulePricing, discounts });
         const popular = plans.find(p => p.is_popular) || plans.find(p => p.base_price_paise);
         if (popular) setSelectedPlan(popular.slug);
@@ -257,7 +257,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
         billingMonths: months, employeeCount,
         promoCode: code || undefined,
       });
-      setPrice(res.data.data);
+      setPrice(res.data);
     } catch { setPrice(null); }
     finally { setCalcLoading(false); }
   }, [catalog, employeeCount]);
