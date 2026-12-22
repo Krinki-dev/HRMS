@@ -944,3 +944,12 @@ For every future code correction, update this section in this file in the same d
 - **GAP-0002 remains OPEN P0.** This is a bounded users/roles source correction only; it does not certify the auth, password-reset, OTP, blacklist, worker, raw-SQL or full 87-model access matrix. The model ledger remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED.
 
 **Disposition:** Code changed — not tested (owner instruction). No test files edited, tests or CI/workflows run, database/catalog queries, SQL/DDL, migrations, production/customer data access, deployment, `main` change or merge.
+
+### Batch 42 — GAP-0002 notification recipient ownership hardening (2026-12-22)
+
+- Re-read the notification side-effect service paths after the authenticated route and service ownership tranches.
+- Found that `notifyLeaveDecision` selected the in-app account by `company_id + employee_id`, but sourced the outbound email, SMS phone number and displayed employee name from the nested `application.employee` relation without independently proving that Employee belonged to the authenticated company. A stale or corrupted cross-company child reference could therefore disclose leave-decision metadata to a foreign Employee contact.
+- Corrected the notification path to re-resolve the Employee using `id + company_id + deleted_at IS NULL` and select only the identity/contact fields required for notification. If the Employee is not owned by the authenticated company, the notification now fails closed. The in-app user lookup is then bound to that verified Employee ID and company. The nested Employee relation is no longer used as a recipient source.
+- Source commit: `cbc8c366d5a9700e7138245092f37a7181c9fa8d` — `backend/modules/notifications/event-notifier.service.js`.
+
+**Disposition:** One concrete outbound-notification ownership defect corrected in source. Not tested (owner instruction); no test files edited or run. This is a bounded notification-side-effect correction, not full GAP-0002 certification. The 87-model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. No database/catalog access, SQL/DDL, migration, data copy, deployment, production operation, `main` change or merge.
