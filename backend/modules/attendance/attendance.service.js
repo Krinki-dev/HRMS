@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file attendance.service.js
  * @description Attendance tracking and regularization logic with enriched Mac-style logging.
  */
@@ -776,12 +776,12 @@ const attendanceService = {
   },
 
   deleteHoliday: async (db, id, companyId) => {
-    const holiday = await db.holidays.findFirst({
+    const deleted = await db.holidays.updateMany({
       where: { id, company_id: companyId, deleted_at: null },
-      select: { id: true },
+      data: { deleted_at: new Date() },
     });
-    if (!holiday) throw new Error('NOT_FOUND');
-    return db.holidays.update({ where: { id: holiday.id }, data: { deleted_at: new Date() } });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
   },
 
   loadNationalHolidays: async (db, companyId, year) =>
