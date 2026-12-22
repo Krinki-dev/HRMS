@@ -58,6 +58,10 @@ export const employeeApi = {
   createLogin: (id, data) => api.post(`/employees/${id}/create-login`, data).then(r => r.data),
   toggleLogin: (id) => api.put(`/employees/${id}/toggle-login`).then(r => r.data),
 
+  getPhotoConsent: (id) => api.get(`/employees/${id}/photo/consent`).then(r => r.data),
+  grantPhotoConsent: (id) => api.post(`/employees/${id}/photo/consent`, { noticeVersion: 'employee-photo-v1' }).then(r => r.data),
+  withdrawPhotoConsent: (id) => api.delete(`/employees/${id}/photo/consent`).then(r => r.data),
+
   uploadPhoto: (id, file) => {
     const fd = new FormData();
     fd.append('photo', file);
