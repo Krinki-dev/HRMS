@@ -1,4 +1,4 @@
-﻿const jwt = require('jsonwebtoken');
+const jwt = require('jsonwebtoken');
 const { sendError, ERROR_CODES } = require('../utils/response');
 const { PrismaClient } = require('@prisma/client');
 const { resolveTenantIdentity, matchesTenantContext } = require('../utils/tenantIdentity');
@@ -37,17 +37,20 @@ const authMiddleware = async (req, res, next) => {
     // Password reset/change increments token_version. Check it on every
     // authenticated request so existing access and refresh sessions are revoked.
     if (req.db?.users?.findFirst) {
-      // Operational user UUIDs are database-local. Bind the revocation lookup
-      // to the signed company claim so a same-UUID user in another company
-      // cannot supply the token_version used for this session.
-      const sessionUserWhere = {
-        id: decoded.id,
-        is_active: true,
-        deleted_at: null,
-      };
-      if (decoded.companyId) sessionUserWhere.company_id = decoded.companyId;
+      // Operational user UUIDs are database-local. Bind every revocation
+      // lookup to the signed company identity. Legacy tokens stored that
+      // operational company ID in tenantId; modern tokens carry companyId.
+      const sessionCompanyId = decoded.companyId || (!decoded.centralTenantId ? decoded.tenantId : null);
+      if (!sessionCompanyId) {
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session is missing its Operational company binding. Please log in again.', 401);
+      }
       const sessionUser = await req.db.users.findFirst({
-        where: sessionUserWhere,
+        where: {
+          id: decoded.id,
+          company_id: sessionCompanyId,
+          is_active: true,
+          deleted_at: null,
+        },
         select: { token_version: true },
       });
       const currentVersion = Number(sessionUser?.token_version || 0);
