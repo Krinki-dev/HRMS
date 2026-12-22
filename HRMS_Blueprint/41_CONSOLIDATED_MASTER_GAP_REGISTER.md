@@ -953,3 +953,12 @@ For every future code correction, update this section in this file in the same d
 - Source commit: `cbc8c366d5a9700e7138245092f37a7181c9fa8d` — `backend/modules/notifications/event-notifier.service.js`.
 
 **Disposition:** One concrete outbound-notification ownership defect corrected in source. Not tested (owner instruction); no test files edited or run. This is a bounded notification-side-effect correction, not full GAP-0002 certification. The 87-model matrix remains 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. No database/catalog access, SQL/DDL, migration, data copy, deployment, production operation, `main` change or merge.
+
+### Batch 43 — GAP-0002 payroll report department ownership filter (2026-12-22)
+
+- Reviewed the Reports controller after the notification-side-effect tranche.
+- Found an asymmetry in payroll summary filtering: the employee relation was scoped to the authenticated company, but when a caller supplied `departmentId`, the nested Department relation was filtered only by ID. Attendance summary already checked Department ownership. A stale/corrupted cross-company `employees.department_id` reference could therefore influence payroll-report filtering through a foreign Department identifier.
+- Added the same company ownership predicate to the Payroll summary Department relation filter. The Employee remains scoped to `company_id` and non-deleted state; when a department filter is supplied, its Department must also belong to the authenticated company.
+- Source commit: `7d9972e1238447fff44babc631e8e881ef8fdb72` — `backend/modules/reports/reports.controller.js`.
+
+**Disposition:** One concrete nested-reference ownership gap corrected in source. Not tested (owner instruction); no test files edited or run. GAP-0002 remains open and this is not full certification. Model matrix status unchanged: 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. No schema or data changes, migrations, deployment, `main` changes or merge.
