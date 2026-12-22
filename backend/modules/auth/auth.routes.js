@@ -1017,10 +1017,27 @@ router.post('/ws-ticket', auth, async (req, res) => {
     }
 
     const membership = await req.db.users.findFirst({
-      where: { id: req.user.id, company_id: companyId, is_active: true },
-      select: { id: true, company_id: true },
+      where: {
+        id: req.user.id,
+        company_id: companyId,
+        is_active: true,
+        deleted_at: null,
+      },
+      select: {
+        id: true,
+        company_id: true,
+        employee_id: true,
+        company: { select: { is_active: true, deleted_at: true } },
+        employee: { select: { status: true, deleted_at: true } },
+      },
     });
-    if (!membership || membership.company_id !== companyId) {
+    if (
+      !membership
+      || membership.company_id !== companyId
+      || !membership.company?.is_active
+      || membership.company.deleted_at
+      || (membership.employee_id && (!membership.employee || membership.employee.deleted_at || membership.employee.status === 'terminated'))
+    ) {
       return sendError(res, ERROR_CODES.FORBIDDEN, 'Active company membership is required for real-time notifications.', 403);
     }
 
