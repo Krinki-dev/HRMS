@@ -24,6 +24,16 @@ const parseJSON = (str, fallback = []) => {
   try { return JSON.parse(str); } catch { return fallback; }
 };
 
+async function assertCompanyUser(db, companyId, userId, errorCode = 'USER_NOT_IN_COMPANY') {
+  if (!userId) throw new Error(errorCode);
+  const user = await db.users.findFirst({
+    where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!user) throw new Error(errorCode);
+  return user;
+}
+
 async function assertRequisitionReferences(db, companyId, data) {
   const references = [
     ['departmentId', 'departments'],
@@ -56,6 +66,8 @@ async function filterInterviewFeedbackByCompany(db, companyId, interviews) {
     where: {
       id: { in: interviewerIds },
       company_id: companyId,
+      is_active: true,
+      deleted_at: null,
     },
     select: { id: true },
   });
@@ -325,6 +337,7 @@ const recruitmentService = {
   createRequisition: async (db, companyId, userId, data) => {
     logger.info(`${THEME.ICONS.PROCESS} Creating job requisition: ${data.jobTitle} (positions: ${data.positions})`);
     return db.$transaction(async (tx) => {
+      await assertCompanyUser(tx, companyId, userId, 'CREATOR_NOT_IN_COMPANY');
       await assertRequisitionReferences(tx, companyId, {
         departmentId: data.departmentId,
         designationId: data.designationId,
@@ -396,6 +409,7 @@ const recruitmentService = {
   approveRequisition: async (db, companyId, id, approvedBy) => {
     logger.info(`${THEME.ICONS.SUCCESS} Requisition approved: ${id} by user: ${approvedBy}`);
     return db.$transaction(async (tx) => {
+      await assertCompanyUser(tx, companyId, approvedBy, 'APPROVER_NOT_IN_COMPANY');
       const req = await tx.job_requisitions.findFirst({
         where: { id, company_id: companyId, deleted_at: null },
       });
@@ -657,6 +671,7 @@ const recruitmentService = {
     return db.$transaction(async (tx) => {
       const c = await tx.candidates.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!c) throw new Error('NOT_FOUND');
+      if (changedBy) await assertCompanyUser(tx, companyId, changedBy, 'ACTOR_NOT_IN_COMPANY');
       const updated = await tx.candidates.updateMany({
         where: { id: c.id, company_id: companyId, deleted_at: null },
         data: { stage: toStage },
@@ -681,6 +696,7 @@ const recruitmentService = {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         return await db.$transaction(async (tx) => {
+      if (data.convertedBy) await assertCompanyUser(tx, companyId, data.convertedBy, 'ACTOR_NOT_IN_COMPANY');
       const c = await tx.candidates.findFirst({
         where: { id: candidateId, company_id: companyId, deleted_at: null },
         include: {
@@ -1021,6 +1037,7 @@ const recruitmentService = {
   createOffer: async (db, companyId, data) => {
     logger.info(`${THEME.ICONS.LOCK} Generating offer for candidate: ${data.candidateId}`);
     return db.$transaction(async (tx) => {
+      if (data.createdBy) await assertCompanyUser(tx, companyId, data.createdBy, 'ACTOR_NOT_IN_COMPANY');
       const candidate = await tx.candidates.findFirst({
         where: { id: data.candidateId, company_id: companyId, deleted_at: null },
       });
