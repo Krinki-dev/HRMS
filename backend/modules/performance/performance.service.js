@@ -1,4 +1,4 @@
-﻿const parseArr = (v) => { try { return JSON.parse(v || '[]'); } catch { return []; } };
+const parseArr = (v) => { try { return JSON.parse(v || '[]'); } catch { return []; } };
 
 async function requireCompanyEmployee(db, companyId, employeeId) {
   if (!employeeId) throw new Error('NOT_FOUND');
@@ -80,27 +80,37 @@ const performanceService = {
   },
 
   updateCycle: async (db, companyId, id, data) => {
-    const cycle = await db.appraisal_cycles.findFirst({ where: { id, company_id: companyId } });
-    if (!cycle) throw new Error('NOT_FOUND');
-    return db.appraisal_cycles.update({
-      where: { id },
-      data: {
-        name:                 data.name                ?? cycle.name,
-        goal_setting_end:     data.goalSettingEnd      ? new Date(data.goalSettingEnd)      : cycle.goal_setting_end,
-        self_appraisal_start: data.selfAppraisalStart  ? new Date(data.selfAppraisalStart)  : cycle.self_appraisal_start,
-        self_appraisal_end:   data.selfAppraisalEnd    ? new Date(data.selfAppraisalEnd)    : cycle.self_appraisal_end,
-        manager_review_end:   data.managerReviewEnd    ? new Date(data.managerReviewEnd)    : cycle.manager_review_end,
-      },
+    return db.$transaction(async (tx) => {
+      const cycle = await requireCompanyCycle(tx, companyId, id);
+      const updated = await tx.appraisal_cycles.updateMany({
+        where: { id: cycle.id, company_id: companyId },
+        data: {
+          name:                 data.name                ?? cycle.name,
+          goal_setting_end:     data.goalSettingEnd      ? new Date(data.goalSettingEnd)      : cycle.goal_setting_end,
+          self_appraisal_start: data.selfAppraisalStart  ? new Date(data.selfAppraisalStart)  : cycle.self_appraisal_start,
+          self_appraisal_end:   data.selfAppraisalEnd    ? new Date(data.selfAppraisalEnd)    : cycle.self_appraisal_end,
+          manager_review_end:   data.managerReviewEnd    ? new Date(data.managerReviewEnd)    : cycle.manager_review_end,
+        },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.appraisal_cycles.findFirst({ where: { id: cycle.id, company_id: companyId } });
     });
   },
 
   activateCycle: async (db, companyId, id) => {
-    const cycle = await requireCompanyCycle(db, companyId, id);
-    await db.appraisal_cycles.updateMany({
-      where: { company_id: companyId, status: 'active' },
-      data: { status: 'upcoming' },
-    });
-    return db.appraisal_cycles.update({ where: { id: cycle.id }, data: { status: 'active' } });
+    return db.$transaction(async (tx) => {
+      const cycle = await requireCompanyCycle(tx, companyId, id);
+      await tx.appraisal_cycles.updateMany({
+        where: { company_id: companyId, status: 'active' },
+        data: { status: 'upcoming' },
+      });
+      const activated = await tx.appraisal_cycles.updateMany({
+        where: { id: cycle.id, company_id: companyId },
+        data: { status: 'active' },
+      });
+      if (activated.count !== 1) throw new Error('CYCLE_NOT_FOUND');
+      return tx.appraisal_cycles.findFirst({ where: { id: cycle.id, company_id: companyId } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   closeCycle: async (db, companyId, id) => {
@@ -252,7 +262,11 @@ const performanceService = {
     });
     if (!goal) throw new Error('NOT_FOUND');
     if (goal.status === 'approved') throw new Error('CANNOT_DELETE_APPROVED');
-    return db.performance_goals.delete({ where: { id } });
+    const deleted = await db.performance_goals.deleteMany({
+      where: { id: goal.id, employee_id: employeeId, cycle: { company_id: companyId } },
+    });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
   },
 
   getMyAppraisal: async (db, companyId, employeeId, cycleId) => {
@@ -395,16 +409,34 @@ const performanceService = {
   },
 
   finalizeAppraisal: async (db, companyId, id, data) => {
-    const appraisal = await db.appraisals.findFirst({ where: { id, cycle: { company_id: companyId } } });
-    if (!appraisal) throw new Error('NOT_FOUND');
-    await requireCompanyEmployee(db, companyId, appraisal.employee_id);
-    return db.appraisals.update({
-      where: { id: appraisal.id },
-      data: {
-        overall_rating: parseFloat(data.overallRating) || undefined,
-        status:         'submitted',
-      },
-    });
+    return db.$transaction(async (tx) => {
+      const appraisal = await tx.appraisals.findFirst({
+        where: { id, cycle: { company_id: companyId } },
+      });
+      if (!appraisal) throw new Error('NOT_FOUND');
+      await requireCompanyEmployee(tx, companyId, appraisal.employee_id);
+      const updated = await tx.appraisals.updateMany({
+        where: {
+          id: appraisal.id,
+          employee_id: appraisal.employee_id,
+          cycle_id: appraisal.cycle_id,
+          cycle: { company_id: companyId },
+        },
+        data: {
+          overall_rating: parseFloat(data.overallRating) || undefined,
+          status: 'submitted',
+        },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.appraisals.findFirst({
+        where: {
+          id: appraisal.id,
+          employee_id: appraisal.employee_id,
+          cycle_id: appraisal.cycle_id,
+          cycle: { company_id: companyId },
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 };
 
