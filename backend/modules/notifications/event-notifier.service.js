@@ -398,18 +398,40 @@ const eventNotifier = {
   },
 
   async notifyLeaveDecision({ db, tenantId, companyId, application, decision, reason }) {
-    if (!application) return;
+    if (!db || !companyId || !application?.employee_id) return;
+
+    // Do not trust a nested Employee relation from a leave row for outbound
+    // notifications. Re-resolve the recipient inside the authenticated company
+    // so stale/corrupted cross-company references fail closed.
+    const employee = await db.employees.findFirst({
+      where: {
+        id: application.employee_id,
+        company_id: companyId,
+        deleted_at: null,
+      },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        work_email: true,
+        personal_email: true,
+        phone: true,
+      },
+    });
+    if (!employee) return;
+
     const user = await db.users.findFirst({
       where: {
         company_id: companyId,
-        employee_id: application.employee_id,
+        employee_id: employee.id,
         is_active: true,
         deleted_at: null,
       },
+      select: { id: true },
     });
 
     const leaveType = application.leave_type?.name || 'Leave';
-    const employeeName = `${application.employee?.first_name || ''} ${application.employee?.last_name || ''}`.trim() || 'Employee';
+    const employeeName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
     const title = `Leave ${decision}`;
     const body = decision === 'approved'
       ? `${leaveType} request has been approved.`
@@ -424,15 +446,14 @@ const eventNotifier = {
       link: '/leave',
       emailSubject: `${leaveType} request ${decision}`,
       emailHtml: `<p>Hello ${employeeName},</p><p>${body}</p>`,
-      smsText: `HRMS: ${leaveType} request ${decision}.${reason ? ` Reason: ${reason}` : ''}`,
+      smsText: `HRMS: ${leaveType} request ${decision}.${reason ? ` ${reason}` : ''}`,
       recipients: [{
-        email: application.employee?.work_email || application.employee?.personal_email,
-        phone: application.employee?.phone,
+        email: employee.work_email || employee.personal_email,
+        phone: employee.phone,
       }],
       inAppUserIds: user?.id ? [user.id] : [],
     });
   },
-
   async notifyExpenseDecision({ db, tenantId, companyId, claim, decision, reason }) {
     if (!claim?.employee_id) return;
 
