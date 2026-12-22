@@ -1053,7 +1053,12 @@ const payrollService = {
     }
 
     const current = await tx.employee_salaries.findFirst({
-      where: { employee_id: employeeId, effective_to: null },
+      where: {
+        employee_id: employeeId,
+        effective_to: null,
+        employee: { company_id: companyId, deleted_at: null },
+        salary_structure: { company_id: companyId, deleted_at: null },
+      },
       orderBy: { effective_from: 'desc' },
     });
     const sameEffectiveDay = Boolean(current && new Date(current.effective_from).toISOString().slice(0, 10) === effectiveFrom.toISOString().slice(0, 10));
