@@ -3,7 +3,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const minio = require('../../shared/utils/minio');
 const clamavScanner = require('../../shared/utils/clamavScanner');
-const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer } = require('./employeeDocumentValidation');
+const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer, stripEmployeePhotoMetadata } = require('./employeeDocumentValidation');
 const svc  = require('./employees.service');
 const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
@@ -179,9 +179,15 @@ module.exports = {
   uploadPhoto: wrap(async (req, res) => {
     if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
 
-    const buffer = req.file.buffer;
+    let buffer = req.file.buffer;
     if (!validateEmployeePhotoBuffer(buffer, req.file.mimetype)) {
       return sendError(res, ERROR_CODES.VALIDATION, 'The file content does not match an allowed JPEG, PNG, WebP, or GIF image.', 400);
+    }
+
+    try {
+      buffer = stripEmployeePhotoMetadata(buffer, req.file.mimetype);
+    } catch (error) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded image is malformed or could not be safely sanitized.', 400);
     }
 
     try {
