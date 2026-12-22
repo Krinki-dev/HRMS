@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file leave.service.js
  * @description Leave management and accrual logic with enriched Mac-style logging.
  */
@@ -449,7 +449,7 @@ const leaveService = {
         usedDelta: app.status === 'approved' ? -app.days : 0,
       });
       if (app.status === 'approved') {
-        await leaveService._restoreAttendanceFromLeave(tx, employeeId, app.id);
+        await leaveService._restoreAttendanceFromLeave(tx, companyId, employeeId, app.id);
       }
       return { cancelled: true };
     }, { isolationLevel: 'Serializable' });
@@ -727,15 +727,23 @@ const leaveService = {
     const dates = await getWorkingDates(db, companyId, employeeId, fromDate, toDate);
     const leaveAttendanceStatus = halfDay ? 'half_day' : 'on_leave';
     for (const date of dates) {
-      const existing = await db.attendance.findUnique({
-        where: { employee_id_date: { employee_id: employeeId, date } },
+      const existing = await db.attendance.findFirst({
+        where: {
+          employee_id: employeeId,
+          date,
+          employee: { company_id: companyId, deleted_at: null },
+        },
       });
       if (existing?.leave_application_id && existing.leave_application_id !== applicationId) {
         throw new Error('ATTENDANCE_ALREADY_LINKED_TO_LEAVE');
       }
       if (existing) {
-        await db.attendance.update({
-          where: { id: existing.id },
+        const updated = await db.attendance.updateMany({
+          where: {
+            id: existing.id,
+            employee_id: employeeId,
+            employee: { company_id: companyId, deleted_at: null },
+          },
           data: {
             status: leaveAttendanceStatus,
             leave_application_id: applicationId,
@@ -744,6 +752,7 @@ const leaveService = {
               : existing.status,
           },
         });
+        if (updated.count !== 1) throw new Error('ATTENDANCE_NOT_FOUND_FOR_COMPANY');
       } else {
         await db.attendance.create({
           data: {
@@ -759,22 +768,41 @@ const leaveService = {
     return { marked: dates.length, applicationId };
   },
 
-  _restoreAttendanceFromLeave: async (db, employeeId, applicationId) => {
+  _restoreAttendanceFromLeave: async (db, companyId, employeeId, applicationId) => {
     const records = await db.attendance.findMany({
-      where: { employee_id: employeeId, leave_application_id: applicationId },
+      where: {
+        employee_id: employeeId,
+        leave_application_id: applicationId,
+        employee: { company_id: companyId, deleted_at: null },
+      },
+      select: { id: true, pre_leave_status: true },
     });
     for (const record of records) {
       if (record.pre_leave_status) {
-        await db.attendance.update({
-          where: { id: record.id },
+        const restored = await db.attendance.updateMany({
+          where: {
+            id: record.id,
+            employee_id: employeeId,
+            leave_application_id: applicationId,
+            employee: { company_id: companyId, deleted_at: null },
+          },
           data: {
             status: record.pre_leave_status,
             leave_application_id: null,
             pre_leave_status: null,
           },
         });
+        if (restored.count !== 1) throw new Error('ATTENDANCE_NOT_FOUND_FOR_COMPANY');
       } else {
-        await db.attendance.delete({ where: { id: record.id } });
+        const deleted = await db.attendance.deleteMany({
+          where: {
+            id: record.id,
+            employee_id: employeeId,
+            leave_application_id: applicationId,
+            employee: { company_id: companyId, deleted_at: null },
+          },
+        });
+        if (deleted.count !== 1) throw new Error('ATTENDANCE_NOT_FOUND_FOR_COMPANY');
       }
     }
     return { restored: records.length };
