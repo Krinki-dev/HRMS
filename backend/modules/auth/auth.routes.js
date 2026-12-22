@@ -475,27 +475,29 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token belongs to a different workspace.', 401);
     }
-    let resolvedCentralTenantId = decoded.centralTenantId || req.tenant?.id || null;
+    let resolvedCentralTenantId = decoded.centralTenantId || null;
+
+    if (!resolvedCentralTenantId) {
+      // Legacy tokens have no signed Central tenant claim. Resolve the
+      // principal's unique active Central membership even when host routing
+      // already supplied a DB; never let the request hostname choose it.
+      const memberships = await withPlatformAdminRLS(centralPrisma, (tx) => tx.central_user_index.findMany({
+        where: { user_id: decoded.id, is_active: true },
+        select: { company_id: true },
+        take: 2,
+      }));
+      if (memberships.length !== 1) {
+        res.clearCookie('refreshToken');
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Workspace selection is required to refresh this session.', 401);
+      }
+      resolvedCentralTenantId = memberships[0].company_id;
+      if (req.tenant?.id && resolvedCentralTenantId !== req.tenant.id) {
+        res.clearCookie('refreshToken');
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token belongs to a different workspace.', 401);
+      }
+    }
 
     if (!activeDb) {
-      // A signed tenant claim is already an explicit workspace selection.
-      // Resolve that tenant directly; do not depend on a possibly incomplete
-      // central_user_index user_id backfill for normal refreshes.
-      if (!resolvedCentralTenantId) {
-        // Legacy tokens without a tenant claim may only resolve when there is
-        // exactly one active membership. Never choose the first of many.
-        const memberships = await withPlatformAdminRLS(centralPrisma, (tx) => tx.central_user_index.findMany({
-          where: { user_id: decoded.id, is_active: true },
-          select: { company_id: true },
-          take: 2,
-        }));
-        if (memberships.length !== 1) {
-          res.clearCookie('refreshToken');
-          return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Workspace selection is required to refresh this session.', 401);
-        }
-        resolvedCentralTenantId = memberships[0].company_id;
-      }
-
       const ctx = await authService.resolveTenantDbById(resolvedCentralTenantId);
       if (!ctx) {
         res.clearCookie('refreshToken');
