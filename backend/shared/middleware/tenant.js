@@ -1,4 +1,4 @@
-﻿﻿// ================================================================
+﻿// ================================================================
 // SYNTERN HRMS — TENANT MIDDLEWARE  (v5 — schema‑per‑tenant support)
 //
 // v5 CHANGES:
@@ -226,10 +226,16 @@ const tenantMiddleware = async (req, res, next) => {
           OR LOWER(t.custom_domain) = LOWER(${host})
           OR LOWER(t.custom_domain) = LOWER(${host?.replace(/^www\./, '')})
         )
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
         GROUP BY t.id
-        LIMIT 1
+        LIMIT 2
       `);
+      if (rows.length > 1) {
+        return sendError(res, ERROR_CODES.CONFLICT,
+          'Tenant routing is ambiguous. Contact support before continuing.', 409);
+      }
       const tenant = rows[0];
 
       if (!tenant) {
@@ -290,11 +296,16 @@ const tenantMiddleware = async (req, res, next) => {
         OR LOWER(t.custom_domain) = LOWER(${normalizedHost.replace(/^www\./, '')})
         OR LOWER(t.custom_domain) = LOWER(${normalizedHost.startsWith('hrms.') ? normalizedHost.slice('hrms.'.length) : `hrms.${normalizedHost}`})
       )
+        AND t.storage_status = 'ready'
         AND t.deleted_at IS NULL
       GROUP BY t.id
-      LIMIT 1
+      LIMIT 2
     `);
 
+    if (rows.length > 1) {
+      return sendError(res, ERROR_CODES.CONFLICT,
+        'Tenant routing is ambiguous. Contact support before continuing.', 409);
+    }
     const tenant = rows[0];
 
     if (!tenant) {
