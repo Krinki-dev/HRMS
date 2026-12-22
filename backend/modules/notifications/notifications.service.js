@@ -192,7 +192,7 @@ const unreadCount = async (db, companyId, userId) => {
 const markRead = async (db, notificationId, userId, companyId) => {
   if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
   const announcement = await db.announcements.findFirst({
-    where: { id: notificationId, company_id: companyId, deleted_at: null },
+    where: { id: notificationId, company_id: companyId, notify_inapp: true, deleted_at: null },
     select: { id: true, audience_type: true, audience_ids: true },
   });
   if (!announcement) throw new Error('NOT_FOUND');
