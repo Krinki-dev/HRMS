@@ -103,6 +103,28 @@ export default function EmployeeProfilePage() {
     queryFn:  () => employeeApi.getOne(id),
   });
   const emp = res?.data;
+  const isOwnEmployeeProfile = Boolean(user?.employeeId && user.employeeId === id);
+  const { data: photoConsentResponse, isLoading: photoConsentLoading } = useQuery({
+    queryKey: ['employee-photo-consent', id],
+    queryFn: () => employeeApi.getPhotoConsent(id),
+    enabled: isOwnEmployeeProfile,
+    retry: false,
+  });
+  const photoConsent = photoConsentResponse?.data || photoConsentResponse || { consented: false };
+
+  const photoConsentMutation = useMutation({
+    mutationFn: (action) => action === 'grant'
+      ? employeeApi.grantPhotoConsent(id)
+      : employeeApi.withdrawPhotoConsent(id),
+    onSuccess: (_result, action) => {
+      toast.success(action === 'grant'
+        ? 'Your photo consent has been recorded. HR can now upload your profile photo.'
+        : 'Your photo consent has been withdrawn and your profile photo removal has been requested.');
+      qc.invalidateQueries({ queryKey: ['employee-photo-consent', id] });
+      inv();
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Unable to update photo consent.'),
+  });
 
   const { data: addrRes } = useQuery({
     queryKey: ['employee-addr', id],
@@ -260,7 +282,7 @@ export default function EmployeeProfilePage() {
                   <input
                     ref={photoInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
@@ -341,6 +363,57 @@ export default function EmployeeProfilePage() {
           </div>
         </div>
       </div>
+
+      {isOwnEmployeeProfile && (
+        <section className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5" aria-labelledby="photo-consent-heading">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id="photo-consent-heading" className="text-sm font-semibold text-gray-900">Profile photo privacy and consent</h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Your profile photo is optional. If you choose to provide one, it is displayed in your HRMS employee profile and may be viewed by company users who have permission to view employee profiles.
+                You can withdraw this consent at any time. When you withdraw it, your profile photo is removed from your employee record and the system requests deletion of its stored file. The consent decision is retained in the audit history.
+              </p>
+              <p className="mt-2 text-xs text-gray-500">
+                {photoConsentLoading
+                  ? 'Loading your current consent status…'
+                  : photoConsent?.consented
+                    ? `Consent active since ${photoConsent.consentedAt ? new Date(photoConsent.consentedAt).toLocaleString('en-IN') : 'recorded'}.`
+                    : 'You have not granted consent for an employee profile photo.'}
+              </p>
+            </div>
+            <div className="flex-shrink-0">
+              {photoConsent?.consented ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={photoConsentMutation.isPending || photoConsentLoading}
+                  loading={photoConsentMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm('Withdraw consent? Your profile photo will be removed from your employee record.')) {
+                      photoConsentMutation.mutate('withdraw');
+                    }
+                  }}
+                >
+                  Withdraw consent
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={photoConsentMutation.isPending || photoConsentLoading}
+                  loading={photoConsentMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm('I voluntarily consent to my profile photo being displayed to company users who are authorized to view employee profiles. I understand I can withdraw this consent later. Continue?')) {
+                      photoConsentMutation.mutate('grant');
+                    }
+                  }}
+                >
+                  Give photo consent
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {isHR && verificationLink?.linkUrl && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
