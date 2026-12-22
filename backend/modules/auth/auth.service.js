@@ -447,6 +447,8 @@ const authService = {
         WHERE ui.user_id = ${userId}::uuid
           AND ui.company_id = ${tenantId}::uuid
           AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
           AND (${principalId}::uuid IS NULL OR ui.id = ${principalId}::uuid)
         ORDER BY ui.id
