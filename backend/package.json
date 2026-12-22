@@ -12,7 +12,8 @@
     "test": "node --test",
     "postinstall": "npx prisma generate --schema=prisma/schema.prisma && npx prisma generate --schema=prisma/central.prisma",
     "install:browsers": "npx playwright install chromium",
-    "migrate:employee-photos": "node scripts/migrate-employee-photos.js"
+    "migrate:employee-photos": "node scripts/migrate-employee-photos.js",
+    "migrate:employee-photo-consent": "node scripts/apply-employee-photo-consent-migration.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
