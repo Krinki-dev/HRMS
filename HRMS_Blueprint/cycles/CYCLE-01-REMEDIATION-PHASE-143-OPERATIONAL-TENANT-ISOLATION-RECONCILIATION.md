@@ -744,3 +744,19 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 ### GAP-0037 remains OPEN
 
 The backend consent/withdrawal controls are now implemented, but the issue cannot be marked complete. The employee-facing consent notice/UI has not yet been integrated; a documented retention schedule and automated retention/deletion workflow are still undefined; legacy local photos have not been migrated to private object storage or reconciled; and no exact-head CI/runtime evidence is available. Existing legacy photo reads remain for continuity. Do not infer that the migration has been applied or that the controls have been verified in a running environment.
+
+## Employee photo consent UI and enforcement follow-up — GAP-0037 (2026-12-22)
+
+- Added a self-only consent-status endpoint. It returns only the authenticated employee's active consent state and is marked private/no-store.
+- Added the employee self-service profile notice and explicit grant/withdraw controls. The notice explains optional photo use in the employee profile, visibility to company users with employee-profile access, withdrawal, photo removal, and retention of the consent decision in audit history.
+- Added frontend API methods for status/grant/withdraw and enabled GIF in the profile-photo file picker to match the backend's accepted formats.
+- Tightened the photo-reference transaction: it now checks for an active consent row while holding the employee row lock and refuses the photo update with HTTP 403 when consent is absent. This closes the backend enforcement gap where the prior upload path did not yet enforce the recorded consent.
+- Updated the existing employee-photo audit section only; no new audit or GAP was opened.
+- Source commits: `1fc42942` (consent check/status service), `40f97613` (controller), `ee927aae` (route), `cb0910cb` (frontend API), `d5f66a39` (employee profile UI).
+
+### Remaining GAP-0037 blockers
+
+- No approved photo-retention period or deletion schedule exists. Do not invent one; product/legal owner decision is required before implementing automated expiry/deletion.
+- Historical local-disk photos have not been copied to MinIO. No approved migration/copy plan or execution authorization exists; existing legacy reads remain for continuity.
+- The additive consent migration remains unapplied. No tests, CI, runtime verification, deployment, production/customer DB access, or historical photo movement was performed, per operator instruction.
+- GAP-0037 remains OPEN pending those decisions and later testing/runtime evidence.
