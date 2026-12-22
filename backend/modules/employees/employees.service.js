@@ -506,6 +506,13 @@ const employeeService = {
     });
     if (!employee?.photo_url) throw new Error('NOT_FOUND');
 
+    // Historical photos are not exposed until the employee has explicitly consented.
+    const activeConsent = await db.employee_photo_consents.findFirst({
+      where: { company_id: companyId, employee_id: id, withdrawn_at: null },
+      select: { id: true },
+    });
+    if (!activeConsent) throw new Error('NOT_FOUND');
+
     if (validateEmployeePhotoObjectKey(companyId, employee.photo_url)) {
       return { storage: 'object', objectName: employee.photo_url };
     }
