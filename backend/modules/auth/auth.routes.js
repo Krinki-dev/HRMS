@@ -520,7 +520,7 @@ router.post('/refresh', async (req, res) => {
     };
     const user = await activeDb.users.findFirst({
       where: userWhere,
-      include: { role: true, employee: true },
+      include: { role: true, employee: true, company: true },
     });
     if (!user) {
       if (isTemporary) await activeDb.$disconnect();
@@ -533,6 +533,11 @@ router.post('/refresh', async (req, res) => {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Password changed. Please log in again.', 401);
+    }
+    if (!user.company?.is_active || user.company.deleted_at) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Company account is no longer active.', 401);
     }
     if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
       if (isTemporary) await activeDb.$disconnect();
