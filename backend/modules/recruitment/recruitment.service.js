@@ -301,7 +301,14 @@ const recruitmentService = {
       take: limit + 1,
       cursor: cursor ? { id: cursor } : undefined,
       include: {
-        job_postings: { select: { id: true, status: true, candidates: { select: { id: true } } } },
+        job_postings: {
+          where: { company_id: companyId },
+          select: {
+            id: true,
+            status: true,
+            candidates: { where: { company_id: companyId }, select: { id: true } },
+          },
+        },
       },
     });
 
@@ -324,8 +331,12 @@ const recruitmentService = {
       where: { id, company_id: companyId, deleted_at: null },
       include: {
         job_postings: {
+          where: { company_id: companyId },
           include: {
-            candidates: { where: { deleted_at: null }, orderBy: { created_at: 'desc' } },
+            candidates: {
+              where: { company_id: companyId, deleted_at: null },
+              orderBy: { created_at: 'desc' },
+            },
           },
         },
       },
@@ -450,7 +461,7 @@ const recruitmentService = {
 
   listJobs: async (db, companyId, { status } = {}) => {
     logger.debug(`${THEME.ICONS.INFO} Listing active job postings for company: ${companyId}`);
-    const where = { company_id: companyId };
+    const where = { company_id: companyId, requisition: { company_id: companyId } };
     if (status) where.status = status;
 
     const jobs = await db.job_postings.findMany({
@@ -460,7 +471,7 @@ const recruitmentService = {
         requisition: {
           select: { job_title: true, positions: true, filled_count: true, priority: true, department_id: true },
         },
-        candidates: { where: { deleted_at: null }, select: { id: true, stage: true } },
+        candidates: { where: { company_id: companyId, deleted_at: null }, select: { id: true, stage: true } },
       },
     });
 
@@ -475,11 +486,11 @@ const recruitmentService = {
 
   getJob: async (db, companyId, id) => {
     const job = await db.job_postings.findFirst({
-      where: { id, company_id: companyId },
+      where: { id, company_id: companyId, requisition: { company_id: companyId } },
       include: {
         requisition: true,
         candidates: {
-          where: { deleted_at: null },
+          where: { company_id: companyId, deleted_at: null },
           orderBy: { created_at: 'desc' },
           include: {
             interviews: { orderBy: { scheduled_at: 'desc' }, take: 1 },
@@ -541,7 +552,10 @@ const recruitmentService = {
   listCandidates: async (db, companyId, { jobId, stage, search, cursor, limit = 30 } = {}) => {
     logger.debug(`${THEME.ICONS.USER} Listing candidates for company: ${companyId}`);
     const where = { company_id: companyId, deleted_at: null };
-    if (jobId) where.job_id = jobId;
+    if (jobId) {
+      where.job_id = jobId;
+      where.job = { company_id: companyId };
+    }
     if (stage) where.stage = stage;
     if (search) {
       where.OR = [
