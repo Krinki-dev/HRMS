@@ -53,7 +53,7 @@ function usage() {
     '',
     'Optional: --limit <positive integer>',
     '',
-    'Requires DEV_TENANT_DATABASE_URL, MinIO and ClamAV configuration.',
+    'Requires EMPLOYEE_PHOTO_MIGRATION_DATABASE_URL, MinIO and ClamAV configuration.',
     'Local source files are never deleted. Employees without active consent are skipped.',
   ].join('\n'));
 }
