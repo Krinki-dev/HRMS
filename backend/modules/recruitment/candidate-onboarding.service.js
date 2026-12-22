@@ -36,6 +36,12 @@ async function resolveInvite(db, token) {
       || invite.company_id !== invite.candidate.company_id) {
     throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
   }
+  const company = await db.companies.findFirst({
+    where: { id: invite.company_id, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!company) throw new Error('INVITE_NOT_FOUND_OR_EXPIRED');
+
   const touched = await db.candidate_onboarding_invites.updateMany({
     where: {
       id: invite.id,
