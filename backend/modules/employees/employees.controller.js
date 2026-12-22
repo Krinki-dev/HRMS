@@ -151,6 +151,26 @@ module.exports = {
     sendSuccess(res, await svc.unmask(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
 
+  grantPhotoConsent: wrap(async (req, res) => {
+    if (!req.user?.employeeId || req.user.employeeId !== req.params.id) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Only the employee may grant consent for their own photo.', 403);
+    }
+    const result = await svc.recordPhotoConsent(req.db, req.user.companyId, req.params.id, {
+      ...actor(req),
+      userAgent: req.get('user-agent'),
+      noticeVersion: req.body?.noticeVersion,
+    });
+    sendSuccess(res, result, 'Employee photo consent recorded.');
+  }),
+
+  withdrawPhotoConsent: wrap(async (req, res) => {
+    if (!req.user?.employeeId || req.user.employeeId !== req.params.id) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Only the employee may withdraw consent for their own photo.', 403);
+    }
+    const result = await svc.withdrawPhotoConsent(req.db, req.user.companyId, req.params.id, actor(req));
+    sendSuccess(res, result, 'Photo consent withdrawn and photo removal requested.');
+  }),
+
   getPhoto: wrap(async (req, res) => {
     const source = await svc.getPhotoSource(req.db, req.user.companyId, req.params.id);
     const photoPath = source.storage === 'object' ? source.objectName : source.filePath;
