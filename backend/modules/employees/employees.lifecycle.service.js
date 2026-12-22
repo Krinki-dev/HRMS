@@ -36,6 +36,16 @@ async function audit(tx, { companyId, userId, ip, action, recordId, oldValues, n
 }
 
 async function getActiveEmployee(tx, companyId, employeeId) {
+  if (!companyId || !employeeId || typeof tx?.$queryRaw !== 'function') throw new Error('NOT_FOUND');
+  const ownedRows = await tx.$queryRaw`
+    SELECT id
+    FROM employees
+    WHERE id = ${employeeId}
+      AND company_id = ${companyId}
+      AND deleted_at IS NULL
+    FOR SHARE
+  `;
+  if (!Array.isArray(ownedRows) || ownedRows.length !== 1) throw new Error('NOT_FOUND');
   const employee = await tx.employees.findFirst({
     where: { id: employeeId, company_id: companyId, deleted_at: null },
   });
@@ -59,10 +69,15 @@ const lifecycleService = {
       if (employee.status !== 'probation') throw new Error('EMPLOYEE_NOT_ON_PROBATION');
       const confirmedAt = actor.confirmationDate ? validDate(actor.confirmationDate, 'confirmation_date') : new Date();
       if (confirmedAt.getTime() > Date.now()) throw new Error('CONFIRMATION_DATE_IN_FUTURE');
-      const updated = await tx.employees.update({
-        where: { id: employee.id },
+      const changed = await tx.employees.updateMany({
+        where: { id: employee.id, company_id: companyId, deleted_at: null, status: 'probation' },
         data: { status: 'active', confirmation_date: confirmedAt },
       });
+      if (changed.count !== 1) throw new Error('NOT_FOUND');
+      const updated = await tx.employees.findFirst({
+        where: { id: employee.id, company_id: companyId, deleted_at: null },
+      });
+      if (!updated) throw new Error('NOT_FOUND');
       await audit(tx, {
         companyId, userId: actor.userId, ip: actor.ip,
         action: 'confirm_probation', recordId: employeeId,
@@ -203,7 +218,11 @@ const lifecycleService = {
           created_by: actor.userId || null,
         },
       });
-      await tx.employees.update({ where: { id: employeeId }, data: next });
+      const employeeUpdate = await tx.employees.updateMany({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        data: next,
+      });
+      if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND');
       await audit(tx, {
         companyId, userId: actor.userId, ip: actor.ip,
         action: 'employee_transfer', recordId: employeeId,
@@ -221,10 +240,12 @@ const lifecycleService = {
   },
 
   async listTransfers(db, companyId, employeeId) {
-    await getActiveEmployee(db, companyId, employeeId);
-    return db.employee_transfers.findMany({
-      where: { employee_id: employeeId },
-      orderBy: { effective_date: 'desc' },
+    return db.$transaction(async (tx) => {
+      await getActiveEmployee(tx, companyId, employeeId);
+      return tx.employee_transfers.findMany({
+        where: { employee_id: employeeId },
+        orderBy: { effective_date: 'desc' },
+      });
     });
   },
 
@@ -261,10 +282,11 @@ const lifecycleService = {
       await tx.exit_checklist_items.createMany({
         data: EXIT_CHECKLIST.map((item_name) => ({ exit_id: exit.id, item_name, completed: false })),
       });
-      await tx.employees.update({
-        where: { id: employeeId },
+      const employeeUpdate = await tx.employees.updateMany({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
         data: { status: 'notice' },
       });
+      if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND');
       await audit(tx, {
         companyId, userId: actor.userId, ip: actor.ip,
         action: 'employee_exit_initiated', recordId: employeeId,
@@ -324,17 +346,19 @@ const lifecycleService = {
   },
 
   async getExit(db, companyId, employeeId) {
-    await getActiveEmployee(db, companyId, employeeId);
-    const exit = await db.employee_exits.findFirst({
-      where: { employee_id: employeeId },
-      orderBy: { created_at: 'desc' },
-      include: { checklist_items: true },
+    return db.$transaction(async (tx) => {
+      await getActiveEmployee(tx, companyId, employeeId);
+      const exit = await tx.employee_exits.findFirst({
+        where: { employee_id: employeeId },
+        orderBy: { created_at: 'desc' },
+        include: { checklist_items: true },
+      });
+      if (!exit) return null;
+      const fnfSettlement = await tx.fnf_settlements.findFirst({
+        where: { employee_id: employeeId, exit_id: exit.id },
+      });
+      return { ...exit, fnfSettlement };
     });
-    if (!exit) return null;
-    const fnfSettlement = await db.fnf_settlements.findFirst({
-      where: { employee_id: employeeId, exit_id: exit.id },
-    });
-    return { ...exit, fnfSettlement };
   },
 
   async updateExitChecklistItem(db, companyId, employeeId, exitId, itemId, input, actor = {}) {
@@ -371,10 +395,16 @@ const lifecycleService = {
       });
       if (pending === 0) {
         await tx.employee_exits.update({ where: { id: exitId }, data: { status: 'completed' } });
-        await tx.employees.update({
-          where: { id: employeeId },
-          data: { status: 'terminated', date_of_leaving: (await tx.employee_exits.findFirst({ where: { id: exitId }, select: { last_working_date: true } })).last_working_date },
+        const completedExit = await tx.employee_exits.findFirst({
+          where: { id: exitId, employee_id: employeeId },
+          select: { last_working_date: true },
         });
+        if (!completedExit) throw new Error('EXIT_NOT_FOUND');
+        const terminatedEmployee = await tx.employees.updateMany({
+          where: { id: employeeId, company_id: companyId, deleted_at: null },
+          data: { status: 'terminated', date_of_leaving: completedExit.last_working_date },
+        });
+        if (terminatedEmployee.count !== 1) throw new Error('NOT_FOUND');
         await tx.users.updateMany({
           where: { employee_id: employeeId, company_id: companyId, deleted_at: null },
           data: { is_active: false },
