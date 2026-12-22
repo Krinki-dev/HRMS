@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file recruitment.service.js
  * @description Recruitment module business logic with Mac-style enriched logging.
  */
@@ -369,8 +369,8 @@ const recruitmentService = {
         branchId: data.branchId !== undefined ? data.branchId : existing.branch_id,
       });
 
-      return tx.job_requisitions.update({
-        where: { id },
+      const updated = await tx.job_requisitions.updateMany({
+        where: { id: existing.id, company_id: companyId, deleted_at: null, status: { in: ['pending_approval', 'approved'] } },
         data: {
           job_title:       data.jobTitle       || existing.job_title,
           department_id:   data.departmentId   !== undefined ? data.departmentId : existing.department_id,
@@ -388,6 +388,8 @@ const recruitmentService = {
           priority:        data.priority       || existing.priority,
         },
       });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.job_requisitions.findFirst({ where: { id: existing.id, company_id: companyId, deleted_at: null } });
     });
   },
 
@@ -403,25 +405,33 @@ const recruitmentService = {
         designationId: req.designation_id,
         branchId: req.branch_id,
       });
-      return tx.job_requisitions.update({
-        where: { id },
+      const updated = await tx.job_requisitions.updateMany({
+        where: { id: req.id, company_id: companyId, deleted_at: null },
         data: { status: 'approved', approved_by: approvedBy },
       });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.job_requisitions.findFirst({ where: { id: req.id, company_id: companyId } });
     });
   },
 
   rejectRequisition: async (db, companyId, id) => {
     logger.warn(`${THEME.ICONS.ERROR} Requisition rejected: ${id}`);
-    const req = await db.job_requisitions.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-    if (!req) throw new Error('NOT_FOUND');
-    return db.job_requisitions.update({ where: { id }, data: { status: 'rejected' } });
+    const updated = await db.job_requisitions.updateMany({
+      where: { id, company_id: companyId, deleted_at: null },
+      data: { status: 'rejected' },
+    });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return db.job_requisitions.findFirst({ where: { id, company_id: companyId } });
   },
 
   deleteRequisition: async (db, companyId, id) => {
     logger.warn(`${THEME.ICONS.LOCK} Soft-deleting requisition: ${id}`);
-    const req = await db.job_requisitions.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-    if (!req) throw new Error('NOT_FOUND');
-    return db.job_requisitions.update({ where: { id }, data: { deleted_at: new Date() } });
+    const updated = await db.job_requisitions.updateMany({
+      where: { id, company_id: companyId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
   },
 
   listJobs: async (db, companyId, { status } = {}) => {
@@ -495,19 +505,23 @@ const recruitmentService = {
         },
       });
 
-      await tx.job_requisitions.update({
-        where: { id: data.requisitionId },
-        data:  { status: 'posted' },
+      const requisitionUpdated = await tx.job_requisitions.updateMany({
+        where: { id: req.id, company_id: companyId, status: 'approved', deleted_at: null },
+        data: { status: 'posted' },
       });
+      if (requisitionUpdated.count !== 1) throw new Error('REQUISITION_NOT_APPROVED');
       return posting;
     }, { isolationLevel: 'Serializable' });
   },
 
   closeJob: async (db, companyId, id) => {
     logger.info(`${THEME.ICONS.LOCK} Closing job posting: ${id}`);
-    const job = await db.job_postings.findFirst({ where: { id, company_id: companyId } });
-    if (!job) throw new Error('NOT_FOUND');
-    return db.job_postings.update({ where: { id }, data: { status: 'closed' } });
+    const updated = await db.job_postings.updateMany({
+      where: { id, company_id: companyId },
+      data: { status: 'closed' },
+    });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return db.job_postings.findFirst({ where: { id, company_id: companyId } });
   },
 
   listCandidates: async (db, companyId, { jobId, stage, search, cursor, limit = 30 } = {}) => {
@@ -614,44 +628,51 @@ const recruitmentService = {
 
   updateCandidate: async (db, companyId, id, data) => {
     logger.info(`${THEME.ICONS.EDIT} Updating candidate profile: ${id}`);
-    const c = await db.candidates.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-    if (!c) throw new Error('NOT_FOUND');
-    return db.candidates.update({
-      where: { id },
-      data: {
-        first_name:      data.firstName      || c.first_name,
-        last_name:       data.lastName       ?? c.last_name,
-        email:           data.email          ?? c.email,
-        phone:           data.phone          ?? c.phone,
-        experience_years: data.experienceYears ?? c.experience_years,
-        current_ctc:     data.currentCtc  ? Math.round(data.currentCtc * 100)  : c.current_ctc,
-        expected_ctc:    data.expectedCtc ? Math.round(data.expectedCtc * 100) : c.expected_ctc,
-        notice_period:   data.noticePeriod   ?? c.notice_period,
-        source:          data.source         || c.source,
-        source_detail:   data.sourceDetail   ?? c.source_detail,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      const c = await tx.candidates.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+      if (!c) throw new Error('NOT_FOUND');
+      const updated = await tx.candidates.updateMany({
+        where: { id: c.id, company_id: companyId, deleted_at: null },
+        data: {
+          first_name:      data.firstName      || c.first_name,
+          last_name:       data.lastName       ?? c.last_name,
+          email:           data.email          ?? c.email,
+          phone:           data.phone          ?? c.phone,
+          experience_years: data.experienceYears ?? c.experience_years,
+          current_ctc:     data.currentCtc  ? Math.round(data.currentCtc * 100)  : c.current_ctc,
+          expected_ctc:    data.expectedCtc ? Math.round(data.expectedCtc * 100) : c.expected_ctc,
+          notice_period:   data.noticePeriod   ?? c.notice_period,
+          source:          data.source         || c.source,
+          source_detail:   data.sourceDetail   ?? c.source_detail,
+        },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.candidates.findFirst({ where: { id: c.id, company_id: companyId, deleted_at: null } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   moveStage: async (db, companyId, id, { toStage, notes, changedBy }) => {
     logger.info(`${THEME.ICONS.PROCESS} Moving candidate ${id} to stage: ${toStage}`);
-    const c = await db.candidates.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-    if (!c) throw new Error('NOT_FOUND');
     if (!STAGES.includes(toStage)) throw new Error('INVALID_STAGE');
-
-    const [updated] = await db.$transaction([
-      db.candidates.update({ where: { id }, data: { stage: toStage } }),
-      db.candidate_stage_history.create({
+    return db.$transaction(async (tx) => {
+      const c = await tx.candidates.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+      if (!c) throw new Error('NOT_FOUND');
+      const updated = await tx.candidates.updateMany({
+        where: { id: c.id, company_id: companyId, deleted_at: null },
+        data: { stage: toStage },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      await tx.candidate_stage_history.create({
         data: {
-          candidate_id: id,
-          from_stage:   c.stage,
-          to_stage:     toStage,
-          changed_by:   changedBy || null,
-          notes:        notes || null,
+          candidate_id: c.id,
+          from_stage: c.stage,
+          to_stage: toStage,
+          changed_by: changedBy || null,
+          notes: notes || null,
         },
-      }),
-    ]);
-    return updated;
+      });
+      return tx.candidates.findFirst({ where: { id: c.id, company_id: companyId, deleted_at: null } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   convertToEmployee: async (db, companyId, candidateId, data = {}) => {
@@ -785,10 +806,11 @@ const recruitmentService = {
         },
       });
 
-      await tx.candidates.update({
-        where: { id: candidateId },
+      const candidateUpdated = await tx.candidates.updateMany({
+        where: { id: candidateId, company_id: companyId, deleted_at: null, converted_employee_id: null },
         data: { stage: 'joined', converted_employee_id: employee.id },
       });
+      if (candidateUpdated.count !== 1) throw new Error('CANDIDATE_CONVERSION_CONFLICT');
       await tx.candidate_stage_history.create({
         data: {
           candidate_id: candidateId,
@@ -798,10 +820,11 @@ const recruitmentService = {
           notes: `Converted to Employee Master ${code}; onboarding draft created`,
         },
       });
-      await tx.job_requisitions.update({
-        where: { id: c.job.requisition.id },
+      const requisitionUpdated = await tx.job_requisitions.updateMany({
+        where: { id: c.job.requisition.id, company_id: companyId, deleted_at: null },
         data: { filled_count: { increment: 1 } },
       });
+      if (requisitionUpdated.count !== 1) throw new Error('REQUISITION_NOT_FOUND');
       await tx.audit_logs.create({
         data: {
           company_id: companyId,
@@ -826,9 +849,12 @@ const recruitmentService = {
 
   deleteCandidate: async (db, companyId, id) => {
     logger.warn(`${THEME.ICONS.LOCK} Soft-deleting candidate: ${id}`);
-    const c = await db.candidates.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-    if (!c) throw new Error('NOT_FOUND');
-    return db.candidates.update({ where: { id }, data: { deleted_at: new Date() } });
+    const updated = await db.candidates.updateMany({
+      where: { id, company_id: companyId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
   },
 
   listInterviews: async (db, companyId, { candidateId, upcoming } = {}) => {
