@@ -188,6 +188,8 @@ const authService = {
         INNER JOIN tenants t ON t.id = ui.company_id
         WHERE LOWER(ui.email) = ${normalizedEmail}
           AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
           AND (${selectedTenantId}::uuid IS NULL OR ui.company_id = ${selectedTenantId}::uuid)
         ORDER BY ui.company_id
@@ -244,6 +246,9 @@ const authService = {
              is_active, deleted_at
       FROM tenants
       WHERE id = ${tenantId}::uuid
+        AND is_active = true
+        AND storage_status = 'ready'
+        AND deleted_at IS NULL
       LIMIT 1
     `);
     const t = rows[0];
