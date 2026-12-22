@@ -201,8 +201,12 @@ const expensesService = {
       if (!claim) throw new Error('NOT_FOUND');
       if (claim.status !== 'pending') throw new Error('CANNOT_DELETE');
 
-      await tx.expense_items.deleteMany({ where: { claim_id: claimId } });
-      return tx.expense_claims.delete({ where: { id: claimId } });
+      await tx.expense_items.deleteMany({ where: { claim_id: claim.id } });
+      const deleted = await tx.expense_claims.deleteMany({
+        where: { id: claim.id, employee_id: employee.id, status: 'pending' },
+      });
+      if (deleted.count !== 1) throw new Error('CANNOT_DELETE');
+      return { deleted: true };
     });
   },
 
@@ -226,17 +230,20 @@ const expensesService = {
   },
 
   updatePolicy: async (db, companyId, id, data) => {
-    const policy = await db.expense_policies.findFirst({ where: { id, company_id: companyId } });
-    if (!policy) throw new Error('NOT_FOUND');
-
-    return db.expense_policies.update({
-      where: { id },
-      data: {
-        max_amount: data.maxAmount != null ? parseInt(data.maxAmount) : policy.max_amount,
-        receipt_required_above: data.receiptRequiredAbove != null ? parseInt(data.receiptRequiredAbove) : policy.receipt_required_above,
-        is_active: data.isActive ?? policy.is_active,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      const policy = await tx.expense_policies.findFirst({ where: { id, company_id: companyId } });
+      if (!policy) throw new Error('NOT_FOUND');
+      const updated = await tx.expense_policies.updateMany({
+        where: { id: policy.id, company_id: companyId },
+        data: {
+          max_amount: data.maxAmount != null ? parseInt(data.maxAmount) : policy.max_amount,
+          receipt_required_above: data.receiptRequiredAbove != null ? parseInt(data.receiptRequiredAbove) : policy.receipt_required_above,
+          is_active: data.isActive ?? policy.is_active,
+        },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.expense_policies.findFirst({ where: { id: policy.id, company_id: companyId } });
+    }, { isolationLevel: 'Serializable' });
   },
 
   getReceiptUrl: async (db, companyId, claimId, itemId) => {
