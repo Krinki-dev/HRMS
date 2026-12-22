@@ -970,3 +970,12 @@ For every future code correction, update this section in this file in the same d
 - Source commit: `8426ee1210c6228708d72fa86d045bb6d10881a5` — `backend/modules/employees/employees.service.js`.
 
 **Disposition:** Removed malformed duplicate source tail. Not tested or syntax-checked (owner instruction to defer verification); no test files edited or run. The repair restores a single module export and removes the orphaned fragment. GAP-0002 remains open; this is not a verification or certification claim. No schema/data changes, migrations, deployment, `main` changes or merge.
+
+### Batch 45 — GAP-0002 payroll current-salary lookup ownership (2026-12-22)
+
+- Continued source review through Employee import/export and Payroll salary lifecycle operations.
+- Found that `setEmployeeSalary` validated the target Employee and Salary Structure against the authenticated company, but its lookup for the existing open-ended salary row used only `employee_id + effective_to IS NULL`. It then used that row's effective date to choose the update/close path. A malformed cross-company Salary Structure relation on that row could influence the authenticated company's salary mutation flow.
+- Scoped the current salary lookup through both related ownership boundaries: Employee must belong to the authenticated company and be non-deleted, and Salary Structure must belong to the same company and be non-deleted. The subsequent update paths already carry the corresponding ownership predicates.
+- Source commit: `8e8287facc2464c63f0f67bae2fb9b16402acc15` — `backend/modules/payroll/payroll.service.js`.
+
+**Disposition:** One current-salary relation ownership gap corrected in source. Not tested or syntax-checked (owner instruction); no tests or CI run. No schema/data changes, migrations, deployment, `main` changes or merge. GAP-0002 remains open pending full path review and later verification.
