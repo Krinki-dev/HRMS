@@ -156,6 +156,21 @@ const rolesService = {
     if (assigned.count !== 1) throw new Error('USER_NOT_FOUND');
     return tx.users.findFirst({
       where: { id: userId, company_id: companyId, deleted_at: null },
+      // Never return password hashes, 2FA secrets or token-version state from
+      // the role-assignment endpoint.
+      select: {
+        id: true,
+        company_id: true,
+        employee_id: true,
+        role_id: true,
+        name: true,
+        email: true,
+        phone: true,
+        is_active: true,
+        is_first_login: true,
+        created_at: true,
+        updated_at: true,
+      },
     });
   }),
 
