@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
@@ -366,7 +366,7 @@ const authService = {
     }
 
     const user = await db.users.findFirst({
-      where: { id: memberships[0].user_id, email: normalizedEmail, is_active: true },
+      where: { id: memberships[0].user_id, email: normalizedEmail, is_active: true, deleted_at: null },
       include: { company: true },
     });
     if (!user || !user.company?.is_active || user.company.deleted_at) {
@@ -405,6 +405,7 @@ const authService = {
         email: email.toLowerCase().trim(),
         company_id: identity.companyId,
         is_active: true,
+        deleted_at: null,
       },
       include: { role: true, employee: true, company: true },
     });
@@ -418,8 +419,13 @@ const authService = {
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) return { success: false, code: 'INVALID_CREDENTIALS' };
 
-    db.users.update({
-      where: { id: user.id },
+    db.users.updateMany({
+      where: {
+        id: user.id,
+        company_id: user.company_id,
+        is_active: true,
+        deleted_at: null,
+      },
       data: { last_login_at: new Date() },
     }).catch(e => logger.warn(`[AuthService] last_login_at update failed: ${e.message}`));
 
