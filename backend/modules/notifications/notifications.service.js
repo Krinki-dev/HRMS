@@ -66,7 +66,7 @@ const create = async (db, companyId, { userIds, type, title, body, link, priorit
   const targetIds = [...new Set(userIds || [])];
   if (targetIds.length) {
     const companyUsers = await db.users.findMany({
-      where: { id: { in: targetIds }, company_id: companyId, deleted_at: null },
+      where: { id: { in: targetIds }, company_id: companyId, is_active: true, deleted_at: null },
       select: { id: true },
     });
     if (companyUsers.length !== targetIds.length) throw new Error('FOREIGN_AUDIENCE');
@@ -105,41 +105,57 @@ const create = async (db, companyId, { userIds, type, title, body, link, priorit
 };
 
 const list = async (db, companyId, userId, query = {}) => {
+  if (!companyId || !userId) throw new Error('COMPANY_CONTEXT_REQUIRED');
   const { limit = 20, cursor } = query;
   const take = Math.min(parseInt(limit, 10) || 20, 50);
-  const where = {
-    company_id: companyId,
-    OR: [
-      { audience_type: 'all' },
-      { audience_ids: { contains: userId } },
-    ],
-  };
 
-  const items = await db.announcements.findMany({
-    where,
-    orderBy: { created_at: 'desc' },
-    take: take + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    select: {
-      id: true,
-      title: true,
-      body: true,
-      type: true,
-      priority: true,
-      is_pinned: true,
-      created_at: true,
-      reads: { where: { user_id: userId }, select: { read_at: true } },
-    },
-  });
+  // audience_ids is stored as JSON text. Use JSON array containment rather
+  // than substring matching so one user's ID cannot match another user's ID.
+  const items = await db.$queryRaw`
+    SELECT
+      a.id,
+      a.title,
+      a.body,
+      a.type,
+      a.priority,
+      a.is_pinned,
+      a.created_at,
+      EXISTS (
+        SELECT 1 FROM announcement_reads ar
+        WHERE ar.announcement_id = a.id AND ar.user_id = ${userId}
+      ) AS is_read,
+      (
+        SELECT ar.read_at FROM announcement_reads ar
+        WHERE ar.announcement_id = a.id AND ar.user_id = ${userId}
+        LIMIT 1
+      ) AS read_at
+    FROM announcements a
+    WHERE a.company_id = ${companyId}
+      AND a.deleted_at IS NULL
+      AND a.notify_inapp = TRUE
+      AND (
+        a.audience_type = 'all'
+        OR (
+          a.audience_type = 'specific'
+          AND a.audience_ids::jsonb @> jsonb_build_array(${userId}::text)
+        )
+      )
+      AND (
+        ${cursor || null}::text IS NULL
+        OR (a.created_at, a.id) < (
+          SELECT c.created_at, c.id
+          FROM announcements c
+          WHERE c.id = ${cursor || null}
+            AND c.company_id = ${companyId}
+            AND c.deleted_at IS NULL
+        )
+      )
+    ORDER BY a.created_at DESC, a.id DESC
+    LIMIT ${take + 1}
+  `;
 
   const hasMore = items.length > take;
-  const data = items.slice(0, take).map((n) => ({
-    ...n,
-    is_read: n.reads.length > 0,
-    read_at: n.reads[0]?.read_at || null,
-    reads: undefined,
-  }));
-
+  const data = items.slice(0, take);
   return {
     data,
     pagination: {
@@ -151,18 +167,26 @@ const list = async (db, companyId, userId, query = {}) => {
 };
 
 const unreadCount = async (db, companyId, userId) => {
-  const total = await db.announcements.count({
-    where: {
-      company_id: companyId,
-      notify_inapp: true,
-      OR: [
-        { audience_type: 'all' },
-        { audience_ids: { contains: userId } },
-      ],
-      NOT: { reads: { some: { user_id: userId } } },
-    },
-  });
-  return { count: total };
+  if (!companyId || !userId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  const rows = await db.$queryRaw`
+    SELECT COUNT(*)::int AS count
+    FROM announcements a
+    WHERE a.company_id = ${companyId}
+      AND a.deleted_at IS NULL
+      AND a.notify_inapp = TRUE
+      AND NOT EXISTS (
+        SELECT 1 FROM announcement_reads ar
+        WHERE ar.announcement_id = a.id AND ar.user_id = ${userId}
+      )
+      AND (
+        a.audience_type = 'all'
+        OR (
+          a.audience_type = 'specific'
+          AND a.audience_ids::jsonb @> jsonb_build_array(${userId}::text)
+        )
+      )
+  `;
+  return { count: rows[0]?.count || 0 };
 };
 
 const markRead = async (db, notificationId, userId, companyId) => {
@@ -198,23 +222,32 @@ const markRead = async (db, notificationId, userId, companyId) => {
 };
 
 const markAllRead = async (db, companyId, userId) => {
-  const unread = await db.announcements.findMany({
-    where: {
-      company_id: companyId,
-      notify_inapp: true,
-      OR: [
-        { audience_type: 'all' },
-        { audience_ids: { contains: userId } },
-      ],
-      NOT: { reads: { some: { user_id: userId } } },
-    },
-    select: { id: true },
-  });
+  if (!companyId || !userId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  const unread = await db.$queryRaw`
+    SELECT a.id
+    FROM announcements a
+    WHERE a.company_id = ${companyId}
+      AND a.deleted_at IS NULL
+      AND a.notify_inapp = TRUE
+      AND (
+        a.audience_type = 'all'
+        OR (
+          a.audience_type = 'specific'
+          AND a.audience_ids::jsonb @> jsonb_build_array(${userId}::text)
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM announcement_reads ar
+        WHERE ar.announcement_id = a.id AND ar.user_id = ${userId}
+      )
+  `;
 
-  await db.announcement_reads.createMany({
-    data: unread.map((n) => ({ announcement_id: n.id, user_id: userId })),
-    skipDuplicates: true,
-  });
+  if (unread.length) {
+    await db.announcement_reads.createMany({
+      data: unread.map((n) => ({ announcement_id: n.id, user_id: userId })),
+      skipDuplicates: true,
+    });
+  }
 
   return { marked: unread.length };
 };
