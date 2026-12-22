@@ -290,6 +290,7 @@ async function withdrawCandidateVerificationConsent({ centralTenantId, token }) 
 }
 
 async function revokeCandidateVerificationLink({ db, companyId, centralTenantId, candidateId }) {
+  if (!db || !companyId || !centralTenantId || !candidateId) throw new Error('TENANT_REQUIRED');
   const candidate = await db.candidates.findFirst({
     where: { id: candidateId, company_id: companyId, deleted_at: null },
     select: { id: true },
@@ -308,6 +309,7 @@ async function revokeCandidateVerificationLink({ db, companyId, centralTenantId,
 }
 
 async function revokeEmployeeVerificationLink({ db, companyId, centralTenantId, employeeId }) {
+  if (!db || !companyId || !centralTenantId || !employeeId) throw new Error('TENANT_REQUIRED');
   const employee = await db.employees.findFirst({
     where: { id: employeeId, company_id: companyId, deleted_at: null },
     select: { id: true },
