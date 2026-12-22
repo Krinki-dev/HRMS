@@ -557,6 +557,19 @@ const employeeService = {
     if (!stats?.isFile()) throw new Error('NOT_FOUND');
     return filePath;
   },
+  getPhotoConsent: async (db, companyId, employeeId) => {
+    const consent = await db.employee_photo_consents.findFirst({
+      where: { company_id: companyId, employee_id: employeeId, withdrawn_at: null },
+      orderBy: { consented_at: 'desc' },
+      select: { consented_at: true, notice_version: true },
+    });
+    return {
+      consented: Boolean(consent),
+      consentedAt: consent?.consented_at || null,
+      noticeVersion: consent?.notice_version || null,
+    };
+  },
+
   recordPhotoConsent: async (db, companyId, employeeId, { userId, ip, userAgent, noticeVersion } = {}) => {
     if (noticeVersion !== 'employee-photo-v1') throw new Error('PHOTO_CONSENT_NOTICE_VERSION_REQUIRED');
     const consent = await db.$transaction(async (tx) => {
@@ -1135,6 +1148,12 @@ module.exports = employeeService;
         FOR UPDATE
       `;
       if (!rows.length) throw new Error('NOT_FOUND');
+
+      const activeConsent = await tx.employee_photo_consents.findFirst({
+        where: { company_id: companyId, employee_id: id, withdrawn_at: null },
+        select: { id: true },
+      });
+      if (!activeConsent) throw new Error('EMPLOYEE_PHOTO_CONSENT_REQUIRED');
 
       await tx.employees.updateMany({
         where: { id, company_id: companyId, deleted_at: null },
