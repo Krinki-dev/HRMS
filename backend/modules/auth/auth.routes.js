@@ -495,8 +495,17 @@ router.post('/refresh', async (req, res) => {
     }
 
     if (!activeDb) return sendError(res, ERROR_CODES.SERVER, 'Configuration error.', 500);
-    const userWhere = { id: decoded.id, is_active: true };
-    if (decoded.companyId && activeDb !== centralPrisma) userWhere.company_id = decoded.companyId;
+    if (!decoded.companyId) {
+      if (isTemporary) await activeDb.$disconnect();
+      res.clearCookie('refreshToken');
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token is missing its company binding. Please log in again.', 401);
+    }
+    const userWhere = {
+      id: decoded.id,
+      company_id: decoded.companyId,
+      is_active: true,
+      deleted_at: null,
+    };
     const user = await activeDb.users.findFirst({
       where: userWhere,
       include: { role: true, employee: true },
@@ -600,25 +609,42 @@ router.post('/logout', auth, async (req, res) => {
     return sendError(res, ERROR_CODES.SERVER, 'Session revocation is unavailable. Please retry logout.', 503);
   }
   try {
-    const userExists = await req.db.users.findUnique({
-      where: { id: req.user.id },
-      select: { id: true },
-    });
-    if (userExists) {
-      const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-      try {
-        await req.db.token_blacklist.create({
+    let decodedRefresh;
+    try {
+      decodedRefresh = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    } catch {
+      res.clearCookie('refreshToken');
+      return sendSuccess(res, null, 'Logged out successfully');
+    }
+    if (
+      decodedRefresh.id !== req.user.id
+      || !decodedRefresh.companyId
+      || decodedRefresh.companyId !== req.user.companyId
+      || (decodedRefresh.centralTenantId || null) !== (req.user.centralTenantId || null)
+    ) {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Refresh token does not belong to this session.', 401);
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    const logoutLockKey = `refresh-revoke:${req.user.companyId}:${tokenHash}`;
+    await req.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${logoutLockKey}, 0))::text AS lock_acquired`;
+      const existing = await tx.token_blacklist.findFirst({
+        where: { token_hash: tokenHash },
+        select: { id: true },
+      });
+      if (!existing) {
+        await tx.token_blacklist.create({
           data: {
             token_hash: tokenHash,
             user_id: req.user.id,
-            expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            expires_at: decodedRefresh.exp
+              ? new Date(decodedRefresh.exp * 1000)
+              : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           },
         });
-      } catch (error) {
-        if (!['P2002', '23505'].includes(error.code)) throw error;
-        // Duplicate means this exact refresh token was already revoked.
       }
-    }
+    });
     res.clearCookie('refreshToken');
     return sendSuccess(res, null, 'Logged out successfully');
   } catch (error) {
@@ -707,19 +733,23 @@ router.post('/forgot-password', async (req, res) => {
       return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
     }
 
-    // Keep reset-token creation and email delivery in the same selected
-    // tenant database. This prevents cross-workspace token/database mismatch.
-    await activeDb.password_resets.deleteMany({ where: { user_id: user.id } });
+    // Rotate reset tokens atomically per user. Concurrent forgot-password
+    // requests cannot leave multiple simultaneously valid reset links.
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    await activeDb.password_resets.create({
-      data: {
-        user_id: user.id,
-        token_hash: tokenHash,
-        type: 'reset',
-        expires_at: new Date(Date.now() + 60 * 60 * 1000),
-      },
-    });
+    const resetLockKey = `password-reset:${user.company_id}:${user.id}`;
+    await activeDb.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${resetLockKey}, 0))::text AS lock_acquired`;
+      await tx.password_resets.deleteMany({ where: { user_id: user.id } });
+      await tx.password_resets.create({
+        data: {
+          user_id: user.id,
+          token_hash: tokenHash,
+          type: 'reset',
+          expires_at: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
 
     const subdomain = tenantContext.subdomain || resolution.tenant.subdomain || 'app';
     const resetLink = process.env.NODE_ENV === 'development'
@@ -762,30 +792,68 @@ router.post('/reset-password', async (req, res) => {
     if (!req.db) return sendError(res, ERROR_CODES.SERVER, 'Server configuration error.', 500);
     const tokenHash   = crypto.createHash('sha256').update(token).digest('hex');
     const resetRecord = await req.db.password_resets.findFirst({
-      where: { token_hash: tokenHash, used: false, expires_at: { gt: new Date() } },
+      where: {
+        token_hash: tokenHash,
+        type: 'reset',
+        used: false,
+        expires_at: { gt: new Date() },
+      },
+      include: {
+        user: {
+          select: { id: true, company_id: true, is_active: true, deleted_at: true },
+        },
+      },
     });
-    if (!resetRecord) return sendError(res, ERROR_CODES.VALIDATION, 'INVALID_TOKEN', 400);
+    if (!resetRecord?.user || !resetRecord.user.is_active || resetRecord.user.deleted_at) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'INVALID_TOKEN', 400);
+    }
     const passwordHash = await bcrypt.hash(newPassword, 12);
+    const resetLockKey = `password-reset:${resetRecord.user.company_id}:${resetRecord.user_id}`;
     const updatedByReset = await req.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${resetLockKey}, 0))::text AS lock_acquired`;
       const claimed = await tx.password_resets.updateMany({
         where: {
           id: resetRecord.id,
+          user_id: resetRecord.user_id,
           token_hash: tokenHash,
+          type: 'reset',
           used: false,
           expires_at: { gt: new Date() },
         },
         data: { used: true },
       });
       if (claimed.count !== 1) throw new Error('INVALID_RESET_TOKEN');
-      return tx.users.update({
-        where: { id: resetRecord.user_id },
+
+      const updated = await tx.users.updateMany({
+        where: {
+          id: resetRecord.user_id,
+          company_id: resetRecord.user.company_id,
+          is_active: true,
+          deleted_at: null,
+        },
         data: {
           password_hash: passwordHash,
           is_first_login: false,
           token_version: { increment: 1 },
         },
       });
-    });
+      if (updated.count !== 1) throw new Error('INVALID_RESET_TOKEN');
+
+      // Consume any other outstanding reset/setup tokens for this user too.
+      await tx.password_resets.updateMany({
+        where: { user_id: resetRecord.user_id, used: false },
+        data: { used: true },
+      });
+      return tx.users.findFirst({
+        where: {
+          id: resetRecord.user_id,
+          company_id: resetRecord.user.company_id,
+          is_active: true,
+          deleted_at: null,
+        },
+        select: { id: true, company_id: true },
+      });
+    }, { isolationLevel: 'Serializable' });
     eventNotifier.notifyPasswordChanged({
       db: req.db,
       tenantId: req.tenant?.id || null,
@@ -812,15 +880,53 @@ router.post('/change-password', auth, async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Password must be 8+ characters with uppercase, number, and special character', 400);
     }
     if (!req.db) return sendError(res, ERROR_CODES.SERVER, 'Server configuration error.', 500);
-    const user = await req.db.users.findUnique({ where: { id: req.user.id } });
+    const user = await req.db.users.findFirst({
+      where: {
+        id: req.user.id,
+        company_id: req.user.companyId,
+        is_active: true,
+        deleted_at: null,
+      },
+      select: {
+        id: true,
+        company_id: true,
+        email: true,
+        password_hash: true,
+        token_version: true,
+      },
+    });
     if (!user) return sendError(res, ERROR_CODES.NOT_FOUND, 'User not found.', 404);
     const valid = await bcrypt.compare(currentPassword, user.password_hash);
     if (!valid) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'WRONG_PASSWORD', 401);
     const sameAsOld = await bcrypt.compare(newPassword, user.password_hash);
     if (sameAsOld) return sendError(res, ERROR_CODES.VALIDATION, 'New password must be different from your current password', 400);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    const changedUser = await req.db.users.update({ where: { id: user.id }, data: { password_hash: passwordHash, is_first_login: false, token_version: { increment: 1 } } });
-    const updatedUser = await req.db.users.findUnique({ where: { id: user.id }, include: { employee: true } });
+    const changed = await req.db.users.updateMany({
+      where: {
+        id: user.id,
+        company_id: user.company_id,
+        is_active: true,
+        deleted_at: null,
+        token_version: user.token_version,
+      },
+      data: {
+        password_hash: passwordHash,
+        is_first_login: false,
+        token_version: { increment: 1 },
+      },
+    });
+    if (changed.count !== 1) {
+      return sendError(res, ERROR_CODES.CONFLICT, 'Password changed in another active session. Please sign in again.', 409);
+    }
+    const changedUser = { id: user.id, company_id: user.company_id };
+    const updatedUser = await req.db.users.findFirst({
+      where: { id: user.id, company_id: user.company_id, is_active: true, deleted_at: null },
+      select: {
+        id: true,
+        email: true,
+        employee: { select: { first_name: true } },
+      },
+    });
     if (updatedUser) {
       try {
         await emailSvc.sendCustom(req.db, req.tenant?.id, {
