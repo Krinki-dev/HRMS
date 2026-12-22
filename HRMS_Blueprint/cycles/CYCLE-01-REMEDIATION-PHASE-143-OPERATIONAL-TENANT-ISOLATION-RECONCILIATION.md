@@ -760,3 +760,20 @@ The backend consent/withdrawal controls are now implemented, but the issue canno
 - Historical local-disk photos have not been copied to MinIO. No approved migration/copy plan or execution authorization exists; existing legacy reads remain for continuity.
 - The additive consent migration remains unapplied. No tests, CI, runtime verification, deployment, production/customer DB access, or historical photo movement was performed, per operator instruction.
 - GAP-0037 remains OPEN pending those decisions and later testing/runtime evidence.
+
+## GAP-0037 coding completion tranche — SQL and legacy storage migration preparation (2026-12-22)
+
+- Hardened the consent SQL migration with a tenant-operational schema preflight, conditional company-scoped employee unique-key support, re-runnable foreign-key/check-constraint creation, history/active lookup indexes and the SQL-managed partial unique active-consent index.
+- Aligned the Prisma consent model's active-lookup index with the company-scoped runtime query. The partial unique index remains SQL-managed.
+- Added an explicit tenant-operational SQL migration runner. It defaults to a no-connect preview and requires `--apply` plus exact database-name confirmation before executing the migration against `EMPLOYEE_PHOTO_MIGRATION_DIRECT_URL`. It does not use Central DB credentials.
+- Added a consent-aware legacy photo copy utility. It is dry-run by default, requires company ID confirmation for apply, processes only one supplied company in the selected operational DB, skips employees without active consent, validates file paths/signatures, strips metadata, scans with ClamAV, copies to private MinIO, rechecks employee row ownership/path and active consent under a row lock, and never deletes source files.
+- Existing photo reads now fail closed when there is no active employee consent. Existing historical photos are not treated as proof of consent.
+- Added npm commands and environment placeholders for the two guarded migration utilities. Documented target DB separation, execution preconditions, commands, no-delete behavior and the existing legacy SQL Server Prisma migration-history limitation in `backend/db-migrations/README.md`.
+- Relevant source commits: `179b4e47` (photo read consent gate), `4405d75c` (Prisma index), `6e970f8a` (SQL migration), `84e27385` / `1dd63b16` (legacy photo migration utility), `3180498d` (guarded SQL runner), `d223d833` (npm commands), `22625825` (environment example), `ffd1e305` (migration runbook).
+
+### Remaining non-coding / execution gates
+
+- No approved photo-retention duration exists. Age-based deletion of original local files, MinIO photos or consent-history records is not implemented; an owner-approved retention schedule is required.
+- The SQL migration and legacy-photo copy utility have been prepared but **not executed**. They require a selected tenant operational database, verified restorable backup, reviewed PostgreSQL operational schema/role and an approved migration window.
+- Employees without active consent are deliberately skipped by the legacy-copy utility; their historical local photos remain stored but are not served until consent is granted.
+- No tests, CI, runtime verification, deployment or customer-data movement was performed, per operator instruction. GAP-0037 remains OPEN pending the retention decision and controlled migration execution, followed by the separately deferred verification phase.
