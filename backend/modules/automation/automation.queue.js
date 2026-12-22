@@ -105,7 +105,7 @@ async function processDurableJob(job) {
 
   const tenantContext = await authService.resolveTenantDbById(tenantId);
   if (!tenantContext?.url) throw new Error('AUTOMATION_TENANT_DATABASE_UNAVAILABLE');
-  if (tenantContext.tenant?.id && tenantContext.tenant.id !== tenantId) {
+  if (tenantContext.tenantId !== tenantId) {
     throw new Error('AUTOMATION_TENANT_CONTEXT_MISMATCH');
   }
 
@@ -119,7 +119,13 @@ async function processDurableJob(job) {
 
   try {
     const { aadhaarNumberEncrypted: _encrypted, ...safePayload } = payload;
-    await runWorker(taskId, { ...safePayload, aadhaarNumber, companyId, db });
+    await runWorker(taskId, {
+      ...safePayload,
+      aadhaarNumber,
+      companyId,
+      centralTenantId: tenantId,
+      db,
+    });
   } catch (error) {
     const finalAttempt = job.attemptsMade + 1 >= Number(job.opts.attempts || 1);
     if (finalAttempt) {
