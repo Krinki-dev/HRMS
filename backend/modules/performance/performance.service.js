@@ -237,36 +237,42 @@ const performanceService = {
   },
 
   approveGoal: async (db, companyId, approverId, id) => {
-    const approver = await db.users.findFirst({
-      where: { id: approverId, company_id: companyId, is_active: true, deleted_at: null },
-      select: { id: true },
-    });
-    if (!approver) throw new Error('NOT_FOUND');
-    const goal = await db.performance_goals.findFirst({
-      where: { id, cycle: { company_id: companyId } },
-    });
-    if (!goal) throw new Error('NOT_FOUND');
-    await requireCompanyEmployee(db, companyId, goal.employee_id);
-    const updated = await db.performance_goals.updateMany({
-      where: { id: goal.id, employee_id: goal.employee_id, cycle: { company_id: companyId } },
-      data: { status: 'approved', approved_by: approverId },
-    });
-    if (updated.count !== 1) throw new Error('NOT_FOUND');
-    return db.performance_goals.findFirst({ where: { id: goal.id, cycle: { company_id: companyId } } });
+    return db.$transaction(async (tx) => {
+      const approver = await tx.users.findFirst({
+        where: { id: approverId, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
+      });
+      if (!approver) throw new Error('NOT_FOUND');
+      const goal = await tx.performance_goals.findFirst({
+        where: { id, cycle: { company_id: companyId } },
+      });
+      if (!goal) throw new Error('NOT_FOUND');
+      await requireCompanyEmployee(tx, companyId, goal.employee_id);
+      const updated = await tx.performance_goals.updateMany({
+        where: { id: goal.id, employee_id: goal.employee_id, cycle_id: goal.cycle_id, cycle: { company_id: companyId } },
+        data: { status: 'approved', approved_by: approverId },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.performance_goals.findFirst({
+        where: { id: goal.id, employee_id: goal.employee_id, cycle_id: goal.cycle_id, cycle: { company_id: companyId } },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   deleteGoal: async (db, companyId, employeeId, id) => {
-    await requireCompanyEmployee(db, companyId, employeeId);
-    const goal = await db.performance_goals.findFirst({
-      where: { id, employee_id: employeeId, cycle: { company_id: companyId } },
-    });
-    if (!goal) throw new Error('NOT_FOUND');
-    if (goal.status === 'approved') throw new Error('CANNOT_DELETE_APPROVED');
-    const deleted = await db.performance_goals.deleteMany({
-      where: { id: goal.id, employee_id: employeeId, cycle: { company_id: companyId } },
-    });
-    if (deleted.count !== 1) throw new Error('NOT_FOUND');
-    return { deleted: true };
+    return db.$transaction(async (tx) => {
+      await requireCompanyEmployee(tx, companyId, employeeId);
+      const goal = await tx.performance_goals.findFirst({
+        where: { id, employee_id: employeeId, cycle: { company_id: companyId } },
+      });
+      if (!goal) throw new Error('NOT_FOUND');
+      if (goal.status === 'approved') throw new Error('CANNOT_DELETE_APPROVED');
+      const deleted = await tx.performance_goals.deleteMany({
+        where: { id: goal.id, employee_id: employeeId, cycle_id: goal.cycle_id, cycle: { company_id: companyId } },
+      });
+      if (deleted.count !== 1) throw new Error('NOT_FOUND');
+      return { deleted: true };
+    }, { isolationLevel: 'Serializable' });
   },
 
   getMyAppraisal: async (db, companyId, employeeId, cycleId) => {
@@ -369,7 +375,7 @@ const performanceService = {
   submitManagerAppraisal: async (db, companyId, managerId, data) => {
     return db.$transaction(async (tx) => {
       const manager = await tx.users.findFirst({
-        where: { id: managerId, company_id: companyId, is_active: true },
+        where: { id: managerId, company_id: companyId, is_active: true, deleted_at: null },
         select: { id: true },
       });
       if (!manager) throw new Error('NOT_FOUND');
