@@ -1,4 +1,4 @@
-﻿const { encrypt, decrypt } = require('../../shared/utils/encryption');
+const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const toRupees = (paise)  => (paise / 100).toFixed(2);
 const toPaise  = (rupees) => Math.round(parseFloat(rupees) * 100);
 
@@ -500,35 +500,42 @@ const complianceService = {
   },
 
   saveDeclaration: async (db, employeeId, companyId, data) => {
-    const employee = await db.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!employee) throw new Error('NOT_FOUND');
-    const fy = data.financialYear || getCurrentFY();
+    return db.$transaction(async (tx) => {
+      const employee = await tx.employees.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!employee) throw new Error('NOT_FOUND');
+      const fy = data.financialYear || getCurrentFY();
+      const existing = await tx.tds_declarations.findFirst({
+        where: { employee_id: employee.id, financial_year: fy },
+      });
+      const payload = {
+        regime: data.regime || 'new',
+        hra_rent: toPaise(data.hraRent || 0),
+        landlord_pan: data.landlordPan || null,
+        section_80c: toPaise(data.section80c || 0),
+        section_80d: toPaise(data.section80d || 0),
+        section_80g: toPaise(data.section80g || 0),
+        home_loan_interest: toPaise(data.homeLoanInterest || 0),
+        lta: toPaise(data.lta || 0),
+        submitted_at: new Date(),
+      };
 
-    const existing = await db.tds_declarations.findFirst({
-      where: { employee_id: employee.id, financial_year: fy },
-    });
-
-    const payload = {
-      regime:              data.regime || 'new',
-      hra_rent:            toPaise(data.hraRent || 0),
-      landlord_pan:        data.landlordPan || null,
-      section_80c:         toPaise(data.section80c || 0),
-      section_80d:         toPaise(data.section80d || 0),
-      section_80g:         toPaise(data.section80g || 0),
-      home_loan_interest:  toPaise(data.homeLoanInterest || 0),
-      lta:                 toPaise(data.lta || 0),
-      submitted_at:        new Date(),
-    };
-
-    if (existing) {
-      return db.tds_declarations.update({ where: { id: existing.id }, data: payload });
-    }
-    return db.tds_declarations.create({
-      data: { employee_id: employee.id, financial_year: fy, ...payload },
-    });
+      if (existing) {
+        const updated = await tx.tds_declarations.updateMany({
+          where: { id: existing.id, employee_id: employee.id },
+          data: payload,
+        });
+        if (updated.count !== 1) throw new Error('NOT_FOUND');
+        return tx.tds_declarations.findFirst({
+          where: { id: existing.id, employee_id: employee.id, financial_year: fy },
+        });
+      }
+      return tx.tds_declarations.create({
+        data: { employee_id: employee.id, financial_year: fy, ...payload },
+      });
+    }, { isolationLevel: 'Serializable' });
   },
 
   generateForm16: async (db, companyId, financialYear) => {
@@ -655,15 +662,17 @@ const complianceService = {
     });
     if (!filing) throw new Error('NOT_FOUND');
 
-    return db.compliance_filings.update({
-      where: { id: filingId },
+    const updated = await db.compliance_filings.updateMany({
+      where: { id: filing.id, company_id: companyId },
       data: {
-        status:         'filed',
-        filed_at:       new Date(),
-        ack_number:     ackNumber     || null,
+        status: 'filed',
+        filed_at: new Date(),
+        ack_number: ackNumber || null,
         challan_number: challanNumber || null,
       },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return db.compliance_filings.findFirst({ where: { id: filing.id, company_id: companyId } });
   },
 
 };
