@@ -251,6 +251,8 @@ router.post(
   ctrl.restore
 );
 
+router.post('/:id/photo/consent', ctrl.grantPhotoConsent);
+router.delete('/:id/photo/consent', ctrl.withdrawPhotoConsent);
 router.get('/:id/photo', checkPermission('employees', 'view'), ctrl.getPhoto);
 
 router.put(
