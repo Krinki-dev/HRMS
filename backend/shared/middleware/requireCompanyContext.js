@@ -37,7 +37,7 @@ module.exports = async function requireCompanyContext(req, res, next) {
         id: true,
         employee_id: true,
         role_id: true,
-        role: { select: { company_id: true, is_system: true, deleted_at: true } },
+        role: { select: { company_id: true, is_system: true, deleted_at: true, name: true, permissions: true } },
       },
     });
     const roleIsCompanyOwned = user?.role?.company_id === companyId;
@@ -76,6 +76,12 @@ module.exports = async function requireCompanyContext(req, res, next) {
 
     req.user.companyId = companyId;
     req.user.employeeId = user.employee_id || null;
+    // JWT role/permission claims can outlive a role edit or be forged in a
+    // stale session. Resolve the active role from this Operational database
+    // on every protected request before any route permission middleware runs.
+    req.user.role = user.role.name;
+    req.user.permissions = user.role.permissions;
+    delete req.user._parsedPermissions;
     req.operationalCompanyId = companyId;
     req.operationalUser = user;
     return next();
