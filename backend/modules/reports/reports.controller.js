@@ -139,7 +139,10 @@ exports.getPayrollSummary = async (req, res) => {
         is: {
           company_id: companyId,
           deleted_at: null,
-          ...(departmentId ? { department_id: departmentId } : {}),
+          ...(departmentId ? {
+            department_id: departmentId,
+            department: { is: { company_id: companyId } },
+          } : {}),
         },
       },
     };
