@@ -62,9 +62,9 @@ module.exports = async function requireCompanyContext(req, res, next) {
           company_id: companyId,
           deleted_at: null,
         },
-        select: { id: true },
+        select: { id: true, status: true },
       });
-      if (!employee) {
+      if (!employee || employee.status === 'terminated') {
         return sendError(
           res,
           ERROR_CODES.FORBIDDEN,
