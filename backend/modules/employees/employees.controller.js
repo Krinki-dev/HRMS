@@ -244,6 +244,9 @@ module.exports = {
           error: cleanupError.message,
         });
       });
+      if (error.message === 'EMPLOYEE_PHOTO_CONSENT_REQUIRED') {
+        return sendError(res, ERROR_CODES.FORBIDDEN, 'The employee must grant photo consent before a photo can be uploaded.', 403);
+      }
       throw error;
     }
   }),
