@@ -82,7 +82,11 @@ async function runWorker(taskId, payload) {
   // Central tenant ID alone does not prove that the supplied company ID belongs
   // to the resolved tenant database, and task IDs are not globally trusted.
   const company = await db.companies.findFirst({
-    where: { id: companyId },
+    where: {
+      id: companyId,
+      is_active: true,
+      deleted_at: null,
+    },
     select: { id: true },
   });
   if (!company) throw new Error('AUTOMATION_COMPANY_CONTEXT_MISMATCH');
