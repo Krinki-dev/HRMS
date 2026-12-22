@@ -962,3 +962,11 @@ For every future code correction, update this section in this file in the same d
 - Source commit: `7d9972e1238447fff44babc631e8e881ef8fdb72` — `backend/modules/reports/reports.controller.js`.
 
 **Disposition:** One concrete nested-reference ownership gap corrected in source. Not tested (owner instruction); no test files edited or run. GAP-0002 remains open and this is not full certification. Model matrix status unchanged: 70 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. No schema or data changes, migrations, deployment, `main` changes or merge.
+
+### Batch 44 — GAP-0002 employee service source integrity repair (2026-12-22)
+
+- The employee service file on the working branch contained a malformed duplicate tail after its completed `module.exports = employeeService;` statement. The trailing fragment began with an orphaned `, 'i');` and then repeated a partial employee-photo-consent/storage implementation through a second export. This made the JavaScript module syntactically invalid and left duplicated, unreachable service source in the file.
+- Confirmed the canonical module boundary: the first export follows the complete employee service object, including the branch's active employee photo, bank-account, document, login and import operations. The malformed content after that export was removed; the valid service body was retained.
+- Source commit: `8426ee1210c6228708d72fa86d045bb6d10881a5` — `backend/modules/employees/employees.service.js`.
+
+**Disposition:** Removed malformed duplicate source tail. Not tested or syntax-checked (owner instruction to defer verification); no test files edited or run. The repair restores a single module export and removes the orphaned fragment. GAP-0002 remains open; this is not a verification or certification claim. No schema/data changes, migrations, deployment, `main` changes or merge.
