@@ -49,10 +49,10 @@ async function issueCandidateVerificationLink({
 
   const created = await withTenantRLS(centralPrisma, centralTenantId, async (tx) => {
     // Serialize link rotation for this exact tenant/company/candidate tuple.
-    await tx.$executeRaw`
+    await tx.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(
         'candidate-verification:' || ${centralTenantId} || ':' || ${companyId} || ':' || ${candidateId}, 0
-      ))
+      ))::text AS lock_acquired
     `;
     await tx.$executeRaw`
       UPDATE candidate_verification_sessions
@@ -108,10 +108,10 @@ async function issueEmployeeVerificationLink({
 
   const created = await withTenantRLS(centralPrisma, centralTenantId, async (tx) => {
     // Serialize link rotation for this exact tenant/company/employee tuple.
-    await tx.$executeRaw`
+    await tx.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(
         'employee-verification:' || ${centralTenantId} || ':' || ${companyId} || ':' || ${employeeId}, 0
-      ))
+      ))::text AS lock_acquired
     `;
     await tx.$executeRaw`
       UPDATE candidate_verification_sessions
@@ -186,6 +186,7 @@ async function getCandidateVerificationSession({ db, centralTenantId, token }) {
     where: { id: session.company_id, is_active: true, deleted_at: null },
     select: { name: true, legal_name: true, email: true },
   });
+  if (!company) throw new Error('CANDIDATE_SESSION_NOT_FOUND');
 
   return {
     candidateName: [person.first_name, person.last_name].filter(Boolean).join(' '),
