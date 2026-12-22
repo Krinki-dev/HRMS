@@ -11,7 +11,7 @@
     const trainingIds = trainings.map((training) => training.id);
     if (!trainingIds.length) return [];
     const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId },
+      where: { company_id: companyId, deleted_at: null },
       select: { id: true },
     });
     const employeeIds = companyEmployees.map((employee) => employee.id);
@@ -179,8 +179,15 @@
     if (!training) throw new Error('NOT_FOUND');
 
     const uniqueEmployeeIds = [...new Set(employeeIds)];
+    if (nominatedBy) {
+      const nominator = await tx.users.findFirst({
+        where: { id: nominatedBy, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
+      });
+      if (!nominator) throw new Error('NOT_FOUND');
+    }
     const employees = uniqueEmployeeIds.length ? await tx.employees.findMany({
-      where: { id: { in: uniqueEmployeeIds }, company_id: companyId },
+      where: { id: { in: uniqueEmployeeIds }, company_id: companyId, deleted_at: null },
       select: { id: true },
     }) : [];
     if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
@@ -224,7 +231,7 @@
 
     const employeeIds = [...new Set(records.map((record) => record.employeeId))];
     const employees = employeeIds.length ? await tx.employees.findMany({
-      where: { id: { in: employeeIds }, company_id: companyId },
+      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
       select: { id: true },
     }) : [];
     if (employees.length !== employeeIds.length) throw new Error('NOT_FOUND');
@@ -274,7 +281,7 @@
       });
       if (!training) throw new Error('NOT_FOUND');
       const employee = await tx.employees.findFirst({
-        where: { id: employeeId, company_id: companyId },
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
         select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
@@ -308,7 +315,7 @@
 
   myTrainings: async (db, companyId, employeeId) => {
     if (!employeeId) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId }, select: { id: true } });
+    const employee = await db.employees.findFirst({ where: { id: employeeId, company_id: companyId, deleted_at: null }, select: { id: true } });
     if (!employee) throw new Error('NOT_FOUND');
     const nominations = await db.training_nominations.findMany({
       where: {
