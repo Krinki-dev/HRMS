@@ -74,7 +74,7 @@ const rolesService = {
   update: async (db, companyId, id, data) => db.$transaction(async (tx) => {
     // Serialize role edits/deletion/assignment against this company-owned row.
     const lockedRoles = await tx.$queryRaw`
-      SELECT id, is_system
+      SELECT id, is_system, name, description, permissions
       FROM roles
       WHERE id = ${id}
         AND company_id = ${companyId}
@@ -88,9 +88,9 @@ const rolesService = {
     const updated = await tx.roles.updateMany({
       where: { id, company_id: companyId, deleted_at: null, is_system: false },
       data: {
-        name:        data.name        || (await tx.roles.findFirst({ where: { id, company_id: companyId }, select: { name: true } }))?.name,
-        description: data.description,
-        ...(data.permissions ? { permissions: JSON.stringify(data.permissions) } : {}),
+        name:        data.name        || role.name,
+        description: data.description ?? role.description,
+        permissions: data.permissions ? JSON.stringify(data.permissions) : role.permissions,
       },
     });
     if (updated.count !== 1) throw new Error('NOT_FOUND');
