@@ -1,4 +1,4 @@
-﻿const logger = require('../../shared/utils/logger');
+const logger = require('../../shared/utils/logger');
 const emailService = require('../../shared/utils/emailService');
 const { randomUUID } = require('node:crypto');
 const { decrypt } = require('../../shared/utils/encryption');
@@ -484,18 +484,20 @@ const payrollService = {
           });
         }
 
-        const updatedRun = await tx.payroll_runs.update({
-          where: { id: runId },
+        const runUpdate = await tx.payroll_runs.updateMany({
+          where: { id: runId, company_id: companyId, status: 'draft' },
           data: {
-            total_employees:  payslips.length,
-            total_gross:      totalGross,
+            total_employees: payslips.length,
+            total_gross: totalGross,
             total_deductions: totalDeductions,
-            total_net:        totalNet,
-            status:           'processed',
-            processed_at:     new Date(),
-            processed_by:     processedBy,
+            total_net: totalNet,
+            status: 'processed',
+            processed_at: new Date(),
+            processed_by: processedBy,
           },
         });
+        if (runUpdate.count !== 1) throw new Error('PAYROLL_RUN_STATE_CHANGED');
+        const updatedRun = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
 
         return { run: updatedRun, payslipCount: payslips.length };
         }, { isolationLevel: 'Serializable' });
@@ -705,8 +707,13 @@ const payrollService = {
       select: { id: true, employee_id: true },
     });
     await assertCompanyPayrollBonuses(tx, companyId, runBonuses);
-    await tx.payroll_bonuses.deleteMany({ where: { id: { in: runBonuses.map((bonus) => bonus.id) } } });
-    await tx.payroll_runs.delete({ where: { id: runId } });
+    await tx.payroll_bonuses.deleteMany({
+      where: { id: { in: runBonuses.map((bonus) => bonus.id) }, payroll_run_id: runId },
+    });
+    const deletedRun = await tx.payroll_runs.deleteMany({
+      where: { id: run.id, company_id: companyId },
+    });
+    if (deletedRun.count !== 1) throw new Error('NOT_FOUND');
     return { deleted: true };
   }, { isolationLevel: 'Serializable' }),
 
@@ -853,9 +860,23 @@ const payrollService = {
     const finalValues = { ...payslip, ...updateData };
     const totalDeductions = finalValues.pf_employee + finalValues.esi_employee + finalValues.pt + finalValues.tds + finalValues.other_deductions;
     const netSalary = Math.max(0, finalValues.gross + finalValues.other_earnings - totalDeductions);
-    const updated = await tx.payslips.update({
-      where: { id: payslip.id },
+    const payslipUpdate = await tx.payslips.updateMany({
+      where: {
+        id: payslip.id,
+        payroll_run_id: runId,
+        employee_id: empId,
+        employee: { company_id: companyId, deleted_at: null },
+      },
       data: { ...updateData, total_deductions: totalDeductions, net_salary: netSalary },
+    });
+    if (payslipUpdate.count !== 1) throw new Error('NOT_FOUND');
+    const updated = await tx.payslips.findFirst({
+      where: {
+        id: payslip.id,
+        payroll_run_id: runId,
+        employee_id: empId,
+        employee: { company_id: companyId, deleted_at: null },
+      },
     });
 
     const totals = await tx.payslips.aggregate({
@@ -863,8 +884,8 @@ const payrollService = {
       _sum: { gross: true, other_earnings: true, total_deductions: true, net_salary: true },
       _count: { _all: true },
     });
-    await tx.payroll_runs.update({
-      where: { id: runId },
+    const runUpdate = await tx.payroll_runs.updateMany({
+      where: { id: runId, company_id: companyId, status: 'processed' },
       data: {
         total_employees: totals._count._all,
         total_gross: (totals._sum.gross || 0) + (totals._sum.other_earnings || 0),
@@ -872,6 +893,7 @@ const payrollService = {
         total_net: totals._sum.net_salary || 0,
       },
     });
+    if (runUpdate.count !== 1) throw new Error('PAYROLL_RUN_STATE_CHANGED');
 
     return updated;
   }),
@@ -921,7 +943,10 @@ const payrollService = {
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
-    await tx.payroll_bonuses.delete({ where: { id: bonus.id } });
+    const deleted = await tx.payroll_bonuses.deleteMany({
+      where: { id: bonus.id, payroll_run_id: runId, employee_id: employee.id },
+    });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
     return { deleted: true };
   }, { isolationLevel: 'Serializable' }),
 
@@ -965,13 +990,12 @@ const payrollService = {
     });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     const components = data.components === undefined ? s.components : JSON.stringify(validateSalaryComponents(data.components));
-    return db.salary_structures.update({
-      where: { id },
-      data: {
-        name:       data.name?.trim() || s.name,
-        components,
-      },
+    const updated = await db.salary_structures.updateMany({
+      where: { id: s.id, company_id: companyId, deleted_at: null },
+      data: { name: data.name?.trim() || s.name, components },
     });
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return db.salary_structures.findFirst({ where: { id: s.id, company_id: companyId, deleted_at: null } });
   },
 
   deleteSalaryStructure: async (db, id, companyId) => {
@@ -981,7 +1005,12 @@ const payrollService = {
       where: { salary_structure_id: id, employee: { company_id: companyId } },
     });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
-    return db.salary_structures.update({ where: { id }, data: { deleted_at: new Date() } });
+    const deleted = await db.salary_structures.updateMany({
+      where: { id: s.id, company_id: companyId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
   },
 
   getEmployeeSalary: async (db, empId, companyId) => {
@@ -1096,15 +1125,36 @@ const payrollService = {
     };
 
     if (sameEffectiveDay) {
-      return tx.employee_salaries.update({
-        where: { id: current.id },
+      const updated = await tx.employee_salaries.updateMany({
+        where: {
+          id: current.id,
+          employee_id: employeeId,
+          salary_structure_id: salaryStructureId,
+          employee: { company_id: companyId, deleted_at: null },
+          salary_structure: { company_id: companyId, deleted_at: null },
+        },
         data: salaryData,
+      });
+      if (updated.count !== 1) throw new Error('SALARY_OWNERSHIP_CHANGED');
+      return tx.employee_salaries.findFirst({
+        where: {
+          id: current.id,
+          employee_id: employeeId,
+          salary_structure_id: salaryStructureId,
+          employee: { company_id: companyId, deleted_at: null },
+          salary_structure: { company_id: companyId, deleted_at: null },
+        },
       });
     }
 
     if (current) {
       await tx.employee_salaries.updateMany({
-        where: { employee_id: employeeId, effective_to: null },
+        where: {
+          employee_id: employeeId,
+          effective_to: null,
+          employee: { company_id: companyId, deleted_at: null },
+          salary_structure: { company_id: companyId, deleted_at: null },
+        },
         data: { effective_to: effectiveFrom },
       });
     }
