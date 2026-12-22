@@ -262,14 +262,21 @@ const authService = {
     const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    await db.otp_store.create({
-      data: {
-        identifier,
-        otp_hash: otpHash,
-        purpose,
-        expires_at: expiresAt,
-      },
-    });
+    const lockKey = `${identifier}:${purpose}`;
+    await db.$transaction(async (tx) => {
+      // Keep one current code per tenant/company/email/purpose. Serialize
+      // resend and verify operations so an older code cannot race a new send.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_acquired`;
+      await tx.otp_store.deleteMany({ where: { identifier, purpose } });
+      await tx.otp_store.create({
+        data: {
+          identifier,
+          otp_hash: otpHash,
+          purpose,
+          expires_at: expiresAt,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
 
     await emailSvc.sendOTP(db, companyId, {
       email,
@@ -284,7 +291,11 @@ const authService = {
   async verifyOtp(db, tenantId, companyId, email, otp, purpose) {
     const identifier = buildOtpIdentifier(tenantId, companyId, email);
     const now = new Date();
+    const lockKey = `${identifier}:${purpose}`;
     return db.$transaction(async (tx) => {
+      // Serialize concurrent verification attempts and resends for this exact
+      // tenant/company/email/purpose namespace.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_acquired`;
       const otpRecord = await tx.otp_store.findFirst({
         where: {
           identifier,
