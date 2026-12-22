@@ -26,6 +26,10 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Document storage reference is invalid for this company.', 400);
     if (e.message === 'INVALID_PHOTO_STORAGE_OWNERSHIP')
       return sendError(res, ERROR_CODES.VALIDATION, 'Photo storage reference is invalid for this company.', 400);
+    if (e.message === 'EMPLOYEE_PHOTO_CONSENT_REQUIRED')
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'The employee must grant photo consent before a photo can be uploaded.', 403);
+    if (e.message === 'PHOTO_WITHDRAWAL_CLEANUP_FAILED')
+      return sendError(res, ERROR_CODES.SERVER, 'Consent was withdrawn and the photo was removed from the profile, but storage cleanup needs administrator attention.', 503);
     if (e.message === 'MALWARE_DETECTED')
       return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded document failed malware scanning.', 422);
     if (['MALWARE_SCANNER_NOT_CONFIGURED', 'MALWARE_SCANNER_TIMEOUT', 'MALWARE_SCANNER_INVALID_RESPONSE', 'MALWARE_SCANNER_UNAVAILABLE'].includes(e.message))
@@ -149,6 +153,15 @@ module.exports = {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Pragma', 'no-cache');
     sendSuccess(res, await svc.unmask(req.db, req.user.companyId, req.params.id, actor(req)));
+  }),
+
+  getPhotoConsent: wrap(async (req, res) => {
+    if (!req.user?.employeeId || req.user.employeeId !== req.params.id) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Only the employee may view their own photo-consent status.', 403);
+    }
+    const result = await svc.getPhotoConsent(req.db, req.user.companyId, req.params.id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendSuccess(res, result);
   }),
 
   grantPhotoConsent: wrap(async (req, res) => {
