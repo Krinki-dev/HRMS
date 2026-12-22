@@ -731,3 +731,16 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - The test exposed a real cursor bug: the list query did not skip the cursor row. Added skip: 1 when a cursor is present and deterministic created_at/id ordering.
 - Exact verified code/test head bc8cf3e06435f5243e8b0975cd86154a554e3986: Backend Tests run 50031192564 (#3910), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50031192479 (#3251), **passed**.
 - Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
+
+## Employee photo consent implementation — GAP-0037 follow-up (2026-12-22)
+
+- Added an additive Operational Prisma model and SQL migration for employee photo-consent history. Consent records are company/employee scoped, record notice version, consent time, actor, IP and user-agent metadata, and retain withdrawn history. A partial unique index permits only one active consent per employee.
+- Added employee-self-only consent grant and withdrawal endpoints. A linked employee session must match the target employee; HR/admin sessions cannot grant or withdraw consent on an employee's behalf.
+- Photo upload now fails closed unless an active employee consent record exists. The consent check is performed while holding the employee row lock in the same transaction as the photo reference update, preventing a concurrent withdrawal from being bypassed by an upload already in flight.
+- Withdrawal revokes the active consent, clears the employee photo reference, and attempts deletion of the associated private MinIO object or a validated legacy local photo. Consent history is retained and the action is audit logged.
+- Migration file: `backend/db-migrations/20261222_employee_photo_consent.sql`. It is additive and has not been applied to any database.
+- No tests, CI, deployment, database migration execution, customer data movement or post-change verification were run, per operator instruction.
+
+### GAP-0037 remains OPEN
+
+The backend consent/withdrawal controls are now implemented, but the issue cannot be marked complete. The employee-facing consent notice/UI has not yet been integrated; a documented retention schedule and automated retention/deletion workflow are still undefined; legacy local photos have not been migrated to private object storage or reconciled; and no exact-head CI/runtime evidence is available. Existing legacy photo reads remain for continuity. Do not infer that the migration has been applied or that the controls have been verified in a running environment.
