@@ -902,21 +902,33 @@ router.post('/change-password', auth, async (req, res) => {
     const sameAsOld = await bcrypt.compare(newPassword, user.password_hash);
     if (sameAsOld) return sendError(res, ERROR_CODES.VALIDATION, 'New password must be different from your current password', 400);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    const changed = await req.db.users.updateMany({
-      where: {
-        id: user.id,
-        company_id: user.company_id,
-        is_active: true,
-        deleted_at: null,
-        token_version: user.token_version,
-      },
-      data: {
-        password_hash: passwordHash,
-        is_first_login: false,
-        token_version: { increment: 1 },
-      },
-    });
-    if (changed.count !== 1) {
+    const passwordLifecycleLockKey = `password-reset:${user.company_id}:${user.id}`;
+    const changed = await req.db.$transaction(async (tx) => {
+      // Share the same per-user lock with forgot/reset-password so a reset
+      // token cannot be issued or consumed concurrently with a password change.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${passwordLifecycleLockKey}, 0))::text AS lock_acquired`;
+      const updated = await tx.users.updateMany({
+        where: {
+          id: user.id,
+          company_id: user.company_id,
+          is_active: true,
+          deleted_at: null,
+          token_version: user.token_version,
+        },
+        data: {
+          password_hash: passwordHash,
+          is_first_login: false,
+          token_version: { increment: 1 },
+        },
+      });
+      if (updated.count !== 1) return false;
+      await tx.password_resets.updateMany({
+        where: { user_id: user.id, used: false },
+        data: { used: true },
+      });
+      return true;
+    }, { isolationLevel: 'Serializable' });
+    if (!changed) {
       return sendError(res, ERROR_CODES.CONFLICT, 'Password changed in another active session. Please sign in again.', 409);
     }
     const changedUser = { id: user.id, company_id: user.company_id };
