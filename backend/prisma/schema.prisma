@@ -208,7 +208,7 @@ model employee_photo_consents {
   employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([company_id, employee_id, consented_at])
-  @@index([employee_id, withdrawn_at])
+  @@index([company_id, employee_id, withdrawn_at])
 }
 
 model employee_leave_locks {
