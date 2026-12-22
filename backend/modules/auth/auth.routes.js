@@ -370,10 +370,22 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
     }
     if (purpose === 'login') {
       const user = await activeDb.users.findFirst({
-        where: { id: companyResolution.userId, email: normalizedEmail, company_id: companyResolution.companyId, is_active: true },
-        include: { role: true, employee: true },
+        where: {
+          id: companyResolution.userId,
+          email: normalizedEmail,
+          company_id: companyResolution.companyId,
+          is_active: true,
+          deleted_at: null,
+        },
+        include: { role: true, employee: true, company: true },
       });
-      if (!user || !authService.hasValidCompanyRelations(user)) {
+      if (
+        !user
+        || !user.company?.is_active
+        || user.company.deleted_at
+        || !authService.hasValidCompanyRelations(user)
+        || (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated'))
+      ) {
         if (isTemporary) await activeDb.$disconnect();
         return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
       }
@@ -660,7 +672,12 @@ router.get('/me', auth, async (req, res) => {
       return sendError(res, ERROR_CODES.SERVER, 'Server configuration error.', 500);
     }
     const user = await req.db.users.findFirst({
-      where:   { id: req.user.id },
+      where: {
+        id: req.user.id,
+        company_id: req.user.companyId,
+        is_active: true,
+        deleted_at: null,
+      },
       include: {
         role:     true,
         employee: { select: { id: true, first_name: true, last_name: true, photo_url: true } },
