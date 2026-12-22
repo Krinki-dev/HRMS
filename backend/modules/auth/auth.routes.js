@@ -552,11 +552,12 @@ router.post('/refresh', async (req, res) => {
     // Atomically claim the presented refresh token before issuing its successor.
     // The unique token_hash index makes concurrent replay attempts single-winner.
     const presentedTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const refreshLockKey = `refresh-revoke:${user.company_id}:${presentedTokenHash}`;
     try {
       await activeDb.$transaction(async (tx) => {
-        // Serialize concurrent claims for the same token even before the
-        // unique-index migration has reached every tenant database.
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${presentedTokenHash}, 0))::text AS lock_acquired`;
+        // Refresh and logout use the same company/token lock so either action
+        // wins atomically and the other observes the committed revocation.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${refreshLockKey}, 0))::text AS lock_acquired`;
         const alreadyUsed = await tx.token_blacklist.findFirst({
           where: { token_hash: presentedTokenHash },
           select: { id: true },
