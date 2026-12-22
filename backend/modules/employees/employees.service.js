@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file employees.service.js
  * @description Core business logic for employee management with Mac-style enriched logging.
  */
@@ -403,9 +403,13 @@ const employeeService = {
 
     logger.warn(`${THEME.ICONS.LOCK} Terminating/Deleting employee: ${emp.employee_code}`);
 
-    const result = await tx.employees.update({
-      where: { id },
+    const employeeUpdate = await tx.employees.updateMany({
+      where: { id: emp.id, company_id: companyId, deleted_at: null },
       data: { deleted_at: new Date(), status: 'terminated', date_of_leaving: emp.date_of_leaving || new Date() },
+    });
+    if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND');
+    const result = await tx.employees.findFirst({
+      where: { id: emp.id, company_id: companyId },
     });
     await tx.users.updateMany({
       where: { employee_id: id, company_id: companyId, deleted_at: null },
@@ -430,9 +434,13 @@ const employeeService = {
 
     logger.info(`${THEME.ICONS.SUCCESS} Restoring employee: ${emp.employee_code}`);
 
-    const result = await db.employees.update({
-      where: { id },
-      data:  { deleted_at: null, status: 'active' },
+    const employeeUpdate = await db.employees.updateMany({
+      where: { id: emp.id, company_id: companyId, deleted_at: { not: null } },
+      data: { deleted_at: null, status: 'active' },
+    });
+    if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND_OR_NOT_DELETED');
+    const result = await db.employees.findFirst({
+      where: { id: emp.id, company_id: companyId, deleted_at: null },
     });
 
     await writeAuditLog(db, {
