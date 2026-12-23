@@ -1031,3 +1031,13 @@ For every future code correction, update this section in this file in the same d
 - Corrective source commit: `fc197c690d2fcf08691ac42a2359db35121128d8` — `backend/modules/payroll/payroll.service.js`.
 - This is a source/schema consistency correction only; no tests or Prisma validation were run, per owner instruction.
 
+### Batch 51 — GAP-0002 notification identity resolution hardening (2026-12-23)
+
+- Continued the notification side-effect review after the leave-decision recipient correction.
+- Employee login-created/login-toggled notifications previously followed the nested Employee → User relation without independently constraining the User to the authenticated company. These paths now resolve the active Employee first, then resolve its User using `company_id + employee_id`; foreign linked users are not used as notification recipients.
+- Expense-decision notification now stops if the claim's Employee cannot be resolved as an active Employee in the authenticated company, rather than independently selecting a same-company User by an unverified scalar employee ID.
+- Password-change notification no longer reads a nested Employee relation from the User row. It resolves the employee name through `employee_id + company_id + deleted_at IS NULL` before including that name in the outbound email.
+- Source commit: `5caf7c79f17921f5a00cb4d1a3bfb7bec1e7224e` — `backend/modules/auth/auth.routes.js`. The related login/expense recipient changes were committed in the preceding notification source tranche as `151bc62c5ee9652fbbc88fbff4ef5c1b43f64c49` — `backend/modules/notifications/event-notifier.service.js`.
+
+**Disposition:** Cross-company nested identity lookups were removed from the reviewed notification paths. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0 and this is not exhaustive notification-path certification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
