@@ -958,18 +958,20 @@ router.post('/change-password', auth, async (req, res) => {
     const changedUser = { id: user.id, company_id: user.company_id };
     const updatedUser = await req.db.users.findFirst({
       where: { id: user.id, company_id: user.company_id, is_active: true, deleted_at: null },
-      select: {
-        id: true,
-        email: true,
-        employee: { select: { first_name: true } },
-      },
+      select: { id: true, email: true, employee_id: true },
     });
     if (updatedUser) {
+      const employee = updatedUser.employee_id
+        ? await req.db.employees.findFirst({
+            where: { id: updatedUser.employee_id, company_id: user.company_id, deleted_at: null },
+            select: { first_name: true },
+          })
+        : null;
       try {
         await emailSvc.sendCustom(req.db, req.tenant?.id, {
           to: updatedUser.email,
           subject: 'Your password has been changed',
-          html: `<p>Hello ${emailSvc.escapeHtml(updatedUser.employee?.first_name || updatedUser.email)},</p><p>Your password was changed. If this wasn't you, contact support immediately.</p>`,
+          html: `<p>Hello ${emailSvc.escapeHtml(employee?.first_name || updatedUser.email)},</p><p>Your password was changed. If this wasn't you, contact support immediately.</p>`,
           trustedHtml: true,
         });
       } catch (err) {
