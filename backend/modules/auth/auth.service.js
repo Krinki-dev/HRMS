@@ -188,7 +188,8 @@ const authService = {
         INNER JOIN tenants t ON t.id = ui.company_id
         WHERE LOWER(ui.email) = ${normalizedEmail}
           AND ui.is_active = true
-          AND t.is_active = true
+          -- Platform Admin identity remains valid for suspended-tenant recovery.
+          -- Tenant suspension must not lock the Central operator out of activation.
           AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
           AND (${selectedTenantId}::uuid IS NULL OR ui.company_id = ${selectedTenantId}::uuid)
