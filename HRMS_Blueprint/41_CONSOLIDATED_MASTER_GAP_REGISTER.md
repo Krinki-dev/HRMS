@@ -1050,3 +1050,12 @@ For every future code correction, update this section in this file in the same d
 
 **Disposition:** One remaining nested parent identity lookup corrected in the reviewed leave-notification path. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
 
+### Batch 53 — GAP-0118 onboarding-draft linked Employee fail-closed reads (2026-12-23)
+
+- Continued the linked-employee ownership review in the Employee onboarding-draft service.
+- The draft detail path previously returned all saved onboarding steps even when its linked Employee could not be locked as an active Employee owned by the authenticated company; it merely nulled the returned employee ID. The draft list similarly hid the foreign employee ID but still derived and returned the person's name from saved step data.
+- Detail reads now return no draft when a non-null linked Employee fails the company/active-state check. List reads omit drafts whose linked Employee is not owned by the authenticated company, rather than exposing step-derived personal names.
+- Source commit: `fbc5611c4fddca58a79cd1d9c603f00d3c1c77de` — `backend/modules/employees/employees.extended.service.js`.
+
+**Disposition:** Foreign/orphan linked Employee records now fail closed on onboarding-draft reads. Code changed — not tested (owner instruction); no test files edited or run. GAP-0118 remains pending authorized verification; GAP-0002 remains OPEN P0. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
