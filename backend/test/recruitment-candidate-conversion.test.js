@@ -250,6 +250,7 @@ test('requisition update rejects a foreign-company branch before mutation', asyn
 test('requisition creation accepts active same-company department, designation and branch references', async () => {
   let createData;
   const tx = {
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     departments: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },
     designations: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },
     branches: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },

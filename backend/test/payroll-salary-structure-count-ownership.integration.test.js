@@ -102,5 +102,10 @@ test('salary structure employee counts exclude foreign-company employees under r
   assert.equal(updatedStructure.name, 'Updated despite foreign corrupted reference');
 
   const deletedStructure = await payroll.deleteSalaryStructure(db, structureForForeignDelete.id, companyA.id);
-  assert.ok(deletedStructure.deleted_at, 'foreign employee salary reference must not block Company A soft-delete');
+  assert.deepEqual(deletedStructure, { deleted: true });
+  const deletedRow = await db.salary_structures.findFirst({
+    where: { id: structureForForeignDelete.id, company_id: companyA.id },
+    select: { deleted_at: true },
+  });
+  assert.ok(deletedRow.deleted_at, 'foreign employee salary reference must not block Company A soft-delete');
 });

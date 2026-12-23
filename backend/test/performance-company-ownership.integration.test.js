@@ -92,7 +92,7 @@ test('performance goals and appraisals cannot cross company boundaries through s
   await t.test('foreign appraisal cycles cannot be updated, activated or closed', async () => {
     await assert.rejects(
       () => performance.updateCycle(db, companyA.id, cycleB.id, { name: 'Hijacked cycle' }),
-      { message: 'NOT_FOUND' },
+      { message: 'CYCLE_NOT_FOUND' },
     );
     await assert.rejects(
       () => performance.activateCycle(db, companyA.id, cycleB.id),
