@@ -1037,36 +1037,46 @@ const payrollService = {
     });
   },
 
-  updateSalaryStructure: async (db, id, companyId, data) => {
-    const s = await db.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+  updateSalaryStructure: async (db, id, companyId, data) => db.$transaction(async (tx) => {
+    // Serialize structure edits against concurrent employee salary assignment.
+    const structureLock = await tx.$queryRaw`SELECT id FROM salary_structures
+      WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR UPDATE`;
+    if (!structureLock.length) throw new Error('NOT_FOUND');
+    const s = await tx.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
-    const assignedCount = await db.employee_salaries.count({
+    const assignedCount = await tx.employee_salaries.count({
       where: { salary_structure_id: id, employee: { company_id: companyId } },
     });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     const components = data.components === undefined ? s.components : JSON.stringify(validateSalaryComponents(data.components));
-    const updated = await db.salary_structures.updateMany({
+    const updated = await tx.salary_structures.updateMany({
       where: { id: s.id, company_id: companyId, deleted_at: null },
       data: { name: data.name?.trim() || s.name, components },
     });
     if (updated.count !== 1) throw new Error('NOT_FOUND');
-    return db.salary_structures.findFirst({ where: { id: s.id, company_id: companyId, deleted_at: null } });
-  },
+    return tx.salary_structures.findFirst({ where: { id: s.id, company_id: companyId, deleted_at: null } });
+  }),
 
-  deleteSalaryStructure: async (db, id, companyId) => {
-    const s = await db.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+  deleteSalaryStructure: async (db, id, companyId) => db.$transaction(async (tx) => {
+    // Hold the parent row while checking assignments and soft-deleting it.
+    const structureLock = await tx.$queryRaw`SELECT id FROM salary_structures
+      WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR UPDATE`;
+    if (!structureLock.length) throw new Error('NOT_FOUND');
+    const s = await tx.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
-    const assignedCount = await db.employee_salaries.count({
+    const assignedCount = await tx.employee_salaries.count({
       where: { salary_structure_id: id, employee: { company_id: companyId } },
     });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
-    const deleted = await db.salary_structures.updateMany({
+    const deleted = await tx.salary_structures.updateMany({
       where: { id: s.id, company_id: companyId, deleted_at: null },
       data: { deleted_at: new Date() },
     });
     if (deleted.count !== 1) throw new Error('NOT_FOUND');
     return { deleted: true };
-  },
+  }),
 
   getEmployeeSalary: async (db, empId, companyId) => {
     const emp = await db.employees.findFirst({ where: { id: empId, company_id: companyId, deleted_at: null } });
@@ -1097,6 +1107,12 @@ const payrollService = {
     });
     if (!emp) throw new Error('EMPLOYEE_NOT_FOUND');
 
+    // Share-lock the selected structure so update/delete cannot pass their
+    // unassigned check concurrently with this salary-row insertion.
+    const structureLock = await tx.$queryRaw`SELECT id FROM salary_structures
+      WHERE id = ${salaryStructureId} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR SHARE`;
+    if (!structureLock.length) throw new Error('SALARY_STRUCTURE_NOT_FOUND');
     const structure = await tx.salary_structures.findFirst({
       where: { id: salaryStructureId, company_id: companyId, deleted_at: null },
       select: { id: true, components: true },
