@@ -446,7 +446,16 @@ const eventNotifier = {
       select: { id: true },
     });
 
-    const leaveType = application.leave_type?.name || 'Leave';
+    const leaveTypeRecord = await db.leave_types.findFirst({
+      where: {
+        id: application.leave_type_id,
+        company_id: companyId,
+        deleted_at: null,
+      },
+      select: { name: true },
+    });
+    if (!leaveTypeRecord) return;
+    const leaveType = leaveTypeRecord.name || 'Leave';
     const employeeName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
     const title = `Leave ${decision}`;
     const body = decision === 'approved'
