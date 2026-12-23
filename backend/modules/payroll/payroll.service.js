@@ -820,7 +820,17 @@ const payrollService = {
   },
 
   updatePayslip: async (db, runId, empId, data, companyId) => db.$transaction(async (tx) => {
-    const run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+    let run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
+    if (!run) throw new Error('NOT_FOUND');
+
+    // Serialize payslip edits against payroll lock/publication/deletion transitions.
+    // Recheck the state after acquiring the row lock so a stale preflight cannot
+    // permit edits after another transaction has locked or published the run.
+    const runLock = await tx.$queryRaw`SELECT id FROM payroll_runs
+      WHERE id = ${runId} AND company_id = ${companyId} AND status = 'processed'
+      FOR UPDATE`;
+    if (!runLock.length) throw new Error('RUN_LOCKED');
+    run = await tx.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
     if (!run) throw new Error('NOT_FOUND');
     if (run.status !== 'processed') throw new Error('RUN_LOCKED');
 
