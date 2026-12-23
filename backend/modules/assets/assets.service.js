@@ -132,6 +132,9 @@ const assetsService = {
         where: { id, company_id: companyId, deleted_at: null },
       });
       if (!asset) throw new Error('NOT_FOUND');
+      if (data.status !== undefined && data.status !== asset.status) {
+        throw new Error('ASSET_STATUS_TRANSITION_REQUIRED');
+      }
       const updated = await tx.assets.updateMany({
         where: { id: asset.id, company_id: companyId, deleted_at: null },
         data: {
@@ -143,7 +146,6 @@ const assetsService = {
           warranty_expiry: data.warrantyExpiry ? new Date(data.warrantyExpiry) : asset.warranty_expiry,
           amc_expiry: data.amcExpiry ? new Date(data.amcExpiry) : asset.amc_expiry,
           notes: data.notes ?? asset.notes,
-          status: data.status ?? asset.status,
         },
       });
       if (updated.count !== 1) throw new Error('NOT_FOUND');
@@ -185,7 +187,7 @@ const assetsService = {
         where: { asset_id: assetId, returned_at: null },
         select: { id: true },
       });
-      if (active || asset.status === 'allocated') throw new Error('ALREADY_ALLOCATED');
+      if (active || asset.status !== 'available') throw new Error('ASSET_NOT_AVAILABLE');
 
       const employee = await tx.employees.findFirst({
         where: { id: employeeId, company_id: companyId, status: 'active', deleted_at: null },
@@ -248,7 +250,12 @@ const assetsService = {
       });
       if (allocationUpdate.count !== 1) throw new Error('NOT_ALLOCATED');
 
-      const newStatus = conditionAtReturn === 'damaged' ? 'under_repair' : 'available';
+      if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) {
+        throw new Error('INVALID_RETURN_CONDITION');
+      }
+      const newStatus = conditionAtReturn === 'lost'
+        ? 'lost'
+        : (conditionAtReturn === 'damaged' ? 'under_repair' : 'available');
       const assetUpdate = await tx.assets.updateMany({
         where: { id: assetId, company_id: companyId, deleted_at: null, status: 'allocated' },
         data: { status: newStatus },
