@@ -1,6 +1,6 @@
 'use strict';
 
-// Snapshot sources: Operational 87-model verification matrix and current Central
+// Snapshot sources: Operational 88-model verification matrix and current Central
 // Prisma schema. This is a static completeness ledger, not runtime verification.
 const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   {
@@ -232,6 +232,12 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     disposition: "Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 87-model lifecycle remain open"
   },
   {
+    name: "employee_photo_consents",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion"
+  },
+  {{
     name: "employee_documents",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
@@ -651,13 +657,13 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: 'b8e822ecca1947786cf07513f20e67835e2415f9',
-  operationalMatrixBlob: '394e97ab43c2face36ec59c16ac47234ed9e74f4',
+  operationalSchemaBlob: 'ccf3b5c1935693631fe63bcec261e14b4fb8db7a',
+  operationalMatrixBlob: '1fca809d709f01fab79698795c3f8e78628482bd',
   centralSchemaBlob: '8dfc045665b204abb6952f1567fb2ee2fc7e5ebe',
-  operationalModelCount: 87,
+  operationalModelCount: 88,
   centralModelCount: 20,
-  operationalScopeCounts: Object.freeze({ direct: 38, dependent: 34, schema_unlinked: 14, root: 1 }),
-  operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 70, NOT_ASSESSED: 17 }),
+  operationalScopeCounts: Object.freeze({ direct: 39, dependent: 34, schema_unlinked: 14, root: 1 }),
+  operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 71, NOT_ASSESSED: 17 }),
 });
 
 module.exports = { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT };

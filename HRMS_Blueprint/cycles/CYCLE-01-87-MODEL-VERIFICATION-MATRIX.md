@@ -1,9 +1,9 @@
-# Operational 87-Model Verification Matrix
+# Operational 88-Model Verification Matrix
 
 **Repository:** `Krinki-dev/HRMS`  
-**Branch:** `fix/role-tenant-isolation-ci`  
+**Branch:** `fix/gap-batch-0094-0112-2026-12-21`  
 **Inventory source:** `backend/test/operational-model-ownership-inventory.test.js`  
-**Current scope:** Operational Prisma schema; 87 models. This matrix is a tracking ledger, not a claim that all 87 models have passed end-to-end verification.
+**Current scope:** Operational Prisma schema; 88 models. This matrix is a tracking ledger, not a claim that all 87 models have passed end-to-end verification.
 
 ## Status definitions
 
@@ -11,16 +11,16 @@
 - **NEEDS_RECHECK** — selected code paths or tests exist, but full path inventory, alternate access paths, or all adversarial cases remain incomplete.
 - **NOT_ASSESSED** — no active Operational consumer/test evidence was established in this pass, or the model appears legacy/global and its owner/disposition is not yet confirmed.
 
-No model is marked **VERIFIED** at this checkpoint. Existing selected tests are retained as evidence and should be reused; they must not be rerun without a code or evidence reason.
+No model is marked **VERIFIED** at this checkpoint. The current schema inventory includes `employee_photo_consents`, increasing the ledger from 87 to 88 models; historical checkpoints below retain their original dated counts. Existing selected tests are retained as evidence and should be reused; they must not be rerun without a code or evidence reason.
 
 ## Inventory totals
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 38 |
+| Direct `company_id` | 39 |
 | Inherited via Prisma relation | 34 |
 | No direct company ID or Prisma relation | 15 |
-| **Total** | **87** |
+| **Total** | **88** |
 
 ## Model ledger
 
@@ -64,6 +64,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `announcements` | Direct company_id | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
 | `surveys` | Direct company_id | NOT_ASSESSED | GAP-0093 / Phase 87: no mounted Communication route or survey service; client paths are placeholders. Keep dormant/unwired until product scope and company/audience authorization are approved |
 | `employee_onboarding_draft` | Direct company_id | NEEDS_RECHECK | Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 87-model lifecycle remain open |
+| `employee_photo_consents` | Direct company_id | NEEDS_RECHECK | Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion |
 | `employee_documents` | Inherited via Prisma relation | NEEDS_RECHECK | List/create/verify/file lookup/delete now hold the same-company non-deleted Employee `FOR SHARE` lock in the child operation transaction; child deletion is conditional on `id + employee_id + deleted_at`. Creation connects the verified Employee relation and supplies schema-required string defaults. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle and candidate-onboarding document paths remain open |
 | `employee_bank_accounts` | Inherited via Prisma relation | NEEDS_RECHECK | Read/create/update/delete now hold the same-company non-deleted Employee `FOR SHARE` lock; the advisory transaction lock still serializes primary-account changes. Update/delete use conditional `id + employee_id + deleted_at` writes and fail closed on zero rows. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle remains open |
 | `password_resets` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
