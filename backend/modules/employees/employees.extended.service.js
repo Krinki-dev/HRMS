@@ -61,6 +61,7 @@ const draftService = {
       const linkedEmployeeOwned = d.employee_id
         ? await lockOnboardingDraftEmployee(tx, companyId, d.employee_id, 'active')
         : false;
+      if (d.employee_id && !linkedEmployeeOwned) return null;
       const step1 = stripSensitiveAadhaarFields(safeJson(d.step1_data, {}));
       return {
         id: d.id,
@@ -179,19 +180,21 @@ const draftService = {
         }
       }
 
-      return rows.map(d => {
-        const p = safeJson(d.step1_data);
-        return {
-          draftId: d.id,
-          employeeId: ownedEmployeeIds.has(d.employee_id) ? d.employee_id : null,
-          currentStep: d.current_step,
-          completedSteps: safeJson(d.completed_steps, []),
-          name: p
-            ? `${p.personal?.firstName || ''} ${p.personal?.lastName || ''}`.trim() || 'Incomplete'
-            : 'Incomplete',
-          lastSaved: d.last_saved_at,
-        };
-      });
+      return rows
+        .filter((draft) => !draft.employee_id || ownedEmployeeIds.has(draft.employee_id))
+        .map((d) => {
+          const p = safeJson(d.step1_data);
+          return {
+            draftId: d.id,
+            employeeId: d.employee_id || null,
+            currentStep: d.current_step,
+            completedSteps: safeJson(d.completed_steps, []),
+            name: p
+              ? `${p.personal?.firstName || ''} ${p.personal?.lastName || ''}`.trim() || 'Incomplete'
+              : 'Incomplete',
+            lastSaved: d.last_saved_at,
+          };
+        });
     });
   },
 };
