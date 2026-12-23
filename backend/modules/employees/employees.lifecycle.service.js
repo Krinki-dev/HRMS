@@ -149,7 +149,12 @@ const lifecycleService = {
         if (payrollRun) throw new Error('PAYROLL_RUN_EXISTS_FOR_REVISION_MONTH');
 
         const currentSalary = await tx.employee_salaries.findFirst({
-          where: { employee_id: employeeId, effective_to: null },
+          where: {
+            employee_id: employeeId,
+            effective_to: null,
+            employee: { company_id: companyId, deleted_at: null },
+            salary_structure: { company_id: companyId, deleted_at: null },
+          },
           orderBy: { effective_from: 'desc' },
           include: { salary_structure: { select: { company_id: true, deleted_at: true } } },
         });
@@ -183,10 +188,16 @@ const lifecycleService = {
           tds_monthly: integerAmount(salaryInput.tdsMonthly, 'tdsMonthly'),
           net_monthly: integerAmount(salaryInput.netMonthly, 'netMonthly', true),
         };
-        await tx.employee_salaries.updateMany({
-          where: { employee_id: employeeId, effective_to: null },
+        const closedCurrentSalary = await tx.employee_salaries.updateMany({
+          where: {
+            employee_id: employeeId,
+            effective_to: null,
+            employee: { company_id: companyId, deleted_at: null },
+            salary_structure: { company_id: companyId, deleted_at: null },
+          },
           data: { effective_to: effectiveDate },
         });
+        if (closedCurrentSalary.count !== 1) throw new Error('CURRENT_SALARY_NOT_FOUND');
         salaryRevision = await tx.employee_salaries.create({
           data: {
             employee_id: employeeId,
