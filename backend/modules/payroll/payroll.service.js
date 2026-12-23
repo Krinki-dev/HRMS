@@ -856,21 +856,25 @@ const payrollService = {
 
       const monthStart = new Date(run.year, run.month - 1, 1);
       const monthEnd = new Date(run.year, run.month, 0, 23, 59, 59, 999);
-      const salary = await tx.employee_salaries.findFirst({
+      const salaryRows = await tx.employee_salaries.findMany({
         where: {
           employee_id: empId,
           effective_from: { lte: monthEnd },
           OR: [{ effective_to: null }, { effective_to: { gt: monthStart } }],
           employee: { company_id: companyId, deleted_at: null },
-          salary_structure: { company_id: companyId, deleted_at: null },
         },
         orderBy: { effective_from: 'desc' },
         include: { salary_structure: { select: { company_id: true, deleted_at: true } } },
       });
-      if (!salary) throw new Error('NO_SALARY');
-      if (salary.salary_structure?.company_id !== companyId || salary.salary_structure?.deleted_at !== null) {
+      if (!salaryRows.length) throw new Error('NO_SALARY');
+      // Do not hide corrupted foreign/deleted salary-structure links by filtering
+      // them out of the lookup. Any overlapping invalid assignment fails closed.
+      if (salaryRows.some((row) =>
+        row.salary_structure?.company_id !== companyId || row.salary_structure?.deleted_at !== null
+      )) {
         throw new Error('INVALID_EMPLOYEE_SALARY_OWNERSHIP');
       }
+      const salary = salaryRows[0];
 
       const paidDays = Math.max(0, payslip.working_days - lopDays);
       const ratio = payslip.working_days > 0 ? paidDays / payslip.working_days : 1;
