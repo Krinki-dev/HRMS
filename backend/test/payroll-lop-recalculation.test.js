@@ -25,6 +25,7 @@ function makeDb() {
     salary_structure: { company_id: 'company-a', deleted_at: null },
   };
   const tx = {
+    $queryRaw: async () => [{ id: 'run-a' }],
     payroll_runs: {
       findFirst: async () => run,
       update: async ({ data }) => { state.runUpdate = data; return { ...run, ...data }; },
@@ -42,7 +43,7 @@ function makeDb() {
         _count: { _all: 2 },
       }),
     },
-    employee_salaries: { findFirst: async () => salary },
+    employee_salaries: { findMany: async () => [salary] },
   };
   return { db: { $transaction: async (callback) => callback(tx) }, state };
 }

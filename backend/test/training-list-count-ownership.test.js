@@ -37,7 +37,7 @@ test('training list counts nominations and attendance only for employees owned b
   };
 
   const result = await trainingService.list(db, COMPANY_A);
-  assert.deepEqual(calls.employees, { company_id: COMPANY_A });
+  assert.deepEqual(calls.employees, { company_id: COMPANY_A, deleted_at: null, select: { id: true } });
   assert.deepEqual(calls.nominations.where, {
     training_id: { in: [TRAINING_A] },
     employee_id: { in: ['employee-a'] },
