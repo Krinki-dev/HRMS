@@ -20,21 +20,17 @@ At the beginning of **every new HRMS chat/session**, before doing any project wo
 
 Do not rely on a partial chat transcript, an old summary, or memory instead of refreshing these repository documents. Memory is a reminder to load the source documents; this file and the master register are the project source of truth.
 
-## 2. Absolute testing restriction — do not test
+## 2. Testing and fixture-edit permissions — narrowly scoped owner override (2026-12-23)
 
-The owner has explicitly instructed:
+The owner originally prohibited all test execution and test-file edits. On 2026-12-23, the owner gave a narrow explicit override for the current P3 failure-clearance task: correct the test fixtures/contracts that are necessary to clear those recorded failing checks, then perform the specifically authorized static 88-model inventory test after the P3 failures are cleared.
 
-- **Do not run tests of any kind.**
-- **Do not run test commands**, including unit, integration, E2E, browser, smoke, lint-as-test, build-as-verification, or migration test commands.
-- **Do not trigger, dispatch, rerun, or request CI/test workflows.**
-- **Do not edit, add, delete, or “fix” test files or test fixtures.**
-- Do not ask for permission to run tests again unless the owner explicitly changes this standing rule.
+- This override is **not** general permission to run the full suite, E2E/browser/smoke tests, migrations, production checks, or arbitrary CI workflows.
+- Do not manually dispatch/rerun workflows unless the owner separately authorizes that action. A push may trigger configured automation automatically; distinguish automatic CI evidence from tests personally run in this session.
+- The static 88-model inventory test is limited to schema/manifest/matrix parity; it is not tenant-isolation proof and cannot promote any model to VERIFIED.
+- Test-fixture edits must remain limited to reproducing/correcting the explicitly authorized P3 failures. Do not add unrelated tests or fixtures.
+- All other tests remain prohibited unless the owner explicitly authorizes them.
 
-Use only test results/reports that already existed before the current code change as historical feedback. They may help identify likely defects and guide source-code corrections, but they are not permission to execute tests or change test files.
-
-A push may cause GitHub's configured automation to run automatically. Do not deliberately initiate it, do not use it as a verification step, and do not claim its result as verification performed by ChatGPT. If an automatic workflow result is visible incidentally, clearly label it as externally triggered/automatic and do not use it to override this no-testing instruction.
-
-**Status language:** use `Code changed — not tested (owner instruction)`, `Code review pending`, or `Historical evidence only`. Never write `tests passed`, `verified closed`, or equivalent when no tests were run.
+**Status language:** distinguish `Code changed`, `fixture changed`, `static inventory test run`, and `automatic CI result`. Never mark a model VERIFIED or a GAP closed solely because a static inventory assertion or aggregate CI passes.
 
 ## 3. Work only through the already-recorded GAPs first
 
