@@ -237,7 +237,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     status: "NEEDS_RECHECK",
     disposition: "Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion"
   },
-  {{
+  {
     name: "employee_documents",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
