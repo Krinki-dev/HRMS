@@ -44,6 +44,8 @@ test('leave cancellation refuses cross-company employee/application identifiers'
 test('leave type deletion scopes the conditional mutation to the company', async () => {
   let mutationWhere = null;
   const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: async () => [],
     leave_types: {
       updateMany: async ({ where }) => {
         mutationWhere = where;
@@ -52,7 +54,7 @@ test('leave type deletion scopes the conditional mutation to the company', async
     },
   };
   await assert.rejects(service.deleteLeaveType(db, 'leave-type-b', companyA), /NOT_FOUND/);
-  assert.deepEqual(mutationWhere, { id: 'leave-type-b', company_id: companyA });
+  assert.equal(mutationWhere, null, 'foreign Leave Type must fail at the locked ownership lookup before mutation');
 });
 
 test('company-wide leave balances are filtered through employee ownership', async () => {
