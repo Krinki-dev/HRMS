@@ -394,9 +394,9 @@ test('paid overtime approval requires a configured salary structure multiplier',
       updateMany: async () => { claimed = true; return { count: 1 }; },
     },
     employee_salaries: {
-      findFirst: async () => ({
-        salary_structure: { components: JSON.stringify([{ code: 'overtime', value: 1.5 }]) },
-      }),
+      findMany: async () => [{
+        salary_structure: { company_id: COMPANY_A, deleted_at: null, components: JSON.stringify([{ code: 'overtime', value: 1.5 }]) },
+      }],
     },
   };
 
@@ -418,7 +418,7 @@ test('paid overtime approval fails when no multiplier is configured', async () =
       updateMany: async () => ({ count: 1 }),
     },
     employee_salaries: {
-      findFirst: async () => ({ salary_structure: { components: '[]' } }),
+      findMany: async () => [{ salary_structure: { company_id: COMPANY_A, deleted_at: null, components: '[]' } }],
     },
   };
 
