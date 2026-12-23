@@ -979,3 +979,13 @@ For every future code correction, update this section in this file in the same d
 - Source commit: `8e8287facc2464c63f0f67bae2fb9b16402acc15` — `backend/modules/payroll/payroll.service.js`.
 
 **Disposition:** One current-salary relation ownership gap corrected in source. Not tested or syntax-checked (owner instruction); no tests or CI run. No schema/data changes, migrations, deployment, `main` changes or merge. GAP-0002 remains open pending full path review and later verification.
+
+### Batch 46 — GAP-0002 Employee lifecycle salary-revision ownership (2026-12-23)
+
+- Continued the bounded Operational service review into the separate Employee Lifecycle transfer/promotion salary-revision path.
+- Found that the current salary lookup checked the selected Salary Structure's company only after retrieval, while the subsequent close operation updated every open-ended salary row for the employee by scalar employee ID. If a corrupted foreign Salary Structure reference coexisted with a valid current row, the mutation could close that foreign-linked row as part of the authenticated company's salary revision.
+- Scoped both the lookup and close operation through the Employee's authenticated company/non-deleted state and the Salary Structure's same-company/non-deleted state. The close now also requires exactly one affected row before the new salary revision is created.
+- Source commit: `00ecbcaa27ae3aad84fa6ab0c0f4c4ebf25e9c65` — `backend/modules/employees/employees.lifecycle.service.js`.
+
+**Disposition:** One concrete salary-revision ownership gap corrected in source. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0; this is not full 87-model certification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
