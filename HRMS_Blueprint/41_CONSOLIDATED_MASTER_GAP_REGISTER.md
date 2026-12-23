@@ -1007,3 +1007,12 @@ For every future code correction, update this section in this file in the same d
 
 **Disposition:** Additional payroll salary ownership/state safeguards committed. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0; no model is certified by this tranche. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
 
+### Batch 49 — GAP-0009 performance goal approval authorization boundary (2026-12-23)
+
+- Continued the recorded RBAC/action-permission review into the Performance module.
+- Found that the self-service `PUT /goals/:id` route is authenticated but intentionally does not require the manager/HR `performance.edit` permission; the service nevertheless accepted a caller-supplied `status` field. A goal owner could therefore set `status: "approved"` through the self-edit route and bypass the separately permission-guarded approval endpoint.
+- Removed status mutation from the self-edit service path. Approval remains exclusively in the dedicated `approveGoal` action, which is protected by `performance.edit` and records the approving user.
+- Source commit: `ee8ed56bff8cac8eefbe9e378deef0fab6223693` — `backend/modules/performance/performance.service.js`.
+
+**Disposition:** One concrete approval-permission bypass corrected in source. Code changed — not tested (owner instruction); no test files edited or run. GAP-0009 remains subject to broader role/API verification; no claim of full authorization certification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
