@@ -18,18 +18,14 @@ const RUN_A = 'run-a';
 const TRAINING_A = 'training-a';
 
 test('holiday deletion refuses a holiday owned by another company', async () => {
-  let updateCalled = false;
+  let updateWhere;
   const db = {
     holidays: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'holiday-b', company_id: COMPANY_A, deleted_at: null });
-        return null;
-      },
-      update: async () => { updateCalled = true; },
+      updateMany: async ({ where }) => { updateWhere = where; return { count: 0 }; },
     },
   };
   await assert.rejects(attendance.deleteHoliday(db, 'holiday-b', COMPANY_A), /NOT_FOUND/);
-  assert.equal(updateCalled, false);
+  assert.deepEqual(updateWhere, { id: 'holiday-b', company_id: COMPANY_A, deleted_at: null });
 });
 
 for (const [name, method, childModel, childId] of [
@@ -42,6 +38,7 @@ for (const [name, method, childModel, childId] of [
     let childWritten = false;
     const db = {
       $transaction: (callback) => callback(db),
+      $queryRaw: async (strings, ...values) => { assert.match(strings.join('?'), /FOR SHARE/); assert.deepEqual(values, [EMPLOYEE_B, COMPANY_A]); return []; },
       employees: {
         findFirst: async ({ where }) => {
           assert.deepEqual(where, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
@@ -95,6 +92,7 @@ test('payroll bonus creation refuses an employee outside the payroll company', a
   let createCalled = false;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: async () => [],
     payroll_runs: { findFirst: async () => ({ id: RUN_A, status: 'processed' }) },
     employees: { findFirst: async ({ where }) => {
       assert.deepEqual(where, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
@@ -109,16 +107,18 @@ test('payroll bonus creation refuses an employee outside the payroll company', a
 test('payroll bonus deletion loads identifiers only and validates employee company before delete', async () => {
   let bonusQuery;
   let employeeQuery;
+  let rawLockValues;
   let deleteCalled = false;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: async (strings, ...values) => { rawLockValues = values; return []; },
     payroll_runs: { findFirst: async () => ({ id: RUN_A, status: 'processed' }) },
     payroll_bonuses: {
       findFirst: async ({ where, select }) => {
         bonusQuery = { where, select };
         return { id: 'bonus-b', employee_id: EMPLOYEE_B };
       },
-      delete: async () => { deleteCalled = true; },
+      deleteMany: async () => { deleteCalled = true; return { count: 1 }; },
     },
     employees: {
       findFirst: async ({ where }) => { employeeQuery = where; return null; },
@@ -129,7 +129,8 @@ test('payroll bonus deletion loads identifiers only and validates employee compa
     where: { id: 'bonus-b', payroll_run_id: RUN_A },
     select: { id: true, employee_id: true },
   });
-  assert.deepEqual(employeeQuery, { id: EMPLOYEE_B, company_id: COMPANY_A, deleted_at: null });
+  assert.equal(employeeQuery, undefined, 'the failed row lock must stop before the Employee lookup');
+  assert.deepEqual(rawLockValues, [EMPLOYEE_B, COMPANY_A]);
   assert.equal(deleteCalled, false);
 });
 

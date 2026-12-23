@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file employees.service.js
  * @description Core business logic for employee management with Mac-style enriched logging.
  */
@@ -11,7 +11,7 @@ const logger = require('../../shared/utils/logger');
 const minio = require('../../shared/utils/minio');
 const { THEME } = require('../../shared/utils/uiConstants');
 const { resolveEmployeeImportReferences } = require('./employeeImportValidation');
-const { validateEmployeeDocumentObjectKey } = require('./employeeDocumentValidation');
+const { validateEmployeeDocumentObjectKey, validateEmployeePhotoObjectKey } = require('./employeeDocumentValidation');
 
 async function writeAuditLog(db, { companyId, userId, module = 'employees', action, recordId, recordType = 'employee', oldValues, newValues, ip }) {
   try {
@@ -253,7 +253,7 @@ const employeeService = {
     const employeeCode = data.employeeCode?.trim() || await generateEmployeeCode(tx, companyId);
     await assertCompanyReferences(tx, companyId, data);
 
-    logger.info(`${THEME.ICONS.USER} Creating employee: ${data.firstName} ${data.lastName} (${employeeCode})`);
+    logger.info(`${THEME.ICONS.USER} Creating employee record`, { employeeCode });
 
     const existing = await tx.employees.findFirst({
       where: { company_id: companyId, employee_code: employeeCode, deleted_at: null },
@@ -403,9 +403,19 @@ const employeeService = {
 
     logger.warn(`${THEME.ICONS.LOCK} Terminating/Deleting employee: ${emp.employee_code}`);
 
-    const result = await tx.employees.update({
-      where: { id },
-      data: { deleted_at: new Date(), status: 'terminated', date_of_leaving: emp.date_of_leaving || new Date() },
+    const deletedAt = new Date();
+    const employeeUpdate = await tx.employees.updateMany({
+      where: { id: emp.id, company_id: companyId, deleted_at: null },
+      data: { deleted_at: deletedAt, status: 'terminated', date_of_leaving: emp.date_of_leaving || deletedAt },
+    });
+    if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND');
+    // Preserve shift history while closing the Employee's current assignment.
+    await tx.employee_shifts.updateMany({
+      where: { employee_id: emp.id, effective_to: null, deleted_at: null },
+      data: { effective_to: deletedAt },
+    });
+    const result = await tx.employees.findFirst({
+      where: { id: emp.id, company_id: companyId },
     });
     await tx.users.updateMany({
       where: { employee_id: id, company_id: companyId, deleted_at: null },
@@ -430,9 +440,13 @@ const employeeService = {
 
     logger.info(`${THEME.ICONS.SUCCESS} Restoring employee: ${emp.employee_code}`);
 
-    const result = await db.employees.update({
-      where: { id },
-      data:  { deleted_at: null, status: 'active' },
+    const employeeUpdate = await db.employees.updateMany({
+      where: { id: emp.id, company_id: companyId, deleted_at: { not: null } },
+      data: { deleted_at: null, status: 'active' },
+    });
+    if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND_OR_NOT_DELETED');
+    const result = await db.employees.findFirst({
+      where: { id: emp.id, company_id: companyId, deleted_at: null },
     });
 
     await writeAuditLog(db, {
@@ -499,6 +513,44 @@ const employeeService = {
     };
   },
 
+  getPhotoSource: async (db, companyId, id) => {
+    const employee = await db.employees.findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+      select: { id: true, photo_url: true },
+    });
+    if (!employee?.photo_url) throw new Error('NOT_FOUND');
+
+    // Historical photos are not exposed until the employee has explicitly consented.
+    const activeConsent = await db.employee_photo_consents.findFirst({
+      where: { company_id: companyId, employee_id: id, withdrawn_at: null },
+      select: { id: true },
+    });
+    if (!activeConsent) throw new Error('NOT_FOUND');
+
+    if (validateEmployeePhotoObjectKey(companyId, employee.photo_url)) {
+      return { storage: 'object', objectName: employee.photo_url };
+    }
+
+    // Preserve reads for existing local photos during a controlled future migration.
+    const prefix = '/uploads/employees/';
+    if (typeof employee.photo_url !== 'string' || !employee.photo_url.startsWith(prefix)) {
+      throw new Error('NOT_FOUND');
+    }
+    const filename = employee.photo_url.slice(prefix.length);
+    const allowedName = new RegExp('^photo_' + id + '_[0-9]+\\.(?:jpe?g|png|webp|gif)$', 'i');
+    if (!filename || filename !== path.basename(filename) || !allowedName.test(filename)) {
+      throw new Error('NOT_FOUND');
+    }
+    const uploadDir = path.resolve(__dirname, '../../../uploads/employees');
+    const filePath = path.resolve(uploadDir, filename);
+    if (!filePath.startsWith(uploadDir + path.sep)) throw new Error('NOT_FOUND');
+    const stats = await fs.promises.stat(filePath).catch(() => null);
+    if (!stats?.isFile() || stats.size <= 0 || stats.size > 5 * 1024 * 1024) {
+      throw new Error('NOT_FOUND');
+    }
+    return { storage: 'local', filePath };
+  },
+
   getPhotoFilePath: async (db, companyId, id) => {
     const employee = await db.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
@@ -526,23 +578,147 @@ const employeeService = {
     if (!stats?.isFile()) throw new Error('NOT_FOUND');
     return filePath;
   },
-  updatePhoto: async (db, companyId, id, photoPath, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
-      where: { id, company_id: companyId, deleted_at: null },
+  getPhotoConsent: async (db, companyId, employeeId) => {
+    const consent = await db.employee_photo_consents.findFirst({
+      where: { company_id: companyId, employee_id: employeeId, withdrawn_at: null },
+      orderBy: { consented_at: 'desc' },
+      select: { consented_at: true, notice_version: true },
     });
-    if (!emp) throw new Error('NOT_FOUND');
+    return {
+      consented: Boolean(consent),
+      consentedAt: consent?.consented_at || null,
+      noticeVersion: consent?.notice_version || null,
+    };
+  },
 
-    await db.employees.update({
-      where: { id },
-      data:  { photo_url: photoPath },
+  recordPhotoConsent: async (db, companyId, employeeId, { userId, ip, userAgent, noticeVersion } = {}) => {
+    if (noticeVersion !== 'employee-photo-v1') throw new Error('PHOTO_CONSENT_NOTICE_VERSION_REQUIRED');
+    const consent = await db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`
+        SELECT id FROM employees
+        WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
+        FOR UPDATE
+      `;
+      if (!rows.length) throw new Error('NOT_FOUND');
+      const active = await tx.employee_photo_consents.findFirst({
+        where: { company_id: companyId, employee_id: employeeId, withdrawn_at: null },
+      });
+      if (active) return active;
+      return tx.employee_photo_consents.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          notice_version: noticeVersion,
+          actor_user_id: userId,
+          ip_address: ip || null,
+          user_agent: userAgent ? String(userAgent).slice(0, 512) : null,
+        },
+      });
+    });
+    await writeAuditLog(db, {
+      companyId, userId, ip, action: 'employee_photo_consent_granted',
+      recordId: employeeId, newValues: { noticeVersion, consentedAt: consent.consented_at },
+    });
+    return { consented: true, consentedAt: consent.consented_at, noticeVersion: consent.notice_version };
+  },
+
+  withdrawPhotoConsent: async (db, companyId, employeeId, { userId, ip } = {}) => {
+    const result = await db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`
+        SELECT photo_url FROM employees
+        WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
+        FOR UPDATE
+      `;
+      if (!rows.length) throw new Error('NOT_FOUND');
+      const active = await tx.employee_photo_consents.findFirst({
+        where: { company_id: companyId, employee_id: employeeId, withdrawn_at: null },
+      });
+      if (active) {
+        await tx.employee_photo_consents.updateMany({
+          where: { id: active.id, company_id: companyId, employee_id: employeeId, withdrawn_at: null },
+          data: { withdrawn_at: new Date() },
+        });
+      }
+      await tx.employees.updateMany({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        data: { photo_url: null },
+      });
+      return { previousPhoto: rows[0].photo_url, withdrawn: Boolean(active) };
+    });
+
+    const previous = result.previousPhoto;
+    if (validateEmployeePhotoObjectKey(companyId, previous)) {
+      await minio.deleteFile(previous).catch((error) => {
+        logger.error('[Employees/Photo] Consent withdrawn but private object cleanup failed', {
+          companyId, employeeId, error: error.message,
+        });
+        throw new Error('PHOTO_WITHDRAWAL_CLEANUP_FAILED');
+      });
+    } else if (typeof previous === 'string' && previous.startsWith('/uploads/employees/')) {
+      const filename = previous.slice('/uploads/employees/'.length);
+      const allowed = new RegExp('^photo_' + employeeId + '_[0-9]+\\.(?:jpe?g|png|webp|gif)$', 'i');
+      if (filename === path.basename(filename) && allowed.test(filename)) {
+        const uploadDir = path.resolve(__dirname, '../../../uploads/employees');
+        const filePath = path.resolve(uploadDir, filename);
+        if (filePath.startsWith(uploadDir + path.sep)) {
+          await fs.promises.unlink(filePath).catch((error) => {
+            if (error.code !== 'ENOENT') throw error;
+          });
+        }
+      }
+    }
+    await writeAuditLog(db, {
+      companyId, userId, ip, action: 'employee_photo_consent_withdrawn',
+      recordId: employeeId,
+      newValues: { photoRemoved: true, consentWithdrawn: result.withdrawn },
+    });
+    return { consented: false, photoRemoved: true };
+  },
+
+  updatePhoto: async (db, companyId, id, photoPath, { userId, ip } = {}) => {
+    if (!validateEmployeePhotoObjectKey(companyId, photoPath)) {
+      throw new Error('INVALID_PHOTO_STORAGE_OWNERSHIP');
+    }
+
+    const previousPhotoPath = await db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`
+        SELECT photo_url FROM employees
+        WHERE id = ${id}
+          AND company_id = ${companyId}
+          AND deleted_at IS NULL
+        FOR UPDATE
+      `;
+      if (!rows.length) throw new Error('NOT_FOUND');
+      const activeConsent = await tx.employee_photo_consents.findFirst({
+        where: { company_id: companyId, employee_id: id, withdrawn_at: null },
+        select: { id: true },
+      });
+      if (!activeConsent) throw new Error('EMPLOYEE_PHOTO_CONSENT_REQUIRED');
+
+      await tx.employees.updateMany({
+        where: { id, company_id: companyId, deleted_at: null },
+        data: { photo_url: photoPath },
+      });
+      return rows[0].photo_url;
     });
 
     await writeAuditLog(db, {
       companyId, userId, ip,
-      action:    'update',
-      recordId:  id,
-      newValues: { photoUpdated: true, photoPath },
+      action: 'update',
+      recordId: id,
+      oldValues: { photoStorage: validateEmployeePhotoObjectKey(companyId, previousPhotoPath) ? 'private_minio' : 'legacy_or_empty' },
+      newValues: { photoUpdated: true, photoStorage: 'private_minio' },
     });
+
+    if (previousPhotoPath !== photoPath && validateEmployeePhotoObjectKey(companyId, previousPhotoPath)) {
+      await minio.deleteFile(previousPhotoPath).catch((cleanupError) => {
+        logger.warn('[Employees/Photo] Failed to clean up replaced private photo', {
+          companyId,
+          employeeId: id,
+          error: cleanupError.message,
+        });
+      });
+    }
 
     return { photoUrl: photoPath };
   },
@@ -979,4 +1155,3 @@ const employeeService = {
     }),
 };
 module.exports = employeeService;
-

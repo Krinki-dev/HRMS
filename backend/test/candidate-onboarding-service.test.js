@@ -25,6 +25,7 @@ const invite = {
 function mockDb({ consent = null, inviteRow = invite } = {}) {
   const calls = { consentCreate: null, consentQuery: null, inviteUpdates: [], lockQueries: [] };
   const db = {
+    companies: { findFirst: async ({ where }) => where.id === inviteRow.company_id ? { id: where.id } : null },
     $transaction: async (callback) => callback(db),
     $queryRaw: async (strings) => { calls.lockQueries.push(strings.join('?')); return [{ id: inviteRow.id }]; },
     candidate_onboarding_invites: {

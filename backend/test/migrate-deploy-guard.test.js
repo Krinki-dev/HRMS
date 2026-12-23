@@ -25,7 +25,7 @@ test('migration deploy guard blocks a non-PostgreSQL provider', () => {
     fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = "mssql"\n');
     const result = validatePostgresMigrationDirectory(root);
     assert.equal(result.ok, false);
-    assert.match(result.reason, /exactly postgresql/);
+    assert.match(result.reason, /exactly one PostgreSQL provider/);
   });
 });
 
@@ -58,5 +58,26 @@ test('migration deploy guard rejects SQL Server syntax in PostgreSQL history', (
     const result = validatePostgresMigrationDirectory(root);
     assert.equal(result.ok, false);
     assert.match(result.reason, /SQL Server syntax detected/);
+  });
+});
+
+test('migration deploy guard rejects duplicate or conflicting provider declarations', () => {
+  withTempDir((root) => {
+    fs.writeFileSync(
+      path.join(root, 'migration_lock.toml'),
+      'provider = "postgresql"\\nprovider = "mssql"\\n'
+    );
+    const result = validatePostgresMigrationDirectory(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /exactly one PostgreSQL provider/);
+  });
+});
+
+test('migration deploy guard rejects malformed PostgreSQL provider declarations', () => {
+  withTempDir((root) => {
+    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = postgresql\\n');
+    const result = validatePostgresMigrationDirectory(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /exactly one PostgreSQL provider/);
   });
 });

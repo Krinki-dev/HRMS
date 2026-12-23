@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
@@ -188,6 +188,8 @@ const authService = {
         INNER JOIN tenants t ON t.id = ui.company_id
         WHERE LOWER(ui.email) = ${normalizedEmail}
           AND ui.is_active = true
+          AND t.is_active = true
+          AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
           AND (${selectedTenantId}::uuid IS NULL OR ui.company_id = ${selectedTenantId}::uuid)
         ORDER BY ui.company_id
@@ -244,6 +246,9 @@ const authService = {
              is_active, deleted_at
       FROM tenants
       WHERE id = ${tenantId}::uuid
+        AND is_active = true
+        AND storage_status = 'ready'
+        AND deleted_at IS NULL
       LIMIT 1
     `);
     const t = rows[0];
@@ -262,14 +267,21 @@ const authService = {
     const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    await db.otp_store.create({
-      data: {
-        identifier,
-        otp_hash: otpHash,
-        purpose,
-        expires_at: expiresAt,
-      },
-    });
+    const lockKey = `${identifier}:${purpose}`;
+    await db.$transaction(async (tx) => {
+      // Keep one current code per tenant/company/email/purpose. Serialize
+      // resend and verify operations so an older code cannot race a new send.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_acquired`;
+      await tx.otp_store.deleteMany({ where: { identifier, purpose } });
+      await tx.otp_store.create({
+        data: {
+          identifier,
+          otp_hash: otpHash,
+          purpose,
+          expires_at: expiresAt,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
 
     await emailSvc.sendOTP(db, companyId, {
       email,
@@ -284,7 +296,11 @@ const authService = {
   async verifyOtp(db, tenantId, companyId, email, otp, purpose) {
     const identifier = buildOtpIdentifier(tenantId, companyId, email);
     const now = new Date();
+    const lockKey = `${identifier}:${purpose}`;
     return db.$transaction(async (tx) => {
+      // Serialize concurrent verification attempts and resends for this exact
+      // tenant/company/email/purpose namespace.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_acquired`;
       const otpRecord = await tx.otp_store.findFirst({
         where: {
           identifier,
@@ -355,7 +371,7 @@ const authService = {
     }
 
     const user = await db.users.findFirst({
-      where: { id: memberships[0].user_id, email: normalizedEmail, is_active: true },
+      where: { id: memberships[0].user_id, email: normalizedEmail, is_active: true, deleted_at: null },
       include: { company: true },
     });
     if (!user || !user.company?.is_active || user.company.deleted_at) {
@@ -394,6 +410,7 @@ const authService = {
         email: email.toLowerCase().trim(),
         company_id: identity.companyId,
         is_active: true,
+        deleted_at: null,
       },
       include: { role: true, employee: true, company: true },
     });
@@ -407,8 +424,13 @@ const authService = {
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) return { success: false, code: 'INVALID_CREDENTIALS' };
 
-    db.users.update({
-      where: { id: user.id },
+    db.users.updateMany({
+      where: {
+        id: user.id,
+        company_id: user.company_id,
+        is_active: true,
+        deleted_at: null,
+      },
       data: { last_login_at: new Date() },
     }).catch(e => logger.warn(`[AuthService] last_login_at update failed: ${e.message}`));
 
@@ -425,6 +447,8 @@ const authService = {
         WHERE ui.user_id = ${userId}::uuid
           AND ui.company_id = ${tenantId}::uuid
           AND ui.is_active = true
+          -- Platform Admin identity remains valid for suspended-tenant recovery.
+          AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
           AND (${principalId}::uuid IS NULL OR ui.id = ${principalId}::uuid)
         ORDER BY ui.id

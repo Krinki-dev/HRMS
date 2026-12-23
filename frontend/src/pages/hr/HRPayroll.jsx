@@ -24,7 +24,7 @@ export default function HRPayroll(){
   mutationFn:async()=>{
    let selectedRun=run;
    if(!selectedRun){
-    selectedRun=(await api.post("/payroll/runs",{month,year})).data?.data;
+    selectedRun=(await api.post("/payroll/runs",{month,year})).data;
    }
    if(["draft","processed"].includes(selectedRun.status)){
     await api.post(`/payroll/runs/${selectedRun.id}/process`);

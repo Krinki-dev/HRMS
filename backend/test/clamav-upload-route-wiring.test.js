@@ -19,6 +19,12 @@ test('KYC XML upload endpoints scan the original archive before parsing', () => 
   }
 });
 
+test('employee XLSX preview scans the uploaded workbook before parsing', () => {
+  const source = read('modules/employees/employees.controller.js');
+  const handler = source.slice(source.indexOf('previewWorkbookImport:'), source.indexOf('downloadWorkbookTemplate:'));
+  assert.ok(handler.indexOf('clamavScanner.scanBuffer(req.file.buffer)') < handler.indexOf('parseEmployeeWorkbook('));
+});
+
 test('candidate ZIP extraction scans the archive and extracted documents', () => {
   const source = read('modules/recruitment/candidate-onboarding.service.js');
   assert.match(source, /const \{ scanBuffer \} = require\(['"][^'"]*clamavScanner['"]\)/);

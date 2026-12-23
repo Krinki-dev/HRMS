@@ -9,6 +9,13 @@ const COMPANY_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const EMPLOYEE_A = '11111111-1111-4111-8111-111111111111';
 const EMPLOYEE_B = '22222222-2222-4222-8222-222222222222';
 
+const employeeLockQueryRaw = async (strings, ...params) => {
+  const sql = strings.join('');
+  return sql.includes('FROM employees') || sql.includes('FROM leave_types')
+    ? [{ id: params[0] }]
+    : [];
+};
+
 test('regularization submission uses only Prisma fields declared by the model', async () => {
   let duplicateWhere;
   let createData;
@@ -17,6 +24,7 @@ test('regularization submission uses only Prisma fields declared by the model', 
   const requestedCheckOut = new Date('2026-11-28T14:00:00.000Z');
 
   const tx = {
+    $queryRaw: employeeLockQueryRaw,
     employees: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, { id: EMPLOYEE_A, company_id: COMPANY_A, deleted_at: null });
@@ -96,7 +104,9 @@ test('approval rejects a foreign-company request in the ownership-bound lookup b
   const db = {
     $transaction: (callback) => callback(db),
     $queryRaw: async (strings, ...params) => {
-      sql = strings.join('');
+      const query = strings.join('');
+      if (query.includes('FROM employees')) return [{ id: params[0] }];
+      sql = query;
       values = params;
       return [];
     },
@@ -132,7 +142,9 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   const db = {
     $transaction: (callback) => callback(db),
     $queryRaw: async (strings, ...params) => {
-      sql = strings.join('');
+      const query = strings.join('');
+      if (query.includes('FROM employees')) return [{ id: params[0] }];
+      sql = query;
       values = params;
       return [{
         id: 'request-a',
@@ -216,6 +228,7 @@ test('check-in selects the effective employee shift using declared fields', asyn
   let shiftQuery;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: EMPLOYEE_A }) },
     attendance: {
       findFirst: async () => null,
@@ -246,6 +259,7 @@ test('check-out selects the effective employee shift using declared fields', asy
   let shiftQuery;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: EMPLOYEE_A }) },
     attendance: {
       findFirst: async () => ({
@@ -312,6 +326,7 @@ test('overtime comp-off creates leave balance using only declared fields', async
   let balanceArgs;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-a',
@@ -345,6 +360,7 @@ test('comp-off accrual is proportional to overtime hours and shift length', asyn
   let balanceArgs;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-half',
@@ -369,6 +385,7 @@ test('paid overtime approval requires a configured salary structure multiplier',
   let claimed = false;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-pay',
@@ -379,9 +396,9 @@ test('paid overtime approval requires a configured salary structure multiplier',
       updateMany: async () => { claimed = true; return { count: 1 }; },
     },
     employee_salaries: {
-      findFirst: async () => ({
-        salary_structure: { components: JSON.stringify([{ code: 'overtime', value: 1.5 }]) },
-      }),
+      findMany: async () => [{
+        salary_structure: { company_id: COMPANY_A, deleted_at: null, components: JSON.stringify([{ code: 'overtime', value: 1.5 }]) },
+      }],
     },
   };
 
@@ -392,6 +409,7 @@ test('paid overtime approval requires a configured salary structure multiplier',
 test('paid overtime approval fails when no multiplier is configured', async () => {
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-pay',
@@ -402,7 +420,7 @@ test('paid overtime approval fails when no multiplier is configured', async () =
       updateMany: async () => ({ count: 1 }),
     },
     employee_salaries: {
-      findFirst: async () => ({ salary_structure: { components: '[]' } }),
+      findMany: async () => [{ salary_structure: { company_id: COMPANY_A, deleted_at: null, components: '[]' } }],
     },
   };
 

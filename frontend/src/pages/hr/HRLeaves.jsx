@@ -6,7 +6,7 @@ import api from "../../services/api";
 export default function HRLeaves(){
  const qc=useQueryClient();
  const [tab,setTab]=useState("pending");
- const leaves=useQuery({queryKey:["leaves"],queryFn:()=>api.get("/leave").then(r=>r.data?.data || []),retry:false});
+ const leaves=useQuery({queryKey:["leaves"],queryFn:()=>api.get("/leave").then(r=>r.data || []),retry:false});
  const all=leaves.data||[];
  const filtered=tab==="all"?all:all.filter(l=>l.status===tab);
  const approve=useMutation({mutationFn:id=>api.put(`/leave/${id}/approve`),onSuccess:()=>qc.invalidateQueries(["leaves"])});

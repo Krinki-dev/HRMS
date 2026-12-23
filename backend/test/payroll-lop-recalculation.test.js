@@ -25,13 +25,14 @@ function makeDb() {
     salary_structure: { company_id: 'company-a', deleted_at: null },
   };
   const tx = {
+    $queryRaw: async () => [{ id: 'run-a' }],
     payroll_runs: {
       findFirst: async () => run,
-      update: async ({ data }) => { state.runUpdate = data; return { ...run, ...data }; },
+      updateMany: async ({ data }) => { state.runUpdate = data; return { count: 1 }; },
     },
     payslips: {
       findFirst: async () => ({ ...state.payslip }),
-      update: async ({ data }) => { state.updateCalls += 1; state.payslip = { ...state.payslip, ...data }; return { ...state.payslip }; },
+      updateMany: async ({ data }) => { state.updateCalls += 1; state.payslip = { ...state.payslip, ...data }; return { count: 1 }; },
       aggregate: async () => ({
         _sum: {
           gross: state.payslip.gross + 500000,
@@ -42,7 +43,7 @@ function makeDb() {
         _count: { _all: 2 },
       }),
     },
-    employee_salaries: { findFirst: async () => salary },
+    employee_salaries: { findMany: async () => [salary] },
   };
   return { db: { $transaction: async (callback) => callback(tx) }, state };
 }

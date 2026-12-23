@@ -9,6 +9,9 @@ const h = (fn) => async (req, res) => {
     if (e.message === 'NOT_ALLOCATED')     return sendError(res, ERROR_CODES.VALIDATION,  'This asset has no active allocation.');
     if (e.message === 'ASSET_STATE_CHANGED') return sendError(res, ERROR_CODES.VALIDATION, 'Asset state changed during return. Refresh and try again.', 409);
     if (e.message === 'ASSET_ALLOCATED')   return sendError(res, ERROR_CODES.VALIDATION,  'Cannot delete an allocated asset. Return it first.');
+    if (e.message === 'ASSET_STATUS_TRANSITION_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'Asset status must be changed through the allocation or return workflow.', 409);
+    if (e.message === 'ASSET_NOT_AVAILABLE') return sendError(res, ERROR_CODES.VALIDATION, 'Only available assets can be allocated.', 409);
+    if (e.message === 'INVALID_RETURN_CONDITION') return sendError(res, ERROR_CODES.VALIDATION, 'Return condition must be good, fair, damaged, or lost.', 400);
     console.error(e);
     sendError(res, ERROR_CODES.SERVER, 'Internal server error.', 500);
   }

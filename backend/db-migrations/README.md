@@ -187,3 +187,62 @@ New Aadhaar lookup identifiers use versioned tenant-scoped HMAC. Configure `AADH
 ### UIDAI portal automation release gate
 
 HR-operated UIDAI browser automation, OTP/CAPTCHA input routes, the duplicate KYC route tree and the KYC worker are hard-disabled. They must remain disabled until legal/employer eligibility, UIDAI service-provider role, trusted XML signature verification and compliance release approval are documented. Candidates must interact with UIDAI themselves; HRMS must not collect their OTP or CAPTCHA.
+
+## Employee photo consent and legacy-photo storage migration — 2026-12-22
+
+These changes target **one tenant operational PostgreSQL database at a time**. They do not target the Central / Platform database.
+
+### Consent-history schema
+
+Migration: `20261222_employee_photo_consent.sql`
+
+- Creates `public.employee_photo_consents` with company-scoped employee ownership, versioned notice, consent/withdrawal timestamps, actor and request metadata.
+- Ensures the composite employee key needed by the foreign key exists.
+- Adds the company/employee history and active-lookup indexes.
+- Adds a partial unique index so an employee can have only one active consent at a time.
+- The SQL is additive and re-runnable. It does not backfill consent, infer consent from an existing photo, delete existing photos, or change any Central tables.
+- The Prisma model is `employee_photo_consents` in `backend/prisma/schema.prisma`. The partial unique index is intentionally SQL-managed because Prisma schema syntax does not represent partial unique indexes.
+
+### Apply command (explicitly gated)
+
+Set `EMPLOYEE_PHOTO_MIGRATION_DIRECT_URL` to the direct migration connection for the selected tenant operational database. Do not use `CENTRAL_DATABASE_URL` or a pooler URL.
+
+From `backend/`:
+
+```powershell
+npm run migrate:employee-photo-consent
+npm run migrate:employee-photo-consent -- --apply --confirm-database <EXACT_DATABASE_NAME>
+```
+
+The first command is a no-connect preview. The second command requires both `--apply` and an exact database-name confirmation. Before applying, confirm the target tenant, take and verify a restorable backup, review the current operational schema and use a migration-capable role. The SQL itself aborts if `public.employees(company_id, id)` cannot support the company-scoped foreign key. This command was added as code only; it has not been executed against any database.
+
+### Legacy local-photo copy utility
+
+The employee photo upload path now stores new photos in private MinIO. Existing local paths can be copied with:
+
+```powershell
+npm run migrate:employee-photos -- --company-id <COMPANY_ID>
+npm run migrate:employee-photos -- --company-id <COMPANY_ID> --apply --confirm-company-id <COMPANY_ID>
+```
+
+Set `EMPLOYEE_PHOTO_MIGRATION_DATABASE_URL` to the selected tenant operational database. The default is dry-run; apply requires an exact company-ID confirmation. The utility:
+- processes only active, non-deleted employees belonging to the supplied company;
+- skips employees without an active, explicit photo consent record;
+- accepts only the existing employee-photo filename convention and JPEG, PNG, WebP or GIF signatures;
+- strips supported image metadata and scans the sanitized bytes with ClamAV before MinIO upload;
+- locks and re-reads the employee row, rechecks active consent, and updates only if the original local path is unchanged;
+- removes a newly uploaded object if the database reference update fails; and
+- never deletes the original local file. Source cleanup requires a separate approved retention/deletion policy and is deliberately not automated.
+
+Run this utility once per tenant database with the corresponding tenant's local upload directory available on the migration host. It is not a cross-tenant discovery tool and does not connect to Central to enumerate tenants. No historical photo has been copied by this source-code change.
+
+### Consent and visibility rules
+
+- Existing photos are not treated as consent. Photo reads and new photo writes require an active employee-originated consent record.
+- Consent withdrawal removes the employee photo reference and attempts private-object or validated legacy-file deletion; consent history remains.
+- Historical photos without consent remain in place but are not served and are skipped by the migration utility until the employee grants consent.
+- No photo-retention duration has been invented. Automated age-based deletion of photos or consent history remains blocked pending an approved retention schedule.
+
+### Execution boundary
+
+The repository's existing tenant Prisma migration history is a legacy SQL Server baseline and is not a valid PostgreSQL migration baseline. Do not place this operational SQL in the legacy `backend/prisma/migrations     11223` directory and do not use `prisma migrate reset`. This feature migration is maintained under `backend/db-migrations` and is applied only with the guarded tenant-operational command above, after baseline/backup/role review. No database execution, tests, CI, runtime verification, deployment or customer-data movement was performed for this change.

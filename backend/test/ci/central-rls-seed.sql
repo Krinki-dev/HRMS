@@ -14,11 +14,11 @@ GRANT USAGE ON SCHEMA public TO hrms_app;
 GRANT SELECT ON TABLE public.tenant_modules TO hrms_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.central_kyc_records TO hrms_app;
 
-INSERT INTO public.tenants (id, name, subdomain)
+INSERT INTO public.tenants (id, name, subdomain, is_active, storage_status)
 VALUES
-  ('11111111-1111-1111-1111-111111111111', 'RLS Tenant A', 'rls-tenant-a'),
-  ('22222222-2222-2222-2222-222222222222', 'RLS Tenant B', 'rls-tenant-b'),
-  ('33333333-3333-3333-3333-333333333333', 'Auth Tenant A', 'auth-tenant-a')
+  ('11111111-1111-1111-1111-111111111111', 'RLS Tenant A', 'rls-tenant-a', true, 'ready'),
+  ('22222222-2222-2222-2222-222222222222', 'RLS Tenant B', 'rls-tenant-b', true, 'ready'),
+  ('33333333-3333-3333-3333-333333333333', 'Auth Tenant A', 'auth-tenant-a', true, 'ready')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.tenant_modules (tenant_id, module_name, is_active)

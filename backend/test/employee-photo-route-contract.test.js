@@ -30,8 +30,9 @@ test('employee photo upload frontend contract matches the authenticated backend 
 test('employee photo reads require the authenticated company and employees.view permission', () => {
   assert.match(employeeRoutes, /router\.use\(auth\);[\s\S]*router\.use\(requireCompanyContext\);/);
   assert.match(employeeRoutes, /router\.get\('\/:id\/photo',\s*checkPermission\('employees',\s*'view'\),\s*ctrl\.getPhoto\)/);
-  assert.match(employeeController, /svc\.getPhotoFilePath\(req\.db,\s*req\.user\.companyId,\s*req\.params\.id\)/);
+  assert.match(employeeController, /svc\.getPhotoSource\(req\.db,\s*req\.user\.companyId,\s*req\.params\.id\)/);
   assert.match(employeeService, /where:\s*\{\s*id,\s*company_id:\s*companyId,\s*deleted_at:\s*null\s*\}/);
+  assert.match(employeeService, /employee_photo_consents\.findFirst\([\s\S]*?withdrawn_at:\s*null/);
 });
 
 test('employee photo delivery rejects unsafe paths and verifies static-root separation', () => {
@@ -71,7 +72,9 @@ test('employee photo upload validates image signatures and scans before updating
   assert.match(uploadHandler, /validateEmployeePhotoBuffer\(buffer, req\.file\.mimetype\)/);
   assert.match(uploadHandler, /clamavScanner\.scanBuffer\(buffer\)/);
   assert.ok(uploadHandler.indexOf('clamavScanner.scanBuffer') < uploadHandler.indexOf('svc.updatePhoto'));
-  assert.match(uploadHandler, /fs\.promises\.unlink\(req\.file\.path\)/);
+  assert.match(uploadHandler, /minio\.uploadFile\(/);
+  assert.match(uploadHandler, /minio\.deleteFile\(objectName\)/);
+  assert.doesNotMatch(uploadHandler, /req\.file\.path/);
 });
 
 

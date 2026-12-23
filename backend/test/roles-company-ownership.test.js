@@ -42,59 +42,47 @@ test('role list includes only company roles and explicitly global system roles',
 test('role assignment rejects another company system role', async () => {
   let userLookupCalled = false;
   let roleWhere;
-  const db = {
-    roles: {
-      findFirst: async ({ where }) => { roleWhere = where; return null; },
-    },
-    users: {
-      findFirst: async () => { userLookupCalled = true; return { id: 'user-a' }; },
-    },
+  const tx = {
+    $queryRaw: async (strings, ...values) => { roleWhere = { sql: strings.join('?'), values }; return []; },
+    users: { findFirst: async () => { userLookupCalled = true; return { id: 'user-a' }; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await assert.rejects(roles.assignRole(db, companyA, 'user-a', 'foreign-system-role'), { message: 'ROLE_NOT_FOUND' });
-  assert.deepEqual(roleWhere.OR, [
-    { company_id: companyA },
-    { company_id: null, is_system: true },
-  ]);
+  assert.match(roleWhere.sql, /company_id = \?/);
+  assert.match(roleWhere.sql, /company_id IS NULL AND is_system = true/);
+  assert.deepEqual(roleWhere.values, ['foreign-system-role', companyA]);
   assert.equal(userLookupCalled, false);
 });
 
 test('role assignment permits an explicitly global system role', async () => {
   let updateArgs;
-  const db = {
-    roles: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where.OR, [
-          { company_id: companyA },
-          { company_id: null, is_system: true },
-        ]);
-        return { id: 'global-role', company_id: null, is_system: true };
-      },
-    },
+  const tx = {
+    $queryRaw: async (strings) => strings.join('?').includes('FROM roles')
+      ? [{ id: 'global-role' }]
+      : [{ id: 'user-a' }],
     users: {
-      findFirst: async () => ({ id: 'user-a', company_id: companyA }),
-      update: async (args) => { updateArgs = args; return { id: 'user-a' }; },
+      updateMany: async (args) => { updateArgs = args; return { count: 1 }; },
+      findFirst: async () => ({ id: 'user-a', company_id: companyA, role_id: 'global-role' }),
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await roles.assignRole(db, companyA, 'user-a', 'global-role');
-  assert.deepEqual(updateArgs, { where: { id: 'user-a' }, data: { role_id: 'global-role' } });
+  assert.deepEqual(updateArgs, { where: { id: 'user-a', company_id: companyA, deleted_at: null }, data: { role_id: 'global-role' } });
 });
 
 test('role removal counts only users in the role-owning company', async () => {
   let countWhere;
   let updateCalled = false;
-  const db = {
-    roles: {
-      findFirst: async () => ({ id: 'role-a', is_system: false }),
-      update: async () => { updateCalled = true; },
-    },
-    users: {
-      count: async ({ where }) => { countWhere = where; return 1; },
-    },
+  const tx = {
+    $queryRaw: async () => [{ id: 'role-a', is_system: false }],
+    users: { count: async ({ where }) => { countWhere = where; return 1; } },
+    roles: { updateMany: async () => { updateCalled = true; return { count: 1 }; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await assert.rejects(roles.remove(db, companyA, 'role-a'), { message: 'ROLE_IN_USE' });
-  assert.deepEqual(countWhere, { role_id: 'role-a', company_id: companyA });
+  assert.deepEqual(countWhere, { role_id: 'role-a', company_id: companyA, deleted_at: null });
   assert.equal(updateCalled, false);
 });

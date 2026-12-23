@@ -35,6 +35,7 @@ function baseDb(overrides = {}) {
     holidays: { findMany: async () => [], ...overrides.holidays },
   };
   db.$transaction = async (callback) => callback(db);
+  db.$queryRaw = async (strings, ...params) => [{ id: params[0] }];
   return db;
 }
 
@@ -110,7 +111,7 @@ test('leave type deletion refuses a record owned by another company', async () =
     leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A),
     /NOT_FOUND/
   );
-  assert.deepEqual(mutationWhere, { id: 'foreign-leave-type', company_id: COMPANY_A });
+  assert.deepEqual(mutationWhere, { id: 'foreign-leave-type', company_id: COMPANY_A, deleted_at: null });
 });
 
 test('leave type update repeats id and company ownership in the conditional write', async () => {
@@ -143,7 +144,7 @@ test('leave type update repeats id and company ownership in the conditional writ
     leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }),
     /NOT_FOUND/
   );
-  assert.deepEqual(mutationWhere, { id: 'leave-type-a', company_id: COMPANY_A });
+  assert.deepEqual(mutationWhere, { id: 'leave-type-a', company_id: COMPANY_A, deleted_at: null });
 });
 
 test('leave type delete repeats id and company ownership in the conditional write', async () => {
@@ -161,7 +162,7 @@ test('leave type delete repeats id and company ownership in the conditional writ
     leaveService.deleteLeaveType(db, 'leave-type-b', COMPANY_A),
     /NOT_FOUND/
   );
-  assert.deepEqual(mutationWhere, { id: 'leave-type-b', company_id: COMPANY_A });
+  assert.deepEqual(mutationWhere, { id: 'leave-type-b', company_id: COMPANY_A, deleted_at: null });
 });
 
 

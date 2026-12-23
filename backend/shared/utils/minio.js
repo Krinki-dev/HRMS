@@ -61,6 +61,35 @@ async function uploadFile(companyId, module, buffer, originalName, mimeType) {
   return objectName;
 }
 
+async function getObjectBuffer(objectName, maxBytes = 5 * 1024 * 1024) {
+  if (typeof objectName !== 'string' || !objectName || !Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
+    throw new Error('INVALID_OBJECT_REQUEST');
+  }
+  const stream = await minioClient.getObject(BUCKET_NAME, objectName);
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let totalBytes = 0;
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      stream.destroy();
+      reject(error);
+    };
+    stream.on('data', (chunk) => {
+      totalBytes += chunk.length;
+      if (totalBytes > maxBytes) return fail(new Error('OBJECT_TOO_LARGE'));
+      chunks.push(chunk);
+    });
+    stream.on('error', fail);
+    stream.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks, totalBytes));
+    });
+  });
+}
+
 async function getPresignedUrl(objectName, expirySeconds = 3600) {
   return await minioClient.presignedGetObject(BUCKET_NAME, objectName, expirySeconds);
 }
@@ -90,6 +119,7 @@ module.exports = {
   ensureBucket,
   uploadFile,
   getPresignedUrl,
+  getObjectBuffer,
   deleteFile,
   deleteFiles,
   listFiles,

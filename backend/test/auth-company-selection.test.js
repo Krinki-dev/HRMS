@@ -57,7 +57,8 @@ test('forgot-password resolves a tenant-indexed operational user before creating
   const route = routes.slice(start, end);
   assert.match(route, /resolveCompanyForEmail\(activeDb, tenantId, normalizedEmail, requestedCompanyId\)/);
   assert.match(route, /id: companyResolution\.userId, email: normalizedEmail, company_id: companyResolution\.companyId/);
-  assert.match(route, /activeDb\.password_resets\.create/);
+  assert.match(route, /tx\.password_resets\.create/);
+  assert.match(route, /activeDb\.\$transaction\(async \(tx\)/);
 });
 
 test('login UI submits the selected company ID', () => {

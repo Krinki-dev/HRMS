@@ -11,8 +11,15 @@ function validatePostgresMigrationDirectory(migrationRoot) {
   }
 
   const lock = fs.readFileSync(lockPath, 'utf8');
-  if (!/^\s*provider\s*=\s*"postgresql"\s*$/m.test(lock)) {
-    return { ok: false, reason: 'Migration provider must be exactly postgresql.' };
+  const providerDeclarations = lock
+    .split(/\r?\n/)
+    .filter((line) => /^\s*provider\s*=/.test(line));
+
+  if (
+    providerDeclarations.length !== 1 ||
+    !/^\s*provider\s*=\s*"postgresql"\s*(?:#.*)?$/.test(providerDeclarations[0] || '')
+  ) {
+    return { ok: false, reason: 'Migration lock must declare exactly one PostgreSQL provider.' };
   }
 
   const entries = fs.readdirSync(migrationRoot, { withFileTypes: true });

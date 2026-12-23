@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file attendance.service.js
  * @description Attendance tracking and regularization logic with enriched Mac-style logging.
  */
@@ -25,6 +25,16 @@ const todayIST = () => {
 const calcWorkingHours = (checkIn, checkOut) => {
   if (!checkIn || !checkOut) return 0;
   return Math.round((new Date(checkOut) - new Date(checkIn)) / 1000 / 60) / 60;
+};
+
+const lockCompanyEmployee = async (tx, companyId, employeeId) => {
+  if (!companyId || !employeeId || typeof tx.$queryRaw !== 'function') throw new Error('NOT_FOUND');
+  const rows = await tx.$queryRaw`
+    SELECT id FROM employees
+    WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
+    FOR SHARE
+  `;
+  if (!rows.length) throw new Error('NOT_FOUND');
 };
 
 const getEffectiveShift = async (db, employeeId, companyId, date) => {
@@ -215,6 +225,7 @@ const attendanceService = {
   },
 
   checkIn: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
     const employee = await tx.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
       select: { id: true },
@@ -286,6 +297,7 @@ const attendanceService = {
   }),
 
   checkOut: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
     const employee = await tx.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
       select: { id: true },
@@ -382,13 +394,15 @@ const attendanceService = {
       try {
         if (!ALLOWED_ATTENDANCE_STATUSES.has(rec.status || 'present')) throw new Error('INVALID_STATUS');
         if (!validTimePair(rec.checkIn, rec.checkOut)) throw new Error('INVALID_TIME_RANGE');
-        const employee = await db.employees.findFirst({
+        await db.$transaction(async (tx) => {
+          await lockCompanyEmployee(tx, companyId, rec.employeeId);
+          const employee = await tx.employees.findFirst({
           where: { id: rec.employeeId, company_id: companyId, deleted_at: null },
           select: { id: true },
         });
         if (!employee) throw new Error('NOT_FOUND');
         const attendanceKey = { employee_id: rec.employeeId, date: targetDate };
-        const existingAttendance = await db.attendance.findUnique({ where: { employee_id_date: attendanceKey } });
+        const existingAttendance = await tx.attendance.findUnique({ where: { employee_id_date: attendanceKey } });
         const checkIn = rec.checkIn !== undefined
           ? (rec.checkIn ? new Date(rec.checkIn) : null)
           : (existingAttendance?.check_in || null);
@@ -397,13 +411,13 @@ const attendanceService = {
           : (existingAttendance?.check_out || null);
         if (!validTimePair(checkIn, checkOut)) throw new Error('INVALID_TIME_RANGE');
         const workingHours = checkIn && checkOut ? calcWorkingHours(checkIn, checkOut) : 0;
-        const shift = await getEffectiveShift(db, employee.id, companyId, targetDate);
+        const shift = await getEffectiveShift(tx, employee.id, companyId, targetDate);
         const overtimeHours = shift && workingHours > 0
           ? Math.max(0, workingHours - (Number(shift.total_hours) || 8))
           : 0;
         const timingFlags = attendanceTimingFlags(checkIn, checkOut, shift);
 
-        await db.attendance.upsert({
+        await tx.attendance.upsert({
           where: { employee_id_date: { employee_id: rec.employeeId, date: targetDate } },
           update: {
             check_in: checkIn,
@@ -429,6 +443,7 @@ const attendanceService = {
             late_arrival: timingFlags.late_arrival,
             early_departure: timingFlags.early_departure,
           },
+        });
         });
         results.saved++;
       } catch (err) {
@@ -467,6 +482,7 @@ const attendanceService = {
       where: { id, employee: { company_id: companyId, deleted_at: null } },
     });
     if (!record) throw new Error('NOT_FOUND');
+    await lockCompanyEmployee(tx, companyId, record.employee_id);
 
     const nextCheckIn = data.checkIn !== undefined
       ? (data.checkIn ? new Date(data.checkIn) : null)
@@ -516,6 +532,7 @@ const attendanceService = {
 
     try {
       return await db.$transaction(async (tx) => {
+        await lockCompanyEmployee(tx, companyId, employeeId);
         const employee = await tx.employees.findFirst({
           where: { id: employeeId, company_id: companyId, deleted_at: null },
           select: { id: true },
@@ -582,6 +599,7 @@ const attendanceService = {
   approveRegularization: async (db, requestId, companyId, approverId) => db.$transaction(async (tx) => {
     const req = await findCompanyRegularizationRequest(tx, requestId, companyId);
     if (!req) throw new Error('NOT_FOUND');
+    await lockCompanyEmployee(tx, companyId, req.employee_id);
 
     const claimed = await tx.regularization_requests.updateMany({
       // Keep the employee binding observed and company-validated above in the
@@ -634,6 +652,7 @@ const attendanceService = {
     if (!reason || !String(reason).trim()) throw new Error('REASON_REQUIRED');
     const request = await findCompanyRegularizationRequest(tx, requestId, companyId);
     if (!request) throw new Error('NOT_FOUND');
+    await lockCompanyEmployee(tx, companyId, request.employee_id);
 
     // Compare-and-set prevents two approvers from deciding the same pending request.
     const updated = await tx.regularization_requests.updateMany({
@@ -664,6 +683,7 @@ const attendanceService = {
       where: { id, employee: { company_id: companyId, deleted_at: null }, ot_status: 'pending' },
     });
     if (!record) throw new Error('NOT_FOUND');
+    await lockCompanyEmployee(tx, companyId, record.employee_id);
 
     const claimed = await tx.attendance.updateMany({
       where: { id, ot_status: 'pending', employee: { company_id: companyId, deleted_at: null } },
@@ -676,6 +696,12 @@ const attendanceService = {
         where: { company_id: companyId, code: 'CO', deleted_at: null },
       });
       if (!compOffType) throw new Error('COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED');
+      const lockedCompOffType = await tx.$queryRaw`
+        SELECT id FROM leave_types
+        WHERE id = ${compOffType.id} AND company_id = ${companyId} AND deleted_at IS NULL
+        FOR SHARE
+      `;
+      if (!lockedCompOffType.length) throw new Error('COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED');
 
       const shiftAssignment = tx.employee_shifts?.findFirst
         ? await tx.employee_shifts.findFirst({
@@ -713,15 +739,20 @@ const attendanceService = {
         },
       });
     } else {
-      const salary = await tx.employee_salaries.findFirst({
+      const salaryRows = await tx.employee_salaries.findMany({
         where: {
           employee_id: record.employee_id,
           effective_from: { lte: record.date },
           OR: [{ effective_to: null }, { effective_to: { gt: record.date } }],
         },
-        include: { salary_structure: { select: { components: true } } },
+        include: { salary_structure: { select: { company_id: true, deleted_at: true, components: true } } },
         orderBy: { effective_from: 'desc' },
       });
+      if (salaryRows.some((row) => row.salary_structure?.company_id !== companyId || row.salary_structure?.deleted_at !== null)) {
+        throw new Error('INVALID_EMPLOYEE_SALARY_OWNERSHIP');
+      }
+      if (salaryRows.length > 1) throw new Error('AMBIGUOUS_EMPLOYEE_SALARY');
+      const salary = salaryRows[0] || null;
       let components = [];
       try {
         components = typeof salary?.salary_structure?.components === 'string'
@@ -775,12 +806,12 @@ const attendanceService = {
   },
 
   deleteHoliday: async (db, id, companyId) => {
-    const holiday = await db.holidays.findFirst({
+    const deleted = await db.holidays.updateMany({
       where: { id, company_id: companyId, deleted_at: null },
-      select: { id: true },
+      data: { deleted_at: new Date() },
     });
-    if (!holiday) throw new Error('NOT_FOUND');
-    return db.holidays.update({ where: { id: holiday.id }, data: { deleted_at: new Date() } });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
   },
 
   loadNationalHolidays: async (db, companyId, year) =>

@@ -3,7 +3,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const minio = require('../../shared/utils/minio');
 const clamavScanner = require('../../shared/utils/clamavScanner');
-const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer } = require('./employeeDocumentValidation');
+const { validateEmployeeDocumentBuffer, validateEmployeeDocumentObjectKey, validateEmployeePhotoBuffer, stripEmployeePhotoMetadata } = require('./employeeDocumentValidation');
 const svc  = require('./employees.service');
 const emailSvc = require('../../shared/utils/emailService');
 const eventNotifier = require('../notifications/event-notifier.service');
@@ -24,6 +24,12 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found.', 404);
     if (e.message === 'INVALID_DOCUMENT_STORAGE_OWNERSHIP')
       return sendError(res, ERROR_CODES.VALIDATION, 'Document storage reference is invalid for this company.', 400);
+    if (e.message === 'INVALID_PHOTO_STORAGE_OWNERSHIP')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Photo storage reference is invalid for this company.', 400);
+    if (e.message === 'EMPLOYEE_PHOTO_CONSENT_REQUIRED')
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'The employee must grant photo consent before a photo can be uploaded.', 403);
+    if (e.message === 'PHOTO_WITHDRAWAL_CLEANUP_FAILED')
+      return sendError(res, ERROR_CODES.SERVER, 'Consent was withdrawn and the photo was removed from the profile, but storage cleanup needs administrator attention.', 503);
     if (e.message === 'MALWARE_DETECTED')
       return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded document failed malware scanning.', 422);
     if (['MALWARE_SCANNER_NOT_CONFIGURED', 'MALWARE_SCANNER_TIMEOUT', 'MALWARE_SCANNER_INVALID_RESPONSE', 'MALWARE_SCANNER_UNAVAILABLE'].includes(e.message))
@@ -149,9 +155,41 @@ module.exports = {
     sendSuccess(res, await svc.unmask(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
 
+  getPhotoConsent: wrap(async (req, res) => {
+    if (!req.user?.employeeId || req.user.employeeId !== req.params.id) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Only the employee may view their own photo-consent status.', 403);
+    }
+    const result = await svc.getPhotoConsent(req.db, req.user.companyId, req.params.id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendSuccess(res, result);
+  }),
+
+  grantPhotoConsent: wrap(async (req, res) => {
+    if (!req.user?.employeeId || req.user.employeeId !== req.params.id) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Only the employee may grant consent for their own photo.', 403);
+    }
+    const result = await svc.recordPhotoConsent(req.db, req.user.companyId, req.params.id, {
+      ...actor(req),
+      userAgent: req.get('user-agent'),
+      noticeVersion: req.body?.noticeVersion,
+    });
+    sendSuccess(res, result, 'Employee photo consent recorded.');
+  }),
+
+  withdrawPhotoConsent: wrap(async (req, res) => {
+    if (!req.user?.employeeId || req.user.employeeId !== req.params.id) {
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'Only the employee may withdraw consent for their own photo.', 403);
+    }
+    const result = await svc.withdrawPhotoConsent(req.db, req.user.companyId, req.params.id, actor(req));
+    sendSuccess(res, result, 'Photo consent withdrawn and photo removal requested.');
+  }),
+
   getPhoto: wrap(async (req, res) => {
-    const photoPath = await svc.getPhotoFilePath(req.db, req.user.companyId, req.params.id);
-    const buffer = await fs.promises.readFile(photoPath);
+    const source = await svc.getPhotoSource(req.db, req.user.companyId, req.params.id);
+    const photoPath = source.storage === 'object' ? source.objectName : source.filePath;
+    const buffer = source.storage === 'object'
+      ? await minio.getObjectBuffer(source.objectName, 5 * 1024 * 1024)
+      : await fs.promises.readFile(source.filePath);
     const mimeTypeByExtension = {
       '.jpg': 'image/jpeg',
       '.jpeg': 'image/jpeg',
@@ -172,37 +210,56 @@ module.exports = {
   }),
 
   uploadPhoto: wrap(async (req, res) => {
-    if (!req.file) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
+    if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'No file uploaded.', 400);
 
-    let buffer;
-    try {
-      buffer = await fs.promises.readFile(req.file.path);
-    } catch (error) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
-      throw error;
+    let buffer = req.file.buffer;
+    if (!validateEmployeePhotoBuffer(buffer, req.file.mimetype)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'The file content does not match an allowed JPEG, PNG, WebP, or GIF image.', 400);
     }
 
-    if (!validateEmployeePhotoBuffer(buffer, req.file.mimetype)) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
-      return sendError(res, ERROR_CODES.VALIDATION, 'The file content does not match an allowed JPEG, PNG, WebP, or GIF image.', 400);
+    try {
+      buffer = stripEmployeePhotoMetadata(buffer, req.file.mimetype);
+    } catch (error) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded image is malformed or could not be safely sanitized.', 400);
     }
 
     try {
       await clamavScanner.scanBuffer(buffer);
     } catch (error) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
       if (error.message === 'MALWARE_DETECTED') throw error;
       const scannerError = new Error('MALWARE_SCANNER_UNAVAILABLE');
       scannerError.cause = error;
       throw scannerError;
     }
 
-    const photoPath = `/uploads/employees/${req.file.filename}`;
+    const extensionByMime = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/gif': '.gif',
+    };
+    const objectName = await minio.uploadFile(
+      req.user.companyId,
+      'employee-photos',
+      buffer,
+      `photo${extensionByMime[req.file.mimetype]}`,
+      req.file.mimetype
+    );
+
     try {
-      const result = await svc.updatePhoto(req.db, req.user.companyId, req.params.id, photoPath, actor(req));
+      const result = await svc.updatePhoto(req.db, req.user.companyId, req.params.id, objectName, actor(req));
       sendSuccess(res, result, 'Photo updated.');
     } catch (error) {
-      await fs.promises.unlink(req.file.path).catch(() => {});
+      await minio.deleteFile(objectName).catch((cleanupError) => {
+        logger.warn('[Employees/Photo] Failed to clean up unreferenced upload', {
+          companyId: req.user.companyId,
+          employeeId: req.params.id,
+          error: cleanupError.message,
+        });
+      });
+      if (error.message === 'EMPLOYEE_PHOTO_CONSENT_REQUIRED') {
+        return sendError(res, ERROR_CODES.FORBIDDEN, 'The employee must grant photo consent before a photo can be uploaded.', 403);
+      }
       throw error;
     }
   }),

@@ -131,11 +131,18 @@ test('soft deleting an employee also disables their login in the same transactio
         id: 'employee-a', company_id: 'company-a', employee_code: 'A-001',
         first_name: 'Asha', last_name: 'Rao', date_of_leaving: null,
       }),
-      update: async ({ data }) => { employeeUpdate = data; return data; },
+      updateMany: async ({ where, data }) => { employeeUpdate = { where, data }; return { count: 1 }; },
     },
     users: {
       updateMany: async ({ where, data }) => {
         userUpdate = { where, data };
+        return { count: 1 };
+      },
+    },
+    employee_shifts: {
+      updateMany: async ({ where, data }) => {
+        assert.deepEqual(where, { employee_id: 'employee-a', effective_to: null, deleted_at: null });
+        assert.ok(data.effective_to instanceof Date);
         return { count: 1 };
       },
     },
@@ -145,9 +152,10 @@ test('soft deleting an employee also disables their login in the same transactio
 
   await employeeService.softDelete(db, 'company-a', 'employee-a');
 
-  assert.equal(employeeUpdate.status, 'terminated');
-  assert.ok(employeeUpdate.deleted_at instanceof Date);
-  assert.ok(employeeUpdate.date_of_leaving instanceof Date);
+  assert.deepEqual(employeeUpdate.where, { id: 'employee-a', company_id: 'company-a', deleted_at: null });
+  assert.equal(employeeUpdate.data.status, 'terminated');
+  assert.ok(employeeUpdate.data.deleted_at instanceof Date);
+  assert.ok(employeeUpdate.data.date_of_leaving instanceof Date);
   assert.deepEqual(userUpdate.where, {
     employee_id: 'employee-a', company_id: 'company-a', deleted_at: null,
   });

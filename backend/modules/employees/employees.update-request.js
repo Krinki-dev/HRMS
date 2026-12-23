@@ -1,4 +1,4 @@
-﻿const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const eventNotifier = require('../notifications/event-notifier.service');
 
 exports.submit = async (req, res) => {
@@ -97,8 +97,8 @@ exports.approve = async (req, res) => {
     const updateData = personal || rest;
 
     if (updateData && Object.keys(updateData).length > 0) {
-      await db.employees.updateMany({
-        where: { id: employeeId, company_id: companyId },
+      const employeeUpdate = await db.employees.updateMany({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
         data: {
           ...(updateData.firstName   !== undefined && { first_name:    updateData.firstName }),
           ...(updateData.lastName    !== undefined && { last_name:     updateData.lastName }),
@@ -113,6 +113,7 @@ exports.approve = async (req, res) => {
           ...(updateData.emergencyContactRel   !== undefined && { emergency_contact_rel:   updateData.emergencyContactRel }),
         },
       });
+      if (employeeUpdate.count !== 1) throw new Error('EMPLOYEE_NOT_FOUND_FOR_COMPANY');
     }
 
     const updated = JSON.stringify({
@@ -125,10 +126,11 @@ exports.approve = async (req, res) => {
       },
     });
 
-    await db.audit_logs.update({
-      where: { id: requestId },
-      data:  { new_values: updated, action: 'update_approved' },
+    const requestUpdate = await db.audit_logs.updateMany({
+      where: { id: requestId, company_id: companyId, action: 'update_request' },
+      data: { new_values: updated, action: 'update_approved' },
     });
+    if (requestUpdate.count !== 1) throw new Error('UPDATE_REQUEST_ALREADY_DECIDED');
 
     eventNotifier.notifyEmployeeUpdateRequestDecision({
       db,
@@ -168,10 +170,11 @@ exports.reject = async (req, res) => {
       },
     });
 
-    await db.audit_logs.update({
-      where: { id: requestId },
-      data:  { new_values: updated, action: 'update_rejected' },
+    const requestUpdate = await db.audit_logs.updateMany({
+      where: { id: requestId, company_id: companyId, action: 'update_request' },
+      data: { new_values: updated, action: 'update_rejected' },
     });
+    if (requestUpdate.count !== 1) throw new Error('UPDATE_REQUEST_ALREADY_DECIDED');
 
     eventNotifier.notifyEmployeeUpdateRequestDecision({
       db,

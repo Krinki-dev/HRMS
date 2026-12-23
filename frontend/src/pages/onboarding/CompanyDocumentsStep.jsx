@@ -22,7 +22,7 @@ export default function CompanyDocumentsStep({ onNext, onSkip }) {
     setLoading(true);
     try {
       const response = await api.get('/platform/company-documents');
-      setDocuments(response.data?.data || []);
+      setDocuments(response.data || []);
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not load submitted documents');
     } finally {

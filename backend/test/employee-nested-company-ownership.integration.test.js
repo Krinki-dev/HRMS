@@ -246,9 +246,9 @@ test('Employee nested bank and document operations cannot cross company boundari
     });
 
     const corruptedDetail = await extended.draftService.getDraft(db, companyA.id, onboardingDraftA.draftId);
-    assert.equal(corruptedDetail.employeeId, null);
+    assert.equal(corruptedDetail, null);
     const corruptedList = await extended.draftService.listDrafts(db, companyA.id);
-    assert.equal(corruptedList.find((row) => row.draftId === onboardingDraftA.draftId).employeeId, null);
+    assert.equal(corruptedList.some((row) => row.draftId === onboardingDraftA.draftId), false);
     await assert.rejects(
       () => extended.draftService.completeDraft(db, companyA.id, onboardingDraftA.draftId),
       { message: 'NOT_FOUND' },

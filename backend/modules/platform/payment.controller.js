@@ -663,8 +663,8 @@ exports.verifySubscription = async (req, res) => {
         where: { tenant_id: tenantId },
         update: {
           base_price_paise: breakdown.base_monthly_paise || 0,
-          employee_cap: plan.employee_cap,
-          per_employee_excess_paise: plan.per_employee_excess_paise || 0,
+          employee_cap: null,
+          per_employee_excess_paise: 0,
           discount_bundle_pct: breakdown.bundle_discount_pct || 0,
           discount_tenure_pct: breakdown.tenure_discount_pct || 0,
           tenure_months: snapshot.billingMonths,
@@ -677,8 +677,8 @@ exports.verifySubscription = async (req, res) => {
         create: {
           tenant_id: tenantId,
           base_price_paise: breakdown.base_monthly_paise || 0,
-          employee_cap: plan.employee_cap,
-          per_employee_excess_paise: plan.per_employee_excess_paise || 0,
+          employee_cap: null,
+          per_employee_excess_paise: 0,
           discount_bundle_pct: breakdown.bundle_discount_pct || 0,
           discount_tenure_pct: breakdown.tenure_discount_pct || 0,
           tenure_months: snapshot.billingMonths,

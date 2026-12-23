@@ -34,6 +34,7 @@ function candidate(overrides = {}) {
 function conversionDb(candidateRow, lastNumber = 4) {
   const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0, candidateDocumentLink: 0, rawQueries: [] };
   const tx = {
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     $queryRaw: async (strings, ...values) => {
       const query = Array.isArray(strings) ? strings.join('?') : String(strings);
       calls.rawQueries.push({ query, values });
@@ -41,7 +42,7 @@ function conversionDb(candidateRow, lastNumber = 4) {
     },
     candidates: {
       findFirst: async () => candidateRow,
-      update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
+      updateMany: async ({ where, data }) => { calls.candidateUpdate++; calls.candidateUpdateWhere = where; return { count: 1 }; },
     },
     offers: { findFirst: async () => null },
     candidate_documents: { updateMany: async ({ where, data }) => { calls.candidateDocumentLink++; calls.documentLinkWhere = where; calls.documentLinkData = data; return { count: 2 }; } },
@@ -56,7 +57,7 @@ function conversionDb(candidateRow, lastNumber = 4) {
       create: async () => { calls.historyCreate++; return { id: 'history-1' }; },
     },
     job_requisitions: {
-      update: async () => { calls.requisitionUpdate++; return {}; },
+      updateMany: async () => { calls.requisitionUpdate++; return { count: 1 }; },
     },
     departments: { findFirst: async () => ({ id: 'department-1' }) },
     designations: { findFirst: async () => ({ id: 'designation-1' }) },
@@ -196,6 +197,7 @@ test('candidate conversion rejects foreign or inactive requisition organization 
 test('requisition creation rejects a foreign-company department before insert', async () => {
   let createCalled = false;
   const tx = {
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     departments: { findFirst: async ({ where }) => {
       assert.deepEqual(where, { id: 'department-b', company_id: 'company-1', is_active: true, deleted_at: null });
       return null;
@@ -248,6 +250,7 @@ test('requisition update rejects a foreign-company branch before mutation', asyn
 test('requisition creation accepts active same-company department, designation and branch references', async () => {
   let createData;
   const tx = {
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     departments: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },
     designations: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },
     branches: { findFirst: async ({ where }) => where.company_id === 'company-1' && where.is_active && where.deleted_at === null ? { id: where.id } : null },

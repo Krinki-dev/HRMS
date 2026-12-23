@@ -48,7 +48,7 @@ test('nested KYC route passes the middleware-resolved database handle without a 
 test('worker run fails closed without the middleware-resolved Operational database handle', async () => {
   await assert.rejects(
     () => queue.runWorker('task-a', { companyId: 'company-a' }),
-    /middleware-resolved Operational database handle and authenticated company context are required/i,
+    /resolved Operational database, Central tenant, company and originating user are required/i,
   );
 });
 
@@ -57,8 +57,12 @@ test('worker receives the exact middleware-resolved database handle and company-
   const workerPath = require.resolve('../modules/automation/kyc/kyc.worker');
   const previousWorker = require.cache[workerPath];
   const calls = [];
+  const authService = require('../modules/auth/auth.service');
+  const originalGetCentralPrincipal = authService.getCentralPrincipal;
+  authService.getCentralPrincipal = async (userId, tenantId) => ({ id: 'principal-a', user_id: userId, company_id: tenantId });
   const db = {
     companies: { findFirst: async ({ where }) => ({ id: where.id }) },
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     automation_tasks: {
       findFirst: async () => ({ id: 'task-a' }),
       updateMany: async (args) => {
@@ -86,12 +90,14 @@ test('worker receives the exact middleware-resolved database handle and company-
       db,
       companyId: 'company-a',
       centralTenantId: 'tenant-a',
+      createdBy: 'user-a',
     });
     assert.deepEqual(calls, [{
       where: { id: 'task-a', company_id: 'company-a' },
       data: { status: 'completed' },
     }]);
   } finally {
+    authService.getCentralPrincipal = originalGetCentralPrincipal;
     if (previousWorker) require.cache[workerPath] = previousWorker;
     else delete require.cache[workerPath];
   }

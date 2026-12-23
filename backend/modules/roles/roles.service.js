@@ -71,49 +71,108 @@ const rolesService = {
     });
   },
 
-  update: async (db, companyId, id, data) => {
-    const role = await db.roles.findFirst({
-      where: { id, company_id: companyId, deleted_at: null },
-    });
+  update: async (db, companyId, id, data) => db.$transaction(async (tx) => {
+    // Serialize role edits/deletion/assignment against this company-owned row.
+    const lockedRoles = await tx.$queryRaw`
+      SELECT id, is_system, name, description, permissions
+      FROM roles
+      WHERE id = ${id}
+        AND company_id = ${companyId}
+        AND deleted_at IS NULL
+      FOR UPDATE
+    `;
+    const role = lockedRoles[0];
     if (!role) throw new Error('NOT_FOUND');
     if (role.is_system) throw new Error('SYSTEM_ROLE');
 
-    return db.roles.update({
-      where: { id },
+    const updated = await tx.roles.updateMany({
+      where: { id, company_id: companyId, deleted_at: null, is_system: false },
       data: {
         name:        data.name        || role.name,
         description: data.description ?? role.description,
         permissions: data.permissions ? JSON.stringify(data.permissions) : role.permissions,
       },
     });
-  },
+    if (updated.count !== 1) throw new Error('NOT_FOUND');
+    return tx.roles.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+  }),
 
-  remove: async (db, companyId, id) => {
-    const role = await db.roles.findFirst({
-      where: { id, company_id: companyId, deleted_at: null },
-    });
+  remove: async (db, companyId, id) => db.$transaction(async (tx) => {
+    // The same row lock is acquired by assignRole before it links a user. This
+    // prevents an assignment from racing between the in-use check and soft delete.
+    const lockedRoles = await tx.$queryRaw`
+      SELECT id, is_system
+      FROM roles
+      WHERE id = ${id}
+        AND company_id = ${companyId}
+        AND deleted_at IS NULL
+      FOR UPDATE
+    `;
+    const role = lockedRoles[0];
     if (!role) throw new Error('NOT_FOUND');
     if (role.is_system) throw new Error('SYSTEM_ROLE');
-    const assignedUsers = await db.users.count({ where: { role_id: id, company_id: companyId } });
+
+    const assignedUsers = await tx.users.count({
+      where: { role_id: id, company_id: companyId, deleted_at: null },
+    });
     if (assignedUsers > 0) throw new Error('ROLE_IN_USE');
 
-    return db.roles.update({ where: { id }, data: { deleted_at: new Date() } });
-  },
-
-  assignRole: async (db, companyId, userId, roleId) => {
-    
-    const role = await db.roles.findFirst({
-      where: { id: roleId, deleted_at: null, OR: [{ company_id: companyId }, { company_id: null, is_system: true }] },
+    const deleted = await tx.roles.updateMany({
+      where: { id, company_id: companyId, deleted_at: null, is_system: false },
+      data: { deleted_at: new Date() },
     });
-    if (!role) throw new Error('ROLE_NOT_FOUND');
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+    return tx.roles.findFirst({ where: { id, company_id: companyId } });
+  }),
 
-    const user = await db.users.findFirst({
+  assignRole: async (db, companyId, userId, roleId) => db.$transaction(async (tx) => {
+    // Lock the destination role first. remove() takes the same lock before its
+    // in-use check, so a role cannot be deleted between validation and assign.
+    const lockedRoles = await tx.$queryRaw`
+      SELECT id
+      FROM roles
+      WHERE id = ${roleId}
+        AND deleted_at IS NULL
+        AND (company_id = ${companyId} OR (company_id IS NULL AND is_system = true))
+      FOR UPDATE
+    `;
+    if (!lockedRoles[0]) throw new Error('ROLE_NOT_FOUND');
+
+    // Lock and revalidate the target user in the same transaction as the write.
+    const lockedUsers = await tx.$queryRaw`
+      SELECT id
+      FROM users
+      WHERE id = ${userId}
+        AND company_id = ${companyId}
+        AND deleted_at IS NULL
+      FOR UPDATE
+    `;
+    if (!lockedUsers[0]) throw new Error('USER_NOT_FOUND');
+
+    const assigned = await tx.users.updateMany({
       where: { id: userId, company_id: companyId, deleted_at: null },
+      data: { role_id: roleId },
     });
-    if (!user) throw new Error('USER_NOT_FOUND');
-
-    return db.users.update({ where: { id: userId }, data: { role_id: roleId } });
-  },
+    if (assigned.count !== 1) throw new Error('USER_NOT_FOUND');
+    return tx.users.findFirst({
+      where: { id: userId, company_id: companyId, deleted_at: null },
+      // Never return password hashes, 2FA secrets or token-version state from
+      // the role-assignment endpoint.
+      select: {
+        id: true,
+        company_id: true,
+        employee_id: true,
+        role_id: true,
+        name: true,
+        email: true,
+        phone: true,
+        is_active: true,
+        is_first_login: true,
+        created_at: true,
+        updated_at: true,
+      },
+    });
+  }),
 
   getTemplates: () => [
     {

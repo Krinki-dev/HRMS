@@ -12,6 +12,7 @@ test('overtime comp-off approval claims attendance and credits balance in one tr
   const calls = [];
   let transactionCount = 0;
   const tx = {
+    $queryRaw: async (strings, ...params) => [{ id: params[0] }],
     attendance: {
       findFirst: async (args) => { calls.push(['find', args]); return attendanceRecord(); },
       updateMany: async (args) => { calls.push(['claim', args]); return { count: 1 }; },
@@ -34,6 +35,7 @@ test('overtime comp-off approval claims attendance and credits balance in one tr
 test('concurrent overtime approval that loses the conditional claim returns an already-decided conflict and cannot credit comp-off twice', async () => {
   let creditCalls = 0;
   const tx = {
+    $queryRaw: async (strings, ...params) => [{ id: params[0] }],
     attendance: { findFirst: async () => attendanceRecord(), updateMany: async () => ({ count: 0 }) },
     leave_types: { findFirst: async () => ({ id: 'co-a' }) },
     leave_balances: { upsert: async () => { creditCalls += 1; } },

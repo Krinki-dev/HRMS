@@ -939,14 +939,14 @@ router.put('/tenants/:id/pricing', async (req, res) => {
         discount_base_pct, discount_bundle_pct, discount_tenure_pct,
         billing_cycle, final_override_paise, updated_at
       ) VALUES (
-        ${req.params.id}::uuid, ${d.basePricePaise}, ${d.employeeCap}, ${d.perEmployeeExcessPaise},
+        ${req.params.id}::uuid, ${d.basePricePaise}, NULL, 0,
         ${d.discountBasePct || 0}, ${d.discountBundlePct || 0}, ${d.discountTenurePct || 0},
         ${d.billingCycle || 'monthly'}, ${d.finalOverridePaise || null}, NOW()
       )
       ON CONFLICT (tenant_id) DO UPDATE SET
         base_price_paise = EXCLUDED.base_price_paise,
-        employee_cap = EXCLUDED.employee_cap,
-        per_employee_excess_paise = EXCLUDED.per_employee_excess_paise,
+        employee_cap = NULL,
+        per_employee_excess_paise = 0,
         discount_base_pct = EXCLUDED.discount_base_pct,
         discount_bundle_pct = EXCLUDED.discount_bundle_pct,
         discount_tenure_pct = EXCLUDED.discount_tenure_pct,

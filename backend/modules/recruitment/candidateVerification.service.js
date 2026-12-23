@@ -31,7 +31,12 @@ function validateCandidateChoice({ selectedMethod, aadhaarConsentAccepted }) {
 async function issueCandidateVerificationLink({
   db, companyId, centralTenantId, candidateId, issuedBy, baseUrl,
 }) {
-  if (!centralTenantId) throw new Error('TENANT_REQUIRED');
+  if (!centralTenantId || !companyId || !issuedBy) throw new Error('TENANT_REQUIRED');
+  const actor = await db.users.findFirst({
+    where: { id: issuedBy, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!actor) throw new Error('ACTOR_NOT_AUTHORIZED');
   const candidate = await db.candidates.findFirst({
     where: { id: candidateId, company_id: companyId, deleted_at: null },
     select: { id: true, first_name: true, last_name: true },
@@ -43,6 +48,12 @@ async function issueCandidateVerificationLink({
   const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000);
 
   const created = await withTenantRLS(centralPrisma, centralTenantId, async (tx) => {
+    // Serialize link rotation for this exact tenant/company/candidate tuple.
+    await tx.$queryRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(
+        'candidate-verification:' || ${centralTenantId} || ':' || ${companyId} || ':' || ${candidateId}, 0
+      ))::text AS lock_acquired
+    `;
     await tx.$executeRaw`
       UPDATE candidate_verification_sessions
       SET status = 'revoked', revoked_at = NOW(), updated_at = NOW()
@@ -79,7 +90,12 @@ async function issueCandidateVerificationLink({
 async function issueEmployeeVerificationLink({
   db, companyId, centralTenantId, employeeId, issuedBy, baseUrl,
 }) {
-  if (!centralTenantId) throw new Error('TENANT_REQUIRED');
+  if (!centralTenantId || !companyId || !issuedBy) throw new Error('TENANT_REQUIRED');
+  const actor = await db.users.findFirst({
+    where: { id: issuedBy, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!actor) throw new Error('ACTOR_NOT_AUTHORIZED');
   const employee = await db.employees.findFirst({
     where: { id: employeeId, company_id: companyId, deleted_at: null },
     select: { id: true, first_name: true, last_name: true },
@@ -91,6 +107,12 @@ async function issueEmployeeVerificationLink({
   const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000);
 
   const created = await withTenantRLS(centralPrisma, centralTenantId, async (tx) => {
+    // Serialize link rotation for this exact tenant/company/employee tuple.
+    await tx.$queryRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(
+        'employee-verification:' || ${centralTenantId} || ':' || ${companyId} || ':' || ${employeeId}, 0
+      ))::text AS lock_acquired
+    `;
     await tx.$executeRaw`
       UPDATE candidate_verification_sessions
       SET status = 'revoked', revoked_at = NOW(), updated_at = NOW()
@@ -137,12 +159,15 @@ async function getCandidateVerificationSession({ db, centralTenantId, token }) {
   const session = rows[0];
   if (!session || session.revoked_at || session.status === 'revoked') throw new Error('CANDIDATE_SESSION_NOT_FOUND');
   if (session.status === 'expired') throw new Error('CANDIDATE_SESSION_EXPIRED');
-  if (new Date(session.expires_at).getTime() <= Date.now() && ['issued', 'alternative_requested'].includes(session.status)) {
-    await withTenantRLS(centralPrisma, centralTenantId, (tx) => tx.$executeRaw`
-      UPDATE candidate_verification_sessions SET status = 'expired', updated_at = NOW()
-      WHERE tenant_id = ${centralTenantId}::uuid AND id = ${session.id}::uuid
-        AND status IN ('issued', 'alternative_requested')
-    `);
+  if (new Date(session.expires_at).getTime() <= Date.now()) {
+    if (session.status !== 'consent_withdrawn') {
+      await withTenantRLS(centralPrisma, centralTenantId, (tx) => tx.$executeRaw`
+        UPDATE candidate_verification_sessions SET status = 'expired', updated_at = NOW()
+        WHERE tenant_id = ${centralTenantId}::uuid AND id = ${session.id}::uuid
+          AND status NOT IN ('revoked', 'expired', 'consent_withdrawn')
+          AND expires_at <= NOW()
+      `);
+    }
     throw new Error('CANDIDATE_SESSION_EXPIRED');
   }
 
@@ -161,9 +186,10 @@ async function getCandidateVerificationSession({ db, centralTenantId, token }) {
   if (!person) throw new Error('CANDIDATE_SESSION_NOT_FOUND');
 
   const company = await db.companies.findFirst({
-    where: { id: session.company_id },
+    where: { id: session.company_id, is_active: true, deleted_at: null },
     select: { name: true, legal_name: true, email: true },
   });
+  if (!company) throw new Error('CANDIDATE_SESSION_NOT_FOUND');
 
   return {
     candidateName: [person.first_name, person.last_name].filter(Boolean).join(' '),
@@ -268,6 +294,7 @@ async function withdrawCandidateVerificationConsent({ centralTenantId, token }) 
 }
 
 async function revokeCandidateVerificationLink({ db, companyId, centralTenantId, candidateId }) {
+  if (!db || !companyId || !centralTenantId || !candidateId) throw new Error('TENANT_REQUIRED');
   const candidate = await db.candidates.findFirst({
     where: { id: candidateId, company_id: companyId, deleted_at: null },
     select: { id: true },
@@ -286,6 +313,7 @@ async function revokeCandidateVerificationLink({ db, companyId, centralTenantId,
 }
 
 async function revokeEmployeeVerificationLink({ db, companyId, centralTenantId, employeeId }) {
+  if (!db || !companyId || !centralTenantId || !employeeId) throw new Error('TENANT_REQUIRED');
   const employee = await db.employees.findFirst({
     where: { id: employeeId, company_id: companyId, deleted_at: null },
     select: { id: true },

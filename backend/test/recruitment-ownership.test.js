@@ -46,17 +46,18 @@ test('interview cancellation refuses a foreign-company interview before writing'
 
 test('feedback refuses a foreign-company interview before checking or writing feedback', async () => {
   let feedbackQueried = false;
-  const db = {
+  const tx = {
     interviews: { findFirst: async () => null },
     interview_feedback: { findFirst: async () => { feedbackQueried = true; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'user-a', {}), /NOT_FOUND/);
   assert.equal(feedbackQueried, false);
 });
 
 test('feedback is limited to an interviewer assigned to the company-owned interview', async () => {
   let feedbackWritten = false;
-  const db = {
+  const tx = {
     interviews: {
       findFirst: async () => ({ id: INTERVIEW_ID, interviewer_ids: JSON.stringify(['assigned-user']) }),
     },
@@ -69,6 +70,7 @@ test('feedback is limited to an interviewer assigned to the company-owned interv
       return { id: 'assigned-user' };
     } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'other-user', {}), /INTERVIEWER_NOT_ASSIGNED/);
   assert.equal(feedbackWritten, false);
   const result = await recruitment.submitFeedback(db, COMPANY_A, INTERVIEW_ID, 'assigned-user', { overallRating: 4 });
@@ -167,6 +169,8 @@ test('interview detail filters feedback authors by the authenticated company', a
   assert.deepEqual(userWhere, {
     id: { in: ['user-a', 'user-b'] },
     company_id: COMPANY_A,
+    is_active: true,
+    deleted_at: null,
   });
   assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
 });

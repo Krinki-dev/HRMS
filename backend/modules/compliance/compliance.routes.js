@@ -28,7 +28,7 @@ router.post('/pt/challan',                  can('create'), ctrl.generatePTChalla
 router.get ('/tds',                         can('view'),   ctrl.tdsSummary);
 router.get ('/tds/declaration',             auth,          ctrl.getMyDeclaration);     
 router.post('/tds/declaration',             auth,          ctrl.saveDeclaration);
-router.post('/tds/form16',                  can('create'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.generateForm16);
+router.post('/tds/form16',                  can('create'), perm.checkSensitivePermission('employees', 'export_sensitive'), ctrl.generateForm16);
 
 router.get ('/lwf',                         can('view'),   ctrl.lwfSummary);
 router.get ('/lwf/rules',                   can('view'),   ctrl.lwfRules);

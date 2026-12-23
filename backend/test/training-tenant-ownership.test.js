@@ -33,6 +33,7 @@ test('training nominations reject employees outside the training company', async
   const db = {
     $transaction: async (callback) => callback({
       trainings: { findFirst: async () => ({ id: trainingA }) },
+      users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
       employees: { findMany: async ({ where }) => {
         assert.equal(where.company_id, companyA);
         return [];
@@ -92,7 +93,7 @@ test('feedback cannot be submitted for a training or employee outside the compan
 test('employee training history is restricted to the authenticated company', async () => {
   const db = {
     employees: { findFirst: async ({ where }) => {
-      assert.deepEqual(where, { id: employeeB, company_id: companyA });
+      assert.deepEqual(where, { id: employeeB, company_id: companyA, deleted_at: null });
       return null;
     } },
     training_nominations: { findMany: async () => { throw new Error('must not query nominations'); } },

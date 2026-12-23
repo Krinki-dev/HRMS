@@ -73,20 +73,37 @@ async function saveScreenshot(db, taskId, companyId, page, purpose = 'progress')
 }
 
 async function runWorker(taskId, payload) {
-  const { db, companyId, ...workerPayload } = payload || {};
-  if (!db || !companyId || typeof db.automation_tasks?.findFirst !== 'function') {
-    throw new Error('A middleware-resolved Operational database handle and authenticated company context are required for an automation worker.');
+  const { db, companyId, centralTenantId, createdBy, ...workerPayload } = payload || {};
+  if (!db || !companyId || !centralTenantId || !createdBy || typeof db.automation_tasks?.findFirst !== 'function') {
+    throw new Error('A resolved Operational database, Central tenant, company and originating user are required for an automation worker.');
   }
 
-  // Re-bind the queue payload to the actual operational database. A valid
-  // Central tenant ID alone does not prove that the supplied company ID belongs
-  // to the resolved tenant database, and task IDs are not globally trusted.
-  const company = await db.companies.findFirst({
-    where: { id: companyId },
-    select: { id: true },
-  });
-  if (!company) throw new Error('AUTOMATION_COMPANY_CONTEXT_MISMATCH');
-  await requireCompanyTask(db, taskId, companyId);
+  // Re-bind every queued identity to both sides of the tenant boundary. The
+  // Central membership proves which tenant originated the job; the operational
+  // user and task predicates prove company ownership inside that tenant DB.
+  const [company, operationalUser, centralPrincipal, task] = await Promise.all([
+    db.companies.findFirst({
+      where: { id: companyId, is_active: true, deleted_at: null },
+      select: { id: true },
+    }),
+    db.users.findFirst({
+      where: { id: createdBy, company_id: companyId, is_active: true, deleted_at: null },
+      select: { id: true, company_id: true },
+    }),
+    authService.getCentralPrincipal(createdBy, centralTenantId),
+    db.automation_tasks.findFirst({
+      where: {
+        id: taskId,
+        company_id: companyId,
+        triggered_by: createdBy,
+        status: { in: ['queued', 'running', 'captcha_required', 'otp_required'] },
+      },
+      select: { id: true },
+    }),
+  ]);
+  if (!company || !operationalUser || !centralPrincipal || !task) {
+    throw new Error('AUTOMATION_TENANT_COMPANY_USER_TASK_BINDING_INVALID');
+  }
 
   const worker = require('./kyc/kyc.worker');
   const helpers = {
@@ -105,7 +122,7 @@ async function processDurableJob(job) {
 
   const tenantContext = await authService.resolveTenantDbById(tenantId);
   if (!tenantContext?.url) throw new Error('AUTOMATION_TENANT_DATABASE_UNAVAILABLE');
-  if (tenantContext.tenant?.id && tenantContext.tenant.id !== tenantId) {
+  if (tenantContext.tenantId !== tenantId) {
     throw new Error('AUTOMATION_TENANT_CONTEXT_MISMATCH');
   }
 
@@ -119,7 +136,13 @@ async function processDurableJob(job) {
 
   try {
     const { aadhaarNumberEncrypted: _encrypted, ...safePayload } = payload;
-    await runWorker(taskId, { ...safePayload, aadhaarNumber, companyId, db });
+    await runWorker(taskId, {
+      ...safePayload,
+      aadhaarNumber,
+      companyId,
+      centralTenantId: tenantId,
+      db,
+    });
   } catch (error) {
     const finalAttempt = job.attemptsMade + 1 >= Number(job.opts.attempts || 1);
     if (finalAttempt) {
@@ -171,7 +194,7 @@ function startWorker() {
 
 async function enqueue(taskType, taskId, payload) {
   if (taskType !== 'aadhaar_kyc') throw new Error(`Unknown taskType: ${taskType}`);
-  if (!payload?.companyId || !payload?.centralTenantId || !payload?.db ||
+  if (!payload?.companyId || !payload?.centralTenantId || !payload?.createdBy || !payload?.db ||
       typeof payload.db.automation_tasks?.findFirst !== 'function') {
     throw new Error('A middleware-resolved Operational database handle, tenant ID, and authenticated company context are required.');
   }

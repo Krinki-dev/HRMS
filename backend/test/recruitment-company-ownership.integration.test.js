@@ -20,11 +20,15 @@ test('recruitment requisitions reject foreign-company department, designation an
   const designationA = await db.designations.create({ data: { company_id: companyA.id, name: 'Recruitment Designation A' } });
   const designationB = await db.designations.create({ data: { company_id: companyB.id, name: 'Recruitment Designation B' } });
   const branchA = await db.branches.create({ data: { company_id: companyA.id, name: 'Recruitment Branch A' } });
+  const actorRole = await db.roles.create({ data: { company_id: companyA.id, name: 'Recruitment Actor', permissions: '{}' } });
+  const actor = await db.users.create({ data: { company_id: companyA.id, role_id: actorRole.id, name: 'Recruitment Actor', email: 'recruitment-actor@example.test', password_hash: 'test-only-hash' } });
   const branchB = await db.branches.create({ data: { company_id: companyB.id, name: 'Recruitment Branch B' } });
 
   let requisitionA;
   t.after(async () => {
     await db.job_requisitions.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
+    await db.users.deleteMany({ where: { id: actor.id } });
+    await db.roles.deleteMany({ where: { id: actorRole.id } });
     await db.branches.deleteMany({ where: { id: { in: [branchA.id, branchB.id] } } });
     await db.designations.deleteMany({ where: { id: { in: [designationA.id, designationB.id] } } });
     await db.departments.deleteMany({ where: { id: { in: [departmentA.id, departmentB.id] } } });
@@ -38,7 +42,7 @@ test('recruitment requisitions reject foreign-company department, designation an
       ['branchId', branchB.id],
     ]) {
       await assert.rejects(
-        () => recruitment.createRequisition(db, companyA.id, 'recruitment-test-user', {
+        () => recruitment.createRequisition(db, companyA.id, actor.id, {
           jobTitle: 'Must reject foreign reference',
           [field]: value,
         }),
@@ -59,7 +63,7 @@ test('recruitment requisitions reject foreign-company department, designation an
       },
     });
     await assert.rejects(
-      () => recruitment.approveRequisition(db, companyA.id, corruptApproval.id, 'recruitment-test-user'),
+      () => recruitment.approveRequisition(db, companyA.id, corruptApproval.id, actor.id),
       { message: 'REQUISITION_ORG_ASSIGNMENT_INVALID' },
     );
 
@@ -87,7 +91,7 @@ test('recruitment requisitions reject foreign-company department, designation an
   });
 
   await t.test('same-company references are accepted and foreign updates leave the row unchanged', async () => {
-    requisitionA = await recruitment.createRequisition(db, companyA.id, 'recruitment-test-user', {
+    requisitionA = await recruitment.createRequisition(db, companyA.id, actor.id, {
       jobTitle: 'Company A requisition',
       departmentId: departmentA.id,
       designationId: designationA.id,

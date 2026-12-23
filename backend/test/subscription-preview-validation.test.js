@@ -18,6 +18,8 @@ test('subscription preview preserves snake_case billing config and custom module
   });
 
   assert.equal(result.config.base_price_paise, 149900);
+  assert.equal(result.config.employee_cap, null);
+  assert.equal(result.config.per_employee_excess_paise, 0);
   assert.equal(result.config.discount_base_pct, 10);
   assert.deepEqual(result.activeModules, [{ module_name: 'employees', custom_price_paise: 2500 }]);
   assert.equal(result.employeeCount, 25);

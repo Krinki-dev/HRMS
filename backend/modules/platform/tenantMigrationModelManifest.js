@@ -1,0 +1,669 @@
+'use strict';
+
+// Snapshot sources: Operational 88-model verification matrix and current Central
+// Prisma schema. This is a static completeness ledger, not runtime verification.
+const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
+  {
+    name: "branches",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Settings company-ownership integration; employee organization-reference restricted-role integration"
+  },
+  {
+    name: "departments",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Settings company-ownership integration; employee organization-reference restricted-role integration"
+  },
+  {
+    name: "designations",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Settings company-ownership integration; employee organization-reference restricted-role integration"
+  },
+  {
+    name: "employees",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee)"
+  },
+  {
+    name: "employee_leave_locks",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+  },
+  {
+    name: "users",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+  },
+  {
+    name: "roles",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+  },
+  {
+    name: "shifts",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Settings company-ownership integration; attendance/leave shift reader paths"
+  },
+  {
+    name: "holidays",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Settings company-ownership integration; attendance/leave shift reader paths"
+  },
+  {
+    name: "leave_types",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Leave application/balance reads and decisions have restricted-role two-company foreign-reference coverage; update/delete use conditional id + authenticated company_id writes. Unit and restricted-role PostgreSQL tests passed at exact code/test head `accb5a73a36845eb3da7275fd7bedb9d73656ab7` (Backend #4079: 857/857, zero skips; Tenant Migration #3420 passed). Create/list/accrual and full CRUD/path inventory remain to be reconciled before model verification"
+  },
+  {
+    name: "salary_structures",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
+  },
+  {
+    name: "payroll_runs",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
+  },
+  {
+    name: "payroll_publication_deliveries",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
+  },
+  {
+    name: "compliance_filings",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service)"
+  },
+  {
+    name: "compliance_files",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "Phase 83/87 source review found no active mounted reader/writer in the standard Compliance routes; blueprint ECR/challan references are not implementation evidence. Confirm owner and whether the Operational table is legacy or deferred before activation"
+  },
+  {
+    name: "job_requisitions",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "job_postings",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "candidates",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "candidate_onboarding_invites",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "candidate_onboarding_consents",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "candidate_documents",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "appraisal_cycles",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Performance company-ownership restricted-role integration"
+  },
+  {
+    name: "trainings",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Training company-ownership restricted-role integration; trainer/department reference checks"
+  },
+  {
+    name: "assets",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Assets company-ownership restricted-role integration; allocation employee/asset ownership checks"
+  },
+  {
+    name: "expense_policies",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
+  },
+  {
+    name: "automation_tasks",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write). Child log/screenshot inserts lock the parent with `SELECT ... FOR SHARE` and revalidate `id + company_id` inside the same transaction; focused unit tests passed 5/5 and the restricted-role reassignment integration test passed on exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5` (Backend run `50237435809`, 838 passed/0 failed/0 skipped). Other 87-model/query-path inventory remains open"
+  },
+  {
+    name: "automation_credentials",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "Current mounted KYC task/worker path uses tenant-bound automation tasks and does not establish an active Operational credentials CRUD/consumer path; references are in blueprint flows only. Confirm owner, secret lifecycle and encryption contract before activation"
+  },
+  {
+    name: "automation_schedules",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "No active mounted scheduled-automation reader/writer was established in the reviewed route/worker tree; blueprint scheduling references are not implementation evidence. Confirm owner and lifecycle before activation"
+  },
+  {
+    name: "notification_config",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Mounted tenant config save/test writes use `updateMany(id + company_id)` and fail closed without company context; 7 unit tests + restricted-role two-company PostgreSQL reassignment test passed at exact CI head `beb90c50370affa7ac4b6de5c47478a981573b78` (Backend run #4001, 838/838, zero skips). Platform Admin tenant notification handlers remain separate GAP-0103 work and prevent model-level verification"
+  },
+  {
+    name: "accounting_integrations",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "Phase 87 source search found only Prisma/blueprint references and no active backend service/controller use. Treat as deferred/schema-only until an owner and mounted integration lifecycle are approved"
+  },
+  {
+    name: "backup_config",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "The Operational Prisma copy is a legacy/dormant duplicate: active backup execution and tenant-deletion readiness use the separate Central Prisma `backup_config` under platform-admin RLS; no Operational CRUD consumer was found. Do not conflate the two identity domains"
+  },
+  {
+    name: "tenant_db_config",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "Legacy Settings GET/PUT/test endpoints now return HTTP 410 `LEGACY_DB_CONFIG_DISABLED`; no direct DB connection is attempted. Central retains a legacy RLS-protected table reference, but active storage routing uses Central tenant provisioning fields"
+  },
+  {
+    name: "tenant_branding",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "Phase 87 source search found only Operational Prisma/blueprint references and no active Operational CRUD. Do not confuse this dormant copy with branding fields/routes on the Central tenant record"
+  },
+  {
+    name: "audit_logs",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Audit company-ownership integration"
+  },
+  {
+    name: "temp_exports",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "Phase 87 rechecked Reports mounts: only monthly attendance and payroll summary routes are active; no temp-export writer, signed-download reader, expiry or cleanup lifecycle was found"
+  },
+  {
+    name: "announcements",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Notifications company-ownership integration; notification config service source review"
+  },
+  {
+    name: "surveys",
+    expectedScope: "direct",
+    status: "NOT_ASSESSED",
+    disposition: "GAP-0093 / Phase 87: no mounted Communication route or survey service; client paths are placeholders. Keep dormant/unwired until product scope and company/audience authorization are approved"
+  },
+  {
+    name: "employee_onboarding_draft",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 87-model lifecycle remain open"
+  },
+  {
+    name: "employee_photo_consents",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion"
+  },
+  {
+    name: "employee_documents",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "List/create/verify/file lookup/delete now hold the same-company non-deleted Employee `FOR SHARE` lock in the child operation transaction; child deletion is conditional on `id + employee_id + deleted_at`. Creation connects the verified Employee relation and supplies schema-required string defaults. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle and candidate-onboarding document paths remain open"
+  },
+  {
+    name: "employee_bank_accounts",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Read/create/update/delete now hold the same-company non-deleted Employee `FOR SHARE` lock; the advisory transaction lock still serializes primary-account changes. Update/delete use conditional `id + employee_id + deleted_at` writes and fail closed on zero rows. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle remains open"
+  },
+  {
+    name: "password_resets",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+  },
+  {
+    name: "token_blacklist",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+  },
+  {
+    name: "employee_shifts",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Settings writer ownership checks; Attendance check-in/check-out, Leave working-day and Payroll processing readers constrain related shift to authenticated company and exclude soft-deleted assignments; `employee-shift-company-ownership.integration.test.js` passes a restricted-role two-company corruption fixture for Leave and Attendance. Payroll integration includes a later-effective deleted all-days-off assignment and verifies it does not override the active shift. Full route/writer/catalog proof remains open"
+  },
+  {
+    name: "attendance",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+  },
+  {
+    name: "leave_balances",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+  },
+  {
+    name: "leave_applications",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+  },
+  {
+    name: "employee_salaries",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
+  },
+  {
+    name: "payslips",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
+  },
+  {
+    name: "employee_transfers",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Employee nested/company-ownership integration; onboarding and employee organization-reference checks"
+  },
+  {
+    name: "employee_exits",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
+  },
+  {
+    name: "exit_checklist_items",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
+  },
+  {
+    name: "candidate_stage_history",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "interviews",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "interview_feedback",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "offers",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Candidate/recruitment company-ownership integration; onboarding/conversion checks"
+  },
+  {
+    name: "performance_goals",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Performance company-ownership restricted-role integration"
+  },
+  {
+    name: "appraisals",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Performance company-ownership restricted-role integration"
+  },
+  {
+    name: "training_nominations",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Training company-ownership restricted-role integration; trainer/department reference checks"
+  },
+  {
+    name: "training_attendance",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Training company-ownership restricted-role integration; trainer/department reference checks"
+  },
+  {
+    name: "training_feedback",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Training company-ownership restricted-role integration; trainer/department reference checks"
+  },
+  {
+    name: "training_certificates",
+    expectedScope: "dependent",
+    status: "NOT_ASSESSED",
+    disposition: "Phase 131 and current Training route/service review found no certificate issue/list/download lifecycle; GAP-0026 retains certificate lifecycle assessment as an explicit residual"
+  },
+  {
+    name: "asset_allocations",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Assets company-ownership restricted-role integration; allocation employee/asset ownership checks"
+  },
+  {
+    name: "expense_items",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
+  },
+  {
+    name: "automation_logs",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Parent `automation_tasks` is revalidated and held `FOR SHARE` in the same transaction as child insertion; unit and restricted-role reassignment PostgreSQL integration passed on exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5` (Backend run `50237435809`, 838 passed/0 failed/0 skipped)"
+  },
+  {
+    name: "automation_screenshots",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Parent `automation_tasks` is revalidated and held `FOR SHARE` in the same transaction as child insertion after screenshot capture; unit and restricted-role reassignment PostgreSQL integration passed on exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5` (Backend run `50237435809`, 838 passed/0 failed/0 skipped)"
+  },
+  {
+    name: "announcement_reads",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Notifications company-ownership integration; notification config service source review"
+  },
+  {
+    name: "survey_questions",
+    expectedScope: "dependent",
+    status: "NOT_ASSESSED",
+    disposition: "GAP-0093 / Phase 87: no mounted Communication/survey service; schema and blueprint references only. No active question CRUD or tenant-scoped parent lifecycle is established"
+  },
+  {
+    name: "survey_responses",
+    expectedScope: "dependent",
+    status: "NOT_ASSESSED",
+    disposition: "GAP-0093 / Phase 87: no mounted Communication/survey service; schema and blueprint references only. No active response writer/reader or authenticated employee binding is established"
+  },
+  {
+    name: "employee_addresses",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Address list/upsert/copy-local-to-permanent hold the company/status/deleted-state-filtered Employee `FOR SHARE` lock for the complete transaction; update repeats child `id + employee_id + deleted_at` predicates. Unit and restricted-role two-company integration evidence passed in PR #25 exact head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend run #4204: 873/873, 0 failed/skipped). Other inherited child-resource paths and full model lifecycle remain open"
+  },
+  {
+    name: "employee_education",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit lock/child-ID tests and restricted-role two-company substitution/positive-control integration passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle and organization-reference inventory remain open"
+  },
+  {
+    name: "employee_family",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "Family/nominee list/create/update/delete/nominee-check/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the operation; child update/delete are conditional and fail closed on zero rows. Unit and restricted-role two-company child-ID substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open"
+  },
+  {
+    name: "employee_prev_employment",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit and restricted-role two-company substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open"
+  },
+  {
+    name: "companies",
+    expectedScope: "root",
+    status: "NEEDS_RECHECK",
+    disposition: "Tenant root/company identity lookups; used as company fixture across restricted-role suites"
+  },
+  {
+    name: "otp_store",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+  },
+  {
+    name: "temp_auth_tokens",
+    expectedScope: "schema_unlinked",
+    status: "NOT_ASSESSED",
+    disposition: "Current Operational auth consumer search found no active use; active token/reset flows use the separately inventoried OTP, password-reset and blacklist models. Treat as legacy until owner/lifecycle is confirmed"
+  },
+  {
+    name: "regularization_requests",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+  },
+  {
+    name: "compoff_records",
+    expectedScope: "schema_unlinked",
+    status: "NOT_ASSESSED",
+    disposition: "Phase 60 found no mounted Comp-Off route/service in Attendance, Leave or Employee modules; blueprint grant/expiry flows are not implemented lifecycle evidence"
+  },
+  {
+    name: "leave_encashments",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Payroll integration covers foreign employee/leave-type references, payslip linking, reprocessing and cross-company corruption; process/delete preflight now reads identifiers only before ownership validation; full lifecycle and catalog proof remains open"
+  },
+  {
+    name: "payroll_bonuses",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; restricted-role positive/negative bonus create/delete tests pass at the latest CI checkpoint"
+  },
+  {
+    name: "fnf_settlements",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
+  },
+  {
+    name: "tds_declarations",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service)"
+  },
+  {
+    name: "pt_slabs",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation"
+  },
+  {
+    name: "lwf_rules",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation"
+  },
+  {
+    name: "expense_claims",
+    expectedScope: "schema_unlinked",
+    status: "NEEDS_RECHECK",
+    disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
+  },
+  {
+    name: "portal_urls",
+    expectedScope: "schema_unlinked",
+    status: "NOT_ASSESSED",
+    disposition: "No active module consumer found in current source search; appears to be a global portal catalog candidate. Admin-only mutation and owner confirmation are required before any activation"
+  },
+  {
+    name: "sync_conflict_logs",
+    expectedScope: "schema_unlinked",
+    status: "NOT_ASSESSED",
+    disposition: "Phase 87 found no active sync module or backend reader/writer; schema/blueprint references only. No tenant/entity ownership contract exists for its polymorphic record_id"
+  },
+  {
+    name: "system_logs",
+    expectedScope: "schema_unlinked",
+    status: "NOT_ASSESSED",
+    disposition: "No active Operational model consumer found in current source search; application logging uses the logger path rather than a proven tenant-scoped system_logs lifecycle. Keep unassessed until a concrete consumer/owner is identified"
+  }
+]);
+
+const CENTRAL_MODEL_MANIFEST = Object.freeze([
+  {
+    name: "tenants",
+    expectedScope: "tenant_root",
+    disposition: "Central tenant UUID root for platform tenant lifecycle and RLS.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "backup_config",
+    expectedScope: "tenant_owned_legacy_config",
+    disposition: "Central tenant-scoped backup configuration; do not confuse company_id with Operational companies.id.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "tenant_db_config",
+    expectedScope: "tenant_owned_legacy_config",
+    disposition: "Central tenant-scoped legacy database configuration; active storage routing uses tenant provisioning metadata.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "tenant_modules",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped module entitlement rows.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "central_user_index",
+    expectedScope: "tenant_owned_identity_index",
+    disposition: "company_id is semantically Central tenants.id, despite its column name.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "tenant_branch_links",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped branch GST registration/request metadata.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "central_kyc_records",
+    expectedScope: "tenant_owned_nullable_cross_database_employee",
+    disposition: "tenant_id is nullable and legacy null rows remain unassigned; employee_id is an Operational UUID with no cross-database FK.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "central_gst_records",
+    expectedScope: "global_gstin_reference",
+    disposition: "Global GSTIN lookup/reference record; not tenant-owned operational data.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "platform_settings",
+    expectedScope: "platform_global",
+    disposition: "Platform-wide settings; not tenant-owned.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "platform_admin_audit_logs",
+    expectedScope: "platform_global_actor_reference",
+    disposition: "Platform-level audit log; actor_user_id and target_id need explicit Central identity/entity semantics.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "tenant_pricing_configs",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped pricing configuration.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "invoices",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped billing invoices.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "payment_orders",
+    expectedScope: "tenant_owned_invoice_pair",
+    disposition: "Tenant-owned order; invoice_id must resolve to an invoice for the same Central tenant.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "payment_webhook_events",
+    expectedScope: "global_provider_inbox",
+    disposition: "Global provider event inbox; tenant is resolved through the matched server-created order.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "billing_events",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped billing event ledger.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "company_documents",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped company-document metadata.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "company_document_reviews",
+    expectedScope: "tenant_owned_document_tenant_pair",
+    disposition: "Review tenant_id must match the referenced document tenant; two separate FKs do not enforce equality.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "tenant_migration_jobs",
+    expectedScope: "tenant_owned_actor_email",
+    disposition: "Tenant-scoped migration audit job; requested_by_email is an actor label, not stable actor identity.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "candidate_verification_sessions",
+    expectedScope: "tenant_owned_company_scoped_candidate_or_employee",
+    disposition: "Carries Central tenant_id and Operational company_id plus optional cross-database candidate/employee IDs and actor UUID; enforce both identity domains.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "candidate_verification_consent_events",
+    expectedScope: "tenant_owned_session_event_candidate_or_employee",
+    disposition: "Consent event must bind to same-tenant session and consistent candidate/employee subject; no cross-database FK.",
+    queryableByOperationalInventory: false
+  }
+]);
+
+const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
+  operationalSchemaBlob: 'ccf3b5c1935693631fe63bcec261e14b4fb8db7a',
+  operationalMatrixBlob: '1fca809d709f01fab79698795c3f8e78628482bd',
+  centralSchemaBlob: '8dfc045665b204abb6952f1567fb2ee2fc7e5ebe',
+  operationalModelCount: 88,
+  centralModelCount: 20,
+  operationalScopeCounts: Object.freeze({ direct: 39, dependent: 34, schema_unlinked: 14, root: 1 }),
+  operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 71, NOT_ASSESSED: 17 }),
+});
+
+module.exports = { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT };

@@ -185,11 +185,30 @@ model employees {
   family_members     employee_family[]
   prev_employment    employee_prev_employment[]
   onboarding_drafts  employee_onboarding_draft[]
+  photo_consents     employee_photo_consents[]
 
   @@unique([company_id, employee_code])
   @@unique([company_id, id])
   @@index([company_id])
   @@index([status])
+}
+
+model employee_photo_consents {
+  id             String    @id @default(uuid())
+  company_id     String
+  employee_id    String
+  notice_version String
+  consented_at   DateTime  @default(now())
+  withdrawn_at   DateTime?
+  actor_user_id  String
+  ip_address     String?
+  user_agent     String?
+  created_at     DateTime  @default(now())
+
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, employee_id, consented_at])
+  @@index([company_id, employee_id, withdrawn_at])
 }
 
 model employee_leave_locks {

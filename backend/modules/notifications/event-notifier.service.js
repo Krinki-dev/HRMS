@@ -217,15 +217,20 @@ const eventNotifier = {
     if (!employeeId) return;
     const employee = await db.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
-      include: { user: true },
+      select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true, phone: true },
+    });
+    if (!employee) return;
+    const employeeUser = await db.users.findFirst({
+      where: { company_id: companyId, employee_id: employee.id, is_active: true, deleted_at: null },
+      select: { id: true },
     });
     const stakeholders = await getStakeholderUsers(db, companyId);
     const recipients = [
-      { email: loginEmail || employee?.work_email || employee?.personal_email, phone: employee?.phone },
+      { email: loginEmail || employee.work_email || employee.personal_email, phone: employee.phone },
       ...stakeholders.map((u) => ({ email: u.email, phone: u.phone })),
     ];
 
-    const empName = `${employee?.first_name || ''} ${employee?.last_name || ''}`.trim() || 'Employee';
+    const empName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
     const title = 'Employee login created';
     const body = `Login access was created for ${empName} by ${actorLabel || 'system'}.`;
     await dispatch({
@@ -238,7 +243,7 @@ const eventNotifier = {
       emailSubject: `Access granted: ${empName}`,
       smsText: `HRMS: Login access enabled for ${empName}.`,
       recipients,
-      inAppUserIds: uniq([employee?.user?.id, ...stakeholders.map((u) => u.id)]),
+      inAppUserIds: uniq([employeeUser?.id, ...stakeholders.map((u) => u.id)]),
     });
   },
 
@@ -246,15 +251,20 @@ const eventNotifier = {
     if (!employeeId) return;
     const employee = await db.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
-      include: { user: true },
+      select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true, phone: true },
+    });
+    if (!employee) return;
+    const employeeUser = await db.users.findFirst({
+      where: { company_id: companyId, employee_id: employee.id, deleted_at: null },
+      select: { id: true, email: true },
     });
     const stakeholders = await getStakeholderUsers(db, companyId);
     const recipients = [
-      { email: employee?.user?.email || employee?.work_email || employee?.personal_email, phone: employee?.phone },
+      { email: employeeUser?.email || employee.work_email || employee.personal_email, phone: employee.phone },
       ...stakeholders.map((u) => ({ email: u.email, phone: u.phone })),
     ];
 
-    const empName = `${employee?.first_name || ''} ${employee?.last_name || ''}`.trim() || 'Employee';
+    const empName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
     const action = isActive ? 'enabled' : 'disabled';
     const title = `Employee login ${action}`;
     const body = `Login access for ${empName} was ${action} by ${actorLabel || 'system'}.`;
@@ -268,7 +278,7 @@ const eventNotifier = {
       emailSubject: `Access ${action}: ${empName}`,
       smsText: `HRMS: Login access ${action} for ${empName}.`,
       recipients,
-      inAppUserIds: uniq([employee?.user?.id, ...stakeholders.map((u) => u.id)]),
+      inAppUserIds: uniq([employeeUser?.id, ...stakeholders.map((u) => u.id)]),
     });
   },
 
@@ -332,10 +342,16 @@ const eventNotifier = {
     if (!userId) return;
     const user = await db.users.findFirst({
       where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
-      include: { employee: true },
+      select: { id: true, email: true, employee_id: true },
     });
     if (!user?.email) return;
-    const userName = `${user.employee?.first_name || ''} ${user.employee?.last_name || ''}`.trim() || user.email;
+    const employee = user.employee_id
+      ? await db.employees.findFirst({
+          where: { id: user.employee_id, company_id: companyId, deleted_at: null },
+          select: { first_name: true, last_name: true },
+        })
+      : null;
+    const userName = `${employee?.first_name || ''} ${employee?.last_name || ''}`.trim() || user.email;
     const title = 'Password changed successfully';
     const body = 'Your account password has been changed. If this was not you, contact support immediately.';
 
@@ -398,18 +414,49 @@ const eventNotifier = {
   },
 
   async notifyLeaveDecision({ db, tenantId, companyId, application, decision, reason }) {
-    if (!application) return;
+    if (!db || !companyId || !application?.employee_id) return;
+
+    // Do not trust a nested Employee relation from a leave row for outbound
+    // notifications. Re-resolve the recipient inside the authenticated company
+    // so stale/corrupted cross-company references fail closed.
+    const employee = await db.employees.findFirst({
+      where: {
+        id: application.employee_id,
+        company_id: companyId,
+        deleted_at: null,
+      },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        work_email: true,
+        personal_email: true,
+        phone: true,
+      },
+    });
+    if (!employee) return;
+
     const user = await db.users.findFirst({
       where: {
         company_id: companyId,
-        employee_id: application.employee_id,
+        employee_id: employee.id,
         is_active: true,
         deleted_at: null,
       },
+      select: { id: true },
     });
 
-    const leaveType = application.leave_type?.name || 'Leave';
-    const employeeName = `${application.employee?.first_name || ''} ${application.employee?.last_name || ''}`.trim() || 'Employee';
+    const leaveTypeRecord = await db.leave_types.findFirst({
+      where: {
+        id: application.leave_type_id,
+        company_id: companyId,
+        deleted_at: null,
+      },
+      select: { name: true },
+    });
+    if (!leaveTypeRecord) return;
+    const leaveType = leaveTypeRecord.name || 'Leave';
+    const employeeName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
     const title = `Leave ${decision}`;
     const body = decision === 'approved'
       ? `${leaveType} request has been approved.`
@@ -424,31 +471,33 @@ const eventNotifier = {
       link: '/leave',
       emailSubject: `${leaveType} request ${decision}`,
       emailHtml: `<p>Hello ${employeeName},</p><p>${body}</p>`,
-      smsText: `HRMS: ${leaveType} request ${decision}.${reason ? ` Reason: ${reason}` : ''}`,
+      smsText: `HRMS: ${leaveType} request ${decision}.${reason ? ` ${reason}` : ''}`,
       recipients: [{
-        email: application.employee?.work_email || application.employee?.personal_email,
-        phone: application.employee?.phone,
+        email: employee.work_email || employee.personal_email,
+        phone: employee.phone,
       }],
       inAppUserIds: user?.id ? [user.id] : [],
     });
   },
-
   async notifyExpenseDecision({ db, tenantId, companyId, claim, decision, reason }) {
-    if (!claim?.employee_id) return;
+    if (!db || !companyId || !claim?.employee_id) return;
 
-    const [employee, user] = await Promise.all([
-      db.employees.findFirst({ where: { id: claim.employee_id, company_id: companyId, deleted_at: null } }),
-      db.users.findFirst({
-        where: {
-          company_id: companyId,
-          employee_id: claim.employee_id,
-          is_active: true,
-          deleted_at: null,
-        },
-      }),
-    ]);
+    const employee = await db.employees.findFirst({
+      where: { id: claim.employee_id, company_id: companyId, deleted_at: null },
+      select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true, phone: true },
+    });
+    if (!employee) return;
+    const user = await db.users.findFirst({
+      where: {
+        company_id: companyId,
+        employee_id: employee.id,
+        is_active: true,
+        deleted_at: null,
+      },
+      select: { id: true, email: true },
+    });
 
-    const employeeName = `${employee?.first_name || ''} ${employee?.last_name || ''}`.trim() || 'Employee';
+    const employeeName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
     const title = `Expense claim ${decision}`;
     const body = decision === 'approved'
       ? `Your expense claim has been approved for amount ${claim.approved_amount || claim.total_amount || 0}.`

@@ -14,8 +14,8 @@ function normalizeSubscriptionPreviewInput(body) {
   const config = {
     ...source,
     base_price_paise: pick('base_price_paise', 'basePricePaise'),
-    employee_cap: pick('employee_cap', 'employeeCap'),
-    per_employee_excess_paise: pick('per_employee_excess_paise', 'perEmployeeExcessPaise'),
+    employee_cap: null,
+    per_employee_excess_paise: 0,
     discount_base_pct: pick('discount_base_pct', 'discountBasePct'),
     discount_module_pct: pick('discount_module_pct', 'discountModulePct') || {},
     discount_bundle_pct: pick('discount_bundle_pct', 'discountBundlePct'),

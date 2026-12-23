@@ -7,7 +7,6 @@ const { validateTenantPricingUpdate } = require('../modules/platform/tenantPrici
 test('tenant pricing validation accepts bounded snake_case pricing fields and modules', () => {
   const result = validateTenantPricingUpdate({
     base_price_paise: 149900,
-    employee_cap: 250,
     discount_base_pct: 10.5,
     discount_bundle_pct: 5,
     bundle_trigger_count: 3,
@@ -19,23 +18,22 @@ test('tenant pricing validation accepts bounded snake_case pricing fields and mo
   });
 
   assert.equal(result.data.base_price_paise, 149900);
-  assert.equal(result.data.employee_cap, 250);
   assert.deepEqual(result.changedFields, [
-    'base_price_paise', 'employee_cap', 'discount_base_pct',
+    'base_price_paise', 'discount_base_pct',
     'discount_bundle_pct', 'bundle_trigger_count', 'is_stackable',
   ]);
   assert.equal(result.modules[1].customPricePaise, 5000);
 });
 
-test('tenant pricing validation accepts camelCase API fields and nullable caps', () => {
+test('tenant pricing validation rejects legacy employee cap and overage fields', () => {
+  assert.throws(() => validateTenantPricingUpdate({ employeeCap: 25 }), /Unsupported pricing field/);
+  assert.throws(() => validateTenantPricingUpdate({ per_employee_excess_paise: 5000 }), /Unsupported pricing field/);
   const result = validateTenantPricingUpdate({
     basePricePaise: 0,
-    employeeCap: null,
     offerExpiryDate: '2027-01-31T00:00:00.000Z',
     finalOverridePaise: null,
   });
   assert.equal(result.data.base_price_paise, 0);
-  assert.equal(result.data.employee_cap, null);
   assert.ok(result.data.offer_expiry_date instanceof Date);
   assert.equal(result.data.final_override_paise, null);
 });

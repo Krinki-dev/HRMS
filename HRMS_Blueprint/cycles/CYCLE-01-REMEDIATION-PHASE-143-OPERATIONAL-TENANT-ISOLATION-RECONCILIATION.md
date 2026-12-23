@@ -731,3 +731,49 @@ This closes the reviewed Payroll Salary Structure list/update/delete ownership-c
 - The test exposed a real cursor bug: the list query did not skip the cursor row. Added skip: 1 when a cursor is present and deterministic created_at/id ordering.
 - Exact verified code/test head bc8cf3e06435f5243e8b0975cd86154a554e3986: Backend Tests run 50031192564 (#3910), **800 passed, 0 failed, 0 skipped**; Tenant Migration PostgreSQL Integration run 50031192479 (#3251), **passed**.
 - Issue #18 remains OPEN P0; PR #24 remains open and unmerged. No production/customer database, migration or deployment was used.
+
+## Employee photo consent implementation — GAP-0037 follow-up (2026-12-22)
+
+- Added an additive Operational Prisma model and SQL migration for employee photo-consent history. Consent records are company/employee scoped, record notice version, consent time, actor, IP and user-agent metadata, and retain withdrawn history. A partial unique index permits only one active consent per employee.
+- Added employee-self-only consent grant and withdrawal endpoints. A linked employee session must match the target employee; HR/admin sessions cannot grant or withdraw consent on an employee's behalf.
+- Photo upload now fails closed unless an active employee consent record exists. The consent check is performed while holding the employee row lock in the same transaction as the photo reference update, preventing a concurrent withdrawal from being bypassed by an upload already in flight.
+- Withdrawal revokes the active consent, clears the employee photo reference, and attempts deletion of the associated private MinIO object or a validated legacy local photo. Consent history is retained and the action is audit logged.
+- Migration file: `backend/db-migrations/20261222_employee_photo_consent.sql`. It is additive and has not been applied to any database.
+- No tests, CI, deployment, database migration execution, customer data movement or post-change verification were run, per operator instruction.
+
+### GAP-0037 remains OPEN
+
+The backend consent/withdrawal controls are now implemented, but the issue cannot be marked complete. The employee-facing consent notice/UI has not yet been integrated; a documented retention schedule and automated retention/deletion workflow are still undefined; legacy local photos have not been migrated to private object storage or reconciled; and no exact-head CI/runtime evidence is available. Existing legacy photo reads remain for continuity. Do not infer that the migration has been applied or that the controls have been verified in a running environment.
+
+## Employee photo consent UI and enforcement follow-up — GAP-0037 (2026-12-22)
+
+- Added a self-only consent-status endpoint. It returns only the authenticated employee's active consent state and is marked private/no-store.
+- Added the employee self-service profile notice and explicit grant/withdraw controls. The notice explains optional photo use in the employee profile, visibility to company users with employee-profile access, withdrawal, photo removal, and retention of the consent decision in audit history.
+- Added frontend API methods for status/grant/withdraw and enabled GIF in the profile-photo file picker to match the backend's accepted formats.
+- Tightened the photo-reference transaction: it now checks for an active consent row while holding the employee row lock and refuses the photo update with HTTP 403 when consent is absent. This closes the backend enforcement gap where the prior upload path did not yet enforce the recorded consent.
+- Updated the existing employee-photo audit section only; no new audit or GAP was opened.
+- Source commits: `1fc42942` (consent check/status service), `40f97613` (controller), `ee927aae` (route), `cb0910cb` (frontend API), `d5f66a39` (employee profile UI).
+
+### Remaining GAP-0037 blockers
+
+- No approved photo-retention period or deletion schedule exists. Do not invent one; product/legal owner decision is required before implementing automated expiry/deletion.
+- Historical local-disk photos have not been copied to MinIO. No approved migration/copy plan or execution authorization exists; existing legacy reads remain for continuity.
+- The additive consent migration remains unapplied. No tests, CI, runtime verification, deployment, production/customer DB access, or historical photo movement was performed, per operator instruction.
+- GAP-0037 remains OPEN pending those decisions and later testing/runtime evidence.
+
+## GAP-0037 coding completion tranche — SQL and legacy storage migration preparation (2026-12-22)
+
+- Hardened the consent SQL migration with a tenant-operational schema preflight, conditional company-scoped employee unique-key support, re-runnable foreign-key/check-constraint creation, history/active lookup indexes and the SQL-managed partial unique active-consent index.
+- Aligned the Prisma consent model's active-lookup index with the company-scoped runtime query. The partial unique index remains SQL-managed.
+- Added an explicit tenant-operational SQL migration runner. It defaults to a no-connect preview and requires `--apply` plus exact database-name confirmation before executing the migration against `EMPLOYEE_PHOTO_MIGRATION_DIRECT_URL`. It does not use Central DB credentials.
+- Added a consent-aware legacy photo copy utility. It is dry-run by default, requires company ID confirmation for apply, processes only one supplied company in the selected operational DB, skips employees without active consent, validates file paths/signatures, strips metadata, scans with ClamAV, copies to private MinIO, rechecks employee row ownership/path and active consent under a row lock, and never deletes source files.
+- Existing photo reads now fail closed when there is no active employee consent. Existing historical photos are not treated as proof of consent.
+- Added npm commands and environment placeholders for the two guarded migration utilities. Documented target DB separation, execution preconditions, commands, no-delete behavior and the existing legacy SQL Server Prisma migration-history limitation in `backend/db-migrations/README.md`.
+- Relevant source commits: `179b4e47` (photo read consent gate), `4405d75c` (Prisma index), `6e970f8a` (SQL migration), `84e27385` / `1dd63b16` (legacy photo migration utility), `3180498d` (guarded SQL runner), `d223d833` (npm commands), `22625825` (environment example), `ffd1e305` (migration runbook).
+
+### Remaining non-coding / execution gates
+
+- No approved photo-retention duration exists. Age-based deletion of original local files, MinIO photos or consent-history records is not implemented; an owner-approved retention schedule is required.
+- The SQL migration and legacy-photo copy utility have been prepared but **not executed**. They require a selected tenant operational database, verified restorable backup, reviewed PostgreSQL operational schema/role and an approved migration window.
+- Employees without active consent are deliberately skipped by the legacy-copy utility; their historical local photos remain stored but are not served until consent is granted.
+- No tests, CI, runtime verification, deployment or customer-data movement was performed, per operator instruction. GAP-0037 remains OPEN pending the retention decision and controlled migration execution, followed by the separately deferred verification phase.

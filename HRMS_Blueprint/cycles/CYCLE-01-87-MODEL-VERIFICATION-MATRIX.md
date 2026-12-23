@@ -1,9 +1,9 @@
-# Operational 87-Model Verification Matrix
+# Operational 88-Model Verification Matrix
 
 **Repository:** `Krinki-dev/HRMS`  
-**Branch:** `fix/role-tenant-isolation-ci`  
+**Branch:** `fix/gap-batch-0094-0112-2026-12-21`  
 **Inventory source:** `backend/test/operational-model-ownership-inventory.test.js`  
-**Current scope:** Operational Prisma schema; 87 models. This matrix is a tracking ledger, not a claim that all 87 models have passed end-to-end verification.
+**Current scope:** Operational Prisma schema; 88 models. This matrix is a tracking ledger, not a claim that all 87 models have passed end-to-end verification.
 
 ## Status definitions
 
@@ -11,16 +11,16 @@
 - **NEEDS_RECHECK** — selected code paths or tests exist, but full path inventory, alternate access paths, or all adversarial cases remain incomplete.
 - **NOT_ASSESSED** — no active Operational consumer/test evidence was established in this pass, or the model appears legacy/global and its owner/disposition is not yet confirmed.
 
-No model is marked **VERIFIED** at this checkpoint. Existing selected tests are retained as evidence and should be reused; they must not be rerun without a code or evidence reason.
+No model is marked **VERIFIED** at this checkpoint. The current schema inventory includes `employee_photo_consents`, increasing the ledger from 87 to 88 models; historical checkpoints below retain their original dated counts. Existing selected tests are retained as evidence and should be reused; they must not be rerun without a code or evidence reason.
 
 ## Inventory totals
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 38 |
+| Direct `company_id` | 39 |
 | Inherited via Prisma relation | 34 |
 | No direct company ID or Prisma relation | 15 |
-| **Total** | **87** |
+| **Total** | **88** |
 
 ## Model ledger
 
@@ -29,13 +29,13 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `branches` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
 | `departments` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
 | `designations` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; employee organization-reference restricted-role integration |
-| `employees` | Direct company_id | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee) |
-| `employee_leave_locks` | Direct company_id | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
-| `users` | Direct company_id | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
-| `roles` | Direct company_id | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
-| `shifts` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths |
+| `employees` | Direct company_id | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee); soft-delete now closes the current shift assignment in the same transaction. Full model path inventory remains open |
+| `employee_leave_locks` | Direct company_id | NEEDS_RECHECK | Leave application now checks the company-owned mutex row exists after `FOR UPDATE`; mismatched company metadata fails closed. Attendance regularization schema/unit/restricted-role integration remains |
+| `users` | Direct company_id | NEEDS_RECHECK | Operational auth membership; live role/permission resolution now comes from the selected Operational DB before route permission checks; role assignment locks and conditionally updates the same-company active user, and its response excludes password hashes, 2FA secrets and token-version state. Password-reset workspace, OTP namespace, blacklist and full auth path inventory remain open |
+| `roles` | Direct company_id | NEEDS_RECHECK | Company-owned role update/delete and destination-role assignment now serialize through row locks; writes remain conditional on company and active state. Global system-role disposition and full auth/role path inventory remain open |
+| `shifts` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths; assignment now locks the same-company active Shift `FOR SHARE`, and deletion locks it `FOR UPDATE` before checking active assignments. Employee soft-delete closes its current assignment; counts exclude soft-deleted Employees. Full reader/writer/catalog proof remains open |
 | `holidays` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths |
-| `leave_types` | Direct company_id | NEEDS_RECHECK | Leave application/balance reads and decisions have restricted-role two-company foreign-reference coverage; update/delete use conditional id + authenticated company_id writes. Unit and restricted-role PostgreSQL tests passed at exact code/test head `accb5a73a36845eb3da7275fd7bedb9d73656ab7` (Backend #4079: 857/857, zero skips; Tenant Migration #3420 passed). Create/list/accrual and full CRUD/path inventory remain to be reconciled before model verification |
+| `leave_types` | Direct company_id | NEEDS_RECHECK | Leave application now locks the active same-company type `FOR SHARE`; approval/rejection/cancellation lock the same-company type; update/delete serialize under `FOR UPDATE` and repeat company/non-deleted predicates. Prior restricted-role two-company foreign-reference coverage remains historical; create/list/accrual and full CRUD/path inventory remain to be reconciled before model verification |
 | `salary_structures` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
 | `payroll_runs` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
 | `payroll_publication_deliveries` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
@@ -64,15 +64,16 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `announcements` | Direct company_id | NEEDS_RECHECK | Notifications company-ownership integration; notification config service source review |
 | `surveys` | Direct company_id | NOT_ASSESSED | GAP-0093 / Phase 87: no mounted Communication route or survey service; client paths are placeholders. Keep dormant/unwired until product scope and company/audience authorization are approved |
 | `employee_onboarding_draft` | Direct company_id | NEEDS_RECHECK | Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 87-model lifecycle remain open |
+| `employee_photo_consents` | Direct company_id | NEEDS_RECHECK | Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion |
 | `employee_documents` | Inherited via Prisma relation | NEEDS_RECHECK | List/create/verify/file lookup/delete now hold the same-company non-deleted Employee `FOR SHARE` lock in the child operation transaction; child deletion is conditional on `id + employee_id + deleted_at`. Creation connects the verified Employee relation and supplies schema-required string defaults. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle and candidate-onboarding document paths remain open |
 | `employee_bank_accounts` | Inherited via Prisma relation | NEEDS_RECHECK | Read/create/update/delete now hold the same-company non-deleted Employee `FOR SHARE` lock; the advisory transaction lock still serializes primary-account changes. Update/delete use conditional `id + employee_id + deleted_at` writes and fail closed on zero rows. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle remains open |
 | `password_resets` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `token_blacklist` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
-| `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Settings writer ownership checks; Attendance check-in/check-out, Leave working-day and Payroll processing readers constrain related shift to authenticated company and exclude soft-deleted assignments; `employee-shift-company-ownership.integration.test.js` passes a restricted-role two-company corruption fixture for Leave and Attendance. Payroll integration includes a later-effective deleted all-days-off assignment and verifies it does not override the active shift. Full route/writer/catalog proof remains open |
-| `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
-| `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
-| `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
-| `employee_salaries` | Inherited via Prisma relation | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
+| `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Shift assignment now locks the company-owned Shift `FOR SHARE` and active Employee parents `FOR SHARE`; Shift deletion locks the Shift `FOR UPDATE`; Employee soft-delete closes the current assignment. Attendance check-in/out, bulk marking, edits, Leave working-day and Payroll processing readers constrain related shifts to the authenticated company and exclude soft-deleted assignments. Prior restricted-role two-company corruption evidence remains historical; full route/writer/catalog proof remains open |
+| `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Check-in/out, bulk marking, record edits, regularization decisions and overtime approval now hold a company-scoped Employee `FOR SHARE` lock; overtime rejects foreign/deleted/ambiguous salary assignments and locks comp-off Leave Type before balance accrual. Full route and restricted-role lifecycle proof remains open |
+| `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave mutations lock the same-company Employee parent; comp-off accrual additionally locks the same-company Leave Type before balance changes. Full accrual/adjustment and regularization lifecycle evidence remains |
+| `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Apply/approve/reject/cancel now hold the parent same-company Employee row `FOR SHARE` through child and balance mutations; full leave lifecycle and attendance regularization path evidence remains |
+| `employee_salaries` | Inherited via Prisma relation | NEEDS_RECHECK | Attendance overtime approval now validates all overlapping salary rows and fails closed on foreign/deleted Salary Structures or ambiguous overlaps; payroll lifecycle and restricted-role coverage remain open |
 | `payslips` | Inherited via Prisma relation | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
 | `employee_transfers` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
 | `employee_exits` | Inherited via Prisma relation | NEEDS_RECHECK | Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup |
@@ -101,7 +102,7 @@ No model is marked **VERIFIED** at this checkpoint. Existing selected tests are 
 | `companies` | No direct company_id or Prisma relation | NEEDS_RECHECK | Tenant root/company identity lookups; used as company fixture across restricted-role suites |
 | `otp_store` | No direct company_id or Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `temp_auth_tokens` | No direct company_id or Prisma relation | NOT_ASSESSED | Current Operational auth consumer search found no active use; active token/reset flows use the separately inventoried OTP, password-reset and blacklist models. Treat as legacy until owner/lifecycle is confirmed |
-| `regularization_requests` | No direct company_id or Prisma relation | NEEDS_RECHECK | Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration |
+| `regularization_requests` | No direct company_id or Prisma relation | NEEDS_RECHECK | Company ownership is joined through Employee; submit/approve/reject now hold the company-scoped Employee `FOR SHARE` lock through request writes. Full route and restricted-role lifecycle proof remains open |
 | `compoff_records` | No direct company_id or Prisma relation | NOT_ASSESSED | Phase 60 found no mounted Comp-Off route/service in Attendance, Leave or Employee modules; blueprint grant/expiry flows are not implemented lifecycle evidence |
 | `leave_encashments` | No direct company_id or Prisma relation | NEEDS_RECHECK | Payroll integration covers foreign employee/leave-type references, payslip linking, reprocessing and cross-company corruption; process/delete preflight now reads identifiers only before ownership validation; full lifecycle and catalog proof remains open |
 | `payroll_bonuses` | No direct company_id or Prisma relation | NEEDS_RECHECK | Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; restricted-role positive/negative bonus create/delete tests pass at the latest CI checkpoint |

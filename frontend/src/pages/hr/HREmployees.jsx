@@ -8,9 +8,9 @@ export default function HREmployees(){
  const [search,setSearch]=useState("");
  const [showAdd,setShowAdd]=useState(false);
  const [form,setForm]=useState({name:"",email:"",phone:"",departmentId:"",designationId:"",joiningDate:""});
- const emp=useQuery({queryKey:["employees"],queryFn:()=>api.get("/employees").then(r=>r.data?.data||[]),retry:false});
- const departments=useQuery({queryKey:["employee-departments"],queryFn:()=>api.get("/employees/meta/departments").then(r=>r.data?.data||[]),retry:false});
- const designations=useQuery({queryKey:["employee-designations"],queryFn:()=>api.get("/employees/meta/designations").then(r=>r.data?.data||[]),retry:false});
+ const emp=useQuery({queryKey:["employees"],queryFn:()=>api.get("/employees").then(r=>r.data||[]),retry:false});
+ const departments=useQuery({queryKey:["employee-departments"],queryFn:()=>api.get("/employees/meta/departments").then(r=>r.data||[]),retry:false});
+ const designations=useQuery({queryKey:["employee-designations"],queryFn:()=>api.get("/employees/meta/designations").then(r=>r.data||[]),retry:false});
  const employees=emp.data||[];
  const filtered=employees.filter(e=>[e.fullName,e.workEmail,e.department?.name,e.designation?.name].join(" ").toLowerCase().includes(search.toLowerCase()));
  const add=useMutation({mutationFn:d=>{const parts=d.name.trim().split(/\s+/);return api.post("/employees",{firstName:parts.shift(),lastName:parts.join(" "),workEmail:d.email,phone:d.phone,departmentId:d.departmentId||undefined,designationId:d.designationId||undefined,dateOfJoining:d.joiningDate||undefined})},onSuccess:()=>{qc.invalidateQueries(["employees"]);setShowAdd(false);setForm({name:"",email:"",phone:"",departmentId:"",designationId:"",joiningDate:""})}});
