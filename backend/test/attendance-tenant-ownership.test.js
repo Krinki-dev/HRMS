@@ -337,6 +337,7 @@ test('regularization submission uses a Serializable transaction for duplicate pr
   let transactionOptions;
   let createData;
   const tx = {
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     regularization_requests: {
       findFirst: async ({ where }) => {
@@ -370,6 +371,7 @@ test('regularization submission uses a Serializable transaction for duplicate pr
 test('regularization submission fails closed when a concurrent duplicate is detected', async () => {
   let createCalled = false;
   const tx = {
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     regularization_requests: {
       findFirst: async () => ({ id: 'existing-request' }),
