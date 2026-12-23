@@ -23,7 +23,7 @@ test('markRead permits an announcement addressed to everyone in the company', as
   assert.deepEqual(result, { success: true });
   assert.equal(db.calls.upsert, 1);
   assert.deepEqual(db.calls.lookup.where, {
-    id: 'notice-1', company_id: 'company-a', deleted_at: null,
+    id: 'notice-1', company_id: 'company-a', notify_inapp: true, deleted_at: null,
   });
 });
 
