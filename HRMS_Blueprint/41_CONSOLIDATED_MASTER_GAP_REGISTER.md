@@ -989,3 +989,12 @@ For every future code correction, update this section in this file in the same d
 
 **Disposition:** One concrete salary-revision ownership gap corrected in source. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0; this is not full 87-model certification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
 
+### Batch 47 — GAP-0157 payroll bonus amount projection correction (2026-12-23)
+
+- Continued the Payroll run processing review under the recorded bonus ownership/reprocessing workstream.
+- Found a projection/use mismatch: the ownership preflight selected only bonus `id` and `employee_id`, but the payroll calculation then summed `b.amount` from those same rows. Because `amount` was not selected, the bonus map could not include the configured bonus amounts in payslip calculations.
+- Kept the ownership-first boundary: validate the identifier-only bonus set against active employees in the authenticated company, then load amounts in a second query constrained by the same payroll run, the validated bonus IDs and the company-owned active Employee relation. The second query must return the full preflight row count or the transaction fails closed.
+- Source commit: `b4a2566c73c6af57b34f4066302cd1c7397e086b` — `backend/modules/payroll/payroll.service.js`.
+
+**Disposition:** One concrete payroll calculation defect corrected in source. Code changed — not tested (owner instruction); no test files edited or run. GAP-0157 remains pending authorized verification; GAP-0002 remains OPEN P0. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
