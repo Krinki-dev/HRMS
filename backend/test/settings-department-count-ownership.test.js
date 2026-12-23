@@ -24,6 +24,7 @@ test('department list counts only employees belonging to the authenticated compa
   const result = await settings.listDepartments(db, COMPANY_A);
   assert.deepEqual(countQuery.where, {
     company_id: COMPANY_A,
+    deleted_at: null,
     department_id: { in: [DEPARTMENT_A] },
   });
   assert.deepEqual(result[0]._count, { employees: 2 });
