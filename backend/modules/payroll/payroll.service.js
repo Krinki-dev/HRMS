@@ -519,7 +519,7 @@ const payrollService = {
         }
 
         const runUpdate = await tx.payroll_runs.updateMany({
-          where: { id: runId, company_id: companyId, status: 'draft' },
+          where: { id: runId, company_id: companyId, status: 'processing' },
           data: {
             total_employees: payslips.length,
             total_gross: totalGross,
