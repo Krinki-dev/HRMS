@@ -257,7 +257,7 @@ const settingsService = {
       const counts = await countCompanyActiveShiftAssignments(tx, companyId, [id]);
       if ((counts.get(id) || 0) > 0) throw new Error('SHIFT_IN_USE');
       const deleted = await tx.shifts.updateMany({
-        where: { id: shift.id, company_id: companyId, deleted_at: null },
+        where: { id, company_id: companyId, deleted_at: null },
         data: { deleted_at: new Date(), is_active: false },
       });
       if (deleted.count !== 1) throw new Error('NOT_FOUND');
