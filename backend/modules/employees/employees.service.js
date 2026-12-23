@@ -651,6 +651,504 @@ const employeeService = {
     } else if (typeof previous === 'string' && previous.startsWith('/uploads/employees/')) {
       const filename = previous.slice('/uploads/employees/'.length);
       const allowed = new RegExp('^photo_' + employeeId + '_[0-9]+\\.(?:jpe?g|png|webp|gif)
+      throw new Error('INVALID_PHOTO_STORAGE_OWNERSHIP');
+    }
+
+    const previousPhotoPath = await db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`
+        SELECT photo_url FROM employees
+        WHERE id = ${id}
+          AND company_id = ${companyId}
+          AND deleted_at IS NULL
+        FOR UPDATE
+      `;
+      if (!rows.length) throw new Error('NOT_FOUND');
+      const activeConsent = await tx.employee_photo_consents.findFirst({
+        where: { company_id: companyId, employee_id: id, withdrawn_at: null },
+        select: { id: true },
+      });
+      if (!activeConsent) throw new Error('EMPLOYEE_PHOTO_CONSENT_REQUIRED');
+
+      await tx.employees.updateMany({
+        where: { id, company_id: companyId, deleted_at: null },
+        data: { photo_url: photoPath },
+      });
+      return rows[0].photo_url;
+    });
+
+    await writeAuditLog(db, {
+      companyId, userId, ip,
+      action: 'update',
+      recordId: id,
+      oldValues: { photoStorage: validateEmployeePhotoObjectKey(companyId, previousPhotoPath) ? 'private_minio' : 'legacy_or_empty' },
+      newValues: { photoUpdated: true, photoStorage: 'private_minio' },
+    });
+
+    if (previousPhotoPath !== photoPath && validateEmployeePhotoObjectKey(companyId, previousPhotoPath)) {
+      await minio.deleteFile(previousPhotoPath).catch((cleanupError) => {
+        logger.warn('[Employees/Photo] Failed to clean up replaced private photo', {
+          companyId,
+          employeeId: id,
+          error: cleanupError.message,
+        });
+      });
+    }
+
+    return { photoUrl: photoPath };
+  },
+
+  getBankAccounts: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    return tx.employee_bank_accounts.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+  }),
+
+  addBankAccount: async (db, companyId, employeeId, data) => {
+    if (!data.bankName?.trim() || !data.accountNumber?.trim() || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(data.ifscCode || '').toUpperCase())) {
+      throw new Error('INVALID_BANK_ACCOUNT');
+    }
+    return db.$transaction(async (tx) => {
+      await lockEmployeeBankAccounts(tx, companyId, employeeId);
+      if (data.isPrimary !== false) {
+        await tx.employee_bank_accounts.updateMany({
+          where: { employee_id: employeeId, deleted_at: null },
+          data: { is_primary: false },
+        });
+      }
+      return tx.employee_bank_accounts.create({
+        data: {
+          employee_id: employeeId,
+          bank_name: data.bankName.trim(),
+          account_number: encrypt(data.accountNumber.trim()),
+          ifsc_code: data.ifscCode.toUpperCase(),
+          account_type: data.accountType || 'savings',
+          is_primary: data.isPrimary !== false,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
+  },
+
+  updateBankAccount: async (db, companyId, employeeId, bankId, data) => {
+    if (data.ifscCode !== undefined && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(data.ifscCode || '').toUpperCase())) {
+      throw new Error('INVALID_BANK_ACCOUNT');
+    }
+    if (data.accountNumber !== undefined && !String(data.accountNumber || '').trim()) {
+      throw new Error('INVALID_BANK_ACCOUNT');
+    }
+    return db.$transaction(async (tx) => {
+      await lockEmployeeBankAccounts(tx, companyId, employeeId);
+      const bank = await tx.employee_bank_accounts.findFirst({
+        where: { id: bankId, employee_id: employeeId, deleted_at: null },
+      });
+      if (!bank) throw new Error('NOT_FOUND');
+      if (data.isPrimary === true) {
+        await tx.employee_bank_accounts.updateMany({
+          where: { employee_id: employeeId, id: { not: bankId }, deleted_at: null },
+          data: { is_primary: false },
+        });
+      }
+      const updated = await tx.employee_bank_accounts.updateMany({
+        where: { id: bankId, employee_id: employeeId, deleted_at: null },
+        data: {
+          bank_name: data.bankName !== undefined ? data.bankName.trim() : bank.bank_name,
+          account_number: data.accountNumber !== undefined ? encrypt(String(data.accountNumber).trim()) : bank.account_number,
+          ifsc_code: data.ifscCode !== undefined ? data.ifscCode.toUpperCase() : bank.ifsc_code,
+          account_type: data.accountType ?? bank.account_type,
+          is_primary: data.isPrimary ?? bank.is_primary,
+        },
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      return tx.employee_bank_accounts.findFirst({
+        where: { id: bankId, employee_id: employeeId, deleted_at: null },
+      });
+    }, { isolationLevel: 'Serializable' });
+  },
+
+  deleteBankAccount: async (db, companyId, employeeId, bankId) => db.$transaction(async (tx) => {
+    await lockEmployeeBankAccounts(tx, companyId, employeeId);
+    const bank = await tx.employee_bank_accounts.findFirst({
+      where: { id: bankId, employee_id: employeeId, deleted_at: null },
+    });
+    if (!bank) throw new Error('NOT_FOUND');
+
+    const deleted = await tx.employee_bank_accounts.updateMany({
+      where: { id: bankId, employee_id: employeeId, deleted_at: null },
+      data: { deleted_at: new Date(), is_primary: false },
+    });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+
+    if (bank.is_primary) {
+      const replacement = await tx.employee_bank_accounts.findFirst({
+        where: { employee_id: employeeId, id: { not: bankId }, deleted_at: null },
+        orderBy: { created_at: 'desc' },
+      });
+      if (replacement) {
+        await tx.employee_bank_accounts.updateMany({
+          where: { id: replacement.id, employee_id: employeeId, deleted_at: null },
+          data: { is_primary: true },
+        });
+      }
+    }
+    return { deleted: true };
+  }),
+
+  getDocuments: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    const documents = await tx.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    return documents.map((document) => ({
+      ...document,
+      file_url: validateEmployeeDocumentObjectKey(companyId, document.file_url) ? document.file_url : null,
+    }));
+  }),
+
+
+  getCandidateOnboardingDocuments: async (db, companyId, employeeId, { userId, ip } = {}) => {
+    const employee = await db.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+
+    const rows = await db.candidate_documents.findMany({
+      where: { company_id: companyId, employee_id: employeeId },
+      orderBy: { created_at: 'desc' },
+    });
+    const documents = await Promise.all(rows.map(async (row) => {
+      const expectedPrefix = `${companyId}/candidate-documents/`;
+      if (typeof row.object_key !== 'string' || !row.object_key.startsWith(expectedPrefix)) {
+        throw new Error('DOCUMENT_STORAGE_OWNERSHIP_INVALID');
+      }
+      return {
+        id: row.id,
+        fileName: row.original_name,
+        mimeType: row.mime_type,
+        sizeBytes: row.size_bytes,
+        uploadedAt: row.created_at,
+        source: 'candidate_onboarding',
+        downloadUrl: await minio.getPresignedUrl(row.object_key, 300),
+      };
+    }));
+
+    try {
+      await db.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: userId || null,
+          module: 'employees',
+          action: 'view_sensitive',
+          record_id: employeeId,
+          record_type: 'candidate_onboarding_documents',
+          new_values: JSON.stringify({ documentCount: documents.length }),
+          ip_address: ip || null,
+        },
+      });
+    } catch (error) {
+      logger.error('[Employees] Failed to audit candidate document access:', { message: error.message });
+      throw new Error('DOCUMENT_ACCESS_AUDIT_FAILED');
+    }
+    return documents;
+  },
+
+
+  addDocument: async (db, companyId, employeeId, data) => {
+    if (data.fileUrl && !validateEmployeeDocumentObjectKey(companyId, data.fileUrl)) {
+      throw new Error('INVALID_DOCUMENT_STORAGE_OWNERSHIP');
+    }
+    return db.$transaction(async (tx) => {
+      await lockCompanyEmployee(tx, companyId, employeeId);
+      return tx.employee_documents.create({
+        data: {
+          employee: { connect: { id: employeeId } },
+          document_type: data.documentType,
+          document_name: data.documentName,
+          document_number: data.documentNumber || '',
+          file_name: data.fileName || '',
+          file_url: data.fileUrl || '',
+          expiry_date: data.expiryDate ? new Date(data.expiryDate) : null,
+          is_verified: false,
+        },
+      });
+    });
+  },
+
+  verifyDocument: async (db, companyId, employeeId, docId, actorId, ip = null) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    const document = await tx.employee_documents.findFirst({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+      select: { id: true, is_verified: true },
+    });
+    if (!document) throw new Error('NOT_FOUND');
+    if (document.is_verified) throw new Error('DOCUMENT_ALREADY_VERIFIED');
+
+    const updated = await tx.employee_documents.updateMany({
+      where: { id: document.id, employee_id: employeeId, is_verified: false, deleted_at: null },
+      data: { is_verified: true },
+    });
+    if (updated.count !== 1) throw new Error('DOCUMENT_VERIFICATION_CONFLICT');
+
+    await tx.audit_logs.create({
+      data: {
+        company_id: companyId,
+        user_id: actorId || null,
+        module: 'employees',
+        action: 'document_verified',
+        record_id: document.id,
+        record_type: 'employee_document',
+        old_values: JSON.stringify({ is_verified: false }),
+        new_values: JSON.stringify({ is_verified: true, employee_id: employeeId }),
+        ip_address: ip || null,
+      },
+    });
+    return { id: document.id, isVerified: true, verifiedBy: actorId || null };
+  }),
+
+  getDocumentFile: async (db, companyId, employeeId, docId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    const document = await tx.employee_documents.findFirst({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+    });
+    if (!document) throw new Error('NOT_FOUND');
+    return document;
+  }),
+
+  deleteDocument: async (db, companyId, employeeId, docId) => db.$transaction(async (tx) => {
+    await lockCompanyEmployee(tx, companyId, employeeId);
+    const doc = await tx.employee_documents.findFirst({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+    });
+    if (!doc) throw new Error('NOT_FOUND');
+    const deleted = await tx.employee_documents.updateMany({
+      where: { id: docId, employee_id: employeeId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    if (deleted.count !== 1) throw new Error('NOT_FOUND');
+    return { deleted: true };
+  }),
+
+  createLogin: async (db, companyId, employeeId, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+    });
+    if (!emp) throw new Error('NOT_FOUND');
+
+    const existingLogin = await tx.users.findFirst({
+      where: { employee_id: employeeId, company_id: companyId, deleted_at: null },
+    });
+    if (existingLogin) throw new Error('LOGIN_EXISTS');
+
+    logger.info(`${THEME.ICONS.LOCK} Provisioning new login for employee: ${employeeId}`);
+
+    const emailToUse = (data.email?.trim() || emp.work_email || emp.personal_email || '').toLowerCase();
+    if (!emailToUse) throw new Error('NO_EMAIL');
+    const emailUsed = await tx.users.findFirst({
+      where: { email: { equals: emailToUse, mode: 'insensitive' }, deleted_at: null },
+    });
+    if (emailUsed) throw new Error('EMAIL_EXISTS');
+
+    // Never derive a login credential from Aadhaar/PAN or another employee identifier.
+    const tempPassword = crypto.randomBytes(18).toString('base64url');
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+    let role = await tx.roles.findFirst({
+      where: { company_id: companyId, name: { in: ['Employee', 'employee', 'Staff', 'staff'] }, deleted_at: null },
+    });
+    if (!role) {
+      const allRoles = await tx.roles.findMany({
+        where: { company_id: companyId, deleted_at: null },
+      });
+      if (!allRoles.length) throw new Error('NO_ROLE');
+      role = allRoles.sort((a, b) => {
+        const countPerms = (r) => {
+          try {
+            const p = typeof r.permissions === 'string' ? JSON.parse(r.permissions) : r.permissions;
+            return Object.values(p).reduce((sum, module) => sum + Object.values(module).filter(Boolean).length, 0);
+          } catch { return 999; }
+        };
+        return countPerms(a) - countPerms(b);
+      })[0];
+    }
+
+    const user = await tx.users.create({
+      data: {
+        company_id: companyId,
+        employee_id: employeeId,
+        email: emailToUse,
+        password_hash: passwordHash,
+        role_id: role.id,
+        is_active: true,
+        is_first_login: true,
+      },
+    });
+
+    await tx.employees.updateMany({
+      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      data: { is_user_created: true },
+    });
+
+    await writeAuditLog(tx, {
+      companyId, userId, ip,
+      action: 'create_login',
+      recordId: employeeId,
+      newValues: { email: emailToUse, roleId: role.id, roleName: role.name },
+    });
+
+    return { userId: user.id, email: emailToUse, tempPassword, roleName: role.name };
+  }),
+
+  toggleLogin: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+    const employee = await tx.employees.findFirst({
+      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { not: 'terminated' } },
+      select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+    const user = await tx.users.findFirst({
+      where: { employee_id: employeeId, company_id: companyId, deleted_at: null },
+    });
+    if (!user) throw new Error('NO_LOGIN');
+    const action = user.is_active ? 'Deactivating' : 'Activating';
+    logger.info(`${THEME.ICONS.LOCK} ${action} login access for employee: ${employeeId}`);
+    const updated = await tx.users.updateMany({
+      where: { id: user.id, company_id: companyId, deleted_at: null, is_active: user.is_active },
+      data: { is_active: !user.is_active },
+    });
+    if (updated.count !== 1) throw new Error('NO_LOGIN');
+    return { isActive: !user.is_active };
+  }),
+
+  bulkImport: async (db, companyId, rows, { userId, ip } = {}) => {
+    const results = { success: 0, failed: 0, errors: [] };
+
+    logger.info(`${THEME.ICONS.DOWNLOAD} Starting bulk import for ${rows.length} records`);
+
+    const [depts, desigs, branches] = await Promise.all([
+      db.departments.findMany({
+        where: { company_id: companyId, deleted_at: null },
+        select: { id: true, name: true },
+      }),
+      db.designations.findMany({
+        where: { company_id: companyId, deleted_at: null },
+        select: { id: true, name: true },
+      }),
+      db.branches.findMany({
+        where: { company_id: companyId, deleted_at: null },
+        select: { id: true, name: true },
+      }),
+    ]);
+
+    const deptMap   = Object.fromEntries(depts.map(d    => [d.name.toLowerCase().trim(), d.id]));
+    const desigMap  = Object.fromEntries(desigs.map(d   => [d.name.toLowerCase().trim(), d.id]));
+    const branchMap = Object.fromEntries(branches.map(b => [b.name.toLowerCase().trim(), b.id]));
+
+    for (const row of rows) {
+      try {
+        const { departmentId, designationId, branchId } = resolveEmployeeImportReferences(row, {
+          departments: deptMap,
+          designations: desigMap,
+          branches: branchMap,
+        });
+
+        await employeeService.create(db, companyId, {
+          employeeCode:           row.employeeCode        || null,
+          firstName:              row.firstName,
+          lastName:               row.lastName,
+          middleName:             row.middleName           || null,
+          fatherName:             row.fatherName           || null,
+          motherName:             row.motherName           || null,
+          spouseName:             row.spouseName           || null,
+          disabilityStatus:       row.disabilityStatus === 'true' || row.disabilityStatus === '1' || false,
+          dateOfBirth:            row.dateOfBirth          || null,
+          gender:                 row.gender               || null,
+          maritalStatus:          row.maritalStatus        || null,
+          bloodGroup:             row.bloodGroup           || null,
+          phone:                  row.phone,
+          personalEmail:          row.personalEmail || row.email || null,
+          workEmail:              row.workEmail             || null,
+          emergencyContactName:   row.emergencyContactName  || null,
+          emergencyContactPhone:  row.emergencyContactPhone || null,
+          emergencyContactRel:    row.emergencyContactRel   || null,
+          aadhaarVerificationRequested: row.aadhaarVerificationRequested === true || ['true', '1', 'yes', 'y'].includes(String(row.aadhaarVerificationRequested || '').trim().toLowerCase()),
+          panNumber:              row.panNumber             || null,
+          uanNumber:              row.uanNumber             || null,
+          esiIpNumber:            row.esiIpNumber           || null,
+          dateOfJoining:          row.dateOfJoining,
+          employmentType:         row.employmentType        || 'full_time',
+          status:                 row.status               || 'active',
+          probationEndDate:       row.probationEndDate      || null,
+          departmentId,
+          designationId,
+          branchId,
+        }, { userId, ip });
+
+        results.success++;
+      } catch (e) {
+        results.failed++;
+        results.errors.push({
+          row:   row._rowNum || row.firstName || '?',
+          name:  `${row.firstName || ''} ${row.lastName || ''}`.trim(),
+          error: e.message,
+        });
+      }
+    }
+
+    await writeAuditLog(db, {
+      companyId, userId, ip,
+      action:     'bulk_import',
+      recordType: 'employee',
+      newValues:  { total: rows.length, success: results.success, failed: results.failed },
+    });
+
+    logger.info(`${THEME.ICONS.SUCCESS} Bulk import finished: ${results.success} succeeded, ${results.failed} failed`);
+    return results;
+  },
+
+  getDepartments: async (db, companyId) =>
+    db.departments.findMany({
+      where:   { company_id: companyId, is_active: true, deleted_at: null },
+      orderBy: { name: 'asc' },
+      select:  { id: true, name: true },
+    }),
+
+  getDesignations: async (db, companyId) =>
+    db.designations.findMany({
+      where:   { company_id: companyId, is_active: true, deleted_at: null },
+      orderBy: { name: 'asc' },
+      select:  { id: true, name: true },
+    }),
+
+  getBranches: async (db, companyId) =>
+    db.branches.findMany({
+      where:   { company_id: companyId, is_active: true, deleted_at: null },
+      orderBy: { name: 'asc' },
+      select:  { id: true, name: true },
+    }),
+
+  getManagers: async (db, companyId) =>
+    db.employees.findMany({
+      where:   { company_id: companyId, status: { not: 'terminated' }, deleted_at: null },
+      orderBy: { first_name: 'asc' },
+      select:  { id: true, first_name: true, last_name: true, employee_code: true },
+    }),
+};
+module.exports = employeeService;
+, 'i');
+      if (filename === path.basename(filename) && allowed.test(filename)) {
+        const uploadDir = path.resolve(__dirname, '../../../uploads/employees');
+        const filePath = path.resolve(uploadDir, filename);
+        if (filePath.startsWith(uploadDir + path.sep)) {
+          await fs.promises.unlink(filePath).catch((error) => {
+            if (error.code !== 'ENOENT') throw error;
+          });
+        }
+      }
+    }
+    await writeAuditLog(db, {
+      companyId, userId, ip, action: 'employee_photo_consent_withdrawn',
+      recordId: employeeId,
+      newValues: { photoRemoved: true, consentWithdrawn: result.withdrawn },
+    });
+    return { consented: false, photoRemoved: true };
+  },
+
+  updatePhoto: async (db, companyId, id, photoPath, { userId, ip } = {}) => {
     if (!validateEmployeePhotoObjectKey(companyId, photoPath)) {
       throw new Error('INVALID_PHOTO_STORAGE_OWNERSHIP');
     }
