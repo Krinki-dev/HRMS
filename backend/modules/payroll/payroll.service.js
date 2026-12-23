@@ -939,6 +939,11 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
     if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_LOCKED');
 
+    const employeeLock = await tx.$queryRaw`SELECT id FROM employees
+      WHERE id = ${data.employee_id} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR SHARE`;
+    if (!employeeLock.length) throw new Error('NOT_FOUND');
+
     const employee = await tx.employees.findFirst({
       where: { id: data.employee_id, company_id: companyId, deleted_at: null },
       select: { id: true },
@@ -974,6 +979,10 @@ const payrollService = {
       select: { id: true, employee_id: true },
     });
     if (!bonus) throw new Error('NOT_FOUND');
+    const employeeLock = await tx.$queryRaw`SELECT id FROM employees
+      WHERE id = ${bonus.employee_id} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR SHARE`;
+    if (!employeeLock.length) throw new Error('NOT_FOUND');
     const employee = await tx.employees.findFirst({
       where: { id: bonus.employee_id, company_id: companyId, deleted_at: null },
       select: { id: true },
