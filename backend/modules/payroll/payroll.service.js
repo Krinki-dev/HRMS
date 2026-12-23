@@ -363,7 +363,7 @@ const payrollService = {
               where: {
                 id: { in: bonusOwnershipRows.map((bonus) => bonus.id) },
                 payroll_run_id: runId,
-                employee: { company_id: companyId, deleted_at: null },
+                employee_id: { in: companyEmpIds },
               },
               select: { id: true, employee_id: true, amount: true },
             })
