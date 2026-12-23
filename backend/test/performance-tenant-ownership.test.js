@@ -10,12 +10,8 @@ const employeeB = 'employee-b';
 
 test('cycle activation refuses a cycle owned by another company before changing any cycle', async () => {
   let updateManyCalled = false;
-  const db = {
-    appraisal_cycles: {
-      findFirst: async () => null,
-      updateMany: async () => { updateManyCalled = true; },
-    },
-  };
+  const tx = { appraisal_cycles: { findFirst: async () => null, updateMany: async () => { updateManyCalled = true; } } };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(service.activateCycle(db, companyA, cycleB), /CYCLE_NOT_FOUND/);
   assert.equal(updateManyCalled, false);
 });
@@ -63,12 +59,8 @@ test('manager appraisal rejects a cross-company employee before writing', async 
 
 test('appraisal finalization rejects an appraisal from another company', async () => {
   let updateCalled = false;
-  const db = {
-    appraisals: {
-      findFirst: async () => null,
-      update: async () => { updateCalled = true; },
-    },
-  };
+  const tx = { appraisals: { findFirst: async () => null, updateMany: async () => { updateCalled = true; return { count: 1 }; } } };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(service.finalizeAppraisal(db, companyA, 'appraisal-b', {}), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
@@ -101,35 +93,23 @@ test('foreign-company cycle close performs no write', async () => {
 
 test('foreign-company goal approval performs no write', async () => {
   let updateCalled = false;
-  const db = {
-    users: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'manager-a', company_id: companyA, is_active: true, deleted_at: null });
-        return { id: 'manager-a' };
-      },
-    },
-    performance_goals: {
-      findFirst: async ({ where }) => {
-        assert.deepEqual(where, { id: 'goal-b', cycle: { company_id: companyA } });
-        return null;
-      },
-      updateMany: async () => { updateCalled = true; return { count: 1 }; },
-    },
+  const tx = {
+    users: { findFirst: async ({ where }) => { assert.deepEqual(where, { id: 'manager-a', company_id: companyA, is_active: true, deleted_at: null }); return { id: 'manager-a' }; } },
+    performance_goals: { findFirst: async ({ where }) => { assert.deepEqual(where, { id: 'goal-b', cycle: { company_id: companyA } }); return null; }, updateMany: async () => { updateCalled = true; return { count: 1 }; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-b'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 
 test('goal approval refuses an employee from another company before write', async () => {
   let updateCalled = false;
-  const db = {
+  const tx = {
     users: { findFirst: async () => ({ id: 'manager-a' }) },
-    performance_goals: {
-      findFirst: async () => ({ id: 'goal-a', employee_id: employeeB }),
-      updateMany: async () => { updateCalled = true; return { count: 1 }; },
-    },
+    performance_goals: { findFirst: async () => ({ id: 'goal-a', employee_id: employeeB }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
     employees: { findFirst: async () => null },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-a'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });

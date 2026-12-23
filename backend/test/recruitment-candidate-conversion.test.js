@@ -34,6 +34,7 @@ function candidate(overrides = {}) {
 function conversionDb(candidateRow, lastNumber = 4) {
   const calls = { employeeCreate: 0, draftCreate: 0, candidateUpdate: 0, historyCreate: 0, requisitionUpdate: 0, candidateDocumentLink: 0, rawQueries: [] };
   const tx = {
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     $queryRaw: async (strings, ...values) => {
       const query = Array.isArray(strings) ? strings.join('?') : String(strings);
       calls.rawQueries.push({ query, values });
@@ -196,6 +197,7 @@ test('candidate conversion rejects foreign or inactive requisition organization 
 test('requisition creation rejects a foreign-company department before insert', async () => {
   let createCalled = false;
   const tx = {
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     departments: { findFirst: async ({ where }) => {
       assert.deepEqual(where, { id: 'department-b', company_id: 'company-1', is_active: true, deleted_at: null });
       return null;
