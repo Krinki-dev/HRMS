@@ -229,7 +229,7 @@ const settingsService = {
       if (data.weekOffs !== undefined) validateWeekOffs(data.weekOffs);
 
       const updated = await tx.shifts.updateMany({
-        where: { id: shift.id, company_id: companyId, deleted_at: null },
+        where: { id, company_id: companyId, deleted_at: null },
         data: {
           name: data.name || shift.name,
           start_time: startTime,
