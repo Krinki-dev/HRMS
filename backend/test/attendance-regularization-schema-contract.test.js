@@ -9,6 +9,11 @@ const COMPANY_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const EMPLOYEE_A = '11111111-1111-4111-8111-111111111111';
 const EMPLOYEE_B = '22222222-2222-4222-8222-222222222222';
 
+const employeeLockQueryRaw = async (strings, ...params) => {
+  const sql = strings.join('');
+  return sql.includes('FROM employees') ? [{ id: params[0] }] : [];
+};
+
 test('regularization submission uses only Prisma fields declared by the model', async () => {
   let duplicateWhere;
   let createData;
@@ -17,6 +22,7 @@ test('regularization submission uses only Prisma fields declared by the model', 
   const requestedCheckOut = new Date('2026-11-28T14:00:00.000Z');
 
   const tx = {
+    $queryRaw: employeeLockQueryRaw,
     employees: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, { id: EMPLOYEE_A, company_id: COMPANY_A, deleted_at: null });
@@ -96,7 +102,9 @@ test('approval rejects a foreign-company request in the ownership-bound lookup b
   const db = {
     $transaction: (callback) => callback(db),
     $queryRaw: async (strings, ...params) => {
-      sql = strings.join('');
+      const query = strings.join('');
+      if (query.includes('FROM employees')) return [{ id: params[0] }];
+      sql = query;
       values = params;
       return [];
     },
@@ -132,7 +140,9 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   const db = {
     $transaction: (callback) => callback(db),
     $queryRaw: async (strings, ...params) => {
-      sql = strings.join('');
+      const query = strings.join('');
+      if (query.includes('FROM employees')) return [{ id: params[0] }];
+      sql = query;
       values = params;
       return [{
         id: 'request-a',
@@ -216,6 +226,7 @@ test('check-in selects the effective employee shift using declared fields', asyn
   let shiftQuery;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: EMPLOYEE_A }) },
     attendance: {
       findFirst: async () => null,
