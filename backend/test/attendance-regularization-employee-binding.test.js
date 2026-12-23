@@ -13,6 +13,7 @@ test('regularization approval compare-and-set retains the company-validated empl
   const tx = {
     $queryRaw: async (strings, ...values) => {
       const sql = strings.join('');
+      if (sql.includes('FROM employees')) return [{ id: values[0] }];
       assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
       assert.match(sql, /e\.company_id =/);
       assert.deepEqual(values, ['request-1', 'pending', companyId]);
