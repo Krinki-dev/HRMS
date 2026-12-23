@@ -32,8 +32,23 @@ function validateSalaryComponents(components) {
 
 async function assertCompanyLeaveEncashments(tx, companyId, encashments) {
   if (!encashments.length) return;
-  const employeeIds = [...new Set(encashments.map((row) => row.employee_id))];
-  const leaveTypeIds = [...new Set(encashments.map((row) => row.leave_type_id))];
+  const employeeIds = [...new Set(encashments.map((row) => row.employee_id))].sort();
+  const leaveTypeIds = [...new Set(encashments.map((row) => row.leave_type_id))].sort();
+
+  // These legacy rows have scalar IDs but no Prisma relations/company columns.
+  // Hold their parent rows stable so company reassignment cannot race the
+  // ownership preflight and the subsequent encashment/payslip mutations.
+  for (const employeeId of employeeIds) {
+    await tx.$queryRaw`SELECT id FROM employees
+      WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR SHARE`;
+  }
+  for (const leaveTypeId of leaveTypeIds) {
+    await tx.$queryRaw`SELECT id FROM leave_types
+      WHERE id = ${leaveTypeId} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR SHARE`;
+  }
+
   const [employees, leaveTypes] = await Promise.all([
     tx.employees.findMany({
       where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
@@ -51,7 +66,16 @@ async function assertCompanyLeaveEncashments(tx, companyId, encashments) {
 
 async function assertCompanyPayrollBonuses(tx, companyId, bonuses) {
   if (!bonuses.length) return;
-  const employeeIds = [...new Set(bonuses.map((row) => row.employee_id))];
+  const employeeIds = [...new Set(bonuses.map((row) => row.employee_id))].sort();
+
+  // payroll_bonuses also stores employee_id without a declared Prisma relation.
+  // Lock the company-owned employees through the amount read and payroll writes.
+  for (const employeeId of employeeIds) {
+    await tx.$queryRaw`SELECT id FROM employees
+      WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR SHARE`;
+  }
+
   const employees = await tx.employees.findMany({
     where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
     select: { id: true },
