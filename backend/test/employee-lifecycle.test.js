@@ -9,8 +9,8 @@ function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1,
   const tx = {
     $queryRaw: async (strings, ...values) => employee?.id === values[0] ? [{ id: employee.id }] : [],
     employees: {
-      findFirst: async () => employee,
-      update: async ({ data }) => { calls.employeeUpdates.push(data); return { ...employee, ...data }; },
+      findFirst: async () => ({ ...employee, ...(calls.employeeUpdates[calls.employeeUpdates.length - 1] || {}) }),
+      updateMany: async ({ data }) => { calls.employeeUpdates.push(data); return { count: 1 }; },
     },
     departments: { findFirst: async ({ where }) => refs[where.id] ? { id: where.id } : null },
     branches: { findFirst: async ({ where }) => refs[where.id] ? { id: where.id } : null },
@@ -22,8 +22,9 @@ function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1,
     salary_structures: { findFirst: async () => salaryStructure ? { id: 'structure-1' } : null },
     payroll_runs: { findFirst: async () => payrollRun },
     employee_salaries: {
+      findMany: async () => currentSalary ? [currentSalary] : [],
       findFirst: async () => currentSalary,
-      updateMany: async (args) => { calls.salaryUpdates.push(args); },
+      updateMany: async (args) => { calls.salaryUpdates.push(args); return { count: 1 }; },
       create: async ({ data }) => { calls.salaryCreates.push(data); return { id: 'salary-new', ...data }; },
     },
     employee_exits: {

@@ -148,17 +148,19 @@ const lifecycleService = {
         });
         if (payrollRun) throw new Error('PAYROLL_RUN_EXISTS_FOR_REVISION_MONTH');
 
-        const currentSalary = await tx.employee_salaries.findFirst({
+        const currentSalaryRows = await tx.employee_salaries.findMany({
           where: {
             employee_id: employeeId,
             effective_to: null,
             employee: { company_id: companyId, deleted_at: null },
-            salary_structure: { company_id: companyId, deleted_at: null },
           },
           orderBy: { effective_from: 'desc' },
           include: { salary_structure: { select: { company_id: true, deleted_at: true } } },
         });
-        if (!currentSalary) throw new Error('CURRENT_SALARY_NOT_FOUND');
+        if (!currentSalaryRows.length) throw new Error('CURRENT_SALARY_NOT_FOUND');
+        if (currentSalaryRows.length !== 1) throw new Error('CURRENT_SALARY_STATE_INVALID');
+        // Do not filter a corrupted foreign/deleted structure link out of the lookup.
+        const currentSalary = currentSalaryRows[0];
         if (currentSalary.salary_structure?.company_id !== companyId || currentSalary.salary_structure?.deleted_at !== null) {
           throw new Error('INVALID_CURRENT_SALARY_OWNERSHIP');
         }

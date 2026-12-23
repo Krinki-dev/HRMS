@@ -42,7 +42,7 @@ function conversionDb(candidateRow, lastNumber = 4) {
     },
     candidates: {
       findFirst: async () => candidateRow,
-      update: async ({ data }) => { calls.candidateUpdate++; return { ...candidateRow, ...data }; },
+      updateMany: async ({ where, data }) => { calls.candidateUpdate++; calls.candidateUpdateWhere = where; return { count: 1 }; },
     },
     offers: { findFirst: async () => null },
     candidate_documents: { updateMany: async ({ where, data }) => { calls.candidateDocumentLink++; calls.documentLinkWhere = where; calls.documentLinkData = data; return { count: 2 }; } },
@@ -57,7 +57,7 @@ function conversionDb(candidateRow, lastNumber = 4) {
       create: async () => { calls.historyCreate++; return { id: 'history-1' }; },
     },
     job_requisitions: {
-      update: async () => { calls.requisitionUpdate++; return {}; },
+      updateMany: async () => { calls.requisitionUpdate++; return { count: 1 }; },
     },
     departments: { findFirst: async () => ({ id: 'department-1' }) },
     designations: { findFirst: async () => ({ id: 'designation-1' }) },

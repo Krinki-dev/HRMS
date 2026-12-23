@@ -268,10 +268,10 @@ test('onboarding draft reads suppress foreign employee identifiers and completio
   const db = { $transaction: async (callback) => callback(tx) };
 
   const detail = await extended.draftService.getDraft(db, COMPANY_A, 'draft-a');
-  assert.equal(detail.employeeId, null);
+  assert.equal(detail, null);
 
   const listed = await extended.draftService.listDrafts(db, COMPANY_A);
-  assert.equal(listed[0].employeeId, null);
+  assert.equal(listed.length, 0);
 
   await assert.rejects(
     () => extended.draftService.completeDraft(db, COMPANY_A, 'draft-a'),
