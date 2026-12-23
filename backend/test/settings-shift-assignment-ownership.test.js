@@ -11,8 +11,20 @@ const EMPLOYEE_A = '11111111-1111-4111-8111-111111111111';
 const EMPLOYEE_B = '22222222-2222-4222-8222-222222222222';
 
 function createDb({ shift = { id: SHIFT_A }, employees = [], activeAssignments = [] } = {}) {
-  const calls = { transaction: 0, employeeQuery: null, activeQuery: null, updates: [], creates: [] };
+  const calls = { transaction: 0, employeeQuery: null, activeQuery: null, lockQueries: [], updates: [], creates: [] };
   const tx = {
+    $queryRaw: async (strings, ...params) => {
+      const sql = strings.join('');
+      if (sql.includes('FROM shifts')) {
+        calls.lockQueries.push({ table: 'shifts', id: params[0], companyId: params[1] });
+        return shift ? [{ id: params[0] }] : [];
+      }
+      if (sql.includes('FROM employees')) {
+        calls.lockQueries.push({ table: 'employees', id: params[0], companyId: params[1] });
+        return employees.some((employee) => employee.id === params[0]) ? [{ id: params[0] }] : [];
+      }
+      return [];
+    },
     shifts: {
       findFirst: async ({ where }) => {
         calls.shiftQuery = where;
@@ -54,12 +66,8 @@ test('shift assignment rejects a foreign employee before any assignment write', 
     /NOT_FOUND/
   );
 
-  assert.deepEqual(db.calls.employeeQuery, {
-    id: { in: [EMPLOYEE_A, EMPLOYEE_B] },
-    company_id: COMPANY_A,
-    status: 'active',
-    deleted_at: null,
-  });
+  assert.equal(db.calls.employeeQuery, null, 'the parent lock rejects the foreign Employee before the Prisma collection lookup');
+  assert.deepEqual(db.calls.lockQueries.filter((query) => query.table === 'employees').map((query) => query.id), [EMPLOYEE_A, EMPLOYEE_B]);
   assert.equal(db.calls.activeQuery, null);
   assert.equal(db.calls.updates.length, 0);
   assert.equal(db.calls.creates.length, 0);
@@ -75,6 +83,7 @@ test('mixed-company employee selection is all-or-nothing', async () => {
     /NOT_FOUND/
   );
 
+  assert.deepEqual(db.calls.lockQueries.filter((query) => query.table === 'employees').map((query) => query.id), [EMPLOYEE_A, EMPLOYEE_B]);
   assert.equal(db.calls.updates.length, 0);
   assert.equal(db.calls.creates.length, 0);
 });
@@ -91,6 +100,7 @@ test('valid shift assignment deduplicates IDs and writes inside one transaction'
 
   assert.deepEqual(result, { assigned: 2 });
   assert.equal(db.calls.transaction, 1);
+  assert.deepEqual(db.calls.lockQueries.filter((query) => query.table === 'employees').map((query) => query.id), [EMPLOYEE_A, EMPLOYEE_B]);
   assert.deepEqual(db.calls.activeQuery, {
     employee_id: { in: [EMPLOYEE_A, EMPLOYEE_B] },
     effective_to: null,
@@ -131,6 +141,7 @@ test('shift assignment rejects an unavailable or foreign-company shift before em
   );
 
   assert.equal(db.calls.employeeQuery, null);
+  assert.deepEqual(db.calls.lockQueries.filter((query) => query.table === 'employees'), []);
   assert.equal(db.calls.updates.length, 0);
   assert.equal(db.calls.creates.length, 0);
 });
