@@ -342,7 +342,7 @@ const settingsService = {
     const employeeCounts = departmentIds.length
       ? await db.employees.groupBy({
           by: ['department_id'],
-          where: { company_id: companyId, department_id: { in: departmentIds } },
+          where: { company_id: companyId, deleted_at: null, department_id: { in: departmentIds } },
           _count: { _all: true },
         })
       : [];
