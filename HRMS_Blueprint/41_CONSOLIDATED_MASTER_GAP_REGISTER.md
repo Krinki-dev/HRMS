@@ -1134,7 +1134,7 @@ For every future code correction, update this section in this file in the same d
 - `settings.service.js` now takes a company-scoped `FOR SHARE` lock on the target active Shift and each active same-company Employee (deterministic ID order) before replacing current `employee_shifts` assignments. Shift deletion now takes a company-scoped `FOR UPDATE` lock before checking active assignments, serializing assignment creation against deletion.
 - Employee group counts for department/designation/branch and active shift counts now exclude soft-deleted Employees.
 - Employee soft-delete now closes the current `employee_shifts` assignment by setting `effective_to` in the same transaction, preserving assignment history and preventing terminated records from blocking Shift deletion.
-- Commits: `97aee00e4d186f83babe06b54d2a1cde4b9dbb38` (`settings.service.js`) and `19cc152525dd551535aa25c337d4ff3ee1a6faa2` (`employees.service.js`).
+- Commits: `97aee00e4d186f83babe06b54d2a1cde4b9dbb38`, `19cc152525dd551535aa25c337d4ff3ee1a6faa2`, `728088e0837dd2b98ee709cc65fa85460528dd60` and `3cf60c606b42a28425ff8ac427276c718f6fecdc` (`settings.service.js` / `employees.service.js`).
 - Code changed — not independently tested in this tranche. No database/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0; no model is promoted to VERIFIED by this source correction.
 
 
