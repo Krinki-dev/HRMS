@@ -696,6 +696,12 @@ const attendanceService = {
         where: { company_id: companyId, code: 'CO', deleted_at: null },
       });
       if (!compOffType) throw new Error('COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED');
+      const lockedCompOffType = await tx.$queryRaw`
+        SELECT id FROM leave_types
+        WHERE id = ${compOffType.id} AND company_id = ${companyId} AND deleted_at IS NULL
+        FOR SHARE
+      `;
+      if (!lockedCompOffType.length) throw new Error('COMP_OFF_LEAVE_TYPE_NOT_CONFIGURED');
 
       const shiftAssignment = tx.employee_shifts?.findFirst
         ? await tx.employee_shifts.findFirst({
