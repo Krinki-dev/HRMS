@@ -161,14 +161,41 @@ async function main() {
     return;
   }
   if (!args.companyId) throw new Error('COMPANY_ID_REQUIRED');
-  if (!process.env.DEV_TENANT_DATABASE_URL) throw new Error('DEV_TENANT_DATABASE_URL_REQUIRED');
+
+  const migrationDatabaseUrl = process.env.EMPLOYEE_PHOTO_MIGRATION_DATABASE_URL;
+  if (!migrationDatabaseUrl) throw new Error('EMPLOYEE_PHOTO_MIGRATION_DATABASE_URL_REQUIRED');
+
+  let migrationTarget;
+  try {
+    migrationTarget = new URL(migrationDatabaseUrl);
+  } catch {
+    throw new Error('INVALID_EMPLOYEE_PHOTO_MIGRATION_DATABASE_URL');
+  }
+  if (!['postgres:', 'postgresql:'].includes(migrationTarget.protocol)) {
+    throw new Error('EMPLOYEE_PHOTO_MIGRATION_DATABASE_URL_MUST_BE_POSTGRESQL');
+  }
+
+  const centralUrls = [process.env.CENTRAL_DATABASE_URL, process.env.CENTRAL_DATABASE_DIRECT_URL]
+    .filter(Boolean);
+  const isCentralTarget = centralUrls.some((centralUrl) => {
+    try {
+      const centralTarget = new URL(centralUrl);
+      return migrationTarget.hostname.toLowerCase() === centralTarget.hostname.toLowerCase()
+        && migrationTarget.port === centralTarget.port
+        && migrationTarget.pathname === centralTarget.pathname;
+    } catch {
+      return false;
+    }
+  });
+  if (isCentralTarget) throw new Error('EMPLOYEE_PHOTO_MIGRATION_TARGET_MUST_NOT_BE_CENTRAL');
+
   if (args.apply && args.confirmCompanyId !== args.companyId) {
     throw new Error('APPLY_REQUIRES_MATCHING_CONFIRM_COMPANY_ID');
   }
   if (!args.apply && args.confirmCompanyId) throw new Error('CONFIRM_FLAG_ONLY_VALID_WITH_APPLY');
 
   const db = new PrismaClient({
-    datasources: { db: { url: process.env.DEV_TENANT_DATABASE_URL } },
+    datasources: { db: { url: migrationDatabaseUrl } },
   });
 
   const summary = {
