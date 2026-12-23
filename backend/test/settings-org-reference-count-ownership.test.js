@@ -22,7 +22,7 @@ test('shift list counts only active assignments belonging to company employees',
   };
 
   const result = await settings.listShifts(db, COMPANY_A);
-  assert.deepEqual(employeeQuery, { company_id: COMPANY_A });
+  assert.deepEqual(employeeQuery, { company_id: COMPANY_A, select: { id: true } });
   assert.deepEqual(assignmentQuery.where, {
     shift_id: { in: ['shift-a'] },
     employee_id: { in: ['employee-a'] },
@@ -35,11 +35,12 @@ test('shift list counts only active assignments belonging to company employees',
 test('foreign employee shift assignment cannot block company shift deletion', async () => {
   let assignmentQuery;
   let updateCalled = false;
-  const db = {
-    shifts: { findFirst: async () => ({ id: 'shift-a' }), update: async () => { updateCalled = true; } },
-    employees: { findMany: async () => [{ id: 'employee-a' }] },
+  const tx = {
+    shifts: { findFirst: async () => ({ id: 'shift-a' }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
+    employees: { findMany: async ({ where }) => { assert.deepEqual(where, { company_id: COMPANY_A }); return [{ id: 'employee-a' }]; } },
     employee_shifts: { groupBy: async (args) => { assignmentQuery = args; return []; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await settings.deleteShift(db, COMPANY_A, 'shift-a');
   assert.deepEqual(assignmentQuery.where.employee_id, { in: ['employee-a'] });
@@ -67,13 +68,14 @@ test('designation list counts only employees belonging to the authenticated comp
 test('foreign employee designation reference cannot block designation deletion', async () => {
   let countQuery;
   let updateCalled = false;
-  const db = {
-    designations: { findFirst: async () => ({ id: 'designation-a' }), update: async () => { updateCalled = true; } },
+  const tx = {
+    designations: { findFirst: async () => ({ id: 'designation-a' }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
     employees: { count: async ({ where }) => { countQuery = where; return 0; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await settings.deleteDesignation(db, COMPANY_A, 'designation-a');
-  assert.deepEqual(countQuery, { designation_id: 'designation-a', company_id: COMPANY_A });
+  assert.deepEqual(countQuery, { designation_id: 'designation-a', company_id: COMPANY_A, deleted_at: null });
   assert.equal(updateCalled, true);
 });
 
@@ -98,12 +100,13 @@ test('branch list counts only employees belonging to the authenticated company',
 test('foreign employee branch reference cannot block branch deletion', async () => {
   let countQuery;
   let updateCalled = false;
-  const db = {
-    branches: { findFirst: async () => ({ id: 'branch-a' }), update: async () => { updateCalled = true; } },
+  const tx = {
+    branches: { findFirst: async () => ({ id: 'branch-a' }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
     employees: { count: async ({ where }) => { countQuery = where; return 0; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await settings.deleteBranch(db, COMPANY_A, 'branch-a');
-  assert.deepEqual(countQuery, { branch_id: 'branch-a', company_id: COMPANY_A });
+  assert.deepEqual(countQuery, { branch_id: 'branch-a', company_id: COMPANY_A, deleted_at: null });
   assert.equal(updateCalled, true);
 });

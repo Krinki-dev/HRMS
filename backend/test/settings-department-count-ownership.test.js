@@ -32,36 +32,35 @@ test('department list counts only employees belonging to the authenticated compa
 test('department removal ignores a foreign-company employee linked through a corrupted department scalar', async () => {
   let employeeCountQuery;
   let updateCalled = false;
-  const db = {
+  const tx = {
     departments: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, { id: DEPARTMENT_A, company_id: COMPANY_A, deleted_at: null });
         return { id: DEPARTMENT_A };
       },
-      update: async () => { updateCalled = true; return { id: DEPARTMENT_A }; },
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
     },
     employees: {
-      count: async ({ where }) => {
-        employeeCountQuery = where;
-        return 0;
-      },
+      count: async ({ where }) => { employeeCountQuery = where; return 0; },
     },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await settings.deleteDepartment(db, COMPANY_A, DEPARTMENT_A);
-  assert.deepEqual(employeeCountQuery, { department_id: DEPARTMENT_A, company_id: COMPANY_A });
+  assert.deepEqual(employeeCountQuery, { department_id: DEPARTMENT_A, company_id: COMPANY_A, deleted_at: null });
   assert.equal(updateCalled, true);
 });
 
 test('department removal remains blocked by employees owned by that company', async () => {
   let updateCalled = false;
-  const db = {
-    departments: { findFirst: async () => ({ id: DEPARTMENT_A }), update: async () => { updateCalled = true; } },
+  const tx = {
+    departments: { findFirst: async () => ({ id: DEPARTMENT_A }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
     employees: { count: async ({ where }) => {
-      assert.deepEqual(where, { department_id: DEPARTMENT_A, company_id: COMPANY_A });
+      assert.deepEqual(where, { department_id: DEPARTMENT_A, company_id: COMPANY_A, deleted_at: null });
       return 1;
     } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
 
   await assert.rejects(settings.deleteDepartment(db, COMPANY_A, DEPARTMENT_A), { message: 'HAS_EMPLOYEES' });
   assert.equal(updateCalled, false);
