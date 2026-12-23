@@ -7,10 +7,17 @@ const service = require('../modules/attendance/attendance.service');
 const companyA = 'company-a';
 const employeeB = 'employee-b';
 
+const employeeLockQueryRaw = async (strings, ...params) => {
+  const sql = strings.join('');
+  if (!sql.includes('FROM employees')) return [];
+  return params[0] === 'employee-a' ? [{ id: params[0] }] : [];
+};
+
 test('check-in rejects an employee outside the authenticated company', async () => {
   let attendanceQueried = false;
   const db = {
     $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => null },
     attendance: { findFirst: async () => { attendanceQueried = true; return null; } },
   };
@@ -125,7 +132,9 @@ test('regularization rejection filters foreign requests in the company-bound loo
   const db = {
     $transaction: async (callback) => callback(db),
     $queryRaw: async (strings, ...params) => {
-      sql = strings.join('');
+      const query = strings.join('');
+      if (query.includes('FROM employees')) return [{ id: params[0] }];
+      sql = query;
       values = params;
       return [];
     },
@@ -159,6 +168,7 @@ test('manual attendance time correction recalculates overtime and resets prior a
   let updateData;
   const recordDate = new Date('2026-11-28T00:00:00.000Z');
   const tx = {
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-a',
@@ -208,6 +218,8 @@ test('bulk attendance marking calculates shift overtime and resets approval stat
   let auditData;
   let existingAttendance = null;
   const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     employee_shifts: {
       findFirst: async () => ({
@@ -264,6 +276,7 @@ test('regularization rejection performs company-bound lookup and compare-and-set
   const tx = {
     $queryRaw: async (strings, ...params) => {
       const sql = strings.join('');
+      if (sql.includes('FROM employees')) return [{ id: params[0] }];
       calls.push(['lookup', sql, params]);
       return [{ id: 'request-a', employee_id: 'employee-a' }];
     },
@@ -299,7 +312,9 @@ test('regularization rejection performs company-bound lookup and compare-and-set
 test('regularization rejection fails closed when another approver already decided the request', async () => {
   let updateWhere;
   const tx = {
-    $queryRaw: async () => [{ id: 'request-a', employee_id: 'employee-a' }],
+    $queryRaw: async (strings, ...params) => strings.join('').includes('FROM employees')
+      ? [{ id: params[0] }]
+      : [{ id: 'request-a', employee_id: 'employee-a' }],
     regularization_requests: {
       updateMany: async ({ where }) => { updateWhere = where; return { count: 0 }; },
     },
@@ -369,6 +384,8 @@ test('regularization submission fails closed when a concurrent duplicate is dete
 
 test('bulk attendance keeps saved records but explicitly reports an audit write failure', async () => {
   const db = {
+    $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     employee_shifts: { findFirst: async () => null },
     attendance: {
