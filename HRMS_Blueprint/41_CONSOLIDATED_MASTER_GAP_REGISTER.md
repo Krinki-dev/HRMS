@@ -11,7 +11,7 @@
 
 Before any HRMS work in a new chat, read `HRMS_Blueprint/00_CHATGPT_SESSION_START_RULES.md` in full. It is the operating contract for session continuity, the no-testing restriction, GAP-first sequencing, branch/PR boundaries, and safety limits. If it cannot be accessed, stop and request access; do not ask the owner to repeat the rules.
 
-**Owner's standing instruction:** no test execution, no test workflow dispatch/reruns, and no test-file edits. Use only pre-existing test reports as historical feedback for source-code changes. Do not mark GAPs verified/closed without authorized verification.
+**Owner's current instruction (2026-12-23):** a narrow override authorizes test-fixture/contract edits needed to clear the recorded P3 failures, followed by the static 88-model inventory test once those failures are cleared. This does not authorize arbitrary/full-suite test runs or manual CI dispatch/reruns. The static inventory assertion is schema/manifest/matrix parity only and is not tenant-isolation proof. Other tests remain unauthorized unless separately approved.
 
 ## Reading this register
 
