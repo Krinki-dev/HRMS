@@ -403,11 +403,17 @@ const employeeService = {
 
     logger.warn(`${THEME.ICONS.LOCK} Terminating/Deleting employee: ${emp.employee_code}`);
 
+    const deletedAt = new Date();
     const employeeUpdate = await tx.employees.updateMany({
       where: { id: emp.id, company_id: companyId, deleted_at: null },
-      data: { deleted_at: new Date(), status: 'terminated', date_of_leaving: emp.date_of_leaving || new Date() },
+      data: { deleted_at: deletedAt, status: 'terminated', date_of_leaving: emp.date_of_leaving || deletedAt },
     });
     if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND');
+    // Preserve shift history while closing the Employee's current assignment.
+    await tx.employee_shifts.updateMany({
+      where: { employee_id: emp.id, effective_to: null, deleted_at: null },
+      data: { effective_to: deletedAt },
+    });
     const result = await tx.employees.findFirst({
       where: { id: emp.id, company_id: companyId },
     });
