@@ -1016,3 +1016,12 @@ For every future code correction, update this section in this file in the same d
 
 **Disposition:** One concrete approval-permission bypass corrected in source. Code changed — not tested (owner instruction); no test files edited or run. GAP-0009 remains subject to broader role/API verification; no claim of full authorization certification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
 
+### Batch 50 — GAP-0135 asset allocation lifecycle state integrity (2026-12-23)
+
+- Continued the Asset allocation/return workflow review.
+- Found that the generic asset update service accepted caller-supplied `status`, allowing an edit request to mark an asset allocated or available without creating/closing the corresponding allocation record. The allocation action also rejected only an already-allocated status, so other non-available states could be allocated. Finally, a return recorded as `lost` incorrectly changed the asset to `available`.
+- Generic edits now reject status transitions; allocation is allowed only from `available`; return condition is validated against the supported values; a lost return leaves the asset in `lost` state, while damaged returns enter `under_repair`.
+- Source commits: `4c5b1f3d9287dff64d5469801fa50ebe482bb231` (`assets.service.js`) and `66f15764f368d8d36094a927405cd39cb4d9daf7` (`assets.controller.js`).
+
+**Disposition:** Asset state transitions are now bound to the dedicated allocation/return actions. Code changed — not tested (owner instruction); no test files edited or run. GAP-0135 remains pending authorized verification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
