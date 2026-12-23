@@ -7,6 +7,7 @@ const { lifecycleService } = require('../modules/employees/employees.lifecycle.s
 function dbFactory({ employee = {}, refs = {}, existingExit = null, pending = 1, currentSalary = { id: 'salary-old', effective_from: new Date('2026-01-01'), salary_structure: { company_id: 'c1', deleted_at: null } }, salaryStructure = true, payrollRun = null } = {}) {
   const calls = { employeeUpdates: [], transferCreates: [], exitCreates: [], checklistCreates: [], userUpdates: [], audits: [], fnfCreates: [], salaryUpdates: [], salaryCreates: [] };
   const tx = {
+    $queryRaw: async (strings, ...values) => employee?.id === values[0] ? [{ id: employee.id }] : [],
     employees: {
       findFirst: async () => employee,
       update: async ({ data }) => { calls.employeeUpdates.push(data); return { ...employee, ...data }; },

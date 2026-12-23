@@ -233,6 +233,10 @@ const assetsService = {
       });
       if (!employee) throw new Error('NOT_FOUND');
 
+      if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) {
+        throw new Error('INVALID_RETURN_CONDITION');
+      }
+
       const allocationUpdate = await tx.asset_allocations.updateMany({
         where: {
           id: alloc.id,
@@ -250,9 +254,6 @@ const assetsService = {
       });
       if (allocationUpdate.count !== 1) throw new Error('NOT_ALLOCATED');
 
-      if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) {
-        throw new Error('INVALID_RETURN_CONDITION');
-      }
       const newStatus = conditionAtReturn === 'lost'
         ? 'lost'
         : (conditionAtReturn === 'damaged' ? 'under_repair' : 'available');

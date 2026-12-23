@@ -33,16 +33,17 @@ test('asset allocation rejects an employee from another company', async () => {
 test('asset deletion refuses an asset owned by another company', async () => {
   let allocationQueried = false;
   let updateCalled = false;
-  const db = {
+  const tx = {
     assets: {
       findFirst: async ({ where }) => {
         assert.equal(where.company_id, companyA);
         return null;
       },
-      update: async () => { updateCalled = true; },
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
     },
     asset_allocations: { findFirst: async () => { allocationQueried = true; return null; } },
   };
+  const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(service.remove(db, companyA, assetA), /NOT_FOUND/);
   assert.equal(allocationQueried, false);
   assert.equal(updateCalled, false);
@@ -269,6 +270,6 @@ test('asset return rolls back allocation update when the asset state changes con
     },
   };
 
-  await assert.rejects(service.returnAsset(db, companyA, assetA, {}), /ASSET_STATE_CHANGED/);
+  await assert.rejects(service.returnAsset(db, companyA, assetA, { conditionAtReturn: 'good' }), /ASSET_STATE_CHANGED/);
   assert.deepEqual(state, { allocationReturned: false, assetStatus: 'allocated' });
 });
