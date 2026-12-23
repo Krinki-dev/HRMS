@@ -257,6 +257,7 @@ test('check-out selects the effective employee shift using declared fields', asy
   let shiftQuery;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: EMPLOYEE_A }) },
     attendance: {
       findFirst: async () => ({
@@ -323,6 +324,7 @@ test('overtime comp-off creates leave balance using only declared fields', async
   let balanceArgs;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-a',
@@ -356,6 +358,7 @@ test('comp-off accrual is proportional to overtime hours and shift length', asyn
   let balanceArgs;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-half',
@@ -380,6 +383,7 @@ test('paid overtime approval requires a configured salary structure multiplier',
   let claimed = false;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-pay',
@@ -403,6 +407,7 @@ test('paid overtime approval requires a configured salary structure multiplier',
 test('paid overtime approval fails when no multiplier is configured', async () => {
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     attendance: {
       findFirst: async () => ({
         id: 'attendance-pay',
