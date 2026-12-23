@@ -1142,3 +1142,9 @@ For every future code correction, update this section in this file in the same d
 - Added a transaction-held company-scoped Employee `FOR SHARE` lock before leave application, approval, rejection and cancellation mutations. This closes the gap between the initial ownership lookup and child-record/balance writes if an Employee ownership update races the leave transaction.
 - The per-employee `employee_leave_locks` row is now checked after its company-scoped `FOR UPDATE` read; a pre-existing row with a mismatched `company_id` fails closed instead of silently proceeding without the intended serialization mutex.
 - Source commit: `67ce3e0ad2257c238de2c8838df061cec0351c8b`. Code changed — not independently tested in this tranche. No database/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0; model status counts remain unchanged.
+
+
+### Batch 72 — GAP-0002 leave-type policy and lifecycle serialization
+- Leave application now holds a same-company active Leave Type `FOR SHARE` lock through application creation. Approval, rejection and cancellation hold the same-company Leave Type row lock while changing application/balance state.
+- Leave Type update and soft-delete now run transactionally under a company-scoped `FOR UPDATE` lock, preventing policy/deletion races with in-flight leave mutations. All writes repeat the authenticated company and non-deleted predicates.
+- Source commit: `991cc0be5ee5f086ab7241ed126b4e8cd2390a33`. Code changed — not independently tested in this tranche. No DB/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0.
