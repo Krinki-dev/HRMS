@@ -1136,3 +1136,9 @@ For every future code correction, update this section in this file in the same d
 - Employee soft-delete now closes the current `employee_shifts` assignment by setting `effective_to` in the same transaction, preserving assignment history and preventing terminated records from blocking Shift deletion.
 - Commits: `97aee00e4d186f83babe06b54d2a1cde4b9dbb38` (`settings.service.js`) and `19cc152525dd551535aa25c337d4ff3ee1a6faa2` (`employees.service.js`).
 - Code changed — not independently tested in this tranche. No database/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0; no model is promoted to VERIFIED by this source correction.
+
+
+### Batch 71 — GAP-0002 leave mutation parent-ownership serialization
+- Added a transaction-held company-scoped Employee `FOR SHARE` lock before leave application, approval, rejection and cancellation mutations. This closes the gap between the initial ownership lookup and child-record/balance writes if an Employee ownership update races the leave transaction.
+- The per-employee `employee_leave_locks` row is now checked after its company-scoped `FOR UPDATE` read; a pre-existing row with a mismatched `company_id` fails closed instead of silently proceeding without the intended serialization mutex.
+- Source commit: `67ce3e0ad2257c238de2c8838df061cec0351c8b`. Code changed — not independently tested in this tranche. No database/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0; model status counts remain unchanged.
