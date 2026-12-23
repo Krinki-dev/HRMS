@@ -30,6 +30,7 @@ test('check-in scopes the effective shift to the authenticated company and does 
   let shiftWhere;
   const db = {
     $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     attendance: {
       findFirst: async () => null,
@@ -53,6 +54,7 @@ test('check-out scopes the effective shift to the authenticated company', async 
   let updateWhere;
   const db = {
     $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => ({ id: 'employee-a' }) },
     attendance: {
       findFirst: async () => ({
@@ -80,6 +82,7 @@ test('check-out rejects an employee outside the authenticated company', async ()
   let attendanceQueried = false;
   const db = {
     $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => null },
     attendance: { findFirst: async () => { attendanceQueried = true; return null; } },
   };
@@ -92,6 +95,7 @@ test('bulk attendance marking skips employees outside the company', async () => 
   let upsertCalled = false;
   const db = {
     $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => null },
     attendance: { upsert: async () => { upsertCalled = true; } },
     audit_logs: { create: async () => {} },
@@ -109,6 +113,7 @@ test('regularization submission rejects an employee outside the company', async 
   let createCalled = false;
   const db = {
     $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => null },
     regularization_requests: {
       findFirst: async () => null,
@@ -156,6 +161,7 @@ test('today attendance rejects an employee outside the authenticated company', a
   let attendanceQueried = false;
   const db = {
     $transaction: async (callback) => callback(db),
+    $queryRaw: employeeLockQueryRaw,
     employees: { findFirst: async () => null },
     attendance: { findFirst: async () => { attendanceQueried = true; return null; } },
   };
