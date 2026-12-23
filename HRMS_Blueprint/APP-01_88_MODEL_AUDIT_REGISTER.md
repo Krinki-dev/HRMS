@@ -116,17 +116,31 @@ The following 88 rows are copied from the current verification matrix. Keep each
 
 ## 3. Latest CI failure register
 
-**Workflow:** Backend Tests  
-**Run:** #4478  
-**Run head:** `d9996030ac2d2c3f1a4c95384019cc6611a2de91`  
-**Result:** FAILED — 36 failing tests. This is historical CI evidence for that exact head; subsequent fixture and source corrections were committed after this run and have not yet received a fresh CI result.
+**Latest run:** Backend Tests #4487 on head `85fbd0cba3b855997d5a895edd2ea1ca3faf3197` — **FAILED: 8 / 893 tests** (885 passed, 0 skipped). This run was completed before the latest fixture corrections below.
+- Frontend Build #1413 — PASS
+- Tenant Migration PostgreSQL Integration #3828 — PASS
+- Tenant PostgreSQL Baseline Generation #619 — PASS
 
-Other workflows on that same head:
-- Frontend Build #1404 — PASS
-- Tenant Migration PostgreSQL Integration #3819 — PASS
-- Tenant PostgreSQL Baseline Generation #610 — PASS
+The previous Backend Tests #4478 on head `d9996030ac2d2c3f1a4c95384019cc6611a2de91` had 36 failures. The subsequent corrections cleared 28 of those 36 in automatic CI; 8 remained on #4487.
 
-### 3.1 Exact failing test observations
+### 3.1 Remaining failures from Backend Tests #4487
+
+1. Attendance — overtime comp-off creates leave balance using only declared fields
+2. Attendance — comp-off accrual is proportional to overtime hours and shift length
+3. Settings — shift assignment rejects a foreign employee before any assignment write
+4. Settings — mixed-company employee selection is all-or-nothing
+5. Settings — valid shift assignment deduplicates IDs and writes inside one transaction
+6. Settings — shift assignment refuses to overwrite an existing cross-company assignment
+7. Settings — shift assignment rejects an unavailable or foreign-company shift before employee lookup
+8. Settings — shift assignment refuses an effective date before the active assignment began
+
+**Latest failure classification:** the two attendance tests exposed a missing Leave Type lock response in the shared raw-query mock; the six Settings tests exposed missing Shift/Employee parent-lock responses in the assignment fixture. These are test-contract/fixture gaps identified from the failure output, not yet confirmed source defects. Updated those mocks to model the SQL lock results and the fail-closed parent lookup. Fresh automatic CI is required.
+
+### 3.2 Previous 36-failure observations
+
+Backend Tests #4478 on head `d9996030ac2d2c3f1a4c95384019cc6611a2de91` failed 36 tests. The detailed list and root-cause classification are retained below as historical evidence; 28 were cleared by fixture/source corrections before run #4487.
+
+### 3.3 Exact failing test observations (run #4478)
 
 1. Attendance — overtime comp-off approval claims attendance and credits balance in one transaction
 2. Attendance — concurrent overtime approval that loses the conditional claim returns an already-decided conflict and cannot credit comp-off twice
@@ -165,7 +179,7 @@ Other workflows on that same head:
 35. Settings — shift assignment rejects an unavailable or foreign-company shift before employee lookup
 36. Settings — shift assignment refuses an effective date before the active assignment began
 
-### 3.2 Root-cause classification from the failure output and source inspection
+### 3.4 Root-cause classification from run #4478
 
 | Area | Count | Observation | Action recorded |
 |---|---:|---|---|
@@ -176,7 +190,14 @@ Other workflows on that same head:
 
 **Interpretation rule:** A failed unit test is an error signal, not automatically a production defect. Classify each failure as (a) source defect, (b) stale/incomplete test fixture or contract, (c) environment/infrastructure, or (d) unresolved. Do not suppress a failure or mark it resolved without evidence.
 
-## 4. Source corrections currently awaiting fresh CI
+## 4. Source and fixture corrections currently awaiting fresh CI
+
+After Backend Tests #4487, corrected the remaining two fixture groups:
+- Attendance shared raw-query helper now returns the locked Leave Type row for `FROM leave_types` as well as the Employee row.
+- Shift assignment fixtures now model the company-scoped Shift `FOR SHARE` lock and deterministic same-company Employee `FOR SHARE` locks, including the foreign-Employee rejection before the Prisma collection lookup.
+
+The source-level stale Shift deletion reference was corrected before #4487 and is now present as `where: { id, company_id: companyId, deleted_at: null }`.
+
 
 The following remediation batches are committed on the single PR #33 branch:
 
@@ -217,7 +238,7 @@ Allowed statuses: `OPEN`, `FIX_IN_PROGRESS`, `FIXED_AWAITING_CI`, `CI_PASS_AWAIT
 
 ## 7. Current release decision
 
-**PR #33: NOT READY TO MERGE** — the latest observed Backend Tests run failed 36 tests on its recorded head. Fixture/source corrections have since been committed; a fresh automatic CI result is required before merge.
+**PR #33: NOT READY TO MERGE** — latest Backend Tests #4487 failed 8/893 tests (885 passed). The remaining two fixture groups have since been corrected; fresh automatic CI is required before merge.
 
 **GAP-0002: OPEN P0.**  
 **Model inventory: 71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED.**
