@@ -352,13 +352,23 @@ const payrollService = {
           encashMap[e.employee_id] = (encashMap[e.employee_id] || 0) + e.total_amount;
         }
 
-        const bonuses = await tx.payroll_bonuses.findMany({
+        const bonusOwnershipRows = await tx.payroll_bonuses.findMany({
           where: { payroll_run_id: runId },
-          // The preflight validates employee ownership; avoid reading amount,
-          // notes or other payroll-sensitive fields until it succeeds.
+          // Resolve ownership using identifiers only before loading payroll amounts.
           select: { id: true, employee_id: true },
         });
-        await assertCompanyPayrollBonuses(tx, companyId, bonuses);
+        await assertCompanyPayrollBonuses(tx, companyId, bonusOwnershipRows);
+        const bonuses = bonusOwnershipRows.length
+          ? await tx.payroll_bonuses.findMany({
+              where: {
+                id: { in: bonusOwnershipRows.map((bonus) => bonus.id) },
+                payroll_run_id: runId,
+                employee: { company_id: companyId, deleted_at: null },
+              },
+              select: { id: true, employee_id: true, amount: true },
+            })
+          : [];
+        if (bonuses.length !== bonusOwnershipRows.length) throw new Error('INVALID_PAYROLL_BONUS_OWNERSHIP');
         const bonusMap = {};
         for (const b of bonuses) {
           bonusMap[b.employee_id] = (bonusMap[b.employee_id] || 0) + b.amount;
