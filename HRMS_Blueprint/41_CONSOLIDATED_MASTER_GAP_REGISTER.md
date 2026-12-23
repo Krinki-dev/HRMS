@@ -998,3 +998,12 @@ For every future code correction, update this section in this file in the same d
 
 **Disposition:** One concrete payroll calculation defect corrected in source. Code changed — not tested (owner instruction); no test files edited or run. GAP-0157 remains pending authorized verification; GAP-0002 remains OPEN P0. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
 
+### Batch 48 — GAP-0002 payroll salary-row ownership and state integrity (2026-12-23)
+
+- Continued the Payroll service review beyond the current-salary setter into manual payslip LOP recalculation and salary replacement.
+- Manual LOP recalculation now constrains the selected Employee Salary through both the authenticated company-owned active Employee and same-company active Salary Structure relations.
+- Salary replacement no longer silently ignores malformed/foreign open-ended salary rows while selecting a company-owned row. It inspects the complete open-row set, fails closed if more than one current row exists or any row has a foreign/deleted Employee or Salary Structure relation, and requires exactly one affected row when closing the observed current salary.
+- Source commit: `94c086c02258a6c6c1df7c53820dd879685fb2c5` — `backend/modules/payroll/payroll.service.js`.
+
+**Disposition:** Additional payroll salary ownership/state safeguards committed. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0; no model is certified by this tranche. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
