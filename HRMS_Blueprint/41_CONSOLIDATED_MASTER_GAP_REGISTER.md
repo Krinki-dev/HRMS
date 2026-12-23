@@ -1148,3 +1148,9 @@ For every future code correction, update this section in this file in the same d
 - Leave application now holds a same-company active Leave Type `FOR SHARE` lock through application creation. Approval, rejection and cancellation hold the same-company Leave Type row lock while changing application/balance state.
 - Leave Type update and soft-delete now run transactionally under a company-scoped `FOR UPDATE` lock, preventing policy/deletion races with in-flight leave mutations. All writes repeat the authenticated company and non-deleted predicates.
 - Source commit: `991cc0be5ee5f086ab7241ed126b4e8cd2390a33`. Code changed — not independently tested in this tranche. No DB/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0.
+
+
+### Batch 73 — GAP-0002 attendance, regularization and overtime parent locks
+- Added a transaction-held company-scoped Employee `FOR SHARE` lock to check-in/check-out, per-employee bulk attendance writes, attendance edits, regularization submission/approval/rejection and overtime approval. Bulk attendance now performs each employee's ownership read, shift lookup and upsert in one transaction.
+- Overtime approval validates every overlapping salary assignment instead of filtering foreign/deleted Salary Structures out; ambiguous multiple overlapping assignments fail closed. Comp-off accrual locks the same-company Leave Type before changing `leave_balances`.
+- Source commits: `361a127fb99dd41860196eb3f847796cdbf4a5be` and `591d774eb97d4b3e695c53610021d2984597e5a9`. Code changed — not independently tested in this tranche. No DB/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0.
