@@ -1041,3 +1041,12 @@ For every future code correction, update this section in this file in the same d
 
 **Disposition:** Cross-company nested identity lookups were removed from the reviewed notification paths. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0 and this is not exhaustive notification-path certification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
 
+### Batch 52 — GAP-0002 leave notification parent-reference ownership (2026-12-23)
+
+- Continued the review of leave-decision notification payloads.
+- After independently resolving the Employee under the authenticated company, the notification still took the leave-type display name from the nested `application.leave_type` relation. A corrupted cross-company leave-type reference could therefore supply foreign parent metadata to the outbound message.
+- The service now resolves the leave type by `application.leave_type_id + company_id + deleted_at IS NULL` and suppresses the notification if the parent cannot be resolved inside the authenticated company.
+- Source commit: `ee4f756d519458776a13e0ed4a1d36d18bf85d76` — `backend/modules/notifications/event-notifier.service.js`.
+
+**Disposition:** One remaining nested parent identity lookup corrected in the reviewed leave-notification path. Code changed — not tested (owner instruction); no test files edited or run. GAP-0002 remains OPEN P0. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
+
