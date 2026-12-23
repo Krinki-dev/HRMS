@@ -11,6 +11,16 @@ const todayIST = () => {
   return now.toISOString().slice(0, 10);
 };
 
+async function lockCompanyEmployee(tx, companyId, employeeId) {
+  if (!companyId || !employeeId || typeof tx.$queryRaw !== 'function') throw new Error('NOT_FOUND');
+  const rows = await tx.$queryRaw`
+    SELECT id FROM employees
+    WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
+    FOR SHARE
+  `;
+  if (!rows.length) throw new Error('NOT_FOUND');
+}
+
 async function requireCompanyEmployee(db, companyId, employeeId) {
   if (!employeeId) throw new Error('NOT_FOUND');
   const employee = await db.employees.findFirst({
@@ -244,7 +254,7 @@ const leaveService = {
 
     try {
       return await db.$transaction(async (tx) => {
-        await requireCompanyEmployee(tx, companyId, employeeId);
+        await lockCompanyEmployee(tx, companyId, employeeId);
         // Serialize reservation checks for this employee. The unique mutex row
         // makes concurrent requests wait before reading overlap and balance.
         await tx.employee_leave_locks.upsert({
@@ -252,11 +262,12 @@ const leaveService = {
           update: { lock_version: { increment: 1 } },
           create: { employee_id: employeeId, company_id: companyId, lock_version: 1 },
         });
-        await tx.$queryRaw`
+        const leaveLockRows = await tx.$queryRaw`
           SELECT employee_id FROM employee_leave_locks
           WHERE employee_id = ${employeeId} AND company_id = ${companyId}
           FOR UPDATE
         `;
+        if (!leaveLockRows.length) throw new Error('LEAVE_LOCK_OWNERSHIP_MISMATCH');
 
         logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
         const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
@@ -371,6 +382,7 @@ const leaveService = {
         where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!app) throw new Error('NOT_FOUND');
+      await lockCompanyEmployee(tx, companyId, app.employee_id);
       if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
@@ -403,6 +415,7 @@ const leaveService = {
         where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!app) throw new Error('NOT_FOUND');
+      await lockCompanyEmployee(tx, companyId, app.employee_id);
       if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
@@ -421,7 +434,7 @@ const leaveService = {
 
   cancelLeave: async (db, applicationId, employeeId, companyId) => {
     return db.$transaction(async (tx) => {
-      await requireCompanyEmployee(tx, companyId, employeeId);
+      await lockCompanyEmployee(tx, companyId, employeeId);
       const app = await tx.leave_applications.findFirst({
         where: { id: applicationId, employee_id: employeeId, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
       });
