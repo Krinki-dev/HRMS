@@ -1128,3 +1128,11 @@ For every future code correction, update this section in this file in the same d
 
 ### Batch 69D — Correct recruitment actor, appraisal error and salary soft-delete assertions (2026-12-23)
 **Disposition:** Added the missing same-company user delegate to the accepted requisition-creation unit fixture. Updated the PostgreSQL performance integration to expect the service's explicit `CYCLE_NOT_FOUND` for a foreign cycle. Updated salary-structure deletion integration to assert the documented `{ deleted: true }` service result and independently verify the persisted soft-delete timestamp, while preserving the foreign-employee non-blocking assertion. No tests run in this commit; CI will validate. No production DB/schema/migration/deployment operations. GAP-0002 remains OPEN P0.
+
+
+### Batch 70 — GAP-0002 employee-shift parent ownership and lifecycle
+- `settings.service.js` now takes a company-scoped `FOR SHARE` lock on the target active Shift and each active same-company Employee (deterministic ID order) before replacing current `employee_shifts` assignments. Shift deletion now takes a company-scoped `FOR UPDATE` lock before checking active assignments, serializing assignment creation against deletion.
+- Employee group counts for department/designation/branch and active shift counts now exclude soft-deleted Employees.
+- Employee soft-delete now closes the current `employee_shifts` assignment by setting `effective_to` in the same transaction, preserving assignment history and preventing terminated records from blocking Shift deletion.
+- Commits: `97aee00e4d186f83babe06b54d2a1cde4b9dbb38` (`settings.service.js`) and `19cc152525dd551535aa25c337d4ff3ee1a6faa2` (`employees.service.js`).
+- Code changed — not independently tested in this tranche. No database/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0; no model is promoted to VERIFIED by this source correction.
