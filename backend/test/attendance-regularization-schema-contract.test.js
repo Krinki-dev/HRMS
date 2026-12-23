@@ -11,7 +11,9 @@ const EMPLOYEE_B = '22222222-2222-4222-8222-222222222222';
 
 const employeeLockQueryRaw = async (strings, ...params) => {
   const sql = strings.join('');
-  return sql.includes('FROM employees') ? [{ id: params[0] }] : [];
+  return sql.includes('FROM employees') || sql.includes('FROM leave_types')
+    ? [{ id: params[0] }]
+    : [];
 };
 
 test('regularization submission uses only Prisma fields declared by the model', async () => {
