@@ -827,6 +827,8 @@ const payrollService = {
           employee_id: empId,
           effective_from: { lte: monthEnd },
           OR: [{ effective_to: null }, { effective_to: { gt: monthStart } }],
+          employee: { company_id: companyId, deleted_at: null },
+          salary_structure: { company_id: companyId, deleted_at: null },
         },
         orderBy: { effective_from: 'desc' },
         include: { salary_structure: { select: { company_id: true, deleted_at: true } } },
@@ -1062,15 +1064,26 @@ const payrollService = {
       throw new Error('INVALID_SALARY_INPUT');
     }
 
-    const current = await tx.employee_salaries.findFirst({
-      where: {
-        employee_id: employeeId,
-        effective_to: null,
-        employee: { company_id: companyId, deleted_at: null },
-        salary_structure: { company_id: companyId, deleted_at: null },
-      },
+    const currentRows = await tx.employee_salaries.findMany({
+      where: { employee_id: employeeId, effective_to: null },
       orderBy: { effective_from: 'desc' },
+      select: {
+        id: true,
+        effective_from: true,
+        employee: { select: { company_id: true, deleted_at: true } },
+        salary_structure: { select: { company_id: true, deleted_at: true } },
+      },
     });
+    if (currentRows.length > 1) throw new Error('CURRENT_SALARY_STATE_INVALID');
+    if (currentRows.some((row) =>
+      row.employee?.company_id !== companyId
+      || row.employee?.deleted_at !== null
+      || row.salary_structure?.company_id !== companyId
+      || row.salary_structure?.deleted_at !== null
+    )) {
+      throw new Error('SALARY_OWNERSHIP_CHANGED');
+    }
+    const current = currentRows[0] || null;
     const sameEffectiveDay = Boolean(current && new Date(current.effective_from).toISOString().slice(0, 10) === effectiveFrom.toISOString().slice(0, 10));
     if (current && new Date(current.effective_from) >= effectiveFrom && !sameEffectiveDay) {
       throw new Error('INVALID_EFFECTIVE_DATE');
@@ -1163,8 +1176,9 @@ const payrollService = {
     }
 
     if (current) {
-      await tx.employee_salaries.updateMany({
+      const closed = await tx.employee_salaries.updateMany({
         where: {
+          id: current.id,
           employee_id: employeeId,
           effective_to: null,
           employee: { company_id: companyId, deleted_at: null },
@@ -1172,6 +1186,7 @@ const payrollService = {
         },
         data: { effective_to: effectiveFrom },
       });
+      if (closed.count !== 1) throw new Error('SALARY_OWNERSHIP_CHANGED');
     }
 
     return tx.employee_salaries.create({ data: salaryData });
