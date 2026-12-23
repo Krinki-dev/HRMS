@@ -16,7 +16,7 @@ async function countCompanyEmployeesByField(db, companyId, field, ids) {
   if (!ids.length) return new Map();
   const rows = await db.employees.groupBy({
     by: [field],
-    where: { company_id: companyId, [field]: { in: ids } },
+    where: { company_id: companyId, deleted_at: null, [field]: { in: ids } },
     _count: { _all: true },
   });
   return new Map(rows.map((row) => [row[field], row._count._all]));
@@ -25,7 +25,7 @@ async function countCompanyEmployeesByField(db, companyId, field, ids) {
 async function countCompanyActiveShiftAssignments(db, companyId, shiftIds) {
   if (!shiftIds.length) return new Map();
   const employees = await db.employees.findMany({
-    where: { company_id: companyId },
+    where: { company_id: companyId, deleted_at: null },
     select: { id: true },
   });
   const employeeIds = employees.map((employee) => employee.id);
@@ -248,10 +248,12 @@ const settingsService = {
 
   deleteShift: async (db, companyId, id) => {
     return db.$transaction(async (tx) => {
-      const shift = await tx.shifts.findFirst({
-        where: { id, company_id: companyId, deleted_at: null },
-      });
-      if (!shift) throw new Error('NOT_FOUND');
+      const lockedShift = await tx.$queryRaw`
+        SELECT id FROM shifts
+        WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
+        FOR UPDATE
+      `;
+      if (!lockedShift.length) throw new Error('NOT_FOUND');
       const counts = await countCompanyActiveShiftAssignments(tx, companyId, [id]);
       if ((counts.get(id) || 0) > 0) throw new Error('SHIFT_IN_USE');
       const deleted = await tx.shifts.updateMany({
@@ -271,6 +273,25 @@ const settingsService = {
     if (Number.isNaN(from.getTime())) throw new Error('INVALID_EFFECTIVE_DATE');
 
     return db.$transaction(async (tx) => {
+      const lockedShift = await tx.$queryRaw`
+        SELECT id FROM shifts
+        WHERE id = ${shiftId} AND company_id = ${companyId} AND deleted_at IS NULL AND is_active = TRUE
+        FOR SHARE
+      `;
+      if (!lockedShift.length) throw new Error('NOT_FOUND');
+
+      // Lock parent Employees in deterministic order so a concurrent soft-delete
+      // cannot race the child assignment insert or close another tenant's link.
+      for (const employeeId of [...uniqueEmployeeIds].sort()) {
+        const lockedEmployee = await tx.$queryRaw`
+          SELECT id FROM employees
+          WHERE id = ${employeeId} AND company_id = ${companyId}
+            AND status = 'active' AND deleted_at IS NULL
+          FOR SHARE
+        `;
+        if (!lockedEmployee.length) throw new Error('NOT_FOUND');
+      }
+
       const shift = await tx.shifts.findFirst({
         where: { id: shiftId, company_id: companyId, deleted_at: null, is_active: true },
       });
