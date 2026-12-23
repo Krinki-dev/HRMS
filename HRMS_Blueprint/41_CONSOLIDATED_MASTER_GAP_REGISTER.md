@@ -1025,3 +1025,9 @@ For every future code correction, update this section in this file in the same d
 
 **Disposition:** Asset state transitions are now bound to the dedicated allocation/return actions. Code changed — not tested (owner instruction); no test files edited or run. GAP-0135 remains pending authorized verification. No schema/data changes, migrations, database/catalog access, deployment, `main` changes or merge.
 
+### Batch 47 clarification — payroll bonus schema shape (2026-12-23)
+
+- A subsequent static schema cross-check confirmed `payroll_bonuses` intentionally has no Prisma Employee relation. The second amount-loading query therefore uses the already validated company Employee ID set (`companyEmpIds`) together with the preflight bonus IDs and payroll-run ID; it does not reference a nonexistent relation.
+- Corrective source commit: `fc197c690d2fcf08691ac42a2359db35121128d8` — `backend/modules/payroll/payroll.service.js`.
+- This is a source/schema consistency correction only; no tests or Prisma validation were run, per owner instruction.
+
