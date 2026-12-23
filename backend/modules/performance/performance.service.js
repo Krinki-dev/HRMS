@@ -228,7 +228,6 @@ const performanceService = {
           weightage: nextWeight,
           target_date: data.targetDate ? new Date(data.targetDate) : goal.target_date,
           achievement: data.achievement != null ? parseFloat(data.achievement) : goal.achievement,
-          status: data.status ?? goal.status,
         },
       });
       if (updated.count !== 1) throw new Error('NOT_FOUND');
