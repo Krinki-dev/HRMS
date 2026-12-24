@@ -198,3 +198,10 @@ The owner has now explicitly clarified the sequencing again: continue code-level
 - Unknown or NULL record types with non-NULL record IDs, missing target rows, and cross-company targets block migration. `audit_logs.user_id` remains checked separately as a same-company actor.
 - The only remaining deferred Operational reference is the opaque `announcements.audience_ids` / `surveys.audience_ids` collection. Do not infer its serialization or recipient domain.
 - Latest source code commit: `d853d1ac6af1bf892b0b13a7de1aa3edbab0cdb0`; Batch 92 CI is pending. Continue only GAP-0003/0004/0005/0006 work; no other module audit or production/customer operation.
+
+
+## 18. GAP-0004 unscoped audit-history retention (2026-12-24)
+
+- Batch 93 counts `audit_logs` rows with `company_id IS NULL`. These rows have no provable tenant owner and remain in shared source; never assign them to a dedicated tenant schema.
+- The disposable PostgreSQL test covers one unscoped audit row and verifies it is counted separately. Latest source code commit: `ac3e93d64c365654a80c85ce973847bff829054b`; CI is pending.
+- The only deferred Operational reference is the opaque `announcements.audience_ids` / `surveys.audience_ids` collection. Continue the GAP-0003/0004/0005/0006 work only.
