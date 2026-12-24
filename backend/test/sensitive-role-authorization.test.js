@@ -7,7 +7,7 @@ const path = require('node:path');
 const { isTrustedSystemRole } = require('../shared/utils/isTrustedSystemRole');
 
 const AUDIT_ROLES = new Set(['super_admin', 'admin', 'hr_admin']);
-const HR_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr_manager', 'hr']);
+const HR_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr']);
 
 test('a custom role named Admin cannot reveal sensitive audit-log values', () => {
   assert.equal(isTrustedSystemRole({ role: { name: 'Admin', is_system: false, deleted_at: null } }, AUDIT_ROLES), false);
