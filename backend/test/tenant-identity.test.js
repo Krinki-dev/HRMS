@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { resolveTenantIdentity, matchesTenantContext } = require('../shared/utils/tenantIdentity');
+const { resolveTenantIdentity, getSignedCentralTenantId, matchesTenantContext } = require('../shared/utils/tenantIdentity');
 const { resolveCompanyId, resolveCentralTenantId } = require('../shared/utils/tenantResolver');
 
 test('maps legacy tenantId claim to companyId, not Central tenantId', () => {
@@ -118,4 +118,11 @@ test('platform admins require an explicitly resolved selected tenant', () => {
     user: { is_platform_admin: true, centralTenantId: 'admin-home-tenant' },
     tenant: null,
   }), { code: 'TENANT_REQUIRED' });
+});
+
+
+test('Central tenant lookup never treats a legacy Operational tenantId as a Central tenant filter', () => {
+  assert.equal(getSignedCentralTenantId({ tenantId: 'legacy-company-id' }), null);
+  assert.equal(getSignedCentralTenantId({ companyId: 'company-id', tenantId: 'central-tenant-id' }), 'central-tenant-id');
+  assert.equal(getSignedCentralTenantId({ centralTenantId: 'central-tenant-id', tenantId: 'legacy-other-id' }), 'central-tenant-id');
 });

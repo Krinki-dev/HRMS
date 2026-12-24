@@ -9,6 +9,7 @@ const {
   getLaterExpiry,
   getSubscriptionExpiry,
   calculateMonthlyRenewalFromSnapshot,
+  buildRenewalSnapshotFromCheckoutMetadata,
 } = require('../modules/platform/billingRenewal');
 
 test('does not create a renewal invoice before paid-through time', () => {
@@ -117,4 +118,44 @@ test('does not apply one-time promo or prepaid tenure discounts to monthly renew
   });
   assert.equal(result.breakDown.discounts.amount, 0);
   assert.equal(result.finalPrice, 11800);
+});
+
+
+test('rebuilds a valid renewal snapshot from an older captured checkout order', () => {
+  const snapshot = buildRenewalSnapshotFromCheckoutMetadata({
+    planSlug: 'pro',
+    selectedAddons: ['fieldforce'],
+    employeeCount: 25,
+    price: {
+      breakdown: {
+        base_monthly_paise: 349900,
+        bundle_discount_pct: 0,
+        addons: [{ module: 'fieldforce', type: 'per_employee', unit_paise: 2500, monthly_paise: 62500 }],
+      },
+    },
+  });
+  assert.deepEqual(snapshot, {
+    version: 1,
+    planSlug: 'pro',
+    employeeCount: 25,
+    baseMonthlyPaise: 349900,
+    bundleDiscountPct: 0,
+    addons: [{ module: 'fieldforce', type: 'per_employee', unitPaise: 2500, monthlyPaise: 62500 }],
+  });
+});
+
+test('does not build a renewal snapshot when checkout add-ons and priced add-ons disagree', () => {
+  const snapshot = buildRenewalSnapshotFromCheckoutMetadata({
+    planSlug: 'pro',
+    selectedAddons: ['recruitment'],
+    employeeCount: 25,
+    price: {
+      breakdown: {
+        base_monthly_paise: 349900,
+        bundle_discount_pct: 0,
+        addons: [{ module: 'fieldforce', type: 'per_employee', unit_paise: 2500, monthly_paise: 62500 }],
+      },
+    },
+  });
+  assert.equal(snapshot, null);
 });

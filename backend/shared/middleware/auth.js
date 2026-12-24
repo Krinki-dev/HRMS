@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { sendError, ERROR_CODES } = require('../utils/response');
 const { PrismaClient } = require('@prisma/client');
-const { resolveTenantIdentity, matchesTenantContext } = require('../utils/tenantIdentity');
+const { resolveTenantIdentity, getSignedCentralTenantId, matchesTenantContext } = require('../utils/tenantIdentity');
 const { withPlatformAdminRLS } = require('../utils/rlsContext');
 const { resolveTenantDB } = require('./tenant');
 
@@ -40,9 +40,7 @@ const authMiddleware = async (req, res, next) => {
     // A Platform Admin may resolve only their Central-indexed home tenant DB;
     // a request hostname must never choose the revocation database.
     // Legacy tokens used tenantId for Operational companyId, not Central tenantId.
-    const signedCentralTenantId = decoded.centralTenantId
-      || (decoded.companyId ? decoded.tenantId : null)
-      || null;
+    const signedCentralTenantId = getSignedCentralTenantId(decoded);
     const signedPrincipalId = decoded.centralPrincipalId || null;
     let isPlatformAdmin = false;
     let indexedTenantId = null;
