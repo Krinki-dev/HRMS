@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isTrustedSystemRole } = require('../shared/utils/isTrustedSystemRole');
 
-const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr_manager', 'hr']);
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr']);
 
 test('a custom role named HR cannot access HR-gated automation endpoints', () => {
   assert.equal(isTrustedSystemRole({ role: { name: 'HR', is_system: false, deleted_at: null } }, HR_SYSTEM_ROLES), false);
