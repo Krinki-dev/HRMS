@@ -196,7 +196,8 @@ async function transitionTenantMigrationJob(pool, {
   if (errorCode !== null && (typeof errorCode !== 'string' || !errorCode.trim() || errorCode.trim().length > 128)) {
     throw new TypeError('errorCode must contain 1 to 128 non-whitespace characters.');
   }
-  if (nextPhase === 'failed' && !errorCode) {
+  const safeErrorCode = errorCode === null ? null : errorCode.trim();
+  if (nextPhase === 'failed' && !safeErrorCode) {
     throw new TypeError('errorCode is required when a migration job fails.');
   }
 
@@ -232,7 +233,7 @@ async function transitionTenantMigrationJob(pool, {
            updated_at = NOW()
        WHERE job_id = $1::uuid
        RETURNING job_id::text AS job_id, phase, lease_expires_at, attempt_count, updated_at`,
-      [jobId, safeWorkerId, tokenHash, nextPhase, releaseLease, errorCode],
+      [jobId, safeWorkerId, tokenHash, nextPhase, releaseLease, safeErrorCode],
     );
     if (result.rows.length !== 1) return null;
     return {
