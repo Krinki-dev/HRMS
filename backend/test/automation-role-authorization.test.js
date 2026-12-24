@@ -20,8 +20,8 @@ test('the seeded HR Admin system role retains its intended automation access', (
   assert.equal(isTrustedSystemRole({ role: { name: 'HR Admin', is_system: true, deleted_at: null } }, HR_SYSTEM_ROLES), true);
 });
 
-test('the seeded HR Manager system role is recognized using its canonical normalized name', () => {
-  assert.equal(isTrustedSystemRole({ role: { name: 'HR Manager', is_system: true, deleted_at: null } }, HR_SYSTEM_ROLES), true);
+test('HR Manager is not added to the existing Automation allowlist by this hardening', () => {
+  assert.equal(isTrustedSystemRole({ role: { name: 'HR Manager', is_system: true, deleted_at: null } }, HR_SYSTEM_ROLES), false);
 });
 
 test('non-HR system roles cannot access HR-gated automation endpoints', () => {
