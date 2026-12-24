@@ -1581,3 +1581,11 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - No local tests were executed in this chat. Automatic Backend, Frontend and PostgreSQL workflows are running on the exact PR source head; results must be checked before verification status changes. No production DB, external KYC service, customer data or deployment was used.
 
 **Batch 96 updated disposition:** Role-name authorization fixes and regression tests now cover the general permission middleware, HR settings guard, Audit sensitive-value redaction, Leave company-wide scope, Automation task endpoints, and Automation Management. GAP-0162 remains unverified pending exact-head CI; GAP-0002 remains OPEN P0 with 88 models at 71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED.
+
+### Batch 97 — GAP-0162 regression-fixture correction and CI checkpoint (2026-12-24)
+
+- Automatic CI on source head `4f4cd75bb2b9a8dbe7ab647af00e85931163bd72`: Frontend Build passed (run `51624237638`); Tenant Migration PostgreSQL Integration passed (run `51624237317`); Tenant PostgreSQL Baseline Generation passed (run `51624237299`).
+- Backend Tests failed only on the new `HR Manager` allowlist regression assertion in `sensitive-role-authorization.test.js`. The Automation route allowlist had intentionally preserved its pre-existing exclusion of HR Manager, but the test fixture still included `hr_manager`, making the expected denial assertion incorrect. No application-code failure was identified in that run.
+- Corrected both Automation authorization test fixtures to match the preserved allowlist; the application route allowlists were not broadened. Correction commits: `397ba36dc3d66c169ed7caa1a8782dea7e9fa116` and `3300cccf83ec615916a1e22615ba90b88585ba0f`.
+- A new normal automatic CI set is queued on exact PR head `3300cccf83ec615916a1e22615ba90b88585ba0f`: Backend `51624619224`, Tenant Migration PostgreSQL Integration `51624619225`, Tenant PostgreSQL Baseline Generation `51624619239`, Frontend Build `51624619266`. No manual rerun/dispatch was used.
+- GAP-0162 remains unverified until Backend Tests pass on the corrected source head. GAP-0002 remains OPEN P0; the 88-model matrix remains 71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED.
