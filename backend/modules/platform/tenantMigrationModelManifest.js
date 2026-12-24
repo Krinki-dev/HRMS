@@ -455,43 +455,43 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "temp_auth_tokens",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NOT_ASSESSED",
     disposition: "Current Operational auth consumer search found no active use; active token/reset flows use the separately inventoried OTP, password-reset and blacklist models. Treat as legacy until owner/lifecycle is confirmed"
   },
   {
     name: "regularization_requests",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
   },
   {
     name: "compoff_records",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NOT_ASSESSED",
     disposition: "Phase 60 found no mounted Comp-Off route/service in Attendance, Leave or Employee modules; blueprint grant/expiry flows are not implemented lifecycle evidence"
   },
   {
     name: "leave_encashments",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Payroll integration covers foreign employee/leave-type references, payslip linking, reprocessing and cross-company corruption; process/delete preflight now reads identifiers only before ownership validation; full lifecycle and catalog proof remains open"
   },
   {
     name: "payroll_bonuses",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; restricted-role positive/negative bonus create/delete tests pass at the latest CI checkpoint"
   },
   {
     name: "fnf_settlements",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
   },
   {
     name: "tds_declarations",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service)"
   },
@@ -509,7 +509,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "expense_claims",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
   },
