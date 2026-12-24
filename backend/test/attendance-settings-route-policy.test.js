@@ -66,6 +66,7 @@ test('Attendance and Settings shift/holiday writes share the same entitlement an
 test('seeded HR Admin role can manage shifts through the canonical Attendance permission', async () => {
   const req = {
     user: { role: 'HR Admin', permissions: { attendance: { create: true } } },
+    operationalUser: { role: { name: 'HR Admin', is_system: true } },
     tenant: { enabledModules: ['attendance'] },
   };
   const module = await runMiddleware(checkModuleEnabled('attendance'), req);
@@ -80,6 +81,7 @@ test('seeded HR Admin role can manage shifts through the canonical Attendance pe
 test('HR Manager role is not granted Attendance setup writes by the role gate or seeded permissions', async () => {
   const req = {
     user: { role: 'HR Manager', permissions: { attendance: { create: false } } },
+    operationalUser: { role: { name: 'HR Manager', is_system: true } },
     tenant: { enabledModules: ['attendance'] },
   };
   const role = await runMiddleware(requireSettingsAdminRole, req);
