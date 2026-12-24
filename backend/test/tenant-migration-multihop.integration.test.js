@@ -296,6 +296,8 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(announcementAudience.specificAudienceEmptyRows, 1);
     assert.equal(announcementAudience.missingUserRows, 1);
     assert.equal(announcementAudience.crossCompanyUserRows, 1);
+    assert.equal(result.summary.announcementAudienceReferenceViolationCount, 6);
+    assert.equal(result.summary.deferredLogicalReferenceCount, 1);
     const auditChecks = new Map(result.auditLogRecordReferences.map((item) => [item.recordType, item]));
     assert.equal(auditChecks.get('employee').crossCompanyTargetRows, 1);
     assert.equal(auditChecks.get('candidate_documents').missingTargetRows, 1);
