@@ -21,8 +21,11 @@ function normalizeRole(role) {
 module.exports = function requireSettingsAdminRole(req, res, next) {
   if (req.user?.is_platform_admin === true) return next();
 
-  const role = normalizeRole(req.user?.role);
-  if (!ADMIN_ROLES.has(role)) {
+  // The display name is not an authority boundary: only a protected system-role
+  // record loaded from the active Operational DB may use this special capability.
+  const roleRecord = req.operationalUser?.role;
+  const role = normalizeRole(roleRecord?.name);
+  if (roleRecord?.is_system !== true || !ADMIN_ROLES.has(role)) {
     return res.status(403).json({
       success: false,
       code: 'FORBIDDEN',
