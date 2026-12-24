@@ -486,7 +486,7 @@ async function inspectCentralTenantReferences({
         if (!kyc) missingKycRows += 1;
         else {
           if (kyc.tenant_id !== String(tenantId)) crossTenantKycRows += 1;
-          if (kyc.employee_id !== row.employee_id) employeeMismatchRows += 1;
+          else if (kyc.employee_id !== row.employee_id) employeeMismatchRows += 1;
         }
       }
       checks.push({ id: 'employees.central_kyc_id->Central central_kyc_records.id', missingKycRows, crossTenantKycRows, employeeMismatchRows });
