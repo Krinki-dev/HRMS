@@ -37,3 +37,9 @@ test('Automation Management router-wide HR guard uses the trusted Operational ro
   assert.ok(source.includes('isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES)'));
   assert.ok(source.includes('router.use(requireHr)'));
 });
+
+test('dormant legacy KYC router is safe if a future release ever mounts it', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../modules/automation/kyc/kyc.routes.js'), 'utf8');
+  assert.equal(source.includes('HR.includes(req.user.role)'), false);
+  assert.ok(source.includes('isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES)'));
+});
