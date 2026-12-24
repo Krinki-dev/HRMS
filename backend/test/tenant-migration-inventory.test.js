@@ -326,8 +326,8 @@ test('builds employee-mediated reference checks with missing and cross-employee 
       parentTable: 'leave_applications', parentKey: 'id', parentEmployeeColumn: 'employee_id', nullable: true,
     },
   });
-  assert.match(query.sql, /owner\.company_id = \$1/);
-  assert.match(query.sql, /parent\.employee_id IS DISTINCT FROM child\.employee_id/);
+  assert.match(query.sql, /owner\.\"company_id\" = \$1/);
+  assert.match(query.sql, /parent\.\"employee_id\" IS DISTINCT FROM child\.\"employee_id\"/);
   assert.match(query.sql, /missing_reference_rows/);
   assert.match(query.sql, /nullable_reference_rows/);
   assert.throws(() => buildMultiHopLogicalReferenceQuery({
