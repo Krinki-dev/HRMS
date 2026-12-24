@@ -129,8 +129,13 @@ function calculateMonthlyRenewalFromSnapshot(snapshot) {
 }
 
 
-function buildRenewalSnapshotFromCheckoutMetadata(metadata) {
+function buildRenewalSnapshotFromCheckoutMetadata(metadata, capturedAmountPaise) {
   const breakdown = metadata?.price?.breakdown;
+  if (capturedAmountPaise !== undefined && (
+    typeof capturedAmountPaise !== 'number' || !Number.isSafeInteger(capturedAmountPaise) || capturedAmountPaise <= 0 ||
+    typeof metadata?.price?.total_paise !== 'number' || !Number.isSafeInteger(metadata.price.total_paise) ||
+    metadata.price.total_paise !== capturedAmountPaise
+  )) return null;
   if (!metadata || typeof metadata.planSlug !== 'string' ||
       !/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(metadata.planSlug) ||
       typeof metadata.employeeCount !== 'number' || !Number.isSafeInteger(metadata.employeeCount) ||
