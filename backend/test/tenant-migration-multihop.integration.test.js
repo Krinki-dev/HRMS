@@ -102,7 +102,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
         id UUID PRIMARY KEY, employee_id UUID NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.audit_logs (
-        id UUID PRIMARY KEY, company_id UUID NOT NULL, user_id UUID, record_type TEXT, record_id TEXT
+        id UUID PRIMARY KEY, company_id UUID, user_id UUID, record_type TEXT, record_id TEXT
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, leave_application_id UUID
@@ -173,6 +173,10 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
        randomUUID(), candidateId, randomUUID(), missingId, randomUUID(), inviteId,
        randomUUID(), employeeDocumentId, randomUUID(), crossEmployeeDocumentId,
        randomUUID(), randomUUID(), randomUUID()]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.audit_logs (id, company_id, user_id, record_type, record_id) VALUES ($1, NULL, NULL, 'employee', $2)`,
+      [randomUUID(), employeeId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, employee_id) VALUES ($1, $2)`,
@@ -279,6 +283,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(auditChecks.get('candidate_onboarding_invite').missingTargetRows, 0);
     assert.equal(auditChecks.get('employee_document').crossCompanyTargetRows, 1);
     assert.equal(result.auditLogNonRelationalLabelRows, 2);
+    assert.equal(result.auditLogUnscopedRows, 1);
     assert.ok(result.auditLogRecordUnresolved.some((item) => item.recordType === 'unknown_model'));
     const actorChecks = new Map(result.interviewActorReferences.map((item) => [item.id, item]));
     assert.equal(actorChecks.get('interviews.interviewer_ids->users.id').malformedCollectionRows, 1);
