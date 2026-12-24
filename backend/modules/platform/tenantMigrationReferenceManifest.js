@@ -478,18 +478,17 @@ const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
   { id: 'audit_logs.record_id', table: 'audit_logs', field: 'record_id', reason: 'Polymorphic target requires a discriminator-specific ownership query.' },
   { id: 'announcements.audience_ids/surveys.audience_ids', table: 'announcements', field: 'audience_ids', reason: 'Opaque audience collections; encoding and referenced actor/entity types require review.' },
-  { id: 'Central central_kyc_records.employee_id', table: 'central_kyc_records', field: 'employee_id', reason: 'Cross-database operational employee UUID; validate against tenant-resolved Operational company, not Central tenant UUID.' },
-  { id: 'Central central_user_index.company_id', table: 'central_user_index', field: 'company_id', reason: 'Despite its name, this is a Central tenants.id reference and a separate identity domain.' },
-  { id: 'Central central_kyc_records.tenant_id', table: 'central_kyc_records', field: 'tenant_id', reason: 'Nullable Central tenant reference; legacy tenantless rows must remain unassigned without owner evidence.' },
-  { id: 'Central backup_config.company_id', table: 'backup_config', field: 'company_id', reason: 'Central tenant UUID despite company_id naming; do not confuse with Operational companies.id.' },
-  { id: 'Central tenant_db_config.company_id', table: 'tenant_db_config', field: 'company_id', reason: 'Central tenant UUID despite company_id naming; legacy configuration lifecycle remains separately governed.' },
-  { id: 'Central candidate_verification_sessions.tenant_id/company_id/candidate_id/employee_id/created_by', table: 'candidate_verification_sessions', field: 'tenant_id,company_id,candidate_id,employee_id,created_by', reason: 'New Central model carries both Central tenant and Operational company IDs plus optional candidate/employee and actor references; cross-domain mapping must be explicitly validated.' },
-  { id: 'Central candidate_verification_consent_events.tenant_id/session_id/candidate_id/employee_id', table: 'candidate_verification_consent_events', field: 'tenant_id,session_id,candidate_id,employee_id', reason: 'Central consent event must be bound to a same-tenant verification session and consistent candidate/employee subject; no operational DB FK exists.' },
-  { id: 'Central company_document_reviews.document_id/tenant_id', table: 'company_document_reviews', field: 'document_id,tenant_id', reason: 'Two Central parent references must resolve to the same tenant; composite equality is not declared.' },
-  { id: 'Central payment_orders.invoice_id/tenant_id', table: 'payment_orders', field: 'invoice_id,tenant_id', reason: 'Central invoice and order must resolve to the same tenants.id; Central DB inventory is not invoked by the Operational tenant checker.' },
-  { id: 'Central company_document_reviews.reviewer_id/uploaded_by', table: 'company_document_reviews', field: 'reviewer_id,uploaded_by', reason: 'Central actor UUID domain and stable identity mapping require an owner-approved contract.' },
-  { id: 'Central tenant_migration_jobs.requested_by_email', table: 'tenant_migration_jobs', field: 'requested_by_email', reason: 'Email is an audit actor label, not a stable actor UUID; retain as explicitly non-relational until identity policy is decided.' },
-  { id: 'Central platform_admin_audit_logs.actor_user_id/target_id', table: 'platform_admin_audit_logs', field: 'actor_user_id,target_id', reason: 'Actor and polymorphic target identity domains require Central-specific manifest rules.' },
+]);
+
+const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
+  { id: 'central_kyc_records.tenant_id', disposition: 'retain_in_central', reason: 'Central KYC rows remain in the Central database; tenant-scoped rows are validated and legacy NULL tenant_id rows are counted but never backfilled or assigned.' },
+  { id: 'central_user_index.company_id', disposition: 'retain_in_central', reason: 'This column is the Central tenants.id relation; user_id is separately checked against the target Operational company.' },
+  { id: 'backup_config.company_id/tenant_db_config.company_id', disposition: 'retain_in_central', reason: 'These configuration rows are Central tenant metadata and are not copied into Operational schemas; tenant existence is checked.' },
+  { id: 'company_document_reviews.document_id/tenant_id', disposition: 'retain_in_central', reason: 'Both parents remain Central; the inventory checks document existence and same-tenant equality before migration.' },
+  { id: 'payment_orders.invoice_id/tenant_id', disposition: 'retain_in_central', reason: 'Orders and invoices remain Central; the inventory checks invoice existence and same-tenant equality.' },
+  { id: 'company_documents.uploaded_by/company_document_reviews.reviewer_id', disposition: 'retain_central_actor_reference', reason: 'Actor UUIDs are Central-side metadata without a declared Operational-user relation; preserve unchanged and never reinterpret as Operational user IDs.' },
+  { id: 'tenant_migration_jobs.requested_by_email', disposition: 'retain_central_audit_label', reason: 'Email is a non-relational audit label; preserve unchanged in the Central migration ledger.' },
+  { id: 'platform_admin_audit_logs.actor_user_id/target_id', disposition: 'retain_central_audit_history', reason: 'Central platform audit actors and polymorphic targets remain in Central; no Operational copy or ID rewrite is performed.' },
 ]);
 
 const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
@@ -536,6 +535,7 @@ module.exports = {
   OPERATIONAL_COMPOUND_REFERENCES,
   OPERATIONAL_MULTI_HOP_REFERENCES,
   OPERATIONAL_INTERVIEW_ACTOR_REFERENCES,
+  CENTRAL_RETAINED_REFERENCE_DISPOSITIONS,
   OPERATIONAL_SCOPE_DISPOSITIONS,
   DEFERRED_LOGICAL_REFERENCES,
 };
