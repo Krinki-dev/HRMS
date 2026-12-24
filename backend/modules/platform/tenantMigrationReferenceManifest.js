@@ -355,7 +355,6 @@ const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'leave_encashments.payslip_id', table: 'leave_encashments', field: 'payslip_id', reason: 'Optional payslip must be bound to the same employee and company; employee/leave-type pair is checked separately.' },
   { id: 'asset_allocations.allocated_by', table: 'asset_allocations', field: 'allocated_by', reason: 'Allocator is an actor reference; authorized user/employee identity contract requires separate review.' },
   { id: 'candidate_onboarding_invites.created_by', table: 'candidate_onboarding_invites', field: 'created_by', reason: 'Actor UUID domain is not established by the scalar field; resolve user/employee semantics before checking.' },
-  { id: 'expense_items.claim_id', table: 'expense_items', field: 'claim_id', reason: 'Claim parent has no direct company column; ownership path through claim employee needs a multi-hop query.' },
   { id: 'compliance_files.filing_id', table: 'compliance_files', field: 'filing_id', reason: 'Schema-only/dormant file metadata; filing/company lifecycle not mounted.' },
   { id: 'expense_claims.payslip_id', table: 'expense_claims', field: 'payslip_id', reason: 'Employee ownership is anchored by employee_id; optional payslip must be bound to the same employee through a multi-hop relation.' },
   { id: 'interviews.interviewer_ids', table: 'interviews', field: 'interviewer_ids', reason: 'Opaque JSON/string ID collection; encoding and actor domain must be approved.' },
@@ -370,7 +369,6 @@ const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'Central candidate_verification_sessions.tenant_id/company_id/candidate_id/employee_id/created_by', table: 'candidate_verification_sessions', field: 'tenant_id,company_id,candidate_id,employee_id,created_by', reason: 'New Central model carries both Central tenant and Operational company IDs plus optional candidate/employee and actor references; cross-domain mapping must be explicitly validated.' },
   { id: 'Central candidate_verification_consent_events.tenant_id/session_id/candidate_id/employee_id', table: 'candidate_verification_consent_events', field: 'tenant_id,session_id,candidate_id,employee_id', reason: 'Central consent event must be bound to a same-tenant verification session and consistent candidate/employee subject; no operational DB FK exists.' },
   { id: 'Central company_document_reviews.document_id/tenant_id', table: 'company_document_reviews', field: 'document_id,tenant_id', reason: 'Two Central parent references must resolve to the same tenant; composite equality is not declared.' },
-  { id: 'tds_declarations.employee_id', table: 'tds_declarations', field: 'employee_id', reason: 'Employee-only scalar ownership; orphan rows cannot be attributed to a company without an approved secondary anchor.' },
   { id: 'sync_conflict_logs.record_id', table: 'sync_conflict_logs', field: 'record_id', reason: 'Polymorphic record ID lacks an entity-type and company ownership contract; sync feature is dormant.' },
   { id: 'Central payment_orders.invoice_id/tenant_id', table: 'payment_orders', field: 'invoice_id,tenant_id', reason: 'Central invoice and order must resolve to the same tenants.id; Central DB inventory is not invoked by the Operational tenant checker.' },
   { id: 'Central company_document_reviews.reviewer_id/uploaded_by', table: 'company_document_reviews', field: 'reviewer_id,uploaded_by', reason: 'Central actor UUID domain and stable identity mapping require an owner-approved contract.' },
@@ -378,8 +376,46 @@ const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'Central platform_admin_audit_logs.actor_user_id/target_id', table: 'platform_admin_audit_logs', field: 'actor_user_id,target_id', reason: 'Actor and polymorphic target identity domains require Central-specific manifest rules.' },
 ]);
 
+const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
+  {
+    table: 'otp_store',
+    scope: 'keyed',
+    key: 'tenant_company_otp_identifier',
+    reason: 'OTP identifier is explicitly namespaced as tenant:<Central tenant UUID>:company:<Operational company UUID>:email:<address>; copy only the exact immutable tenant/company prefix.',
+  },
+  {
+    table: 'pt_slabs',
+    scope: 'global_reference',
+    copyMode: 'seed_all_rows',
+    reason: 'State-wise professional-tax statutory reference data has no tenant owner column.',
+  },
+  {
+    table: 'lwf_rules',
+    scope: 'global_reference',
+    copyMode: 'seed_all_rows',
+    reason: 'State-wise labour-welfare statutory reference data has no tenant owner column.',
+  },
+  {
+    table: 'portal_urls',
+    scope: 'global_reference',
+    copyMode: 'seed_all_rows',
+    reason: 'Portal/state URL catalog is global reference data; seed the complete catalog into each dedicated schema.',
+  },
+  {
+    table: 'system_logs',
+    scope: 'retained_shared',
+    reason: 'Global unscoped system log stream; retain in shared source/logging rather than copy mixed-tenant records into one tenant schema.',
+  },
+  {
+    table: 'sync_conflict_logs',
+    scope: 'retained_shared',
+    reason: 'Dormant polymorphic sync-conflict log has no tenant/entity ownership key; retain in shared source pending a dedicated sync ownership contract.',
+  },
+]);
+
 module.exports = {
   OPERATIONAL_LOGICAL_REFERENCES,
   OPERATIONAL_COMPOUND_REFERENCES,
+  OPERATIONAL_SCOPE_DISPOSITIONS,
   DEFERRED_LOGICAL_REFERENCES,
 };
