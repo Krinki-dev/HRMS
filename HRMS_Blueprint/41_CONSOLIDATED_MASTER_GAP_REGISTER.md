@@ -1507,3 +1507,14 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Latest source code commit at this checkpoint: `d69b105b40bad1eaff7ebb68a3a39d9a6bb21381`. Automatic CI for this Central tranche has not yet been checked; do not claim tests passed until the normal PR workflows complete and the backend log confirms the new PostgreSQL integration test executed.
 
 **Batch 90 disposition:** Central cross-database references are now covered by executable preflight checks or explicit retain-in-Central dispositions; no Central rows are copied into the Operational dedicated schema. GAP-0004 remains OPEN P0: three Operational references remain deferred and the actual copy engine, durable job/lease, write-quiescence/final sync, row/checksum/FK parity, cutover and rollback are not implemented. Keep paid activation fail-closed.
+
+
+### Batch 91 — GAP-0004 bidirectional employee/Central-KYC link validation (2026-12-24)
+
+- Added validation for the reverse Operational link `employees.central_kyc_id -> Central central_kyc_records.id`, not only the Central KYC row's `employee_id`.
+- The read-only Central preflight now checks every target-company employee link for a missing Central record, a record owned by another Central tenant, or a Central record whose `employee_id` does not match that exact Operational employee. Cross-tenant and employee-mismatch counts are mutually exclusive to avoid double-counting.
+- Removed `employees.central_kyc_id` from the deferred list. Two Operational references remain deferred: polymorphic `audit_logs.record_id` and opaque announcement/survey audience collections.
+- Extended the disposable PostgreSQL fixture with valid, wrong-employee, missing-record and wrong-Central-tenant employee-to-KYC links. No KYC content is selected or emitted; only UUID linkage and ownership counts are inspected.
+- Latest source commit: `03b5b7308a2df0a9aebc6c004b0f686dc5747ee5`. Automatic CI for this source tranche has not yet been verified; wait for exact-head PR workflows.
+
+**Batch 91 disposition:** The Operational-to-Central and Central-to-Operational employee/KYC directions are now both covered. GAP-0004 remains OPEN P0 with two Operational references deferred and the copy/job/lease/quiescence/parity/cutover/rollback implementation still outstanding.
