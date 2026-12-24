@@ -80,10 +80,10 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 ## 7. Current baseline
 
 - PR #33 was merged and closed. Do not attempt to reopen it.
-- Current authorized target: branch `audit/generated-prisma-duplicate-disposition-2026-12-24`, PR #34, base `main`. The PR head before this consolidated audit update was `3f7a246deff391810ced441db800af61c1753aef`.
+- Current authorized target: branch `audit/generated-prisma-duplicate-disposition-2026-12-24`, PR #34, base `main`. The first Platform Admin source-audit head was `3f7a246deff391810ced441db800af61c1753aef`; consolidated documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` added the findings without changing application source.
 - PR #34 originally dispositioned all 18 same-basename groups: 0 safe deletions; all groups retained with reasons.
 - The owner has now explicitly approved expanding PR #34 to include the Platform Admin audit. Platform Admin is the only active audit scope.
-- Current PR #34 head automatic CI: Backend Tests passed; Tenant Migration PostgreSQL Integration passed; Supabase preview was skipped. The frontend source is unchanged from base commit `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
+- Automatic CI on documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` passed Backend Tests and Tenant Migration PostgreSQL Integration; Supabase preview was skipped. The frontend source is unchanged from application baseline `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
 - PostgreSQL baseline generation on the same application source baseline passed on disposable PostgreSQL 16 and uploaded a review-only artifact; this does not establish a committed canonical deployment migration history.
 - No application source, test file, production database, migration, deployment, or customer data was changed by this audit.
 
@@ -98,7 +98,3 @@ The owner requires a low-overhead workflow:
 - The assistant should make technical choices within scope and ask the owner only for decisions/permissions that cannot safely be inferred.
 
 PR #34 is the owner-approved current audit PR. It must not be merged without explicit owner approval.
-
- duplicate-file audit exception (2026-12-24)
-
-The owner explicitly authorized a separate branch and pull request for the duplicate-file cleanup batch. This is a one-task exception to Section 4's prior single-branch/PR restriction; it does not authorize changes to `main`, merging the new PR, unrelated GAP implementation, test execution, generated Prisma client edits, database/schema/migration work, or deployment. PR #33 is already merged and cannot be reopened. Continue using the new audit PR for this duplicate-file disposition only; do not merge without owner approval.
