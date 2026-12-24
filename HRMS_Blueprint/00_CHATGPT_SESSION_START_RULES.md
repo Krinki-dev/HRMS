@@ -61,7 +61,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 
 ## 5. Change scope and safety
 
-- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. Do not modify test files.
+- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. Directly related regression-test additions/updates are authorized for the current Platform Admin batch; do not modify unrelated tests or fixtures.
 - No production database access or data changes, schema changes, migrations, seed operations, deployment, infrastructure changes, billing/payment operations, or destructive/customer-data actions without explicit owner authorization.
 - Do not enable dormant or hard-disabled functionality merely because code appears incomplete. Respect security, privacy, consent, compliance, and release gates.
 - Prefer minimal, targeted, auditable changes. Preserve tenant isolation, authorization checks, fail-closed behavior, and privacy boundaries.
@@ -85,7 +85,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 - The owner has now explicitly approved expanding PR #34 to include the Platform Admin audit. Platform Admin is the only active audit scope.
 - Automatic CI on documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` passed Backend Tests and Tenant Migration PostgreSQL Integration; Supabase preview was skipped. The frontend source is unchanged from application baseline `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
 - PostgreSQL baseline generation on the same application source baseline passed on disposable PostgreSQL 16 and uploaded a review-only artifact; this does not establish a committed canonical deployment migration history.
-- Platform Admin source fixes and directly relevant regression tests are now owner-authorized in PR #34. No production database, migration execution, deployment, live payment, or customer data operation is authorized.
+- Platform Admin source fixes and directly relevant regression tests are owner-authorized in PR #34. Batch 75 implemented the primary remediation; Batch 76 hardened malformed billing snapshots and deleted operational-company selection. Current code head before the Batch 76 register/rules documentation-only commits: `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47`. Automatic Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were triggered for that source head and must be checked for final results. No production database, migration execution, deployment, live payment, DNS/SSL operation, or customer data operation is authorized.
 
 ## 8. Owner-approved consolidated audit rule (2026-12-24)
 
@@ -98,3 +98,14 @@ The owner requires a low-overhead workflow:
 - The assistant should make technical choices within scope and ask the owner only for decisions/permissions that cannot safely be inferred.
 
 PR #34 is the owner-approved current audit PR. It must not be merged without explicit owner approval.
+
+
+## 9. Continuation checkpoint (2026-12-24)
+
+- Latest recorded implementation batch: Batch 76 — renewal snapshot validation and operational-company soft-delete filtering.
+- New related tests: `backend/test/platform-operational-company.test.js`; additional cases in `backend/test/billing-renewal.test.js`.
+- New helper: `backend/modules/platform/operationalCompanyResolver.js`.
+- GAP-0005 remains partial; safe missing-bootstrap reconstruction requires an owner-approved recovery/credential policy.
+- GAP-0160 remains open; DNS ownership and SSL readiness require a selected provider and deployment integration.
+- GAP-0003, GAP-0004 and GAP-0006 remain architecture/operational blockers, not code-only closures.
+- Do not merge PR #34. Do not start other module audits until the owner authorizes the next scope.
