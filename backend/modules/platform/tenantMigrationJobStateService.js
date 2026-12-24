@@ -72,8 +72,8 @@ async function enqueueTenantMigrationJob(pool, { jobId }) {
        WHERE job.id = $1::uuid
          AND job.status = 'inventory_only'
          AND job.inventory->>'copyAllowed' = 'true'
-         AND jsonb_typeof(job.blockers) = 'array'
-         AND jsonb_array_length(job.blockers) = 0
+         AND CASE WHEN jsonb_typeof(job.blockers) = 'array'
+                  THEN jsonb_array_length(job.blockers) = 0 ELSE false END
        ON CONFLICT (job_id) DO NOTHING
        RETURNING job_id::text AS job_id`,
       [jobId],
