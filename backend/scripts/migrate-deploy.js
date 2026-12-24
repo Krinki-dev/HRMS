@@ -23,10 +23,16 @@ function validatePostgresMigrationDirectory(migrationRoot) {
   }
 
   const entries = fs.readdirSync(migrationRoot, { withFileTypes: true });
-  const migrationFiles = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(migrationRoot, entry.name, 'migration.sql'))
-    .filter((file) => fs.existsSync(file));
+  const migrationDirectories = entries.filter((entry) => entry.isDirectory());
+  const migrationFiles = [];
+  for (const entry of migrationDirectories) {
+    const file = path.join(migrationRoot, entry.name, 'migration.sql');
+    if (!fs.existsSync(file)) continue;
+    if (!/^\\d{14}_[a-z0-9_]+$/.test(entry.name)) {
+      return { ok: false, reason: 'Invalid Prisma migration directory name: ' + entry.name };
+    }
+    migrationFiles.push(file);
+  }
 
   if (migrationFiles.length === 0) {
     return { ok: false, reason: 'No canonical migration.sql exists; refusing to report a successful no-op deploy.' };
