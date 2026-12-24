@@ -1532,3 +1532,12 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Latest source code commit: `d853d1ac6af1bf892b0b13a7de1aa3edbab0cdb0`. Automatic CI for Batch 92 has not yet been verified; wait for exact-head workflows.
 
 **Batch 92 disposition:** Typed audit-log references are now checked or explicitly treated as non-relational labels. GAP-0004 remains OPEN P0 with one Operational opaque-audience reference deferred and the actual copy engine, durable job/lease, quiescence/final sync, parity, cutover and rollback still outstanding.
+
+
+### Batch 93 — GAP-0004 unscoped audit-history retention
+
+- Added a count for `audit_logs` rows whose `company_id` is NULL. These rows cannot be attributed to a tenant from the available schema and are reported as retained in the shared source; they are not assigned to a dedicated tenant schema.
+- Extended the disposable PostgreSQL fixture with an unscoped audit row and asserted it is counted separately from company-scoped typed audit references.
+- Latest source code commit: `ac3e93d64c365654a80c85ce973847bff829054b`. Batch 92/93 automatic CI is pending; no pass claim is made.
+
+**Batch 93 disposition:** Unscoped audit history remains in shared storage; company-scoped audit rows use the record-type-specific checks from Batch 92. The only deferred Operational reference remains opaque announcement/survey audience collections.
