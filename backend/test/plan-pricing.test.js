@@ -103,7 +103,7 @@ test('rejects modules included in the plan or not offered as add-ons', () => {
 });
 
 test('rejects invalid billing periods, employee counts and duplicate add-ons', () => {
-  assert.throws(() => calculate({ billingMonths: 3 }), /Billing period/);
+  assert.throws(() => calculate({ billingMonths: 2 }), /Billing period/);
   assert.throws(() => calculate({ employeeCount: -1 }), /Employee count/);
   assert.throws(() => calculate({ employeeCount: '12' }), /Employee count/);
   assert.throws(() => calculate({ selectedAddons: ['recruitment', 'recruitment'] }), /Duplicate add-ons/);
