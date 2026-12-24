@@ -115,7 +115,7 @@ export default function AdminPlans() {
               return pricedPaidClients > 0 ? fmt(Math.round(totalMRR / pricedPaidClients)) : '—';
             })()}
           </div>
-          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Avg. revenue / client</div>
+          <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Avg. list-price / priced client</div>
         </div>
 
       </div>

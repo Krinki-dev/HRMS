@@ -54,6 +54,15 @@ async function generateMonthlyInvoices(now = new Date()) {
         }
 
         let renewalSnapshot = legacyRenewal.renewalSnapshot;
+        if (renewalSnapshot) {
+          try {
+            calculateMonthlyRenewalFromSnapshot(renewalSnapshot);
+            if (renewalSnapshot.planSlug !== tenant.plan) renewalSnapshot = null;
+          } catch (snapshotError) {
+            logger.warn(`[Billing] Stored renewal snapshot for ${tenant.subdomain} is invalid; checking the captured checkout ledger.`);
+            renewalSnapshot = null;
+          }
+        }
         if (!renewalSnapshot) {
           // Backward-compatible recovery: older successful checkouts stored the
           // immutable pricing snapshot on the captured payment order before the
@@ -63,9 +72,10 @@ async function generateMonthlyInvoices(now = new Date()) {
             orderBy: [{ created_at: 'desc' }, { updated_at: 'desc' }],
             select: { metadata: true },
           }));
-          renewalSnapshot = buildRenewalSnapshotFromCheckoutMetadata(latestCapturedOrder?.metadata);
+          const orderSnapshot = buildRenewalSnapshotFromCheckoutMetadata(latestCapturedOrder?.metadata);
+          renewalSnapshot = orderSnapshot?.planSlug === tenant.plan ? orderSnapshot : null;
         }
-        if (!renewalSnapshot || renewalSnapshot.planSlug !== tenant.plan) {
+        if (!renewalSnapshot) {
           logger.warn(`[Billing] Skipping renewal for ${tenant.subdomain}: no valid checkout snapshot for the current plan exists; manual reconciliation is required.`);
           results.skipped++;
           continue;
