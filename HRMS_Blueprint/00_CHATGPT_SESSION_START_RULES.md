@@ -219,13 +219,10 @@ The owner has now explicitly clarified the sequencing again: continue code-level
 - Batch 95 prevents malformed JSON from being double-counted as a valid empty `specific` audience or non-empty `all` audience. Shape consistency is evaluated only when JSON parsed successfully as an array.
 - Latest source code commit: `f6a6231da78b14e58caaedeca4d6f5ecb8dacb0d`; exact-head CI is pending.
 
-## 21. Latest owner instruction — continue remaining module audit (2026-12-24)
+## 21. Latest owner sequencing — GAP-0003/0004/0005/0006 first (2026-12-24)
 
-The owner has now explicitly instructed in the current conversation to continue the next-module audit after reviewing the latest PR documentation and reconciling parallel-chat updates. This is the latest direct instruction and supersedes the prior sequencing restriction in section 13 and PR #34's older description that required GAP-0003/0004/0005/0006 to be completed before GAP-0002.
-
-- Continue with GAP-0002 / Operational tenant-isolation and role/permission access-path audit; do not repeat completed Batch 86–95 migration-inventory work. Reconcile the latest 88-model matrix, ownership manifest, current source, and previous Phase 109/143 evidence first.
-- Keep GAP-0003/0004/0005/0006 open with their documented residual dependencies. This scope change does not authorize unsafe copy/cutover/restore operations or production access.
-- Keep all work in PR #34, on the existing authorized branch, and in the single Master GAP Register. No PR #35, no merge.
-- Directly related code fixes and regression tests for distinct GAP-0002 findings remain authorized as previously recorded in section 12. Reuse CI evidence; do not manually dispatch or rerun workflows.
-- No production/customer DB, migration, copy, restore, deployment, payment, SMTP delivery, DNS/SSL mutation, destructive action, or live customer data access.
-- Distinguish source evidence, code change, tests added, automatic CI, and live runtime verification. Never claim live verification without staging access.
+- The latest retrievable owner instruction is to complete or explicitly disposition the remaining code-level work for GAP-0003, GAP-0004, GAP-0005 and GAP-0006 before starting any other HRMS module audit. Re-audit later only to verify that the known issues no longer reappear as new findings.
+- Do not continue GAP-0002 or start another module audit in this tranche. Batch 96 GAP-0002 notes are present in the shared branch from parallel work and are retained for traceability, but they do not change the current sequencing authorization. Do not extend that work until the four platform-critical gaps are addressed.
+- Continue in PR #34 and the single Master GAP Register. No PR #35, no merge, no main changes without explicit approval.
+- No manual workflow dispatch/rerun. Use normal automatic PR CI and report the exact tested head.
+- No production/customer DB operations, migrations, copies, restores, deployments, payments, SMTP delivery, DNS/SSL mutation, destructive action or live customer data access.
