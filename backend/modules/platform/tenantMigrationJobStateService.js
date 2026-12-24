@@ -168,7 +168,7 @@ async function heartbeatTenantMigrationJob(pool, {
   return withPlatformAdminTransaction(pool, async (client) => {
     const result = await client.query(
       `UPDATE public.tenant_migration_job_state
-       SET lease_expires_at = NOW() + ($4 * INTERVAL '1 second'),
+       SET lease_expires_at = NOW() + ($4::integer * INTERVAL '1 second'),
            heartbeat_at = NOW(),
            updated_at = NOW()
        WHERE job_id = $1::uuid
