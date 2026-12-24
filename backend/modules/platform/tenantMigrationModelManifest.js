@@ -449,7 +449,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "otp_store",
-    expectedScope: "schema_unlinked",
+    expectedScope: "keyed",
     status: "NEEDS_RECHECK",
     disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
   },
@@ -497,13 +497,13 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "pt_slabs",
-    expectedScope: "schema_unlinked",
+    expectedScope: "global_reference",
     status: "NEEDS_RECHECK",
     disposition: "Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation"
   },
   {
     name: "lwf_rules",
-    expectedScope: "schema_unlinked",
+    expectedScope: "global_reference",
     status: "NEEDS_RECHECK",
     disposition: "Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation"
   },
@@ -515,19 +515,19 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "portal_urls",
-    expectedScope: "schema_unlinked",
+    expectedScope: "global_reference",
     status: "NOT_ASSESSED",
     disposition: "No active module consumer found in current source search; appears to be a global portal catalog candidate. Admin-only mutation and owner confirmation are required before any activation"
   },
   {
     name: "sync_conflict_logs",
-    expectedScope: "schema_unlinked",
+    expectedScope: "retained_shared",
     status: "NOT_ASSESSED",
     disposition: "Phase 87 found no active sync module or backend reader/writer; schema/blueprint references only. No tenant/entity ownership contract exists for its polymorphic record_id"
   },
   {
     name: "system_logs",
-    expectedScope: "schema_unlinked",
+    expectedScope: "retained_shared",
     status: "NOT_ASSESSED",
     disposition: "No active Operational model consumer found in current source search; application logging uses the logger path rather than a proven tenant-scoped system_logs lifecycle. Keep unassessed until a concrete consumer/owner is identified"
   }
