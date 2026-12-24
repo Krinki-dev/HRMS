@@ -1,7 +1,7 @@
 'use strict';
 
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
-const { calculateSubscription } = require('./subscriptionCalculator');
+const { calculateMonthlyRenewalFromSnapshot } = require('./billingRenewal');
 const { getMonthlyRenewalPeriod, buildRenewalInvoiceNumber } = require('./billingRenewal');
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
@@ -14,7 +14,7 @@ function getRenewalContext(pricingConfig) {
     : {};
   const renewalMode = moduleMeta.__renewalMode === 'auto' ? 'auto' : 'manual';
   const paymentMethod = moduleMeta.__lastPaymentMethod || moduleMeta.__paymentMethod || null;
-  return { renewalMode, paymentMethod };
+  return { renewalMode, paymentMethod, renewalSnapshot: moduleMeta.__renewalSnapshot || null };
 }
 
 /**
@@ -34,7 +34,6 @@ async function generateMonthlyInvoices(now = new Date()) {
       },
       include: {
         tenant_pricing_configs: true,
-        tenant_modules: { where: { is_active: true } },
       },
     }));
 
@@ -56,9 +55,12 @@ async function generateMonthlyInvoices(now = new Date()) {
           logger.warn(`[Billing] Ignoring legacy automatic-renewal setting for ${tenant.subdomain}; manual renewal is enforced.`);
         }
 
-        const employeeCount = tenant.max_employees || 0;
-        const activeModules = tenant.tenant_modules.map((module) => module.module_name);
-        const calc = calculateSubscription(tenant.tenant_pricing_configs, activeModules, employeeCount);
+        if (!legacyRenewal.renewalSnapshot) {
+          logger.warn(`[Billing] Skipping renewal for ${tenant.subdomain}: no verified checkout pricing snapshot is stored; manual reconciliation is required.`);
+          results.skipped++;
+          continue;
+        }
+        const calc = calculateMonthlyRenewalFromSnapshot(legacyRenewal.renewalSnapshot);
         if (!Number.isSafeInteger(calc.finalPrice) || calc.finalPrice <= 0) {
           throw new Error('Calculated monthly renewal amount is invalid.');
         }
@@ -72,6 +74,7 @@ async function generateMonthlyInvoices(now = new Date()) {
           renewalStartAt: period.startAt.toISOString(),
           renewalExpiresAt: period.expiresAt.toISOString(),
           monthlyPricing: calc.breakDown,
+          pricingSnapshotVersion: legacyRenewal.renewalSnapshot.version,
           autoPayment: { attempted: false, success: false, reason: 'Manual renewal is enforced at launch' },
         };
 

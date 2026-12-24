@@ -68,10 +68,69 @@ function getLaterExpiry(currentExpiry, requestedExpiry) {
   return current.getTime() > requested.getTime() ? current : requested;
 }
 
+
+function calculateMonthlyRenewalFromSnapshot(snapshot) {
+  if (!snapshot || snapshot.version !== 1 || typeof snapshot.planSlug !== 'string') {
+    throw new TypeError('A supported subscription renewal snapshot is required.');
+  }
+  const integer = (value, label) => {
+    const number = Number(value);
+    if (!Number.isSafeInteger(number) || number < 0) throw new TypeError(`Renewal snapshot ${label} must be a non-negative whole number.`);
+    return number;
+  };
+  const employeeCount = integer(snapshot.employeeCount, 'employee count');
+  const baseMonthlyPaise = integer(snapshot.baseMonthlyPaise, 'base price');
+  const bundleDiscountPct = Number(snapshot.bundleDiscountPct);
+  if (!Number.isFinite(bundleDiscountPct) || bundleDiscountPct < 0 || bundleDiscountPct > 100) {
+    throw new TypeError('Renewal snapshot bundle discount is invalid.');
+  }
+  if (!Array.isArray(snapshot.addons) || snapshot.addons.length > 20) {
+    throw new TypeError('Renewal snapshot add-ons are invalid.');
+  }
+  const seen = new Set();
+  const moduleDetails = [];
+  let modulesTotal = 0;
+  for (const addon of snapshot.addons) {
+    const name = String(addon?.module || '');
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(name) || seen.has(name)) throw new TypeError('Renewal snapshot contains an invalid or duplicate add-on.');
+    seen.add(name);
+    if (!['flat', 'per_employee'].includes(addon.type)) throw new TypeError(`Renewal snapshot pricing type is invalid for ${name}.`);
+    const unit = integer(addon.unitPaise, `${name} unit price`);
+    const monthly = integer(addon.monthlyPaise, `${name} monthly price`);
+    const expected = addon.type === 'per_employee' ? unit * Math.max(employeeCount, 1) : unit;
+    if (!Number.isSafeInteger(expected) || monthly !== expected) throw new TypeError(`Renewal snapshot monthly price is inconsistent for ${name}.`);
+    modulesTotal += monthly;
+    if (!Number.isSafeInteger(modulesTotal)) throw new TypeError('Renewal add-on total exceeds the supported amount.');
+    moduleDetails.push({ name, type: addon.type, original: monthly, discount: 0, final: monthly });
+  }
+  const subtotal = baseMonthlyPaise + modulesTotal;
+  if (!Number.isSafeInteger(subtotal) || subtotal <= 0) throw new TypeError('Renewal monthly subtotal is invalid.');
+  // Tenure and promo concessions apply to the prepaid checkout term only.
+  // The contracted bundle discount is the only recurring discount.
+  const bundleDiscountAmount = Math.round(subtotal * bundleDiscountPct / 100);
+  const amountBeforeTax = Math.max(0, subtotal - bundleDiscountAmount);
+  const taxAmount = Math.round(amountBeforeTax * 0.18);
+  const finalPrice = amountBeforeTax + taxAmount;
+  if (!Number.isSafeInteger(finalPrice) || finalPrice <= 0) throw new TypeError('Renewal monthly total is invalid.');
+  return {
+    finalPrice,
+    currency: 'INR',
+    breakDown: {
+      base: { original: baseMonthlyPaise, discount: 0, final: baseMonthlyPaise },
+      excessCharges: 0,
+      modules: { total: modulesTotal, list: moduleDetails },
+      discounts: { percentage: bundleDiscountPct, amount: bundleDiscountAmount, flat: 0 },
+      tax: { rate: 18, amount: taxAmount },
+      employeeCount, planSlug: snapshot.planSlug, snapshotVersion: snapshot.version,
+    },
+  };
+}
+
 module.exports = {
   addCalendarMonthsClamped,
   getMonthlyRenewalPeriod,
   buildRenewalInvoiceNumber,
   getLaterExpiry,
   getSubscriptionExpiry,
+  calculateMonthlyRenewalFromSnapshot,
 };

@@ -611,6 +611,8 @@ exports.verifySubscription = async (req, res) => {
         !Number.isInteger(Number(snapshot.billingMonths)) ||
         !Number.isSafeInteger(Number(snapshot.price?.total_paise)) ||
         Number(snapshot.price.total_paise) !== Number(stored.amount_paise) ||
+        !Number.isSafeInteger(Number(snapshot.employeeCount)) || Number(snapshot.employeeCount) < 0 || Number(snapshot.employeeCount) > 1000000 ||
+        !Array.isArray(snapshot.price?.breakdown?.addons) ||
         snapshot.renewalMode !== 'manual') {
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Stored subscription order snapshot is invalid.', 400);
     }
@@ -658,7 +660,23 @@ exports.verifySubscription = async (req, res) => {
         data: { is_active: false, disabled_at: new Date() },
       });
       const breakdown = snapshot.price.breakdown || {};
-      const renewalMeta = { __renewalMode: 'manual', __paymentMethod: 'razorpay' };
+      const renewalMeta = {
+        __renewalMode: 'manual',
+        __paymentMethod: 'razorpay',
+        __renewalSnapshot: {
+          version: 1,
+          planSlug: snapshot.planSlug,
+          employeeCount: Number(snapshot.employeeCount),
+          baseMonthlyPaise: Number(breakdown.base_monthly_paise),
+          bundleDiscountPct: Number(breakdown.bundle_discount_pct || 0),
+          addons: (breakdown.addons || []).map((addon) => ({
+            module: String(addon.module),
+            type: addon.type,
+            unitPaise: Number(addon.unit_paise),
+            monthlyPaise: Number(addon.monthly_paise),
+          })),
+        },
+      };
       await tx.tenant_pricing_configs.upsert({
         where: { tenant_id: tenantId },
         update: {
