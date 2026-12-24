@@ -81,3 +81,15 @@ test('migration deploy guard rejects malformed PostgreSQL provider declarations'
     assert.match(result.reason, /exactly one PostgreSQL provider/);
   });
 });
+
+test('migration deploy guard rejects noncanonical timestamped migration directories', () => {
+  withTempDir((root) => {
+    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = "postgresql"\\n');
+    const migrationDir = path.join(root, 'migrations     11223');
+    fs.mkdirSync(migrationDir);
+    fs.writeFileSync(path.join(migrationDir, 'migration.sql'), 'CREATE TABLE example (id UUID PRIMARY KEY);\\n');
+    const result = validatePostgresMigrationDirectory(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /Invalid Prisma migration directory name/);
+  });
+});
