@@ -793,6 +793,7 @@ async function inspectTenantMigration({
     const auditLogRecordReferences = [];
     const auditLogRecordUnresolved = [];
     let auditLogNonRelationalLabelRows = 0;
+    let auditLogUnscopedRows = 0;
     const logicalReferenceUnresolved = [];
     const columnNamesByTable = new Map();
     for (const column of columnResult.rows) {
@@ -1005,6 +1006,10 @@ async function inspectTenantMigration({
     if (!tables.includes('audit_logs') || !['company_id', 'record_type', 'record_id'].every((column) => auditLogColumns?.has(column))) {
       auditLogRecordUnresolved.push({ id: 'audit_logs.record_id', reason: 'audit_logs table or required company_id/record_type/record_id columns are absent.' });
     } else {
+      const unscopedAuditRows = await pool.query(
+        `SELECT COUNT(*)::text AS rows FROM ${quoteIdentifier(sourceSchema)}.audit_logs WHERE company_id IS NULL`
+      );
+      auditLogUnscopedRows = Number(unscopedAuditRows.rows[0].rows || 0);
       const knownRecordTypes = [
         ...OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES.map((item) => item.recordType),
         ...OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES.map((item) => item.recordType),
@@ -1172,6 +1177,7 @@ async function inspectTenantMigration({
       auditLogRecordReferenceViolationCount: auditLogRecordReferences.reduce((total, item) => total + item.missingTargetRows + item.crossCompanyTargetRows, 0),
       auditLogRecordReferenceUnresolvedCount: auditLogRecordUnresolved.length,
       auditLogNonRelationalLabelRows,
+      auditLogUnscopedRows,
       centralRetainedReferenceDispositionCount: CENTRAL_RETAINED_REFERENCE_DISPOSITIONS.length,
       legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
       directlyScoped: Object.values(classification).filter((item) => item.scope === 'direct').length,
