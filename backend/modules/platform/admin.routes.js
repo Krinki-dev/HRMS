@@ -8,22 +8,7 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 const auth        = require('../../shared/middleware/auth');
 const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 
-async function resolveOperationalCompanyId(tenantDb, requestedCompanyId) {
-  if (requestedCompanyId) {
-    const company = await tenantDb.companies.findFirst({
-      where: { id: requestedCompanyId },
-      select: { id: true },
-    });
-    if (!company) throw new Error('OPERATIONAL_COMPANY_NOT_FOUND');
-    return company.id;
-  }
-  const companies = await tenantDb.companies.findMany({
-    select: { id: true },
-    take: 2,
-  });
-  if (companies.length !== 1) throw new Error('OPERATIONAL_COMPANY_ID_REQUIRED');
-  return companies[0].id;
-}
+const { resolveOperationalCompanyId } = require('./operationalCompanyResolver');
 
 const nodemailer  = require('nodemailer');
 const { buildSmtpTransportOptions } = require('./smtpTransportOptions');
