@@ -40,7 +40,7 @@ test('restore SQL checks target emptiness inside the same transaction as restore
   assert.match(sql, /pg_catalog\.pg_class/);
   assert.match(sql, /target database is not empty/);
   assert.match(sql, /target contains a pre-existing user schema/);
-  assert.match(sql, /nspname !~ '\\^pg_'/);
+  assert.ok(sql.includes("nspname !~ '^pg_'"));
 });
 
 test('restore refuses a non-empty target before starting psql', async () => {
