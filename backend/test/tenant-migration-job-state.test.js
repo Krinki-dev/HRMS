@@ -61,9 +61,9 @@ test('worker phase transitions stop at cutover_ready until a separate owner-appr
 test('Central Prisma model and fresh-install bootstrap include the protected lease state table', () => {
   const prisma = fs.readFileSync(path.join(__dirname, '../prisma/central.prisma'), 'utf8');
   const bootstrap = fs.readFileSync(path.join(__dirname, '../prisma/central_schema.sql'), 'utf8');
-  assert.match(prisma, /model tenant_migration_job_state \\{/);
-  assert.match(prisma, /state\\s+tenant_migration_job_state\\?/);
-  assert.match(bootstrap, /CREATE TABLE IF NOT EXISTS public\\.tenant_migration_job_state/);
+  assert.match(prisma, /model tenant_migration_job_state \{/);
+  assert.match(prisma, /state\s+tenant_migration_job_state\?/);
+  assert.match(bootstrap, /CREATE TABLE IF NOT EXISTS public\.tenant_migration_job_state/);
   assert.match(bootstrap, /CREATE POLICY tenant_migration_job_state_platform_admin/);
-  assert.match(bootstrap, /ALTER TABLE public\\.tenant_migration_job_state ENABLE ROW LEVEL SECURITY/);
+  assert.match(bootstrap, /ALTER TABLE public\.tenant_migration_job_state ENABLE ROW LEVEL SECURITY/);
 });
