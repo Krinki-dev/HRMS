@@ -43,6 +43,9 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const validDocumentId = randomUUID();
   const crossUploadedDocumentId = randomUUID();
   const missingUploadedDocumentId = randomUUID();
+  const employeeDocumentId = randomUUID();
+  const crossEmployeeDocumentId = randomUUID();
+  const inviteId = randomUUID();
   const validInvoiceId = randomUUID();
   const otherInvoiceId = randomUUID();
   const candidateSessionId = randomUUID();
@@ -92,6 +95,15 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       CREATE TABLE ${quoteIdentifier(centralSchema)}.company_document_reviews (id UUID PRIMARY KEY, document_id UUID NOT NULL, tenant_id UUID NOT NULL);
       CREATE TABLE ${quoteIdentifier(centralSchema)}.invoices (id UUID PRIMARY KEY, tenant_id UUID NOT NULL);
       CREATE TABLE ${quoteIdentifier(centralSchema)}.payment_orders (id UUID PRIMARY KEY, tenant_id UUID NOT NULL, invoice_id UUID);
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.candidate_onboarding_invites (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, candidate_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.employee_documents (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.audit_logs (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, user_id UUID, record_type TEXT, record_id TEXT
+      );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, leave_application_id UUID
       );
@@ -140,6 +152,27 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.interview_feedback (id, interview_id, interviewer_id) VALUES ($1, $2, $3), ($4, $2, $5)`,
       [randomUUID(), interviewId, ownedInterviewerId, randomUUID(), otherInterviewerId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.candidate_onboarding_invites (id, company_id, candidate_id) VALUES ($1, $2, $3)`,
+      [inviteId, companyId, candidateId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.employee_documents (id, employee_id) VALUES ($1, $2), ($3, $4)`,
+      [employeeDocumentId, employeeId, crossEmployeeDocumentId, employeeInOtherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.audit_logs (id, company_id, user_id, record_type, record_id)
+       VALUES ($1, $2, $3, 'employee', $4), ($5, $2, $3, 'employee', $6),
+              ($7, $2, $3, 'candidate_documents', $8), ($9, $2, $3, 'candidate_documents', $10),
+              ($11, $2, $3, 'candidate_onboarding_invite', $12),
+              ($13, $2, $3, 'employee_document', $14), ($15, $2, $3, 'employee_document', $16),
+              ($17, $2, $3, 'attendance', '2026-12-24'), ($18, $2, $3, 'leave_balances', '2026'),
+              ($19, $2, $3, 'unknown_model', 'opaque-id')`,
+      [randomUUID(), companyId, ownedInterviewerId, employeeId, randomUUID(), employeeInOtherCompanyId,
+       randomUUID(), candidateId, randomUUID(), missingId, randomUUID(), inviteId,
+       randomUUID(), employeeDocumentId, randomUUID(), crossEmployeeDocumentId,
+       randomUUID(), randomUUID(), randomUUID()]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, employee_id) VALUES ($1, $2)`,
@@ -240,6 +273,13 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(checks.get('fnf_settlements.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
     assert.equal(checks.get('leave_encashments.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
     assert.equal(checks.get('expense_claims.payslip_id->payslips.employee_id').missingReferenceRows, 1);
+    const auditChecks = new Map(result.auditLogRecordReferences.map((item) => [item.recordType, item]));
+    assert.equal(auditChecks.get('employee').crossCompanyTargetRows, 1);
+    assert.equal(auditChecks.get('candidate_documents').missingTargetRows, 1);
+    assert.equal(auditChecks.get('candidate_onboarding_invite').missingTargetRows, 0);
+    assert.equal(auditChecks.get('employee_document').crossCompanyTargetRows, 1);
+    assert.equal(result.auditLogNonRelationalLabelRows, 2);
+    assert.ok(result.auditLogRecordUnresolved.some((item) => item.recordType === 'unknown_model'));
     const actorChecks = new Map(result.interviewActorReferences.map((item) => [item.id, item]));
     assert.equal(actorChecks.get('interviews.interviewer_ids->users.id').malformedCollectionRows, 1);
     assert.equal(actorChecks.get('interviews.interviewer_ids->users.id').missingInterviewerRows, 1);
