@@ -404,11 +404,13 @@ const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
   {
     table: 'system_logs',
     scope: 'retained_shared',
+    disposition: 'retain_in_shared_source',
     reason: 'Global unscoped system log stream; retain in shared source/logging rather than copy mixed-tenant records into one tenant schema.',
   },
   {
     table: 'sync_conflict_logs',
     scope: 'retained_shared',
+    disposition: 'retain_in_shared_source',
     reason: 'Dormant polymorphic sync-conflict log has no tenant/entity ownership key; retain in shared source pending a dedicated sync ownership contract.',
   },
 ]);
