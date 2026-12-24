@@ -105,3 +105,13 @@ test('migration deploy guard rejects empty canonical migration SQL', () => {
     assert.match(result.reason, /Empty PostgreSQL migration is not allowed/);
   });
 });
+
+test('migration deploy guard rejects an incomplete migration directory', () => {
+  withTempDir((root) => {
+    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = "postgresql"\n');
+    fs.mkdirSync(path.join(root, '20261207000000_missing_sql'));
+    const result = validatePostgresMigrationDirectory(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /missing migration.sql/);
+  });
+});
