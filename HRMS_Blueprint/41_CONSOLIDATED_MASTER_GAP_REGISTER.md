@@ -1300,3 +1300,19 @@ For every future code correction, update this section in this file in the same d
 - No production database, migration execution, deployment, live payment, live domain, SMTP delivery, or customer data was touched.
 - No manual workflow dispatch/rerun was performed; push-triggered CI is automatic.
 - PR #34 remains open and must not be merged without explicit owner approval.
+
+
+### Batch 76 — Platform Admin edge-case hardening (2026-12-24)
+
+**Scope:** Close two additional code-level edge cases found while reviewing the Batch 75 implementation. No new GAP IDs were created; both changes are residual hardening under existing GAP-0079 and GAP-0103.
+
+| Existing GAP | Additional code change | Evidence / residual |
+|---|---|---|
+| GAP-0079 | Renewal snapshot validation now rejects malformed/coerced numeric fields, invalid plan slugs, duplicate/invalid selected add-ons, missing or non-integer captured prices, and inconsistent add-on amounts. Both the current stored snapshot and legacy captured-checkout fallback remain fail-closed. | `backend/modules/platform/billingRenewal.js`; `backend/test/billing-renewal.test.js`. Automatic CI on latest PR head pending. |
+| GAP-0103 | Operational-company resolution for SMTP now excludes soft-deleted companies both for an explicitly selected company and when resolving the only available company. Deleted company IDs cannot be selected through the API, and soft-deleted rows no longer create false multi-company ambiguity. | `backend/modules/platform/operationalCompanyResolver.js`; `backend/modules/platform/admin.routes.js`; `backend/test/platform-operational-company.test.js`. Automatic CI on latest PR head pending. |
+
+**Batch 76 disposition:** Two root-cause residuals hardened; no new GAP IDs. The additional checks are fail-closed and do not mutate tenant/customer data.
+
+**Remaining code/product boundary:** GAP-0005 remains partial because safe reconstruction of missing company/admin/credential bootstrap records requires an owner-approved recovery/credential policy; the current bounded retry intentionally does not invent credentials or recreate identity records. GAP-0160 remains open because DNS ownership and certificate readiness require a selected DNS/SSL trust provider and deployment integration. GAP-0003, GAP-0004 and GAP-0006 remain separate architecture/operational blockers, not safe code-only changes in this Platform Admin batch.
+
+**Verification:** No tests were personally run in this chat. Push-triggered Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration are automatic CI and must be read against the final branch head. No production database, migration, deployment, live payment, live DNS/SSL, SMTP delivery or customer data was accessed. PR #34 remains open and must not be merged without explicit owner approval.
