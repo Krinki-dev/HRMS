@@ -70,9 +70,12 @@ async function generateMonthlyInvoices(now = new Date()) {
           const latestCapturedOrder = await withPlatformAdminRLS(centralPrisma, (tx) => tx.payment_orders.findFirst({
             where: { tenant_id: tenant.id, purpose: 'subscription', status: 'captured' },
             orderBy: [{ created_at: 'desc' }, { updated_at: 'desc' }],
-            select: { metadata: true },
+            select: { metadata: true, amount_paise: true },
           }));
-          const orderSnapshot = buildRenewalSnapshotFromCheckoutMetadata(latestCapturedOrder?.metadata);
+          const orderSnapshot = buildRenewalSnapshotFromCheckoutMetadata(
+            latestCapturedOrder?.metadata,
+            latestCapturedOrder?.amount_paise
+          );
           renewalSnapshot = orderSnapshot?.planSlug === tenant.plan ? orderSnapshot : null;
         }
         if (!renewalSnapshot) {
