@@ -2,11 +2,8 @@
 const { THEME } = require('../utils/uiConstants');
 const logger = require('../utils/logger');
 
-const ADMIN_ROLES = ['super_admin', 'admin', 'hr_admin', 'Super Admin', 'Admin'];
-
 const checkPermission = (module, action) => {
   return (req, res, next) => {
-    if (ADMIN_ROLES.includes(req.user?.role)) return next();
     const permissions = req.user?.permissions;
     if (!permissions) {
       logger.warn(`${THEME.ICONS.LOCK} Access Denied: User ${req.user?.id} has no permissions for ${module}/${action}`);
