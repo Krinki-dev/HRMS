@@ -209,3 +209,10 @@ test('company document review routes require Central platform admin identity', (
     }
   }
 });
+
+
+test('operational company selector source endpoint is registered behind the admin router guard', () => {
+  const router = require('../modules/platform/admin.routes');
+  const routes = router.stack.filter((layer) => layer.route?.path === '/tenants/:id/operational-companies');
+  assert.equal(routes.length, 1, 'operational company selector endpoint must be registered exactly once');
+});

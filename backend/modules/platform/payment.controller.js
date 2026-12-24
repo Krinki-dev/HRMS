@@ -612,6 +612,7 @@ exports.verifySubscription = async (req, res) => {
         !Number.isSafeInteger(Number(snapshot.price?.total_paise)) ||
         Number(snapshot.price.total_paise) !== Number(stored.amount_paise) ||
         !Number.isSafeInteger(Number(snapshot.employeeCount)) || Number(snapshot.employeeCount) < 0 || Number(snapshot.employeeCount) > 1000000 ||
+        ![1, 3, 6, 12, 24].includes(Number(snapshot.billingMonths)) ||
         !Array.isArray(snapshot.price?.breakdown?.addons) ||
         snapshot.renewalMode !== 'manual') {
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Stored subscription order snapshot is invalid.', 400);

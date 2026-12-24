@@ -227,7 +227,13 @@ async function deletePlan(id, transaction = null) {
 // ── Module Pricing ────────────────────────────────────────────────────────────
 async function getModulePricing() {
   const data = await _read(KEY.PRICING);
-  return { ...DEFAULT_MODULE_PRICING, ...(data?.pricing || {}) };
+  const merged = { ...DEFAULT_MODULE_PRICING, ...(data?.pricing || {}) };
+  try {
+    return validateModulePricing(merged);
+  } catch (error) {
+    logger.error('[Plans] Stored module pricing is invalid; using the safe default catalog:', error.message);
+    return { ...DEFAULT_MODULE_PRICING };
+  }
 }
 
 async function saveModulePricing(pricing, transaction = null) {
@@ -239,7 +245,12 @@ async function saveModulePricing(pricing, transaction = null) {
 // ── Discounts ─────────────────────────────────────────────────────────────────
 async function getDiscounts() {
   const data = await _read(KEY.DISCOUNTS);
-  return data?.discounts || DEFAULT_DISCOUNTS;
+  try {
+    return validateDiscountConfig(data?.discounts || DEFAULT_DISCOUNTS);
+  } catch (error) {
+    logger.error('[Plans] Stored discount configuration is invalid; using safe defaults:', error.message);
+    return DEFAULT_DISCOUNTS;
+  }
 }
 
 async function saveDiscounts(discounts, transaction = null) {
@@ -287,7 +298,7 @@ async function validatePromoCode(code) {
  * @param {object} opts
  * @param {string}   opts.planSlug        e.g. "starter"
  * @param {string[]} opts.selectedAddons  e.g. ["recruitment","performance"]
- * @param {number}   opts.billingMonths   1 | 6 | 12 | 24
+ * @param {number}   opts.billingMonths   1 | 3 | 6 | 12 | 24
  * @param {number}   opts.employeeCount   for excess employee calculation
  * @param {string}   [opts.promoCode]     optional promo code
  * @returns {object} Full price breakdown + total_paise
@@ -429,8 +440,8 @@ async function calculatePrice({ planSlug, selectedAddons = [], billingMonths = 1
  * saveSelectionToTenantConfig
  * Called by payment.controller.js AFTER successful payment verification.
  * Translates the plan selection into a tenant_pricing_configs row so the
- * monthly billing cron (billing.cron.js + subscriptionCalculator.js) can
- * correctly re-bill the tenant automatically next month.
+ * monthly billing cron can generate a manual renewal invoice from the exact
+ * contracted checkout snapshot without inferring price from active modules.
  *
  * @param {string} tenantId
  * @param {object} priceResult — return value of calculatePrice()

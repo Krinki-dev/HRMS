@@ -100,7 +100,7 @@ export default function AdminPlans() {
         <div className="stat-card">
           <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--admin-accent)', letterSpacing: '-0.02em' }}>
             {(() => {
-              return paidClients > 0 ? fmt(Math.round(totalMRR / paidClients)) : '—';
+              return pricedPaidClients > 0 ? fmt(Math.round(totalMRR / pricedPaidClients)) : '—';
             })()}
           </div>
           <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Avg. revenue / client</div>

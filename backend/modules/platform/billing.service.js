@@ -42,10 +42,6 @@ async function generateMonthlyInvoices(now = new Date()) {
     const results = { success: 0, failed: 0, skipped: 0 };
     for (const tenant of tenants) {
       try {
-        if (!tenant.tenant_pricing_configs) {
-          results.skipped++;
-          continue;
-        }
         const period = getMonthlyRenewalPeriod(tenant.plan_expires_at, now);
         if (!period) {
           results.skipped++;
@@ -69,8 +65,8 @@ async function generateMonthlyInvoices(now = new Date()) {
           }));
           renewalSnapshot = buildRenewalSnapshotFromCheckoutMetadata(latestCapturedOrder?.metadata);
         }
-        if (!renewalSnapshot) {
-          logger.warn(`[Billing] Skipping renewal for ${tenant.subdomain}: no valid captured checkout pricing snapshot exists; manual reconciliation is required.`);
+        if (!renewalSnapshot || renewalSnapshot.planSlug !== tenant.plan) {
+          logger.warn(`[Billing] Skipping renewal for ${tenant.subdomain}: no valid checkout snapshot for the current plan exists; manual reconciliation is required.`);
           results.skipped++;
           continue;
         }
