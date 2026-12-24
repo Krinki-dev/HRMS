@@ -99,13 +99,13 @@ test('tenant migration job state uses immutable audit rows and atomic expiring w
       [ineligibleId, blockedId, eligibleId, tenantId],
     );
 
-    const hidden = await workerPool.query('SELECT COUNT(*)::int AS count FROM public.tenant_migration_job_state');
-    assert.equal(hidden.rows[0].count, 0, 'worker cannot read migration state without the Platform Admin RLS context');
-
     assert.equal(await enqueueTenantMigrationJob(workerPool, { jobId: ineligibleId }), false);
     assert.equal(await enqueueTenantMigrationJob(workerPool, { jobId: blockedId }), false);
     assert.equal(await enqueueTenantMigrationJob(workerPool, { jobId: eligibleId }), true);
     assert.equal(await enqueueTenantMigrationJob(workerPool, { jobId: eligibleId }), false, 'enqueue is idempotent');
+
+    const hidden = await workerPool.query('SELECT COUNT(*)::int AS count FROM public.tenant_migration_job_state');
+    assert.equal(hidden.rows[0].count, 0, 'worker cannot read migration state without the Platform Admin RLS context');
 
     const concurrentClaims = await Promise.all([
       claimNextTenantMigrationJob(workerPool, { workerId: 'worker-a', leaseSeconds: 30 }),
