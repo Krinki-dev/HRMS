@@ -126,6 +126,39 @@ function calculateMonthlyRenewalFromSnapshot(snapshot) {
   };
 }
 
+
+function buildRenewalSnapshotFromCheckoutMetadata(metadata) {
+  const breakdown = metadata?.price?.breakdown;
+  if (!metadata || typeof metadata.planSlug !== 'string' ||
+      !Number.isSafeInteger(Number(metadata.employeeCount)) ||
+      !Number.isSafeInteger(Number(breakdown?.base_monthly_paise)) ||
+      !Array.isArray(metadata.selectedAddons) ||
+      !Array.isArray(breakdown?.addons)) return null;
+  const addons = breakdown.addons.map((addon) => ({
+    module: String(addon?.module || ''),
+    type: addon?.type,
+    unitPaise: Number(addon?.unit_paise),
+    monthlyPaise: Number(addon?.monthly_paise),
+  }));
+  const selected = [...metadata.selectedAddons].map(String).sort();
+  const priced = addons.map((addon) => addon.module).sort();
+  if (selected.length !== priced.length || selected.some((module, index) => module !== priced[index])) return null;
+  const snapshot = {
+    version: 1,
+    planSlug: metadata.planSlug,
+    employeeCount: Number(metadata.employeeCount),
+    baseMonthlyPaise: Number(breakdown.base_monthly_paise),
+    bundleDiscountPct: Number(breakdown.bundle_discount_pct || 0),
+    addons,
+  };
+  try {
+    calculateMonthlyRenewalFromSnapshot(snapshot);
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   addCalendarMonthsClamped,
   getMonthlyRenewalPeriod,
@@ -133,4 +166,5 @@ module.exports = {
   getLaterExpiry,
   getSubscriptionExpiry,
   calculateMonthlyRenewalFromSnapshot,
+  buildRenewalSnapshotFromCheckoutMetadata,
 };

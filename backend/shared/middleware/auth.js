@@ -42,7 +42,6 @@ const authMiddleware = async (req, res, next) => {
     // Legacy tokens used tenantId for Operational companyId, not Central tenantId.
     const signedCentralTenantId = decoded.centralTenantId
       || (decoded.companyId ? decoded.tenantId : null)
-      || req.tenant?.id
       || null;
     const signedPrincipalId = decoded.centralPrincipalId || null;
     let isPlatformAdmin = false;

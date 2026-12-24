@@ -141,6 +141,7 @@ test('Platform Admin client, billing, plan and document UI API contracts are mou
     ['delete', '/tenants/:id'],
     ['get', '/tenants/:id/modules'],
     ['put', '/tenants/:id/modules'],
+    ['get', '/tenants/:id/operational-companies'],
     ['get', '/tenants/:id/notifications'],
     ['put', '/tenants/:id/notifications'],
     ['post', '/tenants/:id/notifications/test'],

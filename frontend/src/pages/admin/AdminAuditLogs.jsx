@@ -20,6 +20,7 @@ const ACTION_OPTIONS = [
   { value: 'plan.promo.saved', label: 'Promo code saved' },
   { value: 'plan.promo.deleted', label: 'Promo code deleted' },
   { value: 'company_document.reviewed', label: 'Company document reviewed' },
+  { value: 'provisioning.retry', label: 'Provisioning retry' },
   { value: 'tenant.operational_company.mapped', label: 'Tenant operational company mapped' },
   { value: 'tenant.notifications.updated', label: 'Tenant notification settings updated' },
   { value: 'tenant.notifications.smtp_test_sent', label: 'Tenant SMTP test sent' },

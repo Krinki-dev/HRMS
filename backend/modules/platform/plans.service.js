@@ -295,7 +295,7 @@ async function validatePromoCode(code) {
 function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0 } = {}) {
   if (!Array.isArray(plans) || !modulePricing || !discounts) throw new Error('Plan pricing catalog is unavailable');
   if (typeof planSlug !== 'string' || !planSlug.trim()) throw new Error('A valid plan is required');
-  if (!BILLING_MONTHS.has(Number(billingMonths))) throw new Error('Billing period must be 1, 6, 12 or 24 months');
+  if (!BILLING_MONTHS.has(Number(billingMonths))) throw new Error('Billing period must be 1, 3, 6, 12 or 24 months');
   billingMonths = Number(billingMonths);
   if (!Number.isSafeInteger(employeeCount) || employeeCount < 0 || employeeCount > 1000000) {
     throw new Error('Employee count must be a whole number between 0 and 1,000,000');
@@ -448,6 +448,19 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}, db 
   const moduleDiscountMeta = {
     __renewalMode: meta.renewalMode === 'auto' ? 'auto' : 'manual',
     __paymentMethod: meta.paymentMethod || null,
+    __renewalSnapshot: {
+      version: 1,
+      planSlug: plan.slug,
+      employeeCount: Number(priceResult.employeeCount),
+      baseMonthlyPaise: Number(breakdown.base_monthly_paise),
+      bundleDiscountPct: Number(breakdown.bundle_discount_pct || 0),
+      addons: (breakdown.addons || []).map((addon) => ({
+        module: String(addon.module),
+        type: addon.type,
+        unitPaise: Number(addon.unit_paise),
+        monthlyPaise: Number(addon.monthly_paise),
+      })),
+    },
   };
 
   const json = JSON.stringify({
