@@ -454,6 +454,37 @@ async function inspectCentralTenantReferences({
       legacyUnscopedKycRows = Number(legacy.rows[0].count || 0);
     }
 
+    if (requireTables('employees.central_kyc_id->Central central_kyc_records.id', ['central_kyc_records'])) {
+      const employeeRows = await operationalPool.query(
+        `SELECT id::text AS employee_id, central_kyc_id::text AS central_kyc_id
+         FROM ${quoteIdentifier(sourceSchema)}.employees
+         WHERE company_id = $1 AND central_kyc_id IS NOT NULL`,
+        [companyId]
+      );
+      const kycIds = [...new Set(employeeRows.rows.map((row) => row.central_kyc_id).filter(Boolean))];
+      const kycResult = kycIds.length
+        ? await client.query(
+          `SELECT id::text AS id, tenant_id::text AS tenant_id, employee_id::text AS employee_id
+           FROM ${centralTable('central_kyc_records')} WHERE id::text = ANY($1::text[])`,
+          [kycIds]
+        )
+        : { rows: [] };
+      modelsQueried += 1;
+      const kycById = new Map(kycResult.rows.map((row) => [row.id, row]));
+      let missingKycRows = 0;
+      let crossTenantKycRows = 0;
+      let employeeMismatchRows = 0;
+      for (const row of employeeRows.rows) {
+        const kyc = kycById.get(row.central_kyc_id);
+        if (!kyc) missingKycRows += 1;
+        else {
+          if (kyc.tenant_id !== String(tenantId)) crossTenantKycRows += 1;
+          if (kyc.employee_id !== row.employee_id) employeeMismatchRows += 1;
+        }
+      }
+      checks.push({ id: 'employees.central_kyc_id->Central central_kyc_records.id', missingKycRows, crossTenantKycRows, employeeMismatchRows });
+    }
+
     if (requireTables('Central central_user_index.user_id', ['central_user_index'])) {
       const result = await client.query(
         `SELECT user_id::text AS user_id FROM ${centralTable('central_user_index')}
