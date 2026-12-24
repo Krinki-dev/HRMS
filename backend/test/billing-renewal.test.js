@@ -186,6 +186,7 @@ test('rejects legacy checkout metadata with missing or coerced numeric snapshot 
     { ...valid, employeeCount: null },
     { ...valid, employeeCount: '25' },
     { ...valid, price: { breakdown: { ...valid.price.breakdown, base_monthly_paise: null } } },
+    { ...valid, price: { breakdown: { ...valid.price.breakdown, addons: [{ ...valid.price.breakdown.addons[0], unit_paise: null }] } } },
     { ...valid, selectedAddons: ['fieldforce', 'fieldforce'] },
     { ...valid, selectedAddons: ['../fieldforce'] },
   ]) {
