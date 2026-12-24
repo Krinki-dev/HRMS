@@ -12,6 +12,7 @@ const kycTenantMigration = fs.readFileSync(path.join(root, 'db-migrations/202611
 const bootstrap = fs.readFileSync(path.join(root, 'prisma/central_schema.sql'), 'utf8');
 const platformAuditMigration = fs.readFileSync(path.join(root, 'db-migrations/20261207_platform_admin_audit_logs.sql'), 'utf8');
 const candidateVerificationRlsMigration = fs.readFileSync(path.join(root, 'db-migrations/20261216_candidate_verification_rls_policies.sql'), 'utf8');
+const migrationJobStateMigration = fs.readFileSync(path.join(root, 'db-migrations/20261224213000_tenant_migration_job_state.sql'), 'utf8');
 
 const centralTables = [
   'tenants',
@@ -35,11 +36,12 @@ const centralTables = [
 
 test('Central Prisma models include the RLS inventory, platform audit log and candidate consent records', () => {
   const models = [...centralPrisma.matchAll(/model\s+(\w+)\s*\{/g)].map((match) => match[1]);
-  assert.equal(models.length, 20);
+  assert.equal(models.length, 21);
   for (const table of centralTables) assert.ok(models.includes(table), `missing Prisma model ${table}`);
   assert.ok(models.includes('platform_admin_audit_logs'), 'missing Prisma model platform_admin_audit_logs');
   assert.ok(models.includes('candidate_verification_sessions'), 'missing candidate verification session model');
   assert.ok(models.includes('candidate_verification_consent_events'), 'missing candidate consent event model');
+  assert.ok(models.includes('tenant_migration_job_state'), 'missing mutable migration worker state model');
 });
 
 test('every Central table has RLS enabled and an explicit policy in the migration', () => {
@@ -142,4 +144,15 @@ test('candidate verification sessions and consent events have tenant-scoped RLS 
   assert.ok(candidateVerificationRlsMigration.includes("tenant_id::text = current_setting('app.current_tenant', true)"));
   assert.ok(!candidateVerificationRlsMigration.includes('FOR ALL'));
   assert.ok(!candidateVerificationRlsMigration.includes('FOR DELETE'));
+});
+
+
+test('tenant migration worker state has platform-only RLS in upgrade and fresh-install paths', () => {
+  for (const source of [migrationJobStateMigration, bootstrap]) {
+    assert.match(source, /ALTER TABLE public\\.tenant_migration_job_state ENABLE ROW LEVEL SECURITY;/);
+    assert.match(source, /CREATE POLICY tenant_migration_job_state_platform_admin ON public\\.tenant_migration_job_state/);
+    assert.match(source, /current_setting\\('jwt\\.claims\\.is_platform_admin', true\\) = 'true'/);
+  }
+  assert.match(migrationJobStateMigration, /lease_token_hash VARCHAR\\(64\\)/);
+  assert.match(migrationJobStateMigration, /FOR ALL/);
 });
