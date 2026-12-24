@@ -282,8 +282,8 @@ function buildAnnouncementAudienceReferenceQuery({ sourceSchema, reference = OPE
     SELECT
       (SELECT COUNT(*) FROM normalized WHERE parsed_ids IS NULL OR jsonb_typeof(parsed_ids) IS DISTINCT FROM 'array')::text AS malformed_audience_rows,
       (SELECT COUNT(*) FROM normalized WHERE audience_type IS NULL OR audience_type NOT IN ('all', 'specific'))::text AS invalid_audience_type_rows,
-      (SELECT COUNT(*) FROM normalized WHERE audience_type = 'all' AND jsonb_array_length(ids) > 0)::text AS all_audience_with_ids_rows,
-      (SELECT COUNT(*) FROM normalized WHERE audience_type = 'specific' AND jsonb_array_length(ids) = 0)::text AS specific_audience_empty_rows,
+      (SELECT COUNT(*) FROM normalized WHERE parsed_ids IS NOT NULL AND jsonb_typeof(parsed_ids) = 'array' AND audience_type = 'all' AND jsonb_array_length(ids) > 0)::text AS all_audience_with_ids_rows,
+      (SELECT COUNT(*) FROM normalized WHERE parsed_ids IS NOT NULL AND jsonb_typeof(parsed_ids) = 'array' AND audience_type = 'specific' AND jsonb_array_length(ids) = 0)::text AS specific_audience_empty_rows,
       COUNT(*) FILTER (WHERE audience_user.id IS NULL)::text AS missing_user_rows,
       COUNT(*) FILTER (WHERE audience_user.id IS NOT NULL AND audience_user.company_id IS DISTINCT FROM $1)::text AS cross_company_user_rows
     FROM expanded
