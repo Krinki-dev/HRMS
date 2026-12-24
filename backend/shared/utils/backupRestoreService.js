@@ -107,7 +107,7 @@ async function restoreBackupToIsolatedDatabase({
         COUNT(DISTINCT n.nspname)::int AS schema_count
       FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+      WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
     `);
     if (Number(targetState.rows[0]?.object_count || 0) !== 0
         || Number(targetState.rows[0]?.schema_count || 0) > 1) {
@@ -170,11 +170,14 @@ async function restoreBackupToIsolatedDatabase({
         COUNT(*) FILTER (WHERE c.relkind IN ('r', 'p'))::int AS table_count,
         COUNT(*) FILTER (WHERE c.relkind = 'S')::int AS sequence_count,
         COUNT(*) FILTER (WHERE c.relkind IN ('v', 'm'))::int AS view_count,
-        (SELECT COUNT(*)::int FROM pg_catalog.pg_constraint
-         WHERE contype = 'f' AND convalidated = false) AS unvalidatedForeignKeyCount
+        (SELECT COUNT(*)::int
+           FROM pg_catalog.pg_constraint fk
+           JOIN pg_catalog.pg_namespace fn ON fn.oid = fk.connamespace
+          WHERE fk.contype = 'f' AND fk.convalidated = false
+            AND fn.nspname !~ '^pg_' AND fn.nspname <> 'information_schema') AS unvalidatedForeignKeyCount
       FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+      WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
     `);
     const result = verification.rows[0] || {};
     if (Number(result.table_count || 0) === 0) {
