@@ -45,16 +45,11 @@ const authMiddleware = async (req, res, next) => {
     let isPlatformAdmin = false;
     let indexedTenantId = null;
     let indexedPrincipalId = null;
-    let indexedTenantStorage = null;
 
     try {
       const central = getCentralClient();
       const rows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
-        SELECT ui.id, ui.is_platform_admin, ui.company_id,
-          t.id AS storage_tenant_id, t.plan, t.db_mode, t.db_url,
-          t.schema_name, t.storage_tier, t.storage_status,
-          t.local_db_type, t.local_db_host, t.local_db_port,
-          t.local_db_name, t.local_db_user, t.local_db_pass
+        SELECT ui.id, ui.is_platform_admin, ui.company_id
         FROM central_user_index ui
         INNER JOIN tenants t ON t.id = ui.company_id
         WHERE ui.user_id = ${decoded.id}::uuid
@@ -70,15 +65,6 @@ const authMiddleware = async (req, res, next) => {
         isPlatformAdmin = rows[0].is_platform_admin === true;
         indexedTenantId = rows[0].company_id || null;
         indexedPrincipalId = rows[0].id || null;
-        indexedTenantStorage = {
-          id: rows[0].storage_tenant_id, plan: rows[0].plan,
-          db_mode: rows[0].db_mode, db_url: rows[0].db_url,
-          schema_name: rows[0].schema_name, storage_tier: rows[0].storage_tier,
-          storage_status: rows[0].storage_status, local_db_type: rows[0].local_db_type,
-          local_db_host: rows[0].local_db_host, local_db_port: rows[0].local_db_port,
-          local_db_name: rows[0].local_db_name, local_db_user: rows[0].local_db_user,
-          local_db_pass: rows[0].local_db_pass,
-        };
       }
       // Zero or multiple matches fail closed: no tenant binding, no privilege.
     } catch (e) {
@@ -90,10 +76,26 @@ const authMiddleware = async (req, res, next) => {
     // of bypassing revocation or trusting the tenant selected by the hostname.
     if (decoded.tokenVersion !== undefined) {
       let sessionDb = req.db;
-      if (isPlatformAdmin && indexedTenantStorage &&
+      if (isPlatformAdmin && indexedTenantId &&
           (!sessionDb?.users?.findFirst || req.tenant?.id !== indexedTenantId)) {
         try {
-          sessionDb = await resolveTenantDB(indexedTenantStorage, req, res);
+          // Fetch connection details only for a verified Platform Admin whose
+          // token-version check cannot use the already-bound tenant database.
+          const central = getCentralClient();
+          const tenantRows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
+            SELECT id, plan, db_mode, db_url, schema_name, storage_tier,
+              storage_status, local_db_type, local_db_host, local_db_port,
+              local_db_name, local_db_user, local_db_pass
+            FROM tenants
+            WHERE id = ${indexedTenantId}::uuid
+              AND storage_status = 'ready'
+              AND deleted_at IS NULL
+            LIMIT 1
+          `);
+          if (tenantRows.length !== 1) {
+            return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
+          }
+          sessionDb = await resolveTenantDB(tenantRows[0], req, res);
         } catch (error) {
           console.warn('[Auth] Platform Admin session database could not be resolved:', error.message);
           return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
