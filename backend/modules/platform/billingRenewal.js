@@ -142,11 +142,16 @@ function buildRenewalSnapshotFromCheckoutMetadata(metadata) {
       metadata.selectedAddons.some((module) => typeof module !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(module)) ||
       new Set(metadata.selectedAddons).size !== metadata.selectedAddons.length ||
       !Array.isArray(breakdown?.addons)) return null;
+  if (breakdown.addons.some((addon) =>
+    !addon || typeof addon.module !== 'string' ||
+    typeof addon.unit_paise !== 'number' || !Number.isSafeInteger(addon.unit_paise) ||
+    typeof addon.monthly_paise !== 'number' || !Number.isSafeInteger(addon.monthly_paise)
+  )) return null;
   const addons = breakdown.addons.map((addon) => ({
-    module: String(addon?.module || ''),
-    type: addon?.type,
-    unitPaise: Number(addon?.unit_paise),
-    monthlyPaise: Number(addon?.monthly_paise),
+    module: addon.module,
+    type: addon.type,
+    unitPaise: addon.unit_paise,
+    monthlyPaise: addon.monthly_paise,
   }));
   const selected = [...metadata.selectedAddons].map(String).sort();
   const priced = addons.map((addon) => addon.module).sort();
