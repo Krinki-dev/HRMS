@@ -3,8 +3,8 @@
 **Purpose:** This file is the operating contract for every ChatGPT session that changes the HRMS repository. Read it before inspecting, planning, editing, or committing HRMS work.
 
 **Canonical repository:** `Krinki-dev/HRMS`  
-**Only working branch:** `fix/gap-batch-0094-0112-2026-12-21`  
-**Only active pull request:** [PR #33](https://github.com/Krinki-dev/HRMS/pull/33)  
+**Only working branch:** `audit/generated-prisma-duplicate-disposition-2026-12-24`  
+**Only active pull request:** [PR #34](https://github.com/Krinki-dev/HRMS/pull/34)  
 **Canonical GAP register:** `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`
 
 ## 1. Mandatory start-of-session loading
@@ -13,44 +13,51 @@ At the beginning of **every new HRMS chat/session**, before doing any project wo
 
 1. Open and read this entire file: `HRMS_Blueprint/00_CHATGPT_SESSION_START_RULES.md`.
 2. Open and read the current canonical GAP register: `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`, including its latest status/ledger and any continuation notes.
-3. Inspect the current state of the one allowed branch and PR #33 (head SHA, open/closed state, latest commits, and changed files).
+3. Inspect the current state of the one allowed branch and PR #34 (head SHA, open/closed state, latest commits, and changed files).
 4. Read the latest batch/continuation notes and relevant source files before editing.
 5. State the current position briefly: active batch, latest commit, GAPs already covered, and next recorded GAPs to address.
 6. If this file or the canonical register cannot be accessed, **stop and ask for access/the file**. Do not invent project state and do not ask the user to repeat rules already written here.
 
 Do not rely on a partial chat transcript, an old summary, or memory instead of refreshing these repository documents. Memory is a reminder to load the source documents; this file and the master register are the project source of truth.
 
-## 2. Testing and fixture-edit permissions — narrowly scoped owner override (2026-12-23)
+## 2. Testing permissions and evidence reuse
 
-The owner originally prohibited all test execution and test-file edits. On 2026-12-23, the owner gave a narrow explicit override for the current P3 failure-clearance task: correct the test fixtures/contracts that are necessary to clear those recorded failing checks, then perform the specifically authorized static 88-model inventory test after the P3 failures are cleared.
+The owner has explicitly authorized the following verification for the current Platform Admin audit:
+- Backend test suite.
+- Frontend production build.
+- Targeted disposable PostgreSQL integration checks.
+- Targeted browser/UI verification where a suitable test deployment and account are available.
 
-- This override is **not** general permission to run the full suite, E2E/browser/smoke tests, migrations, production checks, or arbitrary CI workflows.
-- Do not manually dispatch/rerun workflows unless the owner separately authorizes that action. A push may trigger configured automation automatically; distinguish automatic CI evidence from tests personally run in this session.
-- The static 88-model inventory test is limited to schema/manifest/matrix parity; it is not tenant-isolation proof and cannot promote any model to VERIFIED.
-- Test-fixture edits must remain limited to reproducing/correcting the explicitly authorized P3 failures. Do not add unrelated tests or fixtures.
-- All other tests remain prohibited unless the owner explicitly authorizes them.
+Boundaries:
+- This permission does not authorize test-file edits, production database access, production migrations, live payments, deployment, or destructive operations.
+- Do not manually dispatch or rerun GitHub workflows unless separately authorized. A repository push may trigger configured CI automatically; label it as automatic CI, not a test personally run in this chat.
+- Run a shared test suite once and map its coverage to every relevant GAP. Reuse evidence when the application source commit is unchanged; do not repeat identical tests under separate module names.
+- Retest only when relevant source changes, the prior evidence does not cover the affected behavior, or a failure requires confirmation.
+- Never mark a GAP verified/closed solely because an aggregate CI workflow passes. Record exact scope and residual coverage.
 
-**Status language:** distinguish `Code changed`, `fixture changed`, `static inventory test run`, and `automatic CI result`. Never mark a model VERIFIED or a GAP closed solely because a static inventory assertion or aggregate CI passes.
+Current evidence is recorded in the Master GAP Register and PR #34.
 
-## 3. Work only through the already-recorded GAPs first
+## 3. Scope, root-cause deduplication and the canonical register
 
-- The first priority is to cover **all GAPs already recorded** in the canonical master GAP register.
-- Do not start unrelated enhancements, new feature ideas, refactors, or newly discovered scope while recorded GAPs remain unaddressed, unless a recorded GAP requires that dependency or the owner explicitly reprioritizes.
-- Work in batches of approximately **8–10 recorded GAPs**. Review each candidate against current source before changing it; avoid duplicate fixes where the code already addresses the issue.
-- A GAP may be marked code-fixed only when the relevant source change has actually been committed. Keep it separate from verified/closed status.
-- Where evidence is insufficient or a change would be unsafe/speculative, record the blocker and the precise evidence/decision needed. Do not invent a fix just to close a GAP.
-- Preserve a running ledger with canonical total, code-fixed, open/not-started, blocked/needs decision, and any separately verified status. Since testing is prohibited, do not move a GAP to verified/closed on the basis of unrun tests.
-- Update the master GAP register and PR #33 description/notes after each completed batch, including what changed, what remains open, and the no-test status.
+- Current owner-approved audit scope: **Platform Admin only**. Do not start audits of other HRMS modules until the owner asks.
+- Maintain one canonical issue document: `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`. Do not create a separate audit document for each module or batch.
+- Create or retain one GAP per distinct root cause. If one root cause affects several modules or screens, list every affected area under that same GAP; do not create repeated module-specific GAPs.
+- If a new observation is residual scope of an existing GAP, update that existing GAP instead of assigning a new number.
+- Add a new GAP number only when source evidence establishes a genuinely distinct root cause.
+- Work in substantial, coherent batches. Re-read the canonical register and relevant source before each batch; do not repeat completed discovery.
+- Distinguish confirmed source defects, architecture/lifecycle gaps, test-coverage gaps, and withdrawn false positives.
+- Audit findings are not code fixes. Do not change application source or tests unless the owner separately authorizes implementation.
 
 ## 4. Git and pull-request boundaries
 
-- Use **only** branch `fix/gap-batch-0094-0112-2026-12-21` and the existing PR #33.
-- Never create another branch or PR for this work.
+- Use only branch `audit/generated-prisma-duplicate-disposition-2026-12-24` and the existing [PR #34](https://github.com/Krinki-dev/HRMS/pull/34).
+- The owner explicitly approved expanding this existing audit branch/PR to include the Platform Admin audit. PR #34 is the single PR for the duplicate-file disposition and this Platform Admin audit.
+- Do not create another branch or PR for individual modules, batches, or findings.
 - Never commit to, push to, or otherwise modify `main`.
-- Never merge PR #33. Merge requires the owner's explicit instruction.
-- Before updating a file, fetch its latest branch content and current blob SHA. Do not overwrite from stale copies.
-- Keep commits focused and descriptive. Do not amend/rewrite history unless explicitly authorized.
-- If the expected branch or PR is missing/renamed/closed, stop and report; do not silently create a replacement.
+- Never merge PR #34. Merge requires the owner's explicit instruction.
+- Before updating a file, fetch its latest branch content and current blob SHA. Use a fast-forward update with the expected branch head; do not overwrite concurrent changes.
+- Keep the Master GAP Register as the single issue record. Update the existing PR description rather than opening another PR.
+- If the expected branch or PR is missing, renamed, or closed, stop and report; do not silently create a replacement.
 
 ## 5. Change scope and safety
 
@@ -63,25 +70,35 @@ The owner originally prohibited all test execution and test-file edits. On 2026-
 
 ## 6. Communication and continuity
 
-- The owner is not a programmer and should not have to repeat standing instructions. Explain technical outcomes in clear Hindi unless the owner switches language.
-- Do actual repository work when asked to continue; avoid empty progress messages.
-- Give concise, evidence-based updates after meaningful batches. Distinguish clearly between: inspected, code changed, committed, automatically triggered by platform, and verified (only if the owner later changes the no-test rule and authorizes verification).
-- Never claim work is complete when only some files/GAPs were reviewed.
-- Never ask the owner to repeat known branch, PR, batch-size, testing, or safety constraints.
-- If the owner corrects a process mistake, acknowledge it, reverse unauthorized changes where safe, and update this document/memory so it is not repeated.
+- The owner is not a programmer. Explain progress and decisions in clear Hindi unless the owner switches language.
+- Make technical choices within the authorized scope; do not repeatedly ask the owner to choose between implementation details.
+- Ask the owner only when explicit authorization, product policy, legal/compliance interpretation, or a material business decision is genuinely required.
+- Give concise, evidence-based updates after meaningful batches. Distinguish inspected, source-confirmed, code changed, committed, automatic CI, personally run tests, and verified.
+- Do not claim an audit or fix is complete while material scope remains unchecked.
+- If the owner corrects a process mistake, acknowledge it and update this document and memory so it is not repeated.
 
-## 7. Current baseline at document creation
+## 7. Current baseline
 
-- Work is on the one allowed side branch and PR #33; `main` must remain untouched.
-- Batch 30 included GAP-0085 notification audience authorization hardening and a master-register update.
-- The owner has clarified that test execution and test-file edits are prohibited. Earlier automatic workflow output is historical feedback only; it does not authorize further testing.
-- The next session must refresh the latest branch/PR/register state and continue with the remaining recorded GAPs, not restart the project or ask the owner to restate the rules.
+- PR #33 was merged and closed. Do not attempt to reopen it.
+- Current authorized target: branch `audit/generated-prisma-duplicate-disposition-2026-12-24`, PR #34, base `main`. The PR head before this consolidated audit update was `3f7a246deff391810ced441db800af61c1753aef`.
+- PR #34 originally dispositioned all 18 same-basename groups: 0 safe deletions; all groups retained with reasons.
+- The owner has now explicitly approved expanding PR #34 to include the Platform Admin audit. Platform Admin is the only active audit scope.
+- Current PR #34 head automatic CI: Backend Tests passed; Tenant Migration PostgreSQL Integration passed; Supabase preview was skipped. The frontend source is unchanged from base commit `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
+- PostgreSQL baseline generation on the same application source baseline passed on disposable PostgreSQL 16 and uploaded a review-only artifact; this does not establish a committed canonical deployment migration history.
+- No application source, test file, production database, migration, deployment, or customer data was changed by this audit.
 
----
+## 8. Owner-approved consolidated audit rule (2026-12-24)
 
-**Instruction to the assistant:** Read this file and the canonical GAP register at the start of every HRMS session. Follow the restrictions above as hard constraints, not optional preferences.
+The owner requires a low-overhead workflow:
+- One Master GAP Register for all findings.
+- One authorized working branch and one consolidated PR for the current audit.
+- One integrated test-analysis plan; shared tests are run once and their evidence is reused across affected modules.
+- One GAP per distinct root cause, with all affected modules/screens listed under it. Reopen or extend an existing GAP when a finding is residual to that root cause.
+- No new per-module audit documents, duplicate GAP numbers, or separate PRs for each batch.
+- The assistant should make technical choices within scope and ask the owner only for decisions/permissions that cannot safely be inferred.
 
+PR #34 is the owner-approved current audit PR. It must not be merged without explicit owner approval.
 
-## 8. Owner-approved duplicate-file audit exception (2026-12-24)
+ duplicate-file audit exception (2026-12-24)
 
 The owner explicitly authorized a separate branch and pull request for the duplicate-file cleanup batch. This is a one-task exception to Section 4's prior single-branch/PR restriction; it does not authorize changes to `main`, merging the new PR, unrelated GAP implementation, test execution, generated Prisma client edits, database/schema/migration work, or deployment. PR #33 is already merged and cannot be reopened. Continue using the new audit PR for this duplicate-file disposition only; do not merge without owner approval.
