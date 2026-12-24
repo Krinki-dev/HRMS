@@ -1443,6 +1443,8 @@ router.get('/tenants/:id/migration-preview', async (req, res) => {
     });
     const inventory = await inspectTenantMigration({
       databaseUrl: source.databaseUrl,
+      centralDatabaseUrl: process.env.CENTRAL_DATABASE_URL,
+      centralSchema: 'public',
       tenantId,
       gstin: tenant.gstin,
       pan: tenant.pan,
