@@ -280,6 +280,60 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     evidence: 'Operational schema; employee and appraisal cycle must share company.',
   },
   {
+    id: 'regularization_requests.employee_id',
+    table: 'regularization_requests',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Active Attendance request lifecycle; the request inherits tenant ownership from its employee.',
+  },
+  {
+    id: 'compoff_records.employee_id',
+    table: 'compoff_records',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Legacy/dormant Comp-Off rows remain attributable only through their employee; no automatic row deletion.',
+  },
+  {
+    id: 'tds_declarations.employee_id',
+    table: 'tds_declarations',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Employee TDS declarations inherit ownership from the employee record.',
+  },
+  {
+    id: 'temp_auth_tokens.user_id',
+    table: 'temp_auth_tokens',
+    scopeAlias: 'user',
+    parents: [
+      { alias: 'user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Legacy temporary auth tokens are user-owned; token expiry/consumption state must be preserved or explicitly invalidated during cutover.',
+  },
+  {
+    id: 'fnf_settlements.employee_id',
+    table: 'fnf_settlements',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'FNF settlement employee is the tenant ownership anchor; exit and payslip pairing remain separately deferred.',
+  },
+  {
+    id: 'expense_claims.employee_id',
+    table: 'expense_claims',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Expense claims inherit tenant ownership from the employee; payslip pairing remains separately deferred.',
+  },
+  {
     id: 'appraisals.employee_id+cycle_id',
     table: 'appraisals',
     scopeAlias: 'cycle',
@@ -297,17 +351,13 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
   { id: 'departments.head_id', table: 'departments', field: 'head_id', reason: 'Scalar actor/employee semantics and active writer contract require confirmation.' },
-  { id: 'regularization_requests.employee_id', table: 'regularization_requests', field: 'employee_id', reason: 'No direct company column or declared FK; employee-root path needs dedicated manifest query.' },
-  { id: 'tds_declarations.employee_id', table: 'tds_declarations', field: 'employee_id', reason: 'Employee-only scalar ownership; orphan rows cannot be attributed to a company without an approved secondary anchor.' },
-  { id: 'temp_auth_tokens.user_id', table: 'temp_auth_tokens', field: 'user_id', reason: 'Scalar Operational user reference; active lifecycle and physical constraint need explicit reconciliation.' },
-  { id: 'compoff_records.employee_id', table: 'compoff_records', field: 'employee_id', reason: 'Schema-only/dormant lifecycle; owner and active path unconfirmed.' },
-  { id: 'fnf_settlements.employee_id/exit_id/payslip_id', table: 'fnf_settlements', field: 'employee_id,exit_id,payslip_id', reason: 'Multiple scalar parents and dormant lifecycle require explicit ownership and employee/exit pairing.' },
+  { id: 'fnf_settlements.exit_id/payslip_id', table: 'fnf_settlements', field: 'exit_id,payslip_id', reason: 'Employee ownership is anchored by employee_id; exit and payslip pairing need same-employee validation through multi-hop parents.' },
   { id: 'leave_encashments.payslip_id', table: 'leave_encashments', field: 'payslip_id', reason: 'Optional payslip must be bound to the same employee and company; employee/leave-type pair is checked separately.' },
   { id: 'asset_allocations.allocated_by', table: 'asset_allocations', field: 'allocated_by', reason: 'Allocator is an actor reference; authorized user/employee identity contract requires separate review.' },
   { id: 'candidate_onboarding_invites.created_by', table: 'candidate_onboarding_invites', field: 'created_by', reason: 'Actor UUID domain is not established by the scalar field; resolve user/employee semantics before checking.' },
   { id: 'expense_items.claim_id', table: 'expense_items', field: 'claim_id', reason: 'Claim parent has no direct company column; ownership path through claim employee needs a multi-hop query.' },
   { id: 'compliance_files.filing_id', table: 'compliance_files', field: 'filing_id', reason: 'Schema-only/dormant file metadata; filing/company lifecycle not mounted.' },
-  { id: 'expense_claims.employee_id/payslip_id', table: 'expense_claims', field: 'employee_id,payslip_id', reason: 'Employee/payslip pairing needs same-employee validation; payslip ownership is multi-hop through employee/payroll run.' },
+  { id: 'expense_claims.payslip_id', table: 'expense_claims', field: 'payslip_id', reason: 'Employee ownership is anchored by employee_id; optional payslip must be bound to the same employee through a multi-hop relation.' },
   { id: 'interviews.interviewer_ids', table: 'interviews', field: 'interviewer_ids', reason: 'Opaque JSON/string ID collection; encoding and actor domain must be approved.' },
   { id: 'interview_feedback.interviewer_id', table: 'interview_feedback', field: 'interviewer_id', reason: 'Actor authorization must be resolved through the same-company interview assignment.' },
   { id: 'audit_logs.user_id/record_id', table: 'audit_logs', field: 'user_id,record_id', reason: 'Actor identity and polymorphic target require explicit entity-type/ownership contract.' },
