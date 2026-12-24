@@ -55,7 +55,7 @@ function buildEmptyTargetGuardSql() {
       SELECT 1
       FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+      WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
         AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
     ) THEN
       RAISE EXCEPTION 'HRMS restore refused: target database is not empty';
@@ -63,7 +63,7 @@ function buildEmptyTargetGuardSql() {
     IF EXISTS (
       SELECT 1
       FROM pg_catalog.pg_namespace n
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'public')
+      WHERE n.nspname !~ '^pg_' AND n.nspname NOT IN ('information_schema', 'public')
     ) THEN
       RAISE EXCEPTION 'HRMS restore refused: target contains a pre-existing user schema';
     END IF;
