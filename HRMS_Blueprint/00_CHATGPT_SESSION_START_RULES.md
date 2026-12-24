@@ -151,3 +151,15 @@ The owner has explicitly asked to continue the complete HRMS audit while they ar
 - Keep earlier GAP-0003/0004/0005/0006 residuals visible and accurately dispositioned; this scope expansion does not close them or authorize unsafe migration/copy/cutover/restore operations.
 - No Railway/Supabase access, production/customer database, production migration/restore, deployment, live payment, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun is authorized by this scope expansion.
 - Distinguish source-confirmed, code-changed, test-added, automatic CI, and live-runtime verified. Never claim live verification without a connected staging environment.
+
+
+## 13. Latest owner sequencing correction — finish GAP-0003/0004/0005/0006 first (2026-12-24)
+
+The owner has now explicitly clarified the sequencing again: continue code-level work on GAP-0003, GAP-0004, GAP-0005 and GAP-0006 first. Section 12's temporary authorization to proceed with GAP-0002 and other module audits is superseded by this newer instruction. Do not begin or continue any other HRMS module audit until these four GAPs have been completed or their remaining non-code dependencies have been explicitly dispositioned with the owner.
+
+- Continue only within the existing PR #34 and branch `audit/generated-prisma-duplicate-disposition-2026-12-24`; keep the single canonical Master GAP Register.
+- Batch 88 added executable same-employee multi-hop checks for Attendance leave applications, FNF exit/payslip, leave-encashment payslip and expense-claim payslip references. Five Operational references and 12 Central cross-database references remain deferred.
+- The latest code commit at this checkpoint is `57309714dfab67328ea25ad2b117a41bddf440a3`; Batch 88 unit and disposable PostgreSQL integration tests are added but automatic CI has not yet been verified. Do not report them as passed until a normal automatic PR workflow run covers the exact code head.
+- GAP-0004 remains inventory-only (`copyAllowed=false`). No copy engine, destination writes, promotion, write freeze/final sync, cutover or rollback is implemented or authorized. Keep paid activation fail-closed.
+- Preserve the existing no-production-operations boundary: no production/customer DB operations, migration, restore, deployment, payment, SMTP delivery, DNS/SSL mutation, customer data copy, or manual workflow dispatch/rerun without separate explicit authorization.
+- `main` must remain untouched; PR #34 must remain open and unmerged until explicit approval.
