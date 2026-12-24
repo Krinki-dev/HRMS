@@ -85,7 +85,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 - The owner has now explicitly approved expanding PR #34 to include the Platform Admin audit. Platform Admin is the only active audit scope.
 - Automatic CI on documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` passed Backend Tests and Tenant Migration PostgreSQL Integration; Supabase preview was skipped. The frontend source is unchanged from application baseline `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
 - PostgreSQL baseline generation on the same application source baseline passed on disposable PostgreSQL 16 and uploaded a review-only artifact; this does not establish a committed canonical deployment migration history.
-- Platform Admin source fixes and directly relevant regression tests are owner-authorized in PR #34. Batch 75 implemented the primary remediation; Batch 76 hardened malformed billing snapshots and deleted operational-company selection. Current code head before the Batch 76 register/rules documentation-only commits: `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47`. Automatic Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration all passed for that source head: runs `51605563512`, `51605563535`, `51605563539` respectively. No production database, migration execution, deployment, live payment, DNS/SSL operation, or customer data operation is authorized.
+- Platform Admin source fixes and directly relevant regression tests are owner-authorized in PR #34. Batch 75 implemented the primary remediation; Batch 76 hardened malformed billing snapshots and deleted operational-company selection. Application source head after Batch 79: `2bb94da828118c50b5816f7d2fe3edca53f88a48`. Automatic Backend Tests (919 passed, 0 failed), Frontend Build + Platform Admin browser tests (11 passed, 0 failed), and Tenant Migration PostgreSQL Integration all passed on this head: runs `51606780638`, `51606780612`, `51606780640` respectively. No production database, migration execution, deployment, live payment, DNS/SSL operation, or customer data operation is authorized.
 
 ## 8. Owner-approved consolidated audit rule (2026-12-24)
 
@@ -102,11 +102,21 @@ PR #34 is the owner-approved current audit PR. It must not be merged without exp
 
 ## 9. Continuation checkpoint (2026-12-24)
 
-- Latest recorded implementation batch: Batch 76 — renewal snapshot validation and operational-company soft-delete filtering.
-- New related tests: `backend/test/platform-operational-company.test.js`; additional cases in `backend/test/billing-renewal.test.js`.
+- Latest recorded implementation batch: Batch 79 — least-privilege Platform Admin auth credential lookup and captured-order amount binding for legacy renewal fallback.
+- Related regression tests include `backend/test/platform-operational-company.test.js`, `backend/test/platform-admin-authorization.test.js`, and `backend/test/billing-renewal.test.js`.
 - New helper: `backend/modules/platform/operationalCompanyResolver.js`.
-- Batch 77 automatic CI: Backend Tests, Frontend Build/Platform Admin browser tests, and Tenant Migration PostgreSQL Integration all passed on application source head `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47` (runs `51605563512`, `51605563535`, `51605563539`).
+- Batch 77 historical CI passed on source head `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47` (runs `51605563512`, `51605563535`, `51605563539`). Batch 80 final CI passed on source head `2bb94da828118c50b5816f7d2fe3edca53f88a48`: Backend Tests 919/919 (run `51606780638`), Frontend Build and 11 browser tests (run `51606780612`), Tenant Migration PostgreSQL Integration (run `51606780640`).
 - GAP-0005 remains partial; safe missing-bootstrap reconstruction requires an owner-approved recovery/credential policy.
 - GAP-0160 remains open; DNS ownership and SSL readiness require a selected provider and deployment integration.
 - GAP-0003, GAP-0004 and GAP-0006 remain architecture/operational blockers, not code-only closures.
 - Do not merge PR #34. Do not start other module audits until the owner authorizes the next scope.
+
+
+## 10. Final Platform Admin implementation checkpoint (2026-12-24)
+
+- Batch 78: Central identity lookup no longer selects tenant database connection credentials. A second tenant-storage lookup occurs only after Central identity confirms Platform Admin status and a token-version check needs lazy home-tenant DB resolution. Regression contract added to `backend/test/platform-admin-authorization.test.js`.
+- Batch 79: legacy captured-checkout renewal fallback now selects `amount_paise` and requires strict equality with `metadata.price.total_paise` before accepting the snapshot. Mismatched, missing, coerced or unsafe totals fail closed. Regression cases added to `backend/test/billing-renewal.test.js`.
+- Batch 80: Automatic CI passed on final application source head `2bb94da828118c50b5816f7d2fe3edca53f88a48`: Backend Tests 919 passed / 0 failed; Frontend Build and Platform Admin browser tests 11 passed / 0 failed; Tenant Migration PostgreSQL Integration passed. No workflow was manually dispatched or rerun.
+- These CI checks ran on disposable test databases/browser runtime only. No local tests were personally run in this chat; the results are automatic GitHub Actions evidence.
+- Live deployed Platform Root browser/auth session and live multi-company SMTP delivery remain unverified because no staging deployment/account is connected. No production environment was used.
+- Do not merge PR #34. Do not begin PR #35 or another module audit until the owner authorizes it.
