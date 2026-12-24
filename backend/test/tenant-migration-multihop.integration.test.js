@@ -1,0 +1,125 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { Pool } = require('pg');
+const { inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+
+const databaseUrl = process.env.TENANT_MIGRATION_TEST_DATABASE_URL;
+const quoteIdentifier = (value) => '"' + String(value).replace(/"/g, '""') + '"';
+
+test('checks employee-mediated attendance, FNF, leave and expense references in PostgreSQL', {
+  skip: !databaseUrl && 'TENANT_MIGRATION_TEST_DATABASE_URL is not configured',
+}, async () => {
+  const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
+  const sourceSchema = `mh_src_${suffix}`;
+  const destinationSchema = `mh_dst_${suffix}`;
+  const tenantId = randomUUID();
+  const companyId = randomUUID();
+  const otherCompanyId = randomUUID();
+  const employeeId = randomUUID();
+  const otherEmployeeId = randomUUID();
+  const employeeInOtherCompanyId = randomUUID();
+  const leaveApplicationId = randomUUID();
+  const exitId = randomUUID();
+  const payslipId = randomUUID();
+  const missingId = randomUUID();
+  const pool = new Pool({ connectionString: databaseUrl });
+
+  try {
+    await pool.query(`CREATE SCHEMA ${quoteIdentifier(sourceSchema)}`);
+    await pool.query(`CREATE SCHEMA ${quoteIdentifier(destinationSchema)}`);
+    await pool.query(`
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.companies (
+        id UUID PRIMARY KEY, gstin TEXT, pan TEXT
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.employees (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL REFERENCES ${quoteIdentifier(sourceSchema)}.companies(id)
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL, leave_application_id UUID
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_applications (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.employee_exits (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.payslips (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.fnf_settlements (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL, exit_id UUID NOT NULL, payslip_id UUID
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_encashments (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL, payslip_id UUID
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.expense_claims (
+        id UUID PRIMARY KEY, employee_id UUID NOT NULL, payslip_id UUID
+      );
+    `);
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.companies (id, gstin, pan)
+       VALUES ($1, '29ABCDE1234F1Z5', 'ABCDE1234F'), ($2, '27FGHIJ5678K1Z5', 'FGHIJ5678K')`,
+      [companyId, otherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.employees (id, company_id) VALUES ($1, $2), ($3, $2), ($4, $5)`,
+      [employeeId, companyId, otherEmployeeId, employeeInOtherCompanyId, otherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, employee_id) VALUES ($1, $2)`,
+      [leaveApplicationId, otherEmployeeId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.attendance (id, employee_id, leave_application_id)
+       VALUES ($1, $2, $3), ($4, $2, $5)`,
+      [randomUUID(), employeeId, leaveApplicationId, randomUUID(), missingId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.employee_exits (id, employee_id) VALUES ($1, $2)`,
+      [exitId, otherEmployeeId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.payslips (id, employee_id) VALUES ($1, $2)`,
+      [payslipId, otherEmployeeId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.fnf_settlements (id, employee_id, exit_id, payslip_id)
+       VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), employeeId, exitId, payslipId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_encashments (id, employee_id, payslip_id) VALUES ($1, $2, $3)`,
+      [randomUUID(), employeeId, payslipId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.expense_claims (id, employee_id, payslip_id) VALUES ($1, $2, $3)`,
+      [randomUUID(), employeeId, missingId]
+    );
+
+    const result = await inspectTenantMigration({
+      databaseUrl,
+      tenantId,
+      gstin: '29ABCDE1234F1Z5',
+      pan: 'ABCDE1234F',
+      sourceSchema,
+      destinationSchema,
+    });
+    const checks = new Map(result.multiHopLogicalReferences.map((item) => [item.id, item]));
+    assert.equal(checks.get('attendance.leave_application_id->leave_applications.employee_id').crossEmployeeReferenceRows, 1);
+    assert.equal(checks.get('attendance.leave_application_id->leave_applications.employee_id').missingReferenceRows, 1);
+    assert.equal(checks.get('fnf_settlements.exit_id->employee_exits.employee_id').crossEmployeeReferenceRows, 1);
+    assert.equal(checks.get('fnf_settlements.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
+    assert.equal(checks.get('leave_encashments.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
+    assert.equal(checks.get('expense_claims.payslip_id->payslips.employee_id').missingReferenceRows, 1);
+    assert.equal(result.summary.logicalReferenceViolationCount >= 6, true);
+    assert.equal(result.copyAllowed, false);
+    assert.ok(result.blockers.some((item) => item.includes('missing parents or cross-company references')));
+  } finally {
+    await pool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(sourceSchema)} CASCADE`);
+    await pool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(destinationSchema)} CASCADE`);
+    await pool.end();
+  }
+});
