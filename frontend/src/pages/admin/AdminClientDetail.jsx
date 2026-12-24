@@ -701,6 +701,7 @@ export default function AdminClientDetail() {
           </div>
 
           {selectedCompanyId ? (
+          <>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div className="form-group" style={{ gridColumn: '1/-1' }}>
               <label className="form-label">SMTP host *</label>
@@ -759,7 +760,7 @@ export default function AdminClientDetail() {
               ⚠ SMTP saved but not yet verified. Click &quot;Send test email&quot; to verify.
             </div>
           )}
-          </div>
+          </>
           ) : (
             <div className="card-sub" style={{ padding: '14px 0' }}>
               Select an operational company above before viewing, saving, or testing its SMTP configuration.
