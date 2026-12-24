@@ -169,7 +169,9 @@ async function restoreBackupToIsolatedDatabase({
       SELECT
         COUNT(*) FILTER (WHERE c.relkind IN ('r', 'p'))::int AS table_count,
         COUNT(*) FILTER (WHERE c.relkind = 'S')::int AS sequence_count,
-        COUNT(*) FILTER (WHERE c.relkind IN ('v', 'm'))::int AS view_count
+        COUNT(*) FILTER (WHERE c.relkind IN ('v', 'm'))::int AS view_count,
+        (SELECT COUNT(*)::int FROM pg_catalog.pg_constraint
+         WHERE contype = 'f' AND convalidated = false) AS unvalidatedForeignKeyCount
       FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
@@ -178,12 +180,16 @@ async function restoreBackupToIsolatedDatabase({
     if (Number(result.table_count || 0) === 0) {
       throw new Error('Restore command completed but no user tables were found in the isolated target.');
     }
+    if (Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0) !== 0) {
+      throw new Error('Restore completed with unvalidated foreign-key constraints.');
+    }
     return {
       restored: true,
       targetDatabase: target.databaseName,
       tableCount: Number(result.table_count || 0),
       sequenceCount: Number(result.sequence_count || 0),
       viewCount: Number(result.view_count || 0),
+      unvalidatedForeignKeyCount: Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0),
       integrity: 'PostgreSQL transaction committed; application-level parity still requires a separate restore drill.',
     };
   } finally {
