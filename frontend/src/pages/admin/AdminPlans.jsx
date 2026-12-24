@@ -25,8 +25,8 @@ export default function AdminPlans() {
     queryFn:  adminApi.getStats,
     staleTime: 60_000,
   });
-  const stats = statsRes?.data || {};
-  const bp    = stats.byPlan || {};
+  const stats = statsRes || {};
+  const bp    = stats.byPlanActive || {};
 
 
   const { data: plansRes, isLoading: plansLoading, error: plansError, refetch: refetchPlans } = useQuery({
@@ -38,12 +38,13 @@ export default function AdminPlans() {
   const gstRate = plansRes?.data?.gstRate || plansRes?.gstRate || 0;
 
 
+  const paidPlans = catalogPlans.filter((plan) => !['free', 'trial'].includes(plan.slug || plan.id));
+  const paidClients = paidPlans.reduce((total, plan) => total + Number(bp[plan.slug || plan.id] || 0), 0);
+  const chartPlans = [...catalogPlans, ...(catalogPlans.some((plan) => plan.slug === 'trial') ? [] : [{ id: 'trial', slug: 'trial', name: 'Trial' }])];
   const MRR = Object.fromEntries(catalogPlans.map((plan) => {
     const key = plan.slug || plan.id;
     const count = Number(bp[key] || 0);
-    const monthlyPriceRupees = plan.base_price_paise != null
-      ? Number(plan.base_price_paise) / 100
-      : Number(plan.price || 0);
+    const monthlyPriceRupees = plan.base_price_paise != null ? Number(plan.base_price_paise) / 100 : 0;
     return [key, count * monthlyPriceRupees];
   }));
   const totalMRR = Object.values(MRR).reduce((s, v) => s + v, 0);
@@ -90,7 +91,7 @@ export default function AdminPlans() {
         {/* Paid clients */}
         <div className="stat-card">
           <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--admin-accent)', letterSpacing: '-0.02em' }}>
-            {(bp.starter || 0) + (bp.pro || 0) + (bp.enterprise || 0)}
+            {paidClients}
           </div>
           <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Paid clients</div>
         </div>
@@ -99,8 +100,7 @@ export default function AdminPlans() {
         <div className="stat-card">
           <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--admin-accent)', letterSpacing: '-0.02em' }}>
             {(() => {
-              const paid = (bp.starter || 0) + (bp.pro || 0) + (bp.enterprise || 0);
-              return paid > 0 ? fmt(Math.round(totalMRR / paid)) : '—';
+              return paidClients > 0 ? fmt(Math.round(totalMRR / paidClients)) : '—';
             })()}
           </div>
           <div style={{ fontSize: 10, color: 'var(--admin-text-soft)', marginTop: 4, fontWeight: 500 }}>Avg. revenue / client</div>
@@ -112,13 +112,9 @@ export default function AdminPlans() {
       <div className="card" style={{ padding: '16px 20px', marginBottom: 16 }}>
         <div className="form-label" style={{ marginBottom: 16 }}>Market Share</div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', height: 80, marginBottom: 8 }}>
-          {[
-            { key: 'free',       label: 'Free' },
-            { key: 'trial',      label: 'Trial' },
-            { key: 'starter',    label: 'Starter' },
-            { key: 'pro',        label: 'Pro' },
-            { key: 'enterprise', label: 'Enterprise' },
-          ].map(({ key, label }) => {
+          {chartPlans.map((plan) => {
+            const key = plan.slug || plan.id;
+            const label = plan.name;
             const count = bp[key] || 0;
             const max   = Math.max(...Object.values(bp || {}), 1);
             const pct   = Math.round((count / max) * 100);
@@ -139,14 +135,8 @@ export default function AdminPlans() {
           })}
         </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'space-around' }}>
-          {[
-            { key: 'free',       label: 'Free' },
-            { key: 'trial',      label: 'Trial' },
-            { key: 'starter',    label: 'Starter' },
-            { key: 'pro',        label: 'Pro' },
-            { key: 'enterprise', label: 'Enterprise' },
-          ].map(({ key, label }) => (
-            <div key={key} style={{ flex: 1, textAlign: 'center', fontSize: 9, color: 'var(--admin-text-soft)' }}>{label}</div>
+          {chartPlans.map((plan) => (
+            <div key={plan.id} style={{ flex: 1, textAlign: 'center', fontSize: 9, color: 'var(--admin-text-soft)' }}>{plan.name}</div>
           ))}
         </div>
       </div>
@@ -166,7 +156,7 @@ export default function AdminPlans() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{plan.name}</div>
-                  {plan.tag && <span className="badge badge-info" style={{ fontSize: 9, marginTop: 3, display: 'inline-block' }}>{plan.tag}</span>}
+                  {plan.badge && <span className="badge badge-info" style={{ fontSize: 9, marginTop: 3, display: 'inline-block' }}>{plan.badge}</span>}
                 </div>
                 <span style={{ background: `${color}18`, color, fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 4 }}>
                   {count} client{count !== 1 ? 's' : ''}
@@ -174,8 +164,8 @@ export default function AdminPlans() {
               </div>
 
               <div style={{ fontSize: 20, fontWeight: 800, marginBottom: 4 }}>
-                {plan.price ? `₹${plan.price.toLocaleString('en-IN')}` : 'Custom'}
-                {plan.period && <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--admin-text-soft)' }}>/{plan.period}</span>}
+                {plan.base_price_paise == null ? 'Custom quote' : `₹${(Number(plan.base_price_paise) / 100).toLocaleString('en-IN')}`}
+                {plan.base_price_paise != null && <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--admin-text-soft)' }}>/month</span>}
               </div>
 
               {rev > 0 && (
@@ -185,7 +175,7 @@ export default function AdminPlans() {
               )}
 
               <div style={{ borderTop: '0.5px solid rgba(0,0,0,0.07)', paddingTop: 10, marginBottom: 10 }}>
-                {(plan.features || []).map((f, i) => (
+                {(plan.highlights || []).map((f, i) => (
                   <div key={i} style={{ display: 'flex', gap: 5, fontSize: 11, color: 'var(--admin-text-secondary)', padding: '2px 0' }}>
                     <span style={{ color: 'var(--admin-success)' }}>✓</span> {f}
                   </div>
@@ -194,7 +184,7 @@ export default function AdminPlans() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 10, color: 'var(--admin-text-soft)' }}>
-                  {plan.maxEmployees ? `Up to ${plan.maxEmployees} employees` : 'Unlimited employees'}
+                  {plan.employee_cap ? `Up to ${plan.employee_cap} employees` : 'Unlimited employees'}
                 </span>
                 <button className="btn-sm"
                   onClick={() => setEditPlan(isEdit ? null : planKey)}>
