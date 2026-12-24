@@ -263,3 +263,26 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
   assert.equal(result.payroll_bonuses.scope, 'dependent');
   assert.deepEqual(result.payroll_bonuses.via, ['payroll_runs']);
 });
+
+test('classifies keyed OTP, global reference and retained shared tables explicitly', () => {
+  const result = classifyTenantTables({
+    tables: ['otp_store', 'pt_slabs', 'lwf_rules', 'portal_urls', 'system_logs', 'sync_conflict_logs'],
+    columns: [
+      { table_name: 'otp_store', column_name: 'identifier' },
+      { table_name: 'pt_slabs', column_name: 'state' },
+      { table_name: 'lwf_rules', column_name: 'state' },
+      { table_name: 'portal_urls', column_name: 'portal' },
+      { table_name: 'system_logs', column_name: 'event_type' },
+      { table_name: 'sync_conflict_logs', column_name: 'record_id' },
+    ],
+    foreignKeys: [],
+  });
+  assert.equal(result.otp_store.scope, 'keyed');
+  assert.equal(result.otp_store.disposition.key, 'tenant_company_otp_identifier');
+  assert.equal(result.pt_slabs.scope, 'global_reference');
+  assert.equal(result.pt_slabs.disposition.copyMode, 'seed_all_rows');
+  assert.equal(result.lwf_rules.scope, 'global_reference');
+  assert.equal(result.portal_urls.scope, 'global_reference');
+  assert.equal(result.system_logs.scope, 'retained_shared');
+  assert.equal(result.sync_conflict_logs.scope, 'retained_shared');
+});
