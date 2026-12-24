@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
 const { OPERATIONAL_MODEL_MANIFEST } = require('../modules/platform/tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
 
@@ -346,4 +346,23 @@ test('builds safe JSON interviewer ownership and assignment checks', () => {
   assert.match(queries.feedbackSql, /unassigned_feedback_rows/);
   assert.match(queries.feedbackSql, /scoped_feedback\.parsed_ids \? scoped_feedback\.interviewer_id/);
   assert.throws(() => buildInterviewActorReferenceQueries({ sourceSchema: 'tenant_source;DROP' }), /invalid/);
+});
+
+
+test('Central migration inventory fails closed when no Central connection is supplied', async () => {
+  const result = await inspectCentralTenantReferences({
+    tenantId: '11111111-1111-4111-8111-111111111111',
+    companyId: '22222222-2222-4222-8222-222222222222',
+    operationalPool: { query: async () => { throw new Error('must not query Operational DB'); } },
+    sourceSchema: 'tenant_source',
+  });
+  assert.equal(result.checks.length, 0);
+  assert.equal(result.unresolved.length, 1);
+  await assert.rejects(() => inspectCentralTenantReferences({
+    centralDatabaseUrl: 'https://example.invalid/db',
+    tenantId: '11111111-1111-4111-8111-111111111111',
+    companyId: '22222222-2222-4222-8222-222222222222',
+    operationalPool: { query: async () => [] },
+    sourceSchema: 'tenant_source',
+  }), /PostgreSQL only/);
 });
