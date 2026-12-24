@@ -190,3 +190,11 @@ The owner has now explicitly clarified the sequencing again: continue code-level
 - Both directions are now checked within the read-only Central transaction plus Operational read-only queries. KYC payload/PII is not selected or returned; only IDs and aggregate integrity counts are used.
 - The deferred Operational references are now two: polymorphic `audit_logs.record_id` and opaque announcement/survey audience collections. The latest source code commit is `03b5b7308a2df0a9aebc6c004b0f686dc5747ee5`; automatic CI is pending.
 - Continue only GAP-0003/0004/0005/0006 work in PR #34. Do not start another module audit. Keep paid shared-to-dedicated activation fail-closed and do not perform production/customer operations.
+
+
+## 17. GAP-0004 typed audit-log record references (2026-12-24)
+
+- Batch 92 replaces the polymorphic `audit_logs.record_id` blanket blocker with a checked `record_type` map grounded in current writers. Employee/candidate/invite/document target types are resolved to their actual same-company tables; date/year and no-target audit labels are retained as non-relational labels.
+- Unknown or NULL record types with non-NULL record IDs, missing target rows, and cross-company targets block migration. `audit_logs.user_id` remains checked separately as a same-company actor.
+- The only remaining deferred Operational reference is the opaque `announcements.audience_ids` / `surveys.audience_ids` collection. Do not infer its serialization or recipient domain.
+- Latest source code commit: `d853d1ac6af1bf892b0b13a7de1aa3edbab0cdb0`; Batch 92 CI is pending. Continue only GAP-0003/0004/0005/0006 work; no other module audit or production/customer operation.
