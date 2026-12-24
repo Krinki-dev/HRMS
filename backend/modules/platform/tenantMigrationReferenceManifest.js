@@ -312,9 +312,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
   {
     id: 'audit_logs.user_id',
     table: 'audit_logs',
-    scopeAlias: 'user',
+    scopeAlias: 'audit_actor',
     parents: [
-      { alias: 'user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+      { alias: 'audit_actor', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
     ],
     evidence: 'Optional audit actor user, when present, must belong to the same company; polymorphic record_id remains deferred.',
   },
