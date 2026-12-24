@@ -386,6 +386,7 @@ async function inspectCentralTenantReferences({
     transactionOpen = true;
     // This inventory is invoked only by the Platform Admin migration-preview route.
     // Keep the privileged RLS context inside the same read-only transaction.
+    await client.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
     await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
     const columnsResult = await client.query(
       'SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = $1',
