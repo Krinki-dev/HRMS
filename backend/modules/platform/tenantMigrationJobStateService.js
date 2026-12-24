@@ -193,6 +193,9 @@ async function transitionTenantMigrationJob(pool, {
   const safeWorkerId = assertWorkerId(workerId);
   const tokenHash = hashLeaseToken(leaseToken);
   if (typeof nextPhase !== 'string') throw new TypeError('nextPhase is required.');
+  if (!Object.values(ALLOWED_TRANSITIONS).some((phases) => phases.includes(nextPhase))) {
+    throw new TypeError('nextPhase is not an allowed worker transition; cutover completion requires separate owner approval.');
+  }
   if (errorCode !== null && (typeof errorCode !== 'string' || !errorCode.trim() || errorCode.trim().length > 128)) {
     throw new TypeError('errorCode must contain 1 to 128 non-whitespace characters.');
   }
