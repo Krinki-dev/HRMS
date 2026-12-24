@@ -486,7 +486,7 @@ const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
   { id: 'backup_config.company_id/tenant_db_config.company_id', disposition: 'retain_in_central', reason: 'These configuration rows are Central tenant metadata and are not copied into Operational schemas; tenant existence is checked.' },
   { id: 'company_document_reviews.document_id/tenant_id', disposition: 'retain_in_central', reason: 'Both parents remain Central; the inventory checks document existence and same-tenant equality before migration.' },
   { id: 'payment_orders.invoice_id/tenant_id', disposition: 'retain_in_central', reason: 'Orders and invoices remain Central; the inventory checks invoice existence and same-tenant equality.' },
-  { id: 'company_documents.uploaded_by/company_document_reviews.reviewer_id', disposition: 'retain_central_actor_reference', reason: 'Actor UUIDs are Central-side metadata without a declared Operational-user relation; preserve unchanged and never reinterpret as Operational user IDs.' },
+  { id: 'company_document_reviews.reviewer_id', disposition: 'retain_central_platform_actor', reason: 'Reviewer UUID is a Central platform-admin actor reference without a declared Operational-user relation; preserve unchanged in Central.' },
   { id: 'tenant_migration_jobs.requested_by_email', disposition: 'retain_central_audit_label', reason: 'Email is a non-relational audit label; preserve unchanged in the Central migration ledger.' },
   { id: 'platform_admin_audit_logs.actor_user_id/target_id', disposition: 'retain_central_audit_history', reason: 'Central platform audit actors and polymorphic targets remain in Central; no Operational copy or ID rewrite is performed.' },
 ]);
