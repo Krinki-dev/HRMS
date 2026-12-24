@@ -61,7 +61,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 
 ## 5. Change scope and safety
 
-- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. Directly related regression-test additions/updates are authorized for the current Platform Admin batch; do not modify unrelated tests or fixtures.
+- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. The owner has now explicitly authorized code-level remediation and directly related regression-test additions/updates for GAP-0003, GAP-0004, GAP-0005 and GAP-0006 on the existing PR #34 branch. Do not start another HRMS module audit until these four GAPs' remaining code-level dependencies have been completed or explicitly dispositioned. Do not modify unrelated tests or fixtures.
 - No production database access or data changes, schema changes, migrations, seed operations, deployment, infrastructure changes, billing/payment operations, or destructive/customer-data actions without explicit owner authorization.
 - Do not enable dormant or hard-disabled functionality merely because code appears incomplete. Respect security, privacy, consent, compliance, and release gates.
 - Prefer minimal, targeted, auditable changes. Preserve tenant isolation, authorization checks, fail-closed behavior, and privacy boundaries.
@@ -120,3 +120,15 @@ PR #34 is the owner-approved current audit PR. It must not be merged without exp
 - These CI checks ran on disposable test databases/browser runtime only. No local tests were personally run in this chat; the results are automatic GitHub Actions evidence.
 - Live deployed Platform Root browser/auth session and live multi-company SMTP delivery remain unverified because no staging deployment/account is connected. No production environment was used.
 - Do not merge PR #34. Do not begin PR #35 or another module audit until the owner authorizes it.
+
+## 11. Owner direction — finish platform-critical GAPs before other module audits (2026-12-24)
+
+The owner explicitly instructed that GAP-0003, GAP-0004, GAP-0005 and GAP-0006 receive their code-level remediation first. Do not start any other HRMS module audit until this work is completed or every remaining item is explicitly identified as requiring a genuine owner policy/provider decision or separate runtime/production authorization. Preserve the existing historical GAP IDs; future audits must reconcile against the Master GAP Register and must not reopen the same root cause as a duplicate new GAP.
+
+Batch 81 implementation evidence:
+- GAP-0003: migrate-deploy.js now rejects noncanonical timestamp directories, missing migration.sql, empty SQL and SQL Server syntax. Disposable PostgreSQL 16 baseline workflow passed on commit 51235a911748908da5d35ce72168a4f3e5d7640d; it remains review-only and is not a populated-installation upgrade.
+- GAP-0004: no unsafe generic copy engine was added. The inventory remains copyAllowed=false; a reviewed all-table ownership manifest, migration/security baseline, write quiescence/final-sync and rollback are prerequisites.
+- GAP-0005: existing bounded lease-protected retry remains fail-closed; new pure recovery-state tests cover duplicate/missing/mismatched bootstrap records. Missing admin/credential reconstruction still needs a secure owner-approved invitation/recovery policy.
+- GAP-0006: isolated PostgreSQL restore service and CLI added. The CLI is disabled in production and requires an empty hrms_restore_* database plus explicit database-name confirmation. Tests cover safety and mocked transaction flow; no actual restore drill or customer restore was run.
+- Automatic CI on commit 51235a911748908da5d35ce72168a4f3e5d7640d passed Backend Tests 929/929, Tenant PostgreSQL Baseline Generation, Tenant Migration PostgreSQL Integration and Frontend Build (runs 51608645394, 51608645398, 51608645426, 51608645423). Commits after that SHA added additional guard checks and the restore CLI; those later commits are not covered by those CI runs. No manual workflow dispatch/rerun.
+- Latest code/documentation must remain on branch audit/generated-prisma-duplicate-disposition-2026-12-24 and PR #34. Do not merge. Do not run production migrations, production restores, deployments, payments, DNS/SSL changes or customer-data operations without separate explicit authorization.
