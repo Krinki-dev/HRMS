@@ -494,7 +494,7 @@ exports.createSubscriptionOrder = async (req, res) => {
     const { planSlug, selectedAddons = [], billingMonths = 1, promoCode, method = 'razorpay', renewalMode = 'manual' } = req.body || {};
     if (method !== 'razorpay') return sendError(res, ERROR_CODES.VALIDATION, 'Only Razorpay is available at launch.', 503);
     if (renewalMode !== 'manual') return sendError(res, ERROR_CODES.VALIDATION, 'Only manual renewal is supported.', 400);
-    if (!planSlug || !Array.isArray(selectedAddons) || selectedAddons.length > 20 || ![1, 6, 12, 24].includes(Number(billingMonths))) {
+    if (!planSlug || !Array.isArray(selectedAddons) || selectedAddons.length > 20 || ![1, 3, 6, 12, 24].includes(Number(billingMonths))) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Invalid plan selection.', 400);
     }
     const tenant = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({

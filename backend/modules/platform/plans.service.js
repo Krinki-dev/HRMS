@@ -9,6 +9,7 @@ const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const { v4: uuidv4 }    = require('uuid');
 const logger            = require('../../shared/utils/logger');
+const { validateModulePricing, validateDiscountConfig, BILLING_MONTHS } = require('./platformPlanConfigValidation');
 
 // ── DB storage keys ──────────────────────────────────────────────────────────
 const KEY = {
@@ -230,8 +231,9 @@ async function getModulePricing() {
 }
 
 async function saveModulePricing(pricing, transaction = null) {
-  await _write(KEY.PRICING, { pricing }, transaction);
-  return pricing;
+  const validated = validateModulePricing(pricing);
+  await _write(KEY.PRICING, { pricing: validated }, transaction);
+  return validated;
 }
 
 // ── Discounts ─────────────────────────────────────────────────────────────────
@@ -241,8 +243,9 @@ async function getDiscounts() {
 }
 
 async function saveDiscounts(discounts, transaction = null) {
-  await _write(KEY.DISCOUNTS, { discounts }, transaction);
-  return discounts;
+  const validated = validateDiscountConfig(discounts);
+  await _write(KEY.DISCOUNTS, { discounts: validated }, transaction);
+  return validated;
 }
 
 // ── Promo Codes ───────────────────────────────────────────────────────────────
@@ -292,7 +295,7 @@ async function validatePromoCode(code) {
 function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0 } = {}) {
   if (!Array.isArray(plans) || !modulePricing || !discounts) throw new Error('Plan pricing catalog is unavailable');
   if (typeof planSlug !== 'string' || !planSlug.trim()) throw new Error('A valid plan is required');
-  if (![1, 6, 12, 24].includes(Number(billingMonths))) throw new Error('Billing period must be 1, 6, 12 or 24 months');
+  if (!BILLING_MONTHS.has(Number(billingMonths))) throw new Error('Billing period must be 1, 6, 12 or 24 months');
   billingMonths = Number(billingMonths);
   if (!Number.isSafeInteger(employeeCount) || employeeCount < 0 || employeeCount > 1000000) {
     throw new Error('Employee count must be a whole number between 0 and 1,000,000');

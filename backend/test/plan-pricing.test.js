@@ -114,3 +114,14 @@ test('rejects malformed add-on prices and discount configuration', () => {
   assert.throws(() => calculate({ selectedAddons: ['recruitment'], modulePricing: brokenPricing }), /Pricing is not configured/);
   assert.throws(() => calculate({ discounts: { tenure: [{ months: 12, pct: 150 }], bundle: {} }, billingMonths: 12 }), /Discount configuration/);
 });
+
+
+test('supports the three-month billing term exposed by the Pricing Manager', () => {
+  const result = calculate({ billingMonths: 3, selectedAddons: ['recruitment'] });
+  assert.equal(result.billingMonths, 3);
+  assert.equal(result.breakdown.gross_paise, 469900 * 3);
+});
+
+test('rejects a billing term outside the supported checkout periods', () => {
+  assert.throws(() => calculate({ billingMonths: 2 }), /Billing period/);
+});
