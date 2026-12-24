@@ -474,6 +474,23 @@ const OPERATIONAL_INTERVIEW_ACTOR_REFERENCES = Object.freeze([
 // These candidates are intentionally not queried by the same-schema checker.
 // Each needs a different ownership path, actor contract, or cross-database
 // authority decision. They remain explicit blockers until reviewed.
+const OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES = Object.freeze([
+  { recordType: 'employee', table: 'employees', targetCompanyColumn: 'company_id' },
+  { recordType: 'employee_lifecycle', table: 'employees', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_onboarding_documents', table: 'employees', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_documents', table: 'candidates', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_conversion', table: 'candidates', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_onboarding_invite', table: 'candidate_onboarding_invites', targetCompanyColumn: 'company_id' },
+  { recordType: 'employee_document', table: 'employee_documents', employeeJoin: true },
+]);
+
+const OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES = Object.freeze([
+  { recordType: 'attendance', reason: 'record_id stores a date label, not an attendance row UUID.' },
+  { recordType: 'leave_balances', reason: 'record_id stores a leave year label, not a leave-balance row UUID.' },
+  { recordType: 'kyc', reason: 'Current writer records the KYC action without a polymorphic record_id.' },
+  { recordType: 'tenant_branch_link', reason: 'Current writer records the branch-link request without a polymorphic record_id.' },
+]);
+
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'audit_logs.record_id', table: 'audit_logs', field: 'record_id', reason: 'Polymorphic target requires a discriminator-specific ownership query.' },
   { id: 'announcements.audience_ids/surveys.audience_ids', table: 'announcements', field: 'audience_ids', reason: 'Opaque audience collections; encoding and referenced actor/entity types require review.' },
@@ -534,6 +551,8 @@ module.exports = {
   OPERATIONAL_COMPOUND_REFERENCES,
   OPERATIONAL_MULTI_HOP_REFERENCES,
   OPERATIONAL_INTERVIEW_ACTOR_REFERENCES,
+  OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES,
+  OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES,
   CENTRAL_RETAINED_REFERENCE_DISPOSITIONS,
   OPERATIONAL_SCOPE_DISPOSITIONS,
   DEFERRED_LOGICAL_REFERENCES,
