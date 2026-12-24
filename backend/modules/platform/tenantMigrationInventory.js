@@ -257,8 +257,8 @@ function buildInterviewActorReferenceQueries({ sourceSchema }) {
 
 function buildAuditLogRecordReferenceQuery({ sourceSchema, reference }) {
   const identifierPattern = /^[a-z_][a-z0-9_]*$/i;
-  const identifiers = [sourceSchema, reference.table, reference.recordType, reference.targetCompanyColumn,
-    ...(reference.employeeJoin ? ['employee_documents', 'employee_id', 'employees', 'id', 'company_id'] : [])];
+  const identifiers = [sourceSchema, reference.table, reference.recordType,
+    ...(reference.employeeJoin ? ['employee_documents', 'employee_id', 'employees', 'id', 'company_id'] : [reference.targetCompanyColumn])];
   if (identifiers.some((value) => typeof value !== 'string' || !identifierPattern.test(value))) {
     throw new Error('Audit-log record reference manifest contains an invalid SQL identifier.');
   }
