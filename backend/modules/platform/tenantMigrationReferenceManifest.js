@@ -393,15 +393,72 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
   },
 ]);
 
+// Explicit employee-mediated references whose parent rows do not carry a
+// direct company_id relationship to the child. The employee is the ownership
+// anchor; every referenced parent must resolve to that exact same employee.
+const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
+  {
+    id: 'attendance.leave_application_id->leave_applications.employee_id',
+    table: 'attendance',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'leave_application_id',
+    parentTable: 'leave_applications',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational Prisma composite relation: attendance(employee_id, leave_application_id) references leave_applications(employee_id, id).',
+  },
+  {
+    id: 'fnf_settlements.exit_id->employee_exits.employee_id',
+    table: 'fnf_settlements',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'exit_id',
+    parentTable: 'employee_exits',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: false,
+    evidence: 'Operational schema: FNF exit and settlement must belong to the same employee.',
+  },
+  {
+    id: 'fnf_settlements.payslip_id->payslips.employee_id',
+    table: 'fnf_settlements',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'payslip_id',
+    parentTable: 'payslips',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational schema: optional FNF payslip must belong to the settlement employee.',
+  },
+  {
+    id: 'leave_encashments.payslip_id->payslips.employee_id',
+    table: 'leave_encashments',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'payslip_id',
+    parentTable: 'payslips',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational schema: optional leave-encashment payslip must belong to the encashment employee.',
+  },
+  {
+    id: 'expense_claims.payslip_id->payslips.employee_id',
+    table: 'expense_claims',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'payslip_id',
+    parentTable: 'payslips',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational schema: optional expense-claim payslip must belong to the claim employee.',
+  },
+]);
+
 // These candidates are intentionally not queried by the same-schema checker.
 // Each needs a different ownership path, actor contract, or cross-database
 // authority decision. They remain explicit blockers until reviewed.
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
-  { id: 'attendance.leave_application_id', table: 'attendance', field: 'leave_application_id', reason: 'The referenced leave application is employee-owned through its own employee_id; validate that both employee IDs match before copying.' },
-  { id: 'fnf_settlements.exit_id/payslip_id', table: 'fnf_settlements', field: 'exit_id,payslip_id', reason: 'Employee ownership is anchored by employee_id; exit and payslip pairing need same-employee validation through multi-hop parents.' },
-  { id: 'leave_encashments.payslip_id', table: 'leave_encashments', field: 'payslip_id', reason: 'Optional payslip must be bound to the same employee and company; employee/leave-type pair is checked separately.' },
-  { id: 'expense_claims.payslip_id', table: 'expense_claims', field: 'payslip_id', reason: 'Employee ownership is anchored by employee_id; optional payslip must be bound to the same employee through a multi-hop relation.' },
   { id: 'interviews.interviewer_ids', table: 'interviews', field: 'interviewer_ids', reason: 'Opaque JSON/string ID collection; encoding and actor domain must be approved.' },
   { id: 'interview_feedback.interviewer_id', table: 'interview_feedback', field: 'interviewer_id', reason: 'Actor authorization must be resolved through the same-company interview assignment.' },
   { id: 'audit_logs.record_id', table: 'audit_logs', field: 'record_id', reason: 'Polymorphic target requires a discriminator-specific ownership query.' },
@@ -462,6 +519,7 @@ const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
 module.exports = {
   OPERATIONAL_LOGICAL_REFERENCES,
   OPERATIONAL_COMPOUND_REFERENCES,
+  OPERATIONAL_MULTI_HOP_REFERENCES,
   OPERATIONAL_SCOPE_DISPOSITIONS,
   DEFERRED_LOGICAL_REFERENCES,
 };
