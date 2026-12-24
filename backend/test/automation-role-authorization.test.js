@@ -35,7 +35,7 @@ test('deleted system roles and missing Operational role records fail closed', ()
 
 test('every inline HR check in automation routes uses the trusted Operational system-role predicate', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../modules/automation/automation.routes.js'), 'utf8');
-  assert.doesNotMatch(source, /HR\\.includes\\(req\\.user\\.role\\)/);
-  assert.match(source, /function isTrustedHR\\(req\\)/);
-  assert.ok((source.match(/isTrustedHR\\(req\\)/g) || []).length >= 14);
+  assert.equal(source.includes('HR.includes(req.user.role)'), false);
+  assert.ok(source.includes('function isTrustedHR(req)'));
+  assert.ok(source.split('isTrustedHR(req)').length - 1 >= 14);
 });
