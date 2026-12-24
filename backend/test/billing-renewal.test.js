@@ -144,6 +144,27 @@ test('rebuilds a valid renewal snapshot from an older captured checkout order', 
   });
 });
 
+test('requires legacy checkout metadata total to match the captured payment order amount', () => {
+  const metadata = {
+    planSlug: 'pro',
+    selectedAddons: ['fieldforce'],
+    employeeCount: 25,
+    price: {
+      total_paise: 500000,
+      breakdown: {
+        base_monthly_paise: 349900,
+        bundle_discount_pct: 0,
+        addons: [{ module: 'fieldforce', type: 'per_employee', unit_paise: 2500, monthly_paise: 62500 }],
+      },
+    },
+  };
+  assert.ok(buildRenewalSnapshotFromCheckoutMetadata(metadata, 500000));
+  assert.equal(buildRenewalSnapshotFromCheckoutMetadata(metadata, 500001), null);
+  assert.equal(buildRenewalSnapshotFromCheckoutMetadata({
+    ...metadata, price: { ...metadata.price, total_paise: undefined },
+  }, 500000), null);
+});
+
 test('does not build a renewal snapshot when checkout add-ons and priced add-ons disagree', () => {
   const snapshot = buildRenewalSnapshotFromCheckoutMetadata({
     planSlug: 'pro',
