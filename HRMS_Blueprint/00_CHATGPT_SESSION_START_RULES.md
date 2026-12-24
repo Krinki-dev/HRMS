@@ -29,7 +29,7 @@ The owner has explicitly authorized the following verification for the current P
 - Targeted browser/UI verification where a suitable test deployment and account are available.
 
 Boundaries:
-- This permission does not authorize test-file edits, production database access, production migrations, live payments, deployment, or destructive operations.
+- The owner has now explicitly authorized application source fixes and directly relevant regression-test additions/updates for the recorded Platform Admin GAPs in PR #34. This does not authorize production database access, production migrations, live payments, deployment, or destructive operations.
 - Do not manually dispatch or rerun GitHub workflows unless separately authorized. A repository push may trigger configured CI automatically; label it as automatic CI, not a test personally run in this chat.
 - Run a shared test suite once and map its coverage to every relevant GAP. Reuse evidence when the application source commit is unchanged; do not repeat identical tests under separate module names.
 - Retest only when relevant source changes, the prior evidence does not cover the affected behavior, or a failure requires confirmation.
@@ -85,7 +85,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 - The owner has now explicitly approved expanding PR #34 to include the Platform Admin audit. Platform Admin is the only active audit scope.
 - Automatic CI on documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` passed Backend Tests and Tenant Migration PostgreSQL Integration; Supabase preview was skipped. The frontend source is unchanged from application baseline `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
 - PostgreSQL baseline generation on the same application source baseline passed on disposable PostgreSQL 16 and uploaded a review-only artifact; this does not establish a committed canonical deployment migration history.
-- No application source, test file, production database, migration, deployment, or customer data was changed by this audit.
+- Platform Admin source fixes and directly relevant regression tests are now owner-authorized in PR #34. No production database, migration execution, deployment, live payment, or customer data operation is authorized.
 
 ## 8. Owner-approved consolidated audit rule (2026-12-24)
 
