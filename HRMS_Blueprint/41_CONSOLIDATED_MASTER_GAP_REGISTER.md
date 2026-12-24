@@ -1469,3 +1469,15 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - **Residual GAP-0002 scope:** 87-model route/service/worker/raw-SQL/import/export path inventory and adversarial two-company coverage remain open. The current GAP-0002 register row's 70 NEEDS_RECHECK / 17 NOT_ASSESSED status must be reconciled against the newer 88-model GAP-0004 ownership manifest without conflating migration-copy ownership with runtime access-path proof.
 
 **Batch 87 disposition:** GAP-0162 has a targeted source fix and regression test; do not mark it verified until automatic Backend CI passes and route-level role escalation is verified. GAP-0002 remains OPEN P0.
+
+
+### Batch 88 — GAP-0004 employee-mediated reference validation (2026-12-24)
+
+- Added an explicit `OPERATIONAL_MULTI_HOP_REFERENCES` manifest for five references whose ownership must be proved through the same employee: `attendance.leave_application_id`, `fnf_settlements.exit_id`, `fnf_settlements.payslip_id`, `leave_encashments.payslip_id` and `expense_claims.payslip_id`.
+- `tenantMigrationInventory.js` now joins each child to the tenant-owned employee, resolves the referenced parent, and separately counts missing parent rows, cross-employee references and nullable references. A parent belonging to a different employee is a blocker even when both employees happen to belong to the same company.
+- Removed these five references from the deferred list. Remaining deferred references are now five Operational items (`employees.central_kyc_id`, `interviews.interviewer_ids`, `interview_feedback.interviewer_id`, `audit_logs.record_id`, and announcement/survey audience collections) plus 12 Central cross-database identity/document/payment references.
+- Added a unit regression test for SQL identifier safety and the generated owner/multi-hop predicates, plus a disposable PostgreSQL integration test that inserts valid, missing and cross-employee relationships across Attendance, FNF, Leave Encashment and Expense Claims.
+- The inventory remains strictly read-only (`inventoryOnly: true`, `copyAllowed: false`). This tranche does not implement or authorize a copy worker, destination writes, tenant promotion, write freeze, final sync, cutover or rollback.
+- Automatic CI has not yet been verified for this source tranche. The current code commit is `57309714dfab67328ea25ad2b117a41bddf440a3`; no local tests were run in this chat. The GitHub commit-run lookup returned no workflow runs for this SHA, so no pass/fail claim is made. Await the normal automatic PR CI; do not manually dispatch or rerun workflows.
+
+**Batch 88 disposition:** Five Operational employee-mediated links are now executable checks with regression coverage added. GAP-0004 remains OPEN P0: five Operational references and 12 Central references remain deferred, and durable copy/job/lease orchestration, security bootstrap, write-quiescence/final sync, row/checksum/FK parity, cutover and rollback are still absent. Paid shared-to-dedicated activation remains fail-closed. No other HRMS module audit is authorized until GAP-0003/0004/0005/0006 are completed or explicitly dispositioned.
