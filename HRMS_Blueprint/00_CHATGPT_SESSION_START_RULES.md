@@ -39,7 +39,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 
 ## 3. Scope, root-cause deduplication and the canonical register
 
-- Current owner-approved audit scope: **Platform Admin only**. Do not start audits of other HRMS modules until the owner asks.
+- Current owner-approved audit scope: **remaining HRMS modules sequentially**, beginning with GAP-0002 (Operational tenant isolation and role/permission controls). The owner explicitly expanded the scope on 2026-12-24; see section 12. Continue to reconcile all findings against the canonical Master GAP Register and avoid duplicate root-cause work.
 - Maintain one canonical issue document: `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`. Do not create a separate audit document for each module or batch.
 - Create or retain one GAP per distinct root cause. If one root cause affects several modules or screens, list every affected area under that same GAP; do not create repeated module-specific GAPs.
 - If a new observation is residual scope of an existing GAP, update that existing GAP instead of assigning a new number.
@@ -61,7 +61,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 
 ## 5. Change scope and safety
 
-- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. The owner has now explicitly authorized code-level remediation and directly related regression-test additions/updates for GAP-0003, GAP-0004, GAP-0005 and GAP-0006 on the existing PR #34 branch. Do not start another HRMS module audit until these four GAPs' remaining code-level dependencies have been completed or explicitly dispositioned. Do not modify unrelated tests or fixtures.
+- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. The owner has explicitly authorized code-level remediation and directly related regression-test additions/updates for the newly audited HRMS modules on the existing PR #34 branch, in addition to the previously authorized GAP-0003/0004/0005/0006 work. Do not modify unrelated tests or fixtures. See the latest owner override in section 12.
 - No production database access or data changes, schema changes, migrations, seed operations, deployment, infrastructure changes, billing/payment operations, or destructive/customer-data actions without explicit owner authorization.
 - Do not enable dormant or hard-disabled functionality merely because code appears incomplete. Respect security, privacy, consent, compliance, and release gates.
 - Prefer minimal, targeted, auditable changes. Preserve tenant isolation, authorization checks, fail-closed behavior, and privacy boundaries.
@@ -140,3 +140,14 @@ Batch 81 implementation evidence:
 - Batch 84 exact-head CI: source head 714680fdd2c8c72471a734db4520349219e2e013 passed Backend Tests 934/934 (0 failed, 0 skipped), Tenant PostgreSQL Baseline Generation, Tenant Migration PostgreSQL Integration and Frontend Build. Backend logs explicitly confirm both the one-time admin bootstrap recovery PostgreSQL integration and encrypted isolated PostgreSQL restore integration passed. Runs: 51610866977, 51610867052, 51610866988, 51610866980. The earlier run's one static assertion failure was fixed before this successful exact-head run.
 
 - Batch 86: GAP-0004's 88-model scope map is now deterministic: 1 root, 39 direct, 42 dependent, 1 keyed OTP, 3 global reference and 2 retained-shared tables; zero models remain schema_unlinked. Nine Operational multi-hop/actor references and 12 Central cross-database references remain deferred. The copy/cutover/rollback engine and write-quiescence/parity proof are still absent; keep paid activation blocked. Exact-head CI on 355a52de933a7a29bc174f51125743eae81cb548 passed Backend 937/937 (0 skipped), Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Frontend Build (runs 51614941079, 51614941021, 51614940949, 51614940979).
+
+## 12. Owner direction — expand audit to remaining HRMS modules (2026-12-24)
+
+The owner has explicitly asked to continue the complete HRMS audit while they are unavailable for Railway/Supabase access for the next 2–3 days. This supersedes the earlier sequencing restriction in section 11 that prohibited starting another module audit until GAP-0003/0004/0005/0006 were code-complete or dispositioned.
+
+- Begin with the next recorded P0 focus, GAP-0002: Operational tenant isolation and role/permission authorization. Reconcile prior Phases 109/143, issue #18, the current Master GAP Register, and current branch source before repeating discovery.
+- Continue sequentially through existing GAP IDs and module records. Add a new GAP ID only for a distinct, source-supported root cause; extend an existing GAP for residual scope of the same cause.
+- The owner has authorized directly related code fixes and regression tests for newly audited module findings in PR #34. Keep all work on branch `audit/generated-prisma-duplicate-disposition-2026-12-24` and update the single Master GAP Register.
+- Keep earlier GAP-0003/0004/0005/0006 residuals visible and accurately dispositioned; this scope expansion does not close them or authorize unsafe migration/copy/cutover/restore operations.
+- No Railway/Supabase access, production/customer database, production migration/restore, deployment, live payment, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun is authorized by this scope expansion.
+- Distinguish source-confirmed, code-changed, test-added, automatic CI, and live-runtime verified. Never claim live verification without a connected staging environment.
