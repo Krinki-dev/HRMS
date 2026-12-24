@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { OPERATIONAL_MODEL_MANIFEST } = require('../modules/platform/tenantMigrationModelManifest');
+const { OPERATIONAL_PRISMA_RELATIONS } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
 
 test('classifies direct company tables and descendants through foreign keys', () => {
   const result = classifyTenantTables({
@@ -285,4 +287,33 @@ test('classifies keyed OTP, global reference and retained shared tables explicit
   assert.equal(result.portal_urls.scope, 'global_reference');
   assert.equal(result.system_logs.scope, 'retained_shared');
   assert.equal(result.sync_conflict_logs.scope, 'retained_shared');
+});
+
+test('all 88 Operational models have a deterministic explicit ownership disposition', () => {
+  const tables = OPERATIONAL_MODEL_MANIFEST.map((model) => model.name);
+  const columns = OPERATIONAL_MODEL_MANIFEST
+    .filter((model) => model.expectedScope === 'direct' || model.expectedScope === 'root')
+    .map((model) => ({ table_name: model.name, column_name: 'company_id' }));
+  columns.push({ table_name: 'companies', column_name: 'id' });
+  const foreignKeys = OPERATIONAL_PRISMA_RELATIONS.map((relation) => ({
+    table_name: relation.table,
+    foreign_table_name: relation.foreignTable,
+    constraint_name: `${relation.table}_${relation.field}_manifest`,
+    child_columns: relation.childColumns,
+    parent_columns: relation.parentColumns,
+    is_validated: true,
+  }));
+  const result = classifyTenantTables({ tables, columns, foreignKeys });
+  const mismatches = OPERATIONAL_MODEL_MANIFEST
+    .filter((model) => {
+      const expected = model.expectedScope === 'root' ? 'direct' : model.expectedScope;
+      return result[model.name]?.scope !== expected;
+    })
+    .map((model) => ({
+      table: model.name,
+      expected: model.expectedScope,
+      actual: result[model.name]?.scope,
+    }));
+  assert.deepEqual(mismatches, []);
+  assert.equal(Object.keys(result).length, 88);
 });
