@@ -212,3 +212,9 @@ The owner has now explicitly clarified the sequencing again: continue code-level
 - Batch 94 validates active `announcements.audience_ids` against the existing Notifications service contract: JSON string array, `all`/`specific` consistency, and same-company user ownership. Historical users need to exist and remain in the same company; current active/deleted status is not required for historical records.
 - Malformed JSON, invalid audience type, empty specific audience, non-empty all audience, missing recipient and cross-company recipient are blockers. Unit and disposable PostgreSQL integration tests cover each case.
 - Only `surveys.audience_ids` remains deferred because no active survey writer/reader contract was found. Latest source code commit: `90be97c58e3a046077fdc58ef2fafe1ec927f774`; automatic CI is pending.
+
+
+## 20. GAP-0004 audience JSON count correction (2026-12-24)
+
+- Batch 95 prevents malformed JSON from being double-counted as a valid empty `specific` audience or non-empty `all` audience. Shape consistency is evaluated only when JSON parsed successfully as an array.
+- Latest source code commit: `f6a6231da78b14e58caaedeca4d6f5ecb8dacb0d`; exact-head CI is pending.
