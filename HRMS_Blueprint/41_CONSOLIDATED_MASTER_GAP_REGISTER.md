@@ -1390,9 +1390,9 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 
 #### GAP-0005 — Provisioning retry and bootstrap recovery
 
-- Existing bounded, lease-protected retry/reclaim logic was retained; it verifies exactly one existing company, one active Super Admin, the company/role relationship and the matching inactive Central identity before activation. It does not create users, companies, roles or passwords.
-- Added `backend/test/provisioning-recovery.test.js` for valid UUID/reason requirements and missing/duplicate/mismatched bootstrap-state rejection.
-- **Still PARTIAL:** a missing or ambiguous bootstrap cannot be reconstructed safely without an approved credential recovery policy (for example, an expiring one-time admin invitation/password-set flow and verified delivery channel). No password was generated or sent and no identity was recreated.
+- Existing bounded, lease-protected Platform Admin retry/reclaim logic verifies the existing company, active Super Admin, company/role relationship and matching inactive Central identity before activation. Added unit regression coverage in `backend/test/provisioning-recovery.test.js` for UUID/reason validation and missing/duplicate/mismatched bootstrap-state rejection.
+- The repository also already contains the separate secure one-time administrator bootstrap recovery flow: `adminBootstrapRecovery.js`, public request/complete routes, frontend request/reset pages, immutable operational company mapping, Central token-digest table migration, 20-minute expiry, single-use hashed token, lease/identity checks, generic anti-enumeration response, rate limiting, token revocation on SMTP failure and refresh-session version increment. The disposable PostgreSQL integration test `backend/test/admin-bootstrap-recovery-postgres.integration.test.js` passed in CI.
+- **Code-level disposition: COMPLETE for the documented supported scenario** — recovery of an existing active Super Admin whose tenant seed failed after company/user/role creation. The documented design deliberately does not recreate missing company/user/role records; incomplete or ambiguous tenant-side bootstrap remains fail-closed and requires manual support rather than guessing identity or credentials. The two additive Central SQL migrations and live SMTP configuration still need separately governed rollout; no production migration/email was performed.
 
 #### GAP-0006 — Backup and restore
 
@@ -1409,3 +1409,12 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - PR #34 remains open and unmerged. The current source changes are only on the authorized branch.
 
 **Batch 81 disposition:** GAP-0003 guard hardening, GAP-0005 recovery-state regression coverage and a non-production isolated restore implementation for GAP-0006 are in code. GAP-0004's data-copy engine and the residual operational/policy gates for GAP-0003/0005/0006 remain OPEN. Do not mark any of these four GAPs Verified Closed and do not start another module audit until their remaining code dependencies are addressed or explicitly dispositioned.
+
+
+### Batch 82 — GAP-0005 scope reconciliation and GAP-0006 real PostgreSQL restore test (2026-12-24)
+
+- Corrected GAP-0005's residual description after re-reading the actual implementation and runbook. The secure existing-administrator bootstrap recovery feature already exists and is not awaiting a new owner credential policy. Its disposable PostgreSQL integration test passed in Backend CI on commit 51235a911748908da5d35ce72168a4f3e5d7640d; log evidence: subtest "failed provisioning administrator can recover once with a short-lived email token" passed, and the full suite reported 929 passed, 0 failed, 0 skipped.
+- GAP-0005 code-level scope is complete for the supported recovery case. Missing company/user/role records remain explicitly ineligible in the runbook; that is a fail-closed boundary, not a requirement to auto-create identities.
+- Added `backend/test/backup-restore-postgres.integration.test.js`: on CI's disposable PostgreSQL service it creates a random `hrms_restore_*` database, encrypts a test dump using the existing AES-256-GCM envelope, invokes the actual psql restore path, checks the returned table/FK verification and asserts restored company/employee data. It drops only its own random test database in cleanup.
+- This new PostgreSQL restore integration test was committed after CI run 51608645394; it is not yet covered by an automatic CI result. No local PostgreSQL/psql runtime was available in this chat. No production/customer restore or DB operation was performed.
+- GAP-0006 remains partial until this integration test is run successfully and the broader provider/shared/Central/MinIO backup and recovery matrix is implemented.
