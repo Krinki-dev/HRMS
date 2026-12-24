@@ -228,3 +228,38 @@ test('builds a read-only inventory using the verified operational company UUID',
   assert.ok(calls.some((call) => call.params?.[0] === '11111111-1111-4111-8111-111111111111'));
   assert.ok(calls.every((call) => /^\s*SELECT/i.test(call.sql)), 'tenant data inventory must remain SELECT-only');
 });
+
+test('uses explicit compound-manifest anchors for scalar child-table ownership', () => {
+  const result = classifyTenantTables({
+    tables: [
+      'employees', 'leave_types', 'users', 'payroll_runs',
+      'leave_applications', 'regularization_requests', 'compoff_records',
+      'tds_declarations', 'temp_auth_tokens', 'payroll_bonuses',
+    ],
+    columns: [
+      { table_name: 'employees', column_name: 'company_id' },
+      { table_name: 'leave_types', column_name: 'company_id' },
+      { table_name: 'users', column_name: 'company_id' },
+      { table_name: 'payroll_runs', column_name: 'company_id' },
+    ],
+    foreignKeys: [
+      { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'leave_types', child_columns: ['leave_type_id'], parent_columns: ['id'] },
+      { table_name: 'payroll_bonuses', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
+      { table_name: 'payroll_bonuses', foreign_table_name: 'payroll_runs', child_columns: ['payroll_run_id'], parent_columns: ['id'] },
+    ],
+  });
+
+  assert.equal(result.leave_applications.scope, 'dependent');
+  assert.deepEqual(result.leave_applications.via, ['employees']);
+  assert.equal(result.regularization_requests.scope, 'dependent');
+  assert.deepEqual(result.regularization_requests.via, ['employees']);
+  assert.equal(result.compoff_records.scope, 'dependent');
+  assert.deepEqual(result.compoff_records.via, ['employees']);
+  assert.equal(result.tds_declarations.scope, 'dependent');
+  assert.deepEqual(result.tds_declarations.via, ['employees']);
+  assert.equal(result.temp_auth_tokens.scope, 'dependent');
+  assert.deepEqual(result.temp_auth_tokens.via, ['users']);
+  assert.equal(result.payroll_bonuses.scope, 'dependent');
+  assert.deepEqual(result.payroll_bonuses.via, ['payroll_runs']);
+});
