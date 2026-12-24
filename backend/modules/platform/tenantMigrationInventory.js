@@ -333,6 +333,265 @@ function buildCompoundLogicalReferenceQuery({ sourceSchema, reference }) {
   };
 }
 
+async function inspectCentralTenantReferences({
+  centralDatabaseUrl,
+  centralSchema = 'public',
+  tenantId,
+  companyId,
+  operationalPool,
+  sourceSchema,
+  poolFactory = (config) => new Pool(config),
+}) {
+  const unresolved = [];
+  const checks = [];
+  if (!centralDatabaseUrl) {
+    return {
+      checks,
+      unresolved: [{ id: 'Central tenant reference inventory', reason: 'A Central database connection is required to validate cross-database references.' }],
+      modelsQueried: 0,
+      violationCount: 0,
+      legacyUnscopedKycRows: null,
+    };
+  }
+  if (typeof centralSchema !== 'string' || !/^[a-z_][a-z0-9_]*$/i.test(centralSchema)) {
+    throw new Error('Central schema name is invalid.');
+  }
+  const parsed = new URL(centralDatabaseUrl);
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+    throw new Error('Central migration inventory supports PostgreSQL only.');
+  }
+  parsed.searchParams.delete('schema');
+  const centralPool = poolFactory({ connectionString: parsed.toString(), max: 1, connectionTimeoutMillis: 8000 });
+  const client = await centralPool.connect();
+  let transactionOpen = false;
+  let modelsQueried = 0;
+  let legacyUnscopedKycRows = null;
+  const schema = quoteIdentifier(centralSchema);
+  const requiredColumns = {
+    tenants: ['id'],
+    central_kyc_records: ['tenant_id', 'employee_id'],
+    central_user_index: ['company_id', 'user_id', 'is_platform_admin'],
+    candidate_verification_sessions: ['id', 'tenant_id', 'company_id', 'candidate_id', 'employee_id', 'subject_type', 'created_by'],
+    candidate_verification_consent_events: ['tenant_id', 'session_id', 'candidate_id', 'employee_id', 'subject_type'],
+    company_document_reviews: ['document_id', 'tenant_id'],
+    company_documents: ['id', 'tenant_id'],
+    payment_orders: ['tenant_id', 'invoice_id'],
+    invoices: ['id', 'tenant_id'],
+    backup_config: ['company_id'],
+    tenant_db_config: ['company_id'],
+  };
+  try {
+    await client.query('BEGIN READ ONLY');
+    transactionOpen = true;
+    // This inventory is invoked only by the Platform Admin migration-preview route.
+    // Keep the privileged RLS context inside the same read-only transaction.
+    await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
+    const columnsResult = await client.query(
+      'SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = $1',
+      [centralSchema]
+    );
+    const columnsByTable = new Map();
+    for (const row of columnsResult.rows) {
+      if (!columnsByTable.has(row.table_name)) columnsByTable.set(row.table_name, new Set());
+      columnsByTable.get(row.table_name).add(row.column_name);
+    }
+    const missingByTable = new Map();
+    for (const [table, columns] of Object.entries(requiredColumns)) {
+      const missing = columns.filter((column) => !columnsByTable.get(table)?.has(column));
+      if (missing.length) missingByTable.set(table, missing);
+    }
+    const requireTables = (id, tables) => {
+      const missing = tables.flatMap((table) => missingByTable.has(table)
+        ? [`${table} missing ${missingByTable.get(table).join(', ')}`]
+        : []);
+      if (missing.length) {
+        unresolved.push({ id, reason: missing.join('; ') });
+        return false;
+      }
+      return true;
+    };
+    const centralTable = (name) => `${schema}.${quoteIdentifier(name)}`;
+    const tenantResult = requireTables('Central tenants.id', ['tenants'])
+      ? await client.query(`SELECT id FROM ${centralTable('tenants')} WHERE id = $1::uuid LIMIT 1`, [tenantId])
+      : { rows: [] };
+    modelsQueried += requireTables('Central tenants.id', ['tenants']) ? 1 : 0;
+    if (!tenantResult.rows.length) {
+      unresolved.push({ id: 'Central tenants.id', reason: 'The supplied Central tenant UUID does not resolve in the Central database.' });
+    }
+
+    const loadOperationalRows = async (table, ids) => {
+      const uniqueIds = [...new Set(ids.filter(Boolean).map(String))];
+      if (!uniqueIds.length) return new Map();
+      const result = await operationalPool.query(
+        `SELECT id::text AS id, company_id::text AS company_id FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(table)} WHERE id::text = ANY($1::text[])`,
+        [uniqueIds]
+      );
+      return new Map(result.rows.map((row) => [row.id, row.company_id]));
+    };
+    const countOperationalIds = async (table, ids) => {
+      const owners = await loadOperationalRows(table, ids);
+      const uniqueIds = [...new Set(ids.filter(Boolean).map(String))];
+      return {
+        missingRows: uniqueIds.filter((id) => !owners.has(id)).length,
+        crossCompanyRows: uniqueIds.filter((id) => owners.has(id) && owners.get(id) !== String(companyId)).length,
+      };
+    };
+
+    if (requireTables('Central central_kyc_records.employee_id', ['central_kyc_records'])) {
+      const result = await client.query(
+        `SELECT employee_id::text AS employee_id FROM ${centralTable('central_kyc_records')} WHERE tenant_id = $1::uuid AND employee_id IS NOT NULL`,
+        [tenantId]
+      );
+      modelsQueried += 1;
+      const counts = await countOperationalIds('employees', result.rows.map((row) => row.employee_id));
+      checks.push({ id: 'Central central_kyc_records.employee_id', ...counts });
+      const legacy = await client.query(
+        `SELECT COUNT(*)::text AS count FROM ${centralTable('central_kyc_records')} WHERE tenant_id IS NULL`
+      );
+      legacyUnscopedKycRows = Number(legacy.rows[0].count || 0);
+    }
+
+    if (requireTables('Central central_user_index.user_id', ['central_user_index'])) {
+      const result = await client.query(
+        `SELECT user_id::text AS user_id FROM ${centralTable('central_user_index')}
+         WHERE company_id = $1::uuid AND user_id IS NOT NULL AND is_platform_admin = FALSE`,
+        [tenantId]
+      );
+      modelsQueried += 1;
+      const counts = await countOperationalIds('users', result.rows.map((row) => row.user_id));
+      checks.push({ id: 'Central central_user_index.user_id', ...counts });
+    }
+
+    if (requireTables('Central candidate_verification_sessions', ['candidate_verification_sessions'])) {
+      const result = await client.query(
+        `SELECT id::text AS id, candidate_id::text AS candidate_id, employee_id::text AS employee_id,
+           subject_type, created_by::text AS created_by
+         FROM ${centralTable('candidate_verification_sessions')}
+         WHERE tenant_id = $1::uuid AND company_id = $2::uuid`,
+        [tenantId, companyId]
+      );
+      modelsQueried += 1;
+      const rows = result.rows;
+      const candidateIds = rows.filter((row) => row.subject_type === 'candidate').map((row) => row.candidate_id);
+      const employeeIds = rows.filter((row) => row.subject_type === 'employee').map((row) => row.employee_id);
+      const creatorIds = rows.map((row) => row.created_by).filter(Boolean);
+      const [candidateOwners, employeeOwners, creatorOwners] = await Promise.all([
+        loadOperationalRows('candidates', candidateIds),
+        loadOperationalRows('employees', employeeIds),
+        loadOperationalRows('users', creatorIds),
+      ]);
+      let malformedSubjectRows = 0;
+      let missingCandidateRows = 0;
+      let crossCompanyCandidateRows = 0;
+      let missingEmployeeRows = 0;
+      let crossCompanyEmployeeRows = 0;
+      let missingCreatorRows = 0;
+      let crossCompanyCreatorRows = 0;
+      for (const row of rows) {
+        const validCandidate = row.subject_type === 'candidate' && Boolean(row.candidate_id) && !row.employee_id;
+        const validEmployee = row.subject_type === 'employee' && Boolean(row.employee_id) && !row.candidate_id;
+        if (!validCandidate && !validEmployee) malformedSubjectRows += 1;
+        if (row.subject_type === 'candidate' && row.candidate_id) {
+          if (!candidateOwners.has(row.candidate_id)) missingCandidateRows += 1;
+          else if (candidateOwners.get(row.candidate_id) !== String(companyId)) crossCompanyCandidateRows += 1;
+        }
+        if (row.subject_type === 'employee' && row.employee_id) {
+          if (!employeeOwners.has(row.employee_id)) missingEmployeeRows += 1;
+          else if (employeeOwners.get(row.employee_id) !== String(companyId)) crossCompanyEmployeeRows += 1;
+        }
+        if (row.created_by) {
+          if (!creatorOwners.has(row.created_by)) missingCreatorRows += 1;
+          else if (creatorOwners.get(row.created_by) !== String(companyId)) crossCompanyCreatorRows += 1;
+        }
+      }
+      checks.push({ id: 'Central candidate_verification_sessions', malformedSubjectRows, missingCandidateRows,
+        crossCompanyCandidateRows, missingEmployeeRows, crossCompanyEmployeeRows, missingCreatorRows, crossCompanyCreatorRows });
+
+      if (requireTables('Central candidate_verification_consent_events', ['candidate_verification_consent_events'])) {
+        const events = await client.query(
+          `SELECT event.session_id::text AS session_id, event.candidate_id::text AS candidate_id,
+             event.employee_id::text AS employee_id, event.subject_type,
+             session.id::text AS resolved_session_id, session.tenant_id::text AS session_tenant_id,
+             session.company_id::text AS session_company_id, session.candidate_id::text AS session_candidate_id,
+             session.employee_id::text AS session_employee_id, session.subject_type AS session_subject_type
+           FROM ${centralTable('candidate_verification_consent_events')} AS event
+           LEFT JOIN ${centralTable('candidate_verification_sessions')} AS session ON session.id = event.session_id
+           WHERE event.tenant_id = $1::uuid AND (session.id IS NULL OR session.company_id = $2::uuid)`,
+          [tenantId, companyId]
+        );
+        modelsQueried += 1;
+        let missingSessionRows = 0;
+        let mismatchedSubjectRows = 0;
+        for (const row of events.rows) {
+          if (!row.resolved_session_id) missingSessionRows += 1;
+          else if (row.session_tenant_id !== String(tenantId)
+            || row.session_company_id !== String(companyId)
+            || row.session_subject_type !== row.subject_type
+            || row.session_candidate_id !== row.candidate_id
+            || row.session_employee_id !== row.employee_id) mismatchedSubjectRows += 1;
+        }
+        checks.push({ id: 'Central candidate_verification_consent_events', missingSessionRows, mismatchedSubjectRows });
+      }
+    }
+
+    if (requireTables('Central company_document_reviews.document_id/tenant_id', ['company_document_reviews', 'company_documents'])) {
+      const result = await client.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE document.id IS NULL)::text AS missing_document_rows,
+           COUNT(*) FILTER (WHERE document.id IS NOT NULL AND document.tenant_id IS DISTINCT FROM review.tenant_id)::text AS cross_tenant_rows
+         FROM ${centralTable('company_document_reviews')} AS review
+         LEFT JOIN ${centralTable('company_documents')} AS document ON document.id = review.document_id
+         WHERE review.tenant_id = $1::uuid`,
+        [tenantId]
+      );
+      modelsQueried += 2;
+      checks.push({ id: 'Central company_document_reviews.document_id/tenant_id',
+        missingRows: Number(result.rows[0].missing_document_rows || 0), crossTenantRows: Number(result.rows[0].cross_tenant_rows || 0) });
+    }
+
+    if (requireTables('Central payment_orders.invoice_id/tenant_id', ['payment_orders', 'invoices'])) {
+      const result = await client.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE invoice.id IS NULL)::text AS missing_invoice_rows,
+           COUNT(*) FILTER (WHERE invoice.id IS NOT NULL AND invoice.tenant_id IS DISTINCT FROM order_row.tenant_id)::text AS cross_tenant_rows
+         FROM ${centralTable('payment_orders')} AS order_row
+         LEFT JOIN ${centralTable('invoices')} AS invoice ON invoice.id = order_row.invoice_id
+         WHERE order_row.tenant_id = $1::uuid AND order_row.invoice_id IS NOT NULL`,
+        [tenantId]
+      );
+      modelsQueried += 2;
+      checks.push({ id: 'Central payment_orders.invoice_id/tenant_id',
+        missingRows: Number(result.rows[0].missing_invoice_rows || 0), crossTenantRows: Number(result.rows[0].cross_tenant_rows || 0) });
+    }
+
+    for (const table of ['backup_config', 'tenant_db_config']) {
+      if (!requireTables(`Central ${table}.company_id`, [table, 'tenants'])) continue;
+      const result = await client.query(
+        `SELECT COUNT(*) FILTER (WHERE tenant.id IS NULL)::text AS missing_tenant_rows
+         FROM ${centralTable(table)} AS config
+         LEFT JOIN ${centralTable('tenants')} AS tenant ON tenant.id = config.company_id
+         WHERE config.company_id = $1::uuid`,
+        [tenantId]
+      );
+      modelsQueried += 1;
+      checks.push({ id: `Central ${table}.company_id`, missingTenantRows: Number(result.rows[0].missing_tenant_rows || 0) });
+    }
+
+    await client.query('COMMIT');
+    transactionOpen = false;
+  } catch (error) {
+    if (transactionOpen) await client.query('ROLLBACK').catch(() => {});
+    unresolved.push({ id: 'Central reference inventory', reason: `Read-only Central reference validation failed (${error.code || 'query error'}).` });
+  } finally {
+    client.release();
+    await centralPool.end();
+  }
+  const violationCount = checks.reduce((total, item) => total + Object.entries(item)
+    .filter(([key, value]) => key !== 'id' && typeof value === 'number')
+    .reduce((sum, [, value]) => sum + value, 0), 0);
+  return { checks, unresolved, modelsQueried, violationCount, legacyUnscopedKycRows };
+}
+
 async function inspectTenantMigration({
   databaseUrl,
   tenantId,
