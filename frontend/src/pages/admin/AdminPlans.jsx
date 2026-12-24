@@ -38,9 +38,21 @@ export default function AdminPlans() {
   const gstRate = plansRes?.data?.gstRate || plansRes?.gstRate || 0;
 
 
-  const paidPlans = catalogPlans.filter((plan) => !['free', 'trial'].includes(plan.slug || plan.id));
-  const paidClients = paidPlans.reduce((total, plan) => total + Number(bp[plan.slug || plan.id] || 0), 0);
-  const chartPlans = [...catalogPlans, ...(catalogPlans.some((plan) => plan.slug === 'trial') ? [] : [{ id: 'trial', slug: 'trial', name: 'Trial' }])];
+  const paidClients = Object.entries(bp).reduce(
+    (total, [slug, count]) => total + (!['free', 'trial'].includes(slug) ? Number(count || 0) : 0),
+    0
+  );
+  const pricedPaidClients = catalogPlans
+    .filter((plan) => !['free', 'trial'].includes(plan.slug || plan.id) && plan.base_price_paise != null)
+    .reduce((total, plan) => total + Number(bp[plan.slug || plan.id] || 0), 0);
+  const unknownPlanCards = Object.keys(bp)
+    .filter((slug) => !catalogPlans.some((plan) => (plan.slug || plan.id) === slug))
+    .map((slug) => ({ id: `unmapped-${slug}`, slug, name: `Other (${slug})` }));
+  const chartPlans = [
+    ...catalogPlans,
+    ...unknownPlanCards,
+    ...(catalogPlans.some((plan) => (plan.slug || plan.id) === 'trial') ? [] : [{ id: 'trial', slug: 'trial', name: 'Trial' }]),
+  ];
   const MRR = Object.fromEntries(catalogPlans.map((plan) => {
     const key = plan.slug || plan.id;
     const count = Number(bp[key] || 0);
