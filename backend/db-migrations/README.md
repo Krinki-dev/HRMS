@@ -246,3 +246,16 @@ Run this utility once per tenant database with the corresponding tenant's local 
 ### Execution boundary
 
 The repository's existing tenant Prisma migration history is a legacy SQL Server baseline and is not a valid PostgreSQL migration baseline. Do not place this operational SQL in the legacy `backend/prisma/migrations     11223` directory and do not use `prisma migrate reset`. This feature migration is maintained under `backend/db-migrations` and is applied only with the guarded tenant-operational command above, after baseline/backup/role review. No database execution, tests, CI, runtime verification, deployment or customer-data movement was performed for this change.
+
+
+## Tenant migration worker lease state (2026-12-24)
+
+`20261224213000_tenant_migration_job_state.sql` adds mutable worker phase/lease state beside the immutable `tenant_migration_jobs` inventory audit row. It is a **Central / Platform PostgreSQL migration only**. The same table and Platform Admin RLS policy are included in `backend/prisma/central_schema.sql` for fresh installs, and the Prisma model is in `backend/prisma/central.prisma`.
+
+- The immutable parent row remains the source inventory/blocker snapshot; retries and heartbeats update only the one-to-one state row.
+- A job can be queued only when the parent inventory explicitly has `copyAllowed=true`, status `inventory_only`, and an empty blocker list. Current previews still report `copyAllowed=false`, so no current job can be enqueued.
+- Worker leases use a random one-time token; only its SHA-256 digest is stored. Claims use `FOR UPDATE SKIP LOCKED`, leases expire, and another worker can reclaim an expired `copying`/`verifying` job.
+- Worker transitions stop at `cutover_ready` and release the lease. This code does not perform copy, cutover, completion or rollback; those require a separately approved engine and owner action.
+- The lease service is not wired to a background worker or public route. No production migration or job execution has been performed.
+
+Before applying the migration to any Central database, verify a restorable backup, the exact Central target, migration role and RLS application role. Do not run it against a tenant operational database.
