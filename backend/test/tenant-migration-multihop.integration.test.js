@@ -19,9 +19,17 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const tenantId = randomUUID();
   const companyId = randomUUID();
   const otherCompanyId = randomUUID();
+  const otherTenantId = randomUUID();
   const employeeId = randomUUID();
   const otherEmployeeId = randomUUID();
+  const thirdEmployeeId = randomUUID();
+  const fourthEmployeeId = randomUUID();
   const employeeInOtherCompanyId = randomUUID();
+  const validKycId = randomUUID();
+  const otherTenantKycId = randomUUID();
+  const missingKycId = randomUUID();
+  const crossCompanyKycId = randomUUID();
+  const missingEmployeeKycId = randomUUID();
   const leaveApplicationId = randomUUID();
   const exitId = randomUUID();
   const payslipId = randomUUID();
@@ -52,7 +60,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
         id UUID PRIMARY KEY, gstin TEXT, pan TEXT
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.employees (
-        id UUID PRIMARY KEY, company_id UUID NOT NULL REFERENCES ${quoteIdentifier(sourceSchema)}.companies(id)
+        id UUID PRIMARY KEY, company_id UUID NOT NULL REFERENCES ${quoteIdentifier(sourceSchema)}.companies(id), central_kyc_id UUID
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.users (
         id UUID PRIMARY KEY, company_id UUID NOT NULL
@@ -112,8 +120,10 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       [companyId, otherCompanyId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.employees (id, company_id) VALUES ($1, $2), ($3, $2), ($4, $5)`,
-      [employeeId, companyId, otherEmployeeId, employeeInOtherCompanyId, otherCompanyId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.employees (id, company_id, central_kyc_id)
+       VALUES ($1, $2, $3), ($4, $2, $3), ($5, $2, $6), ($7, $2, $8), ($9, $10, NULL)`,
+      [employeeId, companyId, validKycId, otherEmployeeId, thirdEmployeeId, missingKycId,
+       fourthEmployeeId, otherTenantKycId, employeeInOtherCompanyId, otherCompanyId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.users (id, company_id) VALUES ($1, $3), ($2, $4)`,
@@ -163,11 +173,12 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     );
 
 
-    await pool.query(`INSERT INTO ${quoteIdentifier(centralSchema)}.tenants (id) VALUES ($1)`, [tenantId]);
+    await pool.query(`INSERT INTO ${quoteIdentifier(centralSchema)}.tenants (id) VALUES ($1), ($2)`, [tenantId, otherTenantId]);
     await pool.query(
       `INSERT INTO ${quoteIdentifier(centralSchema)}.central_kyc_records (id, tenant_id, employee_id)
-       VALUES ($1, $4, $2), ($3, $4, $5), ($6, $4, $7), ($8, NULL, NULL)`,
-      [randomUUID(), employeeId, randomUUID(), tenantId, employeeInOtherCompanyId, randomUUID(), missingId, randomUUID()]
+       VALUES ($1, $4, $2), ($3, $4, $5), ($6, $4, $7), ($8, $9, $2), ($10, NULL, NULL)`,
+      [validKycId, employeeId, crossCompanyKycId, tenantId, employeeInOtherCompanyId, missingEmployeeKycId, missingId,
+       otherTenantKycId, otherTenantId, randomUUID()]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(centralSchema)}.central_user_index (id, company_id, user_id, is_platform_admin)
@@ -237,6 +248,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(result.summary.logicalReferenceViolationCount >= 6, true);
     const centralChecks = new Map(result.centralReferences.map((item) => [item.id, item]));
     assert.deepEqual(centralChecks.get('Central central_kyc_records.employee_id'), { id: 'Central central_kyc_records.employee_id', missingRows: 1, crossCompanyRows: 1 });
+    assert.deepEqual(centralChecks.get('employees.central_kyc_id->Central central_kyc_records.id'), { id: 'employees.central_kyc_id->Central central_kyc_records.id', missingKycRows: 1, crossTenantKycRows: 1, employeeMismatchRows: 1 });
     assert.deepEqual(centralChecks.get('Central central_user_index.user_id'), { id: 'Central central_user_index.user_id', missingRows: 1, crossCompanyRows: 1 });
     assert.deepEqual(centralChecks.get('Central company_documents.uploaded_by'), { id: 'Central company_documents.uploaded_by', missingRows: 1, crossCompanyRows: 1 });
     assert.equal(centralChecks.get('Central candidate_verification_sessions').missingCandidateRows, 1);
