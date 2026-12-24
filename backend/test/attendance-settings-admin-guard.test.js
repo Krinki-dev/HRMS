@@ -6,11 +6,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const requireSettingsAdminRole = require('../shared/middleware/requireSettingsAdminRole');
 
-function invoke(role, isPlatformAdmin = false) {
+function invoke(role, isPlatformAdmin = false, hasSystemRole = true) {
   let nextCalled = false;
   let statusCode;
   let body;
-  const req = { user: { role, is_platform_admin: isPlatformAdmin } };
+  const req = {
+    user: { role, is_platform_admin: isPlatformAdmin },
+    operationalUser: hasSystemRole && role ? { role: { name: role, is_system: true } } : undefined,
+  };
   const res = {
     status(code) { statusCode = code; return this; },
     json(value) { body = value; return this; },
@@ -29,6 +32,12 @@ test('Attendance settings guard accepts canonical HR admin slugs and seeded disp
   ]) {
     assert.equal(invoke(role).nextCalled, true, role);
   }
+});
+
+test('JWT role labels alone cannot grant settings administration without a protected system-role record', () => {
+  const result = invoke('HR Admin', false, false);
+  assert.equal(result.nextCalled, false);
+  assert.equal(result.statusCode, 403);
 });
 
 test('trusted platform-admin context bypasses tenant role labels', () => {
