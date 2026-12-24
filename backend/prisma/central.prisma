@@ -498,7 +498,7 @@ model tenant_migration_job_state {
   job_id           String    @id @db.Uuid
   phase            String    @default("queued") @db.VarChar(32)
   lease_owner      String?   @db.VarChar(128)
-  lease_token_hash String?   @db.Char(64)
+  lease_token_hash String?   @db.VarChar(64)
   lease_expires_at DateTime? @db.Timestamptz
   attempt_count    Int       @default(0)
   heartbeat_at     DateTime? @db.Timestamptz
