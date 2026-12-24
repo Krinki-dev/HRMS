@@ -2,7 +2,7 @@
 
 const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
-const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_MULTI_HOP_REFERENCES, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
+const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_MULTI_HOP_REFERENCES, OPERATIONAL_INTERVIEW_ACTOR_REFERENCES, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('./tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('./tenantMigrationSchemaReferenceManifest');
 
@@ -210,6 +210,51 @@ function buildLogicalReferenceQuery({ sourceSchema, reference }) {
   };
 }
 
+function buildInterviewActorReferenceQueries({ sourceSchema }) {
+  if (typeof sourceSchema !== 'string' || !/^[a-z_][a-z0-9_]*$/i.test(sourceSchema)) {
+    throw new Error('Interview actor reference source schema is invalid.');
+  }
+  const schema = quoteIdentifier(sourceSchema);
+  const parsedIds = "CASE WHEN pg_input_is_valid(interview.interviewer_ids, 'jsonb') THEN interview.interviewer_ids::jsonb ELSE NULL END";
+  const collectionSql = `WITH normalized AS (
+      SELECT interview.id, candidate.company_id, ${parsedIds} AS parsed_ids
+      FROM ${schema}.interviews AS interview
+      JOIN ${schema}.candidates AS candidate ON candidate.id = interview.candidate_id
+      WHERE candidate.company_id = $1
+    ), assignments AS (
+      SELECT id, company_id, parsed_ids,
+        CASE WHEN jsonb_typeof(parsed_ids) = 'array' THEN parsed_ids ELSE '[]'::jsonb END AS ids
+      FROM normalized
+    ), expanded AS (
+      SELECT assignments.id, assignments.company_id,
+        jsonb_array_elements_text(assignments.ids) AS interviewer_id
+      FROM assignments
+    )
+    SELECT
+      (SELECT COUNT(*) FROM assignments WHERE parsed_ids IS NULL OR jsonb_typeof(parsed_ids) IS DISTINCT FROM 'array')::text AS malformed_collection_rows,
+      COUNT(*) FILTER (WHERE actor.id IS NULL)::text AS missing_interviewer_rows,
+      COUNT(*) FILTER (WHERE actor.id IS NOT NULL AND actor.company_id IS DISTINCT FROM expanded.company_id)::text AS cross_tenant_interviewer_rows
+    FROM expanded
+    LEFT JOIN ${schema}.users AS actor ON actor.id = expanded.interviewer_id`;
+  const feedbackSql = `WITH scoped_feedback AS (
+      SELECT feedback.interviewer_id, candidate.company_id,
+        ${parsedIds} AS parsed_ids
+      FROM ${schema}.interview_feedback AS feedback
+      JOIN ${schema}.interviews AS interview ON interview.id = feedback.interview_id
+      JOIN ${schema}.candidates AS candidate ON candidate.id = interview.candidate_id
+      WHERE candidate.company_id = $1
+    )
+    SELECT
+      COUNT(*) FILTER (WHERE actor.id IS NULL)::text AS missing_interviewer_rows,
+      COUNT(*) FILTER (WHERE actor.id IS NOT NULL AND actor.company_id IS DISTINCT FROM scoped_feedback.company_id)::text AS cross_tenant_interviewer_rows,
+      COUNT(*) FILTER (WHERE scoped_feedback.parsed_ids IS NULL
+        OR jsonb_typeof(scoped_feedback.parsed_ids) IS DISTINCT FROM 'array'
+        OR NOT (scoped_feedback.parsed_ids ? scoped_feedback.interviewer_id))::text AS unassigned_feedback_rows
+    FROM scoped_feedback
+    LEFT JOIN ${schema}.users AS actor ON actor.id = scoped_feedback.interviewer_id`;
+  return { collectionSql, feedbackSql };
+}
+
 function buildMultiHopLogicalReferenceQuery({ sourceSchema, reference }) {
   const identifierPattern = /^[a-z_][a-z0-9_]*$/i;
   const identifiers = [sourceSchema, reference.table, reference.employeeColumn, reference.referenceColumn,
@@ -394,6 +439,7 @@ async function inspectTenantMigration({
     const logicalReferences = [];
     const compoundLogicalReferences = [];
     const multiHopLogicalReferences = [];
+    const interviewActorReferences = [];
     const logicalReferenceUnresolved = [];
     const columnNamesByTable = new Map();
     for (const column of columnResult.rows) {
@@ -564,6 +610,44 @@ async function inspectTenantMigration({
       });
     }
 
+    const actorTablesMissing = [];
+    const actorRequiredColumns = {
+      interviews: ['id', 'candidate_id', 'interviewer_ids'],
+      interview_feedback: ['interview_id', 'interviewer_id'],
+      candidates: ['id', 'company_id'],
+      users: ['id', 'company_id'],
+    };
+    for (const [table, requiredColumns] of Object.entries(actorRequiredColumns)) {
+      if (!tables.includes(table)) actorTablesMissing.push(`source table ${table} is absent`);
+      for (const column of requiredColumns) {
+        if (!columnNamesByTable.get(table)?.has(column)) actorTablesMissing.push(`column ${table}.${column} is absent`);
+      }
+    }
+    if (actorTablesMissing.length) {
+      logicalReferenceUnresolved.push({
+        id: 'interviews.interviewer_ids/interview_feedback.interviewer_id',
+        reason: actorTablesMissing.join('; '),
+      });
+    } else {
+      const actorQueries = buildInterviewActorReferenceQueries({ sourceSchema });
+      const [collectionResult, feedbackResult] = await Promise.all([
+        pool.query(actorQueries.collectionSql, [companyId]),
+        pool.query(actorQueries.feedbackSql, [companyId]),
+      ]);
+      interviewActorReferences.push({
+        id: 'interviews.interviewer_ids->users.id',
+        malformedCollectionRows: Number(collectionResult.rows[0].malformed_collection_rows || 0),
+        missingInterviewerRows: Number(collectionResult.rows[0].missing_interviewer_rows || 0),
+        crossTenantInterviewerRows: Number(collectionResult.rows[0].cross_tenant_interviewer_rows || 0),
+      });
+      interviewActorReferences.push({
+        id: 'interview_feedback.interviewer_id->users.id+interviews.interviewer_ids',
+        missingInterviewerRows: Number(feedbackResult.rows[0].missing_interviewer_rows || 0),
+        crossTenantInterviewerRows: Number(feedbackResult.rows[0].cross_tenant_interviewer_rows || 0),
+        unassignedFeedbackRows: Number(feedbackResult.rows[0].unassigned_feedback_rows || 0),
+      });
+    }
+
     const directTableNames = new Set(Object.entries(classification).filter(([, item]) => item.scope === 'direct').map(([name]) => name));
     for (const fk of fkResult.rows) {
       if (fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema) continue;
@@ -676,10 +760,10 @@ async function inspectTenantMigration({
       ambiguousTables: Object.values(classification).filter((item) => item.scope === 'ambiguous').length,
       crossSchemaForeignKeyCount: fkResult.rows.filter((fk) => fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema).length,
       crossTenantReferenceCount: crossTenantReferences.reduce((total, item) => total + item.rows, 0),
-      logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length + OPERATIONAL_MULTI_HOP_REFERENCES.length,
-      logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length + multiHopLogicalReferences.length,
+      logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length + OPERATIONAL_MULTI_HOP_REFERENCES.length + OPERATIONAL_INTERVIEW_ACTOR_REFERENCES.length,
+      logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length + multiHopLogicalReferences.length + interviewActorReferences.length,
       logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length,
-      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + multiHopLogicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossEmployeeReferenceRows, 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
+      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + multiHopLogicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossEmployeeReferenceRows, 0) + interviewActorReferences.reduce((total, item) => total + (item.malformedCollectionRows || 0) + (item.missingInterviewerRows || 0) + (item.crossTenantInterviewerRows || 0) + (item.unassignedFeedbackRows || 0), 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
       deferredLogicalReferenceCount: DEFERRED_LOGICAL_REFERENCES.length,
       destinationSchemaExists: existingSchemas.has(destinationSchema),
     };
@@ -760,6 +844,7 @@ async function inspectTenantMigration({
       logicalReferences,
       compoundLogicalReferences,
       multiHopLogicalReferences,
+      interviewActorReferences,
       logicalReferenceUnresolved,
       keyedOwnership: keyedCounts,
       globalReferenceCounts,
@@ -784,4 +869,4 @@ async function inspectTenantMigration({
   }
 }
 
-module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, inspectTenantMigration };
+module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, inspectTenantMigration };
