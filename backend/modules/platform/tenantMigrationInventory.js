@@ -362,7 +362,7 @@ async function inspectCentralTenantReferences({
   }
   parsed.searchParams.delete('schema');
   const centralPool = poolFactory({ connectionString: parsed.toString(), max: 1, connectionTimeoutMillis: 8000 });
-  const client = await centralPool.connect();
+  let client = null;
   let transactionOpen = false;
   let modelsQueried = 0;
   let legacyUnscopedKycRows = null;
@@ -381,6 +381,7 @@ async function inspectCentralTenantReferences({
     tenant_db_config: ['company_id'],
   };
   try {
+    client = await centralPool.connect();
     await client.query('BEGIN READ ONLY');
     transactionOpen = true;
     // This inventory is invoked only by the Platform Admin migration-preview route.
@@ -411,10 +412,11 @@ async function inspectCentralTenantReferences({
       return true;
     };
     const centralTable = (name) => `${schema}.${quoteIdentifier(name)}`;
-    const tenantResult = requireTables('Central tenants.id', ['tenants'])
+    const hasCentralTenantTable = requireTables('Central tenants.id', ['tenants']);
+    const tenantResult = hasCentralTenantTable
       ? await client.query(`SELECT id FROM ${centralTable('tenants')} WHERE id = $1::uuid LIMIT 1`, [tenantId])
       : { rows: [] };
-    modelsQueried += requireTables('Central tenants.id', ['tenants']) ? 1 : 0;
+    modelsQueried += hasCentralTenantTable ? 1 : 0;
     if (!tenantResult.rows.length) {
       unresolved.push({ id: 'Central tenants.id', reason: 'The supplied Central tenant UUID does not resolve in the Central database.' });
     }
@@ -430,10 +432,10 @@ async function inspectCentralTenantReferences({
     };
     const countOperationalIds = async (table, ids) => {
       const owners = await loadOperationalRows(table, ids);
-      const uniqueIds = [...new Set(ids.filter(Boolean).map(String))];
+      const referenceIds = ids.filter(Boolean).map(String);
       return {
-        missingRows: uniqueIds.filter((id) => !owners.has(id)).length,
-        crossCompanyRows: uniqueIds.filter((id) => owners.has(id) && owners.get(id) !== String(companyId)).length,
+        missingRows: referenceIds.filter((id) => !owners.has(id)).length,
+        crossCompanyRows: referenceIds.filter((id) => owners.has(id) && owners.get(id) !== String(companyId)).length,
       };
     };
 
@@ -580,10 +582,13 @@ async function inspectCentralTenantReferences({
     await client.query('COMMIT');
     transactionOpen = false;
   } catch (error) {
-    if (transactionOpen) await client.query('ROLLBACK').catch(() => {});
+    if (transactionOpen && client) await client.query('ROLLBACK').catch(() => {});
+    checks.length = 0;
+    modelsQueried = 0;
+    legacyUnscopedKycRows = null;
     unresolved.push({ id: 'Central reference inventory', reason: `Read-only Central reference validation failed (${error.code || 'query error'}).` });
   } finally {
-    client.release();
+    client?.release();
     await centralPool.end();
   }
   const violationCount = checks.reduce((total, item) => total + Object.entries(item)
