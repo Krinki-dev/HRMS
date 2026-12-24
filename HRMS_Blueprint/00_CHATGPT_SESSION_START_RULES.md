@@ -80,3 +80,8 @@ The owner originally prohibited all test execution and test-file edits. On 2026-
 ---
 
 **Instruction to the assistant:** Read this file and the canonical GAP register at the start of every HRMS session. Follow the restrictions above as hard constraints, not optional preferences.
+
+
+## 8. Owner-approved duplicate-file audit exception (2026-12-24)
+
+The owner explicitly authorized a separate branch and pull request for the duplicate-file cleanup batch. This is a one-task exception to Section 4's prior single-branch/PR restriction; it does not authorize changes to `main`, merging the new PR, unrelated GAP implementation, test execution, generated Prisma client edits, database/schema/migration work, or deployment. PR #33 is already merged and cannot be reopened. Continue using the new audit PR for this duplicate-file disposition only; do not merge without owner approval.
