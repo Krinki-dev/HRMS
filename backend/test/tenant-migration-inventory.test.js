@@ -373,7 +373,7 @@ test('builds typed audit-log target checks without treating date/year labels as 
     sourceSchema: 'tenant_source',
     reference: { recordType: 'employee_document', table: 'employee_documents', employeeJoin: true },
   });
-  assert.match(query.sql, /target\.id = log\.record_id/);
+  assert.match(query.sql, /target\.id::text = log\.record_id/);
   assert.match(query.sql, /owner\.company_id IS DISTINCT FROM \$1/);
   assert.match(query.sql, /log\.record_type = \$2/);
   assert.throws(() => buildAuditLogRecordReferenceQuery({
