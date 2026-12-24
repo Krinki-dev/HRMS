@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS public.tenant_migration_job_state (
   job_id UUID PRIMARY KEY REFERENCES public.tenant_migration_jobs(id) ON DELETE CASCADE,
   phase VARCHAR(32) NOT NULL DEFAULT 'queued',
   lease_owner VARCHAR(128),
-  lease_token_hash CHAR(64),
+  lease_token_hash VARCHAR(64),
   lease_expires_at TIMESTAMPTZ,
   attempt_count INTEGER NOT NULL DEFAULT 0,
   heartbeat_at TIMESTAMPTZ,
