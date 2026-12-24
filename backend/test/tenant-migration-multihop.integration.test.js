@@ -15,6 +15,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
   const sourceSchema = `mh_src_${suffix}`;
   const destinationSchema = `mh_dst_${suffix}`;
+  const centralSchema = `mh_central_${suffix}`;
   const tenantId = randomUUID();
   const companyId = randomUUID();
   const otherCompanyId = randomUUID();
@@ -30,11 +31,20 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const malformedInterviewId = randomUUID();
   const ownedInterviewerId = randomUUID();
   const otherInterviewerId = randomUUID();
+  const otherDocumentId = randomUUID();
+  const validDocumentId = randomUUID();
+  const validInvoiceId = randomUUID();
+  const otherInvoiceId = randomUUID();
+  const candidateSessionId = randomUUID();
+  const employeeSessionId = randomUUID();
+  const invalidCandidateSessionId = randomUUID();
+  const consentMissingSessionId = randomUUID();
   const pool = new Pool({ connectionString: databaseUrl });
 
   try {
     await pool.query(`CREATE SCHEMA ${quoteIdentifier(sourceSchema)}`);
     await pool.query(`CREATE SCHEMA ${quoteIdentifier(destinationSchema)}`);
+    await pool.query(`CREATE SCHEMA ${quoteIdentifier(centralSchema)}`);
     await pool.query(`
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.companies (
         id UUID PRIMARY KEY, gstin TEXT, pan TEXT
@@ -54,6 +64,24 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.interview_feedback (
         id UUID PRIMARY KEY, interview_id UUID NOT NULL, interviewer_id UUID NOT NULL
       );
+
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.tenants (id UUID PRIMARY KEY);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.central_kyc_records (id UUID PRIMARY KEY, tenant_id UUID, employee_id UUID);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.central_user_index (id UUID PRIMARY KEY, company_id UUID, user_id UUID, is_platform_admin BOOLEAN NOT NULL DEFAULT FALSE);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.backup_config (id UUID PRIMARY KEY, company_id UUID NOT NULL);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.tenant_db_config (id UUID PRIMARY KEY, company_id UUID NOT NULL);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.candidate_verification_sessions (
+        id UUID PRIMARY KEY, tenant_id UUID NOT NULL, company_id UUID NOT NULL,
+        candidate_id UUID, employee_id UUID, subject_type TEXT NOT NULL, created_by UUID
+      );
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.candidate_verification_consent_events (
+        id UUID PRIMARY KEY, tenant_id UUID NOT NULL, session_id UUID NOT NULL,
+        candidate_id UUID, employee_id UUID, subject_type TEXT NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.company_documents (id UUID PRIMARY KEY, tenant_id UUID NOT NULL);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.company_document_reviews (id UUID PRIMARY KEY, document_id UUID NOT NULL, tenant_id UUID NOT NULL);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.invoices (id UUID PRIMARY KEY, tenant_id UUID NOT NULL);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.payment_orders (id UUID PRIMARY KEY, tenant_id UUID NOT NULL, invoice_id UUID);
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, leave_application_id UUID
       );
@@ -132,8 +160,59 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       [randomUUID(), employeeId, missingId]
     );
 
+
+    await pool.query(`INSERT INTO ${quoteIdentifier(centralSchema)}.tenants (id) VALUES ($1)`, [tenantId]);
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.central_kyc_records (id, tenant_id, employee_id)
+       VALUES ($1, $4, $2), ($3, $4, $5), ($6, $4, $7), ($8, NULL, NULL)`,
+      [randomUUID(), employeeId, randomUUID(), tenantId, employeeInOtherCompanyId, randomUUID(), missingId, randomUUID()]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.central_user_index (id, company_id, user_id, is_platform_admin)
+       VALUES ($1, $3, $2, FALSE), ($4, $3, $5, FALSE), ($6, $3, $7, FALSE), ($8, $3, $9, TRUE)`,
+      [randomUUID(), ownedInterviewerId, tenantId, randomUUID(), otherInterviewerId, randomUUID(), missingId, randomUUID(), randomUUID()]
+    );
+    await pool.query(`INSERT INTO ${quoteIdentifier(centralSchema)}.backup_config (id, company_id) VALUES ($1, $2)`, [randomUUID(), tenantId]);
+    await pool.query(`INSERT INTO ${quoteIdentifier(centralSchema)}.tenant_db_config (id, company_id) VALUES ($1, $2)`, [randomUUID(), tenantId]);
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.candidate_verification_sessions
+       (id, tenant_id, company_id, candidate_id, employee_id, subject_type, created_by)
+       VALUES ($1, $4, $5, $2, NULL, 'candidate', $6), ($3, $4, $5, NULL, $7, 'employee', $8),
+              ($9, $4, $5, $10, NULL, 'candidate', NULL)`,
+      [candidateSessionId, candidateId, employeeSessionId, tenantId, companyId, ownedInterviewerId,
+       employeeId, otherInterviewerId, invalidCandidateSessionId, missingId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.candidate_verification_consent_events
+       (id, tenant_id, session_id, candidate_id, employee_id, subject_type)
+       VALUES ($1, $4, $2, $5, NULL, 'candidate'), ($3, $4, $2, $6, NULL, 'candidate'),
+              ($7, $4, $8, $5, NULL, 'candidate')`,
+      [randomUUID(), candidateSessionId, randomUUID(), tenantId, candidateId, missingId,
+       randomUUID(), consentMissingSessionId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.company_documents (id, tenant_id) VALUES ($1, $3), ($2, $4)`,
+      [validDocumentId, otherDocumentId, tenantId, otherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.company_document_reviews (id, document_id, tenant_id)
+       VALUES ($1, $2, $4), ($3, $5, $4), ($6, $7, $4)`,
+      [randomUUID(), validDocumentId, randomUUID(), tenantId, otherDocumentId, randomUUID(), missingId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.invoices (id, tenant_id) VALUES ($1, $3), ($2, $4)`,
+      [validInvoiceId, otherInvoiceId, tenantId, otherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.payment_orders (id, tenant_id, invoice_id)
+       VALUES ($1, $3, $2), ($4, $3, $5), ($6, $3, $7)`,
+      [randomUUID(), validInvoiceId, tenantId, randomUUID(), otherInvoiceId, randomUUID(), missingId]
+    );
+
     const result = await inspectTenantMigration({
       databaseUrl,
+      centralDatabaseUrl: databaseUrl,
+      centralSchema,
       tenantId,
       gstin: '29ABCDE1234F1Z5',
       pan: 'ABCDE1234F',
@@ -153,11 +232,27 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(actorChecks.get('interview_feedback.interviewer_id->users.id+interviews.interviewer_ids').crossTenantInterviewerRows, 1);
     assert.equal(actorChecks.get('interview_feedback.interviewer_id->users.id+interviews.interviewer_ids').unassignedFeedbackRows, 1);
     assert.equal(result.summary.logicalReferenceViolationCount >= 6, true);
+    const centralChecks = new Map(result.centralReferences.map((item) => [item.id, item]));
+    assert.deepEqual(centralChecks.get('Central central_kyc_records.employee_id'), { id: 'Central central_kyc_records.employee_id', missingRows: 1, crossCompanyRows: 1 });
+    assert.deepEqual(centralChecks.get('Central central_user_index.user_id'), { id: 'Central central_user_index.user_id', missingRows: 1, crossCompanyRows: 1 });
+    assert.equal(centralChecks.get('Central candidate_verification_sessions').missingCandidateRows, 1);
+    assert.equal(centralChecks.get('Central candidate_verification_sessions').crossCompanyCreatorRows, 1);
+    assert.equal(centralChecks.get('Central candidate_verification_consent_events').missingSessionRows, 1);
+    assert.equal(centralChecks.get('Central candidate_verification_consent_events').mismatchedSubjectRows, 1);
+    assert.equal(centralChecks.get('Central company_document_reviews.document_id/tenant_id').missingRows, 1);
+    assert.equal(centralChecks.get('Central company_document_reviews.document_id/tenant_id').crossTenantRows, 1);
+    assert.equal(centralChecks.get('Central payment_orders.invoice_id/tenant_id').missingRows, 1);
+    assert.equal(centralChecks.get('Central payment_orders.invoice_id/tenant_id').crossTenantRows, 1);
+    assert.equal(centralChecks.get('Central backup_config.company_id').missingTenantRows, 0);
+    assert.equal(centralChecks.get('Central tenant_db_config.company_id').missingTenantRows, 0);
+    assert.equal(result.summary.centralReferenceUnresolvedCount, 0);
+    assert.equal(result.legacyUnscopedKycRows, 1);
     assert.equal(result.copyAllowed, false);
     assert.ok(result.blockers.some((item) => item.includes('missing parents, cross-company links or cross-employee links')));
   } finally {
     await pool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(sourceSchema)} CASCADE`);
     await pool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(destinationSchema)} CASCADE`);
+    await pool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(centralSchema)} CASCADE`);
     await pool.end();
   }
 });
