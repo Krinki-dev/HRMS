@@ -1427,3 +1427,16 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Hardened the isolated restore target checks to exclude PostgreSQL's internal `pg_*` schemas (including `pg_toast`) from empty-target and post-restore object counts. Without this correction a fresh PostgreSQL database could be incorrectly rejected as non-empty. Added a regression assertion.
 - Added a real disposable PostgreSQL integration test in Batch 82. It is wired into the existing Backend Tests suite through `CI_POSTGRES_ADMIN_URL`; the workflow already uses psql for migration tests. The test creates/drops only a random `hrms_restore_*` database and verifies restored company/employee data. It still awaits an automatic CI run after its addition.
 - No production or customer database, restore, migration, provider, or deployment operation was performed.
+
+
+### Batch 84 — Exact-head CI verification for GAP-0003/0005/0006 code tranche (2026-12-24)
+
+- After correcting the PostgreSQL system-schema guard assertion, automatic CI passed on source head `714680fdd2c8c72471a734db4520349219e2e013`.
+- Backend Tests: **934 passed / 0 failed / 0 skipped** (run `51610866977`). This includes:
+  - Secure administrator bootstrap recovery PostgreSQL integration: `failed provisioning administrator can recover once with a short-lived email token` — passed.
+  - Actual encrypted PostgreSQL restore integration: `encrypted PostgreSQL backup restores transactionally into an empty isolated database` — passed, including restored company/employee data.
+- Tenant PostgreSQL Baseline Generation: **passed** (run `51610867052`).
+- Tenant Migration PostgreSQL Integration: **passed** (run `51610866988`).
+- Frontend Build: **passed** (run `51610866980`).
+- The earlier Backend run `51610341665` failed one newly added static assertion (933/934); that assertion was corrected and the exact later head above passed all 934 tests. No test was skipped.
+- No manual workflow dispatch/rerun. The successful runs were automatic PR CI after the code correction. No production/customer DB, migration, restore, deployment, external provider, or customer data was touched.
