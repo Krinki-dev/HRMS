@@ -115,16 +115,17 @@ export default function AdminPlans() {
           {chartPlans.map((plan) => {
             const key = plan.slug || plan.id;
             const label = plan.name;
+            const color = PLAN_COLORS[key] || 'var(--admin-text-soft)';
             const count = bp[key] || 0;
             const max   = Math.max(...Object.values(bp || {}), 1);
             const pct   = Math.round((count / max) * 100);
             return (
               <div key={key} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                <div style={{ fontSize: 10, fontWeight: 600, color: PLAN_COLORS[key] }}>{count}</div>
+                <div style={{ fontSize: 10, fontWeight: 600, color }}>{count}</div>
                 <div style={{
                   width: '100%',
                   height: `${Math.max(pct, 4)}%`,
-                  background: PLAN_COLORS[key],
+                  background: color,
                   borderRadius: '3px 3px 0 0',
                   opacity: 0.85,
                   transition: 'height 0.3s',
