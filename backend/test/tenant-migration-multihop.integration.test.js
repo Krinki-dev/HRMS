@@ -101,6 +101,9 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.employee_documents (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL
       );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.announcements (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, audience_type TEXT NOT NULL, audience_ids TEXT NOT NULL
+      );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.audit_logs (
         id UUID PRIMARY KEY, company_id UUID, user_id UUID, record_type TEXT, record_id TEXT
       );
@@ -160,6 +163,15 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.employee_documents (id, employee_id) VALUES ($1, $2), ($3, $4)`,
       [employeeDocumentId, employeeId, crossEmployeeDocumentId, employeeInOtherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.announcements (id, company_id, audience_type, audience_ids)
+       VALUES ($1, $2, 'all', '[]'), ($3, $2, 'specific', $4), ($5, $2, 'specific', $6),
+              ($7, $2, 'specific', $8), ($9, $2, 'specific', '{invalid-json'),
+              ($10, $2, 'department', '[]'), ($11, $2, 'specific', '[]'), ($12, $2, 'all', $13)`,
+      [randomUUID(), companyId, randomUUID(), JSON.stringify([ownedInterviewerId]),
+       randomUUID(), JSON.stringify([missingId]), randomUUID(), JSON.stringify([otherInterviewerId]),
+       randomUUID(), randomUUID(), randomUUID(), randomUUID(), JSON.stringify([ownedInterviewerId])]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.audit_logs (id, company_id, user_id, record_type, record_id)
@@ -277,6 +289,13 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(checks.get('fnf_settlements.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
     assert.equal(checks.get('leave_encashments.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
     assert.equal(checks.get('expense_claims.payslip_id->payslips.employee_id').missingReferenceRows, 1);
+    const announcementAudience = result.announcementAudienceReferences[0];
+    assert.equal(announcementAudience.malformedAudienceRows, 1);
+    assert.equal(announcementAudience.invalidAudienceTypeRows, 1);
+    assert.equal(announcementAudience.allAudienceWithIdsRows, 1);
+    assert.equal(announcementAudience.specificAudienceEmptyRows, 1);
+    assert.equal(announcementAudience.missingUserRows, 1);
+    assert.equal(announcementAudience.crossCompanyUserRows, 1);
     const auditChecks = new Map(result.auditLogRecordReferences.map((item) => [item.recordType, item]));
     assert.equal(auditChecks.get('employee').crossCompanyTargetRows, 1);
     assert.equal(auditChecks.get('candidate_documents').missingTargetRows, 1);
