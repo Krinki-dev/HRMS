@@ -25,6 +25,11 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const exitId = randomUUID();
   const payslipId = randomUUID();
   const missingId = randomUUID();
+  const candidateId = randomUUID();
+  const interviewId = randomUUID();
+  const malformedInterviewId = randomUUID();
+  const ownedInterviewerId = randomUUID();
+  const otherInterviewerId = randomUUID();
   const pool = new Pool({ connectionString: databaseUrl });
 
   try {
@@ -36,6 +41,18 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.employees (
         id UUID PRIMARY KEY, company_id UUID NOT NULL REFERENCES ${quoteIdentifier(sourceSchema)}.companies(id)
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.users (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.candidates (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.interviews (
+        id UUID PRIMARY KEY, candidate_id UUID NOT NULL, interviewer_ids TEXT NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.interview_feedback (
+        id UUID PRIMARY KEY, interview_id UUID NOT NULL, interviewer_id UUID NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, leave_application_id UUID
@@ -67,6 +84,22 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.employees (id, company_id) VALUES ($1, $2), ($3, $2), ($4, $5)`,
       [employeeId, companyId, otherEmployeeId, employeeInOtherCompanyId, otherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.users (id, company_id) VALUES ($1, $3), ($2, $4)`,
+      [ownedInterviewerId, otherInterviewerId, companyId, otherCompanyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.candidates (id, company_id) VALUES ($1, $2)`,
+      [candidateId, companyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.interviews (id, candidate_id, interviewer_ids) VALUES ($1, $2, $3), ($4, $2, $5)`,
+      [interviewId, candidateId, JSON.stringify([ownedInterviewerId, missingId]), malformedInterviewId, '{invalid-json']
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.interview_feedback (id, interview_id, interviewer_id) VALUES ($1, $2, $3), ($4, $2, $5)`,
+      [randomUUID(), interviewId, ownedInterviewerId, randomUUID(), otherInterviewerId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, employee_id) VALUES ($1, $2)`,
@@ -114,6 +147,11 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(checks.get('fnf_settlements.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
     assert.equal(checks.get('leave_encashments.payslip_id->payslips.employee_id').crossEmployeeReferenceRows, 1);
     assert.equal(checks.get('expense_claims.payslip_id->payslips.employee_id').missingReferenceRows, 1);
+    const actorChecks = new Map(result.interviewActorReferences.map((item) => [item.id, item]));
+    assert.equal(actorChecks.get('interviews.interviewer_ids->users.id').malformedCollectionRows, 1);
+    assert.equal(actorChecks.get('interviews.interviewer_ids->users.id').missingInterviewerRows, 1);
+    assert.equal(actorChecks.get('interview_feedback.interviewer_id->users.id+interviews.interviewer_ids').crossTenantInterviewerRows, 1);
+    assert.equal(actorChecks.get('interview_feedback.interviewer_id->users.id+interviews.interviewer_ids').unassignedFeedbackRows, 1);
     assert.equal(result.summary.logicalReferenceViolationCount >= 6, true);
     assert.equal(result.copyAllowed, false);
     assert.ok(result.blockers.some((item) => item.includes('missing parents or cross-company references')));
