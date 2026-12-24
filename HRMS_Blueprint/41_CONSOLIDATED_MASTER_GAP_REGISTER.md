@@ -1552,3 +1552,9 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Latest source code commit: `90be97c58e3a046077fdc58ef2fafe1ec927f774`. Batch 94 automatic CI is pending; no pass claim is made.
 
 **Batch 94 disposition:** Active announcement audience links are now checked. Survey audience storage remains deferred and migration-blocking until its contract is established or it is explicitly retained under an owner-approved policy.
+
+
+### Batch 95 — GAP-0004 announcement audience count normalization
+
+- Refined the announcement audience query so malformed JSON is counted as a malformed collection only; it is not also misclassified as a valid empty `specific` list or non-empty `all` list. Audience consistency checks now run only on successfully parsed JSON arrays.
+- Latest source code commit: `f6a6231da78b14e58caaedeca4d6f5ecb8dacb0d`. Exact-head automatic CI is pending.
