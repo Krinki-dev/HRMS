@@ -474,6 +474,16 @@ const OPERATIONAL_INTERVIEW_ACTOR_REFERENCES = Object.freeze([
 // These candidates are intentionally not queried by the same-schema checker.
 // Each needs a different ownership path, actor contract, or cross-database
 // authority decision. They remain explicit blockers until reviewed.
+const OPERATIONAL_ANNOUNCEMENT_AUDIENCE_REFERENCE_CHECKS = Object.freeze([
+  {
+    id: 'announcements.audience_ids->users.id',
+    table: 'announcements',
+    audienceTypeColumn: 'audience_type',
+    audienceIdsColumn: 'audience_ids',
+    evidence: 'notifications.service.create validates all specific recipients against active same-company users and stores JSON.stringify(userIds).',
+  },
+]);
+
 const OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES = Object.freeze([
   { recordType: 'employee', table: 'employees', targetCompanyColumn: 'company_id' },
   { recordType: 'employee_lifecycle', table: 'employees', targetCompanyColumn: 'company_id' },
@@ -492,7 +502,7 @@ const OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES = Object.freeze([
 ]);
 
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
-  { id: 'announcements.audience_ids/surveys.audience_ids', table: 'announcements', field: 'audience_ids', reason: 'Opaque audience collections; encoding and referenced actor/entity types require review.' },
+  { id: 'surveys.audience_ids', table: 'surveys', field: 'audience_ids', reason: 'No active survey writer/reader contract was found; retain as an explicit blocker until the dormant survey audience schema is owner-approved.' },
 ]);
 
 const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
@@ -550,6 +560,7 @@ module.exports = {
   OPERATIONAL_COMPOUND_REFERENCES,
   OPERATIONAL_MULTI_HOP_REFERENCES,
   OPERATIONAL_INTERVIEW_ACTOR_REFERENCES,
+  OPERATIONAL_ANNOUNCEMENT_AUDIENCE_REFERENCE_CHECKS,
   OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES,
   OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES,
   CENTRAL_RETAINED_REFERENCE_DISPOSITIONS,
