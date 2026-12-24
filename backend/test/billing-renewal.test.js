@@ -159,3 +159,11 @@ test('does not build a renewal snapshot when checkout add-ons and priced add-ons
   });
   assert.equal(snapshot, null);
 });
+
+
+test('rejects renewal snapshots above the supported employee-count limit', () => {
+  assert.throws(() => calculateMonthlyRenewalFromSnapshot({
+    version: 1, planSlug: 'pro', employeeCount: 1000001, baseMonthlyPaise: 10000,
+    bundleDiscountPct: 0, addons: [],
+  }), /employee count exceeds/);
+});

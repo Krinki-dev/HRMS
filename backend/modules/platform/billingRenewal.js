@@ -79,6 +79,7 @@ function calculateMonthlyRenewalFromSnapshot(snapshot) {
     return number;
   };
   const employeeCount = integer(snapshot.employeeCount, 'employee count');
+  if (employeeCount > 1000000) throw new TypeError('Renewal snapshot employee count exceeds the supported limit.');
   const baseMonthlyPaise = integer(snapshot.baseMonthlyPaise, 'base price');
   const bundleDiscountPct = Number(snapshot.bundleDiscountPct);
   if (!Number.isFinite(bundleDiscountPct) || bundleDiscountPct < 0 || bundleDiscountPct > 100) {
@@ -130,7 +131,7 @@ function calculateMonthlyRenewalFromSnapshot(snapshot) {
 function buildRenewalSnapshotFromCheckoutMetadata(metadata) {
   const breakdown = metadata?.price?.breakdown;
   if (!metadata || typeof metadata.planSlug !== 'string' ||
-      !Number.isSafeInteger(Number(metadata.employeeCount)) ||
+      !Number.isSafeInteger(Number(metadata.employeeCount)) || Number(metadata.employeeCount) < 0 || Number(metadata.employeeCount) > 1000000 ||
       !Number.isSafeInteger(Number(breakdown?.base_monthly_paise)) ||
       !Array.isArray(metadata.selectedAddons) ||
       !Array.isArray(breakdown?.addons)) return null;

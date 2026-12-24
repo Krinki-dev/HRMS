@@ -161,6 +161,7 @@ export default function AdminClientDetail() {
 
   const [smtp, setSmtp] = useState({});
   const [smtpChanged, setSmtpChanged] = useState(false);
+  useEffect(() => { setSelectedCompanyId(''); setSmtp({}); setSmtpChanged(false); }, [id]);
   const notifM = useMutation({
     mutationFn: (data) => adminApi.saveNotifications(id, data),
     onSuccess:  () => { toast.success('Email config saved'); setSmtpChanged(false); qc.invalidateQueries({ queryKey: ['admin-tenant-notif', id, selectedCompanyId] }); },
