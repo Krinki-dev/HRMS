@@ -302,7 +302,7 @@ function buildAuditLogRecordReferenceQuery({ sourceSchema, reference }) {
   const joins = reference.employeeJoin
     ? `LEFT JOIN ${target} AS target ON target.id::text = log.record_id
        LEFT JOIN ${quoteIdentifier(sourceSchema)}.employees AS owner ON owner.id = target.employee_id`
-    : `LEFT JOIN ${target} AS target ON target.id = log.record_id`;
+    : `LEFT JOIN ${target} AS target ON target.id::text = log.record_id`;
   const missing = reference.employeeJoin
     ? '(target.id IS NULL OR owner.id IS NULL)'
     : 'target.id IS NULL';
