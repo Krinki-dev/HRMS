@@ -455,6 +455,13 @@ async function inspectCentralTenantReferences({
     }
 
     if (requireTables('employees.central_kyc_id->Central central_kyc_records.id', ['central_kyc_records'])) {
+      const employeeKycColumn = await operationalPool.query(
+        `SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'employees' AND column_name = 'central_kyc_id' LIMIT 1`,
+        [sourceSchema]
+      );
+      if (!employeeKycColumn.rows.length) {
+        unresolved.push({ id: 'employees.central_kyc_id->Central central_kyc_records.id', reason: 'Operational employees.central_kyc_id column is absent.' });
+      } else {
       const employeeRows = await operationalPool.query(
         `SELECT id::text AS employee_id, central_kyc_id::text AS central_kyc_id
          FROM ${quoteIdentifier(sourceSchema)}.employees
@@ -483,6 +490,7 @@ async function inspectCentralTenantReferences({
         }
       }
       checks.push({ id: 'employees.central_kyc_id->Central central_kyc_records.id', missingKycRows, crossTenantKycRows, employeeMismatchRows });
+      }
     }
 
     if (requireTables('Central central_user_index.user_id', ['central_user_index'])) {
