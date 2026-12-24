@@ -1,0 +1,199 @@
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+const { createGunzip } = require('node:zlib');
+const { Pool } = require('pg');
+const { decryptBackupFile } = require('./backupService');
+
+const COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RESTORE_DATABASE_PATTERN = /^hrms_restore_[a-z0-9_]{3,48}$/;
+
+function parseRestoreTarget(databaseUrl, expectedDatabaseName) {
+  let parsed;
+  try {
+    parsed = new URL(databaseUrl);
+  } catch {
+    throw new Error('A valid isolated PostgreSQL restore target URL is required.');
+  }
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)
+      || !parsed.hostname || !parsed.username || !parsed.pathname || parsed.pathname === '/') {
+    throw new Error('Restore target must be a complete PostgreSQL connection URL.');
+  }
+  const databaseName = decodeURIComponent(parsed.pathname.slice(1));
+  if (!RESTORE_DATABASE_PATTERN.test(databaseName)) {
+    throw new Error('Restore is restricted to a separately created hrms_restore_* database.');
+  }
+  if (expectedDatabaseName !== databaseName) {
+    throw new Error('Explicit restore database confirmation does not match the target URL.');
+  }
+  if (parsed.searchParams.has('schema')) {
+    throw new Error('Restore target URL must not include a schema override.');
+  }
+  return {
+    host: parsed.hostname,
+    port: parsed.port || '5432',
+    user: decodeURIComponent(parsed.username),
+    password: decodeURIComponent(parsed.password),
+    databaseName,
+    sslmode: parsed.searchParams.get('sslmode') || null,
+    sslrootcert: parsed.searchParams.get('sslrootcert') || null,
+    sslcert: parsed.searchParams.get('sslcert') || null,
+    sslkey: parsed.searchParams.get('sslkey') || null,
+  };
+}
+
+function buildEmptyTargetGuardSql() {
+  return `DO $hrms_restore_guard$
+  BEGIN
+    IF EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+        AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+    ) THEN
+      RAISE EXCEPTION 'HRMS restore refused: target database is not empty';
+    END IF;
+    IF EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_namespace n
+      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'public')
+    ) THEN
+      RAISE EXCEPTION 'HRMS restore refused: target contains a pre-existing user schema';
+    END IF;
+  END
+  $hrms_restore_guard$;
+  `;
+}
+
+async function restoreBackupToIsolatedDatabase({
+  encryptedPath,
+  companyId,
+  targetDatabaseUrl,
+  expectedTargetDatabaseName,
+  spawnImpl = spawn,
+  poolFactory = (config) => new Pool(config),
+  decryptFile = decryptBackupFile,
+}) {
+  if (!COMPANY_ID_PATTERN.test(String(companyId || ''))) {
+    throw new Error('A valid company UUID is required to decrypt this backup.');
+  }
+  if (!encryptedPath || !fs.existsSync(encryptedPath) || !fs.statSync(encryptedPath).isFile()) {
+    throw new Error('Encrypted backup file does not exist.');
+  }
+  const target = parseRestoreTarget(targetDatabaseUrl, expectedTargetDatabaseName);
+  const tempDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hrms-restore-'));
+  const gzipPath = path.join(tempDirectory, `${randomUUID()}.sql.gz`);
+  const sqlPath = path.join(tempDirectory, `${randomUUID()}.sql`);
+  let pool;
+
+  try {
+    await decryptFile(encryptedPath, companyId, gzipPath);
+    await pipeline(fs.createReadStream(gzipPath), createGunzip(), fs.createWriteStream(sqlPath, { flags: 'wx', mode: 0o600 }));
+    const sqlStats = await fs.promises.stat(sqlPath);
+    if (!sqlStats.size) throw new Error('Decrypted backup contains an empty SQL dump.');
+
+    const connectionString = targetDatabaseUrl;
+    pool = poolFactory({ connectionString, max: 1, connectionTimeoutMillis: 10000 });
+    const targetState = await pool.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f'))::int AS object_count,
+        COUNT(DISTINCT n.nspname)::int AS schema_count
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+    `);
+    if (Number(targetState.rows[0]?.object_count || 0) !== 0
+        || Number(targetState.rows[0]?.schema_count || 0) > 1) {
+      throw new Error('Restore target is not empty; no data was changed.');
+    }
+    await pool.end();
+    pool = null;
+
+    const args = [
+      '--no-password',
+      '--set=ON_ERROR_STOP=1',
+      '--single-transaction',
+      '--host', target.host,
+      '--port', target.port,
+      '--username', target.user,
+      '--dbname', target.databaseName,
+    ];
+    const child = spawnImpl('psql', args, {
+      env: {
+        ...process.env,
+        PGPASSWORD: target.password,
+        ...(target.sslmode ? { PGSSLMODE: target.sslmode } : {}),
+        ...(target.sslrootcert ? { PGSSLROOTCERT: target.sslrootcert } : {}),
+        ...(target.sslcert ? { PGSSLCERT: target.sslcert } : {}),
+        ...(target.sslkey ? { PGSSLKEY: target.sslkey } : {}),
+      },
+      stdio: ['pipe', 'ignore', 'pipe'],
+      windowsHide: true,
+    });
+
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+      if (stderr.length < 12000) stderr += chunk.slice(0, 12000 - stderr.length);
+    });
+    const exitPromise = new Promise((resolve, reject) => {
+      child.once('error', (error) => reject(new Error(`psql could not start: ${error.message}`)));
+      child.once('close', (code, signal) => {
+        if (code === 0) resolve();
+        else reject(new Error(`Isolated restore failed (code=${code}, signal=${signal || 'none'}): ${stderr.trim()}`));
+      });
+    });
+    const input = Readable.from((async function* streamRestoreSql() {
+      yield buildEmptyTargetGuardSql();
+      for await (const chunk of fs.createReadStream(sqlPath)) yield chunk;
+    })());
+
+    const streamPromise = pipeline(input, child.stdin);
+    const outcomes = await Promise.allSettled([streamPromise, exitPromise]);
+    const failed = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failed) {
+      if (!child.killed) child.kill();
+      await streamPromise.catch(() => {});
+      throw failed.reason;
+    }
+
+    pool = poolFactory({ connectionString, max: 1, connectionTimeoutMillis: 10000 });
+    const verification = await pool.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE c.relkind IN ('r', 'p'))::int AS table_count,
+        COUNT(*) FILTER (WHERE c.relkind = 'S')::int AS sequence_count,
+        COUNT(*) FILTER (WHERE c.relkind IN ('v', 'm'))::int AS view_count
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+    `);
+    const result = verification.rows[0] || {};
+    if (Number(result.table_count || 0) === 0) {
+      throw new Error('Restore command completed but no user tables were found in the isolated target.');
+    }
+    return {
+      restored: true,
+      targetDatabase: target.databaseName,
+      tableCount: Number(result.table_count || 0),
+      sequenceCount: Number(result.sequence_count || 0),
+      viewCount: Number(result.view_count || 0),
+      integrity: 'PostgreSQL transaction committed; application-level parity still requires a separate restore drill.',
+    };
+  } finally {
+    if (pool) await pool.end().catch(() => {});
+    await fs.promises.rm(tempDirectory, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+module.exports = {
+  parseRestoreTarget,
+  buildEmptyTargetGuardSql,
+  restoreBackupToIsolatedDatabase,
+};
