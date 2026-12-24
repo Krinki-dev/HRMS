@@ -1154,3 +1154,17 @@ For every future code correction, update this section in this file in the same d
 - Added a transaction-held company-scoped Employee `FOR SHARE` lock to check-in/check-out, per-employee bulk attendance writes, attendance edits, regularization submission/approval/rejection and overtime approval. Bulk attendance now performs each employee's ownership read, shift lookup and upsert in one transaction.
 - Overtime approval validates every overlapping salary assignment instead of filtering foreign/deleted Salary Structures out; ambiguous multiple overlapping assignments fail closed. Comp-off accrual locks the same-company Leave Type before changing `leave_balances`.
 - Source commits: `361a127fb99dd41860196eb3f847796cdbf4a5be` and `591d774eb97d4b3e695c53610021d2984597e5a9`. Code changed — not independently tested in this tranche. No DB/catalog access, schema change, migration, deployment, production operation, `main` change or merge. GAP-0002 remains OPEN P0.
+
+
+## Duplicate-file cleanup batch — generated Prisma client disposition (2026-12-24)
+
+**Scope:** the two exact-content duplicate groups previously identified under `backend/shared/generated/central-client/`.
+
+| Exact-content group | Files | Inspection evidence | Disposition |
+|---|---|---|---|
+| 1 | `client.d.ts`, `default.d.ts` | Both contain exactly `export * from "./index"`; both are generated under the custom Central Prisma client output directory configured by `backend/prisma/central.prisma`. | Retain both. Do not manually edit/delete generated Prisma client artifacts; the next `prisma generate` may recreate them and manual changes would be non-durable. |
+| 2 | `edge.d.ts`, `wasm.d.ts` | Both contain exactly `export * from "./default"`. The generated `package.json` explicitly maps the `./edge` export's `types` to `./edge.d.ts` and the `./wasm` export's `types` to `./wasm.d.ts`. | Retain both. Deleting either without changing the generated package export contract would leave a broken TypeScript entry point; editing generated output is not an acceptable durable fix. |
+
+**Result:** 2 exact-content groups inspected; 4 generated files retained; 0 files deleted; 0 content merges required. These are generator-produced compatibility/type entry points, not safe-to-delete duplicate business/source files. Generator source of truth is `backend/prisma/central.prisma`; output is `backend/shared/generated/central-client/`. The backend `postinstall` script runs `prisma generate` for both tenant and central schemas. The source import of the Central client uses the generated package directory, and the package's export map must remain internally consistent.
+
+**Boundary:** no generated client file, schema, package export, runtime source, database, migration, test, deployment, or production data was changed. No tests or CI workflows were run. No changes were made to `main`. This batch is an evidence-based no-delete disposition: deleting these files now would create a known package/type-resolution risk rather than remove redundant business logic. Any future reduction must be implemented at the Prisma generator/source configuration level and verified against a freshly generated client before deleting artifacts.
