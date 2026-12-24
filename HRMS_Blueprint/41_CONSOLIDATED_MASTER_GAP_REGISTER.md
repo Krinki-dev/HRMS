@@ -1541,3 +1541,14 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Latest source code commit: `ac3e93d64c365654a80c85ce973847bff829054b`. Batch 92/93 automatic CI is pending; no pass claim is made.
 
 **Batch 93 disposition:** Unscoped audit history remains in shared storage; company-scoped audit rows use the record-type-specific checks from Batch 92. The only deferred Operational reference remains opaque announcement/survey audience collections.
+
+
+### Batch 94 — GAP-0004 active announcement audience validation
+
+- Checked `notifications.service.create`: `announcements.audience_ids` is stored as a JSON string array of user IDs; specific recipients are validated against the same company at write time. Added a read-only migration preflight for JSON validity, array shape, `audience_type` (`all`/`specific`) consistency, empty-specific/nonempty-all contradictions, missing users and cross-company users.
+- Historical recipient users are required to still exist and belong to the same company; current active/deleted status is not required for historical auditability.
+- Added unit and disposable PostgreSQL integration coverage for valid all/specific audiences, malformed JSON, invalid audience type, empty specific audience, nonempty all audience, missing recipient and cross-company recipient.
+- Removed `announcements.audience_ids` from the deferred list. Only `surveys.audience_ids` remains deferred because no active survey writer/reader contract was found; do not infer its serialization or recipient domain.
+- Latest source code commit: `90be97c58e3a046077fdc58ef2fafe1ec927f774`. Batch 94 automatic CI is pending; no pass claim is made.
+
+**Batch 94 disposition:** Active announcement audience links are now checked. Survey audience storage remains deferred and migration-blocking until its contract is established or it is explicitly retained under an owner-approved policy.
