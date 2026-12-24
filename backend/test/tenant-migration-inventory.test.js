@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
 const { OPERATIONAL_MODEL_MANIFEST } = require('../modules/platform/tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
 
@@ -316,4 +316,23 @@ test('all 88 Operational models have a deterministic explicit ownership disposit
     }));
   assert.deepEqual(mismatches, []);
   assert.equal(Object.keys(result).length, 88);
+});
+
+test('builds employee-mediated reference checks with missing and cross-employee detection', () => {
+  const query = buildMultiHopLogicalReferenceQuery({
+    sourceSchema: 'tenant_source',
+    reference: {
+      table: 'attendance', employeeColumn: 'employee_id', referenceColumn: 'leave_application_id',
+      parentTable: 'leave_applications', parentKey: 'id', parentEmployeeColumn: 'employee_id', nullable: true,
+    },
+  });
+  assert.match(query.sql, /owner\.company_id = \$1/);
+  assert.match(query.sql, /parent\.employee_id IS DISTINCT FROM child\.employee_id/);
+  assert.match(query.sql, /missing_reference_rows/);
+  assert.match(query.sql, /nullable_reference_rows/);
+  assert.throws(() => buildMultiHopLogicalReferenceQuery({
+    sourceSchema: 'tenant_source',
+    reference: { table: 'attendance;DROP TABLE employees', employeeColumn: 'employee_id', referenceColumn: 'leave_application_id',
+      parentTable: 'leave_applications', parentKey: 'id', parentEmployeeColumn: 'employee_id' },
+  }), /invalid SQL identifier/);
 });
