@@ -243,6 +243,9 @@ async function transitionTenantMigrationJob(pool, {
            last_error_at = CASE WHEN $6::text IS NULL THEN last_error_at ELSE NOW() END,
            updated_at = NOW()
        WHERE job_id = $1::uuid
+         AND lease_owner = $2
+         AND lease_token_hash = $3
+         AND lease_expires_at > NOW()
        RETURNING job_id::text AS job_id, phase, lease_expires_at, attempt_count, updated_at`,
       [jobId, safeWorkerId, tokenHash, nextPhase, releaseLease, safeErrorCode],
     );
