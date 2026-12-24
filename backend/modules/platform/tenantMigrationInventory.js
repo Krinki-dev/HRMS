@@ -23,9 +23,13 @@ function classifyTenantTables({ tables, columns, foreignKeys, sourceSchema = nul
   }
 
   const parents = new Map();
+  const compoundByTable = new Map(OPERATIONAL_COMPOUND_REFERENCES.map((reference) => [reference.table, reference]));
   for (const fk of foreignKeys) {
     if (sourceSchema && (fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema)) continue;
     if (!tableSet.has(fk.table_name) || !tableSet.has(fk.foreign_table_name)) continue;
+    // A reviewed compound manifest selects one deterministic tenant anchor;
+    // the companion compound query validates every additional parent.
+    if (compoundByTable.has(fk.table_name)) continue;
     const childColumns = Array.isArray(fk.child_columns) ? fk.child_columns : [];
     const parentColumns = Array.isArray(fk.parent_columns) ? fk.parent_columns : [];
     // Never infer ownership from table names alone: a real ordered FK column
@@ -40,6 +44,20 @@ function classifyTenantTables({ tables, columns, foreignKeys, sourceSchema = nul
       parentColumns,
       childNullable: childColumns.map((column) => columnByName.get(column)?.is_nullable !== 'NO'),
       validated: fk.is_validated !== false,
+    });
+  }
+
+  for (const reference of OPERATIONAL_COMPOUND_REFERENCES) {
+    const anchor = reference.parents.find((parent) => parent.alias === reference.scopeAlias);
+    if (!anchor || !tableSet.has(reference.table) || !tableSet.has(anchor.table)) continue;
+    if (!parents.has(reference.table)) parents.set(reference.table, []);
+    parents.get(reference.table).push({
+      table: anchor.table,
+      constraint: `manifest:${reference.id}`,
+      childColumns: anchor.childColumns,
+      parentColumns: anchor.parentColumns,
+      childNullable: anchor.childColumns.map(() => anchor.nullable === true),
+      validated: true,
     });
   }
 
