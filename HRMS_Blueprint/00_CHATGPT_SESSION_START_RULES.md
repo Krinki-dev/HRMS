@@ -163,3 +163,12 @@ The owner has now explicitly clarified the sequencing again: continue code-level
 - GAP-0004 remains inventory-only (`copyAllowed=false`). No copy engine, destination writes, promotion, write freeze/final sync, cutover or rollback is implemented or authorized. Keep paid activation fail-closed.
 - Preserve the existing no-production-operations boundary: no production/customer DB operations, migration, restore, deployment, payment, SMTP delivery, DNS/SSL mutation, customer data copy, or manual workflow dispatch/rerun without separate explicit authorization.
 - `main` must remain untouched; PR #34 must remain open and unmerged until explicit approval.
+
+
+## 14. GAP-0004 actor-reference tranche update (2026-12-24)
+
+- Batch 89 uses the checked-in Recruitment service contract to validate the `interviews.interviewer_ids` JSON string array and `interview_feedback.interviewer_id`: every listed actor must resolve to a user in the candidate's company, and each feedback actor must also be present in that interview's assignment array.
+- The JSON string is checked with PostgreSQL input validation before casting. Malformed/non-array JSON, missing users, cross-company users and unassigned feedback actors are counted as blockers.
+- The deferred Operational reference list is now three items: `employees.central_kyc_id`, `audit_logs.record_id`, and announcement/survey audience collections. Twelve Central references remain deferred.
+- The disposable PostgreSQL fixture now exercises both employee-mediated references and Recruitment actor references. Source code commit: `5000a9c5d5f03c7433d4630e8632755de8436653`; the PR's current documentation head is `786dd8f32599c32c99d5718635c40039a850efb7`.
+- On PR head `786dd8f...`, Tenant Migration PostgreSQL Integration and Tenant PostgreSQL Baseline Generation completed successfully; Backend Tests and Frontend Build were still running at the last status check. Do not call the whole tranche verified until all required workflows complete successfully and the backend log confirms the new integration test executed.
