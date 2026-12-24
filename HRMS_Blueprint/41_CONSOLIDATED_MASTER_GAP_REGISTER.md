@@ -1333,3 +1333,40 @@ The backend workflow completed its full `node --test` suite after disposable Pos
 These are automatic CI results; no workflow was manually dispatched or rerun. The latest PR head after this verification contains documentation-only commits; application source is unchanged from the verified source head above. Aggregate CI is not a blanket closure of all GAPs: runtime Platform Root browser verification, live multi-company SMTP delivery, legacy renewal records without snapshots, DNS/SSL provider integration, provisioning bootstrap reconstruction, canonical deployment migration history, promotion/cutover/rollback, and backup/restore remain as individually documented residuals.
 
 **Batch 77 disposition:** All three authorized integrated CI workflows passed on the final application source head. No production database, production migration, deployment, live payment, live DNS/SSL, SMTP delivery or customer data was touched. PR #34 remains open and unmerged.
+
+
+### Batch 78 — Platform Admin auth credential minimization (2026-12-24)
+
+**Scope:** Reduce sensitive tenant database credential exposure in the authentication path; no new GAP ID because this is defense-in-depth hardening within GAP-0124.
+
+- Central principal resolution now selects only the Central identity fields needed to establish Platform Admin status and the indexed home tenant.
+- Tenant DB connection credentials are fetched in a separate Central query only when the identity is confirmed as Platform Admin, a token carries `tokenVersion`, and the current request does not already have the correct home-tenant DB context.
+- Ordinary tenant-user authentication no longer selects tenant database URL, username, password, host or port into the auth middleware's result set.
+- Added a regression contract to `backend/test/platform-admin-authorization.test.js`.
+- This preserves token revocation checks; it does not bypass tokenVersion validation or trust the request hostname for database selection.
+
+### Batch 79 — Captured payment amount binding for legacy renewal fallback (2026-12-24)
+
+**Scope:** Harden the GAP-0079 legacy captured-checkout fallback; no new GAP ID.
+
+- Renewal fallback now retrieves both payment-order `amount_paise` and immutable checkout metadata.
+- The metadata's `price.total_paise` must be a positive safe integer and strictly equal the captured order amount before the checkout snapshot can be reconstructed.
+- Missing, coerced, unsafe or mismatched captured totals cause the fallback to be rejected. The renewal job then skips invoice creation for manual reconciliation rather than guessing.
+- Added regression coverage to `backend/test/billing-renewal.test.js`.
+- This does not alter real payment records or create invoices.
+
+### Batch 80 — Final integrated Platform Admin CI verification (2026-12-24)
+
+Application source head: `2bb94da828118c50b5816f7d2fe3edca53f88a48`.
+
+| Automatic GitHub Actions workflow | Result | Run |
+|---|---:|---|
+| Backend Tests | **Passed — 919 tests, 0 failures** | `51606780638` |
+| Frontend Build + Platform Admin browser tests | **Passed — 11 browser tests, production build succeeded** | `51606780612` |
+| Tenant Migration PostgreSQL Integration | **Passed** | `51606780640` |
+
+The PostgreSQL integration workflow passed its migration inventory, Platform Admin audit RLS and provisioning queue integration steps. The backend suite also completed disposable PostgreSQL schema setup, idempotency checks and the full Node test suite. The frontend workflow completed the Platform Admin browser tests and production build.
+
+These were automatic push-triggered CI runs; no manual workflow dispatch or rerun was performed. No local test execution was performed in this chat. A live deployed Platform Root browser/session test and live multi-company SMTP delivery remain pending because no staging deployment and test account are connected. No production DB, deployment, payment, DNS/SSL or customer data was used.
+
+**Batch 80 disposition:** All three authorized integrated CI workflows passed on the final application source head. This is not blanket closure of the documented infrastructure/product blockers. GAP-0005 remains partial; GAP-0160 remains open; GAP-0003 remains partial; GAP-0004 and GAP-0006 remain open P0.
