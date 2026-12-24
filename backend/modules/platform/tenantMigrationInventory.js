@@ -600,6 +600,9 @@ async function inspectTenantMigration({
   gstin = null,
   pan = null,
   poolFactory = (config) => new Pool(config),
+  centralDatabaseUrl = null,
+  centralSchema = 'public',
+  centralPoolFactory = (config) => new Pool(config),
 }) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(tenantId || ''))) {
     throw new Error('A valid tenant UUID is required for migration inventory.');
@@ -682,6 +685,10 @@ async function inspectTenantMigration({
       throw new Error('Tenant company identity could not be resolved uniquely from the registered GSTIN/PAN.');
     }
     const companyId = companyResult.rows[0].id;
+    const centralReferenceResult = await inspectCentralTenantReferences({
+      centralDatabaseUrl, centralSchema, tenantId, companyId,
+      operationalPool: pool, sourceSchema, poolFactory: centralPoolFactory,
+    });
     const classification = classifyTenantTables({
       tables,
       columns: columnResult.rows,
@@ -1012,7 +1019,11 @@ async function inspectTenantMigration({
       unexpectedPhysicalForeignKeyCount: unexpectedPhysicalForeignKeys.length,
       centralPrismaRelationCount: PRISMA_RELATION_SNAPSHOT.centralRelationCount,
       centralModelManifestCount: MODEL_MANIFEST_SNAPSHOT.centralModelCount,
-      centralModelsQueried: 0,
+      centralModelsQueried: centralReferenceResult.modelsQueried,
+      centralReferenceCheckCount: centralReferenceResult.checks.length,
+      centralReferenceUnresolvedCount: centralReferenceResult.unresolved.length,
+      centralReferenceViolationCount: centralReferenceResult.violationCount,
+      legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
       directlyScoped: Object.values(classification).filter((item) => item.scope === 'direct').length,
       dependentTables: Object.values(classification).filter((item) => item.scope === 'dependent').length,
       unclassifiedTables: Object.values(classification).filter((item) => item.scope === 'unclassified').length,
@@ -1021,8 +1032,8 @@ async function inspectTenantMigration({
       crossTenantReferenceCount: crossTenantReferences.reduce((total, item) => total + item.rows, 0),
       logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length + OPERATIONAL_MULTI_HOP_REFERENCES.length + OPERATIONAL_INTERVIEW_ACTOR_REFERENCES.length,
       logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length + multiHopLogicalReferences.length + interviewActorReferences.length,
-      logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length,
-      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + multiHopLogicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossEmployeeReferenceRows, 0) + interviewActorReferences.reduce((total, item) => total + (item.malformedCollectionRows || 0) + (item.missingInterviewerRows || 0) + (item.crossTenantInterviewerRows || 0) + (item.unassignedFeedbackRows || 0), 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
+      logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length + centralReferenceResult.unresolved.length,
+      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + multiHopLogicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossEmployeeReferenceRows, 0) + centralReferenceResult.violationCount + interviewActorReferences.reduce((total, item) => total + (item.malformedCollectionRows || 0) + (item.missingInterviewerRows || 0) + (item.crossTenantInterviewerRows || 0) + (item.unassignedFeedbackRows || 0), 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
       deferredLogicalReferenceCount: DEFERRED_LOGICAL_REFERENCES.length,
       destinationSchemaExists: existingSchemas.has(destinationSchema),
     };
@@ -1038,8 +1049,10 @@ async function inspectTenantMigration({
     if (summary.unvalidatedExpectedRelationCount) blockers.push('One or more Prisma-declared Operational foreign keys are present but NOT VALID.');
     if (summary.crossSchemaExpectedRelationCount) blockers.push('One or more Prisma-declared Operational relations resolve across schema boundaries.');
     if (summary.unexpectedPhysicalForeignKeyCount) blockers.push('Source PostgreSQL contains physical foreign keys not represented by the Operational Prisma relation manifest.');
-    if (summary.centralPrismaRelationCount) blockers.push('Central Prisma relation declarations are listed for review only; this Operational inventory does not query the Central catalog.');
-    if (summary.centralModelManifestCount) blockers.push('Central Prisma models are listed for identity-domain awareness only; this Operational inventory does not query or certify the Central database.');
+    if (summary.centralPrismaRelationCount && !centralDatabaseUrl) blockers.push('Central Prisma relation declarations are listed for review only; provide the Central database connection to validate cross-database references.');
+    if (summary.centralModelManifestCount && !centralDatabaseUrl) blockers.push('Central Prisma models are listed for identity-domain awareness only; provide the Central database connection to validate the Central tenant mapping.');
+    if (summary.centralReferenceUnresolvedCount) blockers.push('One or more Central cross-database reference checks could not be completed; keep tenant promotion blocked.');
+    if (summary.centralReferenceViolationCount) blockers.push('Central records contain missing or cross-company Operational references, or inconsistent same-tenant Central relationships.');
     if (!summary.directlyScoped) blockers.push('No company_id-owned tables were discovered; tenant ownership cannot be proven.');
     if (summary.unclassifiedTables) blockers.push('Some tables have no proven tenant ownership path and require explicit classification.');
     if (summary.ambiguousTables) blockers.push('Some tables have multiple foreign-key ownership paths; explicit reviewed ownership rules are required.');
@@ -1103,6 +1116,9 @@ async function inspectTenantMigration({
       logicalReferences,
       compoundLogicalReferences,
       multiHopLogicalReferences,
+      centralReferences: centralReferenceResult.checks,
+      centralReferenceUnresolved: centralReferenceResult.unresolved,
+      legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
       interviewActorReferences,
       logicalReferenceUnresolved,
       keyedOwnership: keyedCounts,
@@ -1128,4 +1144,4 @@ async function inspectTenantMigration({
   }
 }
 
-module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, inspectTenantMigration };
+module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, inspectCentralTenantReferences, inspectTenantMigration };
