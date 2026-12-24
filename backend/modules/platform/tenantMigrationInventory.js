@@ -374,7 +374,7 @@ async function inspectCentralTenantReferences({
     candidate_verification_sessions: ['id', 'tenant_id', 'company_id', 'candidate_id', 'employee_id', 'subject_type', 'created_by'],
     candidate_verification_consent_events: ['tenant_id', 'session_id', 'candidate_id', 'employee_id', 'subject_type'],
     company_document_reviews: ['document_id', 'tenant_id'],
-    company_documents: ['id', 'tenant_id'],
+    company_documents: ['id', 'tenant_id', 'uploaded_by'],
     payment_orders: ['tenant_id', 'invoice_id'],
     invoices: ['id', 'tenant_id'],
     backup_config: ['company_id'],
@@ -462,6 +462,17 @@ async function inspectCentralTenantReferences({
       modelsQueried += 1;
       const counts = await countOperationalIds('users', result.rows.map((row) => row.user_id));
       checks.push({ id: 'Central central_user_index.user_id', ...counts });
+    }
+
+    if (requireTables('Central company_documents.uploaded_by', ['company_documents'])) {
+      const result = await client.query(
+        `SELECT uploaded_by::text AS uploaded_by FROM ${centralTable('company_documents')}
+         WHERE tenant_id = $1::uuid AND uploaded_by IS NOT NULL`,
+        [tenantId]
+      );
+      modelsQueried += 1;
+      const counts = await countOperationalIds('users', result.rows.map((row) => row.uploaded_by));
+      checks.push({ id: 'Central company_documents.uploaded_by', ...counts });
     }
 
     if (requireTables('Central candidate_verification_sessions', ['candidate_verification_sessions'])) {
