@@ -10,7 +10,7 @@ router.use(auth);
 router.use(requireCompanyContext);
 
 const { isTrustedSystemRole } = require('../../../shared/utils/isTrustedSystemRole');
-const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr_manager', 'hr']);
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr']);
 const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
 function requireHr(req, res, next) {
   if (!isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES)) {
