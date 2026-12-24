@@ -475,7 +475,6 @@ const OPERATIONAL_INTERVIEW_ACTOR_REFERENCES = Object.freeze([
 // Each needs a different ownership path, actor contract, or cross-database
 // authority decision. They remain explicit blockers until reviewed.
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
-  { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
   { id: 'audit_logs.record_id', table: 'audit_logs', field: 'record_id', reason: 'Polymorphic target requires a discriminator-specific ownership query.' },
   { id: 'announcements.audience_ids/surveys.audience_ids', table: 'announcements', field: 'audience_ids', reason: 'Opaque audience collections; encoding and referenced actor/entity types require review.' },
 ]);
