@@ -28,7 +28,7 @@ router.use(requireCompanyContext);
 router.use(requireUidaiPortalRelease);
 
 const { isTrustedSystemRole } = require('../../../shared/utils/isTrustedSystemRole');
-const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr_manager', 'hr']);
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr']);
 function isTrustedHR(req) {
   return isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES);
 }
