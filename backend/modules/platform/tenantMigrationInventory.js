@@ -1278,6 +1278,7 @@ async function inspectTenantMigration({
       auditLogRecordReferences,
       auditLogRecordUnresolved,
       auditLogNonRelationalLabelRows,
+      auditLogUnscopedRows,
       centralReferenceUnresolved: centralReferenceResult.unresolved,
       centralRetainedReferenceDispositions: CENTRAL_RETAINED_REFERENCE_DISPOSITIONS,
       legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
