@@ -182,3 +182,11 @@ The owner has now explicitly clarified the sequencing again: continue code-level
 - The deferred Operational reference list remains three: `employees.central_kyc_id`, `audit_logs.record_id`, and announcement/survey audience collections. Central-only references are now checked or explicitly retained in Central, not treated as Operational copy targets.
 - Latest source code commit: `d69b105b40bad1eaff7ebb68a3a39d9a6bb21381`; new Central PostgreSQL integration coverage is added but automatic CI is not yet verified. Wait for the exact PR workflow results; no manual dispatch/rerun.
 - No production migration, copy, restore, deployment, customer data operation or other module audit is authorized by this workstream. Keep `copyAllowed=false` and paid activation fail-closed.
+
+
+## 16. GAP-0004 bidirectional Central-KYC reference completion (2026-12-24)
+
+- Batch 91 adds the reverse check from Operational `employees.central_kyc_id` to Central `central_kyc_records.id`, including missing KYC record, wrong Central tenant and wrong employee pairing. The earlier Central-to-Operational `central_kyc_records.employee_id` check remains.
+- Both directions are now checked within the read-only Central transaction plus Operational read-only queries. KYC payload/PII is not selected or returned; only IDs and aggregate integrity counts are used.
+- The deferred Operational references are now two: polymorphic `audit_logs.record_id` and opaque announcement/survey audience collections. The latest source code commit is `03b5b7308a2df0a9aebc6c004b0f686dc5747ee5`; automatic CI is pending.
+- Continue only GAP-0003/0004/0005/0006 work in PR #34. Do not start another module audit. Keep paid shared-to-dedicated activation fail-closed and do not perform production/customer operations.
