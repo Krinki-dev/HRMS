@@ -149,10 +149,10 @@ test('candidate verification sessions and consent events have tenant-scoped RLS 
 
 test('tenant migration worker state has platform-only RLS in upgrade and fresh-install paths', () => {
   for (const source of [migrationJobStateMigration, bootstrap]) {
-    assert.match(source, /ALTER TABLE public\\.tenant_migration_job_state ENABLE ROW LEVEL SECURITY;/);
-    assert.match(source, /CREATE POLICY tenant_migration_job_state_platform_admin ON public\\.tenant_migration_job_state/);
-    assert.match(source, /current_setting\\('jwt\\.claims\\.is_platform_admin', true\\) = 'true'/);
+    assert.match(source, /ALTER TABLE public\.tenant_migration_job_state ENABLE ROW LEVEL SECURITY;/);
+    assert.match(source, /CREATE POLICY tenant_migration_job_state_platform_admin ON public\.tenant_migration_job_state/);
+    assert.match(source, /current_setting\('jwt\.claims\.is_platform_admin', true\) = 'true'/);
   }
-  assert.match(migrationJobStateMigration, /lease_token_hash VARCHAR\\(64\\)/);
+  assert.match(migrationJobStateMigration, /lease_token_hash VARCHAR\(64\)/);
   assert.match(migrationJobStateMigration, /FOR ALL/);
 });
