@@ -492,7 +492,6 @@ const OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES = Object.freeze([
 ]);
 
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
-  { id: 'audit_logs.record_id', table: 'audit_logs', field: 'record_id', reason: 'Polymorphic target requires a discriminator-specific ownership query.' },
   { id: 'announcements.audience_ids/surveys.audience_ids', table: 'announcements', field: 'audience_ids', reason: 'Opaque audience collections; encoding and referenced actor/entity types require review.' },
 ]);
 
