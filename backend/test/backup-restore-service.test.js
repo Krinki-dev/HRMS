@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { gzipSync } = require('node:zlib');
+const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
 const {
   parseRestoreTarget,
   buildEmptyTargetGuardSql,
@@ -67,6 +69,52 @@ test('restore refuses a non-empty target before starting psql', async () => {
     );
     assert.equal(spawnCalled, false);
     assert.equal(poolEnded, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('restore runs psql only after isolated-target checks and verifies restored tables', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hrms-restore-success-test-'));
+  const encryptedPath = path.join(root, 'backup.enc');
+  fs.writeFileSync(encryptedPath, 'test');
+  let poolCall = 0;
+  let psqlArgs;
+  try {
+    const result = await restoreBackupToIsolatedDatabase({
+      encryptedPath,
+      companyId,
+      targetDatabaseUrl: 'postgresql://restore:secret@localhost:5432/hrms_restore_drill_02',
+      expectedTargetDatabaseName: 'hrms_restore_drill_02',
+      decryptFile: async (_source, _companyId, output) => {
+        fs.writeFileSync(output, gzipSync('CREATE TABLE restored_example (id integer);'));
+        return output;
+      },
+      poolFactory: () => ({
+        query: async () => {
+          poolCall += 1;
+          return poolCall === 1
+            ? { rows: [{ object_count: 0, schema_count: 0 }] }
+            : { rows: [{ table_count: 3, sequence_count: 1, view_count: 0 }] };
+        },
+        end: async () => {},
+      }),
+      spawnImpl: (_command, args) => {
+        psqlArgs = args;
+        const child = new EventEmitter();
+        child.stdin = new PassThrough();
+        child.stderr = new PassThrough();
+        child.killed = false;
+        child.kill = () => { child.killed = true; };
+        child.stdin.on('finish', () => setImmediate(() => child.emit('close', 0, null)));
+        return child;
+      },
+    });
+    assert.deepEqual(psqlArgs.slice(0, 3), ['--no-password', '--set=ON_ERROR_STOP=1', '--single-transaction']);
+    assert.equal(result.restored, true);
+    assert.equal(result.targetDatabase, 'hrms_restore_drill_02');
+    assert.equal(result.tableCount, 3);
+    assert.equal(poolCall, 2);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
