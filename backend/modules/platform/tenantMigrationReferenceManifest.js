@@ -454,13 +454,28 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
   },
 ]);
 
+// Recruitment stores interviewer assignments as a JSON string array and feedback
+// actors as scalar user IDs. These are validated against the candidate's company.
+const OPERATIONAL_INTERVIEW_ACTOR_REFERENCES = Object.freeze([
+  {
+    id: 'interviews.interviewer_ids->users.id',
+    table: 'interviews',
+    actorColumn: 'interviewer_ids',
+    evidence: 'Recruitment service parses a JSON array and accepts only active users belonging to the candidate company.',
+  },
+  {
+    id: 'interview_feedback.interviewer_id->users.id+interviews.interviewer_ids',
+    table: 'interview_feedback',
+    actorColumn: 'interviewer_id',
+    evidence: 'Recruitment service requires feedback actor to be an active same-company user assigned in the parent interview JSON array.',
+  },
+]);
+
 // These candidates are intentionally not queried by the same-schema checker.
 // Each needs a different ownership path, actor contract, or cross-database
 // authority decision. They remain explicit blockers until reviewed.
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
-  { id: 'interviews.interviewer_ids', table: 'interviews', field: 'interviewer_ids', reason: 'Opaque JSON/string ID collection; encoding and actor domain must be approved.' },
-  { id: 'interview_feedback.interviewer_id', table: 'interview_feedback', field: 'interviewer_id', reason: 'Actor authorization must be resolved through the same-company interview assignment.' },
   { id: 'audit_logs.record_id', table: 'audit_logs', field: 'record_id', reason: 'Polymorphic target requires a discriminator-specific ownership query.' },
   { id: 'announcements.audience_ids/surveys.audience_ids', table: 'announcements', field: 'audience_ids', reason: 'Opaque audience collections; encoding and referenced actor/entity types require review.' },
   { id: 'Central central_kyc_records.employee_id', table: 'central_kyc_records', field: 'employee_id', reason: 'Cross-database operational employee UUID; validate against tenant-resolved Operational company, not Central tenant UUID.' },
@@ -520,6 +535,7 @@ module.exports = {
   OPERATIONAL_LOGICAL_REFERENCES,
   OPERATIONAL_COMPOUND_REFERENCES,
   OPERATIONAL_MULTI_HOP_REFERENCES,
+  OPERATIONAL_INTERVIEW_ACTOR_REFERENCES,
   OPERATIONAL_SCOPE_DISPOSITIONS,
   DEFERRED_LOGICAL_REFERENCES,
 };
