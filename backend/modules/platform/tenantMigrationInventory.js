@@ -549,6 +549,10 @@ async function inspectTenantMigration({
     const notAssessedOperationalModels = OPERATIONAL_MODEL_MANIFEST
       .filter((model) => model.status === 'NOT_ASSESSED')
       .map((model) => model.name);
+    const notAssessedWithoutOwnership = OPERATIONAL_MODEL_MANIFEST
+      .filter((model) => model.status === 'NOT_ASSESSED'
+        && !['direct', 'dependent'].includes(classification[model.name]?.scope))
+      .map((model) => model.name);
 
     const summary = {
       totalTables: tables.length,
@@ -558,6 +562,7 @@ async function inspectTenantMigration({
       unlistedSourceTableCount: unlistedSourceTables.length,
       modelScopeMismatchCount: modelScopeMismatches.length,
       operationalModelNotAssessedCount: notAssessedOperationalModels.length,
+      operationalModelNotAssessedWithoutOwnershipCount: notAssessedWithoutOwnership.length,
       operationalSchemaUnlinkedCount: schemaUnlinkedOperationalModels.length,
       expectedPrismaRelationCount: PRISMA_RELATION_SNAPSHOT.operationalRelationCount,
       missingPhysicalRelationCount: missingPhysicalRelations.length,
@@ -585,7 +590,7 @@ async function inspectTenantMigration({
     if (summary.missingOperationalModelCount) blockers.push('One or more expected Operational Prisma models are absent from the source schema inventory.');
     if (summary.unlistedSourceTableCount) blockers.push('Source tables exist outside the reviewed 87-model Operational manifest and require explicit classification.');
     if (summary.modelScopeMismatchCount) blockers.push('One or more Operational models have a runtime ownership classification that differs from the reviewed model ledger.');
-    if (summary.operationalModelNotAssessedCount) blockers.push('One or more Operational models remain NOT_ASSESSED in the model verification matrix.');
+    if (summary.operationalModelNotAssessedWithoutOwnershipCount) blockers.push('One or more NOT_ASSESSED Operational models also lack a proven tenant ownership path; explicitly classify them before migration.');
     if (summary.operationalSchemaUnlinkedCount) blockers.push('One or more Operational models have no direct company field or declared Prisma relation and require an explicit ownership or global/dormant disposition.');
     if (summary.missingPhysicalRelationCount) blockers.push('One or more Prisma-declared Operational relations are missing from the source PostgreSQL catalog.');
     if (summary.unresolvedExpectedRelationCount) blockers.push('One or more Prisma-declared Operational relations reference tables absent from the source catalog.');
