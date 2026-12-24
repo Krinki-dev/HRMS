@@ -280,6 +280,15 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     evidence: 'Operational schema; employee and appraisal cycle must share company.',
   },
   {
+    id: 'attendance.employee_id+leave_application_id',
+    table: 'attendance',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Attendance is employee-owned; leave_application_id requires a separate same-employee multi-hop validation before copying.',
+  },
+  {
     id: 'regularization_requests.employee_id',
     table: 'regularization_requests',
     scopeAlias: 'employee',
@@ -351,6 +360,7 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
   { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
   { id: 'departments.head_id', table: 'departments', field: 'head_id', reason: 'Scalar actor/employee semantics and active writer contract require confirmation.' },
+  { id: 'attendance.leave_application_id', table: 'attendance', field: 'leave_application_id', reason: 'The referenced leave application is employee-owned through its own employee_id; validate that both employee IDs match before copying.' },
   { id: 'fnf_settlements.exit_id/payslip_id', table: 'fnf_settlements', field: 'exit_id,payslip_id', reason: 'Employee ownership is anchored by employee_id; exit and payslip pairing need same-employee validation through multi-hop parents.' },
   { id: 'leave_encashments.payslip_id', table: 'leave_encashments', field: 'payslip_id', reason: 'Optional payslip must be bound to the same employee and company; employee/leave-type pair is checked separately.' },
   { id: 'asset_allocations.allocated_by', table: 'asset_allocations', field: 'allocated_by', reason: 'Allocator is an actor reference; authorized user/employee identity contract requires separate review.' },
