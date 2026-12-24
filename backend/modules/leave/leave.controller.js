@@ -4,7 +4,9 @@ const eventNotifier = require('../notifications/event-notifier.service');
 const logger = require('../../shared/utils/logger');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
-const ADMIN_ROLES = ['super_admin','admin','hr_admin'];
+const { isTrustedSystemRole } = require('../../shared/utils/isTrustedSystemRole');
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin']);
+const isTrustedHR = (req) => isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES);
 
 const wrap = (fn) => async (req, res) => {
   try { await fn(req, res); }
@@ -28,7 +30,7 @@ const wrap = (fn) => async (req, res) => {
 
 const ctrl = {
   dashboard: wrap(async (req, res) => {
-    const isHR = ADMIN_ROLES.includes(req.user.role);
+    const isHR = isTrustedHR(req);
     // Employees always see their own dashboard. Only HR/admin may request
     // another employee's dashboard, and the service verifies company ownership.
     const empId = req.user.employeeId || (isHR ? req.query.employeeId : null);
@@ -85,14 +87,14 @@ const ctrl = {
   }),
 
   getPendingApprovals: wrap(async (req, res) => {
-    const isHR      = ADMIN_ROLES.includes(req.user.role);
+    const isHR      = isTrustedHR(req);
     const managerId = req.user.employeeId;
     sendSuccess(res, await svc.getPendingApprovals(req.db, req.user.companyId, isHR, managerId));
   }),
 
   approveLeave: wrap(async (req, res) => {
     try {
-      const isHR = ADMIN_ROLES.includes(req.user.role);
+      const isHR = isTrustedHR(req);
       await svc.approveLeave(req.db, req.params.id, req.user.companyId, req.user.id, req.user.employeeId, isHR);
 
       try {
@@ -139,7 +141,7 @@ const ctrl = {
     const { reason } = req.body;
     if (!reason?.trim()) return sendError(res, ERROR_CODES.VALIDATION, 'Rejection reason required.');
     try {
-      const isHR = ADMIN_ROLES.includes(req.user.role);
+      const isHR = isTrustedHR(req);
       await svc.rejectLeave(req.db, req.params.id, req.user.companyId, req.user.id, reason, req.user.employeeId, isHR);
 
       try {
@@ -224,7 +226,7 @@ const ctrl = {
   }),
 
   getBalances: wrap(async (req, res) => {
-    const canViewAll = ADMIN_ROLES.includes(req.user.role);
+    const canViewAll = isTrustedHR(req);
     const empId = canViewAll && req.query.employeeId ? req.query.employeeId : req.user.employeeId;
     if (!empId) return sendSuccess(res, []);
     sendSuccess(res, await svc.getBalances(req.db, empId, req.user.companyId, req.query.year));
