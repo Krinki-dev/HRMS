@@ -246,8 +246,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     parents: [
       { alias: 'asset', table: 'assets', childColumns: ['asset_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
       { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'allocator', table: 'users', childColumns: ['allocated_by'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
     ],
-    evidence: 'Operational schema; allocated employee and asset must share company. Actor allocated_by remains deferred.',
+    evidence: 'Operational schema; allocated employee, asset and optional allocating user must share company.',
   },
   {
     id: 'announcement_reads.user_id+announcement_id',
@@ -278,6 +279,44 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
       { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
     ],
     evidence: 'Operational schema; employee and appraisal cycle must share company.',
+  },
+  {
+    id: 'departments.parent_id+head_id',
+    table: 'departments',
+    scopeAlias: 'departmentParent',
+    parents: [
+      { alias: 'departmentParent', table: 'departments', childColumns: ['parent_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+      { alias: 'departmentHead', table: 'employees', childColumns: ['head_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+    ],
+    evidence: 'Department hierarchy and optional department head must remain within the same company.',
+  },
+  {
+    id: 'compliance_files.filing_id',
+    table: 'compliance_files',
+    scopeAlias: 'filing',
+    parents: [
+      { alias: 'filing', table: 'compliance_filings', childColumns: ['filing_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+    ],
+    evidence: 'Compliance file metadata is company-scoped and its optional filing reference must resolve to the same company.',
+  },
+  {
+    id: 'candidate_onboarding_invites.candidate_id+created_by',
+    table: 'candidate_onboarding_invites',
+    scopeAlias: 'candidate',
+    parents: [
+      { alias: 'candidate', table: 'candidates', childColumns: ['company_id', 'candidate_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'creator', table: 'users', childColumns: ['created_by'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Invite candidate and creating user must belong to the same Operational company.',
+  },
+  {
+    id: 'audit_logs.user_id',
+    table: 'audit_logs',
+    scopeAlias: 'user',
+    parents: [
+      { alias: 'user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+    ],
+    evidence: 'Optional audit actor user, when present, must belong to the same company; polymorphic record_id remains deferred.',
   },
   {
     id: 'attendance.employee_id+leave_application_id',
