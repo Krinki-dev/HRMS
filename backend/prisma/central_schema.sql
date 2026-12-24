@@ -709,10 +709,28 @@ CREATE INDEX IF NOT EXISTS idx_tenant_migration_jobs_status_created
 
 CREATE TABLE IF NOT EXISTS public.tenant_migration_job_state (
   job_id UUID PRIMARY KEY REFERENCES public.tenant_migration_jobs(id) ON DELETE CASCADE,
-  phase VARCHAR(32) NOT NULL DEFAULT 'queued'
-    CHECK (phase IN ('queued', 'copying', 'verifying', 'cutover_ready', 'completed', 'failed', 'cancelled')),
+  phase VARCHAR(32) NOT NULL DEFAULT 'queued',
   lease_owner VARCHAR(128),
-  lease_token_hash VARCHAR(64)
+  lease_token_hash VARCHAR(64),
+  lease_expires_at TIMESTAMPTZ,
+  attempt_count INTEGER NOT NULL DEFAULT 0,
+  heartbeat_at TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  last_error_code VARCHAR(128),
+  last_error_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT tenant_migration_job_state_phase_check
+    CHECK (phase IN ('queued', 'copying', 'verifying', 'cutover_ready', 'completed', 'failed', 'cancelled')),
+  CONSTRAINT tenant_migration_job_state_attempt_count_check CHECK (attempt_count >= 0),
+  CONSTRAINT tenant_migration_job_state_lease_fields_check
+    CHECK (
+      (lease_owner IS NULL AND lease_token_hash IS NULL AND lease_expires_at IS NULL)
+      OR (lease_owner IS NOT NULL AND lease_token_hash IS NOT NULL AND lease_expires_at IS NOT NULL)
+    ),
+  CONSTRAINT tenant_migration_job_state_active_phase_lease_check
+    CHECK ((phase IN ('copying', 'verifying')) = (lease_owner IS NOT NULL)),
+  CONSTRAINT tenant_migration_job_state_token_hash_check
     CHECK (lease_token_hash IS NULL OR lease_token_hash ~ '^[0-9a-f]{64}
 RETURNS trigger
 LANGUAGE plpgsql
@@ -1145,22 +1163,12 @@ CREATE POLICY candidate_verification_consent_events_insert ON public.candidate_v
 COMMIT;
 
 ),
-  lease_expires_at TIMESTAMPTZ,
-  attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
-  heartbeat_at TIMESTAMPTZ,
-  started_at TIMESTAMPTZ,
-  completed_at TIMESTAMPTZ,
-  last_error_code VARCHAR(128),
-  last_error_at TIMESTAMPTZ,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CHECK (
-    (lease_owner IS NULL AND lease_token_hash IS NULL AND lease_expires_at IS NULL)
-    OR (lease_owner IS NOT NULL AND lease_token_hash IS NOT NULL AND lease_expires_at IS NOT NULL)
-  ),
-  CHECK ((phase IN ('copying', 'verifying')) = (lease_owner IS NOT NULL)),
-  CHECK (lease_owner IS NULL OR length(btrim(lease_owner)) BETWEEN 1 AND 128),
-  CHECK (last_error_code IS NULL OR length(btrim(last_error_code)) BETWEEN 1 AND 128),
-  CHECK ((phase = 'completed') = (completed_at IS NOT NULL))
+  CONSTRAINT tenant_migration_job_state_worker_id_check
+    CHECK (lease_owner IS NULL OR length(btrim(lease_owner)) BETWEEN 1 AND 128),
+  CONSTRAINT tenant_migration_job_state_error_code_check
+    CHECK (last_error_code IS NULL OR length(btrim(last_error_code)) BETWEEN 1 AND 128),
+  CONSTRAINT tenant_migration_job_state_completed_at_check
+    CHECK ((phase = 'completed') = (completed_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_tenant_migration_job_state_claim
   ON public.tenant_migration_job_state (phase, lease_expires_at, job_id);
