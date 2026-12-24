@@ -1518,3 +1518,17 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Latest source commit: `03b5b7308a2df0a9aebc6c004b0f686dc5747ee5`. Automatic CI for this source tranche has not yet been verified; wait for exact-head PR workflows.
 
 **Batch 91 disposition:** The Operational-to-Central and Central-to-Operational employee/KYC directions are now both covered. GAP-0004 remains OPEN P0 with two Operational references deferred and the copy/job/lease/quiescence/parity/cutover/rollback implementation still outstanding.
+
+
+### Batch 92 — GAP-0004 typed audit-log record target validation (2026-12-24)
+
+- Reviewed the checked-in audit writers and introduced explicit `record_type` dispositions rather than assuming every `record_id` is a UUID foreign key.
+- Entity targets now checked by type: employee / employee lifecycle / candidate-onboarding document access → `employees`; candidate documents / candidate conversion → `candidates`; onboarding invite → `candidate_onboarding_invites`; employee document → `employee_documents` joined through its employee owner.
+- Non-relational audit labels are explicitly identified: attendance date, leave-balance year, KYC action without a record target, and tenant-branch-link request without a record target. They are counted but not joined to entity tables.
+- Any unknown or NULL `record_type` with a non-NULL `record_id` becomes an unresolved blocker; missing target rows and cross-company targets are counted separately. `record_id` comparisons cast target IDs to text so UUID and Prisma String-backed schema variants can be compared safely.
+- The existing `audit_logs.user_id` actor relation remains separately checked through the same-company user anchor.
+- Added unit coverage for safe typed query generation and PostgreSQL integration rows for valid, missing, cross-company, employee-document, date/year-label and unknown-type cases.
+- Removed `audit_logs.record_id` from the deferred list. Only one Operational reference remains deferred: `announcements.audience_ids` / `surveys.audience_ids`, whose historical serialization and actor/entity domain are not sufficiently evidenced.
+- Latest source code commit: `d853d1ac6af1bf892b0b13a7de1aa3edbab0cdb0`. Automatic CI for Batch 92 has not yet been verified; wait for exact-head workflows.
+
+**Batch 92 disposition:** Typed audit-log references are now checked or explicitly treated as non-relational labels. GAP-0004 remains OPEN P0 with one Operational opaque-audience reference deferred and the actual copy engine, durable job/lease, quiescence/final sync, parity, cutover and rollback still outstanding.
