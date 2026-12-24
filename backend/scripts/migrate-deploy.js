@@ -27,7 +27,9 @@ function validatePostgresMigrationDirectory(migrationRoot) {
   const migrationFiles = [];
   for (const entry of migrationDirectories) {
     const file = path.join(migrationRoot, entry.name, 'migration.sql');
-    if (!fs.existsSync(file)) continue;
+    if (!fs.existsSync(file)) {
+      return { ok: false, reason: 'Prisma migration directory is missing migration.sql: ' + entry.name };
+    }
     if (!/^\d{14}_[a-z0-9_]+$/.test(entry.name)) {
       return { ok: false, reason: 'Invalid Prisma migration directory name: ' + entry.name };
     }
