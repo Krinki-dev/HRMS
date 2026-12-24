@@ -2,7 +2,7 @@
 
 const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
-const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
+const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('./tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('./tenantMigrationSchemaReferenceManifest');
 
@@ -24,6 +24,7 @@ function classifyTenantTables({ tables, columns, foreignKeys, sourceSchema = nul
 
   const parents = new Map();
   const compoundByTable = new Map(OPERATIONAL_COMPOUND_REFERENCES.map((reference) => [reference.table, reference]));
+  const scopeDispositionByTable = new Map(OPERATIONAL_SCOPE_DISPOSITIONS.map((item) => [item.table, item]));
   for (const fk of foreignKeys) {
     if (sourceSchema && (fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema)) continue;
     if (!tableSet.has(fk.table_name) || !tableSet.has(fk.foreign_table_name)) continue;
@@ -63,6 +64,11 @@ function classifyTenantTables({ tables, columns, foreignKeys, sourceSchema = nul
 
   const classification = {};
   for (const table of tables) {
+    const explicitDisposition = scopeDispositionByTable.get(table);
+    if (explicitDisposition) {
+      classification[table] = { scope: explicitDisposition.scope, via: null, relations: [], disposition: explicitDisposition };
+      continue;
+    }
     if (direct.has(table)) {
       classification[table] = { scope: 'direct', via: null, relations: [] };
       continue;
@@ -357,6 +363,9 @@ async function inspectTenantMigration({
 
     const directCounts = {};
     const dependentCounts = {};
+    const keyedCounts = {};
+    const globalReferenceCounts = {};
+    const retainedSharedCounts = {};
     const crossTenantReferences = [];
     const logicalReferences = [];
     const compoundLogicalReferences = [];
@@ -394,6 +403,37 @@ async function inspectTenantMigration({
         orphanRows: Number(count.rows[0].orphan_rows),
         nullableReferenceRows: Number(count.rows[0].nullable_reference_rows),
       };
+    }
+
+    for (const table of tables) {
+      const scope = classification[table].scope;
+      if (scope === 'keyed' && table === 'otp_store') {
+        const tenantPrefix = `tenant:${String(tenantId).toLowerCase()}:company:${String(companyId).toLowerCase()}:email:`;
+        const tenantCompanyPrefix = `tenant:${String(tenantId).toLowerCase()}:company:`;
+        const result = await pool.query(
+          `SELECT
+             COUNT(*) FILTER (WHERE LEFT(identifier, LENGTH($1)) = $1)::text AS tenant_owned_rows,
+             COUNT(*) FILTER (WHERE LEFT(identifier, LENGTH($2)) = $2 AND LEFT(identifier, LENGTH($1)) <> $1)::text AS other_company_rows,
+             COUNT(*) FILTER (WHERE identifier NOT LIKE 'tenant:%')::text AS unscoped_rows
+           FROM ${quoteIdentifier(sourceSchema)}.otp_store`,
+          [tenantPrefix, tenantCompanyPrefix]
+        );
+        keyedCounts[table] = {
+          tenantRows: Number(result.rows[0].tenant_owned_rows || 0),
+          otherCompanyRows: Number(result.rows[0].other_company_rows || 0),
+          unownedRows: Number(result.rows[0].unscoped_rows || 0),
+        };
+      } else if (scope === 'global_reference') {
+        const result = await pool.query(
+          `SELECT COUNT(*)::text AS count FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(table)}`
+        );
+        globalReferenceCounts[table] = { sourceRows: Number(result.rows[0].count || 0), copyMode: classification[table].disposition.copyMode };
+      } else if (scope === 'retained_shared') {
+        const result = await pool.query(
+          `SELECT COUNT(*)::text AS count FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(table)}`
+        );
+        retainedSharedCounts[table] = { retainedRows: Number(result.rows[0].count || 0), disposition: 'retain_in_shared_source' };
+      }
     }
 
     for (const reference of OPERATIONAL_LOGICAL_REFERENCES) {
@@ -551,7 +591,7 @@ async function inspectTenantMigration({
       .map((model) => model.name);
     const notAssessedWithoutOwnership = OPERATIONAL_MODEL_MANIFEST
       .filter((model) => model.status === 'NOT_ASSESSED'
-        && !['direct', 'dependent'].includes(classification[model.name]?.scope))
+        && !['direct', 'dependent', 'keyed', 'global_reference', 'retained_shared'].includes(classification[model.name]?.scope))
       .map((model) => model.name);
 
     const summary = {
@@ -563,6 +603,9 @@ async function inspectTenantMigration({
       modelScopeMismatchCount: modelScopeMismatches.length,
       operationalModelNotAssessedCount: notAssessedOperationalModels.length,
       operationalModelNotAssessedWithoutOwnershipCount: notAssessedWithoutOwnership.length,
+      keyedOwnershipViolationCount: Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
+      globalReferenceTableCount: Object.keys(globalReferenceCounts).length,
+      retainedSharedTableCount: Object.keys(retainedSharedCounts).length,
       operationalSchemaUnlinkedCount: schemaUnlinkedOperationalModels.length,
       expectedPrismaRelationCount: PRISMA_RELATION_SNAPSHOT.operationalRelationCount,
       missingPhysicalRelationCount: missingPhysicalRelations.length,
@@ -582,7 +625,7 @@ async function inspectTenantMigration({
       logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length,
       logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length,
       logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length,
-      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0),
+      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + summary.keyedOwnershipViolationCount,
       deferredLogicalReferenceCount: DEFERRED_LOGICAL_REFERENCES.length,
       destinationSchemaExists: existingSchemas.has(destinationSchema),
     };
@@ -591,6 +634,7 @@ async function inspectTenantMigration({
     if (summary.unlistedSourceTableCount) blockers.push('Source tables exist outside the reviewed 87-model Operational manifest and require explicit classification.');
     if (summary.modelScopeMismatchCount) blockers.push('One or more Operational models have a runtime ownership classification that differs from the reviewed model ledger.');
     if (summary.operationalModelNotAssessedWithoutOwnershipCount) blockers.push('One or more NOT_ASSESSED Operational models also lack a proven tenant ownership path; explicitly classify them before migration.');
+    if (summary.keyedOwnershipViolationCount) blockers.push('Keyed tenant records contain other-company or unscoped identifiers; resolve them before migration.');
     if (summary.operationalSchemaUnlinkedCount) blockers.push('One or more Operational models have no direct company field or declared Prisma relation and require an explicit ownership or global/dormant disposition.');
     if (summary.missingPhysicalRelationCount) blockers.push('One or more Prisma-declared Operational relations are missing from the source PostgreSQL catalog.');
     if (summary.unresolvedExpectedRelationCount) blockers.push('One or more Prisma-declared Operational relations reference tables absent from the source catalog.');
@@ -649,8 +693,10 @@ async function inspectTenantMigration({
         scope: classification[name].scope,
         ownershipPath: classification[name].via,
         ownershipRelations: classification[name].relations,
-        sourceRows: directCounts[name]?.tenantRows ?? dependentCounts[name]?.tenantRows ?? null,
-        unownedRows: directCounts[name]?.unownedRows ?? null,
+        sourceRows: directCounts[name]?.tenantRows ?? dependentCounts[name]?.tenantRows ?? keyedCounts[name]?.tenantRows ?? globalReferenceCounts[name]?.sourceRows ?? retainedSharedCounts[name]?.retainedRows ?? null,
+        unownedRows: directCounts[name]?.unownedRows ?? keyedCounts[name]?.unownedRows ?? null,
+        otherCompanyRows: keyedCounts[name]?.otherCompanyRows ?? null,
+        copyDisposition: classification[name].disposition || null,
         orphanRows: dependentCounts[name]?.orphanRows ?? null,
         nullableReferenceRows: dependentCounts[name]?.nullableReferenceRows ?? null,
       })),
@@ -660,6 +706,9 @@ async function inspectTenantMigration({
       logicalReferences,
       compoundLogicalReferences,
       logicalReferenceUnresolved,
+      keyedOwnership: keyedCounts,
+      globalReferenceCounts,
+      retainedSharedCounts,
       deferredLogicalReferences: DEFERRED_LOGICAL_REFERENCES,
       foreignKeys: fkResult.rows.map((fk) => ({
         schema: fk.child_schema,
