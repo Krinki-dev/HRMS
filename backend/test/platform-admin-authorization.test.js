@@ -4,6 +4,8 @@ process.env.CENTRAL_DATABASE_URL ||= 'postgresql://test:test@127.0.0.1:5432/hrms
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const requirePlatformAdmin = require('../shared/middleware/platformAdmin');
 
 function responseRecorder() {
@@ -14,6 +16,14 @@ function responseRecorder() {
     json(body) { this.body = body; return this; },
   };
 }
+
+test('auth resolves tenant DB credentials only after verifying a Platform Admin session needs lazy DB access', () => {
+  const authSource = fs.readFileSync(path.join(__dirname, '../shared/middleware/auth.js'), 'utf8');
+  const identityQuery = authSource.match(/SELECT ui\.id, ui\.is_platform_admin, ui\.company_id([\s\S]*?)FROM central_user_index ui/);
+  assert.ok(identityQuery, 'Central identity lookup must remain explicit');
+  assert.doesNotMatch(identityQuery[0], /db_url|local_db_pass|local_db_user|local_db_host/);
+  assert.match(authSource, /if \(isPlatformAdmin && indexedTenantId &&[\s\S]*?Fetch connection details only for a verified Platform Admin[\s\S]*?SELECT id, plan, db_mode, db_url[\s\S]*?FROM tenants/);
+});
 
 test('platform admin guard accepts only Central-indexed platform administrators', async () => {
   const authService = require('../modules/auth/auth.service');
