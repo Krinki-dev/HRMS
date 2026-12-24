@@ -1481,3 +1481,15 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Automatic CI has not yet been verified for this source tranche. The current code commit is `57309714dfab67328ea25ad2b117a41bddf440a3`; no local tests were run in this chat. The GitHub commit-run lookup returned no workflow runs for this SHA, so no pass/fail claim is made. Await the normal automatic PR CI; do not manually dispatch or rerun workflows.
 
 **Batch 88 disposition:** Five Operational employee-mediated links are now executable checks with regression coverage added. GAP-0004 remains OPEN P0: five Operational references and 12 Central references remain deferred, and durable copy/job/lease orchestration, security bootstrap, write-quiescence/final sync, row/checksum/FK parity, cutover and rollback are still absent. Paid shared-to-dedicated activation remains fail-closed. No other HRMS module audit is authorized until GAP-0003/0004/0005/0006 are completed or explicitly dispositioned.
+
+
+### Batch 89 — GAP-0004 Recruitment actor-reference validation (2026-12-24)
+
+- Used the existing Recruitment service contract as evidence: interviewer assignments are stored as JSON string arrays; the service accepts only user IDs belonging to the candidate's company, and feedback submission requires the actor to be both assigned to the interview and a same-company user.
+- Added `OPERATIONAL_INTERVIEW_ACTOR_REFERENCES` and read-only inventory queries for `interviews.interviewer_ids` and `interview_feedback.interviewer_id`. The queries safely validate JSON input before casting, count malformed/non-array collections, missing users, cross-company user IDs and feedback actors not present in the parent interview's assignment list.
+- Removed both Recruitment actor references from the deferred list. Remaining deferred Operational references are now three: `employees.central_kyc_id`, `audit_logs.record_id` (polymorphic target), and announcement/survey audience collections. Twelve Central cross-database references remain deferred.
+- Extended the disposable PostgreSQL integration fixture with valid, missing, malformed, cross-company and unassigned interviewer records. Added unit checks for safe JSON parsing and the generated query contract.
+- The source remains read-only and `copyAllowed=false`; actor validation is inventory evidence only, not a new Recruitment module audit or runtime authorization change.
+- Automatic PR CI is currently running on the latest PR head (documentation head `74eceef25c3bb0ae6438e33b0be05f0235679c5a` was observed in progress before this tranche; later code commits are awaiting their own automatic run). Do not attribute an older run to the latest source head. No local tests were run and no manual workflow dispatch/rerun was used.
+
+**Batch 89 disposition:** Two additional Operational actor references now have executable preflight checks. GAP-0004 remains OPEN P0 with three Operational and 12 Central references deferred, and the actual copy/cutover/rollback engine, durable migration job/lease, write-quiescence/final sync and parity proof remain unimplemented. Paid activation remains fail-closed.
