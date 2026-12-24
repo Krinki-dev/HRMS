@@ -33,6 +33,8 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const otherInterviewerId = randomUUID();
   const otherDocumentId = randomUUID();
   const validDocumentId = randomUUID();
+  const crossUploadedDocumentId = randomUUID();
+  const missingUploadedDocumentId = randomUUID();
   const validInvoiceId = randomUUID();
   const otherInvoiceId = randomUUID();
   const candidateSessionId = randomUUID();
@@ -78,7 +80,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
         id UUID PRIMARY KEY, tenant_id UUID NOT NULL, session_id UUID NOT NULL,
         candidate_id UUID, employee_id UUID, subject_type TEXT NOT NULL
       );
-      CREATE TABLE ${quoteIdentifier(centralSchema)}.company_documents (id UUID PRIMARY KEY, tenant_id UUID NOT NULL);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.company_documents (id UUID PRIMARY KEY, tenant_id UUID NOT NULL, uploaded_by UUID);
       CREATE TABLE ${quoteIdentifier(centralSchema)}.company_document_reviews (id UUID PRIMARY KEY, document_id UUID NOT NULL, tenant_id UUID NOT NULL);
       CREATE TABLE ${quoteIdentifier(centralSchema)}.invoices (id UUID PRIMARY KEY, tenant_id UUID NOT NULL);
       CREATE TABLE ${quoteIdentifier(centralSchema)}.payment_orders (id UUID PRIMARY KEY, tenant_id UUID NOT NULL, invoice_id UUID);
@@ -191,8 +193,9 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
        randomUUID(), consentMissingSessionId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(centralSchema)}.company_documents (id, tenant_id) VALUES ($1, $3), ($2, $4)`,
-      [validDocumentId, otherDocumentId, tenantId, otherCompanyId]
+      `INSERT INTO ${quoteIdentifier(centralSchema)}.company_documents (id, tenant_id, uploaded_by)
+       VALUES ($1, $3, $5), ($2, $4, $6), ($7, $3, $6), ($8, $3, $9)`,
+      [validDocumentId, otherDocumentId, tenantId, otherCompanyId, ownedInterviewerId, otherInterviewerId, crossUploadedDocumentId, missingUploadedDocumentId, missingId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(centralSchema)}.company_document_reviews (id, document_id, tenant_id)
@@ -235,6 +238,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     const centralChecks = new Map(result.centralReferences.map((item) => [item.id, item]));
     assert.deepEqual(centralChecks.get('Central central_kyc_records.employee_id'), { id: 'Central central_kyc_records.employee_id', missingRows: 1, crossCompanyRows: 1 });
     assert.deepEqual(centralChecks.get('Central central_user_index.user_id'), { id: 'Central central_user_index.user_id', missingRows: 1, crossCompanyRows: 1 });
+    assert.deepEqual(centralChecks.get('Central company_documents.uploaded_by'), { id: 'Central company_documents.uploaded_by', missingRows: 1, crossCompanyRows: 1 });
     assert.equal(centralChecks.get('Central candidate_verification_sessions').missingCandidateRows, 1);
     assert.equal(centralChecks.get('Central candidate_verification_sessions').crossCompanyCreatorRows, 1);
     assert.equal(centralChecks.get('Central candidate_verification_consent_events').missingSessionRows, 1);
