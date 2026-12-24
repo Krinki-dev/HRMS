@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, buildAnnouncementAudienceReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
 const { OPERATIONAL_MODEL_MANIFEST } = require('../modules/platform/tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
 
@@ -379,5 +379,17 @@ test('builds typed audit-log target checks without treating date/year labels as 
   assert.throws(() => buildAuditLogRecordReferenceQuery({
     sourceSchema: 'tenant_source',
     reference: { recordType: 'employee_document', table: 'employee_documents;DROP', employeeJoin: true },
+  }), /invalid SQL identifier/);
+});
+
+
+test('builds safe announcement audience JSON and same-company recipient checks', () => {
+  const query = buildAnnouncementAudienceReferenceQuery({ sourceSchema: 'tenant_source' });
+  assert.match(query.sql, /pg_input_is_valid/);
+  assert.match(query.sql, /jsonb_array_elements_text/);
+  assert.match(query.sql, /cross_company_user_rows/);
+  assert.match(query.sql, /specific_audience_empty_rows/);
+  assert.throws(() => buildAnnouncementAudienceReferenceQuery({
+    sourceSchema: 'tenant_source;DROP',
   }), /invalid SQL identifier/);
 });
