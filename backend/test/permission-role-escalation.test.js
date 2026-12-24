@@ -41,3 +41,43 @@ test('custom role named admin receives only its explicitly granted actions', () 
   assert.equal(denied.nextCalled, false);
   assert.equal(denied.res.statusCode, 403);
 });
+
+ 
+const requireSettingsAdminRole = require('../shared/middleware/requireSettingsAdminRole');
+
+function invokeSettingsGuard(role, isSystem, isPlatformAdmin = false) {
+  const req = {
+    user: { role, is_platform_admin: isPlatformAdmin },
+    operationalUser: { role: { name: role, is_system: isSystem } },
+  };
+  const res = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  let nextCalled = false;
+  requireSettingsAdminRole(req, res, () => { nextCalled = true; });
+  return { res, nextCalled };
+}
+
+test('custom role named HR Admin cannot bypass the HR settings role guard', () => {
+  const result = invokeSettingsGuard('HR Admin', false);
+  assert.equal(result.nextCalled, false);
+  assert.equal(result.res.statusCode, 403);
+});
+
+test('the seeded HR Admin system role retains its intended HR settings capability', () => {
+  const result = invokeSettingsGuard('HR Admin', true);
+  assert.equal(result.nextCalled, true);
+});
+
+test('custom role named Super Admin cannot bypass the HR settings role guard', () => {
+  const result = invokeSettingsGuard('Super Admin', false);
+  assert.equal(result.nextCalled, false);
+  assert.equal(result.res.statusCode, 403);
+});
+
+test('verified Platform Admin retains the explicit platform-level bypass', () => {
+  const result = invokeSettingsGuard('Employee', false, true);
+  assert.equal(result.nextCalled, true);
+});
