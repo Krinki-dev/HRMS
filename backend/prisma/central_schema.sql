@@ -707,6 +707,467 @@ CREATE INDEX IF NOT EXISTS idx_tenant_migration_jobs_tenant_created
 CREATE INDEX IF NOT EXISTS idx_tenant_migration_jobs_status_created
   ON public.tenant_migration_jobs (status, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS public.tenant_migration_job_state (
+  job_id UUID PRIMARY KEY REFERENCES public.tenant_migration_jobs(id) ON DELETE CASCADE,
+  phase VARCHAR(32) NOT NULL DEFAULT 'queued'
+    CHECK (phase IN ('queued', 'copying', 'verifying', 'cutover_ready', 'completed', 'failed', 'cancelled')),
+  lease_owner VARCHAR(128),
+  lease_token_hash VARCHAR(64)
+    CHECK (lease_token_hash IS NULL OR lease_token_hash ~ '^[0-9a-f]{64}
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'Tenant migration inventory audit records are immutable';
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_tenant_migration_jobs_immutable
+  ON public.tenant_migration_jobs;
+CREATE TRIGGER trg_tenant_migration_jobs_immutable
+  BEFORE UPDATE OR DELETE ON public.tenant_migration_jobs
+  FOR EACH ROW EXECUTE FUNCTION public.prevent_tenant_migration_job_mutation();
+
+
+-- Central PostgreSQL RLS policy completion.
+-- Fresh-install policy set; tables above are created by this bootstrap.
+-- This file is a migration artifact; do not execute it against production
+-- until a DBA has verified the application role, table ownership and backup.
+BEGIN;
+
+-- Tenant-scoped tables: current tenant OR an explicitly scoped platform job.
+ALTER TABLE public.backup_config ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS backup_config_tenant_access ON public.backup_config;
+CREATE POLICY backup_config_tenant_access ON public.backup_config
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR company_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR company_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.tenant_db_config ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_db_config_tenant_access ON public.tenant_db_config;
+CREATE POLICY tenant_db_config_tenant_access ON public.tenant_db_config
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR company_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR company_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.tenant_modules ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_modules_select ON public.tenant_modules;
+DROP POLICY IF EXISTS tenant_modules_insert ON public.tenant_modules;
+DROP POLICY IF EXISTS tenant_modules_modify ON public.tenant_modules;
+DROP POLICY IF EXISTS tenant_modules_access ON public.tenant_modules;
+CREATE POLICY tenant_modules_access ON public.tenant_modules
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.tenant_pricing_configs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_pricing_select ON public.tenant_pricing_configs;
+DROP POLICY IF EXISTS tenant_pricing_insert ON public.tenant_pricing_configs;
+DROP POLICY IF EXISTS tenant_pricing_modify ON public.tenant_pricing_configs;
+DROP POLICY IF EXISTS tenant_pricing_configs_access ON public.tenant_pricing_configs;
+CREATE POLICY tenant_pricing_configs_access ON public.tenant_pricing_configs
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS invoices_select ON public.invoices;
+DROP POLICY IF EXISTS invoices_insert ON public.invoices;
+DROP POLICY IF EXISTS invoices_modify ON public.invoices;
+DROP POLICY IF EXISTS invoices_tenant_access ON public.invoices;
+CREATE POLICY invoices_tenant_access ON public.invoices
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.tenant_branch_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_branch_links_select ON public.tenant_branch_links;
+DROP POLICY IF EXISTS tenant_branch_links_insert ON public.tenant_branch_links;
+DROP POLICY IF EXISTS tenant_branch_links_modify ON public.tenant_branch_links;
+DROP POLICY IF EXISTS tenant_branch_links_access ON public.tenant_branch_links;
+CREATE POLICY tenant_branch_links_access ON public.tenant_branch_links
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.central_user_index ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS central_user_index_policy ON public.central_user_index;
+DROP POLICY IF EXISTS central_user_index_access ON public.central_user_index;
+CREATE POLICY central_user_index_access ON public.central_user_index
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR company_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR company_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.payment_orders ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS payment_orders_tenant_access ON public.payment_orders;
+CREATE POLICY payment_orders_tenant_access ON public.payment_orders
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.billing_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS billing_events_tenant_access ON public.billing_events;
+CREATE POLICY billing_events_tenant_access ON public.billing_events
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR (
+      tenant_id IS NOT NULL
+      AND tenant_id::text = current_setting('app.current_tenant', true)
+    )
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR (
+      tenant_id IS NOT NULL
+      AND tenant_id::text = current_setting('app.current_tenant', true)
+    )
+  );
+
+ALTER TABLE public.company_documents ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS company_documents_select ON public.company_documents;
+DROP POLICY IF EXISTS company_documents_insert ON public.company_documents;
+DROP POLICY IF EXISTS company_documents_update ON public.company_documents;
+DROP POLICY IF EXISTS company_documents_tenant_access ON public.company_documents;
+CREATE POLICY company_documents_tenant_access ON public.company_documents
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+-- Global/platform-only tables: no tenant may query these by guessing IDs.
+ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenants_platform_admin ON public.tenants;
+DROP POLICY IF EXISTS tenants_platform_admin_access ON public.tenants;
+CREATE POLICY tenants_platform_admin_access ON public.tenants
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.central_kyc_records ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS central_kyc_records_policy ON public.central_kyc_records;
+DROP POLICY IF EXISTS central_kyc_records_tenant_policy ON public.central_kyc_records;
+DROP POLICY IF EXISTS central_kyc_records_platform_admin ON public.central_kyc_records;
+CREATE POLICY central_kyc_records_tenant_policy ON public.central_kyc_records
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.central_gst_records ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS central_gst_records_policy ON public.central_gst_records;
+DROP POLICY IF EXISTS central_gst_records_platform_admin ON public.central_gst_records;
+CREATE POLICY central_gst_records_platform_admin ON public.central_gst_records
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS platform_settings_admin ON public.platform_settings;
+DROP POLICY IF EXISTS platform_settings_platform_admin ON public.platform_settings;
+CREATE POLICY platform_settings_platform_admin ON public.platform_settings
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.platform_admin_audit_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS platform_admin_audit_logs_platform_admin ON public.platform_admin_audit_logs;
+CREATE POLICY platform_admin_audit_logs_platform_admin ON public.platform_admin_audit_logs
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.payment_webhook_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS payment_webhook_events_platform_admin ON public.payment_webhook_events;
+CREATE POLICY payment_webhook_events_platform_admin ON public.payment_webhook_events
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.company_document_reviews ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS company_document_reviews_admin ON public.company_document_reviews;
+DROP POLICY IF EXISTS company_document_reviews_platform_admin ON public.company_document_reviews;
+CREATE POLICY company_document_reviews_platform_admin ON public.company_document_reviews
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.tenant_migration_jobs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_migration_jobs_platform_admin ON public.tenant_migration_jobs;
+CREATE POLICY tenant_migration_jobs_platform_admin ON public.tenant_migration_jobs
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+ALTER TABLE public.tenant_migration_job_state ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_migration_job_state_platform_admin ON public.tenant_migration_job_state;
+CREATE POLICY tenant_migration_job_state_platform_admin ON public.tenant_migration_job_state
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
+-- Do not FORCE RLS here until the deployed Central application role and
+-- migration-owner behavior have been verified. The app role must not own
+-- these tables or have BYPASSRLS; verify that separately before release.
+
+COMMIT;
+
+
+-- VERIFY: List created tables
+-- ================================================================
+SELECT
+  table_name,
+  (SELECT COUNT(*) FROM information_schema.columns
+   WHERE table_name = t.table_name
+   AND table_schema = 'public') AS column_count
+FROM information_schema.tables t
+WHERE table_schema = 'public'
+  AND table_name IN ('tenants','tenant_modules','central_user_index','central_kyc_records','tenant_migration_jobs','tenant_migration_job_state')
+ORDER BY table_name;
+
+-- Expected output:
+--  table_name             | column_count
+-- ------------------------+--------------
+--  central_kyc_records    |     25
+--  central_user_index     |      8
+--  tenant_modules         |      7
+--  tenants                |     37
+
+
+-- Candidate-led verification session and consent ledger (fresh-install parity).
+-- Candidate-led identity verification link and immutable consent evidence.
+-- Run against the CENTRAL database. No Aadhaar files, OTPs, share phrases or
+-- demographic payloads are stored by this workflow.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.candidate_verification_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL,
+  company_id UUID NOT NULL,
+  candidate_id UUID NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'issued'
+    CHECK (status IN ('issued', 'consented', 'alternative_requested', 'consent_withdrawn', 'revoked', 'expired')),
+  purpose TEXT NOT NULL DEFAULT 'pre_employment_identity_verification',
+  consent_version TEXT,
+  consent_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+  consent_accepted_at TIMESTAMPTZ,
+  selected_method TEXT
+    CHECK (selected_method IS NULL OR selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id')),
+  created_by UUID,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT candidate_verification_consent_consistency CHECK (
+    (selected_method IN ('uidai_portal_download', 'existing_zip')
+      AND consent_accepted = TRUE AND consent_accepted_at IS NOT NULL AND consent_version IS NOT NULL)
+    OR (selected_method = 'alternative_id' AND consent_accepted = FALSE)
+    OR selected_method IS NULL
+  )
+);
+
+
+CREATE INDEX IF NOT EXISTS candidate_verification_sessions_tenant_candidate_idx
+  ON public.candidate_verification_sessions (tenant_id, company_id, candidate_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS candidate_verification_sessions_expiry_idx
+  ON public.candidate_verification_sessions (expires_at)
+  WHERE status = 'issued';
+
+CREATE TABLE IF NOT EXISTS public.candidate_verification_consent_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL,
+  session_id UUID NOT NULL REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT,
+  candidate_id UUID NOT NULL,
+  event_type TEXT NOT NULL CHECK (event_type IN ('consent_granted', 'alternative_requested', 'consent_withdrawn')),
+  purpose TEXT NOT NULL,
+  consent_version TEXT,
+  selected_method TEXT NOT NULL
+    CHECK (selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id')),
+  accepted BOOLEAN NOT NULL,
+  occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT candidate_verification_event_consent_consistency CHECK (
+    (event_type = 'consent_granted' AND accepted = TRUE
+      AND selected_method IN ('uidai_portal_download', 'existing_zip')
+      AND consent_version IS NOT NULL)
+    OR (event_type = 'alternative_requested' AND accepted = FALSE
+      AND selected_method = 'alternative_id')
+    OR (event_type = 'consent_withdrawn' AND accepted = FALSE
+      AND selected_method IN ('uidai_portal_download', 'existing_zip'))
+  )
+);
+
+-- Keep the migration correct when Prisma db push has already created the
+-- structural tables in CI or a controlled deployment. Prisma schema models do
+-- not express these CHECK constraints or the append-only event FK.
+DO $candidate_verification$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_sessions_status_check' AND conrelid = 'public.candidate_verification_sessions'::regclass) THEN
+    ALTER TABLE public.candidate_verification_sessions
+      ADD CONSTRAINT candidate_verification_sessions_status_check
+      CHECK (status IN ('issued', 'consented', 'alternative_requested', 'consent_withdrawn', 'revoked', 'expired'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_sessions_selected_method_check' AND conrelid = 'public.candidate_verification_sessions'::regclass) THEN
+    ALTER TABLE public.candidate_verification_sessions
+      ADD CONSTRAINT candidate_verification_sessions_selected_method_check
+      CHECK (selected_method IS NULL OR selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_consistency' AND conrelid = 'public.candidate_verification_sessions'::regclass) THEN
+    ALTER TABLE public.candidate_verification_sessions
+      ADD CONSTRAINT candidate_verification_consent_consistency CHECK (
+        (selected_method IN ('uidai_portal_download', 'existing_zip')
+          AND consent_accepted = TRUE AND consent_accepted_at IS NOT NULL AND consent_version IS NOT NULL)
+        OR (selected_method = 'alternative_id' AND consent_accepted = FALSE)
+        OR selected_method IS NULL
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_events_event_type_check' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_consent_events_event_type_check
+      CHECK (event_type IN ('consent_granted', 'alternative_requested', 'consent_withdrawn'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_events_selected_method_check' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_consent_events_selected_method_check
+      CHECK (selected_method IN ('uidai_portal_download', 'existing_zip', 'alternative_id'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_event_consent_consistency' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_event_consent_consistency CHECK (
+        (event_type = 'consent_granted' AND accepted = TRUE
+          AND selected_method IN ('uidai_portal_download', 'existing_zip')
+          AND consent_version IS NOT NULL)
+        OR (event_type = 'alternative_requested' AND accepted = FALSE
+          AND selected_method = 'alternative_id')
+        OR (event_type = 'consent_withdrawn' AND accepted = FALSE
+          AND selected_method IN ('uidai_portal_download', 'existing_zip'))
+      );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'candidate_verification_consent_events_session_id_fkey' AND conrelid = 'public.candidate_verification_consent_events'::regclass) THEN
+    ALTER TABLE public.candidate_verification_consent_events
+      ADD CONSTRAINT candidate_verification_consent_events_session_id_fkey
+      FOREIGN KEY (session_id) REFERENCES public.candidate_verification_sessions(id) ON DELETE RESTRICT;
+  END IF;
+END $candidate_verification$;
+
+CREATE INDEX IF NOT EXISTS candidate_verification_consent_events_tenant_session_idx
+  ON public.candidate_verification_consent_events (tenant_id, session_id, occurred_at);
+
+ALTER TABLE public.candidate_verification_sessions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS candidate_verification_sessions_tenant_access
+  ON public.candidate_verification_sessions;
+CREATE POLICY candidate_verification_sessions_tenant_access ON public.candidate_verification_sessions
+  FOR ALL
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  )
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+ALTER TABLE public.candidate_verification_consent_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS candidate_verification_consent_events_select
+  ON public.candidate_verification_consent_events;
+DROP POLICY IF EXISTS candidate_verification_consent_events_insert
+  ON public.candidate_verification_consent_events;
+CREATE POLICY candidate_verification_consent_events_select ON public.candidate_verification_consent_events
+  FOR SELECT
+  USING (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+CREATE POLICY candidate_verification_consent_events_insert ON public.candidate_verification_consent_events
+  FOR INSERT
+  WITH CHECK (
+    current_setting('jwt.claims.is_platform_admin', true) = 'true'
+    OR tenant_id::text = current_setting('app.current_tenant', true)
+  );
+
+COMMIT;
+
+),
+  lease_expires_at TIMESTAMPTZ,
+  attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+  heartbeat_at TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  last_error_code VARCHAR(128),
+  last_error_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (
+    (lease_owner IS NULL AND lease_token_hash IS NULL AND lease_expires_at IS NULL)
+    OR (lease_owner IS NOT NULL AND lease_token_hash IS NOT NULL AND lease_expires_at IS NOT NULL)
+  ),
+  CHECK ((phase IN ('copying', 'verifying')) = (lease_owner IS NOT NULL)),
+  CHECK (lease_owner IS NULL OR length(btrim(lease_owner)) BETWEEN 1 AND 128),
+  CHECK (last_error_code IS NULL OR length(btrim(last_error_code)) BETWEEN 1 AND 128),
+  CHECK ((phase = 'completed') = (completed_at IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_migration_job_state_claim
+  ON public.tenant_migration_job_state (phase, lease_expires_at, job_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tenant_migration_job_state_lease_token_hash
+  ON public.tenant_migration_job_state (lease_token_hash)
+  WHERE lease_token_hash IS NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.prevent_tenant_migration_job_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
