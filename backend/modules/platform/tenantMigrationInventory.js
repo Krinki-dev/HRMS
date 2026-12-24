@@ -249,9 +249,9 @@ function buildInterviewActorReferenceQueries({ sourceSchema }) {
       COUNT(*) FILTER (WHERE actor.id IS NOT NULL AND actor.company_id IS DISTINCT FROM scoped_feedback.company_id)::text AS cross_tenant_interviewer_rows,
       COUNT(*) FILTER (WHERE scoped_feedback.parsed_ids IS NULL
         OR jsonb_typeof(scoped_feedback.parsed_ids) IS DISTINCT FROM 'array'
-        OR NOT (scoped_feedback.parsed_ids ? scoped_feedback.interviewer_id))::text AS unassigned_feedback_rows
+        OR NOT (scoped_feedback.parsed_ids ? scoped_feedback.interviewer_id::text))::text AS unassigned_feedback_rows
     FROM scoped_feedback
-    LEFT JOIN ${schema}.users AS actor ON actor.id::text = scoped_feedback.interviewer_id`;
+    LEFT JOIN ${schema}.users AS actor ON actor.id::text = scoped_feedback.interviewer_id::text`;
   return { collectionSql, feedbackSql };
 }
 
