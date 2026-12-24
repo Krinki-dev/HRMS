@@ -2,7 +2,7 @@
 
 const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
-const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
+const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_MULTI_HOP_REFERENCES, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('./tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('./tenantMigrationSchemaReferenceManifest');
 
@@ -210,6 +210,30 @@ function buildLogicalReferenceQuery({ sourceSchema, reference }) {
   };
 }
 
+function buildMultiHopLogicalReferenceQuery({ sourceSchema, reference }) {
+  const identifierPattern = /^[a-z_][a-z0-9_]*$/i;
+  const identifiers = [sourceSchema, reference.table, reference.employeeColumn, reference.referenceColumn,
+    reference.parentTable, reference.parentKey, reference.parentEmployeeColumn];
+  if (identifiers.some((value) => typeof value !== 'string' || !identifierPattern.test(value))) {
+    throw new Error('Multi-hop logical-reference manifest contains an invalid SQL identifier.');
+  }
+  return {
+    sql: `SELECT
+      COUNT(*) FILTER (WHERE child.${quoteIdentifier(reference.referenceColumn)} IS NOT NULL
+        AND parent.${quoteIdentifier(reference.parentKey)} IS NULL)::text AS missing_reference_rows,
+      COUNT(*) FILTER (WHERE child.${quoteIdentifier(reference.referenceColumn)} IS NOT NULL
+        AND parent.${quoteIdentifier(reference.parentKey)} IS NOT NULL
+        AND parent.${quoteIdentifier(reference.parentEmployeeColumn)} IS DISTINCT FROM child.${quoteIdentifier(reference.employeeColumn)})::text AS cross_employee_reference_rows,
+      COUNT(*) FILTER (WHERE child.${quoteIdentifier(reference.referenceColumn)} IS NULL)::text AS nullable_reference_rows
+      FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.table)} AS child
+      JOIN ${quoteIdentifier(sourceSchema)}.employees AS owner
+        ON owner.id = child.${quoteIdentifier(reference.employeeColumn)}
+      LEFT JOIN ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.parentTable)} AS parent
+        ON parent.${quoteIdentifier(reference.parentKey)} = child.${quoteIdentifier(reference.referenceColumn)}
+      WHERE owner.company_id = $1`,
+  };
+}
+
 function buildCompoundLogicalReferenceQuery({ sourceSchema, reference }) {
   const identifierPattern = /^[a-z_][a-z0-9_]*$/i;
   if (typeof sourceSchema !== 'string' || !identifierPattern.test(sourceSchema)
@@ -369,6 +393,7 @@ async function inspectTenantMigration({
     const crossTenantReferences = [];
     const logicalReferences = [];
     const compoundLogicalReferences = [];
+    const multiHopLogicalReferences = [];
     const logicalReferenceUnresolved = [];
     const columnNamesByTable = new Map();
     for (const column of columnResult.rows) {
@@ -510,6 +535,35 @@ async function inspectTenantMigration({
       });
     }
 
+    for (const reference of OPERATIONAL_MULTI_HOP_REFERENCES) {
+      const childColumns = columnNamesByTable.get(reference.table);
+      const employeeColumns = columnNamesByTable.get('employees');
+      const parentColumns = columnNamesByTable.get(reference.parentTable);
+      const missing = [];
+      if (!tables.includes(reference.table)) missing.push(`source table ${reference.table} is absent`);
+      if (!tables.includes('employees')) missing.push('employee ownership table is absent');
+      if (!tables.includes(reference.parentTable)) missing.push(`parent table ${reference.parentTable} is absent`);
+      if (!childColumns?.has(reference.employeeColumn)) missing.push(`child employee column ${reference.table}.${reference.employeeColumn} is absent`);
+      if (!childColumns?.has(reference.referenceColumn)) missing.push(`child reference column ${reference.table}.${reference.referenceColumn} is absent`);
+      if (!employeeColumns?.has('id') || !employeeColumns?.has('company_id')) missing.push('employee ownership columns are absent');
+      if (!parentColumns?.has(reference.parentKey)) missing.push(`parent key ${reference.parentTable}.${reference.parentKey} is absent`);
+      if (!parentColumns?.has(reference.parentEmployeeColumn)) missing.push(`parent employee column ${reference.parentTable}.${reference.parentEmployeeColumn} is absent`);
+      if (missing.length) {
+        logicalReferenceUnresolved.push({ id: reference.id, reason: missing.join('; ') });
+        continue;
+      }
+      const query = buildMultiHopLogicalReferenceQuery({ sourceSchema, reference });
+      const result = await pool.query(query.sql, [companyId]);
+      multiHopLogicalReferences.push({
+        id: reference.id,
+        table: reference.table,
+        parentTable: reference.parentTable,
+        missingReferenceRows: Number(result.rows[0].missing_reference_rows || 0),
+        crossEmployeeReferenceRows: Number(result.rows[0].cross_employee_reference_rows || 0),
+        nullableReferenceRows: Number(result.rows[0].nullable_reference_rows || 0),
+      });
+    }
+
     const directTableNames = new Set(Object.entries(classification).filter(([, item]) => item.scope === 'direct').map(([name]) => name));
     for (const fk of fkResult.rows) {
       if (fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema) continue;
@@ -622,10 +676,10 @@ async function inspectTenantMigration({
       ambiguousTables: Object.values(classification).filter((item) => item.scope === 'ambiguous').length,
       crossSchemaForeignKeyCount: fkResult.rows.filter((fk) => fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema).length,
       crossTenantReferenceCount: crossTenantReferences.reduce((total, item) => total + item.rows, 0),
-      logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length,
-      logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length,
+      logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length + OPERATIONAL_MULTI_HOP_REFERENCES.length,
+      logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length + multiHopLogicalReferences.length,
       logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length,
-      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
+      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + multiHopLogicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossEmployeeReferenceRows, 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
       deferredLogicalReferenceCount: DEFERRED_LOGICAL_REFERENCES.length,
       destinationSchemaExists: existingSchemas.has(destinationSchema),
     };
@@ -705,6 +759,7 @@ async function inspectTenantMigration({
       crossTenantReferences,
       logicalReferences,
       compoundLogicalReferences,
+      multiHopLogicalReferences,
       logicalReferenceUnresolved,
       keyedOwnership: keyedCounts,
       globalReferenceCounts,
@@ -729,4 +784,4 @@ async function inspectTenantMigration({
   }
 }
 
-module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, inspectTenantMigration };
+module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, inspectTenantMigration };
