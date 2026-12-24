@@ -708,7 +708,7 @@ async function inspectTenantMigration({
     if (summary.crossSchemaForeignKeyCount) blockers.push('Foreign-key relationships cross the source schema boundary; external dependencies must be reviewed before migration.');
     if (summary.crossTenantReferenceCount) blockers.push('Tenant-owned rows reference records owned by another tenant; repair and review are required before migration.');
     if (summary.logicalReferenceUnresolvedCount) blockers.push('One or more reviewed logical-reference manifest entries could not be evaluated against the source schema.');
-    if (summary.logicalReferenceViolationCount) blockers.push('Reviewed logical references contain missing parents or cross-company references; repair and review are required before migration.');
+    if (summary.logicalReferenceViolationCount) blockers.push('Reviewed logical references contain missing parents, cross-company links or cross-employee links; repair and review are required before migration.');
     if (summary.deferredLogicalReferenceCount) blockers.push('Deferred scalar, actor, opaque, multi-hop and cross-database references remain outside the executable same-schema manifest.');
     if (summary.destinationSchemaExists) blockers.push('The destination schema already exists; automatic migration is disabled to prevent overwriting data.');
 
