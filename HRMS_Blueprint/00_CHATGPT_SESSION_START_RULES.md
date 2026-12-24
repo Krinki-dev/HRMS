@@ -85,7 +85,7 @@ Current evidence is recorded in the Master GAP Register and PR #34.
 - The owner has now explicitly approved expanding PR #34 to include the Platform Admin audit. Platform Admin is the only active audit scope.
 - Automatic CI on documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` passed Backend Tests and Tenant Migration PostgreSQL Integration; Supabase preview was skipped. The frontend source is unchanged from application baseline `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
 - PostgreSQL baseline generation on the same application source baseline passed on disposable PostgreSQL 16 and uploaded a review-only artifact; this does not establish a committed canonical deployment migration history.
-- Platform Admin source fixes and directly relevant regression tests are owner-authorized in PR #34. Batch 75 implemented the primary remediation; Batch 76 hardened malformed billing snapshots and deleted operational-company selection. Current code head before the Batch 76 register/rules documentation-only commits: `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47`. Automatic Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration were triggered for that source head and must be checked for final results. No production database, migration execution, deployment, live payment, DNS/SSL operation, or customer data operation is authorized.
+- Platform Admin source fixes and directly relevant regression tests are owner-authorized in PR #34. Batch 75 implemented the primary remediation; Batch 76 hardened malformed billing snapshots and deleted operational-company selection. Current code head before the Batch 76 register/rules documentation-only commits: `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47`. Automatic Backend Tests, Frontend Build and Tenant Migration PostgreSQL Integration all passed for that source head: runs `51605563512`, `51605563535`, `51605563539` respectively. No production database, migration execution, deployment, live payment, DNS/SSL operation, or customer data operation is authorized.
 
 ## 8. Owner-approved consolidated audit rule (2026-12-24)
 
@@ -105,6 +105,7 @@ PR #34 is the owner-approved current audit PR. It must not be merged without exp
 - Latest recorded implementation batch: Batch 76 — renewal snapshot validation and operational-company soft-delete filtering.
 - New related tests: `backend/test/platform-operational-company.test.js`; additional cases in `backend/test/billing-renewal.test.js`.
 - New helper: `backend/modules/platform/operationalCompanyResolver.js`.
+- Batch 77 automatic CI: Backend Tests, Frontend Build/Platform Admin browser tests, and Tenant Migration PostgreSQL Integration all passed on application source head `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47` (runs `51605563512`, `51605563535`, `51605563539`).
 - GAP-0005 remains partial; safe missing-bootstrap reconstruction requires an owner-approved recovery/credential policy.
 - GAP-0160 remains open; DNS ownership and SSL readiness require a selected provider and deployment integration.
 - GAP-0003, GAP-0004 and GAP-0006 remain architecture/operational blockers, not code-only closures.
