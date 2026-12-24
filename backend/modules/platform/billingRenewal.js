@@ -70,19 +70,20 @@ function getLaterExpiry(currentExpiry, requestedExpiry) {
 
 
 function calculateMonthlyRenewalFromSnapshot(snapshot) {
-  if (!snapshot || snapshot.version !== 1 || typeof snapshot.planSlug !== 'string') {
+  if (!snapshot || snapshot.version !== 1 || typeof snapshot.planSlug !== 'string' ||
+      !/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(snapshot.planSlug)) {
     throw new TypeError('A supported subscription renewal snapshot is required.');
   }
   const integer = (value, label) => {
-    const number = Number(value);
-    if (!Number.isSafeInteger(number) || number < 0) throw new TypeError(`Renewal snapshot ${label} must be a non-negative whole number.`);
+    const number = value;
+    if (typeof number !== 'number' || !Number.isSafeInteger(number) || number < 0) throw new TypeError(`Renewal snapshot ${label} must be a non-negative whole number.`);
     return number;
   };
   const employeeCount = integer(snapshot.employeeCount, 'employee count');
   if (employeeCount > 1000000) throw new TypeError('Renewal snapshot employee count exceeds the supported limit.');
   const baseMonthlyPaise = integer(snapshot.baseMonthlyPaise, 'base price');
-  const bundleDiscountPct = Number(snapshot.bundleDiscountPct);
-  if (!Number.isFinite(bundleDiscountPct) || bundleDiscountPct < 0 || bundleDiscountPct > 100) {
+  const bundleDiscountPct = snapshot.bundleDiscountPct;
+  if (typeof bundleDiscountPct !== 'number' || !Number.isFinite(bundleDiscountPct) || bundleDiscountPct < 0 || bundleDiscountPct > 100) {
     throw new TypeError('Renewal snapshot bundle discount is invalid.');
   }
   if (!Array.isArray(snapshot.addons) || snapshot.addons.length > 20) {
@@ -131,9 +132,15 @@ function calculateMonthlyRenewalFromSnapshot(snapshot) {
 function buildRenewalSnapshotFromCheckoutMetadata(metadata) {
   const breakdown = metadata?.price?.breakdown;
   if (!metadata || typeof metadata.planSlug !== 'string' ||
-      !Number.isSafeInteger(Number(metadata.employeeCount)) || Number(metadata.employeeCount) < 0 || Number(metadata.employeeCount) > 1000000 ||
-      !Number.isSafeInteger(Number(breakdown?.base_monthly_paise)) ||
-      !Array.isArray(metadata.selectedAddons) ||
+      !/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(metadata.planSlug) ||
+      typeof metadata.employeeCount !== 'number' || !Number.isSafeInteger(metadata.employeeCount) ||
+      metadata.employeeCount < 0 || metadata.employeeCount > 1000000 ||
+      typeof breakdown?.base_monthly_paise !== 'number' || !Number.isSafeInteger(breakdown.base_monthly_paise) ||
+      breakdown.base_monthly_paise < 0 ||
+      (breakdown.bundle_discount_pct !== undefined && typeof breakdown.bundle_discount_pct !== 'number') ||
+      !Array.isArray(metadata.selectedAddons) || metadata.selectedAddons.length > 20 ||
+      metadata.selectedAddons.some((module) => typeof module !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(module)) ||
+      new Set(metadata.selectedAddons).size !== metadata.selectedAddons.length ||
       !Array.isArray(breakdown?.addons)) return null;
   const addons = breakdown.addons.map((addon) => ({
     module: String(addon?.module || ''),
@@ -147,9 +154,9 @@ function buildRenewalSnapshotFromCheckoutMetadata(metadata) {
   const snapshot = {
     version: 1,
     planSlug: metadata.planSlug,
-    employeeCount: Number(metadata.employeeCount),
-    baseMonthlyPaise: Number(breakdown.base_monthly_paise),
-    bundleDiscountPct: Number(breakdown.bundle_discount_pct || 0),
+    employeeCount: metadata.employeeCount,
+    baseMonthlyPaise: breakdown.base_monthly_paise,
+    bundleDiscountPct: breakdown.bundle_discount_pct === undefined ? 0 : breakdown.bundle_discount_pct,
     addons,
   };
   try {
