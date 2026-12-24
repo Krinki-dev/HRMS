@@ -103,8 +103,8 @@ async function claimNextTenantMigrationJob(pool, { workerId, leaseSeconds = 60 }
            AND (state.lease_expires_at IS NULL OR state.lease_expires_at <= NOW())
            AND job.status = 'inventory_only'
            AND job.inventory->>'copyAllowed' = 'true'
-           AND jsonb_typeof(job.blockers) = 'array'
-           AND jsonb_array_length(job.blockers) = 0
+           AND CASE WHEN jsonb_typeof(job.blockers) = 'array'
+                    THEN jsonb_array_length(job.blockers) = 0 ELSE false END
          ORDER BY job.created_at ASC, state.job_id ASC
          FOR UPDATE OF state SKIP LOCKED
          LIMIT 1
