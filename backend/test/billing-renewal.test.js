@@ -167,3 +167,38 @@ test('rejects renewal snapshots above the supported employee-count limit', () =>
     bundleDiscountPct: 0, addons: [],
   }), /employee count exceeds/);
 });
+
+
+test('rejects legacy checkout metadata with missing or coerced numeric snapshot fields', () => {
+  const valid = {
+    planSlug: 'pro',
+    selectedAddons: ['fieldforce'],
+    employeeCount: 25,
+    price: {
+      breakdown: {
+        base_monthly_paise: 349900,
+        bundle_discount_pct: 0,
+        addons: [{ module: 'fieldforce', type: 'per_employee', unit_paise: 2500, monthly_paise: 62500 }],
+      },
+    },
+  };
+  for (const malformed of [
+    { ...valid, employeeCount: null },
+    { ...valid, employeeCount: '25' },
+    { ...valid, price: { breakdown: { ...valid.price.breakdown, base_monthly_paise: null } } },
+    { ...valid, selectedAddons: ['fieldforce', 'fieldforce'] },
+    { ...valid, selectedAddons: ['../fieldforce'] },
+  ]) {
+    assert.equal(buildRenewalSnapshotFromCheckoutMetadata(malformed), null);
+  }
+});
+
+test('rejects null or string values in a persisted renewal snapshot instead of coercing them to zero', () => {
+  const base = {
+    version: 1, planSlug: 'pro', employeeCount: 25, baseMonthlyPaise: 349900,
+    bundleDiscountPct: 0, addons: [],
+  };
+  assert.throws(() => calculateMonthlyRenewalFromSnapshot({ ...base, employeeCount: null }), /employee count/);
+  assert.throws(() => calculateMonthlyRenewalFromSnapshot({ ...base, baseMonthlyPaise: '349900' }), /base price/);
+  assert.throws(() => calculateMonthlyRenewalFromSnapshot({ ...base, bundleDiscountPct: null }), /bundle discount/);
+});
