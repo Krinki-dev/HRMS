@@ -2,7 +2,7 @@
 
 const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
-const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_MULTI_HOP_REFERENCES, OPERATIONAL_INTERVIEW_ACTOR_REFERENCES, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
+const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_MULTI_HOP_REFERENCES, OPERATIONAL_INTERVIEW_ACTOR_REFERENCES, CENTRAL_RETAINED_REFERENCE_DISPOSITIONS, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('./tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('./tenantMigrationSchemaReferenceManifest');
 
@@ -507,7 +507,7 @@ async function inspectCentralTenantReferences({
       checks.push({ id: 'Central candidate_verification_sessions', malformedSubjectRows, missingCandidateRows,
         crossCompanyCandidateRows, missingEmployeeRows, crossCompanyEmployeeRows, missingCreatorRows, crossCompanyCreatorRows });
 
-      if (requireTables('Central candidate_verification_consent_events', ['candidate_verification_consent_events'])) {
+      if (requireTables('Central candidate_verification_consent_events', ['candidate_verification_consent_events', 'candidate_verification_sessions'])) {
         const events = await client.query(
           `SELECT event.session_id::text AS session_id, event.candidate_id::text AS candidate_id,
              event.employee_id::text AS employee_id, event.subject_type,
@@ -1023,6 +1023,7 @@ async function inspectTenantMigration({
       centralReferenceCheckCount: centralReferenceResult.checks.length,
       centralReferenceUnresolvedCount: centralReferenceResult.unresolved.length,
       centralReferenceViolationCount: centralReferenceResult.violationCount,
+      centralRetainedReferenceDispositionCount: CENTRAL_RETAINED_REFERENCE_DISPOSITIONS.length,
       legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
       directlyScoped: Object.values(classification).filter((item) => item.scope === 'direct').length,
       dependentTables: Object.values(classification).filter((item) => item.scope === 'dependent').length,
@@ -1118,6 +1119,7 @@ async function inspectTenantMigration({
       multiHopLogicalReferences,
       centralReferences: centralReferenceResult.checks,
       centralReferenceUnresolved: centralReferenceResult.unresolved,
+      centralRetainedReferenceDispositions: CENTRAL_RETAINED_REFERENCE_DISPOSITIONS,
       legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
       interviewActorReferences,
       logicalReferenceUnresolved,
