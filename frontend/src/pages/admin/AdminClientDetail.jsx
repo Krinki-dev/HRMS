@@ -1,4 +1,4 @@
-﻿﻿import { useState } from 'react';
+﻿﻿import { useState, useEffect } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -47,6 +47,7 @@ export default function AdminClientDetail() {
   const [identityCompanyId, setIdentityCompanyId] = useState('');
   const [identityReason, setIdentityReason] = useState('');
   const [identityConfirmation, setIdentityConfirmation] = useState('');
+  const [selectedCompanyId, setSelectedCompanyId] = useState('');
 
   const { data: tenantRes, isLoading, error: tenantError, refetch: refetchTenant } = useQuery({
     queryKey: ['admin-tenant', id],
@@ -94,10 +95,29 @@ export default function AdminClientDetail() {
   const identityPayload = identityCandidatesRes?.data?.data || identityCandidatesRes?.data || identityCandidatesRes;
   const identityCandidates = identityPayload?.candidates || [];
 
+  const { data: companiesRes, isLoading: companiesLoading, error: companiesError } = useQuery({
+    queryKey: ['admin-tenant-operational-companies', id],
+    queryFn: () => adminApi.listOperationalCompanies(id),
+    enabled: !!id && tab === 'email',
+    retry: false,
+  });
+  const companiesPayload = companiesRes?.data?.data || companiesRes?.data || companiesRes;
+  const operationalCompanies = companiesPayload?.companies || [];
+
+  useEffect(() => {
+    if (selectedCompanyId) return;
+    if (t?.operationalCompanyId && operationalCompanies.some((company) => company.id === t.operationalCompanyId)) {
+      setSelectedCompanyId(t.operationalCompanyId);
+    } else if (operationalCompanies.length === 1) {
+      setSelectedCompanyId(operationalCompanies[0].id);
+    }
+  }, [t?.operationalCompanyId, operationalCompanies, selectedCompanyId]);
+
   const { data: notifRes } = useQuery({
-    queryKey: ['admin-tenant-notif', id],
-    queryFn:  () => adminApi.getNotifications(id),
-    enabled:  !!id && tab === 'email',
+    queryKey: ['admin-tenant-notif', id, selectedCompanyId],
+    queryFn: () => adminApi.getNotifications(id, selectedCompanyId),
+    enabled: !!id && tab === 'email' && !!selectedCompanyId,
+    retry: false,
   });
   const notifCfg = notifRes?.data?.config || notifRes?.config || {};
 
@@ -143,12 +163,12 @@ export default function AdminClientDetail() {
   const [smtpChanged, setSmtpChanged] = useState(false);
   const notifM = useMutation({
     mutationFn: (data) => adminApi.saveNotifications(id, data),
-    onSuccess:  () => { toast.success('Email config saved'); setSmtpChanged(false); qc.invalidateQueries({ queryKey: ['admin-tenant-notif', id] }); },
+    onSuccess:  () => { toast.success('Email config saved'); setSmtpChanged(false); qc.invalidateQueries({ queryKey: ['admin-tenant-notif', id, selectedCompanyId] }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'Failed'),
   });
   const testEmailM = useMutation({
-    mutationFn: () => adminApi.testEmail(id, t?.adminEmail),
-    onSuccess:  (r) => { toast.success(`Test email sent to ${r?.data?.sentTo || r?.sentTo}`); qc.invalidateQueries({ queryKey: ['admin-tenant-notif', id] }); },
+    mutationFn: () => adminApi.testEmail(id, t?.adminEmail, selectedCompanyId),
+    onSuccess:  (r) => { toast.success(`Test email sent to ${r?.data?.sentTo || r?.sentTo}`); qc.invalidateQueries({ queryKey: ['admin-tenant-notif', id, selectedCompanyId] }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'SMTP test failed'),
   });
 
@@ -162,6 +182,7 @@ export default function AdminClientDetail() {
   function saveSmtp() {
     const merged = { ...notifCfg, ...smtp };
     notifM.mutate({
+      companyId: selectedCompanyId,
       emailHost: merged.emailHost, emailPort: merged.emailPort,
       emailUser: merged.emailUser, emailPass: merged.emailPass || undefined,
       emailFrom: merged.emailFrom, emailSsl: merged.emailSsl,
@@ -657,6 +678,28 @@ export default function AdminClientDetail() {
             )}
           </div>
 
+          <div className="form-group" style={{ marginBottom: 14 }}>
+            <label className="form-label">Operational company *</label>
+            <select
+              className="form-input"
+              value={selectedCompanyId}
+              disabled={companiesLoading || !!companiesError}
+              onChange={(event) => { setSelectedCompanyId(event.target.value); setSmtp({}); setSmtpChanged(false); }}
+            >
+              <option value="">Select the company whose SMTP settings you are editing</option>
+              {operationalCompanies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}{company.legalName && company.legalName !== company.name ? ` — ${company.legalName}` : ''}{company.isActive ? '' : ' (Inactive)'}
+                </option>
+              ))}
+            </select>
+            {companiesError && <div className="card-sub" style={{ color: 'var(--admin-danger)', marginTop: 5 }}>Unable to load operational companies.</div>}
+            {!companiesLoading && !companiesError && operationalCompanies.length === 0 && (
+              <div className="card-sub" style={{ color: 'var(--admin-warning)', marginTop: 5 }}>No operational company is available for SMTP configuration.</div>
+            )}
+          </div>
+
+          {selectedCompanyId ? (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div className="form-group" style={{ gridColumn: '1/-1' }}>
               <label className="form-label">SMTP host *</label>
@@ -713,6 +756,12 @@ export default function AdminClientDetail() {
           {notifCfg.emailHost && !notifCfg.emailVerified && (
             <div style={{ marginTop: 12, padding: '8px 12px', background: 'var(--admin-warning-soft)', borderRadius: 6, fontSize: 11, color: 'var(--admin-warning)' }}>
               ⚠ SMTP saved but not yet verified. Click &quot;Send test email&quot; to verify.
+            </div>
+          )}
+          </div>
+          ) : (
+            <div className="card-sub" style={{ padding: '14px 0' }}>
+              Select an operational company above before viewing, saving, or testing its SMTP configuration.
             </div>
           )}
         </div>

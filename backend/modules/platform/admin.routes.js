@@ -908,6 +908,53 @@ router.put('/tenants/:id/modules', async (req, res) => {
 });
 
 /**
+ * GET /tenants/:id/operational-companies
+ * Lists tenant-local companies so Platform Admin can select the SMTP owner explicitly.
+ */
+router.get('/tenants/:id/operational-companies', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
+  try {
+    const c = getCentral();
+    const tenantRows = await c.$queryRaw`
+      SELECT plan, db_url, db_mode, schema_name, storage_tier, storage_status,
+             local_db_type, local_db_host, local_db_port, local_db_name,
+             local_db_user, local_db_pass
+      FROM tenants
+      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
+    if (!dbUrl) return sendSuccess(res, { companies: [] });
+
+    const tenantDb = new PrismaClient({ datasources: { db: { url: dbUrl } } });
+    try {
+      const companies = await tenantDb.companies.findMany({
+        where: { deleted_at: null },
+        select: { id: true, name: true, legal_name: true, is_active: true },
+        orderBy: { name: 'asc' },
+        take: 100,
+      });
+      return sendSuccess(res, {
+        companies: companies.map((company) => ({
+          id: company.id,
+          name: company.name,
+          legalName: company.legal_name,
+          isActive: company.is_active,
+        })),
+      });
+    } finally {
+      await tenantDb.$disconnect();
+    }
+  } catch (err) {
+    logger.error('[Admin/operational companies] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load operational companies', 500);
+  }
+});
+
+/**
  * GET /tenants/:id/notifications
  * Retrieves notification (SMTP/SMS) config directly from the tenant's database.
  */
