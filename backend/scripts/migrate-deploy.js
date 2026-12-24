@@ -28,7 +28,7 @@ function validatePostgresMigrationDirectory(migrationRoot) {
   for (const entry of migrationDirectories) {
     const file = path.join(migrationRoot, entry.name, 'migration.sql');
     if (!fs.existsSync(file)) continue;
-    if (!/^\\d{14}_[a-z0-9_]+$/.test(entry.name)) {
+    if (!/^\d{14}_[a-z0-9_]+$/.test(entry.name)) {
       return { ok: false, reason: 'Invalid Prisma migration directory name: ' + entry.name };
     }
     migrationFiles.push(file);
