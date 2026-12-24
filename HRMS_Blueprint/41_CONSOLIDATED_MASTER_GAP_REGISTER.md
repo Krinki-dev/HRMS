@@ -1370,3 +1370,42 @@ The PostgreSQL integration workflow passed its migration inventory, Platform Adm
 These were automatic push-triggered CI runs; no manual workflow dispatch or rerun was performed. No local test execution was performed in this chat. A live deployed Platform Root browser/session test and live multi-company SMTP delivery remain pending because no staging deployment and test account are connected. No production DB, deployment, payment, DNS/SSL or customer data was used.
 
 **Batch 80 disposition:** All three authorized integrated CI workflows passed on the final application source head. This is not blanket closure of the documented infrastructure/product blockers. GAP-0005 remains partial; GAP-0160 remains open; GAP-0003 remains partial; GAP-0004 and GAP-0006 remain open P0.
+
+
+### Batch 81 — GAP-0003 / GAP-0004 / GAP-0005 / GAP-0006 implementation tranche (2026-12-24)
+
+**Owner direction:** Complete the remaining code-level work for these four canonical GAPs before beginning any further HRMS module audit. Preserve the historical IDs and this single register; do not create duplicate findings during subsequent audits.
+
+#### GAP-0003 — PostgreSQL migration baseline and deploy guard
+
+- Hardened `backend/scripts/migrate-deploy.js`: a migration directory must use Prisma's 14-digit timestamp + slug format, every migration directory must contain `migration.sql`, and empty SQL files are rejected. SQL Server syntax and non-PostgreSQL migration locks remain blocked.
+- Added regression coverage in `backend/test/migrate-deploy-guard.test.js` for noncanonical directories, empty SQL and incomplete migration directories.
+- The existing baseline workflow passed on PR validation commit `51235a911748908da5d35ce72168a4f3e5d7640d` (run `51608645398`). It generated and applied a candidate against disposable PostgreSQL 16, then verified Prisma schema equivalence. Candidate inventory: 88 tables, 92 indexes, 67 foreign keys. Artifact SQL SHA-256: `14f1d67e2be2db8e2044cc16f33b71a298546dac5838788407eb2c4f9ac8538f`; source schema SHA-256: `0816b7bbb36e6ff94a94f227db1e851acf2de3413fa08a66ea1261fe1910564e`. The source schema blob is identical to the validated branch schema.
+- **Still OPEN / partially mitigated:** do not place this candidate into the canonical deployable migration directory yet. It is an empty-database Prisma datamodel baseline, not an existing-installation upgrade/adoption plan. It does not include RLS policies, functions, triggers, grants, extensions or the required application-role/security bootstrap. Existing populated databases need per-version schema reconciliation and an explicit baseline-adoption path. No production migration was run.
+
+#### GAP-0004 — Shared-to-dedicated paid promotion
+
+- Revalidated that `tenantMigrationInventory.js` is read-only and returns `inventoryOnly: true` / `copyAllowed: false`; the paid-storage guard still prevents shared-schema tenants from receiving paid entitlements before a dedicated schema is ready.
+- **No generic copy/cutover engine was added.** The required complete reviewed table-ownership manifest, schema/security baseline, write-quiescence or final-sync mechanism, durable resumable job state, parity proof and rollback protocol are not yet present. Implementing copy by inferred table names or partial FK paths would risk cross-tenant disclosure and data loss. The safe implementation dependency is GAP-0003 plus a completed/approved manifest. Keep checkout and post-capture activation fail-closed.
+
+#### GAP-0005 — Provisioning retry and bootstrap recovery
+
+- Existing bounded, lease-protected retry/reclaim logic was retained; it verifies exactly one existing company, one active Super Admin, the company/role relationship and the matching inactive Central identity before activation. It does not create users, companies, roles or passwords.
+- Added `backend/test/provisioning-recovery.test.js` for valid UUID/reason requirements and missing/duplicate/mismatched bootstrap-state rejection.
+- **Still PARTIAL:** a missing or ambiguous bootstrap cannot be reconstructed safely without an approved credential recovery policy (for example, an expiring one-time admin invitation/password-set flow and verified delivery channel). No password was generated or sent and no identity was recreated.
+
+#### GAP-0006 — Backup and restore
+
+- Added `backend/shared/utils/backupRestoreService.js`: AES-256-GCM backup decryption, gzip integrity processing, strict company UUID binding, isolated `hrms_restore_*` target naming plus explicit database-name confirmation, empty-target preflight, transactional `psql` restore with `ON_ERROR_STOP`, and post-restore table/foreign-key validation.
+- Added `backend/scripts/restore-backup.js` and `npm run restore:backup`. The drill CLI is explicitly disabled when `NODE_ENV=production`; it does not expose a customer-facing restore endpoint or connect to backup providers to fetch artifacts.
+- Added `backend/test/backup-restore-service.test.js` and `backend/test/restore-backup-cli.test.js` for isolated-target rejection, transaction invocation, verification contract and production CLI refusal.
+- **Still PARTIAL / OPEN:** no actual disposable PostgreSQL restore drill or independent source-to-restore data-parity check has yet been completed. Google Drive/OneDrive artifact retrieval, shared/legacy/Central/MinIO backup coverage, scheduler ownership/monitoring and a supported customer restore/cutover runbook remain outstanding. The permanent-deletion guard remains fail-closed.
+
+#### Verification boundary
+
+- Automatic CI on commit `51235a911748908da5d35ce72168a4f3e5d7640d`: Backend Tests **929 passed / 0 failed** (run `51608645394`); Tenant PostgreSQL Baseline Generation **passed** (run `51608645398`); Tenant Migration PostgreSQL Integration **passed** (run `51608645426`); Frontend Build **passed** (run `51608645423`).
+- Later commits after `51235a911748908da5d35ce72168a4f3e5d7640d` added further migration-guard checks and the restore CLI; these later commits have **not** been verified by those runs. No manual workflow dispatch or rerun was performed.
+- No production/customer database, migration, backup restore, deployment, payment, external provider, customer data or live credentials were accessed.
+- PR #34 remains open and unmerged. The current source changes are only on the authorized branch.
+
+**Batch 81 disposition:** GAP-0003 guard hardening, GAP-0005 recovery-state regression coverage and a non-production isolated restore implementation for GAP-0006 are in code. GAP-0004's data-copy engine and the residual operational/policy gates for GAP-0003/0005/0006 remain OPEN. Do not mark any of these four GAPs Verified Closed and do not start another module audit until their remaining code dependencies are addressed or explicitly dispositioned.
