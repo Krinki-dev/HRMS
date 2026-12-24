@@ -21,8 +21,8 @@ test('a custom role named HR cannot access Automation Management routes', () => 
   assert.equal(isTrustedSystemRole({ role: { name: 'HR', is_system: false, deleted_at: null } }, HR_ROLES), false);
 });
 
-test('the seeded HR Manager system role retains Automation Management access', () => {
-  assert.equal(isTrustedSystemRole({ role: { name: 'HR Manager', is_system: true, deleted_at: null } }, HR_ROLES), true);
+test('HR Manager does not gain Automation Management access beyond the prior allowlist', () => {
+  assert.equal(isTrustedSystemRole({ role: { name: 'HR Manager', is_system: true, deleted_at: null } }, HR_ROLES), false);
 });
 
 test('Audit routes use trusted system-role identity for every sensitive-data decision', () => {
