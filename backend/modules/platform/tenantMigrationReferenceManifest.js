@@ -256,7 +256,7 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     scopeAlias: 'announcement',
     parents: [
       { alias: 'announcement', table: 'announcements', childColumns: ['announcement_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'reader_user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
     ],
     evidence: 'Operational schema; announcement and reader must share company. Audience authorization remains separate.',
   },
@@ -357,9 +357,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
   {
     id: 'temp_auth_tokens.user_id',
     table: 'temp_auth_tokens',
-    scopeAlias: 'user',
+    scopeAlias: 'token_user',
     parents: [
-      { alias: 'user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'token_user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
     ],
     evidence: 'Legacy temporary auth tokens are user-owned; token expiry/consumption state must be preserved or explicitly invalidated during cutover.',
   },
