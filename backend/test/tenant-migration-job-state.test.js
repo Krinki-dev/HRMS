@@ -42,7 +42,7 @@ test('tenant migration lease service validates worker, job, token and duration i
       jobId: validJobId, workerId: 'worker-a', leaseToken: validToken,
       nextPhase: 'completed', errorCode: null,
     }),
-    /database connection must not be acquired/,
+    /nextPhase is not an allowed worker transition/,
   );
 });
 
