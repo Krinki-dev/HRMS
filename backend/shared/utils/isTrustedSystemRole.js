@@ -2,7 +2,7 @@
 
 function normalizeRoleName(name) {
   return typeof name === 'string'
-    ? name.trim().toLowerCase().replace(/[\\s-]+/g, '_')
+    ? name.trim().toLowerCase().replace(/[\s-]+/g, '_')
     : '';
 }
 
