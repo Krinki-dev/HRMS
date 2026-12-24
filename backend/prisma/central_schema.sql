@@ -1161,7 +1161,6 @@ CREATE POLICY candidate_verification_consent_events_insert ON public.candidate_v
   );
 
 COMMIT;
-
 ),
   CONSTRAINT tenant_migration_job_state_worker_id_check
     CHECK (lease_owner IS NULL OR length(btrim(lease_owner)) BETWEEN 1 AND 128),
@@ -1599,4 +1598,3 @@ CREATE POLICY candidate_verification_consent_events_insert ON public.candidate_v
   );
 
 COMMIT;
-
