@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
 const { OPERATIONAL_MODEL_MANIFEST } = require('../modules/platform/tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
 
@@ -335,4 +335,15 @@ test('builds employee-mediated reference checks with missing and cross-employee 
     reference: { table: 'attendance;DROP TABLE employees', employeeColumn: 'employee_id', referenceColumn: 'leave_application_id',
       parentTable: 'leave_applications', parentKey: 'id', parentEmployeeColumn: 'employee_id' },
   }), /invalid SQL identifier/);
+});
+
+
+test('builds safe JSON interviewer ownership and assignment checks', () => {
+  const queries = buildInterviewActorReferenceQueries({ sourceSchema: 'tenant_source' });
+  assert.match(queries.collectionSql, /pg_input_is_valid/);
+  assert.match(queries.collectionSql, /jsonb_array_elements_text/);
+  assert.match(queries.collectionSql, /cross_tenant_interviewer_rows/);
+  assert.match(queries.feedbackSql, /unassigned_feedback_rows/);
+  assert.match(queries.feedbackSql, /scoped_feedback\.parsed_ids \? scoped_feedback\.interviewer_id/);
+  assert.throws(() => buildInterviewActorReferenceQueries({ sourceSchema: 'tenant_source;DROP' }), /invalid/);
 });
