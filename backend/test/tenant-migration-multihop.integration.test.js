@@ -154,7 +154,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
     assert.equal(actorChecks.get('interview_feedback.interviewer_id->users.id+interviews.interviewer_ids').unassignedFeedbackRows, 1);
     assert.equal(result.summary.logicalReferenceViolationCount >= 6, true);
     assert.equal(result.copyAllowed, false);
-    assert.ok(result.blockers.some((item) => item.includes('missing parents or cross-company references')));
+    assert.ok(result.blockers.some((item) => item.includes('missing parents, cross-company links or cross-employee links')));
   } finally {
     await pool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(sourceSchema)} CASCADE`);
     await pool.query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(destinationSchema)} CASCADE`);
