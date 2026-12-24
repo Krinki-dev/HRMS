@@ -40,6 +40,9 @@ function validatePostgresMigrationDirectory(migrationRoot) {
 
   for (const file of migrationFiles) {
     const sql = fs.readFileSync(file, 'utf8');
+    if (!sql.trim()) {
+      return { ok: false, reason: 'Empty PostgreSQL migration is not allowed: ' + path.basename(path.dirname(file)) };
+    }
     if (/\bBEGIN\s+TRY\b|\bEND\s+TRY\b|\bNVARCHAR\b|\bDATETIME2\b|\[dbo\]/i.test(sql)) {
       return { ok: false, reason: 'SQL Server syntax detected in a PostgreSQL migration: ' + path.basename(path.dirname(file)) };
     }
