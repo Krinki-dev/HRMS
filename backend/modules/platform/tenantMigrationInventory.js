@@ -2,7 +2,7 @@
 
 const { Pool } = require('pg');
 const { assertSchemaName } = require('../../shared/utils/tenantStorageConfig');
-const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_MULTI_HOP_REFERENCES, OPERATIONAL_INTERVIEW_ACTOR_REFERENCES, CENTRAL_RETAINED_REFERENCE_DISPOSITIONS, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
+const { OPERATIONAL_LOGICAL_REFERENCES, OPERATIONAL_COMPOUND_REFERENCES, OPERATIONAL_MULTI_HOP_REFERENCES, OPERATIONAL_INTERVIEW_ACTOR_REFERENCES, OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES, OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES, CENTRAL_RETAINED_REFERENCE_DISPOSITIONS, OPERATIONAL_SCOPE_DISPOSITIONS, DEFERRED_LOGICAL_REFERENCES } = require('./tenantMigrationReferenceManifest');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('./tenantMigrationModelManifest');
 const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('./tenantMigrationSchemaReferenceManifest');
 
@@ -253,6 +253,34 @@ function buildInterviewActorReferenceQueries({ sourceSchema }) {
     FROM scoped_feedback
     LEFT JOIN ${schema}.users AS actor ON actor.id = scoped_feedback.interviewer_id`;
   return { collectionSql, feedbackSql };
+}
+
+function buildAuditLogRecordReferenceQuery({ sourceSchema, reference }) {
+  const identifierPattern = /^[a-z_][a-z0-9_]*$/i;
+  const identifiers = [sourceSchema, reference.table, reference.recordType, reference.targetCompanyColumn,
+    ...(reference.employeeJoin ? ['employee_documents', 'employee_id', 'employees', 'id', 'company_id'] : [])];
+  if (identifiers.some((value) => typeof value !== 'string' || !identifierPattern.test(value))) {
+    throw new Error('Audit-log record reference manifest contains an invalid SQL identifier.');
+  }
+  const target = `${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.table)}`;
+  const joins = reference.employeeJoin
+    ? `LEFT JOIN ${target} AS target ON target.id = log.record_id
+       LEFT JOIN ${quoteIdentifier(sourceSchema)}.employees AS owner ON owner.id = target.employee_id`
+    : `LEFT JOIN ${target} AS target ON target.id = log.record_id`;
+  const missing = reference.employeeJoin
+    ? '(target.id IS NULL OR owner.id IS NULL)'
+    : 'target.id IS NULL';
+  const cross = reference.employeeJoin
+    ? '(owner.id IS NOT NULL AND owner.company_id IS DISTINCT FROM $1)'
+    : `(target.id IS NOT NULL AND target.${quoteIdentifier(reference.targetCompanyColumn)} IS DISTINCT FROM $1)`;
+  return {
+    sql: `SELECT
+      COUNT(*) FILTER (WHERE ${missing})::text AS missing_target_rows,
+      COUNT(*) FILTER (WHERE ${cross})::text AS cross_company_target_rows
+      FROM ${quoteIdentifier(sourceSchema)}.audit_logs AS log
+      ${joins}
+      WHERE log.company_id = $1 AND log.record_type = $2 AND log.record_id IS NOT NULL`,
+  };
 }
 
 function buildMultiHopLogicalReferenceQuery({ sourceSchema, reference }) {
@@ -762,6 +790,9 @@ async function inspectTenantMigration({
     const compoundLogicalReferences = [];
     const multiHopLogicalReferences = [];
     const interviewActorReferences = [];
+    const auditLogRecordReferences = [];
+    const auditLogRecordUnresolved = [];
+    let auditLogNonRelationalLabelRows = 0;
     const logicalReferenceUnresolved = [];
     const columnNamesByTable = new Map();
     for (const column of columnResult.rows) {
@@ -970,6 +1001,64 @@ async function inspectTenantMigration({
       });
     }
 
+    const auditLogColumns = columnNamesByTable.get('audit_logs');
+    if (!tables.includes('audit_logs') || !['company_id', 'record_type', 'record_id'].every((column) => auditLogColumns?.has(column))) {
+      auditLogRecordUnresolved.push({ id: 'audit_logs.record_id', reason: 'audit_logs table or required company_id/record_type/record_id columns are absent.' });
+    } else {
+      const knownRecordTypes = [
+        ...OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES.map((item) => item.recordType),
+        ...OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES.map((item) => item.recordType),
+      ];
+      const unknownResult = await pool.query(
+        `SELECT record_type, COUNT(*)::text AS rows
+         FROM ${quoteIdentifier(sourceSchema)}.audit_logs
+         WHERE company_id = $1 AND record_id IS NOT NULL
+           AND (record_type IS NULL OR NOT (record_type = ANY($2::text[])))
+         GROUP BY record_type`,
+        [companyId, knownRecordTypes]
+      );
+      for (const row of unknownResult.rows) {
+        auditLogRecordUnresolved.push({
+          id: 'audit_logs.record_id',
+          recordType: row.record_type,
+          rows: Number(row.rows || 0),
+          reason: 'Unknown or NULL record_type has a non-NULL record_id; no target table is inferred.',
+        });
+      }
+      for (const reference of OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES) {
+        const targetColumns = columnNamesByTable.get(reference.table);
+        const missing = [];
+        if (!tables.includes(reference.table)) missing.push(`target table ${reference.table} is absent`);
+        if (!targetColumns?.has('id')) missing.push(`target key ${reference.table}.id is absent`);
+        if (reference.employeeJoin) {
+          if (!targetColumns?.has('employee_id')) missing.push('employee_documents.employee_id is absent');
+          if (!columnNamesByTable.get('employees')?.has('id') || !columnNamesByTable.get('employees')?.has('company_id')) missing.push('employees ownership columns are absent');
+        } else if (!targetColumns?.has(reference.targetCompanyColumn)) {
+          missing.push(`target company column ${reference.table}.${reference.targetCompanyColumn} is absent`);
+        }
+        if (missing.length) {
+          auditLogRecordUnresolved.push({ id: `audit_logs.record_type=${reference.recordType}`, reason: missing.join('; ') });
+          continue;
+        }
+        const query = buildAuditLogRecordReferenceQuery({ sourceSchema, reference });
+        const result = await pool.query(query.sql, [companyId, reference.recordType]);
+        auditLogRecordReferences.push({
+          recordType: reference.recordType,
+          missingTargetRows: Number(result.rows[0].missing_target_rows || 0),
+          crossCompanyTargetRows: Number(result.rows[0].cross_company_target_rows || 0),
+        });
+      }
+      const labelTypes = OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES.map((item) => item.recordType);
+      if (labelTypes.length) {
+        const labelResult = await pool.query(
+          `SELECT COUNT(*)::text AS rows FROM ${quoteIdentifier(sourceSchema)}.audit_logs
+           WHERE company_id = $1 AND record_type = ANY($2::text[]) AND record_id IS NOT NULL`,
+          [companyId, labelTypes]
+        );
+        auditLogNonRelationalLabelRows = Number(labelResult.rows[0].rows || 0);
+      }
+    }
+
     const directTableNames = new Set(Object.entries(classification).filter(([, item]) => item.scope === 'direct').map(([name]) => name));
     for (const fk of fkResult.rows) {
       if (fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema) continue;
@@ -1079,6 +1168,10 @@ async function inspectTenantMigration({
       centralReferenceCheckCount: centralReferenceResult.checks.length,
       centralReferenceUnresolvedCount: centralReferenceResult.unresolved.length,
       centralReferenceViolationCount: centralReferenceResult.violationCount,
+      auditLogRecordReferenceCheckCount: auditLogRecordReferences.length,
+      auditLogRecordReferenceViolationCount: auditLogRecordReferences.reduce((total, item) => total + item.missingTargetRows + item.crossCompanyTargetRows, 0),
+      auditLogRecordReferenceUnresolvedCount: auditLogRecordUnresolved.length,
+      auditLogNonRelationalLabelRows,
       centralRetainedReferenceDispositionCount: CENTRAL_RETAINED_REFERENCE_DISPOSITIONS.length,
       legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
       directlyScoped: Object.values(classification).filter((item) => item.scope === 'direct').length,
@@ -1087,10 +1180,10 @@ async function inspectTenantMigration({
       ambiguousTables: Object.values(classification).filter((item) => item.scope === 'ambiguous').length,
       crossSchemaForeignKeyCount: fkResult.rows.filter((fk) => fk.child_schema !== sourceSchema || fk.foreign_schema !== sourceSchema).length,
       crossTenantReferenceCount: crossTenantReferences.reduce((total, item) => total + item.rows, 0),
-      logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length + OPERATIONAL_MULTI_HOP_REFERENCES.length + OPERATIONAL_INTERVIEW_ACTOR_REFERENCES.length,
-      logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length + multiHopLogicalReferences.length + interviewActorReferences.length,
-      logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length + centralReferenceResult.unresolved.length,
-      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + multiHopLogicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossEmployeeReferenceRows, 0) + centralReferenceResult.violationCount + interviewActorReferences.reduce((total, item) => total + (item.malformedCollectionRows || 0) + (item.missingInterviewerRows || 0) + (item.crossTenantInterviewerRows || 0) + (item.unassignedFeedbackRows || 0), 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
+      logicalReferenceManifestEntries: OPERATIONAL_LOGICAL_REFERENCES.length + OPERATIONAL_COMPOUND_REFERENCES.length + OPERATIONAL_MULTI_HOP_REFERENCES.length + OPERATIONAL_INTERVIEW_ACTOR_REFERENCES.length + OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES.length + OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES.length,
+      logicalReferenceChecks: logicalReferences.length + compoundLogicalReferences.length + multiHopLogicalReferences.length + interviewActorReferences.length + auditLogRecordReferences.length,
+      logicalReferenceUnresolvedCount: logicalReferenceUnresolved.length + centralReferenceResult.unresolved.length + auditLogRecordUnresolved.length,
+      logicalReferenceViolationCount: [...logicalReferences, ...compoundLogicalReferences].reduce((total, item) => total + item.missingReferenceRows + item.crossTenantReferenceRows, 0) + multiHopLogicalReferences.reduce((total, item) => total + item.missingReferenceRows + item.crossEmployeeReferenceRows, 0) + centralReferenceResult.violationCount + auditLogRecordReferences.reduce((total, item) => total + item.missingTargetRows + item.crossCompanyTargetRows, 0) + interviewActorReferences.reduce((total, item) => total + (item.malformedCollectionRows || 0) + (item.missingInterviewerRows || 0) + (item.crossTenantInterviewerRows || 0) + (item.unassignedFeedbackRows || 0), 0) + Object.values(keyedCounts).reduce((total, item) => total + item.otherCompanyRows + item.unownedRows, 0),
       deferredLogicalReferenceCount: DEFERRED_LOGICAL_REFERENCES.length,
       destinationSchemaExists: existingSchemas.has(destinationSchema),
     };
@@ -1110,6 +1203,8 @@ async function inspectTenantMigration({
     if (summary.centralModelManifestCount && !centralDatabaseUrl) blockers.push('Central Prisma models are listed for identity-domain awareness only; provide the Central database connection to validate the Central tenant mapping.');
     if (summary.centralReferenceUnresolvedCount) blockers.push('One or more Central cross-database reference checks could not be completed; keep tenant promotion blocked.');
     if (summary.centralReferenceViolationCount) blockers.push('Central records contain missing or cross-company Operational references, or inconsistent same-tenant Central relationships.');
+    if (summary.auditLogRecordReferenceViolationCount) blockers.push('Typed audit-log record references contain missing or cross-company target rows.');
+    if (summary.auditLogRecordReferenceUnresolvedCount) blockers.push('Audit-log record_id values include unknown types or unresolved target tables; keep migration blocked.');
     if (!summary.directlyScoped) blockers.push('No company_id-owned tables were discovered; tenant ownership cannot be proven.');
     if (summary.unclassifiedTables) blockers.push('Some tables have no proven tenant ownership path and require explicit classification.');
     if (summary.ambiguousTables) blockers.push('Some tables have multiple foreign-key ownership paths; explicit reviewed ownership rules are required.');
@@ -1174,6 +1269,9 @@ async function inspectTenantMigration({
       compoundLogicalReferences,
       multiHopLogicalReferences,
       centralReferences: centralReferenceResult.checks,
+      auditLogRecordReferences,
+      auditLogRecordUnresolved,
+      auditLogNonRelationalLabelRows,
       centralReferenceUnresolved: centralReferenceResult.unresolved,
       centralRetainedReferenceDispositions: CENTRAL_RETAINED_REFERENCE_DISPOSITIONS,
       legacyUnscopedKycRows: centralReferenceResult.legacyUnscopedKycRows,
@@ -1202,4 +1300,4 @@ async function inspectTenantMigration({
   }
 }
 
-module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, inspectCentralTenantReferences, inspectTenantMigration };
+module.exports = { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildLogicalReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration };
