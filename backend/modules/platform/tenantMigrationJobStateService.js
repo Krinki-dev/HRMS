@@ -119,7 +119,7 @@ async function claimNextTenantMigrationJob(pool, { workerId, leaseSeconds = 60 }
        SET phase = CASE WHEN state.phase = 'queued' THEN 'copying' ELSE state.phase END,
            lease_owner = $2,
            lease_token_hash = $3,
-           lease_expires_at = NOW() + ($4 * INTERVAL '1 second'),
+           lease_expires_at = NOW() + ($4::integer * INTERVAL '1 second'),
            attempt_count = state.attempt_count + 1,
            heartbeat_at = NOW(),
            started_at = COALESCE(state.started_at, NOW()),
