@@ -71,7 +71,12 @@ async function enqueueTenantMigrationJob(pool, { jobId }) {
        FROM public.tenant_migration_jobs AS job
        WHERE job.id = $1::uuid
          AND job.status = 'inventory_only'
-         AND job.inventory->>'copyAllowed' = 'true'
+         AND job.source_schema ~ '^[A-Za-z_][A-Za-z0-9_]*$'
+
+         AND job.destination_schema ~ '^[A-Za-z_][A-Za-z0-9_]*$'
+
+         AND job.source_schema <> job.destination_schema
+AND job.inventory->>'copyAllowed' = 'true'
          AND CASE WHEN jsonb_typeof(job.blockers) = 'array'
                   THEN jsonb_array_length(job.blockers) = 0 ELSE false END
        ON CONFLICT (job_id) DO NOTHING
@@ -102,7 +107,12 @@ async function claimNextTenantMigrationJob(pool, { workerId, leaseSeconds = 60 }
          WHERE state.phase = ANY($1::text[])
            AND (state.lease_expires_at IS NULL OR state.lease_expires_at <= NOW())
            AND job.status = 'inventory_only'
-           AND job.inventory->>'copyAllowed' = 'true'
+           AND job.source_schema ~ '^[A-Za-z_][A-Za-z0-9_]*$'
+
+           AND job.destination_schema ~ '^[A-Za-z_][A-Za-z0-9_]*$'
+
+           AND job.source_schema <> job.destination_schema
+AND job.inventory->>'copyAllowed' = 'true'
            AND CASE WHEN jsonb_typeof(job.blockers) = 'array'
                     THEN jsonb_array_length(job.blockers) = 0 ELSE false END
          ORDER BY job.created_at ASC, state.job_id ASC
