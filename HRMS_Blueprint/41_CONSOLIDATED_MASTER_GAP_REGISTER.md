@@ -1598,3 +1598,12 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - CI corrections included: use non-reserved SQL aliases for user joins; compare text/UUID identifier representations explicitly in interview/audit reference queries; normalize trusted system role display names correctly; align existing Attendance test fixtures to the protected Operational role context without changing Attendance runtime code. The Automation allowlist continues to exclude HR Manager where the existing policy requires that.
 - The only deferred Operational reference remains `surveys.audience_ids`; all other current Operational references are either validated or explicitly retained. GAP-0004 remains OPEN P0 because no copy engine, durable job/lease, security bootstrap, write quiescence/final sync, parity proof, cutover or rollback implementation exists.
 - **Sequencing guard:** the latest owner instruction is to complete or explicitly disposition GAP-0003/0004/0005/0006 before starting any other module audit. Batch 96 GAP-0002 notes are present in the shared branch from parallel work, but they are not authorization to continue that audit in this tranche. Do not extend GAP-0002 until the four platform-critical gaps are addressed.
+
+
+### Batch 98 — GAP-0004 worker-state RLS parity fixture correction (2026-12-25)
+
+- Inspected the automatic Backend Tests failure on PR head `60adf41803a89086d1c3302575d44c84b5a35c60` (run `51627850352`). The only failing subtest was `tenant migration worker state has platform-only RLS in upgrade and fresh-install paths` in `backend/test/central-rls-policy-parity.test.js`.
+- The test expected `CREATE POLICY policy_name ON table` on one line, while the migration/bootstrap SQL intentionally formats the policy name and `ON` clause on separate lines. The policy itself and its platform-admin-only USING/WITH CHECK conditions were present. This was a brittle test regex, not a missing RLS policy.
+- Updated the directly relevant test regex to accept whitespace/newline formatting. No application SQL, RLS policy, or runtime behavior was changed.
+- Fixture correction committed as `68195c60f3afefe8bb08b5cbfcb6596c6b069ab0`. Normal push-triggered PR CI should provide the next verification. No manual workflow dispatch/rerun or local test execution was performed.
+- Keep the prior successful exact-head CI on `e691b4a4c85f2e1dddf9903db90d9f666c92ab9c` separate from this newer source head; do not mark this correction verified until automatic CI for the new head completes.
