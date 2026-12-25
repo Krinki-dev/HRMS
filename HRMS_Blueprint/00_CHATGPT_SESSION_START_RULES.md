@@ -226,3 +226,16 @@ The owner has now explicitly clarified the sequencing again: continue code-level
 - Continue in PR #34 and the single Master GAP Register. No PR #35, no merge, no main changes without explicit approval.
 - No manual workflow dispatch/rerun. Use normal automatic PR CI and report the exact tested head.
 - No production/customer DB operations, migrations, copies, restores, deployments, payments, SMTP delivery, DNS/SSL mutation, destructive action or live customer data access.
+
+
+## 22. Owner override — resume remaining HRMS module audits (2026-12-25)
+
+The owner has now explicitly directed that the HRMS module audit start immediately and has confirmed that the main Platform Admin code-audit tranche is complete. This instruction supersedes the sequencing prohibition in section 21 that said not to start GAP-0002/other HRMS modules until GAP-0003/0004/0005/0006 were fully dispositioned.
+
+- Resume the HRMS audit on the existing branch and PR #34 only; do not create a new branch or PR and do not merge.
+- Start with GAP-0002 / Operational tenant isolation and proceed through the Employee Master foundation first, then Organization Settings, Attendance, Leave, Payroll, Recruitment/Onboarding, Performance, Training, Assets/Expenses, Compliance/Reports, Notifications/Automation/ESS.
+- Treat historical code fixes and tests as reusable evidence, not as a full module sign-off. Current 88-model matrix baseline remains 71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED until specific evidence justifies a status change.
+- Preserve GAP-0003/0004/0005/0006 as separate open/partial platform-critical residuals; the new module scope does not close them or authorize production/customer operations.
+- Code fixes and directly related regression tests for newly audited HRMS findings remain authorized within PR #34. Update only the single canonical Master GAP Register; deduplicate by root cause and reuse historical IDs.
+- No production/customer DB access, migrations, copy/cutover/restore, deployment, live payments, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun is authorized.
+- Latest HRMS audit batch: Batch 99 — Employee profile update-request target identity and transactional decision fixes; GAP-0163 and GAP-0164 await exact-head automatic CI. Continue the Employee module audit; do not mark it complete.
