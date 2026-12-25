@@ -84,6 +84,21 @@ async function validateAndScanEmployeeDocument(req, res, next) {
   }
 }
 
+async function validateAndScanEmployeeWorkbook(req, res, next) {
+  if (!req.file?.buffer) {
+    return sendError(res, 'VALIDATION', 'An employee workbook file is required.', 400);
+  }
+  try {
+    await scanBuffer(req.file.buffer);
+    return next();
+  } catch (error) {
+    if (error.message === 'MALWARE_DETECTED') {
+      return sendError(res, 'VALIDATION', 'Uploaded workbook failed malware scanning.', 400);
+    }
+    return sendError(res, 'ERR_UPLOAD_SCAN', 'Workbook preview is unavailable because malware scanning could not be completed.', 503);
+  }
+}
+
 function rejectAadhaarDocumentType(req, res, next) {
   const documentType = String(req.body?.documentType || '').toLowerCase();
   const documentName = String(req.body?.documentName || '').toLowerCase();
@@ -186,6 +201,7 @@ router.post('/bulk-import/xlsx/preview', requireSetupComplete, checkPermission('
     if (err) return sendError(res, 'VALIDATION', err.message || 'Workbook upload failed.', 400);
     next();
   }),
+  validateAndScanEmployeeWorkbook,
   ctrl.previewWorkbookImport
 );
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
