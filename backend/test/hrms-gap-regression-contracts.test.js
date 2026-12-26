@@ -121,3 +121,27 @@ test('new tenant bootstrap seeds a least-privilege system Employee role alongsid
   assert.match(platform, /INSERT INTO users[\s\S]*?\$\{roleId\}/);
   assert.match(roles, /name: 'Employee',[\s\S]*?description: 'Self-service only — own records'/);
 });
+
+ 
+test('ESS profile uses the token-linked employee and does not request company-wide employee.view', () => {
+  const routes = source('modules/employees/employees.routes.js');
+  const controller = source('modules/employees/employees.controller.js');
+  const dashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/ess/ESSPages.jsx'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
+  assert.match(routes, /router\\.get\\('\\/me', ctrl\\.getSelf\\)/);
+  assert.match(controller, /getSelf: wrap\\(async \\(req, res\\) => \\{[\\s\\S]*?req\\.user\\.employeeId[\\s\\S]*?svc\\.getOne\\(req\\.db, req\\.user\\.companyId, req\\.user\\.employeeId\\)/);
+  assert.match(dashboard, /api\\.get\\('\\/employees\\/me'\\)/);
+  assert.match(dashboard, /<Link to="\\/ess\\/profile"/);
+  assert.match(app, /<Route path="profile"\\s+element=\\{<ESSProfile \\/>\\}/);
+});
+
+test('HR employee profile loads Documents and Bank tabs through their audited endpoints', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/employees/EmployeeProfilePage.jsx'), 'utf8');
+  const api = fs.readFileSync(path.join(__dirname, '../../frontend/src/services/employeeApi.js'), 'utf8');
+  assert.match(api, /getDocuments: \\(id\\) => api\\.get/);
+  assert.match(api, /getBankAccounts: \\(id\\) => api\\.get/);
+  assert.match(page, /queryFn: \\(\\) => employeeApi\\.getDocuments\\(id\\)/);
+  assert.match(page, /queryFn: \\(\\) => employeeApi\\.getBankAccounts\\(id\\)/);
+  assert.match(page, /documents\\.map\\(doc =>/);
+  assert.match(page, /bankAccounts\\.map\\(b =>/);
+});
