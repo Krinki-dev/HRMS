@@ -70,6 +70,9 @@ test('employee photo upload validates image signatures and scans before updating
 
   const uploadHandler = employeeController.slice(employeeController.indexOf('uploadPhoto: wrap'), employeeController.indexOf('getBankAccounts: wrap'));
   assert.match(uploadHandler, /validateEmployeePhotoBuffer\(buffer, req\.file\.mimetype\)/);
+  assert.match(uploadHandler, /buffer = stripEmployeePhotoMetadata\(buffer, req\.file\.mimetype\)/);
+  assert.ok(uploadHandler.indexOf('stripEmployeePhotoMetadata') < uploadHandler.indexOf('clamavScanner.scanBuffer'));
+  assert.ok(uploadHandler.indexOf('clamavScanner.scanBuffer') < uploadHandler.indexOf('minio.uploadFile'));
   assert.match(uploadHandler, /clamavScanner\.scanBuffer\(buffer\)/);
   assert.ok(uploadHandler.indexOf('clamavScanner.scanBuffer') < uploadHandler.indexOf('svc.updatePhoto'));
   assert.match(uploadHandler, /minio\.uploadFile\(/);
