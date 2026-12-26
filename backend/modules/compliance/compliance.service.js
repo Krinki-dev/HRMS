@@ -498,7 +498,7 @@ const complianceService = {
 
   getMyDeclaration: async (db, employeeId, companyId, financialYear) => {
     const employee = await db.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { in: ['active', 'probation', 'notice'] } },
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
@@ -511,7 +511,7 @@ const complianceService = {
   saveDeclaration: async (db, employeeId, companyId, data) => {
     return db.$transaction(async (tx) => {
       const employee = await tx.employees.findFirst({
-        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        where: { id: employeeId, company_id: companyId, deleted_at: null, status: { in: ['active', 'probation', 'notice'] } },
         select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
