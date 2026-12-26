@@ -2274,3 +2274,9 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Hardened tenantStorageResolver host classification using Node's IP parser. IPv4 parsing no longer accepts malformed dotted strings; external targets now reject private/reserved/documentation/benchmarking IPv4 literals, IPv4-mapped/compatible IPv6 loopback/private addresses, non-global-unicast IPv6, ULA, link-local, multicast, documentation, benchmarking, discard-only and ORCHID ranges.
 - Explicitly block AWS IPv6 metadata endpoint fd00:ec2::254 in local as well as external modes. Added tests for public global IPv6 allow, mapped loopback, ULA, link-local, multicast, documentation prefix and local metadata block. Updated resolver policy documentation.
 - GAP-0042 remains Partial: DNS rebinding and deployment egress firewall enforcement still require infrastructure evidence. New exact-head CI is not yet visible; no live/customer DB connection was attempted.
+
+
+### Batch 166 — IPv6 link-local prefix correction (2026-12-26)
+
+- Review found the first local-mode IPv6 link-local check only matched the `fe80` first hextet, which missed the rest of the `fe80::/10` range (for example `fe90::1`). Updated the mask to block the full prefix and added a local-mode regression case alongside the AWS IPv6 metadata endpoint test.
+- This is a source/test correction only. The current head still has no reported CI run/status; the preceding `c98fbf6` four-workflow green result does not cover these later photo/IPv6 changes.
