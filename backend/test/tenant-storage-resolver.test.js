@@ -112,19 +112,21 @@ test('external customer database targets reject IPv4-mapped, private, link-local
   }
 });
 
-test('customer local mode also blocks the AWS IPv6 metadata endpoint', () => {
-  assert.throws(() => resolveTenantStorageTarget(tenant({
-    db_mode: 'local',
-    db_url: null,
-    local_db_type: 'postgres',
-    local_db_host: 'fd00:ec2::254',
-    local_db_port: 5432,
-    local_db_name: 'hrms',
-    local_db_user: 'client',
-    local_db_pass: 'pw',
-    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
-    schema_name: null,
-  }), { env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' });
+test('customer local mode blocks AWS IPv6 metadata and the full link-local prefix', () => {
+  for (const host of ['fd00:ec2::254', 'fe90::1']) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({
+      db_mode: 'local',
+      db_url: null,
+      local_db_type: 'postgres',
+      local_db_host: host,
+      local_db_port: 5432,
+      local_db_name: 'hrms',
+      local_db_user: 'client',
+      local_db_pass: 'pw',
+      storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+      schema_name: null,
+    }), { env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' }, host);
+  }
 });
 
 test('requires a decryptor for encrypted tenant URLs',()=>{
