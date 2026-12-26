@@ -248,3 +248,32 @@ test('employee update rejects invalid chronology before changing the employee', 
   }), /INVALID_EMPLOYMENT_DATE/);
   assert.equal(updateCalled, false);
 });
+
+
+test('terminal employment records cannot be restored after an exit process exists', async () => {
+  let employeeWrite = false;
+  const tx = {
+    employees: {
+      findFirst: async () => ({ id: 'employee-a', company_id: 'company-a', deleted_at: new Date(), employee_code: 'A-001' }),
+      updateMany: async () => { employeeWrite = true; return { count: 1 }; },
+    },
+    employee_exits: { findFirst: async () => ({ id: 'exit-a', status: 'initiated', fnf_processed: false }) },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  await assert.rejects(employeeService.restore(db, 'company-a', 'employee-a'), /EMPLOYEE_EXIT_COMPLETED/);
+  assert.equal(employeeWrite, false);
+});
+
+test('terminal employment status cannot be changed back to active', async () => {
+  let employeeWrite = false;
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employees: {
+      findFirst: async () => ({ id: 'employee-a', company_id: 'company-a', status: 'resigned' }),
+      updateMany: async () => { employeeWrite = true; return { count: 1 }; },
+    },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  await assert.rejects(employeeService.update(db, 'company-a', 'employee-a', { status: 'active' }), /INVALID_EMPLOYMENT_STATUS_TRANSITION/);
+  assert.equal(employeeWrite, false);
+});
