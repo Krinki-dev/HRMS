@@ -93,6 +93,7 @@ test('employee update can explicitly clear nullable profile and identity fields'
   let updateData;
   const db = {
     $transaction: (callback) => callback(db),
+    $queryRaw: async () => [{ id: 'employee-a' }],
     employees: {
       findFirst: async () => existing,
       updateMany: async ({ data }) => {
