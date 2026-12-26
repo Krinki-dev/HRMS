@@ -130,6 +130,15 @@ test('HTTP tenant registration provisions and activates a disposable shared Post
   assert.equal(user.role.name, 'Super Admin');
   assert.equal(user.is_active, true);
 
+  const employeeRole = await tenantDb.roles.findFirst({
+    where: { company_id: user.company_id, name: 'Employee', is_system: true, deleted_at: null },
+  });
+  assert.ok(employeeRole, 'fresh tenant bootstrap must seed the system Employee role');
+  const employeePermissions = JSON.parse(employeeRole.permissions);
+  assert.equal(employeePermissions.employees?.view, false);
+  assert.equal(employeePermissions.payroll?.view, true);
+  assert.equal(employeePermissions.employees?.view_sensitive, false);
+
   // Exercise the real HTTP login flow against the newly registered tenant.
   const loginResponse = await fetch(`http://127.0.0.1:${server.address().port}/auth/login`, {
     method: 'POST',
