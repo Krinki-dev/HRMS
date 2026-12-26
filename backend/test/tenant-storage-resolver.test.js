@@ -112,6 +112,14 @@ test('external customer database targets reject IPv4-mapped, private, link-local
   }
 });
 
+test('customer local PostgreSQL URL preserves IPv6 ULA host literals', () => {
+  const url = buildLocalPostgresUrl({
+    local_db_type: 'postgres', local_db_host: 'fd12:3456::10', local_db_port: 5432,
+    local_db_name: 'hrms', local_db_user: 'client', local_db_pass: 'pw',
+  });
+  assert.equal(new URL(url).hostname, '[fd12:3456::10]');
+});
+
 test('customer local mode blocks AWS IPv6 metadata and the full link-local prefix', () => {
   for (const host of ['fd00:ec2::254', 'fe90::1']) {
     assert.throws(() => resolveTenantStorageTarget(tenant({
