@@ -25,7 +25,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employees",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee)"
+    disposition: "Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee); Additional 2026-12-26 coverage: employee-service-ownership.test.js covers row-lock ordering, date chronology, terminal lifecycle/login/restore; hrms-gap-regression-contracts.test.js covers approved nested profile sections. Model remains NEEDS_RECHECK pending full two-company lifecycle suite."
   },
   {
     name: "employee_leave_locks",
@@ -37,19 +37,19 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "users",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks; Additional 2026-12-26 coverage: auth-company-selection.test.js asserts authenticated Employee must be non-deleted and active/probation/notice across password, OTP and refresh; tenant registration seeds explicit Employee role. Model remains NEEDS_RECHECK pending full user↔employee mutation/worker audit."
   },
   {
     name: "roles",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks; Additional 2026-12-26 coverage: new tenant registration seeds the canonical least-privilege Employee system role; createLogin fails closed without it. Auth/registration contract tests added. Model remains NEEDS_RECHECK pending complete role CRUD and two-company integration."
   },
   {
     name: "shifts",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Settings company-ownership integration; attendance/leave shift reader paths"
+    disposition: "Settings company-ownership integration; attendance/leave shift reader paths; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js verifies Attendance update/delete wrappers pass companyId and shiftId in canonical Settings service order. Model remains NEEDS_RECHECK pending full Settings/Attendance role and two-company integration."
   },
   {
     name: "holidays",
@@ -247,7 +247,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_bank_accounts",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Read/create/update/delete now hold the same-company non-deleted Employee `FOR SHARE` lock; the advisory transaction lock still serializes primary-account changes. Update/delete use conditional `id + employee_id + deleted_at` writes and fail closed on zero rows. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle remains open"
+    disposition: "Read/create/update/delete now hold the same-company non-deleted Employee `FOR SHARE` lock; the advisory transaction lock still serializes primary-account changes. Update/delete use conditional `id + employee_id + deleted_at` writes and fail closed on zero rows. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle remains open; Additional 2026-12-26 coverage: employee-sensitive-read.test.js asserts audited list output is masked and contains no raw/ciphertext account_number; unmask audit failure is fail-closed. Model remains NEEDS_RECHECK pending two-company API integration."
   },
   {
     name: "password_resets",
@@ -271,7 +271,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "attendance",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration; Additional 2026-12-26 coverage: attendance-list-date-range.test.js verifies inclusive from/to filtering and company/employee scoping; hrms-gap-regression-contracts.test.js verifies shift wrapper argument order. Model remains NEEDS_RECHECK pending complete attendance reader/writer and restricted-role integration."
   },
   {
     name: "leave_balances",
@@ -289,7 +289,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_salaries",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
+    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation; Additional 2026-12-26 coverage: ESS /payroll/my-salary uses authenticated active employee, company-owned salary structure and current effective_from/effective_to window; route/component contract and Playwright browser coverage added. Model remains NEEDS_RECHECK pending payroll two-company integration."
   },
   {
     name: "payslips",
@@ -307,7 +307,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_exits",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
+    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup; Additional 2026-12-26 coverage: employee-service-ownership.test.js rejects restore when any exit record exists and prevents terminal-state reactivation; exit service rejects last-working date before joining. Model remains NEEDS_RECHECK pending full F&F lifecycle and asset recovery semantics."
   },
   {
     name: "exit_checklist_items",
@@ -421,25 +421,25 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_addresses",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Address list/upsert/copy-local-to-permanent hold the company/status/deleted-state-filtered Employee `FOR SHARE` lock for the complete transaction; update repeats child `id + employee_id + deleted_at` predicates. Unit and restricted-role two-company integration evidence passed in PR #25 exact head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend run #4204: 873/873, 0 failed/skipped). Other inherited child-resource paths and full model lifecycle remain open"
+    disposition: "Address list/upsert/copy-local-to-permanent hold the company/status/deleted-state-filtered Employee `FOR SHARE` lock for the complete transaction; update repeats child `id + employee_id + deleted_at` predicates. Unit and restricted-role two-company integration evidence passed in PR #25 exact head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend run #4204: 873/873, 0 failed/skipped). Other inherited child-resource paths and full model lifecycle remain open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises address upsert inside approved profile-request transaction. Model remains NEEDS_RECHECK pending two-company child-ID substitution tests for all address endpoints."
   },
   {
     name: "employee_education",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit lock/child-ID tests and restricted-role two-company substitution/positive-control integration passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle and organization-reference inventory remain open"
+    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit lock/child-ID tests and restricted-role two-company substitution/positive-control integration passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle and organization-reference inventory remain open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises education replacement inside approved profile-request transaction. Model remains NEEDS_RECHECK pending two-company child-ID substitution tests for all education endpoints."
   },
   {
     name: "employee_family",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Family/nominee list/create/update/delete/nominee-check/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the operation; child update/delete are conditional and fail closed on zero rows. Unit and restricted-role two-company child-ID substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open"
+    disposition: "Family/nominee list/create/update/delete/nominee-check/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the operation; child update/delete are conditional and fail closed on zero rows. Unit and restricted-role two-company child-ID substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises family replacement while omitting Aadhaar fields from self-service profile requests. Model remains NEEDS_RECHECK pending two-company child-ID substitution and sensitive-field integration tests."
   },
   {
     name: "employee_prev_employment",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit and restricted-role two-company substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open"
+    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit and restricted-role two-company substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises previous-employment replacement inside approved profile-request transaction. Model remains NEEDS_RECHECK pending two-company child-ID substitution tests for all experience endpoints."
   },
   {
     name: "companies",
@@ -493,7 +493,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "tds_declarations",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service)"
+    disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service); Additional 2026-12-26 coverage: compliance-tds-declaration-ownership.test.js verifies GET/POST require active non-deleted employee in authenticated company and perform no child access/write for foreign or terminal employees. Model remains NEEDS_RECHECK pending full compliance integration."
   },
   {
     name: "pt_slabs",
