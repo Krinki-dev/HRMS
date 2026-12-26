@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const BASE_URL = 'http://127.0.0.1:4174';
+const BASE_URL = 'http://ci.localhost:4174';
 
 async function waitForServer(child, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
