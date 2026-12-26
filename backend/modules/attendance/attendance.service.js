@@ -64,11 +64,11 @@ const attendanceTimingFlags = (checkIn, checkOut, shift) => {
   let earlyDeparture = false;
   if (checkIn && shift.start_time) {
     const [hour, minute] = shift.start_time.split(':').map(Number);
-    lateArrival = istMinutes(checkIn) > hour * 60 + minute + (shift.late_grace_mins || 15);
+    lateArrival = istMinutes(checkIn) > hour * 60 + minute + (shift.late_grace_mins ?? 15);
   }
   if (checkOut && shift.end_time) {
     const [hour, minute] = shift.end_time.split(':').map(Number);
-    earlyDeparture = istMinutes(checkOut) < hour * 60 + minute - (shift.early_leave_mins || 15);
+    earlyDeparture = istMinutes(checkOut) < hour * 60 + minute - (shift.early_leave_mins ?? 15);
   }
   return { late_arrival: lateArrival, early_departure: earlyDeparture };
 };
@@ -257,7 +257,7 @@ const attendanceService = {
 
     if (empShift?.shift?.start_time) {
       const [sh, sm] = empShift.shift.start_time.split(':').map(Number);
-      const grace = empShift.shift.late_grace_mins || 15;
+      const grace = empShift.shift.late_grace_mins ?? 15;
       const istNow = new Date(now.getTime() + 330 * 60000);
       const nowMin = istNow.getHours() * 60 + istNow.getMinutes();
       isLate = nowMin > (sh * 60 + sm + grace);
@@ -334,7 +334,7 @@ const attendanceService = {
       overtimeHours = Math.max(0, workingHours - (empShift.shift.total_hours || 8));
       if (empShift.shift.end_time) {
         const [eh, em] = empShift.shift.end_time.split(':').map(Number);
-        const grace = empShift.shift.early_leave_mins || 15;
+        const grace = empShift.shift.early_leave_mins ?? 15;
         const istNow = new Date(now.getTime() + 330 * 60000);
         isEarlyDeparture = (istNow.getHours() * 60 + istNow.getMinutes()) < (eh * 60 + em - grace);
       }
@@ -910,6 +910,8 @@ const attendanceService = {
 
     return { month: m, year: y, employees: Object.values(byEmployee) };
   },
+
+  _attendanceTimingFlags: attendanceTimingFlags,
 
   _fmt: (r) => ({
     id:              r.id,

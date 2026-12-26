@@ -110,3 +110,22 @@ test('Attendance manual correction rejects a missing reason before opening a tra
   );
   assert.equal(transactionUsed, false);
 });
+
+
+test('Attendance timing calculations respect explicitly configured zero-minute grace', () => {
+  const flags = attendanceService._attendanceTimingFlags(
+    new Date('2026-12-26T03:31:00.000Z'), // 09:01 IST
+    new Date('2026-12-26T11:29:00.000Z'), // 16:59 IST
+    { start_time: '09:00', end_time: '17:00', late_grace_mins: 0, early_leave_mins: 0 },
+  );
+  assert.equal(flags.late_arrival, true);
+  assert.equal(flags.early_departure, true);
+});
+
+test('Attendance check-in and check-out retain zero grace instead of substituting defaults', () => {
+  const service = fs.readFileSync(require.resolve('../modules/attendance/attendance.service'), 'utf8');
+  assert.match(service, /shift\.late_grace_mins \?\? 15/);
+  assert.match(service, /shift\.early_leave_mins \?\? 15/);
+  assert.match(service, /empShift\.shift\.late_grace_mins \?\? 15/);
+  assert.match(service, /empShift\.shift\.early_leave_mins \?\? 15/);
+});
