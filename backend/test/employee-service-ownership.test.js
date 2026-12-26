@@ -190,7 +190,10 @@ test('employee login cannot be created or reactivated after resignation or retir
     let roleLookup = false;
     let userLookup = false;
     const tx = {
-      employees: { findFirst: async () => ({ id: 'employee-a', company_id: 'company-a', status, work_email: 'a@example.test' }) },
+      employees: { findFirst: async ({ where } = {}) => {
+        if (where?.status?.notIn?.includes(status)) return null;
+        return { id: 'employee-a', company_id: 'company-a', status, work_email: 'a@example.test' };
+      } },
       users: { findFirst: async () => { userLookup = true; return { id: 'user-a', is_active: false }; }, updateMany: async () => ({ count: 1 }) },
       roles: { findFirst: async () => { roleLookup = true; return { id: 'role-a', name: 'Employee', is_system: true }; } },
     };
