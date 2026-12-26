@@ -526,7 +526,8 @@ const prevEmploymentService = {
 };
 
 async function applyEmployeeProfileUpdateRequest(tx, companyId, employeeId, profile = {}) {
-  await lockCompanyEmployee(tx, companyId, employeeId);
+  const employeeLock = await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL FOR UPDATE`;
+  if (!employeeLock.length) throw new Error('NOT_FOUND');
 
   if (profile.localAddr && typeof profile.localAddr === 'object') {
     await upsertAddressInTransaction(tx, employeeId, 'local', profile.localAddr);
