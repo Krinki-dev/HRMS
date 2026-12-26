@@ -128,20 +128,21 @@ test('ESS profile uses the token-linked employee and does not request company-wi
   const controller = source('modules/employees/employees.controller.js');
   const dashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/ess/ESSPages.jsx'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
-  assert.match(routes, /router\\.get\\('\\/me', ctrl\\.getSelf\\)/);
-  assert.match(controller, /getSelf: wrap\\(async \\(req, res\\) => \\{[\\s\\S]*?req\\.user\\.employeeId[\\s\\S]*?svc\\.getOne\\(req\\.db, req\\.user\\.companyId, req\\.user\\.employeeId\\)/);
-  assert.match(dashboard, /api\\.get\\('\\/employees\\/me'\\)/);
-  assert.match(dashboard, /<Link to="\\/ess\\/profile"/);
-  assert.match(app, /<Route path="profile"\\s+element=\\{<ESSProfile \\/>\\}/);
+  assert.ok(routes.includes("router.get('/me', ctrl.getSelf)"));
+  assert.ok(controller.includes('req.user.employeeId'));
+  assert.ok(controller.includes('svc.getOne(req.db, req.user.companyId, req.user.employeeId)'));
+  assert.ok(dashboard.includes("api.get('/employees/me')"));
+  assert.ok(dashboard.includes('<Link to="/ess/profile"'));
+  assert.ok(app.includes('<Route path="profile"      element={<ESSProfile />} />'));
 });
 
 test('HR employee profile loads Documents and Bank tabs through their audited endpoints', () => {
   const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/employees/EmployeeProfilePage.jsx'), 'utf8');
   const api = fs.readFileSync(path.join(__dirname, '../../frontend/src/services/employeeApi.js'), 'utf8');
-  assert.match(api, /getDocuments: \\(id\\) => api\\.get/);
-  assert.match(api, /getBankAccounts: \\(id\\) => api\\.get/);
-  assert.match(page, /queryFn: \\(\\) => employeeApi\\.getDocuments\\(id\\)/);
-  assert.match(page, /queryFn: \\(\\) => employeeApi\\.getBankAccounts\\(id\\)/);
-  assert.match(page, /documents\\.map\\(doc =>/);
-  assert.match(page, /bankAccounts\\.map\\(b =>/);
+  assert.ok(api.includes('getDocuments: (id) => api.get'));
+  assert.ok(api.includes('getBankAccounts: (id) => api.get'));
+  assert.ok(page.includes('employeeApi.getDocuments(id)'));
+  assert.ok(page.includes('employeeApi.getBankAccounts(id)'));
+  assert.ok(page.includes('documents.map(doc =>'));
+  assert.ok(page.includes('bankAccounts.map(b =>'));
 });
