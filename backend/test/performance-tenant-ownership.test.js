@@ -53,7 +53,7 @@ test('manager appraisal rejects a cross-company employee before writing', async 
   };
   const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
-    service.submitManagerAppraisal(db, companyA, 'manager-a', { employeeId: employeeB }),
+    service.submitManagerAppraisal(db, companyA, 'manager-a', 'manager-employee-a', false, { employeeId: employeeB }),
     /NOT_FOUND/
   );
   assert.equal(createCalled, false);
@@ -100,7 +100,7 @@ test('foreign-company goal approval performs no write', async () => {
     performance_goals: { findFirst: async ({ where }) => { assert.deepEqual(where, { id: 'goal-b', cycle: { company_id: companyA } }); return null; }, updateMany: async () => { updateCalled = true; return { count: 1 }; } },
   };
   const db = { $transaction: async (callback) => callback(tx) };
-  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-b'), /NOT_FOUND/);
+  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'manager-employee-a', false, 'goal-b'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 
@@ -129,4 +129,11 @@ test('Performance finalization controller maps incomplete, duplicate and invalid
   assert.match(controller, /APPRAISALS_INCOMPLETE/);
   assert.match(controller, /ALREADY_FINALIZED/);
   assert.match(controller, /INVALID_OVERALL_RATING/);
+});
+
+
+test('Performance manager-scope controller uses authenticated employee identity and trusted HR bypass', () => {
+  const controller = fs.readFileSync(path.join(__dirname, '../modules/performance/performance.controller.js'), 'utf8');
+  assert.match(controller, /req\.user\.employeeId/);
+  assert.match(controller, /isTrustedHR\(req\)/);
 });
