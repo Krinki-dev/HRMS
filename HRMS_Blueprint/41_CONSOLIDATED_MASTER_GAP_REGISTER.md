@@ -250,9 +250,9 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 - Historical IDs represented in the current master table: **200 / 200** (GAP-0001–GAP-0200).
 - Canonical tracking rows: **182**. Historical alias/duplicate/residual references: **18**; these remain for traceability and must not be counted as separate implementation work.
-- Current unresolved canonical worklist: **26 distinct GAPs** — **19 Open + 7 Partial**. Open/Partial labels overlap on GAP-0003; the distinct-ID count is 26.
+- Current unresolved canonical worklist: **37 distinct GAPs** — **18 Open + 8 Partial + 11 Fixed/Implemented but awaiting verification or acceptance evidence**. These are distinct IDs; do not count source-fixed items as verified closed.
 - Source corrections recorded in this work cycle: GAP-0071, GAP-0112, GAP-0165, GAP-0167, GAP-0168, GAP-0172, GAP-0173, GAP-0182, GAP-0183, GAP-0200, plus partial source hardening for GAP-0042 and GAP-0046. These are Fixed/Partially addressed in source — awaiting exact-head CI and applicable browser/integration acceptance, not Verified Closed.
-- Independent work classification after detailed review: **18** workstreams can proceed through source/test work without a new owner decision; **18** require owner decision, schema/migration/deployment approval, provider/infrastructure access or independent operational evidence. GAP-0006 (restore proof) and GAP-0193 (F&F asset-recovery schema/accounting semantics) are in the latter group.
+- Independent work classification: **19** workstreams can proceed through source/test work without a new product decision; **18** require owner decision, schema/migration/deployment approval, provider/infrastructure access or independent operational evidence. GAP-0006 (restore proof), GAP-0010 (XLSX commit/export scope), GAP-0004 (paid promotion), GAP-0151 (UIDAI trust anchor), GAP-0160 (DNS/SSL provider), GAP-0170 (holiday source/calendar policy) and GAP-0193 (F&F asset-recovery accounting semantics) are among the owner-dependent items.
 - The 88-model inventory remains **71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. This is a separate model-verification ledger, not a count of the 200 historical GAP IDs.
 - Do not treat a source change, aggregate CI pass or model-inventory parity as release acceptance. Only mark a GAP Verified Closed when its own acceptance evidence is present.
 
@@ -2280,3 +2280,10 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 
 - Review found the first local-mode IPv6 link-local check only matched the `fe80` first hextet, which missed the rest of the `fe80::/10` range (for example `fe90::1`). Updated the mask to block the full prefix and added a local-mode regression case alongside the AWS IPv6 metadata endpoint test.
 - This is a source/test correction only. The current head still has no reported CI run/status; the preceding `c98fbf6` four-workflow green result does not cover these later photo/IPv6 changes.
+
+
+### Batch 167 — Master gap count reconciliation (2026-12-26)
+
+- Recounted the canonical master table directly: 200 historical IDs represented, 182 canonical rows and 18 aliases/residual duplicates. Current unresolved canonical work is 37 distinct IDs: 18 Open, 8 Partial and 11 source-fixed/implemented but still awaiting verification or acceptance evidence. This replaces the stale 26 count.
+- Current 88-model status remains 71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED (88 Operational models; 20 Central models tracked separately). No model status was promoted by this batch.
+- Reconciled independent work split to 19 self-contained source/test workstreams and 18 owner/operations-dependent workstreams. The latter include paid promotion, migration/deployment lifecycle, restore proof, product scope, UIDAI trust anchor, DNS/SSL provider, holiday-calendar authority and F&F accounting semantics.
