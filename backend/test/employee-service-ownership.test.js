@@ -216,3 +216,35 @@ test('employee partial update obtains a row lock before reading its snapshot', a
   await employeeService.update(db, 'company-a', 'employee-a', { phone: '9999999999' });
   assert.deepEqual(calls.slice(0, 3), ['lock', 'read', 'write']);
 });
+
+
+test('employee create rejects impossible DOB and employment chronology before insert', async () => {
+  let createCalled = false;
+  const db = {
+    $transaction: (callback) => callback(db),
+    employees: { create: async () => { createCalled = true; } },
+  };
+  await assert.rejects(employeeService.create(db, 'company-a', {
+    firstName: 'Asha', lastName: 'Rao', dateOfBirth: '2099-01-01', dateOfJoining: '2026-01-01',
+  }), /INVALID_EMPLOYMENT_DATE/);
+  await assert.rejects(employeeService.create(db, 'company-a', {
+    firstName: 'Asha', lastName: 'Rao', dateOfJoining: '2026-01-01', dateOfLeaving: '2025-12-31',
+  }), /INVALID_EMPLOYMENT_DATE/);
+  assert.equal(createCalled, false);
+});
+
+test('employee update rejects invalid chronology before changing the employee', async () => {
+  let updateCalled = false;
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employees: {
+      findFirst: async () => ({ id: 'employee-a', company_id: 'company-a', status: 'active', date_of_joining: new Date('2020-01-01') }),
+      updateMany: async () => { updateCalled = true; return { count: 1 }; },
+    },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  await assert.rejects(employeeService.update(db, 'company-a', 'employee-a', {
+    dateOfLeaving: '2019-12-31',
+  }), /INVALID_EMPLOYMENT_DATE/);
+  assert.equal(updateCalled, false);
+});
