@@ -34,11 +34,12 @@ test('ordinary employee detail response masks UAN and ESI identifiers', async ()
 
 test('sensitive unmask returns UAN and ESI only through the audited path', async () => {
   let auditEntry;
-  const db = {
+  const tx = {
     employees: { findFirst: async () => employee },
     employee_bank_accounts: { findMany: async () => [] },
     audit_logs: { create: async ({ data }) => { auditEntry = data; return { id: 'audit-a' }; } },
   };
+  const db = { $transaction: (callback) => callback(tx) };
   const result = await employeeService.unmask(db, 'company-a', 'employee-a', {
     userId: 'hr-a',
     ip: '127.0.0.1',
@@ -52,4 +53,18 @@ test('sensitive unmask returns UAN and ESI only through the audited path', async
     'esi_ip_number',
     'bank_account_numbers',
   ]);
+});
+
+
+test('sensitive unmask denies disclosure when the audit actor is missing', async () => {
+  const tx = {
+    employees: { findFirst: async () => employee },
+    employee_bank_accounts: { findMany: async () => [] },
+    audit_logs: { create: async () => { throw new Error('audit store unavailable'); } },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  await assert.rejects(
+    employeeService.unmask(db, 'company-a', 'employee-a', { userId: 'hr-a' }),
+    /DOCUMENT_ACCESS_AUDIT_FAILED/
+  );
 });
