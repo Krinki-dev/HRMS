@@ -42,6 +42,10 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.VALIDATION, 'Employee code already exists. Leave blank for auto-generation.', 400);
     if (e.message === 'INVALID_BANK_ACCOUNT')
       return sendError(res, ERROR_CODES.VALIDATION, 'Enter a bank name, account number, and valid 11-character Indian IFSC code.', 400);
+    if (e.message === 'INVALID_ACCESS_AUDIT_ACTOR')
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'An authenticated actor is required to access sensitive employee data.', 403);
+    if (e.message === 'DOCUMENT_ACCESS_AUDIT_FAILED')
+      return sendError(res, ERROR_CODES.SERVER, 'Sensitive data access could not be audited; the request was blocked.', 503);
     if (e.message === 'NO_EMAIL')
       return sendError(res, ERROR_CODES.VALIDATION, 'No email found for this employee. Add an email first.', 400);
     if (e.message === 'EMAIL_EXISTS')
@@ -265,7 +269,7 @@ module.exports = {
   }),
 
   getBankAccounts: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getBankAccounts(req.db, req.user.companyId, req.params.id));
+    sendSuccess(res, await svc.getBankAccounts(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
   addBankAccount: wrap(async (req, res) => {
     if (!req.body.bankName || !req.body.accountNumber || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(req.body.ifscCode || '').toUpperCase()))
@@ -281,7 +285,7 @@ module.exports = {
   }),
 
   getDocuments: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getDocuments(req.db, req.user.companyId, req.params.id));
+    sendSuccess(res, await svc.getDocuments(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
   getCandidateOnboardingDocuments: wrap(async (req, res) => {
     sendSuccess(res, await svc.getCandidateOnboardingDocuments(req.db, req.user.companyId, req.params.id, { userId: req.user.id, ip: req.ip }));
@@ -338,7 +342,7 @@ module.exports = {
   }),
 
   downloadDocument: wrap(async (req, res) => {
-    const document = await svc.getDocumentFile(req.db, req.user.companyId, req.params.id, req.params.did);
+    const document = await svc.getDocumentFile(req.db, req.user.companyId, req.params.id, req.params.did, actor(req));
     if (!document.file_url) return sendError(res, ERROR_CODES.NOT_FOUND, 'No file is attached to this document.', 404);
     if (!document.file_url || /^https?:\/\//i.test(document.file_url)) {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'No private file is attached to this document.', 404);

@@ -35,6 +35,27 @@ async function writeAuditLog(db, { companyId, userId, module = 'employees', acti
   }
 }
 
+async function writeSensitiveAccessAudit(tx, { companyId, userId, employeeId, recordId = employeeId, recordType, newValues, ip }) {
+  if (typeof userId !== 'string' || !userId.trim()) throw new Error('INVALID_ACCESS_AUDIT_ACTOR');
+  try {
+    await tx.audit_logs.create({
+      data: {
+        company_id: companyId,
+        user_id: userId,
+        module: 'employees',
+        action: 'view_sensitive',
+        record_id: recordId,
+        record_type: recordType,
+        new_values: JSON.stringify({ employee_id: employeeId, ...newValues }),
+        ip_address: ip || null,
+      },
+    });
+  } catch (error) {
+    logger.error('[Employees] Failed to audit sensitive employee data access:', { message: error.message, employeeId, recordType });
+    throw new Error('DOCUMENT_ACCESS_AUDIT_FAILED');
+  }
+}
+
 async function generateEmployeeCode(db, companyId) {
   logger.debug(`${THEME.ICONS.PROCESS} Generating new unique employee code for company ${companyId}`);
   if (typeof db.$queryRaw === 'function') {
@@ -723,9 +744,14 @@ const employeeService = {
     return { photoUrl: photoPath };
   },
 
-  getBankAccounts: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+  getBankAccounts: async (db, companyId, employeeId, { userId, ip } = {}) => db.$transaction(async (tx) => {
     await lockCompanyEmployee(tx, companyId, employeeId);
-    return tx.employee_bank_accounts.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    const accounts = await tx.employee_bank_accounts.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId, recordType: 'employee_bank_accounts',
+      newValues: { accountCount: accounts.length }, ip,
+    });
+    return accounts;
   }),
 
   addBankAccount: async (db, companyId, employeeId, data) => {
@@ -817,9 +843,13 @@ const employeeService = {
     return { deleted: true };
   }),
 
-  getDocuments: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+  getDocuments: async (db, companyId, employeeId, { userId, ip } = {}) => db.$transaction(async (tx) => {
     await lockCompanyEmployee(tx, companyId, employeeId);
     const documents = await tx.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId, recordType: 'employee_documents',
+      newValues: { documentCount: documents.length }, ip,
+    });
     return documents.map((document) => ({
       ...document,
       file_url: validateEmployeeDocumentObjectKey(companyId, document.file_url) ? document.file_url : null,
@@ -927,12 +957,16 @@ const employeeService = {
     return { id: document.id, isVerified: true, verifiedBy: actorId || null };
   }),
 
-  getDocumentFile: async (db, companyId, employeeId, docId) => db.$transaction(async (tx) => {
+  getDocumentFile: async (db, companyId, employeeId, docId, { userId, ip } = {}) => db.$transaction(async (tx) => {
     await lockCompanyEmployee(tx, companyId, employeeId);
     const document = await tx.employee_documents.findFirst({
       where: { id: docId, employee_id: employeeId, deleted_at: null },
     });
     if (!document) throw new Error('NOT_FOUND');
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId, recordId: docId, recordType: 'employee_document_download',
+      newValues: { access: 'download' }, ip,
+    });
     return document;
   }),
 
