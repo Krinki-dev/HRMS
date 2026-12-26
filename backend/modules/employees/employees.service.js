@@ -785,12 +785,22 @@ const employeeService = {
 
   getBankAccounts: async (db, companyId, employeeId, { userId, ip } = {}) => db.$transaction(async (tx) => {
     await lockCompanyEmployee(tx, companyId, employeeId);
-    const accounts = await tx.employee_bank_accounts.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    const accounts = await tx.employee_bank_accounts.findMany({
+      where: { employee_id: employeeId, deleted_at: null },
+      select: { id: true, bank_name: true, account_number: true, ifsc_code: true, account_type: true, is_primary: true },
+    });
     await writeSensitiveAccessAudit(tx, {
       companyId, userId, employeeId, recordType: 'employee_bank_accounts',
       newValues: { accountCount: accounts.length }, ip,
     });
-    return accounts;
+    return accounts.map((account) => ({
+      id: account.id,
+      bank_name: account.bank_name,
+      accountMasked: account.account_number ? mask(decrypt(account.account_number) || account.account_number) : null,
+      ifsc_code: account.ifsc_code,
+      account_type: account.account_type,
+      is_primary: account.is_primary,
+    }));
   }),
 
   addBankAccount: async (db, companyId, employeeId, data) => {
