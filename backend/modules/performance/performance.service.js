@@ -413,32 +413,63 @@ const performanceService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  finalizeAppraisal: async (db, companyId, id, data) => {
+  finalizeAppraisal: async (db, companyId, id, userId, data = {}) => {
     return db.$transaction(async (tx) => {
-      const appraisal = await tx.appraisals.findFirst({
+      const sourceAppraisal = await tx.appraisals.findFirst({
         where: { id, cycle: { company_id: companyId } },
       });
-      if (!appraisal) throw new Error('NOT_FOUND');
-      await requireCompanyEmployee(tx, companyId, appraisal.employee_id);
-      const updated = await tx.appraisals.updateMany({
-        where: {
-          id: appraisal.id,
-          employee_id: appraisal.employee_id,
-          cycle_id: appraisal.cycle_id,
-          cycle: { company_id: companyId },
-        },
-        data: {
-          overall_rating: parseFloat(data.overallRating) || undefined,
-          status: 'submitted',
-        },
+      if (!sourceAppraisal) throw new Error('NOT_FOUND');
+      if (!['self', 'manager'].includes(sourceAppraisal.type)) throw new Error('INVALID_FINALIZATION_SOURCE');
+      await requireCompanyEmployee(tx, companyId, sourceAppraisal.employee_id);
+
+      const finalizer = await tx.users.findFirst({
+        where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
       });
-      if (updated.count !== 1) throw new Error('NOT_FOUND');
-      return tx.appraisals.findFirst({
-        where: {
-          id: appraisal.id,
-          employee_id: appraisal.employee_id,
-          cycle_id: appraisal.cycle_id,
-          cycle: { company_id: companyId },
+      if (!finalizer) throw new Error('NOT_FOUND');
+
+      const lockKey = `appraisal:${companyId}:${sourceAppraisal.cycle_id}:${sourceAppraisal.employee_id}:final`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+
+      const [cycle, selfAppraisal, managerAppraisal, existingFinal] = await Promise.all([
+        tx.appraisal_cycles.findFirst({ where: { id: sourceAppraisal.cycle_id, company_id: companyId } }),
+        tx.appraisals.findFirst({
+          where: { employee_id: sourceAppraisal.employee_id, cycle_id: sourceAppraisal.cycle_id, type: 'self', status: 'submitted' },
+        }),
+        tx.appraisals.findFirst({
+          where: { employee_id: sourceAppraisal.employee_id, cycle_id: sourceAppraisal.cycle_id, type: 'manager', status: 'submitted' },
+        }),
+        tx.appraisals.findFirst({
+          where: { employee_id: sourceAppraisal.employee_id, cycle_id: sourceAppraisal.cycle_id, type: 'final' },
+        }),
+      ]);
+      if (!cycle) throw new Error('NOT_FOUND');
+      if (!selfAppraisal || !managerAppraisal) throw new Error('APPRAISALS_INCOMPLETE');
+      if (existingFinal) throw new Error('ALREADY_FINALIZED');
+
+      const overallRating = Number(data.overallRating);
+      const ratingScale = Number(cycle.rating_scale) || 5;
+      if (!Number.isFinite(overallRating) || overallRating <= 0 || overallRating > ratingScale) {
+        throw new Error('INVALID_OVERALL_RATING');
+      }
+
+      return tx.appraisals.create({
+        data: {
+          employee_id: sourceAppraisal.employee_id,
+          cycle_id: sourceAppraisal.cycle_id,
+          type: 'final',
+          goal_ratings: data.goalRatings
+            ? JSON.stringify(data.goalRatings)
+            : (managerAppraisal.goal_ratings || selfAppraisal.goal_ratings || null),
+          overall_rating: overallRating,
+          comments: typeof data.comments === 'string' && data.comments.trim()
+            ? data.comments.trim()
+            : managerAppraisal.comments,
+          promotion_recommended: managerAppraisal.promotion_recommended,
+          increment_recommended: managerAppraisal.increment_recommended,
+          status: 'submitted',
+          submitted_at: new Date(),
+          submitted_by: userId,
         },
       });
     }, { isolationLevel: 'Serializable' });

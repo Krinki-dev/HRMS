@@ -65,6 +65,7 @@ test('performance goals and appraisals cannot cross company boundaries through s
   });
 
   t.after(async () => {
+    await db.appraisals.deleteMany({ where: { employee_id: employeeA.id, cycle_id: cycleA.id, type: { in: ['manager', 'final'] } } });
     await db.appraisals.deleteMany({ where: { id: { in: [appraisalA.id, appraisalB.id] } } });
     await db.performance_goals.deleteMany({ where: { id: { in: [goalA.id, goalB.id] } } });
     await db.users.deleteMany({ where: { id: approverA.id } });
@@ -110,13 +111,47 @@ test('performance goals and appraisals cannot cross company boundaries through s
     assert.equal(companyACycle.status, 'active');
   });
 
+  await t.test('finalization creates a separate final appraisal without overwriting self or manager submissions', async () => {
+    const managerAppraisal = await db.appraisals.create({
+      data: {
+        employee_id: employeeA.id, cycle_id: cycleA.id, type: 'manager',
+        status: 'submitted', overall_rating: 4.5, goal_ratings: '[]',
+        comments: 'Manager review complete.', submitted_by: approverA.id, submitted_at: new Date(),
+      },
+    });
+    const finalized = await performance.finalizeAppraisal(
+      db, companyA.id, managerAppraisal.id, approverA.id,
+      { overallRating: 4.5, comments: 'Final review approved.' },
+    );
+    assert.equal(finalized.type, 'final');
+    assert.equal(finalized.status, 'submitted');
+    assert.equal(finalized.overall_rating, 4.5);
+    assert.equal(finalized.submitted_by, approverA.id);
+
+    const [selfSource, managerSource, dashboard] = await Promise.all([
+      db.appraisals.findUnique({ where: { id: appraisalA.id } }),
+      db.appraisals.findUnique({ where: { id: managerAppraisal.id } }),
+      performance.dashboard(db, companyA.id),
+    ]);
+    assert.equal(selfSource.type, 'self');
+    assert.equal(selfSource.overall_rating, 4);
+    assert.equal(managerSource.type, 'manager');
+    assert.equal(managerSource.overall_rating, 4.5);
+    assert.equal(dashboard.stats.finalized, 1);
+
+    await assert.rejects(
+      () => performance.finalizeAppraisal(db, companyA.id, managerAppraisal.id, approverA.id, { overallRating: 5 }),
+      { message: 'ALREADY_FINALIZED' },
+    );
+  });
+
   await t.test('approval and finalization reject foreign employee child records', async () => {
     await assert.rejects(
       () => performance.approveGoal(db, companyA.id, approverA.id, goalB.id),
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
-      () => performance.finalizeAppraisal(db, companyA.id, appraisalB.id, { overallRating: 5 }),
+      () => performance.finalizeAppraisal(db, companyA.id, appraisalB.id, approverA.id, { overallRating: 5 }),
       { message: 'NOT_FOUND' },
     );
     const unchangedGoal = await db.performance_goals.findUnique({ where: { id: goalB.id }, select: { status: true } });

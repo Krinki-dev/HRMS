@@ -113,3 +113,10 @@ test('goal approval refuses an employee from another company before write', asyn
   await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-a'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
+
+
+test('Performance approval and finalization routes require dedicated approve permission', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/performance/performance.routes.js'), 'utf8');
+  assert.match(routes, /router\.put\s*\('\/goals\/:id\/approve',\s*can\('approve'\)/);
+  assert.match(routes, /router\.put\s*\('\/appraisals\/:id\/finalize',\s*can\('approve'\)/);
+});

@@ -19,14 +19,14 @@ router.get ('/goals',               auth,          ctrl.listMyGoals);
 router.get ('/goals/team',          can('view'),   ctrl.listTeamGoals);
 router.post('/goals',               auth,          ctrl.createGoal);
 router.put ('/goals/:id',           auth,          ctrl.updateGoal);
-router.put ('/goals/:id/approve',   can('edit'),   ctrl.approveGoal);
+router.put ('/goals/:id/approve',   can('approve'), ctrl.approveGoal);
 router.delete('/goals/:id',         auth,          ctrl.deleteGoal);
 
 router.get ('/appraisals/my',       auth,          ctrl.getMyAppraisal);
 router.get ('/appraisals/team',     can('view'),   ctrl.getTeamAppraisals);
 router.post('/appraisals/self',     auth,          ctrl.submitSelfAppraisal);
 router.post('/appraisals/manager',  can('edit'),   ctrl.submitManagerAppraisal);
-router.put ('/appraisals/:id/finalize', can('edit'), ctrl.finalizeAppraisal);
+router.put ('/appraisals/:id/finalize', can('approve'), ctrl.finalizeAppraisal);
 
 router.get ('/dashboard',           can('view'),   ctrl.dashboard);
 

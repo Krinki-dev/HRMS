@@ -37,6 +37,6 @@ module.exports = {
   getTeamAppraisals:     h(async (req, res) => sendSuccess(res, await svc.getTeamAppraisals(req.db, req.user.companyId, req.query.cycleId))),
   submitSelfAppraisal:   h(async (req, res) => sendSuccess(res, await svc.submitSelfAppraisal(req.db, req.user.companyId, empId(req), req.body), 'Self appraisal submitted.')),
   submitManagerAppraisal:h(async (req, res) => sendSuccess(res, await svc.submitManagerAppraisal(req.db, req.user.companyId, req.user.id, req.body), 'Manager appraisal submitted.')),
-  finalizeAppraisal:     h(async (req, res) => sendSuccess(res, await svc.finalizeAppraisal(req.db, req.user.companyId, req.params.id, req.body), 'Appraisal finalized.')),
+  finalizeAppraisal:     h(async (req, res) => sendSuccess(res, await svc.finalizeAppraisal(req.db, req.user.companyId, req.params.id, req.user.id, req.body), 'Appraisal finalized.')),
 };
 
