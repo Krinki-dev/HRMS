@@ -120,7 +120,7 @@ function isPrivateOrReservedHost(host) {
   // Only global-unicast 2000::/3 is accepted for external customer DB literals.
   if ((first & 0xe000) !== 0x2000) return true;
   // Documentation, benchmarking, discard-only and ORCHID special-purpose ranges.
-  return (first === 0x2001 && (v6[1] < 0x0200 || (v6[1] & 0xfff0) === 0x0010 || (v6[1] & 0xfff0) === 0x0020))
+  return (first === 0x2001 && (v6[1] < 0x0200 || v6[1] === 0x0db8 || (v6[1] & 0xfff0) === 0x0010 || (v6[1] & 0xfff0) === 0x0020))
     || (first === 0x0100 && v6[1] === 0);
 }
 
