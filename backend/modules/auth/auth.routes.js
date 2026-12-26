@@ -541,7 +541,7 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Company account is no longer active.', 401);
     }
-    if !authService.hasActiveEmployee(user) {
+    if (!authService.hasActiveEmployee(user)) {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Employee account is no longer active.', 401);
