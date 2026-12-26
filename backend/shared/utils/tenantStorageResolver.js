@@ -45,7 +45,8 @@ function buildLocalPostgresUrl(tenant, decryptValue) {
     throw new Error('Local PostgreSQL port must be an integer between 1 and 65535.');
   }
   const url = new URL('postgresql://localhost');
-  url.hostname = host;
+  const normalizedHost = normalizeHost(host);
+  url.hostname = net.isIP(normalizedHost) === 6 ? `[${normalizedHost}]` : normalizedHost;
   url.port = String(port);
   url.username = username;
   url.password = password;
