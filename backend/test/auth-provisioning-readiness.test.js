@@ -119,7 +119,7 @@ test('company, Super Admin role and admin user are seeded in one operational tra
   assert.equal((seedBlock.match(/tx\.\$executeRaw/g) || []).length, 4);
   assert.match(seedBlock, /INSERT INTO companies/);
   assert.match(seedBlock, /INSERT INTO roles/);
-  assert.match(seedBlock, /INSERT INTO roles[\\s\\S]*?'Employee'/);
+  assert.match(seedBlock, /INSERT INTO roles[\s\S]*?'Employee'/);
   assert.match(seedBlock, /INSERT INTO users/);
 });
 
