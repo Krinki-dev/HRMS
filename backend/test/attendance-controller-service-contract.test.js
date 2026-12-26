@@ -44,3 +44,69 @@ test('Attendance national holiday loader delegates to the canonical Settings ser
     settingsService.loadNationalHolidays = original;
   }
 });
+
+
+test('Attendance manual correction persists actor, reason and before/after values in the same transaction', async () => {
+  const original = {
+    id: 'attendance-1',
+    employee_id: 'employee-1',
+    status: 'absent',
+    check_in: null,
+    check_out: null,
+    working_hours: 0,
+    overtime_hours: 0,
+    late_arrival: false,
+    early_departure: false,
+    regularized: false,
+    date: new Date('2026-12-01T00:00:00.000Z'),
+  };
+  const updatedRecord = { ...original, status: 'present' };
+  let findCount = 0;
+  let auditEvent;
+  let updatePayload;
+  let transactionUsed = false;
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-1' }],
+    attendance: {
+      findFirst: async () => (++findCount === 1 ? original : updatedRecord),
+      updateMany: async ({ data }) => { updatePayload = data; return { count: 1 }; },
+    },
+    audit_logs: {
+      create: async ({ data }) => { auditEvent = data; return data; },
+    },
+  };
+  const db = {
+    $transaction: async (callback) => {
+      transactionUsed = true;
+      return callback(tx);
+    },
+  };
+
+  const result = await attendanceService.updateRecord(
+    db, 'attendance-1', 'company-1', 'user-1',
+    { status: 'present', correctionReason: 'Manager confirmed the source attendance record.' },
+  );
+
+  assert.equal(transactionUsed, true);
+  assert.equal(result.status, 'present');
+  assert.equal(updatePayload.status, 'present');
+  assert.equal(auditEvent.company_id, 'company-1');
+  assert.equal(auditEvent.user_id, 'user-1');
+  assert.equal(auditEvent.module, 'attendance');
+  assert.equal(auditEvent.action, 'correction');
+  assert.equal(auditEvent.record_type, 'attendance');
+  assert.equal(auditEvent.record_id, 'attendance-1');
+  assert.equal(JSON.parse(auditEvent.old_values).status, 'absent');
+  assert.equal(JSON.parse(auditEvent.new_values).status, 'present');
+  assert.equal(JSON.parse(auditEvent.new_values).correctionReason, 'Manager confirmed the source attendance record.');
+});
+
+test('Attendance manual correction rejects a missing reason before opening a transaction', async () => {
+  let transactionUsed = false;
+  const db = { $transaction: async () => { transactionUsed = true; } };
+  await assert.rejects(
+    () => attendanceService.updateRecord(db, 'attendance-1', 'company-1', 'user-1', { status: 'present' }),
+    { message: 'CORRECTION_REASON_REQUIRED' },
+  );
+  assert.equal(transactionUsed, false);
+});

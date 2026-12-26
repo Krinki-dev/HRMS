@@ -18,3 +18,13 @@ test('Attendance and Leave audit writers use fields declared by Prisma audit_log
   assert.match(auditModel, /new_values\s+String\?/);
   assert.doesNotMatch(auditModel, /\bmeta\b/);
 });
+
+
+test('Attendance manual correction writes an audit event with the required Prisma fields', () => {
+  const attendance = fs.readFileSync(path.join(__dirname, '../modules/attendance/attendance.service.js'), 'utf8');
+  assert.match(attendance, /tx\.audit_logs\.create\(/);
+  assert.match(attendance, /action: 'correction'/);
+  assert.match(attendance, /old_values: JSON\.stringify\(/);
+  assert.match(attendance, /new_values: JSON\.stringify\(/);
+  assert.match(attendance, /correctionReason/);
+});
