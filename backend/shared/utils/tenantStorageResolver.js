@@ -85,6 +85,7 @@ function ipv6Parts(host) {
 function isUnsafeMetadataHost(host) {
   const normalized = normalizeHost(host);
   if (['metadata', 'metadata.google.internal', 'metadata.google', 'metadata.azure.internal', 'instance-data.ec2.internal'].includes(normalized)) return true;
+  if (normalized === 'fd00:ec2::254') return true;
   const v4 = ipv4Parts(normalized);
   if (v4) return (v4[0] === 169 && v4[1] === 254) || normalized === '100.100.100.200';
   const v6 = ipv6Parts(normalized);
@@ -118,7 +119,7 @@ function isPrivateOrReservedHost(host) {
   // Only global-unicast 2000::/3 is accepted for external customer DB literals.
   if ((first & 0xe000) !== 0x2000) return true;
   // Documentation, benchmarking, discard-only and ORCHID special-purpose ranges.
-  return (first === 0x2001 && (v6[1] === 0x0db8 || v6[1] === 0x0002 || (v6[1] & 0xfff0) === 0x0010))
+  return (first === 0x2001 && (v6[1] < 0x0200 || (v6[1] & 0xfff0) === 0x0010 || (v6[1] & 0xfff0) === 0x0020))
     || (first === 0x0100 && v6[1] === 0);
 }
 
