@@ -10,6 +10,10 @@ const h = (fn) => async (req, res) => {
     if (e.message === 'CANNOT_EDIT_APPROVED')   return sendError(res, ERROR_CODES.VALIDATION, 'Approved goals cannot be edited.');
     if (e.message === 'CANNOT_DELETE_APPROVED') return sendError(res, ERROR_CODES.VALIDATION, 'Approved goals cannot be deleted.');
     if (e.message === 'NO_ACTIVE_CYCLE')        return sendError(res, ERROR_CODES.VALIDATION, 'No active appraisal cycle found.');
+    if (e.message === 'APPRAISALS_INCOMPLETE')    return sendError(res, ERROR_CODES.VALIDATION, 'Both self and manager appraisals must be submitted before finalization.', 409);
+    if (e.message === 'ALREADY_FINALIZED')        return sendError(res, ERROR_CODES.CONFLICT, 'This appraisal has already been finalized.', 409);
+    if (e.message === 'INVALID_OVERALL_RATING')   return sendError(res, ERROR_CODES.VALIDATION, 'Final rating must be within the cycle rating scale.', 400);
+    if (e.message === 'INVALID_FINALIZATION_SOURCE') return sendError(res, ERROR_CODES.VALIDATION, 'Finalize from a self or manager appraisal record.', 400);
     console.error(e);
     sendError(res, ERROR_CODES.SERVER, 'Internal server error.', 500);
   }

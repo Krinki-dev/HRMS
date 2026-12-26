@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const service = require('../modules/performance/performance.service');
 
 const companyA = 'company-a';
@@ -119,4 +121,12 @@ test('Performance approval and finalization routes require dedicated approve per
   const routes = fs.readFileSync(path.join(__dirname, '../modules/performance/performance.routes.js'), 'utf8');
   assert.match(routes, /router\.put\s*\('\/goals\/:id\/approve',\s*can\('approve'\)/);
   assert.match(routes, /router\.put\s*\('\/appraisals\/:id\/finalize',\s*can\('approve'\)/);
+});
+
+
+test('Performance finalization controller maps incomplete, duplicate and invalid rating errors', () => {
+  const controller = fs.readFileSync(path.join(__dirname, '../modules/performance/performance.controller.js'), 'utf8');
+  assert.match(controller, /APPRAISALS_INCOMPLETE/);
+  assert.match(controller, /ALREADY_FINALIZED/);
+  assert.match(controller, /INVALID_OVERALL_RATING/);
 });
