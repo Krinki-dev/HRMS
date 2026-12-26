@@ -2124,3 +2124,5 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Audit writes execute inside the same Operational DB transaction as the metadata read. Missing actor context or failed audit insertion aborts the transaction; the controller returns 403/503 rather than disclosing sensitive data without an audit record.
 - Updated controller calls to pass authenticated actor/IP and added unit regressions for document/bank/download audit content and fail-closed bank-read audit failure. Candidate-onboarding document access retains its existing fail-closed audit path.
 - Exact-head CI and authenticated API acceptance pending; no employee document or bank record was accessed in a live tenant.
+
+- Follow-up: exact-head Backend Tests exposed five legacy service fixtures that invoked the newly audited sensitive-read service methods without an authenticated actor/audit-log mock. Updated unit and restricted PostgreSQL fixtures to pass a test actor and assert the additional audit event; production controller already supplies the authenticated actor/IP.

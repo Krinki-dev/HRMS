@@ -86,11 +86,16 @@ test('bank account reads lock the same-company employee before loading children'
       employee_bank_accounts: {
         findMany: async () => { events.push({ type: 'read' }); return []; },
       },
+      audit_logs: {
+        create: async ({ data }) => { events.push({ type: 'audit', data }); },
+      },
     }),
   };
 
-  assert.deepEqual(await employeeService.getBankAccounts(db, 'company-a', 'employee-a'), []);
-  assert.deepEqual(events.map(event => event.type), ['lock', 'read']);
+  assert.deepEqual(await employeeService.getBankAccounts(db, 'company-a', 'employee-a', { userId: 'test-actor' }), []);
+  assert.deepEqual(events.map(event => event.type), ['lock', 'read', 'audit']);
+  assert.equal(events[2].data.action, 'view_sensitive');
+  assert.equal(events[2].data.record_type, 'employee_bank_accounts');
   assert.match(events[0].sql, /company_id = \?/);
   assert.match(events[0].sql, /deleted_at IS NULL/);
   assert.match(events[0].sql, /FOR SHARE/);
