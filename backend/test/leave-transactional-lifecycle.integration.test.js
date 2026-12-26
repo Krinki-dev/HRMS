@@ -194,6 +194,10 @@ test('Leave application, approval, rejection and cancellation transitions are at
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
     assert.equal(mutex.lock_version, 2, 'only the successful reservation commits a mutex version increment');
     await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
+    const afterCancel = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    assert.equal(afterCancel.pending, 1, 'cancelling the Jan 14 pending application releases its reservation');
   });
 
   await t.test('concurrent non-overlapping requests cannot over-reserve a one-day balance', async () => {

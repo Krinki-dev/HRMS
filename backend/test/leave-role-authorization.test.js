@@ -23,6 +23,6 @@ test('the seeded HR Admin system role retains company-wide Leave scope', () => {
 test('Leave dashboard, approvals and balance lookups use the trusted Operational role record', () => {
   const source = fs.readFileSync(path.resolve(__dirname, '../modules/leave/leave.controller.js'), 'utf8');
   assert.equal(source.includes('ADMIN_ROLES.includes(req.user.role)'), false);
-  assert.equal(source.split('isTrustedHR(req)').length - 1, 5);
+  assert.equal(source.split('isTrustedHR(req)').length - 1, 6);
   assert.ok(source.includes('isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES)'));
 });

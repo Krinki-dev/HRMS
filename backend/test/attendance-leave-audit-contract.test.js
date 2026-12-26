@@ -12,9 +12,9 @@ test('Attendance and Leave audit writers use fields declared by Prisma audit_log
   const auditModel = schema.slice(schema.indexOf('model audit_logs {'), schema.indexOf('\n}', schema.indexOf('model audit_logs {')));
 
   assert.match(attendance, /new_values:\s+JSON\.stringify\(\{ date, count: results\.saved \}\)/);
-  assert.match(leave, /new_values:\s+JSON\.stringify\(\{ year, processed: employees\.length, accrued \}\)/);
+  assert.match(leave, /new_values:\s+JSON\.stringify\(\{\s*year, month, periodKey, leaveTypeId: lt\.id,\s*processed: employees\.length, accrued: accruedForType,/);
   assert.doesNotMatch(attendance, /meta:\s+JSON\.stringify\(\{ date, count: results\.saved \}\)/);
-  assert.doesNotMatch(leave, /meta:\s+JSON\.stringify\(\{ year, processed: employees\.length, accrued \}\)/);
+  assert.doesNotMatch(leave, /meta:\s+JSON\.stringify\(\{\s*year, month, periodKey, leaveTypeId: lt\.id,/);
   assert.match(auditModel, /new_values\s+String\?/);
   assert.doesNotMatch(auditModel, /\bmeta\b/);
 });

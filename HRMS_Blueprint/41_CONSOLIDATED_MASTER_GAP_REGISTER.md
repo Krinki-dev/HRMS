@@ -2078,3 +2078,13 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Replaced malformed over-escaped PT/TDS/LWF route regular expressions with route-line assertions that check each exact endpoint, base permission, sensitive permission and controller handler.
 - Existing Form 16 locked/published filtering and LWF draft-payroll rejection remain unchanged.
 - No filing rows or payroll data were changed. CI must verify the fix.
+
+
+### Batch 144 — Leave mutex, balance transitions and accrual ledger verification (2026-12-26)
+
+- Added one company-bound per-employee leave mutex shared by application, approval, rejection, cancellation and HR correction transactions. Application requests increment the mutex version only after overlap/policy/balance validation succeeds, so rejected duplicate requests do not commit a reservation version.
+- Approval/rejection/cancellation/correction re-check application state after acquiring the employee mutex and use conditional status claims; Read Committed transactions now serialize against the mutex instead of relying on stale Serializable snapshots.
+- Balance mutations now lock an existing employee/type/year balance row before atomic increments, preventing concurrent status transitions from losing pending/used changes.
+- Manual accrual advisory lock now returns a Prisma-compatible integer. Period ledger audit remains in the same transaction as accrual; an audit write failure rejects and rolls back the balance changes.
+- Updated regression fixtures for transactional rollback, per-type/year audit payload, six trusted-HR controller checks and the Jan 14 reservation release. No customer balances or applications were changed.
+- CI verification is pending.
