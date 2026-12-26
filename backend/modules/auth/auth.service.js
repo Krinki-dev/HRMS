@@ -71,6 +71,12 @@ const authService = {
     } catch { return {}; }
   },
 
+  hasActiveEmployee(user) {
+    if (!user?.employee_id) return true;
+    return !!user.employee && !user.employee.deleted_at
+      && ['active', 'probation', 'notice'].includes(String(user.employee.status || '').toLowerCase());
+  },
+
   hasValidCompanyRelations(user) {
     if (!user || !user.role || user.role.deleted_at) return false;
     const roleIsCompanyOwned = user.role.company_id === user.company_id;
@@ -417,7 +423,7 @@ const authService = {
     if (!user || !user.company?.is_active || user.company.deleted_at || !this.hasValidCompanyRelations(user)) {
       return { success: false, code: 'ACCOUNT_INACTIVE' };
     }
-    if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
+    if (!this.hasActiveEmployee(user)) {
       return { success: false, code: 'ACCOUNT_INACTIVE' };
     }
 
