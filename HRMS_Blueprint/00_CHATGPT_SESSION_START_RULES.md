@@ -239,3 +239,10 @@ The owner has now explicitly directed that the HRMS module audit start immediate
 - Code fixes and directly related regression tests for newly audited HRMS findings remain authorized within PR #34. Update only the single canonical Master GAP Register; deduplicate by root cause and reuse historical IDs.
 - No production/customer DB access, migrations, copy/cutover/restore, deployment, live payments, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun is authorized.
 - Latest HRMS audit batches: Batch 99 — Employee profile update-request target identity and transactional decision fixes (GAP-0163/0164); Batch 100 — ClamAV scan before Employee XLSX preview parsing (residual GAP-0011). Exact-head automatic CI is pending for these changes. Continue the Employee module audit; do not mark it complete.
+
+
+## 24. Owner authorization — begin sequential module corrections (2026-12-26)
+
+The owner has explicitly authorized starting code corrections now that the HRMS source audit is complete. Work one module at a time, in a substantial coherent batch: confirm the recorded root cause, make the smallest safe source correction, add directly relevant regression coverage, verify the change, then proceed to the next module. Do not interleave modules. Continue only on the existing branch `audit/generated-prisma-duplicate-disposition-2026-12-24` and PR #34; update the single Master GAP Register. The earlier audit-phase instruction to defer all code corrections is superseded by this owner authorization.
+
+All existing safety boundaries remain: no production/customer database access or mutation, schema changes, migrations, deployment, live payments, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun. Do not merge PR #34 or modify main. Report exact source/test commit and distinguish code-changed, tests personally run, automatic CI and live-runtime verification.
