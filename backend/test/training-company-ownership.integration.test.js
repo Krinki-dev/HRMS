@@ -61,7 +61,7 @@ test('training nominations and attendance cannot reference another company emplo
 
   t.after(async () => {
     await db.training_feedback.deleteMany({ where: { id: { in: [feedbackA.id, feedbackB.id] } } });
-    await db.training_attendance.deleteMany({ where: { id: { in: [attendanceA.id, attendanceB.id] } } });
+    await db.training_attendance.deleteMany({ where: { training_id: { in: [training.id, capacityTraining.id, concurrentTraining.id] } } });
     await db.training_nominations.deleteMany({ where: { training_id: { in: [training.id, capacityTraining.id, concurrentTraining.id] } } });
     await db.trainings.deleteMany({ where: { company_id: companyA.id } });
     await db.departments.deleteMany({ where: { id: { in: [departmentA.id, departmentB.id] } } });
@@ -108,6 +108,11 @@ test('training nominations and attendance cannot reference another company emplo
   const marked = await trainingService.markAttendance(db, companyA.id, training.id, [
     { employeeId: employeeA.id, attended: true, hoursAttended: 2 },
   ], null, true);
+  await trainingService.markAttendance(
+    db, companyA.id, training.id,
+    [{ employeeId: employeeC.id, attended: true, hoursAttended: 2 }],
+    employeeA.id, false,
+  );
   assert.equal(marked.length, 1);
   assert.equal(marked[0].attended, true);
   const completedTraining = await db.trainings.findFirst({

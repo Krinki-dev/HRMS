@@ -50,9 +50,6 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     if (!employeeIds.length) {
       return visibleTrainings.map((training) => ({ ...training, _count: { nominations: 0, attendance: 0 } }));
     }
-    if (!employeeIds.length) {
-      return visibleTrainings.map((training) => ({ ...training, _count: { nominations: 0, attendance: 0 } }));
-    }
     const [nominationCounts, attendanceCounts] = await Promise.all([
       db.training_nominations.groupBy({
         by: ['training_id'],
@@ -67,7 +64,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     ]);
     const nominationsByTraining = new Map(nominationCounts.map((row) => [row.training_id, row._count._all]));
     const attendanceByTraining = new Map(attendanceCounts.map((row) => [row.training_id, row._count._all]));
-    return trainings.map((training) => ({
+    return visibleTrainings.map((training) => ({
       ...training,
       _count: {
         nominations: nominationsByTraining.get(training.id) || 0,
@@ -245,7 +242,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
       if (!nominator) throw new Error('NOT_FOUND');
     }
     const employees = uniqueEmployeeIds.length ? await tx.employees.findMany({
-      where: { id: { in: uniqueEmployeeIds }, company_id: companyId, deleted_at: null },
+      where: { id: { in: uniqueEmployeeIds }, company_id: companyId, status: 'active', deleted_at: null },
       select: { id: true },
     }) : [];
     if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
@@ -262,7 +259,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     });
     const existingIds = [...new Set(existingRows.map((row) => row.employee_id))];
     const existingEmployees = existingIds.length ? await tx.employees.findMany({
-      where: { id: { in: existingIds }, company_id: companyId, deleted_at: null },
+      where: { id: { in: existingIds }, company_id: companyId, status: 'active', deleted_at: null },
       select: { id: true },
     }) : [];
     const existingOwnedIds = new Set(existingEmployees.map((employee) => employee.id));
