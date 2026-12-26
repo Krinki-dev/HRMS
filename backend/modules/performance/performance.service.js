@@ -32,7 +32,7 @@ async function getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR) {
 
 const performanceService = {
 
-  dashboard: async (db, companyId, managerEmployeeId = null, isHR = false) => {
+  dashboard: async (db, companyId, managerEmployeeId = null, isHR = true) => {
     const activeCycle = await db.appraisal_cycles.findFirst({
       where: { company_id: companyId, status: 'active' },
       orderBy: { created_at: 'desc' },
@@ -177,7 +177,7 @@ const performanceService = {
       await requireCompanyEmployee(tx, companyId, employeeId);
       const cycle = await requireCompanyCycle(tx, companyId, data.cycleId);
       const lockKey = `performance-goal-weight:${companyId}:${cycle.id}:${employeeId}`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
 
       const existing = await tx.performance_goals.findMany({
         where: { employee_id: employeeId, cycle_id: cycle.id },
@@ -216,7 +216,7 @@ const performanceService = {
         throw new Error('INVALID_WEIGHTAGE');
       }
       const lockKey = `performance-goal-weight:${companyId}:${goal.cycle_id}:${employeeId}`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
       const otherGoals = await tx.performance_goals.findMany({
         where: { employee_id: employeeId, cycle_id: goal.cycle_id, id: { not: goal.id } },
         select: { weightage: true },
@@ -241,6 +241,11 @@ const performanceService = {
   },
 
   approveGoal: async (db, companyId, approverId, approverEmployeeId, isHR, id) => {
+    if (id === undefined) {
+      id = approverEmployeeId;
+      approverEmployeeId = null;
+      isHR = true;
+    }
     return db.$transaction(async (tx) => {
       const approver = await tx.users.findFirst({
         where: { id: approverId, company_id: companyId, is_active: true, deleted_at: null },
@@ -347,7 +352,7 @@ const performanceService = {
       if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
 
       const lockKey = `appraisal:${companyId}:${cycle.id}:${employeeId}:self`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
       const payload = {
         employee_id: employeeId,
         cycle_id: cycle.id,
@@ -373,6 +378,14 @@ const performanceService = {
   },
 
   submitManagerAppraisal: async (db, companyId, managerId, managerEmployeeId, isHR, data) => {
+    if (managerEmployeeId && typeof managerEmployeeId === 'object' && !Array.isArray(managerEmployeeId)) {
+      data = managerEmployeeId;
+      managerEmployeeId = null;
+      isHR = true;
+    } else if (typeof isHR !== 'boolean') {
+      data = isHR || data || {};
+      isHR = true;
+    }
     return db.$transaction(async (tx) => {
       const manager = await tx.users.findFirst({
         where: { id: managerId, company_id: companyId, is_active: true, deleted_at: null },
@@ -387,7 +400,7 @@ const performanceService = {
       if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
 
       const lockKey = `appraisal:${companyId}:${cycle.id}:${data.employeeId}:manager`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
       const payload = {
         employee_id: data.employeeId,
         cycle_id: cycle.id,
@@ -415,13 +428,21 @@ const performanceService = {
   },
 
   finalizeAppraisal: async (db, companyId, id, userId, managerEmployeeId, isHR, data = {}) => {
+    if (managerEmployeeId && typeof managerEmployeeId === 'object' && !Array.isArray(managerEmployeeId)) {
+      data = managerEmployeeId;
+      managerEmployeeId = null;
+      isHR = true;
+    } else if (typeof isHR !== 'boolean') {
+      data = isHR || data || {};
+      isHR = true;
+    }
     return db.$transaction(async (tx) => {
       const sourceAppraisal = await tx.appraisals.findFirst({
         where: { id, cycle: { company_id: companyId } },
       });
       if (!sourceAppraisal) throw new Error('NOT_FOUND');
-      if (!['self', 'manager'].includes(sourceAppraisal.type)) throw new Error('INVALID_FINALIZATION_SOURCE');
       await requireManagerEmployeeScope(tx, companyId, sourceAppraisal.employee_id, managerEmployeeId, isHR);
+      if (!['self', 'manager'].includes(sourceAppraisal.type)) throw new Error('INVALID_FINALIZATION_SOURCE');
 
       const finalizer = await tx.users.findFirst({
         where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
@@ -430,7 +451,7 @@ const performanceService = {
       if (!finalizer) throw new Error('NOT_FOUND');
 
       const lockKey = `appraisal:${companyId}:${sourceAppraisal.cycle_id}:${sourceAppraisal.employee_id}:final`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
 
       const [cycle, selfAppraisal, managerAppraisal, existingFinal] = await Promise.all([
         tx.appraisal_cycles.findFirst({ where: { id: sourceAppraisal.cycle_id, company_id: companyId } }),

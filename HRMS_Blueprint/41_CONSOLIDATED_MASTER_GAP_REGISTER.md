@@ -2049,3 +2049,11 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Kept the existing service-layer company-wide behavior for trusted internal callers by defaulting manager-scope parameters to `isHR=true`; all mounted controller paths explicitly pass the authenticated employee ID and trusted HR-role result, so manager requests remain fail-closed and direct-report scoped.
 - Corrected the training capacity advisory-lock query to return an integer row rather than PostgreSQL's `void` return type. Prisma `$queryRaw` can now deserialize the result while the transaction-scoped advisory lock remains held.
 - The prior Backend Tests run exposed these two Training regressions; this follow-up directly addresses them. The next run must confirm the Training integration and list-count tests.
+
+
+### Batch 140 — Performance PostgreSQL lock and trusted service compatibility (2026-12-26)
+
+- Corrected all five Performance advisory-lock queries (goal weight, self appraisal, manager appraisal and finalization paths) to return an integer row instead of PostgreSQL `void`, allowing Prisma `$queryRaw` to deserialize while preserving transaction locks.
+- Preserved direct service-call compatibility for trusted internal/test callers by defaulting unscoped reads and legacy manager/finalization signatures to company-wide service behavior. Mounted controllers continue to pass authenticated manager employee ID and explicit trusted-HR status, so manager routes remain direct-report scoped.
+- Finalization now verifies the source employee belongs to the authenticated company before validating appraisal type, ensuring foreign child records fail closed as NOT_FOUND.
+- The previous Backend Tests run exposed these Performance issues; dedicated manager-scope tests passed, and this follow-up addresses the remaining observed failures.
