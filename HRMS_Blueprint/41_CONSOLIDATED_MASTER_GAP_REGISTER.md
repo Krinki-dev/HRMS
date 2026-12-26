@@ -2057,3 +2057,9 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Preserved direct service-call compatibility for trusted internal/test callers by defaulting unscoped reads and legacy manager/finalization signatures to company-wide service behavior. Mounted controllers continue to pass authenticated manager employee ID and explicit trusted-HR status, so manager routes remain direct-report scoped.
 - Finalization now verifies the source employee belongs to the authenticated company before validating appraisal type, ensuring foreign child records fail closed as NOT_FOUND.
 - The previous Backend Tests run exposed these Performance issues; dedicated manager-scope tests passed, and this follow-up addresses the remaining observed failures.
+
+
+### Batch 141 — Performance direct service read defaults (2026-12-26)
+
+- Set the remaining direct service read methods (team goal and team appraisal listing) to preserve company-wide behavior for trusted internal callers. Mounted routes still pass `isHR=false` for managers and the authenticated employee ID, so the reporting-line restriction is unchanged for HTTP access.
+- The follow-up corrects the two read defaults missed in Batch 140 before accepting the Performance module.

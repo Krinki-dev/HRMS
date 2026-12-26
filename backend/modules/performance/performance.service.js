@@ -143,7 +143,7 @@ const performanceService = {
     });
   },
 
-  listTeamGoals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = false) => {
+  listTeamGoals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = true) => {
     const employeeIds = await getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR);
     const where = { cycle: { company_id: companyId }, employee_id: { in: employeeIds } };
     if (cycleId) where.cycle_id = cycleId;
@@ -307,7 +307,7 @@ const performanceService = {
     };
   },
 
-  getTeamAppraisals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = false) => {
+  getTeamAppraisals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = true) => {
     const selectedCycle = cycleId
       ? await requireCompanyCycle(db, companyId, cycleId)
       : await db.appraisal_cycles.findFirst({
