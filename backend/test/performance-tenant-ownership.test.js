@@ -63,7 +63,7 @@ test('appraisal finalization rejects an appraisal from another company', async (
   let updateCalled = false;
   const tx = { appraisals: { findFirst: async () => null, updateMany: async () => { updateCalled = true; return { count: 1 }; } } };
   const db = { $transaction: async (callback) => callback(tx) };
-  await assert.rejects(service.finalizeAppraisal(db, companyA, 'appraisal-b', {}), /NOT_FOUND/);
+  await assert.rejects(service.finalizeAppraisal(db, companyA, 'appraisal-b', 'manager-a', 'manager-employee-a', false, {}), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 
@@ -112,7 +112,7 @@ test('goal approval refuses an employee from another company before write', asyn
     employees: { findFirst: async () => null },
   };
   const db = { $transaction: async (callback) => callback(tx) };
-  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-a'), /NOT_FOUND/);
+  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'manager-employee-a', false, 'goal-a'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 

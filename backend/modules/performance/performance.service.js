@@ -17,9 +17,22 @@ async function requireCompanyCycle(db, companyId, cycleId) {
   return cycle;
 }
 
+async function requireManagerEmployeeScope(db, companyId, employeeId, managerEmployeeId, isHR) {
+  const employee = await requireCompanyEmployee(db, companyId, employeeId);
+  if (!isHR && (!managerEmployeeId || employee.reporting_to !== managerEmployeeId)) throw new Error('NOT_FOUND');
+  return employee;
+}
+
+async function getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR) {
+  const where = { company_id: companyId, deleted_at: null };
+  if (!isHR) where.reporting_to = managerEmployeeId || '__no_employee__';
+  const employees = await db.employees.findMany({ where, select: { id: true } });
+  return employees.map((employee) => employee.id);
+}
+
 const performanceService = {
 
-  dashboard: async (db, companyId) => {
+  dashboard: async (db, companyId, managerEmployeeId = null, isHR = false) => {
     const activeCycle = await db.appraisal_cycles.findFirst({
       where: { company_id: companyId, status: 'active' },
       orderBy: { created_at: 'desc' },
@@ -27,11 +40,7 @@ const performanceService = {
 
     if (!activeCycle) return { activeCycle: null, stats: null };
 
-    const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    const companyEmployeeIds = companyEmployees.map((employee) => employee.id);
+    const companyEmployeeIds = await getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR);
     const [totalGoals, approvedGoals, selfDone, managerDone] = await Promise.all([
       db.performance_goals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds } } }),
       db.performance_goals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds }, status: 'approved' } }),
@@ -134,12 +143,8 @@ const performanceService = {
     });
   },
 
-  listTeamGoals: async (db, companyId, cycleId) => {
-    const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    const employeeIds = companyEmployees.map((employee) => employee.id);
+  listTeamGoals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = false) => {
+    const employeeIds = await getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR);
     const where = { cycle: { company_id: companyId }, employee_id: { in: employeeIds } };
     if (cycleId) where.cycle_id = cycleId;
     const goals = await db.performance_goals.findMany({
@@ -235,7 +240,7 @@ const performanceService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  approveGoal: async (db, companyId, approverId, id) => {
+  approveGoal: async (db, companyId, approverId, approverEmployeeId, isHR, id) => {
     return db.$transaction(async (tx) => {
       const approver = await tx.users.findFirst({
         where: { id: approverId, company_id: companyId, is_active: true, deleted_at: null },
@@ -246,7 +251,7 @@ const performanceService = {
         where: { id, cycle: { company_id: companyId } },
       });
       if (!goal) throw new Error('NOT_FOUND');
-      await requireCompanyEmployee(tx, companyId, goal.employee_id);
+      await requireManagerEmployeeScope(tx, companyId, goal.employee_id, approverEmployeeId, isHR);
       const updated = await tx.performance_goals.updateMany({
         where: { id: goal.id, employee_id: goal.employee_id, cycle_id: goal.cycle_id, cycle: { company_id: companyId } },
         data: { status: 'approved', approved_by: approverId },
@@ -297,7 +302,7 @@ const performanceService = {
     };
   },
 
-  getTeamAppraisals: async (db, companyId, cycleId) => {
+  getTeamAppraisals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = false) => {
     const selectedCycle = cycleId
       ? await requireCompanyCycle(db, companyId, cycleId)
       : await db.appraisal_cycles.findFirst({
@@ -307,11 +312,7 @@ const performanceService = {
     const cid = selectedCycle?.id;
     if (!cid) return [];
 
-    const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    const employeeIds = companyEmployees.map((employee) => employee.id);
+    const employeeIds = await getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR);
     const appraisals = await db.appraisals.findMany({
       where: { cycle_id: cid, employee_id: { in: employeeIds }, cycle: { company_id: companyId } },
       orderBy: [{ employee_id: 'asc' }, { type: 'asc' }],
@@ -371,14 +372,14 @@ const performanceService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  submitManagerAppraisal: async (db, companyId, managerId, data) => {
+  submitManagerAppraisal: async (db, companyId, managerId, managerEmployeeId, isHR, data) => {
     return db.$transaction(async (tx) => {
       const manager = await tx.users.findFirst({
         where: { id: managerId, company_id: companyId, is_active: true, deleted_at: null },
         select: { id: true },
       });
       if (!manager) throw new Error('NOT_FOUND');
-      await requireCompanyEmployee(tx, companyId, data.employeeId);
+      await requireManagerEmployeeScope(tx, companyId, data.employeeId, managerEmployeeId, isHR);
       const cycle = await tx.appraisal_cycles.findFirst({
         where: { company_id: companyId, status: 'active' },
         orderBy: { created_at: 'desc' },
@@ -413,14 +414,14 @@ const performanceService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  finalizeAppraisal: async (db, companyId, id, userId, data = {}) => {
+  finalizeAppraisal: async (db, companyId, id, userId, managerEmployeeId, isHR, data = {}) => {
     return db.$transaction(async (tx) => {
       const sourceAppraisal = await tx.appraisals.findFirst({
         where: { id, cycle: { company_id: companyId } },
       });
       if (!sourceAppraisal) throw new Error('NOT_FOUND');
       if (!['self', 'manager'].includes(sourceAppraisal.type)) throw new Error('INVALID_FINALIZATION_SOURCE');
-      await requireCompanyEmployee(tx, companyId, sourceAppraisal.employee_id);
+      await requireManagerEmployeeScope(tx, companyId, sourceAppraisal.employee_id, managerEmployeeId, isHR);
 
       const finalizer = await tx.users.findFirst({
         where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
