@@ -2,6 +2,7 @@
 
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const eventNotifier = require('../notifications/event-notifier.service');
+const { applyEmployeeProfileUpdateRequest } = require('./employees.extended.service');
 
 function parseRequestValues(logEntry) {
   try {
@@ -119,7 +120,7 @@ exports.approve = async (req, res) => {
 
       const data = parseRequestValues(logEntry);
       employeeId = logEntry.record_id;
-      const { _meta, personal, ...rest } = data;
+      const { _meta, personal, localAddr, permAddr, education, family, prevEmp, ...rest } = data;
       const updateData = personal || rest;
       const updated = JSON.stringify({
         ...data,
@@ -151,6 +152,11 @@ exports.approve = async (req, res) => {
             ...(updateData.spouseName !== undefined && { spouse_name: updateData.spouseName }),
             ...(updateData.phone !== undefined && { phone: updateData.phone }),
             ...(updateData.personalEmail !== undefined && { personal_email: updateData.personalEmail }),
+            ...(updateData.workEmail !== undefined && { work_email: updateData.workEmail }),
+            ...(updateData.dateOfBirth !== undefined && { date_of_birth: updateData.dateOfBirth ? new Date(updateData.dateOfBirth) : null }),
+            ...(updateData.gender !== undefined && { gender: updateData.gender }),
+            ...(updateData.maritalStatus !== undefined && { marital_status: updateData.maritalStatus }),
+            ...(updateData.bloodGroup !== undefined && { blood_group: updateData.bloodGroup }),
             ...(updateData.emergencyContactName !== undefined && { emergency_contact_name: updateData.emergencyContactName }),
             ...(updateData.emergencyContactPhone !== undefined && { emergency_contact_phone: updateData.emergencyContactPhone }),
             ...(updateData.emergencyContactRel !== undefined && { emergency_contact_rel: updateData.emergencyContactRel }),
@@ -158,6 +164,10 @@ exports.approve = async (req, res) => {
         });
         if (employeeUpdate.count !== 1) throw new Error('EMPLOYEE_NOT_FOUND_FOR_COMPANY');
       }
+
+      await applyEmployeeProfileUpdateRequest(tx, companyId, employeeId, {
+        localAddr, permAddr, education, family, prevEmp,
+      });
     });
 
     eventNotifier.notifyEmployeeUpdateRequestDecision({
