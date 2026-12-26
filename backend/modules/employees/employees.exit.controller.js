@@ -9,6 +9,7 @@ const messages = {
   CHECKLIST_ITEM_NOT_FOUND: ['Exit checklist item not found.', 404],
   INVALID_SEPARATION_TYPE: ['Unsupported separation type.', 400],
   INVALID_LAST_WORKING_DATE: ['A valid last working date is required.', 400],
+  LAST_WORKING_DATE_BEFORE_JOINING: ['Last working date cannot be before the employee joining date.', 400],
   INVALID_NOTICE_PERIOD: ['Notice period must be a whole number between 0 and 3650 days.', 400],
   EMPLOYEE_ALREADY_EXITED: ['This employee is already exited.', 409],
   EXIT_ALREADY_OPEN: ['An open exit process already exists for this employee.', 409],
