@@ -276,6 +276,8 @@ const payrollService = {
           });
         }
         const workingDateKeysByEmployee = {};
+        const eligibleWorkingDateKeysByEmployee = {};
+        const joiningDateKeyByEmployee = {};
         const scheduledHoursByEmployee = {};
         for (const employee of employees) {
           const employeeShiftRows = shiftByEmployeeDate[employee.id] || [];
@@ -285,6 +287,10 @@ const payrollService = {
               return !Array.isArray(branches) || branches.length === 0 || branches.includes(employee.branch_id);
             })
             .map((holiday) => new Date(holiday.date).toISOString().slice(0, 10)));
+          const joiningDateKey = employee.date_of_joining
+            ? new Date(employee.date_of_joining).toISOString().slice(0, 10)
+            : null;
+          joiningDateKeyByEmployee[employee.id] = joiningDateKey;
           const workingDates = [];
           let scheduledHoursTotal = 0;
           for (let day = 1; day <= daysInMonth; day++) {
@@ -298,6 +304,9 @@ const payrollService = {
             scheduledHoursTotal += assignment?.totalHours || 8;
           }
           workingDateKeysByEmployee[employee.id] = workingDates;
+          eligibleWorkingDateKeysByEmployee[employee.id] = joiningDateKey
+            ? workingDates.filter((key) => key >= joiningDateKey)
+            : workingDates;
           scheduledHoursByEmployee[employee.id] = workingDates.length > 0 ? scheduledHoursTotal / workingDates.length : 8;
         }
 
@@ -314,6 +323,8 @@ const payrollService = {
           if (!attMap[record.employee_id]) attMap[record.employee_id] = { present: 0, onLeave: 0, otHours: 0, byDate: {} };
           const employeeAttendance = attMap[record.employee_id];
           const dateKey = new Date(record.date).toISOString().slice(0, 10);
+          const joiningDateKey = joiningDateKeyByEmployee[record.employee_id];
+          if (joiningDateKey && dateKey < joiningDateKey) continue;
           employeeAttendance.byDate[dateKey] = record.status;
           if (record.status === 'present') employeeAttendance.present++;
           else if (record.status === 'half_day') employeeAttendance.present += 0.5;
@@ -346,7 +357,7 @@ const payrollService = {
           let remainingDays = Number(application.days) || 0;
           if (application.half_day) remainingDays = Math.min(remainingDays, 0.5);
           if (!leaveByEmployeeDate[application.employee_id]) leaveByEmployeeDate[application.employee_id] = {};
-          const applicationWorkingDates = workingDateKeysByEmployee[application.employee_id] || [];
+          const applicationWorkingDates = eligibleWorkingDateKeysByEmployee[application.employee_id] || [];
           for (const dateKey of applicationWorkingDates) {
             if (dateKey < fromKey || dateKey > toKey || remainingDays <= 0) continue;
             const leaveDays = Math.min(1, remainingDays);
@@ -411,9 +422,11 @@ const payrollService = {
           const att = attMap[emp.id] || { present: 0, onLeave: 0, otHours: 0, byDate: {} };
           const approvedLeave = leaveByEmployeeDate[emp.id] || {};
           const workingDateKeys = workingDateKeysByEmployee[emp.id] || [];
+          const eligibleWorkingDateKeys = eligibleWorkingDateKeysByEmployee[emp.id] || workingDateKeys;
           const workingDays = workingDateKeys.length;
+          const eligibleWorkingDays = eligibleWorkingDateKeys.length;
           let lopDays = 0;
-          for (const dateKey of workingDateKeys) {
+          for (const dateKey of eligibleWorkingDateKeys) {
             const status = att.byDate[dateKey];
             const leave = approvedLeave[dateKey];
             const paidLeaveDays = leave?.isPaid ? leave.days : 0;
@@ -425,8 +438,10 @@ const payrollService = {
             // Missing attendance is not proof of absence. Only explicit absent/on-leave
             // records or approved unpaid leave should reduce paid days.
           }
-          lopDays = Math.min(workingDays, Math.max(0, lopDays));
-          const paidDays = Math.max(0, workingDays - lopDays);
+          lopDays = Math.min(eligibleWorkingDays, Math.max(0, lopDays));
+          const paidDays = Math.max(0, eligibleWorkingDays - lopDays);
+          // Monthly salary is prorated against the full month's scheduled days,
+          // while paid days begin no earlier than the employee's joining date.
           const ratio    = workingDays > 0 ? paidDays / workingDays : 1;
 
           const basic   = Math.round(salary.basic * ratio);
@@ -850,7 +865,8 @@ const payrollService = {
     const merged = { ...payslip, ...updateData };
     if (data.lop_days !== undefined) {
       const lopDays = Number(data.lop_days);
-      if (!Number.isFinite(lopDays) || lopDays < 0 || lopDays > payslip.working_days) {
+      const eligibleWorkingDays = Math.max(0, Number(payslip.paid_days || 0) + Number(payslip.lop_days || 0));
+      if (!Number.isFinite(lopDays) || lopDays < 0 || lopDays > eligibleWorkingDays) {
         throw new Error('INVALID_PAYSLIP_INPUT');
       }
 
@@ -876,7 +892,7 @@ const payrollService = {
       }
       const salary = salaryRows[0];
 
-      const paidDays = Math.max(0, payslip.working_days - lopDays);
+      const paidDays = Math.max(0, eligibleWorkingDays - lopDays);
       const ratio = payslip.working_days > 0 ? paidDays / payslip.working_days : 1;
       const basic = Math.round(salary.basic * ratio);
       const hra = Math.round(salary.hra * ratio);
