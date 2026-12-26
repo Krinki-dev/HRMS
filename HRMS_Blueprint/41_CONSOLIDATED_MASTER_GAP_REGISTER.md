@@ -2299,3 +2299,9 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 
 - Source head `c98fbf6ffda36a488e1ccf7b25b0330ee50f61c` has four successful workflows: Backend Tests #4843 (1,053/1,053, 0 failed, 0 skipped, 0 todo), Frontend Build #1764 (12/12, 0 skipped, production build passed), Tenant Migration PostgreSQL Integration #4184 and Tenant PostgreSQL Baseline Generation #940.
 - Updated GAP-0012, GAP-0019, GAP-0031, GAP-0046 and GAP-0106 to point to that exact green source head. Subsequent employee-photo, IPv6 destination and ESS attendance browser test commits are later than c98 and have no reported workflow runs/status yet. No green result is attributed to those later commits.
+
+
+### Batch 170 — Customer-local IPv6 URL formatting correction (2026-12-26)
+
+- The IPv6 metadata/link-local tests exposed a separate local URL construction concern: raw IPv6 literals must be bracketed when assigned to a WHATWG URL hostname. `buildLocalPostgresUrl` now detects IPv6 via `net.isIP` and writes `[address]`, preserving IPv6 customer-hosted PostgreSQL support while the resolver blocks metadata/link-local ranges. Added a positive ULA formatting test.
+- GAP-0042 remains Partial pending exact-head CI and deployment egress/DNS-rebinding controls. No local/customer database connection was attempted.
