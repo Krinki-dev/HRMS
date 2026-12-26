@@ -10,6 +10,7 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'DUPLICATE')       return sendError(res, ERROR_CODES.VALIDATION, 'Already exists with this name.');
     if (e.message === 'DUPLICATE_DATE')  return sendError(res, ERROR_CODES.VALIDATION, 'A holiday already exists on this date.');
     if (e.message === 'HAS_EMPLOYEES')   return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete — employees are assigned to this.');
+    if (e.message === 'HAS_REQUISITIONS') return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete — active recruitment requisitions reference this organization unit.');
     if (e.message === 'SHIFT_IN_USE')    return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete — employees are on this shift.');
     if (e.message === 'MISSING_FIELDS')  return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time and end time are required.');
     if (e.message === 'INVALID_SHIFT_TIME') return sendError(res, ERROR_CODES.VALIDATION, 'Shift times must use valid 24-hour HH:MM values.', 400);

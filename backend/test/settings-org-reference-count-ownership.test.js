@@ -73,6 +73,7 @@ test('foreign employee designation reference cannot block designation deletion',
   const tx = {
     designations: { findFirst: async () => ({ id: 'designation-a' }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
     employees: { count: async ({ where }) => { countQuery = where; return 0; } },
+    job_requisitions: { count: async () => 0 },
   };
   const db = { $transaction: async (callback) => callback(tx) };
 
@@ -106,6 +107,7 @@ test('foreign employee branch reference cannot block branch deletion', async () 
   const tx = {
     branches: { findFirst: async () => ({ id: 'branch-a' }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
     employees: { count: async ({ where }) => { countQuery = where; return 0; } },
+    job_requisitions: { count: async () => 0 },
   };
   const db = { $transaction: async (callback) => callback(tx) };
 
@@ -113,3 +115,33 @@ test('foreign employee branch reference cannot block branch deletion', async () 
   assert.deepEqual(countQuery, { branch_id: 'branch-a', company_id: COMPANY_A, deleted_at: null });
   assert.equal(updateCalled, true);
 });
+
+test('department, designation and branch deletion is blocked by active recruitment requisitions', async () => {
+  const cases = [
+    { method: 'deleteDepartment', model: 'departments', field: 'department_id', id: 'department-a' },
+    { method: 'deleteDesignation', model: 'designations', field: 'designation_id', id: 'designation-a' },
+    { method: 'deleteBranch', model: 'branches', field: 'branch_id', id: 'branch-a' },
+  ];
+  for (const item of cases) {
+    let updateCalled = false;
+    let requisitionWhere;
+    const tx = {
+      [item.model]: {
+        findFirst: async () => ({ id: item.id }),
+        updateMany: async () => { updateCalled = true; return { count: 1 }; },
+      },
+      employees: { count: async () => 0 },
+      job_requisitions: { count: async ({ where }) => { requisitionWhere = where; return 1; } },
+    };
+    const db = { $transaction: async (callback) => callback(tx) };
+    await assert.rejects(() => settings[item.method](db, COMPANY_A, item.id), { message: 'HAS_REQUISITIONS' });
+    assert.deepEqual(requisitionWhere, {
+      [item.field]: item.id,
+      company_id: COMPANY_A,
+      deleted_at: null,
+      status: { in: ['pending_approval', 'approved', 'posted'] },
+    });
+    assert.equal(updateCalled, false, item.method);
+  }
+});
+
