@@ -84,6 +84,12 @@ module.exports = {
     sendSuccess(res, await svc.getOne(req.db, req.user.companyId, req.params.id));
   }),
 
+  getSelf: wrap(async (req, res) => {
+    if (!req.user?.employeeId) return sendError(res, ERROR_CODES.NOT_FOUND, 'No employee profile is linked to this account.', 404);
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendSuccess(res, await svc.getOne(req.db, req.user.companyId, req.user.employeeId));
+  }),
+
   createVerificationLink: wrap(async (req, res) => {
     const configuredFrontendUrl = process.env.FRONTEND_URL || process.env.APP_URL;
     let baseUrl;
