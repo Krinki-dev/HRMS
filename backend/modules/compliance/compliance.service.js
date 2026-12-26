@@ -121,41 +121,50 @@ const complianceService = {
     const y = year  || currentYear();
     const types = ['pf_ecr', 'esi_challan', 'pt_challan', 'tds'];
 
-    for (const type of types) {
-      const exists = await db.compliance_filings.findFirst({
-        where: { company_id: companyId, filing_type: type, period_month: m, period_year: y },
-      });
-      if (!exists) {
-        await db.compliance_filings.create({
-          data: {
-            company_id:   companyId,
-            filing_type:  type,
-            period_month: m,
-            period_year:  y,
-            due_date:     getDueDate(type, m, y),
-            status:       'pending',
-          },
+    const lockKey = `compliance-filings:${companyId}:${m}:${y}`;
+
+    return db.$transaction(async (tx) => {
+      // Serialize all ensure requests for this company and filing period. The
+      // transaction-scoped lock makes the subsequent read-then-create checks
+      // safe across API instances without requiring a schema migration.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+
+      for (const type of types) {
+        const exists = await tx.compliance_filings.findFirst({
+          where: { company_id: companyId, filing_type: type, period_month: m, period_year: y },
         });
+        if (!exists) {
+          await tx.compliance_filings.create({
+            data: {
+              company_id:   companyId,
+              filing_type:  type,
+              period_month: m,
+              period_year:  y,
+              due_date:     getDueDate(type, m, y),
+              status:       'pending',
+            },
+          });
+        }
       }
-    }
-    
-    if ([6, 12].includes(m)) {
-      const exists = await db.compliance_filings.findFirst({
-        where: { company_id: companyId, filing_type: 'lwf', period_month: m, period_year: y },
-      });
-      if (!exists) {
-        await db.compliance_filings.create({
-          data: {
-            company_id:   companyId,
-            filing_type:  'lwf',
-            period_month: m,
-            period_year:  y,
-            due_date:     getDueDate('lwf', m, y),
-            status:       'pending',
-          },
+
+      if ([6, 12].includes(m)) {
+        const exists = await tx.compliance_filings.findFirst({
+          where: { company_id: companyId, filing_type: 'lwf', period_month: m, period_year: y },
         });
+        if (!exists) {
+          await tx.compliance_filings.create({
+            data: {
+              company_id:   companyId,
+              filing_type:  'lwf',
+              period_month: m,
+              period_year:  y,
+              due_date:     getDueDate('lwf', m, y),
+              status:       'pending',
+            },
+          });
+        }
       }
-    }
+    });
   },
 
   calendar: async (db, companyId, year) => {

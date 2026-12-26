@@ -122,6 +122,23 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
+  await t.test('ensureFilings serializes concurrent requests for one company and period', async () => {
+    const month = 8;
+    const year = 2028;
+    await Promise.all([
+      complianceService.ensureFilings(db, companyA.id, month, year),
+      complianceService.ensureFilings(db, companyA.id, month, year),
+      complianceService.ensureFilings(db, companyA.id, month, year),
+    ]);
+
+    const rows = await db.compliance_filings.findMany({
+      where: { company_id: companyA.id, period_month: month, period_year: year },
+      select: { filing_type: true },
+    });
+    assert.equal(rows.length, 4);
+    assert.deepEqual(new Set(rows.map((row) => row.filing_type)), new Set(['pf_ecr', 'esi_challan', 'pt_challan', 'tds']));
+  });
+
   await t.test('compliance filing list and mark-filed operations are company-scoped', async () => {
     const companyAFilings = await complianceService.listFilings(db, companyA.id, MONTH, YEAR);
     assert.ok(!companyAFilings.some((filing) => filing.id === filingB.id));
