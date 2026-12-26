@@ -71,6 +71,7 @@ router.get('/my-salary', async (req, res) => {
         employee_id: empId,
         employee: { company_id: req.user.companyId, deleted_at: null },
         salary_structure: { company_id: req.user.companyId, deleted_at: null },
+        effective_from: { lte: new Date() },
         effective_to: null,
       },
       orderBy: { effective_from: 'desc' },
