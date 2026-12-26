@@ -371,11 +371,11 @@ test('candidate stage changes are forward-only, terminal-safe and compare-and-se
   let updateWhere;
   let history;
   const candidate = { id: 'candidate-1', stage: 'screening', converted_employee_id: null };
+  let findCount = 0;
   const tx = {
     candidates: {
-      findFirst: async () => candidate,
+      findFirst: async () => (++findCount === 1 ? candidate : { ...candidate, stage: 'offer' }),
       updateMany: async ({ where }) => { updateWhere = where; return { count: 1 }; },
-      findFirst: async () => ({ ...candidate, stage: 'offer' }),
     },
     candidate_stage_history: { create: async ({ data }) => { history = data; } },
   };

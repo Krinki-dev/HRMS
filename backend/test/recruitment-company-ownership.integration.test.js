@@ -93,15 +93,21 @@ test('recruitment requisitions reject foreign-company department, designation an
   });
 
   await t.test('requisition approvals enforce creator separation, pending-state CAS and reapproval after edits', async () => {
+    const approvalRequest = await recruitment.createRequisition(db, companyA.id, actor.id, {
+      jobTitle: 'Creator separation approval test',
+      departmentId: departmentA.id,
+      designationId: designationA.id,
+      branchId: branchA.id,
+    });
     await assert.rejects(
-      () => recruitment.approveRequisition(db, companyA.id, requisitionA.id, actor.id),
+      () => recruitment.approveRequisition(db, companyA.id, approvalRequest.id, actor.id),
       { message: 'REQUISITION_CREATOR_CANNOT_APPROVE' },
     );
-    const approved = await recruitment.approveRequisition(db, companyA.id, requisitionA.id, approver.id);
+    const approved = await recruitment.approveRequisition(db, companyA.id, approvalRequest.id, approver.id);
     assert.equal(approved.status, 'approved');
     assert.equal(approved.approved_by, approver.id);
 
-    const edited = await recruitment.updateRequisition(db, companyA.id, requisitionA.id, { jobTitle: 'Revised Company A requisition' });
+    const edited = await recruitment.updateRequisition(db, companyA.id, approvalRequest.id, { jobTitle: 'Revised Company A requisition' });
     assert.equal(edited.status, 'pending_approval');
     assert.equal(edited.approved_by, null);
 
