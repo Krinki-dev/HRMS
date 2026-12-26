@@ -86,3 +86,28 @@ test('Employee update request approval wires nested profile application inside t
   assert.match(approval, /await applyEmployeeProfileUpdateRequest\(tx, companyId, employeeId, \{\s*localAddr, permAddr, education, family, prevEmp,/);
   assert.match(approval, /await tx\.audit_logs\.updateMany\([\s\S]*action: 'update_approved'/);
 });
+
+
+test('Attendance shift update and delete forward companyId before shiftId', async () => {
+  const attendance = require('../modules/attendance/attendance.service');
+  const settings = require('../modules/settings/settings.service');
+  const originalUpdate = settings.updateShift;
+  const originalDelete = settings.deleteShift;
+  const calls = [];
+  settings.updateShift = async (...args) => { calls.push(['update', ...args]); return { updated: true }; };
+  settings.deleteShift = async (...args) => { calls.push(['delete', ...args]); return { deleted: true }; };
+  const db = {};
+  try {
+    await attendance.updateShift(db, 'shift-a', 'company-a', { name: 'Day' });
+    await attendance.deleteShift(db, 'shift-b', 'company-b');
+  } finally {
+    settings.updateShift = originalUpdate;
+    settings.deleteShift = originalDelete;
+  }
+  assert.deepEqual(calls.map(x => x.slice(0, 3)), [
+    ['update', db, 'company-a'],
+    ['delete', db, 'company-b'],
+  ]);
+  assert.equal(calls[0][3], 'shift-a');
+  assert.equal(calls[1][3], 'shift-b');
+});
