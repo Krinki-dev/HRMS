@@ -1230,5 +1230,7 @@ const employeeService = {
       orderBy: { first_name: 'asc' },
       select:  { id: true, first_name: true, last_name: true, employee_code: true },
     }),
+
+  validateEmployeeDateInvariants,
 };
 module.exports = employeeService;
