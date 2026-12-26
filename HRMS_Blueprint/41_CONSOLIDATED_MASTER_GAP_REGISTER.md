@@ -88,7 +88,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0043 | P1 | Fixed at source — legacy `/settings/db-config/test` handler now returns HTTP 410 and does not open a database connection; API regression verification remains | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0044 | P1 | Fixed at source for the reviewed Settings API — legacy DB-config GET/PUT now return HTTP 410, preventing the recorded unredacted URL/password response; regression verification remains | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0045 | P1 | **Complete (code changed)** — legacy Settings GET/PUT/test database-config endpoints return HTTP 410 without reading/writing tenant_db_config or opening direct Prisma connections; obsolete Database tab/component and references are removed from tenant Settings UI. | Self | Current branch source reviewed in backend/modules/settings/settings.controller.js, settings.routes.js, frontend/src/pages/settings/SettingsPage.jsx and backend/test/legacy-db-config-disabled.test.js; test not run in this cycle. Canonical storage migration/egress policy remains separately tracked under GAP-0003/GAP-0042. |
-| GAP-0046 | P1 | **Open — broad relational-integrity residual** — employee create/update validates department/designation/branch/manager ownership; Payroll self-payslips now filter related employee company; TDS declaration GET/POST now validate active employee under company; many module child references are service-validated. Remaining: exhaustive same-company parent/child reference inventory, composite FK/unique enforcement where feasible, and two-company corruption tests across all 87 operational models, routes, workers, exports and raw SQL. | Self | Current branch source reviewed in employees.service.js, payroll.routes.js and compliance.service.js; this is broader than the already-closed individual child-resource findings. |
+| GAP-0046 | P1 | **Partially addressed — Employee create/update and update-request approval validate/lock company-owned Employee references; Payroll self-payslip/CTC and Compliance TDS self-service now require the authenticated employee to be active, non-deleted and owned by the authenticated company.** Broad model-level scalar-reference inventory and all remaining reader/writer adversarial paths are still incomplete. | Self | Added TDS ownership tests in backend/test/compliance-tds-declaration-ownership.test.js; Payroll/ESS and Employee regression coverage added in the same PR. Exact-head Backend Tests pending; no cross-company database corruption was performed. |
 | GAP-0047 | P1 | **Complete under GAP-0120 for source + disposable PostgreSQL policy parity** — fresh bootstrap and upgrade apply tenant-scoped KYC RLS; legacy NULL-tenant rows remain platform-admin-only; application-role tests run as non-owner/non-BYPASSRLS and prove tenant isolation. | GAP-0120 | Production Central role ownership/BYPASSRLS and live pg_policies rollout inspection remain separate operations evidence; count once under GAP-0120. |
 | GAP-0048 | P1 | Fixed at source — bootstrap and upgrade SQL now contain matching Central RLS policies for the 17-model set; clean-install/upgrade catalog and deployed-role verification remain pending | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0049 | P2 | Open — static inventory found 30 of 55 declared operational relations without a declared FK-column index/unique index; actual catalog and query-plan impact are unknown | Self | Inherited audit record; not revalidated in this reconciliation |
@@ -248,22 +248,23 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 ## Counts and limits
 
-- Historical IDs represented: **161 / 161** (GAP-0001–GAP-0161).
-- IDs intentionally preserved: all 161.
-- Explicit duplicate/supersession/consolidation mappings: **11**. Confirmed one-task aliases/duplicates: GAP-0041→0003, GAP-0053→0035, GAP-0054→0034, GAP-0097→0039, GAP-0109→0091, GAP-0117→0082 and GAP-0154→0089. GAP-0052 remains scope expansion under GAP-0006; GAP-0059 remains residual scope under GAP-0032. GAP-0030 is not a defect under frozen architecture; GAP-0033 is superseded at source with residual runtime acceptance tracked separately.
-- The historical **143 canonical finding/workstream groups** were reconciled only for GAP-0001–GAP-0154. GAP-0155–GAP-0161 are seven additional source-adjudicated scopes; a complete 160-ID crosswalk has not been recalculated. Do not present 143 as the current total.
-- Verified-closed count from this reconciliation: **0**. This means no new closure is asserted here; it does not erase any prior verified status that may be evidenced elsewhere.
-- Priority/status counts are intentionally not published as release metrics because source rows are phase-specific and several summaries are inherited snapshots.
+- Historical IDs represented in the current master table: **200 / 200** (GAP-0001–GAP-0200).
+- Canonical tracking rows: **182**. Historical alias/duplicate/residual references: **18**; these remain for traceability and must not be counted as separate implementation work.
+- Current unresolved canonical worklist: **26 distinct GAPs** — **19 Open + 7 Partial**. Open/Partial labels overlap on GAP-0003; the distinct-ID count is 26.
+- Source corrections recorded in this work cycle: GAP-0071, GAP-0112, GAP-0165, GAP-0167, GAP-0168, GAP-0172, GAP-0173, GAP-0182, GAP-0183, GAP-0200, plus partial source hardening for GAP-0042 and GAP-0046. These are Fixed/Partially addressed in source — awaiting exact-head CI and applicable browser/integration acceptance, not Verified Closed.
+- Independent work classification after detailed review: **18** workstreams can proceed through source/test work without a new owner decision; **18** require owner decision, schema/migration/deployment approval, provider/infrastructure access or independent operational evidence. GAP-0006 (restore proof) and GAP-0193 (F&F asset-recovery schema/accounting semantics) are in the latter group.
+- The 88-model inventory remains **71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED**. This is a separate model-verification ledger, not a count of the 200 historical GAP IDs.
+- Do not treat a source change, aggregate CI pass or model-inventory parity as release acceptance. Only mark a GAP Verified Closed when its own acceptance evidence is present.
 
 ## Next minimum actions
 
-1. Complete the Platform Admin audit and consolidate all findings in this Master GAP Register; do not restart discovery for unrelated modules.
-2. After the audit, implement approved Platform Admin fixes together in the existing PR #34; do not create per-issue branches or PRs.
-3. Run shared Backend, Frontend and disposable PostgreSQL checks once per relevant source change, then map the evidence to all affected GAPs.
-4. Keep GAP-0004 and GAP-0006 as release blockers until paid promotion and restore are independently proven; keep GAP-0003 open until the canonical deployable PostgreSQL migration chain is committed.
+1. Finish the remaining self-contained source/test workstreams on the existing PR #34 branch, especially the 88-model/relation audit, integration/browser journeys and test skip/coverage reconciliation.
+2. Let automatic Backend, Frontend and disposable PostgreSQL workflows complete; inspect exact-head failures and fix source or fixtures without suppressing tests.
+3. Keep the 18 owner/operations-dependent workstreams open until the required product decision, infrastructure access, schema/deployment approval or independent evidence exists.
+4. Reconcile this register and the 88-model verification ledger after each batch; do not create duplicate findings or close aliases independently.
+5. Do not merge PR #34 until required CI is green, all release blockers are resolved or explicitly accepted, and the owner approves the merge.
 
-**Safety:** Documentation-only reconciliation. No application code, tests, schema, SQL, database, deployment, payment provider or customer data was changed or accessed.
-
+**Safety:** Source/test/documentation changes were made only on the existing PR #34 branch. No production/customer database operation, schema change, migration, deployment, external provider configuration, live payment, destructive action, manual workflow dispatch or PR merge was performed.
 
 
 ## Primary module ownership map — reconciled (2026-12-24)
@@ -2210,3 +2211,10 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - The shared tenant storage resolver now blocks known cloud metadata/link-local destinations, requires an exact comma-separated CUSTOMER_DATABASE_ALLOWED_HOSTS entry for external_cloud and explicitly configured cloud DB URLs, and rejects private/reserved literal IP targets for external-cloud connections. Customer local mode retains private-LAN/loopback support for customer-controlled servers while still rejecting metadata/link-local destinations.
 - Added regression cases for allowed host, non-allowlisted host, metadata IP and private external IP. Documented the allowlist in backend/.env.example and HRMS_Blueprint/25_TENANT_STORAGE_RESOLVER.md.
 - This does not close GAP-0042: a hostname allowlist cannot prevent DNS rebinding or pin the destination address. CUSTOMER_DATABASE_CONNECTIONS_ENABLED must remain false until deployment egress firewall policy is verified. No customer DB connection, DNS lookup, production configuration change or network test was performed.
+
+
+### Batch 158 — Payroll/Compliance employee identity binding (2026-12-26)
+
+- GAP-0046 was advanced to Partial: Payroll self-payslip/CTC and Compliance TDS declaration GET/POST now independently resolve the authenticated employee using employee_id + company_id + deleted_at IS NULL + status IN (active, probation, notice) before child-table access or write. TDS controller returns 403 for a missing/inactive/foreign employee instead of a generic 500.
+- Added backend/test/compliance-tds-declaration-ownership.test.js for positive company-bound reads and negative foreign/deleted/terminal cases, including no child read/write on failed Employee validation.
+- The wider 88-model scalar-reference inventory remains open; this batch does not close GAP-0046. Automatic Backend CI is pending for the new commit.
