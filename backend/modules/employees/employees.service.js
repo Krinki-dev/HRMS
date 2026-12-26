@@ -56,6 +56,30 @@ async function writeSensitiveAccessAudit(tx, { companyId, userId, employeeId, re
   }
 }
 
+function parseOptionalEmployeeDate(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) throw new Error('INVALID_EMPLOYMENT_DATE');
+  return parsed;
+}
+
+function validateEmployeeDateInvariants(data, existing = {}) {
+  const dob = data.dateOfBirth !== undefined ? parseOptionalEmployeeDate(data.dateOfBirth) : existing.date_of_birth;
+  const joining = data.dateOfJoining !== undefined ? parseOptionalEmployeeDate(data.dateOfJoining) : existing.date_of_joining;
+  const leaving = data.dateOfLeaving !== undefined ? parseOptionalEmployeeDate(data.dateOfLeaving) : existing.date_of_leaving;
+  const probation = data.probationEndDate !== undefined ? parseOptionalEmployeeDate(data.probationEndDate) : existing.probation_end_date;
+  const confirmation = data.confirmationDate !== undefined ? parseOptionalEmployeeDate(data.confirmationDate) : existing.confirmation_date;
+  const day = (value) => value ? new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime() : null;
+  const today = new Date();
+  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  if (dob && day(dob) >= todayDay) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (dob && joining && day(dob) >= day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (joining && leaving && day(leaving) < day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (joining && probation && day(probation) < day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (joining && confirmation && day(confirmation) < day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+}
+
 async function generateEmployeeCode(db, companyId) {
   logger.debug(`${THEME.ICONS.PROCESS} Generating new unique employee code for company ${companyId}`);
   if (typeof db.$queryRaw === 'function') {
@@ -273,6 +297,7 @@ const employeeService = {
   },
 
   create: async (db, companyId, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    validateEmployeeDateInvariants(data, { date_of_joining: data.dateOfJoining ? new Date(data.dateOfJoining) : new Date() });
     const employeeCode = data.employeeCode?.trim() || await generateEmployeeCode(tx, companyId);
     await assertCompanyReferences(tx, companyId, data);
 
@@ -349,6 +374,7 @@ const employeeService = {
       where: { id, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
+    validateEmployeeDateInvariants(data, emp);
     if (data.status !== undefined
       && TERMINAL_EMPLOYMENT_STATUSES.has(String(emp.status || '').toLowerCase())
       && !TERMINAL_EMPLOYMENT_STATUSES.has(String(data.status || '').toLowerCase())) {
