@@ -498,15 +498,11 @@ const employeeService = {
     });
     if (!emp) throw new Error('NOT_FOUND_OR_NOT_DELETED');
 
-    const completedExit = await tx.employee_exits.findFirst({
-      where: {
-        employee_id: id,
-        employee: { company_id: companyId },
-        OR: [{ status: 'completed' }, { fnf_processed: true }],
-      },
-      select: { id: true },
+    const existingExit = await tx.employee_exits.findFirst({
+      where: { employee_id: id, employee: { company_id: companyId } },
+      select: { id: true, status: true, fnf_processed: true },
     });
-    if (completedExit) throw new Error('EMPLOYEE_EXIT_COMPLETED');
+    if (existingExit) throw new Error('EMPLOYEE_EXIT_COMPLETED');
 
     logger.info(`${THEME.ICONS.SUCCESS} Restoring employee: ${emp.employee_code}`);
     const employeeUpdate = await tx.employees.updateMany({
