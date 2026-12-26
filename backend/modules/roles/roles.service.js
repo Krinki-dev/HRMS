@@ -40,6 +40,17 @@ const safeJSON = (str, fb = {}) => {
   try { return JSON.parse(str); } catch { return fb; }
 };
 
+const normalizeRoleName = (value) => typeof value === 'string' ? value.trim().toLowerCase().replace(/[\\s-]+/g, '_') : '';
+const assertPermissionCeiling = (requestedPermissions, actorPermissions) => {
+  const requested = safeJSON(requestedPermissions, null);
+  const allowed = safeJSON(actorPermissions, null);
+  if (!requested || typeof requested !== 'object' || Array.isArray(requested) || !allowed || typeof allowed !== 'object' || Array.isArray(allowed)) throw new Error('INVALID_ROLE_PERMISSIONS');
+  for (const [module, actions] of Object.entries(requested)) {
+    if (!actions || typeof actions !== 'object' || Array.isArray(actions)) throw new Error('INVALID_ROLE_PERMISSIONS');
+    for (const [action, enabled] of Object.entries(actions)) if (enabled === true && allowed[module]?.[action] !== true) throw new Error('ROLE_PERMISSION_ESCALATION');
+  }
+};
+
 const rolesService = {
 
   list: async (db, companyId) => {
@@ -70,8 +81,9 @@ const rolesService = {
     }));
   },
 
-  create: async (db, companyId, data) => {
+  create: async (db, companyId, data, actorPermissions) => {
     if (!data.name?.trim()) throw new Error('NAME_REQUIRED');
+    if (actorPermissions !== undefined) assertPermissionCeiling(data.permissions || {}, actorPermissions);
 
     const exists = await db.roles.findFirst({
       where: { company_id: companyId, name: data.name.trim(), deleted_at: null },
@@ -91,7 +103,8 @@ const rolesService = {
     });
   },
 
-  update: async (db, companyId, id, data) => db.$transaction(async (tx) => {
+  update: async (db, companyId, id, data, actorPermissions) => db.$transaction(async (tx) => {
+    if (data.permissions !== undefined && actorPermissions !== undefined) assertPermissionCeiling(data.permissions, actorPermissions);
     // Serialize role edits/deletion/assignment against this company-owned row.
     const lockedRoles = await tx.$queryRaw`
       SELECT id, is_system, name, description, permissions
@@ -145,11 +158,12 @@ const rolesService = {
     return tx.roles.findFirst({ where: { id, company_id: companyId } });
   }),
 
-  assignRole: async (db, companyId, userId, roleId) => db.$transaction(async (tx) => {
+  assignRole: async (db, companyId, userId, roleId, actorContext = {}) => db.$transaction(async (tx) => {
+    if (actorContext.actorUserId && userId === actorContext.actorUserId) throw new Error('SELF_ROLE_ASSIGNMENT_FORBIDDEN');
     // Lock the destination role first. remove() takes the same lock before its
     // in-use check, so a role cannot be deleted between validation and assign.
     const lockedRoles = await tx.$queryRaw`
-      SELECT id
+      SELECT id, name, is_system
       FROM roles
       WHERE id = ${roleId}
         AND deleted_at IS NULL
@@ -157,6 +171,9 @@ const rolesService = {
       FOR UPDATE
     `;
     if (!lockedRoles[0]) throw new Error('ROLE_NOT_FOUND');
+    const targetIsSuperAdmin = lockedRoles[0].is_system === true && normalizeRoleName(lockedRoles[0].name) === 'super_admin';
+    const actorIsSuperAdmin = actorContext.isPlatformAdmin === true || (actorContext.actorRole?.is_system === true && normalizeRoleName(actorContext.actorRole?.name) === 'super_admin');
+    if (targetIsSuperAdmin && !actorIsSuperAdmin) throw new Error('SYSTEM_ROLE_ASSIGNMENT_FORBIDDEN');
 
     // Lock and revalidate the target user in the same transaction as the write.
     const lockedUsers = await tx.$queryRaw`
