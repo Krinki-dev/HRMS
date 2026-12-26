@@ -31,6 +31,7 @@ test('ESS Payslips uses the authenticated employee ID and employee-only CTC endp
   assert.match(routes, /router\.get\('\/my-salary',[\s\S]*?requireActiveSessionEmployee\(req, res\)/);
   assert.match(routes, /employee_salaries\.findFirst\([\s\S]*?employee_id: empId,[\s\S]*?employee: \{ company_id: req\.user\.companyId, deleted_at: null \}/);
   assert.match(routes, /select: \{ ctc_annual: true \}/);
+  assert.match(routes, /effective_from: \{ lte: new Date\(\) \}/);
 });
 
 test('employee unmask audits inside its transaction and never uses the fail-open audit helper', () => {
