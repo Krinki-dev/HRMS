@@ -92,6 +92,14 @@ const employeeExitService = {
     if (!Number.isInteger(noticePeriodDays) || noticePeriodDays < 0 || noticePeriodDays > 3650) throw new Error('INVALID_NOTICE_PERIOD');
     return db.$transaction(async (tx) => {
       const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
+      if (employee.date_of_joining) {
+        const joiningDay = new Date(employee.date_of_joining);
+        const leavingDay = new Date(lastWorkingDate);
+        if (new Date(leavingDay.getFullYear(), leavingDay.getMonth(), leavingDay.getDate())
+          < new Date(joiningDay.getFullYear(), joiningDay.getMonth(), joiningDay.getDate())) {
+          throw new Error('LAST_WORKING_DATE_BEFORE_JOINING');
+        }
+      }
       if (['terminated', 'resigned', 'retired'].includes(employee.status)) throw new Error('EMPLOYEE_ALREADY_EXITED');
       const existing = await tx.employee_exits.findFirst({
         where: { employee_id: employeeId, employee: { company_id: companyId, deleted_at: null }, status: { not: 'completed' } },
