@@ -181,7 +181,7 @@ const payrollService = {
   },
 
   processRun: async (db, runId, companyId, processedBy) => {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 5; attempt++) {
       try {
         return await db.$transaction(async (tx) => {
         const run = await tx.payroll_runs.findFirst({
@@ -551,7 +551,10 @@ const payrollService = {
         return { run: updatedRun, payslipCount: payslips.length };
         }, { isolationLevel: 'Serializable' });
       } catch (error) {
-        if (error.code === 'P2034' && attempt < 2) continue;
+        if (error.code === 'P2034' && attempt < 4) {
+          await new Promise((resolve) => setTimeout(resolve, 25 * (2 ** attempt)));
+          continue;
+        }
         if (error.code === 'P2034') throw new Error('RUN_ALREADY_PROCESSING');
         throw error;
       }
