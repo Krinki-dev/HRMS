@@ -199,6 +199,7 @@ const ctrl = {
       sendSuccess(res, await svc.generateLWFReturn(req.db, req.user.companyId, parseInt(month), parseInt(year)));
     } catch (e) {
       if (e.message === 'NO_PAYROLL') return sendError(res, ERROR_CODES.NOT_FOUND, 'No payroll found for this period.', 404);
+      if (e.message === 'PAYROLL_NOT_LOCKED') return sendError(res, ERROR_CODES.VALIDATION, 'Payroll must be processed before generating the LWF return.');
       console.error('[Compliance/generateLWFReturn]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'LWF return generation failed.', 500);
     }

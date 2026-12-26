@@ -545,6 +545,12 @@ const complianceService = {
     const payslips = await db.payslips.findMany({
       where: {
         employee: { company_id: companyId, deleted_at: null },
+        payroll_run: {
+          is: {
+            company_id: companyId,
+            status: { in: ['locked', 'published'] },
+          },
+        },
         OR: [
           { year: startYear, month: { in: [4, 5, 6, 7, 8, 9, 10, 11, 12] } },
           { year: endYear,   month: { in: [1, 2, 3] } },
@@ -632,6 +638,7 @@ const complianceService = {
       totalEmployees:   employees.length,
       totalLWFEmployee: employees.reduce((s, e) => s + e.lwfEmployee, 0),
       totalLWFEmployer: employees.reduce((s, e) => s + e.lwfEmployer, 0),
+      payrollStatus:    run.status,
     };
     summary.grandTotal = summary.totalLWFEmployee + summary.totalLWFEmployer;
 
@@ -641,6 +648,7 @@ const complianceService = {
   generateLWFReturn: async (db, companyId, month, year) => {
     const data = await complianceService.lwfSummary(db, companyId, month, year);
     if (!data.hasPayroll) throw new Error('NO_PAYROLL');
+    if (!data.summary || data.summary.payrollStatus === 'draft') throw new Error('PAYROLL_NOT_LOCKED');
     return data;
   },
 

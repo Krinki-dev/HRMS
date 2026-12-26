@@ -84,3 +84,43 @@ test('compliance PT, TDS and LWF employee-level outputs require sensitive-data p
   assert.match(routes, /router\\.get\\s*\\('\\/lwf',\\s*can\\('view'\\),\\s*perm\\.checkSensitivePermission\\('employees', 'view_sensitive'\\),\\s*ctrl\\.lwfSummary\\)/);
   assert.match(routes, /router\\.post\\('\\/lwf\\/return',\\s*can\\('create'\\),\\s*perm\\.checkSensitivePermission\\('employees', 'view_sensitive'\\),\\s*ctrl\\.generateLWFReturn\\)/);
 });
+
+
+test('Form 16 includes only locked or published payroll runs', async () => {
+  let query;
+  const db = {
+    payslips: {
+      findMany: async (args) => {
+        query = args;
+        return [];
+      },
+    },
+  };
+
+  const result = await complianceService.generateForm16(db, 'company-a', '2026-2027');
+  assert.deepEqual(query.where.payroll_run, {
+    is: {
+      company_id: 'company-a',
+      status: { in: ['locked', 'published'] },
+    },
+  });
+  assert.deepEqual(result.employees, []);
+});
+
+test('LWF return exposes payroll status and rejects draft payroll', async () => {
+  const db = {
+    payroll_runs: {
+      findFirst: async () => ({ id: 'run-a', status: 'draft' }),
+    },
+    payslips: {
+      findMany: async () => [],
+    },
+  };
+
+  const summary = await complianceService.lwfSummary(db, 'company-a', 5, 2027);
+  assert.equal(summary.summary.payrollStatus, 'draft');
+  await assert.rejects(
+    () => complianceService.generateLWFReturn(db, 'company-a', 5, 2027),
+    { message: 'PAYROLL_NOT_LOCKED' },
+  );
+});
