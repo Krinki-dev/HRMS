@@ -18,7 +18,7 @@ async function waitForServer(child, timeoutMs = 30000) {
   throw new Error('Vite did not become ready within 30 seconds');
 }
 
-test('Employee self-profile, Payslips and leave application render without the employees.view permission', { timeout: 90000 }, async (t) => {
+test('Employee dashboard attendance, self-profile, Payslips and leave application render without the employees.view permission', { timeout: 90000 }, async (t) => {
   const server = spawn('npm', ['run', 'dev', '--', '--host', '0.0.0.0', '--port', '4174', '--strictPort'], {
     stdio: 'ignore',
     shell: process.platform === 'win32',
@@ -74,6 +74,8 @@ test('Employee self-profile, Payslips and leave application render without the e
         dateOfJoining: '2024-01-15', status: 'active',
         department: { name: 'Engineering' }, designation: { name: 'Analyst' }, branch: { name: 'Delhi' },
       };
+    } else if (url.pathname.endsWith('/attendance')) {
+      data = [{ id: 'attendance-a', date: '2026-12-21T00:00:00.000Z', status: 'present', check_in: '2026-12-21T03:30:00.000Z', check_out: '2026-12-21T12:30:00.000Z' }];
     } else if (url.pathname.endsWith('/payroll/my-salary')) {
       data = { ctcAnnual: 12000000 };
     } else if (url.pathname.endsWith('/payroll/my-payslips')) {
@@ -90,6 +92,11 @@ test('Employee self-profile, Payslips and leave application render without the e
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) });
   });
+
+  await page.goto(`${BASE_URL}/ess`);
+  await page.getByText('This week', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByText('present', { exact: true }).waitFor({ state: 'visible' });
+  assert.ok(requested.includes('/api/v1/attendance'));
 
   await page.goto(`${BASE_URL}/ess/profile`);
   await page.getByText('My profile', { exact: true }).waitFor({ state: 'visible' });
