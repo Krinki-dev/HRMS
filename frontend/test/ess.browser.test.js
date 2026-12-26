@@ -89,7 +89,7 @@ test('Employee self-profile and Payslips render without the employees.view permi
   await page.goto(`${BASE_URL}/ess/payslips`);
   await page.getByText('Annual CTC', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('₹1,20,000', { exact: true }).waitFor({ state: 'visible' });
-  await page.getByText('₹85,000', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('cell', { name: '₹85,000' }).waitFor({ state: 'visible' });
 
   assert.ok(requested.includes('/api/v1/employees/me'));
   assert.ok(requested.includes('/api/v1/payroll/my-salary'));
