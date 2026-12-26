@@ -143,7 +143,7 @@ export default function CandidateVerificationPage() {
             {selectedMethod && selectedMethod !== 'alternative_id' && (
               <label className="mt-5 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-slate-800">
                 <input type="checkbox" checked={aadhaarConsentAccepted} onChange={(e) => setAadhaarConsentAccepted(e.target.checked)} className="mt-1" />
-                <span>I agree to continue with the Aadhaar route for the stated pre-employment identity-verification purpose. I understand this records my initial consent preference only: no Aadhaar file is collected or verified now. Before any upload, I will receive the final retention, recipient and grievance details and be asked for consent again. I can withdraw this preference or choose the alternative route.</span>
+                <span>I agree to continue with the Aadhaar route for the stated {session.subjectType === 'employee' ? 'employee identity-verification' : 'pre-employment identity-verification'} purpose. I understand this records my initial consent preference only: no Aadhaar file is collected or verified now. Before any upload, I will receive the final retention, recipient and grievance details and be asked for consent again. I can withdraw this preference or choose the alternative route.</span>
               </label>
             )}
 
