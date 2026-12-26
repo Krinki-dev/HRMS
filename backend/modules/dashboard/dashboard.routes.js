@@ -2,10 +2,15 @@
 const router  = express.Router();
 const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
+const requireSettingsAdminRole = require('../../shared/middleware/requireSettingsAdminRole');
+const { checkPermission } = require('../../shared/middleware/permission');
 const { sendSuccess, sendError } = require('../../shared/utils/response');
 
 router.use(auth);
 router.use(requireCompanyContext);
+// Company-wide HR statistics and audit activity are restricted to protected
+// HR-admin system roles, with an explicit reports.view permission as defense in depth.
+router.use(requireSettingsAdminRole, checkPermission('reports', 'view'));
 
 router.get('/stats', async (req, res) => {
   try {
@@ -118,8 +123,6 @@ router.get('/stats', async (req, res) => {
         .map(e => ({
           id:   e.id,
           name: `${e.first_name} ${e.last_name}`.trim(),
-          code: e.employee_code,
-          dob:  e.date_of_birth,
         }));
     } catch (e) {
       console.error('[Dashboard/stats] upcomingBirthdays failed:', e.message);

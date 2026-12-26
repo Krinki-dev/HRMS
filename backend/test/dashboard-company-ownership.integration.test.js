@@ -4,6 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const DATABASE_URL = process.env.OPERATIONAL_RESTRICTED_TEST_DATABASE_URL;
+const requireSettingsAdminRole = require('../shared/middleware/requireSettingsAdminRole');
+const { checkPermission } = require('../shared/middleware/permission');
+const dashboardRoutesSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '../modules/dashboard/dashboard.routes.js'), 'utf8');
 
 function responseRecorder() {
   return {
@@ -11,6 +14,26 @@ function responseRecorder() {
     json(body) { this.body = body; return this; },
   };
 }
+
+
+test('dashboard routes require protected HR-admin identity and reports.view permission', () => {
+  assert.match(dashboardRoutesSource, /router\.use\(requireSettingsAdminRole, checkPermission\('reports', 'view'\)\)/);
+  const invoke = (roleName, isSystem) => {
+    const req = {
+      user: { id: 'dashboard-actor', role: roleName, permissions: { reports: { view: true } } },
+      operationalUser: { role: { name: roleName, is_system: isSystem } },
+    };
+    const res = responseRecorder();
+    let nextCalled = false;
+    requireSettingsAdminRole(req, res, () => {
+      checkPermission('reports', 'view')(req, res, () => { nextCalled = true; });
+    });
+    return { req, res, nextCalled };
+  };
+  assert.equal(invoke('Employee', true).nextCalled, false);
+  assert.equal(invoke('HR Admin', false).nextCalled, false);
+  assert.equal(invoke('HR Admin', true).nextCalled, true);
+});
 
 test('dashboard statistics and activity are isolated by authenticated company', {
   skip: !DATABASE_URL && 'OPERATIONAL_RESTRICTED_TEST_DATABASE_URL is not configured',
@@ -102,7 +125,7 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     assert.equal(res.body.data.onLeaveToday, 1);
     assert.equal(res.body.data.openPositions, 1);
     assert.equal(res.body.data.pendingLeaves, 1);
-    assert.deepEqual(res.body.data.upcomingBirthdays.map((employee) => employee.id), [employeeA.id]);
+    assert.deepEqual(res.body.data.upcomingBirthdays, [{ id: employeeA.id, name: 'Asha Rao' }]);
   });
 
   await t.test('activity feed returns only audit rows and actors from the authenticated company', async () => {
