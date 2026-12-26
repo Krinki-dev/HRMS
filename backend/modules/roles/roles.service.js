@@ -40,7 +40,7 @@ const safeJSON = (str, fb = {}) => {
   try { return JSON.parse(str); } catch { return fb; }
 };
 
-const normalizeRoleName = (value) => typeof value === 'string' ? value.trim().toLowerCase().replace(/[\\s-]+/g, '_') : '';
+const normalizeRoleName = (value) => typeof value === 'string' ? value.trim().toLowerCase().replace(/[\s-]+/g, '_') : '';
 const assertPermissionCeiling = (requestedPermissions, actorPermissions) => {
   const requested = safeJSON(requestedPermissions, null);
   const allowed = safeJSON(actorPermissions, null);

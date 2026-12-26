@@ -2105,3 +2105,5 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Controller maps escalation/validation failures to 403/400. Added restricted PostgreSQL integration coverage for self-assignment, HR Admin-to-Super-Admin assignment, allowed Super Admin assignment, and create/update permission-ceiling bypass attempts.
 - Existing internal service callers without actor context retain their trusted service contract; mounted HTTP mutation routes now supply and enforce actor context.
 - Exact-head Backend Tests, Frontend Build and PostgreSQL CI remain pending; no live role was created or assigned.
+
+- Follow-up: corrected role-name normalization regex to match whitespace and hyphens (single `\s` escape) before CI verification.
