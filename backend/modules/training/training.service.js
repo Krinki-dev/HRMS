@@ -1,6 +1,21 @@
+async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
+  if (isHR) return { employeeIds: null, departmentId: null };
+  if (!managerEmployeeId) return { employeeIds: [], departmentId: null };
+  const manager = await db.employees.findFirst({
+    where: { id: managerEmployeeId, company_id: companyId, deleted_at: null },
+    select: { id: true, department_id: true },
+  });
+  if (!manager) return { employeeIds: [], departmentId: null };
+  const reports = await db.employees.findMany({
+    where: { company_id: companyId, reporting_to: manager.id, deleted_at: null },
+    select: { id: true },
+  });
+  return { employeeIds: reports.map((employee) => employee.id), departmentId: manager.department_id };
+}
+
 ﻿const trainingService = {
 
-  list: async (db, companyId, { status, upcoming } = {}) => {
+  list: async (db, companyId, { status, upcoming } = {}, managerEmployeeId = null, isHR = false) => {
     const where = { company_id: companyId, deleted_at: null };
     if (status) where.status = status;
     if (upcoming) where.start_date = { gte: new Date() };
@@ -8,15 +23,35 @@
       where,
       orderBy: { start_date: 'asc' },
     });
-    const trainingIds = trainings.map((training) => training.id);
+    const scope = await getTrainingManagerScope(db, companyId, managerEmployeeId, isHR);
+    let employeeIds = scope.employeeIds;
+    if (isHR) {
+      const companyEmployees = await db.employees.findMany({
+        where: { company_id: companyId, deleted_at: null },
+        select: { id: true },
+      });
+      employeeIds = companyEmployees.map((employee) => employee.id);
+    }
+    let visibleTrainings = trainings;
+    if (!isHR) {
+      const teamNominations = employeeIds.length ? await db.training_nominations.findMany({
+        where: { employee_id: { in: employeeIds }, training: { company_id: companyId, deleted_at: null } },
+        select: { training_id: true },
+      }) : [];
+      const teamTrainingIds = new Set(teamNominations.map((row) => row.training_id));
+      visibleTrainings = trainings.filter((training) =>
+        !training.target_dept_id
+        || training.target_dept_id === scope.departmentId
+        || teamTrainingIds.has(training.id)
+      );
+    }
+    const trainingIds = visibleTrainings.map((training) => training.id);
     if (!trainingIds.length) return [];
-    const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    const employeeIds = companyEmployees.map((employee) => employee.id);
     if (!employeeIds.length) {
-      return trainings.map((training) => ({ ...training, _count: { nominations: 0, attendance: 0 } }));
+      return visibleTrainings.map((training) => ({ ...training, _count: { nominations: 0, attendance: 0 } }));
+    }
+    if (!employeeIds.length) {
+      return visibleTrainings.map((training) => ({ ...training, _count: { nominations: 0, attendance: 0 } }));
     }
     const [nominationCounts, attendanceCounts] = await Promise.all([
       db.training_nominations.groupBy({
@@ -93,7 +128,7 @@
     });
   }),
 
-  get: async (db, companyId, id) => {
+  get: async (db, companyId, id, managerEmployeeId = null, isHR = false) => {
     const t = await db.trainings.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
       include: {
@@ -104,10 +139,21 @@
     });
     if (!t) throw new Error('NOT_FOUND');
 
+    const scope = await getTrainingManagerScope(db, companyId, managerEmployeeId, isHR);
+    const scopeIds = isHR ? null : new Set(scope.employeeIds);
+    const visibleToManager = isHR
+      || !t.target_dept_id
+      || t.target_dept_id === scope.departmentId
+      || t.nominations.some((nomination) => scopeIds.has(nomination.employee_id));
+    if (!visibleToManager) throw new Error('NOT_FOUND');
+
+    const scopedNominations = isHR ? t.nominations : t.nominations.filter((row) => scopeIds.has(row.employee_id));
+    const scopedAttendance = isHR ? t.attendance : t.attendance.filter((row) => scopeIds.has(row.employee_id));
+    const scopedFeedback = isHR ? t.feedback : t.feedback.filter((row) => scopeIds.has(row.employee_id));
     const empIds = [...new Set([
-      ...t.nominations.map(n => n.employee_id),
-      ...t.attendance.map(a => a.employee_id),
-      ...t.feedback.map(f => f.employee_id),
+      ...scopedNominations.map(n => n.employee_id),
+      ...scopedAttendance.map(a => a.employee_id),
+      ...scopedFeedback.map(f => f.employee_id),
     ])];
     const emps = await db.employees.findMany({
       where: { id: { in: empIds }, company_id: companyId },
@@ -115,11 +161,11 @@
     });
     const empMap = Object.fromEntries(emps.map(({ deleted_at, ...employee }) => [employee.id, employee]));
     const activeEmployeeIds = new Set(emps.filter((employee) => !employee.deleted_at).map((employee) => employee.id));
-    const ownedNominations = t.nominations.filter(n => activeEmployeeIds.has(n.employee_id));
-    const ownedAttendance = t.attendance.filter(a => activeEmployeeIds.has(a.employee_id));
+    const ownedNominations = scopedNominations.filter(n => activeEmployeeIds.has(n.employee_id));
+    const ownedAttendance = scopedAttendance.filter(a => activeEmployeeIds.has(a.employee_id));
     // Feedback is historical employee-authored data: retain soft-deleted authors
     // from this company, but never expose feedback linked to a foreign employee.
-    const ownedFeedback = t.feedback.filter(f => empMap[f.employee_id]);
+    const ownedFeedback = scopedFeedback.filter(f => empMap[f.employee_id]);
 
     return {
       ...t,
@@ -161,11 +207,15 @@
     return db.trainings.findFirst({ where: { id, company_id: companyId } });
   },
 
-  listNominations: async (db, companyId, trainingId) => {
+  listNominations: async (db, companyId, trainingId, managerEmployeeId = null, isHR = false) => {
     const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
     if (!training) throw new Error('NOT_FOUND');
+    const scope = await getTrainingManagerScope(db, companyId, managerEmployeeId, isHR);
     const rows = await db.training_nominations.findMany({
-      where: { training_id: training.id },
+      where: {
+        training_id: training.id,
+        ...(!isHR ? { employee_id: { in: scope.employeeIds } } : {}),
+      },
       orderBy: { created_at: 'asc' },
     });
     const employeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))];
@@ -178,7 +228,7 @@
     return rows.filter((row) => ownedIds.has(row.employee_id));
   },
 
-  nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy }) => db.$transaction(async (tx) => {
+  nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy, managerEmployeeId = null, isHR = false }) => db.$transaction(async (tx) => {
     if (!Array.isArray(employeeIds)) throw new Error('INVALID_NOMINATION_LIST');
     const training = await tx.trainings.findFirst({
       where: { id: trainingId, company_id: companyId, deleted_at: null },
@@ -199,6 +249,10 @@
       select: { id: true },
     }) : [];
     if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
+    const scope = await getTrainingManagerScope(tx, companyId, managerEmployeeId, isHR);
+    if (!isHR && uniqueEmployeeIds.some((employeeId) => !scope.employeeIds.includes(employeeId))) {
+      throw new Error('NOT_FOUND');
+    }
 
     const lockKey = `training-nomination-capacity:${companyId}:${training.id}`;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
@@ -233,17 +287,19 @@
     return results;
   }),
 
-  removeNomination: async (db, companyId, trainingId, empId) => {
+  removeNomination: async (db, companyId, trainingId, empId, managerEmployeeId = null, isHR = false) => {
     const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
     if (!training) throw new Error('NOT_FOUND');
-    const employee = await db.employees.findFirst({ where: { id: empId, company_id: companyId }, select: { id: true } });
+    const employee = await db.employees.findFirst({ where: { id: empId, company_id: companyId, deleted_at: null }, select: { id: true } });
     if (!employee) throw new Error('NOT_FOUND');
+    const scope = await getTrainingManagerScope(db, companyId, managerEmployeeId, isHR);
+    if (!isHR && !scope.employeeIds.includes(empId)) throw new Error('NOT_FOUND');
     return db.training_nominations.deleteMany({
       where: { training_id: training.id, employee_id: employee.id },
     });
   },
 
-  markAttendance: async (db, companyId, trainingId, records = []) => db.$transaction(async (tx) => {
+  markAttendance: async (db, companyId, trainingId, records = [], managerEmployeeId = null, isHR = false) => db.$transaction(async (tx) => {
     if (!Array.isArray(records) || records.length === 0) throw new Error('ATTENDANCE_RECORDS_REQUIRED');
     if (records.some((record) => !record || typeof record.employeeId !== 'string' || typeof record.attended !== 'boolean')) {
       throw new Error('INVALID_ATTENDANCE_RECORD');
@@ -263,6 +319,10 @@
       select: { id: true },
     }) : [];
     if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
+    const scope = await getTrainingManagerScope(tx, companyId, managerEmployeeId, isHR);
+    if (!isHR && uniqueEmployeeIds.some((employeeId) => !scope.employeeIds.includes(employeeId))) {
+      throw new Error('NOT_FOUND');
+    }
 
     const nominations = await tx.training_nominations.findMany({
       where: { training_id: training.id, employee_id: { in: uniqueEmployeeIds } },

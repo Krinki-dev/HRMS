@@ -20,7 +20,7 @@ test('training nominations and attendance cannot reference another company emplo
     data: { company_id: companyB.id, employee_code: 'TRAIN-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
   });
   const employeeC = await db.employees.create({
-    data: { company_id: companyA.id, employee_code: 'TRAIN-A-002', first_name: 'Charu', last_name: 'Mehta', status: 'active' },
+    data: { company_id: companyA.id, employee_code: 'TRAIN-A-002', first_name: 'Charu', last_name: 'Mehta', status: 'active', reporting_to: employeeA.id },
   });
   const departmentA = await db.departments.create({ data: { company_id: companyA.id, name: 'Training Department A' } });
   const departmentB = await db.departments.create({ data: { company_id: companyB.id, name: 'Training Department B' } });
@@ -86,11 +86,11 @@ test('training nominations and attendance cannot reference another company emplo
   assert.equal(updatedTraining.name, 'Company A training updated');
 
   await assert.rejects(
-    () => trainingService.markAttendance(db, companyA.id, training.id, []),
+    () => trainingService.markAttendance(db, companyA.id, training.id, [], null, true),
     { message: 'ATTENDANCE_RECORDS_REQUIRED' },
   );
   await assert.rejects(
-    () => trainingService.markAttendance(db, companyA.id, training.id, [{ employeeId: employeeC.id, attended: true }]),
+    () => trainingService.markAttendance(db, companyA.id, training.id, [{ employeeId: employeeC.id, attended: true }], null, true),
     { message: 'NOT_NOMINATED' },
   );
   await assert.rejects(
@@ -107,7 +107,7 @@ test('training nominations and attendance cannot reference another company emplo
 
   const marked = await trainingService.markAttendance(db, companyA.id, training.id, [
     { employeeId: employeeA.id, attended: true, hoursAttended: 2 },
-  ]);
+  ], null, true);
   assert.equal(marked.length, 1);
   assert.equal(marked[0].attended, true);
   const completedTraining = await db.trainings.findFirst({
@@ -122,35 +122,55 @@ test('training nominations and attendance cannot reference another company emplo
   });
   assert.equal(updatedFeedback.comments, 'Updated same-company feedback');
 
-  const listedTrainings = await trainingService.list(db, companyA.id);
+  const listedTrainings = await trainingService.list(db, companyA.id, {}, null, true);
   const listedTraining = listedTrainings.find((row) => row.id === training.id);
-  assert.deepEqual(listedTraining._count, { nominations: 1, attendance: 1 });
+  assert.deepEqual(listedTraining._count, { nominations: 2, attendance: 2 });
 
-  const nominations = await trainingService.listNominations(db, companyA.id, training.id);
-  assert.deepEqual(nominations.map((row) => row.employee_id), [employeeA.id]);
+  const nominations = await trainingService.listNominations(db, companyA.id, training.id, null, true);
+  assert.deepEqual(nominations.map((row) => row.employee_id).sort(), [employeeA.id, employeeC.id].sort());
+
+  await t.test('training management only exposes direct-report participant data to managers', async () => {
+    const managerTrainings = await trainingService.list(db, companyA.id, {}, employeeA.id, false);
+    const managerTraining = managerTrainings.find((row) => row.id === training.id);
+    assert.deepEqual(managerTraining._count, { nominations: 1, attendance: 1 });
+    const managerNominations = await trainingService.listNominations(db, companyA.id, training.id, employeeA.id, false);
+    assert.deepEqual(managerNominations.map((row) => row.employee_id), [employeeC.id]);
+    const managerDetail = await trainingService.get(db, companyA.id, training.id, employeeA.id, false);
+    assert.deepEqual(managerDetail.nominations.map((row) => row.employee_id), [employeeC.id]);
+    assert.deepEqual(managerDetail.attendance.map((row) => row.employee_id), [employeeC.id]);
+    await assert.rejects(
+      () => trainingService.markAttendance(db, companyA.id, training.id, [{ employeeId: employeeA.id, attended: true }], employeeA.id, false),
+      { message: 'NOT_FOUND' },
+    );
+    await assert.rejects(
+      () => trainingService.nominate(db, companyA.id, training.id, { employeeIds: [employeeA.id], nominatedBy: null, managerEmployeeId: employeeA.id, isHR: false }),
+      { message: 'NOT_FOUND' },
+    );
+  });
+
 
   await t.test('training detail hides feedback authored by a foreign-company employee', async () => {
-    const detail = await trainingService.get(db, companyA.id, training.id);
+    const detail = await trainingService.get(db, companyA.id, training.id, null, true);
     assert.deepEqual(detail.feedback.map((row) => row.id), [feedbackA.id]);
     assert.equal(detail.feedback.some((row) => row.comments === 'Company B private feedback'), false);
   });
 
   await assert.rejects(
-    () => trainingService.nominate(db, companyA.id, training.id, { employeeIds: [employeeB.id], nominatedBy: null }),
+    () => trainingService.nominate(db, companyA.id, training.id, { employeeIds: [employeeB.id], nominatedBy: null, isHR: true }),
     { message: 'NOT_FOUND' },
   );
 
   await t.test('training capacity is enforced under concurrent nominations', async () => {
-    const first = await trainingService.nominate(db, companyA.id, capacityTraining.id, { employeeIds: [employeeA.id], nominatedBy: null });
+    const first = await trainingService.nominate(db, companyA.id, capacityTraining.id, { employeeIds: [employeeA.id], nominatedBy: null, isHR: true });
     assert.equal(first.length, 1);
     await assert.rejects(
-      () => trainingService.nominate(db, companyA.id, capacityTraining.id, { employeeIds: [employeeC.id], nominatedBy: null }),
+      () => trainingService.nominate(db, companyA.id, capacityTraining.id, { employeeIds: [employeeC.id], nominatedBy: null, isHR: true }),
       { message: 'TRAINING_CAPACITY_EXCEEDED' },
     );
 
     const outcomes = await Promise.allSettled([
-      trainingService.nominate(db, companyA.id, concurrentTraining.id, { employeeIds: [employeeA.id], nominatedBy: null }),
-      trainingService.nominate(db, companyA.id, concurrentTraining.id, { employeeIds: [employeeC.id], nominatedBy: null }),
+      trainingService.nominate(db, companyA.id, concurrentTraining.id, { employeeIds: [employeeA.id], nominatedBy: null, isHR: true }),
+      trainingService.nominate(db, companyA.id, concurrentTraining.id, { employeeIds: [employeeC.id], nominatedBy: null, isHR: true }),
     ]);
     assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
     const rejected = outcomes.find((result) => result.status === 'rejected');
@@ -159,11 +179,11 @@ test('training nominations and attendance cannot reference another company emplo
   });
 
   await assert.rejects(
-    () => trainingService.removeNomination(db, companyA.id, training.id, employeeB.id),
+    () => trainingService.removeNomination(db, companyA.id, training.id, employeeB.id, null, true),
     { message: 'NOT_FOUND' },
   );
   await assert.rejects(
-    () => trainingService.markAttendance(db, companyA.id, training.id, [{ employeeId: employeeB.id, status: 'present' }]),
+    () => trainingService.markAttendance(db, companyA.id, training.id, [{ employeeId: employeeB.id, attended: true }], null, true),
     { message: 'NOT_FOUND' },
   );
 });

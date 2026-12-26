@@ -127,7 +127,7 @@ test('training detail excludes feedback authored by employees from another compa
     },
   };
 
-  const result = await service.get(db, companyA, trainingA);
+  const result = await service.get(db, companyA, trainingA, null, true);
   assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
   assert.equal(result.feedback[0].employee.id, employeeA);
 });
@@ -320,3 +320,28 @@ test('feedback requires both a nomination and positive attendance', async () => 
   base.training_nominations.findFirst = async () => ({ id: 'nomination-a' });
   await assert.rejects(service.submitFeedback(db, companyA, trainingA, employeeA, {}), { message: 'ATTENDANCE_REQUIRED' });
 });
+test('manager training nominations are limited to direct reports', async () => {
+  const tx = {
+    trainings: { findFirst: async () => ({ id: trainingA, max_participants: 5 }) },
+    users: { findFirst: async () => ({ id: 'manager-user' }) },
+    employees: {
+      findMany: async ({ where }) => {
+        if (where.id?.in) return [{ id: employeeB }];
+        if (where.reporting_to) return [{ id: employeeA }];
+        return [];
+      },
+      findFirst: async () => ({ id: 'manager-employee', department_id: 'dept-a' }),
+    },
+    $queryRaw: async () => [],
+    training_nominations: { findMany: async () => [], create: async () => { throw new Error('must not create nomination'); } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    service.nominate(db, companyA, trainingA, {
+      employeeIds: [employeeB], nominatedBy: 'manager-user',
+      managerEmployeeId: 'manager-employee', isHR: false,
+    }),
+    /NOT_FOUND/,
+  );
+});
+
