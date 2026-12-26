@@ -116,9 +116,10 @@ test('company, Super Admin role and admin user are seeded in one operational tra
   assert.ok(seedStart >= 0 && seedEnd > seedStart);
   const seedBlock = platformSource.slice(seedStart, seedEnd);
   assert.match(seedBlock, /tenantPrisma\.\$transaction\(async \(tx\) =>/);
-  assert.equal((seedBlock.match(/tx\.\$executeRaw/g) || []).length, 3);
+  assert.equal((seedBlock.match(/tx\.\$executeRaw/g) || []).length, 4);
   assert.match(seedBlock, /INSERT INTO companies/);
   assert.match(seedBlock, /INSERT INTO roles/);
+  assert.match(seedBlock, /INSERT INTO roles[\\s\\S]*?'Employee'/);
   assert.match(seedBlock, /INSERT INTO users/);
 });
 
