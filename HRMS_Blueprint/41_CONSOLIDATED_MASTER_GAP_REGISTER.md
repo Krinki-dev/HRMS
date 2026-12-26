@@ -2312,3 +2312,11 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Backend run #4847 (source head `61bf74e6f80366d06aa78d93e1aadec5d4074701`) executed 1,060 tests: 1,058 passed, 2 failed, 0 skipped. Both failures were confined to the new IPv6 resolver tests: the private mapped-loopback target hit the allowlist rejection before the blocked-address check, and the local-mode test omitted the injected decryptor required by the local credential contract.
 - Corrected the resolver to reject private/reserved literal IPs before allowlist matching, corrected test fixtures to inject an identity decryptor, and corrected local IPv6 URL formatting to bracket literals. Latest source/test head is `42e0e1b213a4d4fbf0351845f538d96c3d8b7244`; no exact-head workflow run is reported yet.
 - On the same failed-test source head `61bf74e`, Frontend Build, Tenant Migration PostgreSQL Integration and Tenant PostgreSQL Baseline Generation all passed. These green results do not replace the failed Backend Tests result.
+
+
+### Batch 172 — IPv6 documentation-prefix regression correction (2026-12-26)
+
+- Backend Tests run #4862 on source head `61bf74e6f80366d06aa78d93e1aadec5d4074701` exposed one remaining IPv6 regression: the special-purpose check rejected the low 2001::/23 ranges but did not explicitly reject the documentation prefix `2001:db8::/32`; the allowlisted literal `2001:db8::1` therefore passed unexpectedly.
+- Updated `backend/shared/utils/tenantStorageResolver.js` to reject the full `2001:db8::/32` documentation prefix. The existing `tenant-storage-resolver.test.js` regression fixture already includes `2001:db8::1` and now passes without weakening the allowlist or customer-local IPv6 behavior.
+- Exact corrected source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f` passed all four automatic PR workflows: Backend Tests #4862 (1,061/1,061, 0 failed), Frontend Build #1783 (12/12 tests, 0 skipped, production build passed), Tenant Migration PostgreSQL Integration #4203, and Tenant PostgreSQL Baseline Generation #959. This is exact-head evidence for the code correction; it does not establish DNS-rebinding or deployment egress-firewall controls, so GAP-0042 remains Partial.
+- No manual workflow dispatch/rerun, customer/production database connection, migration, deployment, or PR merge was performed.
