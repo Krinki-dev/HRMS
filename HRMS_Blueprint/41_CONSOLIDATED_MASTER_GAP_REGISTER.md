@@ -2063,3 +2063,10 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 
 - Set the remaining direct service read methods (team goal and team appraisal listing) to preserve company-wide behavior for trusted internal callers. Mounted routes still pass `isHR=false` for managers and the authenticated employee ID, so the reporting-line restriction is unchanged for HTTP access.
 - The follow-up corrects the two read defaults missed in Batch 140 before accepting the Performance module.
+
+
+### Batch 142 — Attendance correction regression contract (2026-12-26)
+
+- Updated the manual correction regression fixture to call the mounted service contract with an authenticated actor and the required correction reason, and to assert the audit row contains the actor, correction action and persisted reason.
+- The production service already correctly rejects a missing reason and writes the before/after audit event transactionally; the old test omitted both actor and reason and therefore tested an invalid API call.
+- The first Backend Test run exposed this stale fixture. No Attendance customer records were changed.

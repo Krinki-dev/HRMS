@@ -170,27 +170,31 @@ test('today attendance rejects an employee outside the authenticated company', a
 });
 
 
-test('manual attendance time correction recalculates overtime and resets prior approval', async () => {
+test('manual attendance time correction recalculates overtime, records the reason and resets prior approval', async () => {
   let updateData;
+  let auditData;
+  let findCount = 0;
   const recordDate = new Date('2026-11-28T00:00:00.000Z');
+  const originalRecord = {
+    id: 'attendance-a',
+    employee_id: 'employee-a',
+    date: recordDate,
+    check_in: new Date('2026-11-28T03:30:00.000Z'),
+    check_out: new Date('2026-11-28T12:30:00.000Z'),
+    working_hours: 9,
+    overtime_hours: 0,
+    ot_status: null,
+    ot_type: null,
+    late_arrival: false,
+    early_departure: false,
+    status: 'present',
+    regularized: false,
+  };
+  const updatedRecord = { ...originalRecord, check_out: new Date('2026-11-28T14:00:00.000Z'), working_hours: 10.5, overtime_hours: 1.5, ot_status: 'pending' };
   const tx = {
     $queryRaw: employeeLockQueryRaw,
     attendance: {
-      findFirst: async () => ({
-        id: 'attendance-a',
-        employee_id: 'employee-a',
-        date: recordDate,
-        check_in: new Date('2026-11-28T03:30:00.000Z'),
-        check_out: new Date('2026-11-28T12:30:00.000Z'),
-        working_hours: 9,
-        overtime_hours: 0,
-        ot_status: null,
-        ot_type: null,
-        late_arrival: false,
-        early_departure: false,
-        status: 'present',
-        regularized: false,
-      }),
+      findFirst: async () => (++findCount === 1 ? originalRecord : updatedRecord),
       updateMany: async ({ data }) => { updateData = data; return { count: 1 }; },
     },
     employee_shifts: {
@@ -204,11 +208,13 @@ test('manual attendance time correction recalculates overtime and resets prior a
         },
       }),
     },
+    audit_logs: { create: async ({ data }) => { auditData = data; return { id: 'audit-a' }; } },
   };
   const db = { $transaction: (callback) => callback(tx) };
 
-  await service.updateRecord(db, 'attendance-a', companyA, {
+  await service.updateRecord(db, 'attendance-a', companyA, 'manager-a', {
     checkOut: '2026-11-28T14:00:00.000Z',
+    correctionReason: 'Manager verified the attendance correction against the shift record.',
   });
 
   assert.equal(updateData.working_hours, 10.5);
@@ -216,6 +222,10 @@ test('manual attendance time correction recalculates overtime and resets prior a
   assert.equal(updateData.ot_status, 'pending');
   assert.equal(updateData.ot_type, null);
   assert.equal(updateData.early_departure, false);
+  assert.equal(auditData.module, 'attendance');
+  assert.equal(auditData.action, 'correction');
+  assert.equal(auditData.user_id, 'manager-a');
+  assert.equal(JSON.parse(auditData.new_values).correctionReason, 'Manager verified the attendance correction against the shift record.');
 });
 
 
