@@ -2042,3 +2042,10 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Seed role definitions explicitly persist least-privilege grants: Super Admin full; HR Admin/HR Manager employee sensitive view/edit/document verification plus candidate-document view; Accountant sensitive view/export; Manager and Employee none.
 - Added regression tests for template grants, Roles UI action exposure and seed-role defaults. No existing customer role assignments or production database were changed; seed execution was not performed.
 - CI/build and restricted-role runtime acceptance remain pending.
+
+
+### Batch 139 — Training service default contract and PostgreSQL lock result (2026-12-26)
+
+- Kept the existing service-layer company-wide behavior for trusted internal callers by defaulting manager-scope parameters to `isHR=true`; all mounted controller paths explicitly pass the authenticated employee ID and trusted HR-role result, so manager requests remain fail-closed and direct-report scoped.
+- Corrected the training capacity advisory-lock query to return an integer row rather than PostgreSQL's `void` return type. Prisma `$queryRaw` can now deserialize the result while the transaction-scoped advisory lock remains held.
+- The prior Backend Tests run exposed these two Training regressions; this follow-up directly addresses them. The next run must confirm the Training integration and list-count tests.

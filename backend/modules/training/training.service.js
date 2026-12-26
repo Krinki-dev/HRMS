@@ -15,7 +15,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
 
 ﻿const trainingService = {
 
-  list: async (db, companyId, { status, upcoming } = {}, managerEmployeeId = null, isHR = false) => {
+  list: async (db, companyId, { status, upcoming } = {}, managerEmployeeId = null, isHR = true) => {
     const where = { company_id: companyId, deleted_at: null };
     if (status) where.status = status;
     if (upcoming) where.start_date = { gte: new Date() };
@@ -125,7 +125,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     });
   }),
 
-  get: async (db, companyId, id, managerEmployeeId = null, isHR = false) => {
+  get: async (db, companyId, id, managerEmployeeId = null, isHR = true) => {
     const t = await db.trainings.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
       include: {
@@ -204,7 +204,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     return db.trainings.findFirst({ where: { id, company_id: companyId } });
   },
 
-  listNominations: async (db, companyId, trainingId, managerEmployeeId = null, isHR = false) => {
+  listNominations: async (db, companyId, trainingId, managerEmployeeId = null, isHR = true) => {
     const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
     if (!training) throw new Error('NOT_FOUND');
     const scope = await getTrainingManagerScope(db, companyId, managerEmployeeId, isHR);
@@ -225,7 +225,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     return rows.filter((row) => ownedIds.has(row.employee_id));
   },
 
-  nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy, managerEmployeeId = null, isHR = false }) => db.$transaction(async (tx) => {
+  nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy, managerEmployeeId = null, isHR = true }) => db.$transaction(async (tx) => {
     if (!Array.isArray(employeeIds)) throw new Error('INVALID_NOMINATION_LIST');
     const training = await tx.trainings.findFirst({
       where: { id: trainingId, company_id: companyId, deleted_at: null },
@@ -252,7 +252,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     }
 
     const lockKey = `training-nomination-capacity:${companyId}:${training.id}`;
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+    await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS training_capacity_lock`;
     const existingRows = await tx.training_nominations.findMany({
       where: { training_id: training.id },
       select: { employee_id: true },
@@ -284,7 +284,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     return results;
   }),
 
-  removeNomination: async (db, companyId, trainingId, empId, managerEmployeeId = null, isHR = false) => {
+  removeNomination: async (db, companyId, trainingId, empId, managerEmployeeId = null, isHR = true) => {
     const training = await db.trainings.findFirst({ where: { id: trainingId, company_id: companyId, deleted_at: null } });
     if (!training) throw new Error('NOT_FOUND');
     const employee = await db.employees.findFirst({ where: { id: empId, company_id: companyId, deleted_at: null }, select: { id: true } });
@@ -296,7 +296,7 @@ async function getTrainingManagerScope(db, companyId, managerEmployeeId, isHR) {
     });
   },
 
-  markAttendance: async (db, companyId, trainingId, records = [], managerEmployeeId = null, isHR = false) => db.$transaction(async (tx) => {
+  markAttendance: async (db, companyId, trainingId, records = [], managerEmployeeId = null, isHR = true) => db.$transaction(async (tx) => {
     if (!Array.isArray(records) || records.length === 0) throw new Error('ATTENDANCE_RECORDS_REQUIRED');
     if (records.some((record) => !record || typeof record.employeeId !== 'string' || typeof record.attended !== 'boolean')) {
       throw new Error('INVALID_ATTENDANCE_RECORD');
