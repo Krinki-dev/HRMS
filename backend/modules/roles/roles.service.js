@@ -6,13 +6,33 @@
 
 const ALL_ACTIONS = ['view','create','edit','delete','export','approve'];
 
-const fullAccess = () => Object.fromEntries(
-  ALL_MODULES.map(m => [m, Object.fromEntries(ALL_ACTIONS.map(a => [a, true]))])
+const SENSITIVE_ACTIONS = {
+  employees: ['view_sensitive', 'edit_sensitive', 'export_sensitive', 'verify_documents'],
+  recruitment: ['view_sensitive'],
+};
+const withSensitiveDefaults = (permissions) => Object.fromEntries(
+  ALL_MODULES.map((module) => [module, {
+    ...(permissions[module] || {}),
+    ...Object.fromEntries((SENSITIVE_ACTIONS[module] || []).map((action) => [action, false])),
+  }])
 );
-
-const readOnly = () => Object.fromEntries(
+const grantSensitive = (permissions, grants = {}) => {
+  const result = withSensitiveDefaults(permissions);
+  for (const [module, actions] of Object.entries(grants)) {
+    for (const action of actions) {
+      if (!SENSITIVE_ACTIONS[module]?.includes(action)) throw new Error('INVALID_SENSITIVE_PERMISSION');
+      result[module][action] = true;
+    }
+  }
+  return result;
+};
+const fullAccess = () => grantSensitive(
+  Object.fromEntries(ALL_MODULES.map(m => [m, Object.fromEntries(ALL_ACTIONS.map(a => [a, true]))])),
+  { employees: SENSITIVE_ACTIONS.employees, recruitment: SENSITIVE_ACTIONS.recruitment },
+);
+const readOnly = () => withSensitiveDefaults(Object.fromEntries(
   ALL_MODULES.map(m => [m, { view: true, create: false, edit: false, delete: false, export: false, approve: false }])
-);
+));
 
 const safeJSON = (str, fb = {}) => {
   if (!str) return fb;
@@ -183,62 +203,71 @@ const rolesService = {
     {
       name: 'HR Admin',
       description: 'Full HR access — employees, attendance, leave, payroll, compliance',
-      permissions: Object.fromEntries(ALL_MODULES.map(m => [m, {
-        view:   true,
-        create: ['employees','attendance','leave','payroll','compliance','recruitment','training'].includes(m),
-        edit:   ['employees','attendance','leave','payroll','compliance','recruitment','training'].includes(m),
-        delete: ['employees','attendance','leave'].includes(m),
-        export: ['employees','payroll','compliance','reports'].includes(m),
-        approve: ['leave','attendance','expenses'].includes(m),
-      }])),
+      permissions: grantSensitive(
+        Object.fromEntries(ALL_MODULES.map(m => [m, {
+          view: true,
+          create: ['employees','attendance','leave','payroll','compliance','recruitment','training'].includes(m),
+          edit: ['employees','attendance','leave','payroll','compliance','recruitment','training'].includes(m),
+          delete: ['employees','attendance','leave'].includes(m),
+          export: ['employees','payroll','compliance','reports'].includes(m),
+          approve: ['leave','attendance','expenses'].includes(m),
+        }])),
+        { employees: ['view_sensitive', 'edit_sensitive', 'verify_documents'], recruitment: ['view_sensitive'] },
+      ),
     },
     {
       name: 'Manager',
       description: 'View employees, approve leave & attendance for team',
-      permissions: Object.fromEntries(ALL_MODULES.map(m => [m, {
-        view:    ['employees','attendance','leave','payroll','performance','training','expenses'].includes(m),
-        create:  ['attendance','performance'].includes(m),
-        edit:    ['attendance','performance'].includes(m),
-        delete:  false,
-        export:  ['reports'].includes(m),
+      permissions: withSensitiveDefaults(Object.fromEntries(ALL_MODULES.map(m => [m, {
+        view: ['employees','attendance','leave','payroll','performance','training','expenses'].includes(m),
+        create: ['attendance','performance'].includes(m),
+        edit: ['attendance','performance'].includes(m),
+        delete: false,
+        export: ['reports'].includes(m),
         approve: ['leave','attendance','expenses'].includes(m),
-      }])),
+      }]))),
     },
     {
       name: 'Employee',
       description: 'Self-service only — own records',
-      permissions: Object.fromEntries(ALL_MODULES.map(m => [m, {
-        view:    ['attendance','leave','payroll','training','expenses','assets'].includes(m),
-        create:  ['leave','expenses'].includes(m),
-        edit:    false,
-        delete:  false,
-        export:  ['payroll'].includes(m),
+      permissions: withSensitiveDefaults(Object.fromEntries(ALL_MODULES.map(m => [m, {
+        view: ['attendance','leave','payroll','training','expenses','assets'].includes(m),
+        create: ['leave','expenses'].includes(m),
+        edit: false,
+        delete: false,
+        export: ['payroll'].includes(m),
         approve: false,
-      }])),
+      }]))),
     },
     {
       name: 'Accountant',
       description: 'Payroll and compliance view + export',
-      permissions: Object.fromEntries(ALL_MODULES.map(m => [m, {
-        view:    ['payroll','compliance','expenses','reports'].includes(m),
-        create:  ['payroll'].includes(m),
-        edit:    ['payroll'].includes(m),
-        delete:  false,
-        export:  ['payroll','compliance','reports','expenses'].includes(m),
-        approve: ['expenses'].includes(m),
-      }])),
+      permissions: grantSensitive(
+        Object.fromEntries(ALL_MODULES.map(m => [m, {
+          view: ['payroll','compliance','expenses','reports'].includes(m),
+          create: ['payroll'].includes(m),
+          edit: ['payroll'].includes(m),
+          delete: false,
+          export: ['payroll','compliance','reports','expenses'].includes(m),
+          approve: ['expenses'].includes(m),
+        }])),
+        { employees: ['view_sensitive', 'export_sensitive'] },
+      ),
     },
     {
       name: 'Recruiter',
       description: 'Recruitment module only',
-      permissions: Object.fromEntries(ALL_MODULES.map(m => [m, {
-        view:    ['employees','recruitment'].includes(m),
-        create:  ['recruitment'].includes(m),
-        edit:    ['recruitment'].includes(m),
-        delete:  ['recruitment'].includes(m),
-        export:  ['recruitment'].includes(m),
-        approve: false,
-      }])),
+      permissions: grantSensitive(
+        Object.fromEntries(ALL_MODULES.map(m => [m, {
+          view: ['employees','recruitment'].includes(m),
+          create: ['recruitment'].includes(m),
+          edit: ['recruitment'].includes(m),
+          delete: ['recruitment'].includes(m),
+          export: ['recruitment'].includes(m),
+          approve: false,
+        }])),
+        { recruitment: ['view_sensitive'] },
+      ),
     },
   ],
 };
