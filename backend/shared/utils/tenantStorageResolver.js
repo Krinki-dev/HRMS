@@ -89,7 +89,7 @@ function isUnsafeMetadataHost(host) {
   const v4 = ipv4Parts(normalized);
   if (v4) return (v4[0] === 169 && v4[1] === 254) || normalized === '100.100.100.200';
   const v6 = ipv6Parts(normalized);
-  return !!v6 && v6[0] === 0xfe80 && (v6[1] & 0xc000) === 0x8000;
+  return !!v6 && (v6[0] & 0xffc0) === 0xfe80;
 }
 
 function isPrivateOrReservedHost(host) {
