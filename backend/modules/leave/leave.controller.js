@@ -77,6 +77,14 @@ const ctrl = {
         NO_WORKING_DAYS:      'No working days in selected range.',
         INSUFFICIENT_BALANCE: 'Insufficient leave balance.',
         INVALID_LEAVE_TYPE:   'Invalid leave type.',
+        PAST_DATE_NOT_ALLOWED: 'This leave type does not allow applications for past dates.',
+        ADVANCE_NOTICE_REQUIRED: 'Apply earlier to meet this leave type’s advance-notice requirement.',
+        HALF_DAY_NOT_ALLOWED: 'Half-day applications are not allowed for this leave type.',
+        MINIMUM_DAYS_NOT_MET: 'The application is shorter than the minimum days allowed for this leave type.',
+        MAXIMUM_DAYS_EXCEEDED: 'The application exceeds the maximum days allowed for this leave type.',
+        DOCUMENT_REQUIRED: 'A supporting document is required for this leave application.',
+        GENDER_NOT_ELIGIBLE: 'This leave type is not available for the employee gender on record.',
+        INVALID_LEAVE_POLICY: 'The leave type has an invalid policy configuration. Contact HR.',
       };
       if (e.message === 'OVERLAPPING_LEAVE') {
         return sendError(res, ERROR_CODES.VALIDATION, 'You already have leave for these dates.', 409);

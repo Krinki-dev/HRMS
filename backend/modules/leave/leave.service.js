@@ -287,10 +287,51 @@ const leaveService = {
         if (!leaveLockRows.length) throw new Error('LEAVE_LOCK_OWNERSHIP_MISMATCH');
 
         logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
+
+        await lockCompanyLeaveType(tx, companyId, leaveTypeId, true);
+        const leaveType = await tx.leave_types.findFirst({
+          where: { id: leaveTypeId, company_id: companyId, deleted_at: null, is_active: true },
+        });
+        if (!leaveType) throw new Error('INVALID_LEAVE_TYPE');
+
+        const employee = await tx.employees.findFirst({
+          where: { id: employeeId, company_id: companyId, deleted_at: null },
+          select: { id: true, gender: true },
+        });
+        if (!employee) throw new Error('NOT_FOUND');
+
+        const fromKey = from.toISOString().slice(0, 10);
+        const todayKey = todayIST();
+        if (!leaveType.allow_past_date && fromKey < todayKey) throw new Error('PAST_DATE_NOT_ALLOWED');
+        const noticeDays = Math.max(0, Number(leaveType.advance_notice_days) || 0);
+        if (noticeDays > 0 && fromKey >= todayKey) {
+          const earliest = new Date(`${todayKey}T00:00:00.000Z`);
+          earliest.setUTCDate(earliest.getUTCDate() + noticeDays);
+          if (fromKey < earliest.toISOString().slice(0, 10)) throw new Error('ADVANCE_NOTICE_REQUIRED');
+        }
+
+        if (halfDay && !leaveType.half_day_allowed) throw new Error('HALF_DAY_NOT_ALLOWED');
+        const minDays = Number(leaveType.min_days_per_app) || 0;
+        const maxDays = leaveType.max_days_per_app == null ? null : Number(leaveType.max_days_per_app);
+        const genderRule = String(leaveType.gender_specific || 'all').toLowerCase();
+        const employeeGender = String(employee.gender || '').toLowerCase();
+        if (!['all', 'male', 'female'].includes(genderRule)) throw new Error('INVALID_LEAVE_POLICY');
+        if (genderRule !== 'all' && genderRule !== employeeGender) throw new Error('GENDER_NOT_ELIGIBLE');
+
         const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
           fromDate, toDate: toDate || fromDate, halfDay,
         });
         if (days <= 0) throw new Error('NO_WORKING_DAYS');
+        if (days < minDays) throw new Error('MINIMUM_DAYS_NOT_MET');
+        if (maxDays != null && days > maxDays) throw new Error('MAXIMUM_DAYS_EXCEEDED');
+
+        const documentPolicy = String(leaveType.document_required || 'never').toLowerCase();
+        if (!['never', 'always', 'after_days'].includes(documentPolicy)) throw new Error('INVALID_LEAVE_POLICY');
+        if (documentPolicy === 'after_days' && leaveType.document_after_days == null) throw new Error('INVALID_LEAVE_POLICY');
+        const documentRequired = documentPolicy === 'always'
+          || (documentPolicy === 'after_days' && days > Number(leaveType.document_after_days));
+        const documentUrl = typeof data.documentUrl === 'string' ? data.documentUrl.trim() : '';
+        if (documentRequired && !documentUrl) throw new Error('DOCUMENT_REQUIRED');
 
         const overlap = await tx.leave_applications.findFirst({
           where: {
@@ -305,12 +346,6 @@ const leaveService = {
           },
         });
         if (overlap) throw new Error('OVERLAPPING_LEAVE');
-
-        await lockCompanyLeaveType(tx, companyId, leaveTypeId, true);
-        const leaveType = await tx.leave_types.findFirst({
-          where: { id: leaveTypeId, company_id: companyId, deleted_at: null, is_active: true },
-        });
-        if (!leaveType) throw new Error('INVALID_LEAVE_TYPE');
 
         if (leaveType.code !== 'LWP') {
           const balance = await tx.leave_balances.findFirst({
@@ -337,6 +372,7 @@ const leaveService = {
             half_day: halfDay || false,
             half_day_session: halfDaySession || null,
             reason: reason || null,
+            document_url: documentUrl || null,
             status: 'pending',
           },
         });
@@ -590,11 +626,16 @@ const leaveService = {
           is_paid:            data.isPaid             ?? lt.is_paid,
           accrual_type:       data.accrualType        ?? lt.accrual_type,
           accrual_days:       data.accrualDays != null ? parseFloat(data.accrualDays) : lt.accrual_days,
+          min_days_per_app:   data.minDaysPerApp != null ? parseFloat(data.minDaysPerApp) : lt.min_days_per_app,
+          max_days_per_app:   data.maxDaysPerApp != null ? parseFloat(data.maxDaysPerApp) : lt.max_days_per_app,
+          advance_notice_days: data.advanceNoticeDays != null ? parseInt(data.advanceNoticeDays) : lt.advance_notice_days,
+          allow_past_date:    data.allowPastDate        ?? lt.allow_past_date,
           carry_forward:      data.carryForward        ?? lt.carry_forward,
           max_carry_forward:  data.maxCarryForward != null ? parseFloat(data.maxCarryForward) : lt.max_carry_forward,
           encashable:         data.encashable           ?? lt.encashable,
           half_day_allowed:   data.halfDayAllowed        ?? lt.half_day_allowed,
           document_required:  data.documentRequired      ?? lt.document_required,
+          document_after_days: data.documentAfterDays != null ? parseInt(data.documentAfterDays) : lt.document_after_days,
           gender_specific:    data.genderSpecific         ?? lt.gender_specific,
           min_service_months: data.minServiceMonths != null ? parseInt(data.minServiceMonths) : lt.min_service_months,
           is_active:          data.isActive               ?? lt.is_active,
