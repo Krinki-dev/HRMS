@@ -69,7 +69,7 @@ export function ESSDashboard() {
 
   const { data: payRes } = useQuery({
     queryKey: ['ess-latest-payslip'],
-    queryFn:  () => api.get('/payroll/my-payslip').then(r => r.data).catch(() => null),
+    queryFn:  () => api.get('/payroll/my-payslips').then(r => r.data).catch(() => null),
     staleTime: 300_000,
   });
   const latestPayslip = payRes?.data;
