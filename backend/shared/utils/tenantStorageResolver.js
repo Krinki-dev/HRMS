@@ -52,7 +52,7 @@ function buildLocalPostgresUrl(tenant, decryptValue) {
 }
 
 function normalizeHost(hostname) {
-  return String(hostname || '').toLowerCase().replace(/^\\[|\\]$/g, '').replace(/\\.$/, '');
+  return String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
 }
 
 function ipv4Parts(host) {
