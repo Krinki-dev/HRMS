@@ -21,6 +21,8 @@ const fmtShort = (d) => d
   ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
   : '—';
 
+const asArray = (value) => Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : [];
+
 const STATUS_STYLE = {
   present:  { bg: '#dcfce7', color: '#15803d' },
   absent:   { bg: '#fee2e2', color: '#b91c1c' },
@@ -41,14 +43,14 @@ export function ESSDashboard() {
     queryFn:  () => leaveApi.getBalances(),
     staleTime: 300_000,
   });
-  const balances = balRes?.data || [];
+  const balances = asArray(balRes);
 
   const { data: myLeavesRes } = useQuery({
     queryKey: ['ess-my-leaves'],
     queryFn:  () => leaveApi.myApplications({ limit: 5 }),
     staleTime: 60_000,
   });
-  const myLeaves = myLeavesRes?.data || [];
+  const myLeaves = asArray(myLeavesRes);
 
   const mondayDate = (() => {
     const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1);
@@ -65,14 +67,14 @@ export function ESSDashboard() {
     staleTime: 60_000,
     enabled: !!user?.employeeId,
   });
-  const weekAtt = attRes?.data || [];
+  const weekAtt = asArray(attRes);
 
   const { data: payRes } = useQuery({
     queryKey: ['ess-latest-payslip'],
     queryFn:  () => api.get('/payroll/my-payslips').then(r => r.data).catch(() => null),
     staleTime: 300_000,
   });
-  const latestPayslip = payRes?.data;
+  const latestPayslip = asArray(payRes)[0] || payRes?.data || null;
 
   const totalLeaveAvailable = balances.reduce((s, b) => s + (b.remainingDays ?? b.remaining_days ?? 0), 0);
   const pendingLeaves = myLeaves.filter(l => l.status === 'pending').length;
@@ -169,7 +171,7 @@ export function ESSProfile() {
     queryFn: () => api.get('/employees/me').then(r => r.data),
     staleTime: 300_000,
   });
-  const employee = response?.data;
+  const employee = response?.data || response;
   const fields = [
     ['Employee code', employee?.employeeCode],
     ['Department', employee?.department?.name],
@@ -220,21 +222,21 @@ export function ESSLeaveApply() {
     queryFn:  leaveApi.getLeaveTypes,
     staleTime: 300_000,
   });
-  const types = typesRes?.data || [];
+  const types = asArray(typesRes);
 
   const { data: balRes } = useQuery({
     queryKey: ['ess-balances'],
     queryFn:  leaveApi.getBalances,
     staleTime: 60_000,
   });
-  const balances = balRes?.data || [];
+  const balances = asArray(balRes);
 
   const { data: myRes } = useQuery({
     queryKey: ['ess-my-leaves'],
     queryFn:  () => leaveApi.myApplications({ limit: 10 }),
     staleTime: 30_000,
   });
-  const myApps = myRes?.data || [];
+  const myApps = asArray(myRes);
 
   const applyM = useMutation({
     mutationFn: (d) => leaveApi.apply(d),
@@ -420,7 +422,7 @@ export function ESSPayslips() {
     queryFn:  () => api.get('/payroll/my-payslips').then(r => r.data),
     staleTime: 300_000,
   });
-  const payslips = slipsRes?.data || [];
+  const payslips = asArray(slipsRes);
 
   const { data: salRes } = useQuery({
     queryKey: ['ess-salary', empId],
@@ -428,7 +430,7 @@ export function ESSPayslips() {
     enabled:  !!empId,
     staleTime: 300_000,
   });
-  const ctc = salRes?.data?.ctcAnnual;
+  const ctc = salRes?.ctcAnnual ?? salRes?.data?.ctcAnnual;
 
   const ytdTDS = payslips.reduce((s, p) => s + (p?.tds || 0), 0);
   const latestNet = payslips[0]?.net_salary;
