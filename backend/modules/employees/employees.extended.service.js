@@ -526,6 +526,8 @@ const prevEmploymentService = {
 };
 
 async function applyEmployeeProfileUpdateRequest(tx, companyId, employeeId, profile = {}) {
+  const hasNestedChanges = ['localAddr', 'permAddr', 'education', 'family', 'prevEmp'].some((key) => profile[key] !== undefined);
+  if (!hasNestedChanges) return;
   const employeeLock = await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL FOR UPDATE`;
   if (!employeeLock.length) throw new Error('NOT_FOUND');
 
