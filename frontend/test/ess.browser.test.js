@@ -18,7 +18,7 @@ async function waitForServer(child, timeoutMs = 30000) {
   throw new Error('Vite did not become ready within 30 seconds');
 }
 
-test('Employee self-profile and Payslips render without the employees.view permission', { timeout: 90000 }, async (t) => {
+test('Employee self-profile, Payslips and leave application render without the employees.view permission', { timeout: 90000 }, async (t) => {
   const server = spawn('npm', ['run', 'dev', '--', '--host', '0.0.0.0', '--port', '4174', '--strictPort'], {
     stdio: 'ignore',
     shell: process.platform === 'win32',
@@ -60,6 +60,7 @@ test('Employee self-profile and Payslips render without the employees.view permi
   });
 
   const requested = [];
+  let leaveSubmission = null;
   const page = await context.newPage();
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -77,6 +78,15 @@ test('Employee self-profile and Payslips render without the employees.view permi
       data = { ctcAnnual: 12000000 };
     } else if (url.pathname.endsWith('/payroll/my-payslips')) {
       data = [{ id: 'payslip-a', month: 3, year: 2026, basic: 5000000, hra: 1500000, gross: 7000000, pf_employee: 600000, esi_employee: 0, tds: 500000, net_salary: 8500000 }];
+    } else if (url.pathname.endsWith('/leave/types')) {
+      data = [{ id: 'leave-type-a', name: 'Casual Leave', code: 'CL' }];
+    } else if (url.pathname.endsWith('/leave/my')) {
+      data = [];
+    } else if (url.pathname.endsWith('/leave/balances')) {
+      data = [{ leaveType: { id: 'leave-type-a' }, remainingDays: 10 }];
+    } else if (url.pathname.endsWith('/leave/apply') && route.request().method() === 'POST') {
+      leaveSubmission = JSON.parse(route.request().postData() || '{}');
+      data = { id: 'leave-a', status: 'pending' };
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) });
   });
@@ -94,6 +104,19 @@ test('Employee self-profile and Payslips render without the employees.view permi
   assert.ok(requested.includes('/api/v1/employees/me'));
   assert.ok(requested.includes('/api/v1/payroll/my-salary'));
   assert.ok(requested.includes('/api/v1/payroll/my-payslips'));
+  await page.goto(`${BASE_URL}/ess/leave-apply`);
+  await page.locator('select').first().selectOption('leave-type-a');
+  const dateInputs = page.locator('input[type="date"]');
+  await dateInputs.nth(0).fill('2027-01-05');
+  await dateInputs.nth(1).fill('2027-01-06');
+  await page.locator('textarea').fill('Annual leave');
+  await page.getByRole('button', { name: 'Submit request' }).click();
+  await page.getByText('Your request was submitted successfully.', { exact: false }).waitFor({ state: 'visible' });
+  assert.deepEqual(leaveSubmission, {
+    leaveTypeId: 'leave-type-a', fromDate: '2027-01-05', toDate: '2027-01-06',
+    reason: 'Annual leave', dayType: 'full',
+  });
+
   assert.equal(requested.some((path) => path === '/api/v1/employees/00000000-0000-4000-8000-000000000102'), false);
   await context.close();
 });
