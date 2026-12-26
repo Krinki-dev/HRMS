@@ -106,7 +106,7 @@ export default function EmployeeProfilePage() {
     queryKey: ['employee', id],
     queryFn:  () => employeeApi.getOne(id),
   });
-  const emp = res?.data;
+  const emp = res?.data || res;
   const isOwnEmployeeProfile = Boolean(user?.employeeId && user.employeeId === id);
   const { data: photoConsentResponse, isLoading: photoConsentLoading } = useQuery({
     queryKey: ['employee-photo-consent', id],
@@ -135,28 +135,28 @@ export default function EmployeeProfilePage() {
     queryFn:  () => employeeApi.getAddresses(id),
     enabled:  !!emp && tab === 'address',
   });
-  const addresses = addrRes?.data || [];
+  const addresses = addrRes?.data || addrRes || [];
 
   const { data: eduRes } = useQuery({
     queryKey: ['employee-edu', id],
     queryFn:  () => employeeApi.listEducation(id),
     enabled:  !!emp && tab === 'education',
   });
-  const education = eduRes?.data || [];
+  const education = eduRes?.data || eduRes || [];
 
   const { data: famRes } = useQuery({
     queryKey: ['employee-fam', id],
     queryFn:  () => employeeApi.listFamily(id),
     enabled:  !!emp && tab === 'family',
   });
-  const family = famRes?.data || [];
+  const family = famRes?.data || famRes || [];
 
   const { data: expRes } = useQuery({
     queryKey: ['employee-exp', id],
     queryFn:  () => employeeApi.listPrevEmp(id),
     enabled:  !!emp && tab === 'experience',
   });
-  const experience = expRes?.data || [];
+  const experience = expRes?.data || expRes || [];
 
   const candidateDocsQuery = useQuery({
     queryKey: ['employee-candidate-onboarding-documents', id],
@@ -164,7 +164,7 @@ export default function EmployeeProfilePage() {
     enabled: !!emp && tab === 'documents' && isHR,
     retry: false,
   });
-  const candidateOnboardingDocuments = candidateDocsQuery.data?.data || [];
+  const candidateOnboardingDocuments = candidateDocsQuery.data?.data || candidateDocsQuery.data || [];
 
   const documentsQuery = useQuery({
     queryKey: ['employee-documents', id],
@@ -172,7 +172,7 @@ export default function EmployeeProfilePage() {
     enabled: !!emp && tab === 'documents' && isHR,
     retry: false,
   });
-  const documents = documentsQuery.data?.data || [];
+  const documents = documentsQuery.data?.data || documentsQuery.data || [];
 
   const bankAccountsQuery = useQuery({
     queryKey: ['employee-bank-accounts', id],
@@ -180,7 +180,7 @@ export default function EmployeeProfilePage() {
     enabled: !!emp && tab === 'bank' && isHR,
     retry: false,
   });
-  const bankAccounts = bankAccountsQuery.data?.data || [];
+  const bankAccounts = bankAccountsQuery.data?.data || bankAccountsQuery.data || [];
 
   const deleteMutation = useMutation({
     mutationFn: () => employeeApi.remove(id),
@@ -190,7 +190,7 @@ export default function EmployeeProfilePage() {
 
   const unmaskMutation = useMutation({
     mutationFn: () => employeeApi.unmask(id),
-    onSuccess:  (r) => setUnmasked(r.data),
+    onSuccess:  (r) => setUnmasked(r?.data || r),
     onError:    ()  => toast.error('Insufficient permissions.'),
   });
 
