@@ -676,17 +676,43 @@ const leaveService = {
         select: { id: true, date_of_joining: true },
         orderBy: { id: 'asc' },
       });
-      const year = new Date().getFullYear();
+      const [year, month] = todayIST().split('-').map(Number);
       let accrued = 0;
+      let skipped = 0;
 
       for (const lt of leaveTypes) {
         if (lt.accrual_type === 'one_time') continue;
+        const periodKey = lt.accrual_type === 'monthly'
+          ? `${year}-${String(month).padStart(2, '0')}`
+          : String(year);
+        const ledgerRecordId = `${lt.id}:${periodKey}`;
+        const lockKey = `leave-manual-accrual:${companyId}:${ledgerRecordId}`;
+
+        // Serialize the company/type/period claim across all API instances.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+        const alreadyAccrued = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId,
+            module: 'leave',
+            action: 'manual_accrue',
+            record_type: 'leave_type_period',
+            record_id: ledgerRecordId,
+          },
+          select: { id: true },
+        });
+        if (alreadyAccrued) {
+          skipped++;
+          continue;
+        }
+
+        let accruedForType = 0;
         for (const emp of employees) {
-          const monthsEmployed = Math.floor((new Date() - new Date(emp.date_of_joining)) / (1000 * 60 * 60 * 24 * 30));
+          const monthsEmployed = emp.date_of_joining
+            ? Math.floor((new Date() - new Date(emp.date_of_joining)) / (1000 * 60 * 60 * 24 * 30))
+            : 0;
           if (monthsEmployed < (lt.min_service_months || 0)) continue;
 
           // Hold both company-owned parent rows through the balance mutation.
-          // This closes the gap between the scoped list reads and the ID-only unique-key upsert.
           const employeeLock = await tx.$queryRaw`SELECT id FROM employees WHERE id = ${emp.id} AND company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL FOR SHARE`;
           if (!employeeLock.length) continue;
           const leaveTypeLock = await tx.$queryRaw`SELECT id FROM leave_types WHERE id = ${lt.id} AND company_id = ${companyId} AND deleted_at IS NULL AND is_active = TRUE FOR SHARE`;
@@ -706,35 +732,28 @@ const leaveService = {
             },
           });
           accrued++;
+          accruedForType++;
         }
-      }
 
-      let auditLogFailed = false;
-      try {
+        // The ledger claim is in the same transaction as balance changes. If
+        // it cannot be written, the accrual transaction must roll back.
         await tx.audit_logs.create({
           data: {
             company_id: companyId,
             user_id: userId,
             module: 'leave',
             action: 'manual_accrue',
-            record_type: 'leave_balances',
-            record_id: String(year),
-            new_values: JSON.stringify({ year, processed: employees.length, accrued }),
+            record_type: 'leave_type_period',
+            record_id: ledgerRecordId,
+            new_values: JSON.stringify({
+              year, month, periodKey, leaveTypeId: lt.id,
+              processed: employees.length, accrued: accruedForType,
+            }),
           },
-        });
-      } catch (err) {
-        auditLogFailed = true;
-        logger.error('[Leave/manualAccrue] Audit log write failed', {
-          error: err.message,
-          companyId,
-          userId,
-          year,
-          processed: employees.length,
-          accrued,
         });
       }
 
-      return { processed: employees.length, accrued, auditLogFailed };
+      return { processed: employees.length, accrued, skipped, auditLogFailed: false, year, month };
     });
   },
 

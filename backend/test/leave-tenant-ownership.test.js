@@ -74,3 +74,12 @@ test('leave list and calendar routes require the view permission', () => {
 test('leave encashment stays disabled until a server-side valuation policy is configured', async () => {
   await assert.rejects(service.encashLeave({}, employeeB, companyA, { perDayValue: 999999 }), /ENCASHMENT_POLICY_REQUIRED/);
 });
+
+
+test('manual leave accrual uses a transaction-scoped period ledger to prevent duplicate credits', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.service.js'), 'utf8');
+  assert.match(source, /pg_advisory_xact_lock\(hashtextextended\(\$\{lockKey\}, 0\)\)/);
+  assert.match(source, /record_type: 'leave_type_period'/);
+  assert.match(source, /record_id: ledgerRecordId/);
+  assert.match(source, /await tx\.audit_logs\.create\(/);
+});

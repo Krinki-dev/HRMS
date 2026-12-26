@@ -39,6 +39,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
   });
 
   t.after(async () => {
+    await db.audit_logs.deleteMany({ where: { company_id: company.id } });
     await db.attendance.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_applications.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_balances.deleteMany({ where: { employee_id: employee.id } });
@@ -54,6 +55,40 @@ test('Leave application, approval, rejection and cancellation transitions are at
     toDate: `2027-01-${String(day).padStart(2, '0')}`,
     halfDay: false,
     reason,
+  });
+
+  await t.test('concurrent manual accrual is idempotent for each leave type and accrual period', async () => {
+    const monthlyType = await db.leave_types.create({
+      data: {
+        company_id: company.id,
+        name: 'Monthly Idempotent Accrual',
+        code: `MI${suffix}`,
+        accrual_type: 'monthly',
+        accrual_days: 2,
+        min_service_months: 0,
+      },
+    });
+    const periodNow = new Date();
+    periodNow.setMinutes(periodNow.getMinutes() + 330);
+    const year = periodNow.getUTCFullYear();
+    const month = periodNow.getUTCMonth() + 1;
+    const periodKey = `${year}-${String(month).padStart(2, '0')}`;
+    const outcomes = await Promise.all([
+      leaveService.manualAccrue(db, company.id, 'accrual-operator-a'),
+      leaveService.manualAccrue(db, company.id, 'accrual-operator-b'),
+    ]);
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: monthlyType.id, year } },
+    });
+    const ledger = await db.audit_logs.findMany({
+      where: {
+        company_id: company.id, module: 'leave', action: 'manual_accrue',
+        record_type: 'leave_type_period', record_id: `${monthlyType.id}:${periodKey}`,
+      },
+    });
+    assert.equal(balance.accrued, 2, 'one monthly accrual is applied despite concurrent invocations');
+    assert.equal(ledger.length, 1, 'one period ledger claim is committed');
+    assert.equal(outcomes.reduce((sum, result) => sum + result.skipped, 0), 1);
   });
 
   await t.test('application creation and pending-balance reservation commit together', async () => {
