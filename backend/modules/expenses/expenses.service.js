@@ -86,6 +86,24 @@ const expensesService = {
       amount: parseInt(item.amount),
       receipt_url: item.receiptUrl || null,
     }));
+
+    const categories = [...new Set(items.map((item) => item.category))];
+    const activePolicies = await db.expense_policies.findMany({
+      where: { company_id: companyId, is_active: true, category: { in: categories } },
+    });
+    for (const item of items) {
+      for (const policy of activePolicies.filter((candidate) => candidate.category === item.category)) {
+        if (policy.max_amount != null && item.amount > policy.max_amount) {
+          throw new Error('POLICY_MAX_AMOUNT_EXCEEDED');
+        }
+        if (policy.receipt_required_above != null
+          && item.amount > policy.receipt_required_above
+          && !item.receipt_url) {
+          throw new Error('POLICY_RECEIPT_REQUIRED');
+        }
+      }
+    }
+
     const total = items.reduce((sum, item) => sum + item.amount, 0);
 
     return db.expense_claims.create({
@@ -132,7 +150,7 @@ const expensesService = {
           const rawAmount = item.approvedAmount;
           const parsedAmount = typeof rawAmount === 'number'
             ? rawAmount
-            : (typeof rawAmount === 'string' && /^\\d+$/.test(rawAmount.trim()) ? Number(rawAmount.trim()) : NaN);
+            : (typeof rawAmount === 'string' && /^\d+$/.test(rawAmount.trim()) ? Number(rawAmount.trim()) : NaN);
           if (!Number.isSafeInteger(parsedAmount) || parsedAmount < 0) {
             throw new Error('INVALID_APPROVED_AMOUNT');
           }

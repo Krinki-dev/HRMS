@@ -35,8 +35,24 @@ test('expenses service enforces company ownership on claims and claim items', {
   t.after(async () => {
     await db.expense_items.deleteMany({ where: { claim_id: { in: [claimA.id, claimB.id] } } });
     await db.expense_claims.deleteMany({ where: { id: { in: [claimA.id, claimB.id] } } });
+    await db.expense_policies.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('active category policies enforce maximum amount and receipt threshold', async () => {
+    await expenses.createPolicy(db, companyA.id, { category: 'travel', maxAmount: 10000 });
+    await expenses.createPolicy(db, companyA.id, { category: 'meals', receiptRequiredAbove: 10000 });
+
+    await assert.rejects(
+      () => expenses.createClaim(db, employeeA.id, companyA.id, { items: [item('travel')] }),
+      { message: 'POLICY_MAX_AMOUNT_EXCEEDED' },
+    );
+    await assert.rejects(
+      () => expenses.createClaim(db, employeeA.id, companyA.id, { items: [item('meals')] }),
+      { message: 'POLICY_RECEIPT_REQUIRED' },
+    );
+    assert.equal(await db.expense_claims.count({ where: { employee_id: employeeA.id } }), 1);
   });
 
   await t.test('claim creation rejects an employee from another company', async () => {
