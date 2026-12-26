@@ -364,6 +364,7 @@ export function ESSLeaveApply() {
 
 export function ESSPayslips() {
   const { user } = useAuthStore();
+  const empId = user?.employeeId;
   const [drawerPayslip, setDrawerPayslip] = useState(null);
 
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -377,11 +378,11 @@ export function ESSPayslips() {
 
   const { data: salRes } = useQuery({
     queryKey: ['ess-salary', empId],
-    queryFn:  () => api.get(`/employees/${empId}`).then(r => r.data).catch(() => null),
+    queryFn:  () => api.get('/payroll/my-salary').then(r => r.data),
     enabled:  !!empId,
     staleTime: 300_000,
   });
-  const ctc = salRes?.data?.employee_salary?.ctc;
+  const ctc = salRes?.data?.ctcAnnual;
 
   const ytdTDS = payslips.reduce((s, p) => s + (p?.tds || 0), 0);
   const latestNet = payslips[0]?.net_salary;
