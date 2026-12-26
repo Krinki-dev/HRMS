@@ -2247,3 +2247,9 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - GAP-0031 is Partially addressed after Backend Tests run 51974264776 (#4833) passed 1,053/1,053, 0 failed, 0 skipped, 0 cancelled and 0 todo. This is the current-branch zero-skip proof for the expanded backend suite; coverage-depth concerns remain.
 - The subsequent auth employee-state guard commit has passed Frontend Build run 51974651518 (#1757), 12/12 tests, 0 skipped, production build passed; Tenant Migration PostgreSQL Integration run 51974651467 and Tenant PostgreSQL Baseline Generation run 51974651479 also succeeded. Backend Tests run 51974651470 (#4836) is still in progress at the time of this update.
 - Current distinct unresolved worklist remains 26 (19 Open + 7 Partial); no GAP was marked Verified Closed solely from aggregate CI.
+
+
+### Batch 163 — Auth guard syntax correction and CI rerun (2026-12-26)
+
+- Backend run 51974651470 (#4836) caught a syntax error in the refresh-route guard introduced while replacing the legacy terminal-status condition. The failure was a parser error, not a failing identity assertion. Corrected the conditional to `if (!authService.hasActiveEmployee(user))` in backend/modules/auth/auth.routes.js.
+- The correction is committed as 39169eebbeaa170023cd35e8563fdc9ac29f206b. New automatic runs are queued: Backend Tests #4840, Frontend Build #1761, Tenant Migration PostgreSQL Integration #4181 and Tenant PostgreSQL Baseline Generation #937. Do not mark GAP-0167/GAP-0046 verified until the exact-head backend run passes.
