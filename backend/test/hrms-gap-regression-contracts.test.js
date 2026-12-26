@@ -111,3 +111,13 @@ test('Attendance shift update and delete forward companyId before shiftId', asyn
   assert.equal(calls[0][3], 'shift-a');
   assert.equal(calls[1][3], 'shift-b');
 });
+
+
+test('new tenant bootstrap seeds a least-privilege system Employee role alongside Super Admin', () => {
+  const platform = source('modules/platform/platform.service.js');
+  const roles = source('modules/roles/roles.service.js');
+  assert.match(platform, /rolesService\.getTemplates\(\)\.find\(\(template\) => template\.name === 'Employee'\)/);
+  assert.match(platform, /INSERT INTO roles[\s\S]*?\$\{employeeRoleId\}[\s\S]*?'Employee'[\s\S]*?\$\{employeePermissions\}[\s\S]*?true/);
+  assert.match(platform, /INSERT INTO users[\s\S]*?\$\{roleId\}/);
+  assert.match(roles, /name: 'Employee',[\s\S]*?description: 'Self-service only — own records'/);
+});
