@@ -2107,3 +2107,5 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Exact-head Backend Tests, Frontend Build and PostgreSQL CI remain pending; no live role was created or assigned.
 
 - Follow-up: corrected role-name normalization regex to match whitespace and hyphens (single `\s` escape) before CI verification.
+
+- Follow-up: PostgreSQL run confirmed the escalation assertions execute, but the integration-test cleanup hook initially omitted the newly added test user, causing a foreign-key failure during teardown. The shared teardown now deletes all fixture users/roles before companies.
