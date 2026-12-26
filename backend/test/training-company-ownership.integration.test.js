@@ -113,6 +113,11 @@ test('training nominations and attendance cannot reference another company emplo
     [{ employeeId: employeeC.id, attended: true, hoursAttended: 2 }],
     employeeA.id, false,
   );
+  await trainingService.markAttendance(
+    db, companyA.id, training.id,
+    [{ employeeId: employeeC.id, attended: true, hoursAttended: 2 }],
+    employeeA.id, false,
+  );
   assert.equal(marked.length, 1);
   assert.equal(marked[0].attended, true);
   const completedTraining = await db.trainings.findFirst({
