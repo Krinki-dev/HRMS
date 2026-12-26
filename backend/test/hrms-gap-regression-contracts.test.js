@@ -42,3 +42,47 @@ test('employee unmask audits inside its transaction and never uses the fail-open
   assert.match(unmask, /writeSensitiveAccessAudit\(tx/);
   assert.doesNotMatch(unmask, /writeAuditLog\(/);
 });
+
+
+test('approved Employee profile requests apply address, education, family and experience sections transactionally', async () => {
+  const { applyEmployeeProfileUpdateRequest } = require('../modules/employees/employees.extended.service');
+  const calls = [];
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employee_addresses: {
+      findFirst: async ({ where }) => { calls.push(['address-find', where.address_type]); return null; },
+      create: async ({ data }) => { calls.push(['address-create', data.address_type]); return { id: 'address-a' }; },
+    },
+    employee_education: {
+      updateMany: async () => { calls.push(['education-clear']); return { count: 0 }; },
+      create: async ({ data }) => { calls.push(['education-create', data.edu_level]); return { id: 'education-a' }; },
+    },
+    employee_family: {
+      updateMany: async () => { calls.push(['family-clear']); return { count: 0 }; },
+      create: async ({ data }) => { calls.push(['family-create', data.name, Object.hasOwn(data, 'aadhaar_number')]); return { id: 'family-a' }; },
+    },
+    employee_prev_employment: {
+      updateMany: async () => { calls.push(['experience-clear']); return { count: 0 }; },
+      create: async ({ data }) => { calls.push(['experience-create', data.organization_name]); return { id: 'experience-a' }; },
+    },
+  };
+
+  await applyEmployeeProfileUpdateRequest(tx, 'company-a', 'employee-a', {
+    localAddr: { houseNo: '1', country: 'India' },
+    permAddr: { houseNo: '2', country: 'India' },
+    education: [{ eduLevel: 'graduate', courseName: 'BCom' }],
+    family: [{ name: 'Parent', relationship: 'father', aadhaarNumber: 'must-not-be-stored' }],
+    prevEmp: [{ organizationName: 'Previous employer', designation: 'Analyst' }],
+  });
+
+  assert.deepEqual(calls.filter(x => x[0] === 'address-create'), [['address-create', 'local'], ['address-create', 'permanent']]);
+  assert.ok(calls.some(x => x[0] === 'education-create' && x[1] === 'graduate'));
+  assert.ok(calls.some(x => x[0] === 'family-create' && x[1] === 'Parent' && x[2] === false));
+  assert.ok(calls.some(x => x[0] === 'experience-create' && x[1] === 'Previous employer'));
+});
+
+test('Employee update request approval wires nested profile application inside the decision transaction', () => {
+  const approval = source('modules/employees/employees.update-request.js');
+  assert.match(approval, /await applyEmployeeProfileUpdateRequest\(tx, companyId, employeeId, \{\s*localAddr, permAddr, education, family, prevEmp,/);
+  assert.match(approval, /await tx\.audit_logs\.updateMany\([\s\S]*action: 'update_approved'/);
+});
