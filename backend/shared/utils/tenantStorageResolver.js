@@ -134,16 +134,16 @@ function assertSafeCustomerDatabaseHost(hostname, { dbMode, configuredDatabase, 
   const isCustomTarget = dbMode === 'external_cloud' || (dbMode === 'cloud' && configuredDatabase);
   if (!isCustomTarget) return true;
 
+  if (isPrivateOrReservedHost(host) || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    const error = new Error('External customer PostgreSQL targets must use an allowlisted public host.');
+    error.code = 'CUSTOMER_DATABASE_HOST_BLOCKED';
+    throw error;
+  }
   const allowedHosts = String(env.CUSTOMER_DATABASE_ALLOWED_HOSTS || '')
     .split(',').map((value) => normalizeHost(value.trim())).filter(Boolean);
   if (!allowedHosts.includes(host)) {
     const error = new Error('Customer-managed PostgreSQL host is not in CUSTOMER_DATABASE_ALLOWED_HOSTS.');
     error.code = 'CUSTOMER_DATABASE_HOST_NOT_ALLOWLISTED';
-    throw error;
-  }
-  if (isPrivateOrReservedHost(host) || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
-    const error = new Error('External customer PostgreSQL targets must use an allowlisted public host.');
-    error.code = 'CUSTOMER_DATABASE_HOST_BLOCKED';
     throw error;
   }
   return true;
