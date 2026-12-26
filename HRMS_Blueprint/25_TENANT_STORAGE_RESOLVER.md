@@ -56,3 +56,8 @@ This note reflects static source review only. No live Central/tenant database ca
 - external_cloud and explicitly configured cloud database URLs additionally require the exact hostname to appear in CUSTOMER_DATABASE_ALLOWED_HOSTS (comma-separated, no wildcards).
 - The resolver rejects cloud metadata/link-local destinations and rejects private/reserved literal IP targets for external-cloud endpoints. Local customer-managed mode may use private LAN/loopback targets because it is intended for a customer-controlled server.
 - This is defense in depth, not a substitute for DNS-rebinding protection or a verified outbound firewall. The flag must remain false until the deployment egress policy blocks loopback, link-local, metadata and unauthorized private infrastructure; a hostname allowlist does not pin DNS answers.
+
+
+### IPv6 literal hardening (2026-12-26)
+
+External-cloud/configured-cloud database targets are also checked as IPv6 literals. IPv4-mapped/compatible IPv6 inherits IPv4 restrictions; non-global-unicast, unique-local, link-local, multicast, loopback, unspecified, documentation, benchmarking, discard-only and ORCHID special-purpose ranges are rejected. The AWS IPv6 metadata endpoint `fd00:ec2::254` is blocked for both local and cloud targets. This remains defense-in-depth: hostname allowlisting does not pin DNS answers or prevent DNS rebinding, so verified deployment egress controls remain mandatory before enabling customer-managed connections.
