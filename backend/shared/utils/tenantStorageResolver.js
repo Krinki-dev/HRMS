@@ -71,13 +71,19 @@ function isUnsafeMetadataHost(host) {
   return normalized === 'fd00:ec2::254' || normalized.startsWith('fe80:');
 }
 
-function isPrivateOrReservedIpv4(host) {
+function isPrivateOrReservedHost(host) {
   const parts = ipv4Parts(host);
-  if (!parts) return false;
-  const [a, b] = parts;
-  return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31)
-    || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
-    || a >= 224;
+  if (parts) {
+    const [a, b] = parts;
+    return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
+      || a >= 224;
+  }
+  if (host.includes(':')) {
+    return host === '::' || host === '::1' || host.startsWith('fc')
+      || host.startsWith('fd') || host.startsWith('fe80:') || host.startsWith('ff');
+  }
+  return false;
 }
 
 function assertSafeCustomerDatabaseHost(hostname, { dbMode, configuredDatabase, env = process.env } = {}) {
@@ -97,7 +103,7 @@ function assertSafeCustomerDatabaseHost(hostname, { dbMode, configuredDatabase, 
     error.code = 'CUSTOMER_DATABASE_HOST_NOT_ALLOWLISTED';
     throw error;
   }
-  if (isPrivateOrReservedIpv4(host) || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+  if (isPrivateOrReservedHost(host) || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     const error = new Error('External customer PostgreSQL targets must use an allowlisted public host.');
     error.code = 'CUSTOMER_DATABASE_HOST_BLOCKED';
     throw error;
