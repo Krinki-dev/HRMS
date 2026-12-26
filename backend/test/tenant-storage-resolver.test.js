@@ -116,7 +116,7 @@ test('customer local PostgreSQL URL preserves IPv6 ULA host literals', () => {
   const url = buildLocalPostgresUrl({
     local_db_type: 'postgres', local_db_host: 'fd12:3456::10', local_db_port: 5432,
     local_db_name: 'hrms', local_db_user: 'client', local_db_pass: 'pw',
-  });
+  }, (value) => value);
   assert.equal(new URL(url).hostname, '[fd12:3456::10]');
 });
 
@@ -133,7 +133,7 @@ test('customer local mode blocks AWS IPv6 metadata and the full link-local prefi
       local_db_pass: 'pw',
       storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
       schema_name: null,
-    }), { env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' }, host);
+    }), { decryptValue: (value) => value, env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' }, host);
   }
 });
 
