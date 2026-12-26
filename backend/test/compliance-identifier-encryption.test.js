@@ -78,13 +78,23 @@ test('compliance PF/ESI views and UAN writes require employee sensitive permissi
 
 test('compliance PT, TDS and LWF employee-level outputs require sensitive-data permission', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../modules/compliance/compliance.routes.js'), 'utf8');
-  assert.match(routes, /router\\.get\\s*\\('\\/pt',\\s*can\\('view'\\),\\s*perm\\.checkSensitivePermission\\('employees', 'view_sensitive'\\),\\s*ctrl\\.ptSummary\\)/);
-  assert.match(routes, /router\\.post\\('\\/pt\\/challan',\\s*can\\('create'\\),\\s*perm\\.checkSensitivePermission\\('employees', 'view_sensitive'\\),\\s*ctrl\\.generatePTChallan\\)/);
-  assert.match(routes, /router\\.get\\s*\\('\\/tds',\\s*can\\('view'\\),\\s*perm\\.checkSensitivePermission\\('employees', 'view_sensitive'\\),\\s*ctrl\\.tdsSummary\\)/);
-  assert.match(routes, /router\\.get\\s*\\('\\/lwf',\\s*can\\('view'\\),\\s*perm\\.checkSensitivePermission\\('employees', 'view_sensitive'\\),\\s*ctrl\\.lwfSummary\\)/);
-  assert.match(routes, /router\\.post\\('\\/lwf\\/return',\\s*can\\('create'\\),\\s*perm\\.checkSensitivePermission\\('employees', 'view_sensitive'\\),\\s*ctrl\\.generateLWFReturn\\)/);
-});
+  const routeLine = (method, pathName) => routes.split(/\r?\n/).find((line) =>
+    line.includes('router.' + method) && line.includes("'" + pathName + "'")
+  );
+  const assertSensitiveRoute = (method, pathName, basePermission, handler) => {
+    const line = routeLine(method, pathName);
+    assert.ok(line, 'missing ' + method.toUpperCase() + ' ' + pathName + ' route');
+    assert.ok(line.includes(basePermission), line);
+    assert.ok(line.includes("perm.checkSensitivePermission('employees', 'view_sensitive')"), line);
+    assert.ok(line.includes(handler), line);
+  };
 
+  assertSensitiveRoute('get', '/pt', "can('view')", 'ctrl.ptSummary');
+  assertSensitiveRoute('post', '/pt/challan', "can('create')", 'ctrl.generatePTChallan');
+  assertSensitiveRoute('get', '/tds', "can('view')", 'ctrl.tdsSummary');
+  assertSensitiveRoute('get', '/lwf', "can('view')", 'ctrl.lwfSummary');
+  assertSensitiveRoute('post', '/lwf/return', "can('create')", 'ctrl.generateLWFReturn');
+});
 
 test('Form 16 includes only locked or published payroll runs', async () => {
   let query;

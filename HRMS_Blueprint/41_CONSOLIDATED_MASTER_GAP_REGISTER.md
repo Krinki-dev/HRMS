@@ -2070,3 +2070,11 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Updated the manual correction regression fixture to call the mounted service contract with an authenticated actor and the required correction reason, and to assert the audit row contains the actor, correction action and persisted reason.
 - The production service already correctly rejects a missing reason and writes the before/after audit event transactionally; the old test omitted both actor and reason and therefore tested an invalid API call.
 - The first Backend Test run exposed this stale fixture. No Attendance customer records were changed.
+
+
+### Batch 143 — Compliance filing lock and sensitive-route regression syntax (2026-12-26)
+
+- Changed `ensureFilings` advisory-lock query to return an integer row instead of PostgreSQL `void`, fixing Prisma deserialization failures in both concurrent filing seeding and the Compliance dashboard.
+- Replaced malformed over-escaped PT/TDS/LWF route regular expressions with route-line assertions that check each exact endpoint, base permission, sensitive permission and controller handler.
+- Existing Form 16 locked/published filtering and LWF draft-payroll rejection remain unchanged.
+- No filing rows or payroll data were changed. CI must verify the fix.

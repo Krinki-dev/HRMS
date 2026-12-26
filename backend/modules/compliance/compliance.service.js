@@ -127,7 +127,7 @@ const complianceService = {
       // Serialize all ensure requests for this company and filing period. The
       // transaction-scoped lock makes the subsequent read-then-create checks
       // safe across API instances without requiring a schema migration.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS compliance_filing_lock`;
 
       for (const type of types) {
         const exists = await tx.compliance_filings.findFirst({
