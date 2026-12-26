@@ -1,5 +1,7 @@
 'use strict';
 
+const net = require('node:net');
+
 // Resolve an already-classified tenant record to a PostgreSQL target.
 // This module is intentionally side-effect free: it does not connect, create,
 // alter, or drop schemas. Provisioning is a separate privileged operation.
@@ -56,34 +58,68 @@ function normalizeHost(hostname) {
 }
 
 function ipv4Parts(host) {
-  const parts = host.split('.').map(Number);
-  return parts.length === 4 && parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255) ? parts : null;
+  if (net.isIP(host) !== 4) return null;
+  return host.split('.').map(Number);
+}
+
+function ipv6Parts(host) {
+  if (net.isIP(host) !== 6) return null;
+  let value = host.toLowerCase();
+  if (value.includes('.')) {
+    const lastColon = value.lastIndexOf(':');
+    const tail = ipv4Parts(value.slice(lastColon + 1));
+    if (!tail) return null;
+    const high = ((tail[0] << 8) | tail[1]).toString(16);
+    const low = ((tail[2] << 8) | tail[3]).toString(16);
+    value = value.slice(0, lastColon + 1) + high + ':' + low;
+  }
+  const halves = value.split('::');
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length > 1 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - left.length - right.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
+  const groups = [...left, ...Array(missing).fill('0'), ...right].map((part) => parseInt(part || '0', 16));
+  return groups.length === 8 && groups.every((part) => Number.isInteger(part) && part >= 0 && part <= 0xffff) ? groups : null;
 }
 
 function isUnsafeMetadataHost(host) {
   const normalized = normalizeHost(host);
   if (['metadata', 'metadata.google.internal', 'metadata.google', 'metadata.azure.internal', 'instance-data.ec2.internal'].includes(normalized)) return true;
   const v4 = ipv4Parts(normalized);
-  if (v4) {
-    const [a, b] = v4;
-    return (a === 169 && b === 254) || normalized === '100.100.100.200';
-  }
-  return normalized === 'fd00:ec2::254' || normalized.startsWith('fe80:');
+  if (v4) return (v4[0] === 169 && v4[1] === 254) || normalized === '100.100.100.200';
+  const v6 = ipv6Parts(normalized);
+  return !!v6 && v6[0] === 0xfe80 && (v6[1] & 0xc000) === 0x8000;
 }
 
 function isPrivateOrReservedHost(host) {
   const parts = ipv4Parts(host);
   if (parts) {
-    const [a, b] = parts;
+    const [a, b, c] = parts;
     return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31)
       || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
-      || a >= 224;
+      || (a === 169 && b === 254) || (a === 192 && b === 0 && c === 0)
+      || (a === 192 && b === 0 && c === 2) || (a === 192 && b === 88 && c === 99)
+      || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100)
+      || (a === 203 && b === 0 && c === 113) || a >= 224;
   }
-  if (host.includes(':')) {
-    return host === '::' || host === '::1' || host.startsWith('fc')
-      || host.startsWith('fd') || host.startsWith('fe80:') || host.startsWith('ff');
+  const v6 = ipv6Parts(host);
+  if (!v6) return false;
+  const allZero = v6.every((part) => part === 0);
+  const loopback = v6.slice(0, 7).every((part) => part === 0) && v6[7] === 1;
+  if (allZero || loopback) return true;
+  // IPv4-mapped and deprecated IPv4-compatible IPv6 literals inherit IPv4 restrictions.
+  const mapped = v6.slice(0, 5).every((part) => part === 0) && v6[5] === 0xffff;
+  const compatible = v6.slice(0, 6).every((part) => part === 0);
+  if (mapped || compatible) {
+    const tail = [v6[6] >> 8, v6[6] & 0xff, v6[7] >> 8, v6[7] & 0xff];
+    return isPrivateOrReservedHost(tail.join('.'));
   }
-  return false;
+  const first = v6[0];
+  // Only global-unicast 2000::/3 is accepted for external customer DB literals.
+  if ((first & 0xe000) !== 0x2000) return true;
+  // Documentation, benchmarking, discard-only and ORCHID special-purpose ranges.
+  return (first === 0x2001 && (v6[1] === 0x0db8 || v6[1] === 0x0002 || (v6[1] & 0xfff0) === 0x0010))
+    || (first === 0x0100 && v6[1] === 0);
 }
 
 function assertSafeCustomerDatabaseHost(hostname, { dbMode, configuredDatabase, env = process.env } = {}) {
