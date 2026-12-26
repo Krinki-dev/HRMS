@@ -235,7 +235,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_photo_consents",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion"
+    disposition: "Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; employeeDocumentValidation.js strips JPEG APP1/APP13/COM, PNG eXIf/text, WebP EXIF/XMP and GIF comment/XMP metadata before storage; new employee-photo-metadata-stripping.test.js covers all four formats and malformed/oversized rejection. Verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion"
   },
   {
     name: "employee_documents",
