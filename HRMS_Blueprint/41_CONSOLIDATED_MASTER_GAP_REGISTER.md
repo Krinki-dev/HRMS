@@ -2170,3 +2170,11 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Controller returns a validation response explaining that active Recruitment requisitions reference the organization unit.
 - Added a shared regression matrix for all three organization-unit types proving active requisitions block deletion and the delete update is never reached. Existing ownership-count fixtures now return zero requisitions.
 - Exact-head CI pending; no real requisition or organization unit was changed.
+
+
+### Batch 153 — Settings department deletion fixture correction (2026-12-26)
+
+- The automatic Backend Tests run on source head `376fb305b23359ce8e3bee12b0ec93affae650ee` passed 1,024 tests and failed one focused Settings unit test: the existing department-deletion fixture did not mock the newly added `job_requisitions.count` transaction query, so it failed before reaching its ownership assertion.
+- Updated `backend/test/settings-department-count-ownership.test.js` to assert the company-scoped active-requisition query and return zero for the foreign-employee positive deletion case. No application source behavior was changed in this follow-up.
+- Test-fixture commit: `099bd4001487b3501b3a65ffef01ad66ea4667da`. Exact-head automatic CI verification is pending; do not mark GAP-0181 CI-verified until the new Backend Tests run passes.
+- No real organization unit or requisition was changed.
