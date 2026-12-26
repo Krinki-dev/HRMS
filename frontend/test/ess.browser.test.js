@@ -19,7 +19,7 @@ async function waitForServer(child, timeoutMs = 30000) {
 }
 
 test('Employee self-profile and Payslips render without the employees.view permission', { timeout: 90000 }, async (t) => {
-  const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4174', '--strictPort'], {
+  const server = spawn('npm', ['run', 'dev', '--', '--host', '0.0.0.0', '--port', '4174', '--strictPort'], {
     stdio: 'ignore',
     shell: process.platform === 'win32',
   });
