@@ -87,6 +87,33 @@ test('expenses service enforces company ownership on claims and claim items', {
     assert.equal(await db.expense_claims.count({ where: { id: claimB.id } }), 1);
   });
 
+  await t.test('approver cannot approve negative, fractional or above-requested amounts', async () => {
+    const ownItem = claimA.items[0];
+    for (const approvedAmount of [-1, 12500.5, '12.5', '', '12500oops']) {
+      await assert.rejects(
+        () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+          approveItems: [{ itemId: ownItem.id, approved: true, approvedAmount }],
+        }),
+        { message: 'INVALID_APPROVED_AMOUNT' },
+      );
+    }
+    await assert.rejects(
+      () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+        approveItems: [{ itemId: ownItem.id, approved: true, approvedAmount: 12501 }],
+      }),
+      { message: 'APPROVED_AMOUNT_EXCEEDS_REQUESTED' },
+    );
+
+    const [unchangedItem, unchangedClaim] = await Promise.all([
+      db.expense_items.findUnique({ where: { id: ownItem.id }, select: { is_approved: true, approved_amount: true } }),
+      db.expense_claims.findUnique({ where: { id: claimA.id }, select: { status: true, approved_amount: true } }),
+    ]);
+    assert.equal(unchangedItem.is_approved, null);
+    assert.equal(unchangedItem.approved_amount, null);
+    assert.equal(unchangedClaim.status, 'pending');
+    assert.equal(unchangedClaim.approved_amount, null);
+  });
+
   await t.test('approver cannot mutate an item belonging to another claim/company', async () => {
     await assert.rejects(
       () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {

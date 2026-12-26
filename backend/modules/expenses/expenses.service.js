@@ -121,21 +121,39 @@ const expensesService = {
         // valid/foreign list must not leave a partial decision behind.
         const ownedItems = await tx.expense_items.findMany({
           where: { id: { in: uniqueItemIds }, claim_id: claimId },
-          select: { id: true },
+          select: { id: true, amount: true },
         });
         if (ownedItems.length !== uniqueItemIds.length) throw new Error('ITEM_NOT_FOUND');
 
+        const ownedItemsById = new Map(ownedItems.map((ownedItem) => [ownedItem.id, ownedItem]));
+        const validatedAmounts = new Map();
         for (const item of approveItems) {
+          if (!item.approved) continue;
+          const rawAmount = item.approvedAmount;
+          const parsedAmount = typeof rawAmount === 'number'
+            ? rawAmount
+            : (typeof rawAmount === 'string' && /^\\d+$/.test(rawAmount.trim()) ? Number(rawAmount.trim()) : NaN);
+          if (!Number.isSafeInteger(parsedAmount) || parsedAmount < 0) {
+            throw new Error('INVALID_APPROVED_AMOUNT');
+          }
+          if (parsedAmount > ownedItemsById.get(item.itemId).amount) {
+            throw new Error('APPROVED_AMOUNT_EXCEEDS_REQUESTED');
+          }
+          validatedAmounts.set(item.itemId, parsedAmount);
+        }
+
+        for (const item of approveItems) {
+          const approvedItemAmount = item.approved ? validatedAmounts.get(item.itemId) : 0;
           const updated = await tx.expense_items.updateMany({
             where: { id: item.itemId, claim_id: claimId },
             data: {
               is_approved: item.approved,
-              approved_amount: item.approved ? parseInt(item.approvedAmount || 0) : 0,
+              approved_amount: approvedItemAmount,
               rejection_reason: item.approved ? null : (item.reason || null),
             },
           });
           if (updated.count !== 1) throw new Error('ITEM_NOT_FOUND');
-          if (item.approved) approvedAmount += parseInt(item.approvedAmount || 0);
+          if (item.approved) approvedAmount += approvedItemAmount;
         }
       } else {
         approvedAmount = claim.total_amount;
