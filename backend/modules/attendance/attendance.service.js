@@ -184,11 +184,24 @@ const attendanceService = {
   },
 
   list: async (db, companyId, query = {}) => {
-    const { date, employeeId, month, year, status, limit = 50, cursor } = query;
+    const { date, from, to, employeeId, month, year, status, limit = 50, cursor } = query;
     logger.debug(`${THEME.ICONS.PROCESS} Listing attendance records for company: ${companyId}`);
 
     const where = { employee: { company_id: companyId } };
-    if (date)       where.date        = new Date(date);
+    if (from !== undefined || to !== undefined) {
+      const isValidDate = (value) => typeof value === 'string'
+        && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+        && Number.isFinite(new Date(value).getTime())
+        && new Date(value).toISOString().slice(0, 10) === value;
+      if (!isValidDate(from) || !isValidDate(to) || from > to || date || (month && year)) {
+        throw new Error('INVALID_DATE_RANGE');
+      }
+      const endExclusive = new Date(`${to}T00:00:00.000Z`);
+      endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+      where.date = { gte: new Date(`${from}T00:00:00.000Z`), lt: endExclusive };
+    } else if (date) {
+      where.date = new Date(date);
+    }
     if (employeeId) where.employee_id = employeeId;
     if (status)     where.status      = status;
     if (month && year) {
