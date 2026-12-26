@@ -19,7 +19,10 @@ const ctrl = {
 
   list: async (req, res) => {
     try { sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query)); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed to fetch records.', 500); }
+    catch (e) {
+      if (e.message === 'INVALID_DATE_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Provide a valid from/to date range.', 400);
+      sendError(res, ERROR_CODES.SERVER, 'Failed to fetch records.', 500);
+    }
   },
 
   getToday: async (req, res) => {
