@@ -69,7 +69,7 @@ test('WebP photo stripping removes EXIF/XMP chunks and clears VP8X metadata flag
 });
 
 test('GIF photo stripping removes comment and XMP metadata but preserves image data and trailer', () => {
-  const header = Buffer.from('GIF89a\\x01\\x00\\x01\\x00\\x00\\x00\\x00', 'binary');
+  const header = Buffer.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0, 0]);
   const comment = Buffer.from([0x21, 0xfe, 0x03, 0x61, 0x62, 0x63, 0x00]);
   const xmp = Buffer.concat([Buffer.from([0x21, 0xff, 0x0b]), Buffer.from('XMP DataXMP'), Buffer.from([0x04, 0x78, 0x6d, 0x70, 0x21, 0x00])]);
   const image = Buffer.from([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 1, 0x44, 0, 0x3b]);
