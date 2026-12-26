@@ -384,7 +384,7 @@ router.post('/verify-otp', otpLimiter, async (req, res) => {
         || !user.company?.is_active
         || user.company.deleted_at
         || !authService.hasValidCompanyRelations(user)
-        || (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated'))
+        || !authService.hasActiveEmployee(user)
       ) {
         if (isTemporary) await activeDb.$disconnect();
         return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Account company references are invalid.', 401);
@@ -541,7 +541,7 @@ router.post('/refresh', async (req, res) => {
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Company account is no longer active.', 401);
     }
-    if (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated')) {
+    if !authService.hasActiveEmployee(user) {
       if (isTemporary) await activeDb.$disconnect();
       res.clearCookie('refreshToken');
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Employee account is no longer active.', 401);
@@ -754,7 +754,7 @@ router.post('/forgot-password', async (req, res) => {
       include: { role: true, employee: true },
     });
     if (!user || !authService.hasValidCompanyRelations(user)
-        || (user.employee_id && (!user.employee || user.employee.deleted_at || user.employee.status === 'terminated'))) {
+        || !authService.hasActiveEmployee(user)) {
       return sendSuccess(res, null, 'If that email exists, a reset link has been sent.');
     }
 
