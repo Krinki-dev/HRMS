@@ -166,6 +166,8 @@ const formatEmployee = (e) => {
   };
 };
 
+const TERMINAL_EMPLOYMENT_STATUSES = new Set(['terminated', 'resigned', 'retired']);
+
 const employeeInclude = {
   department:    { select: { id: true, name: true, company_id: true } },
   designation:   { select: { id: true, name: true, company_id: true } },
@@ -337,10 +339,21 @@ const employeeService = {
   }),
 
   update: async (db, companyId, id, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const lockedEmployee = await tx.$queryRaw`
+      SELECT id FROM employees
+      WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR UPDATE
+    `;
+    if (!lockedEmployee.length) throw new Error('NOT_FOUND');
     const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
+    if (data.status !== undefined
+      && TERMINAL_EMPLOYMENT_STATUSES.has(String(emp.status || '').toLowerCase())
+      && !TERMINAL_EMPLOYMENT_STATUSES.has(String(data.status || '').toLowerCase())) {
+      throw new Error('INVALID_EMPLOYMENT_STATUS_TRANSITION');
+    }
     await assertCompanyReferences(tx, companyId, data, id);
 
     logger.info(`${THEME.ICONS.PROCESS} Updating employee record: ${emp.employee_code}`);
@@ -398,7 +411,7 @@ const employeeService = {
     });
     if (!updatedEmployee) throw new Error('NOT_FOUND');
 
-    if (data.status === 'terminated') {
+    if (TERMINAL_EMPLOYMENT_STATUSES.has(String(data.status ?? emp.status ?? '').toLowerCase())) {
       await tx.users.updateMany({
         where: { employee_id: id, company_id: companyId, deleted_at: null },
         data: { is_active: false },
@@ -453,32 +466,39 @@ const employeeService = {
     return result;
   }),
 
-  restore: async (db, companyId, id, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
+  restore: async (db, companyId, id, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: { not: null } },
     });
     if (!emp) throw new Error('NOT_FOUND_OR_NOT_DELETED');
 
-    logger.info(`${THEME.ICONS.SUCCESS} Restoring employee: ${emp.employee_code}`);
+    const completedExit = await tx.employee_exits.findFirst({
+      where: {
+        employee_id: id,
+        employee: { company_id: companyId },
+        OR: [{ status: 'completed' }, { fnf_processed: true }],
+      },
+      select: { id: true },
+    });
+    if (completedExit) throw new Error('EMPLOYEE_EXIT_COMPLETED');
 
-    const employeeUpdate = await db.employees.updateMany({
+    logger.info(`${THEME.ICONS.SUCCESS} Restoring employee: ${emp.employee_code}`);
+    const employeeUpdate = await tx.employees.updateMany({
       where: { id: emp.id, company_id: companyId, deleted_at: { not: null } },
-      data: { deleted_at: null, status: 'active' },
+      data: { deleted_at: null, status: 'active', date_of_leaving: null },
     });
     if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND_OR_NOT_DELETED');
-    const result = await db.employees.findFirst({
+    const result = await tx.employees.findFirst({
       where: { id: emp.id, company_id: companyId, deleted_at: null },
     });
-
-    await writeAuditLog(db, {
+    await writeAuditLog(tx, {
       companyId, userId, ip,
-      action:    'restore',
-      recordId:  id,
+      action: 'restore',
+      recordId: id,
       newValues: { name: `${emp.first_name} ${emp.last_name}`, code: emp.employee_code },
     });
-
     return result;
-  },
+  }),
 
   listDeleted: async (db, companyId, { search } = {}) => {
     const where = { company_id: companyId, deleted_at: { not: null } };
@@ -501,22 +521,19 @@ const employeeService = {
     return rows.map(formatEmployee);
   },
 
-  unmask: async (db, companyId, id, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
+  unmask: async (db, companyId, id, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
 
     logger.info(`${THEME.ICONS.LOCK} Unmasking sensitive PII for employee: ${emp.employee_code}`);
-
-    const bankAccounts = await db.employee_bank_accounts.findMany({
+    const bankAccounts = await tx.employee_bank_accounts.findMany({
       where: { employee_id: id, deleted_at: null },
       select: { id: true, account_number: true, bank_name: true, ifsc_code: true },
     });
-    await writeAuditLog(db, {
-      companyId, userId, ip,
-      action: 'view_sensitive',
-      recordId: id,
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId: id, recordType: 'employee_sensitive_unmask', ip,
       newValues: { fieldsViewed: ['aadhaar_number', 'pan_number', 'uan_number', 'esi_ip_number', 'bank_account_numbers'] },
     });
 
@@ -532,7 +549,7 @@ const employeeService = {
         accountNumber: decrypt(account.account_number) || account.account_number || null,
       })),
     };
-  },
+  }),
 
   getPhotoSource: async (db, companyId, id) => {
     const employee = await db.employees.findFirst({
@@ -989,6 +1006,7 @@ const employeeService = {
       where: { id: employeeId, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
+    if (TERMINAL_EMPLOYMENT_STATUSES.has(String(emp.status || '').toLowerCase())) throw new Error('EMPLOYMENT_TERMINATED');
 
     const existingLogin = await tx.users.findFirst({
       where: { employee_id: employeeId, company_id: companyId, deleted_at: null },
@@ -1008,24 +1026,17 @@ const employeeService = {
     const tempPassword = crypto.randomBytes(18).toString('base64url');
     const passwordHash = await bcrypt.hash(tempPassword, 12);
 
-    let role = await tx.roles.findFirst({
-      where: { company_id: companyId, name: { in: ['Employee', 'employee', 'Staff', 'staff'] }, deleted_at: null },
+    // Never infer an employee's authority from the role with the fewest permissions.
+    // Only the seeded system Employee/Staff role is eligible; missing setup fails closed.
+    const role = await tx.roles.findFirst({
+      where: {
+        company_id: companyId,
+        name: { in: ['Employee', 'employee', 'Staff', 'staff'] },
+        is_system: true,
+        deleted_at: null,
+      },
     });
-    if (!role) {
-      const allRoles = await tx.roles.findMany({
-        where: { company_id: companyId, deleted_at: null },
-      });
-      if (!allRoles.length) throw new Error('NO_ROLE');
-      role = allRoles.sort((a, b) => {
-        const countPerms = (r) => {
-          try {
-            const p = typeof r.permissions === 'string' ? JSON.parse(r.permissions) : r.permissions;
-            return Object.values(p).reduce((sum, module) => sum + Object.values(module).filter(Boolean).length, 0);
-          } catch { return 999; }
-        };
-        return countPerms(a) - countPerms(b);
-      })[0];
-    }
+    if (!role) throw new Error('NO_ROLE');
 
     const user = await tx.users.create({
       data: {
@@ -1056,7 +1067,7 @@ const employeeService = {
 
   toggleLogin: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
     const employee = await tx.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { not: 'terminated' } },
+      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { notIn: [...TERMINAL_EMPLOYMENT_STATUSES] } },
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
