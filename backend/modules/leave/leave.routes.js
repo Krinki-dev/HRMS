@@ -49,6 +49,13 @@ router.put(
   ctrl.rejectLeave
 );
 
+router.put(
+  '/:id/correct',
+  requireSetupComplete,
+  checkPermission('leave', 'edit'),
+  ctrl.correctLeave
+);
+
 router.post(
   '/types',
   requireSetupComplete,

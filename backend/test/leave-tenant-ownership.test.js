@@ -83,3 +83,18 @@ test('manual leave accrual uses a transaction-scoped period ledger to prevent du
   assert.match(source, /record_id: ledgerRecordId/);
   assert.match(source, /await tx\.audit_logs\.create\(/);
 });
+
+
+test('Leave correction endpoint is mounted behind edit permission and has an audit-backed service', () => {
+  assert.match(routes, /router\.put\([\s\S]*?'\/:id\/correct',[\s\S]*?checkPermission\('leave', 'edit'\),[\s\S]*?ctrl\.correctLeave[\s\S]*?\);/);
+  const serviceSource = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.service.js'), 'utf8');
+  assert.match(serviceSource, /action: 'correction'/);
+  assert.match(serviceSource, /record_type: 'leave_applications'/);
+  assert.match(serviceSource, /await tx\.audit_logs\.create\(/);
+});
+
+test('legacy manual accrual audit rows are checked during the current period migration window', () => {
+  const serviceSource = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.service.js'), 'utf8');
+  assert.match(serviceSource, /record_type: 'leave_balances'/);
+  assert.match(serviceSource, /created_at: \{ gte: periodStart, lt: periodEnd \}/);
+});

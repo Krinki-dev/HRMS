@@ -525,6 +525,110 @@ const leaveService = {
     }, { isolationLevel: 'Serializable' });
   },
 
+  correctLeave: async (db, applicationId, companyId, actorId, actorEmployeeId = null, isHR = false, data = {}) => {
+    const correctionReason = typeof data.correctionReason === 'string' ? data.correctionReason.trim() : '';
+    if (!correctionReason) throw new Error('CORRECTION_REASON_REQUIRED');
+    if (typeof actorId !== 'string' || !actorId.trim()) throw new Error('INVALID_CORRECTION_ACTOR');
+    const targetStatus = data.status;
+    if (!['pending', 'approved', 'rejected', 'cancelled'].includes(targetStatus)) {
+      throw new Error('INVALID_CORRECTION_STATUS');
+    }
+
+    return db.$transaction(async (tx) => {
+      const ownership = {
+        company_id: companyId,
+        ...(!isHR ? { reporting_to: actorEmployeeId || '__no_employee__' } : {}),
+      };
+      const application = await tx.leave_applications.findFirst({
+        where: {
+          id: applicationId,
+          employee: ownership,
+          leave_type: { company_id: companyId, deleted_at: null },
+        },
+      });
+      if (!application) throw new Error('NOT_FOUND');
+      await lockCompanyEmployee(tx, companyId, application.employee_id);
+      await lockCompanyLeaveType(tx, companyId, application.leave_type_id);
+      if (targetStatus === application.status) throw new Error('NO_CHANGE');
+
+      let updateData;
+      if (application.status === 'pending' && targetStatus === 'approved') {
+        updateData = { status: 'approved', approved_by: actorId, approved_at: new Date() };
+      } else if (application.status === 'pending' && targetStatus === 'rejected') {
+        updateData = { status: 'rejected', approved_by: actorId, rejection_reason: correctionReason };
+      } else if (application.status === 'pending' && targetStatus === 'cancelled') {
+        updateData = { status: 'cancelled', cancelled_at: new Date() };
+      } else if (application.status === 'approved' && targetStatus === 'cancelled') {
+        if (new Date(application.from_date) < new Date(todayIST())) throw new Error('PAST_LEAVE');
+        updateData = { status: 'cancelled', cancelled_at: new Date() };
+      } else {
+        throw new Error('INVALID_CORRECTION_TRANSITION');
+      }
+
+      const claimed = await tx.leave_applications.updateMany({
+        where: {
+          id: applicationId,
+          status: application.status,
+          employee: ownership,
+          leave_type: { company_id: companyId, deleted_at: null },
+        },
+        data: updateData,
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
+
+      const year = new Date(application.from_date).getFullYear();
+      if (application.status === 'pending') {
+        await leaveService._updateBalance(
+          tx, application.employee_id, application.leave_type_id, year, companyId,
+          targetStatus === 'approved'
+            ? { pendingDelta: -application.days, usedDelta: application.days }
+            : { pendingDelta: -application.days },
+        );
+        if (targetStatus === 'approved') {
+          await leaveService._markAttendanceOnLeave(
+            tx, companyId, application.employee_id, application.id,
+            application.from_date, application.to_date, application.half_day,
+          );
+        }
+      } else if (application.status === 'approved' && targetStatus === 'cancelled') {
+        await leaveService._updateBalance(tx, application.employee_id, application.leave_type_id, year, companyId, {
+          usedDelta: -application.days,
+        });
+        await leaveService._restoreAttendanceFromLeave(tx, companyId, application.employee_id, application.id);
+      }
+
+      const updatedApplication = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+      });
+      if (!updatedApplication) throw new Error('NOT_FOUND');
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: actorId,
+          module: 'leave',
+          action: 'correction',
+          record_type: 'leave_applications',
+          record_id: applicationId,
+          old_values: JSON.stringify({
+            status: application.status,
+            days: application.days,
+            from_date: application.from_date,
+            to_date: application.to_date,
+            rejection_reason: application.rejection_reason,
+          }),
+          new_values: JSON.stringify({
+            status: updatedApplication.status,
+            days: updatedApplication.days,
+            correctionReason,
+          }),
+        },
+      });
+
+      return updatedApplication;
+    }, { isolationLevel: 'Serializable' });
+  },
+
   getBalances: async (db, employeeId, companyId, year) => {
     await requireCompanyEmployee(db, companyId, employeeId);
     const y = parseInt(year) || new Date().getFullYear();
@@ -701,6 +805,31 @@ const leaveService = {
           select: { id: true },
         });
         if (alreadyAccrued) {
+          skipped++;
+          continue;
+        }
+
+        // Backward compatibility: the previous writer recorded one company/year
+        // event without type or period. Do not repeat a legacy accrual in the
+        // same month (monthly types) or year (yearly types) after this upgrade.
+        const periodStart = lt.accrual_type === 'monthly'
+          ? new Date(Date.UTC(year, month - 1, 1) - 330 * 60000)
+          : new Date(Date.UTC(year, 0, 1) - 330 * 60000);
+        const periodEnd = lt.accrual_type === 'monthly'
+          ? new Date(Date.UTC(year, month, 1) - 330 * 60000)
+          : new Date(Date.UTC(year + 1, 0, 1) - 330 * 60000);
+        const legacyAccrual = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId,
+            module: 'leave',
+            action: 'manual_accrue',
+            record_type: 'leave_balances',
+            record_id: String(year),
+            created_at: { gte: periodStart, lt: periodEnd },
+          },
+          select: { id: true },
+        });
+        if (legacyAccrual) {
           skipped++;
           continue;
         }

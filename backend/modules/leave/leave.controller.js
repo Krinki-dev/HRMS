@@ -20,6 +20,12 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'OVERLAPPING_LEAVE') {
       return sendError(res, ERROR_CODES.VALIDATION, 'Leave dates overlap an existing active application.', 409);
     }
+    if (e.message === 'CORRECTION_REASON_REQUIRED' || e.message === 'INVALID_CORRECTION_STATUS') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'A valid status and correction reason are required.', 400);
+    }
+    if (e.message === 'INVALID_CORRECTION_TRANSITION' || e.message === 'NO_CHANGE' || e.message === 'PAST_LEAVE') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'This leave status transition is not allowed.', 409);
+    }
     if (e.message === 'ATTENDANCE_ALREADY_LINKED_TO_LEAVE') {
       return sendError(res, ERROR_CODES.DUPLICATE, 'Attendance is already linked to another approved leave.', 409);
     }
@@ -261,6 +267,14 @@ const ctrl = {
   deleteLeaveType: wrap(async (req, res) => {
     await svc.deleteLeaveType(req.db, req.params.id, req.user.companyId);
     sendSuccess(res, null, 'Leave type deleted.');
+  }),
+
+  correctLeave: wrap(async (req, res) => {
+    const result = await svc.correctLeave(
+      req.db, req.params.id, req.user.companyId, req.user.id,
+      req.user.employeeId, isTrustedHR(req), req.body,
+    );
+    sendSuccess(res, result, 'Leave corrected and audit logged.');
   }),
 
   manualAccrue: wrap(async (req, res) => {

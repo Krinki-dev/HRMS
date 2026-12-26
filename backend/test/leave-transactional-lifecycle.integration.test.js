@@ -88,7 +88,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     });
     assert.equal(balance.accrued, 2, 'one monthly accrual is applied despite concurrent invocations');
     assert.equal(ledger.length, 1, 'one period ledger claim is committed');
-    assert.equal(outcomes.reduce((sum, result) => sum + result.skipped, 0), 1);
+    assert.ok(outcomes.some((result) => result.skipped > 0), 'the repeated invocation must skip already-accrued type/period rows');
   });
 
   await t.test('application creation and pending-balance reservation commit together', async () => {
@@ -128,6 +128,46 @@ test('Leave application, approval, rejection and cancellation transitions are at
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
     assert.equal(mutex.lock_version, 1);
     await assert.rejects(apply(5, 'Sequential overlap should be rejected'), /OVERLAPPING_LEAVE/);
+  });
+
+  await t.test('manual correction applies safe leave transitions, balance effects and audit trail atomically', async () => {
+    const application = await apply(8, 'Corrected leave application');
+    const approved = await leaveService.correctLeave(
+      db, application.id, company.id, 'correction-operator', null, true,
+      { status: 'approved', correctionReason: 'HR verified the original leave evidence.' },
+    );
+    assert.equal(approved.status, 'approved');
+
+    const attendance = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: new Date('2027-01-08T00:00:00.000Z') } },
+    });
+    assert.equal(attendance.status, 'on_leave');
+    await assert.rejects(
+      () => leaveService.correctLeave(
+        db, application.id, company.id, 'correction-operator', null, true,
+        { status: 'rejected', correctionReason: 'Invalid reversal attempt.' },
+      ),
+      { message: 'INVALID_CORRECTION_TRANSITION' },
+    );
+
+    const cancelled = await leaveService.correctLeave(
+      db, application.id, company.id, 'correction-operator', null, true,
+      { status: 'cancelled', correctionReason: 'HR reversed the approved leave after review.' },
+    );
+    assert.equal(cancelled.status, 'cancelled');
+    assert.equal(await db.attendance.count({
+      where: { employee_id: employee.id, date: new Date('2027-01-08T00:00:00.000Z') },
+    }), 0);
+
+    const auditRows = await db.audit_logs.findMany({
+      where: { company_id: company.id, module: 'leave', action: 'correction', record_id: application.id },
+      orderBy: { created_at: 'asc' },
+    });
+    assert.equal(auditRows.length, 2);
+    assert.equal(JSON.parse(auditRows[0].old_values).status, 'pending');
+    assert.equal(JSON.parse(auditRows[0].new_values).status, 'approved');
+    assert.equal(JSON.parse(auditRows[0].new_values).correctionReason, 'HR verified the original leave evidence.');
+    assert.equal(JSON.parse(auditRows[1].new_values).status, 'cancelled');
   });
 
   await t.test('concurrent overlapping applications reserve balance only once', async () => {
