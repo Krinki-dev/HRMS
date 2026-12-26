@@ -31,6 +31,7 @@ test('employee create rejects a department owned by another company before inser
 test('employee update rejects a foreign reporting manager before update', async () => {
   let updateCalled = false;
   const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
     employees: {
       findFirst: async ({ where }) => where.id === 'employee-a' ? { id: 'employee-a', company_id: 'company-a' } : null,
       update: async () => { updateCalled = true; },
@@ -62,7 +63,10 @@ test('employee login credentials are random and never derived from PAN', async (
       create: async () => ({ id: 'user-a' }),
     },
     roles: {
-      findFirst: async () => ({ id: 'role-a', name: 'Employee' }),
+      findFirst: async ({ where }) => {
+        assert.equal(where.is_system, true);
+        return { id: 'role-a', name: 'Employee', is_system: true };
+      },
     },
     audit_logs: { create: async () => ({ id: 'audit-a' }) },
   };
@@ -160,4 +164,54 @@ test('soft deleting an employee also disables their login in the same transactio
     employee_id: 'employee-a', company_id: 'company-a', deleted_at: null,
   });
   assert.deepEqual(userUpdate.data, { is_active: false });
+});
+
+
+test('employee login fails closed when the seeded system Employee role is missing', async () => {
+  let roleFallbackCalled = false;
+  let userCreated = false;
+  const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a', company_id: 'company-a', status: 'active', work_email: 'a@example.test' }) },
+    users: { findFirst: async () => null, create: async () => { userCreated = true; } },
+    roles: {
+      findFirst: async ({ where }) => { assert.equal(where.is_system, true); return null; },
+      findMany: async () => { roleFallbackCalled = true; return [{ id: 'admin-role', name: 'Super Admin' }]; },
+    },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  await assert.rejects(employeeService.createLogin(db, 'company-a', 'employee-a', {}), /NO_ROLE/);
+  assert.equal(roleFallbackCalled, false);
+  assert.equal(userCreated, false);
+});
+
+test('employee login cannot be created or reactivated after resignation or retirement', async () => {
+  for (const status of ['resigned', 'retired', 'terminated']) {
+    let roleLookup = false;
+    let userLookup = false;
+    const tx = {
+      employees: { findFirst: async () => ({ id: 'employee-a', company_id: 'company-a', status, work_email: 'a@example.test' }) },
+      users: { findFirst: async () => { userLookup = true; return { id: 'user-a', is_active: false }; }, updateMany: async () => ({ count: 1 }) },
+      roles: { findFirst: async () => { roleLookup = true; return { id: 'role-a', name: 'Employee', is_system: true }; } },
+    };
+    const db = { $transaction: (callback) => callback(tx) };
+    await assert.rejects(employeeService.createLogin(db, 'company-a', 'employee-a', {}), /EMPLOYMENT_TERMINATED/);
+    await assert.rejects(employeeService.toggleLogin(db, 'company-a', 'employee-a'), /NOT_FOUND/);
+    assert.equal(roleLookup, false);
+    assert.equal(userLookup, false);
+  }
+});
+
+test('employee partial update obtains a row lock before reading its snapshot', async () => {
+  const calls = [];
+  const tx = {
+    $queryRaw: async () => { calls.push('lock'); return [{ id: 'employee-a' }]; },
+    employees: {
+      findFirst: async () => { calls.push('read'); return { id: 'employee-a', company_id: 'company-a', first_name: 'Asha', last_name: 'Rao', status: 'active' }; },
+      updateMany: async () => { calls.push('write'); return { count: 1 }; },
+    },
+    audit_logs: { create: async () => ({ id: 'audit-a' }) },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  await employeeService.update(db, 'company-a', 'employee-a', { phone: '9999999999' });
+  assert.deepEqual(calls.slice(0, 3), ['lock', 'read', 'write']);
 });
