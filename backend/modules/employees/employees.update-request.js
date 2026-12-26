@@ -3,6 +3,7 @@
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const eventNotifier = require('../notifications/event-notifier.service');
 const { applyEmployeeProfileUpdateRequest } = require('./employees.extended.service');
+const employeeService = require('./employees.service');
 
 function parseRequestValues(logEntry) {
   try {
@@ -19,6 +20,9 @@ function respondToDecisionError(res, error, operation) {
   }
   if (error.message === 'UPDATE_REQUEST_ALREADY_DECIDED') {
     return sendError(res, ERROR_CODES.CONFLICT, 'This update request has already been decided.', 409);
+  }
+  if (error.message === 'INVALID_EMPLOYMENT_DATE') {
+    return sendError(res, ERROR_CODES.VALIDATION, 'Employee date of birth and joining/leaving/probation dates must follow valid chronology.', 400);
   }
   if (error.message === 'EMPLOYEE_NOT_FOUND_FOR_COMPANY') {
     return sendError(res, ERROR_CODES.NOT_FOUND, 'Employee not found.', 404);
@@ -141,6 +145,14 @@ exports.approve = async (req, res) => {
       if (claimed.count !== 1) throw new Error('UPDATE_REQUEST_ALREADY_DECIDED');
 
       if (updateData && Object.keys(updateData).length > 0) {
+        if (updateData.dateOfBirth !== undefined) {
+          const employeeDates = await tx.employees.findFirst({
+            where: { id: employeeId, company_id: companyId, deleted_at: null },
+            select: { date_of_birth: true, date_of_joining: true, date_of_leaving: true, probation_end_date: true, confirmation_date: true },
+          });
+          if (!employeeDates) throw new Error('EMPLOYEE_NOT_FOUND_FOR_COMPANY');
+          employeeService.validateEmployeeDateInvariants(updateData, employeeDates);
+        }
         const employeeUpdate = await tx.employees.updateMany({
           where: { id: employeeId, company_id: companyId, deleted_at: null },
           data: {
