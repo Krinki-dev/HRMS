@@ -2240,3 +2240,10 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Frontend Build run 51974264848 (#1754) passed 12/12 tests, 0 skipped, and the production build. This includes the Employee self-profile/Payslips/CTC/leave browser journey and Platform Admin browser test.
 - On the same source head, Tenant Migration PostgreSQL Integration run 51974264793 and Tenant PostgreSQL Baseline Generation run 51974264831 both completed successfully. No migration or database operation was run against customer/production data; these were disposable CI jobs.
 - Subsequent auth lifecycle guard commits were pushed after this evidence; their exact-head Backend/Frontend/PostgreSQL reruns are pending. Do not treat the earlier green SHA as proof of the later auth changes.
+
+
+### Batch 162 — Backend zero-skip proof and final auth rerun (2026-12-26)
+
+- GAP-0031 is Partially addressed after Backend Tests run 51974264776 (#4833) passed 1,053/1,053, 0 failed, 0 skipped, 0 cancelled and 0 todo. This is the current-branch zero-skip proof for the expanded backend suite; coverage-depth concerns remain.
+- The subsequent auth employee-state guard commit has passed Frontend Build run 51974651518 (#1757), 12/12 tests, 0 skipped, production build passed; Tenant Migration PostgreSQL Integration run 51974651467 and Tenant PostgreSQL Baseline Generation run 51974651479 also succeeded. Backend Tests run 51974651470 (#4836) is still in progress at the time of this update.
+- Current distinct unresolved worklist remains 26 (19 Open + 7 Partial); no GAP was marked Verified Closed solely from aggregate CI.
