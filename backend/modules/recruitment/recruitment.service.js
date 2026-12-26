@@ -393,8 +393,12 @@ const recruitmentService = {
         branchId: data.branchId !== undefined ? data.branchId : existing.branch_id,
       });
 
+      const hasRequisitionEdits = Object.values(data).some((value) => value !== undefined);
+      const nextStatus = existing.status === 'approved' && hasRequisitionEdits
+        ? 'pending_approval'
+        : existing.status;
       const updated = await tx.job_requisitions.updateMany({
-        where: { id: existing.id, company_id: companyId, deleted_at: null, status: { in: ['pending_approval', 'approved'] } },
+        where: { id: existing.id, company_id: companyId, deleted_at: null, status: existing.status },
         data: {
           job_title:       data.jobTitle       || existing.job_title,
           department_id:   data.departmentId   !== undefined ? data.departmentId : existing.department_id,
@@ -410,9 +414,11 @@ const recruitmentService = {
           skills_required: data.skillsRequired ? JSON.stringify(data.skillsRequired) : existing.skills_required,
           target_date:     data.targetDate ? new Date(data.targetDate) : existing.target_date,
           priority:        data.priority       || existing.priority,
+          status:          nextStatus,
+          approved_by:     nextStatus === 'pending_approval' ? null : existing.approved_by,
         },
       });
-      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      if (updated.count !== 1) throw new Error('REQUISITION_STATE_CHANGED');
       return tx.job_requisitions.findFirst({ where: { id: existing.id, company_id: companyId, deleted_at: null } });
     });
   },
@@ -425,28 +431,39 @@ const recruitmentService = {
         where: { id, company_id: companyId, deleted_at: null },
       });
       if (!req) throw new Error('NOT_FOUND');
+      if (req.status !== 'pending_approval') throw new Error('REQUISITION_NOT_PENDING');
+      if (req.created_by && req.created_by === approvedBy) throw new Error('REQUISITION_CREATOR_CANNOT_APPROVE');
       await assertRequisitionReferences(tx, companyId, {
         departmentId: req.department_id,
         designationId: req.designation_id,
         branchId: req.branch_id,
       });
       const updated = await tx.job_requisitions.updateMany({
-        where: { id: req.id, company_id: companyId, deleted_at: null },
+        where: { id: req.id, company_id: companyId, deleted_at: null, status: 'pending_approval' },
         data: { status: 'approved', approved_by: approvedBy },
       });
-      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      if (updated.count !== 1) throw new Error('REQUISITION_NOT_PENDING');
       return tx.job_requisitions.findFirst({ where: { id: req.id, company_id: companyId } });
     });
   },
 
-  rejectRequisition: async (db, companyId, id) => {
+  rejectRequisition: async (db, companyId, id, rejectedBy) => {
     logger.warn(`${THEME.ICONS.ERROR} Requisition rejected: ${id}`);
-    const updated = await db.job_requisitions.updateMany({
-      where: { id, company_id: companyId, deleted_at: null },
-      data: { status: 'rejected' },
+    return db.$transaction(async (tx) => {
+      await assertCompanyUser(tx, companyId, rejectedBy, 'APPROVER_NOT_IN_COMPANY');
+      const req = await tx.job_requisitions.findFirst({
+        where: { id, company_id: companyId, deleted_at: null },
+      });
+      if (!req) throw new Error('NOT_FOUND');
+      if (req.status !== 'pending_approval') throw new Error('REQUISITION_NOT_PENDING');
+      if (req.created_by && req.created_by === rejectedBy) throw new Error('REQUISITION_CREATOR_CANNOT_APPROVE');
+      const updated = await tx.job_requisitions.updateMany({
+        where: { id: req.id, company_id: companyId, deleted_at: null, status: 'pending_approval' },
+        data: { status: 'rejected' },
+      });
+      if (updated.count !== 1) throw new Error('REQUISITION_NOT_PENDING');
+      return tx.job_requisitions.findFirst({ where: { id: req.id, company_id: companyId } });
     });
-    if (updated.count !== 1) throw new Error('NOT_FOUND');
-    return db.job_requisitions.findFirst({ where: { id, company_id: companyId } });
   },
 
   deleteRequisition: async (db, companyId, id) => {
@@ -686,11 +703,26 @@ const recruitmentService = {
       const c = await tx.candidates.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!c) throw new Error('NOT_FOUND');
       if (changedBy) await assertCompanyUser(tx, companyId, changedBy, 'ACTOR_NOT_IN_COMPANY');
+      if (c.converted_employee_id) throw new Error('ALREADY_CONVERTED');
+      if (c.stage === 'joined' || c.stage === 'rejected') throw new Error('CANDIDATE_TERMINAL');
+      if (toStage === 'joined') throw new Error('JOINED_REQUIRES_CONVERSION');
+      if (toStage === c.stage) throw new Error('NO_STAGE_CHANGE');
+      const currentIndex = STAGES.indexOf(c.stage);
+      const targetIndex = STAGES.indexOf(toStage);
+      if (currentIndex < 0) throw new Error('INVALID_CURRENT_STAGE');
+      if (toStage !== 'rejected' && targetIndex <= currentIndex) throw new Error('INVALID_STAGE_TRANSITION');
+
       const updated = await tx.candidates.updateMany({
-        where: { id: c.id, company_id: companyId, deleted_at: null },
+        where: {
+          id: c.id,
+          company_id: companyId,
+          deleted_at: null,
+          stage: c.stage,
+          converted_employee_id: null,
+        },
         data: { stage: toStage },
       });
-      if (updated.count !== 1) throw new Error('NOT_FOUND');
+      if (updated.count !== 1) throw new Error('CANDIDATE_STAGE_CHANGED');
       await tx.candidate_stage_history.create({
         data: {
           candidate_id: c.id,

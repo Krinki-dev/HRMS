@@ -365,3 +365,72 @@ test('candidate creation accepts an active same-company job and records company 
   });
   assert.deepEqual(transactionOptions, { isolationLevel: 'Serializable' });
 });
+
+
+test('candidate stage changes are forward-only, terminal-safe and compare-and-set', async () => {
+  let updateWhere;
+  let history;
+  const candidate = { id: 'candidate-1', stage: 'screening', converted_employee_id: null };
+  const tx = {
+    candidates: {
+      findFirst: async () => candidate,
+      updateMany: async ({ where }) => { updateWhere = where; return { count: 1 }; },
+      findFirst: async () => ({ ...candidate, stage: 'offer' }),
+    },
+    candidate_stage_history: { create: async ({ data }) => { history = data; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  const result = await recruitment.moveStage(db, COMPANY_A, 'candidate-1', { toStage: 'offer' });
+  assert.equal(result.stage, 'offer');
+  assert.equal(updateWhere.stage, 'screening');
+  assert.equal(updateWhere.converted_employee_id, null);
+  assert.equal(history.from_stage, 'screening');
+  assert.equal(history.to_stage, 'offer');
+});
+
+test('candidate stage cannot move backwards or reach joined outside employee conversion', async () => {
+  const candidate = { id: 'candidate-1', stage: 'screening', converted_employee_id: null };
+  let writes = 0;
+  const db = { $transaction: async (callback) => callback({
+    candidates: { findFirst: async () => candidate, updateMany: async () => { writes++; return { count: 1 }; } },
+    candidate_stage_history: { create: async () => { writes++; } },
+  }) };
+  await assert.rejects(
+    () => recruitment.moveStage(db, COMPANY_A, 'candidate-1', { toStage: 'applied' }),
+    { message: 'INVALID_STAGE_TRANSITION' },
+  );
+  await assert.rejects(
+    () => recruitment.moveStage(db, COMPANY_A, 'candidate-1', { toStage: 'joined' }),
+    { message: 'JOINED_REQUIRES_CONVERSION' },
+  );
+  assert.equal(writes, 0);
+});
+
+test('converted and terminal candidates cannot be moved and stale stage writes do not create history', async () => {
+  const convertedDb = { $transaction: async (callback) => callback({
+    candidates: { findFirst: async () => ({ id: 'candidate-1', stage: 'offer', converted_employee_id: 'employee-1' }), updateMany: async () => { throw new Error('unexpected write'); } },
+    candidate_stage_history: { create: async () => { throw new Error('unexpected history'); } },
+  }) };
+  await assert.rejects(
+    () => recruitment.moveStage(convertedDb, COMPANY_A, 'candidate-1', { toStage: 'rejected' }),
+    { message: 'ALREADY_CONVERTED' },
+  );
+
+  let historyCreated = false;
+  const staleDb = { $transaction: async (callback) => callback({
+    candidates: {
+      findFirst: async () => ({ id: 'candidate-1', stage: 'screening', converted_employee_id: null }),
+      updateMany: async ({ where }) => {
+        assert.equal(where.stage, 'screening');
+        assert.equal(where.converted_employee_id, null);
+        return { count: 0 };
+      },
+    },
+    candidate_stage_history: { create: async () => { historyCreated = true; } },
+  }) };
+  await assert.rejects(
+    () => recruitment.moveStage(staleDb, COMPANY_A, 'candidate-1', { toStage: 'offer' }),
+    { message: 'CANDIDATE_STAGE_CHANGED' },
+  );
+  assert.equal(historyCreated, false);
+});
