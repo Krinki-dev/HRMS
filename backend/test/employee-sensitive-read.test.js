@@ -68,3 +68,25 @@ test('sensitive unmask denies disclosure when the audit actor is missing', async
     /DOCUMENT_ACCESS_AUDIT_FAILED/
   );
 });
+
+
+test('sensitive bank-account list returns masked display values, never ciphertext or plaintext', async () => {
+  const { encrypt } = require('../shared/utils/encryption');
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employee_bank_accounts: {
+      findMany: async () => [{
+        id: 'bank-a', bank_name: 'State Bank', account_number: encrypt('987654321012'),
+        ifsc_code: 'SBIN0001234', account_type: 'savings', is_primary: true,
+      }],
+    },
+    audit_logs: { create: async () => ({ id: 'audit-a' }) },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  const rows = await employeeService.getBankAccounts(db, 'company-a', 'employee-a', { userId: 'hr-a' });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 'bank-a');
+  assert.notEqual(rows[0].accountMasked, '987654321012');
+  assert.equal(rows[0].accountMasked.endsWith('1012'), true);
+  assert.equal(Object.hasOwn(rows[0], 'account_number'), false);
+});
