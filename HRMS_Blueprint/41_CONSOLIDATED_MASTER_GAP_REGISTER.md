@@ -4,7 +4,7 @@
 - **Date:** 2026-12-03 (Asia/Kolkata)
 - **Repository:** `Krinki-dev/HRMS`
 - **Branch:** `audit/generated-prisma-duplicate-disposition-2026-12-24`
-- **Coverage:** GAP-0001 through GAP-0180 (180 historical IDs; GAP-0155–GAP-0180 were appended after the original 154-ID reconciliation)
+- **Coverage:** GAP-0001 through GAP-0181 (181 historical IDs; GAP-0155–GAP-0181 were appended after the original 154-ID reconciliation)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
 ## Mandatory ChatGPT session-start rules
@@ -189,6 +189,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 
 | GAP-0179 | P2 | **Open — ESS dashboard calls a non-existent singular Payroll payslip endpoint.** ESSPages.jsx requests GET /payroll/my-payslip and silently catches the failure, while the mounted Payroll API exposes GET /my-payslips and GET /my-payslips/:month/:year. The dashboard's latest-payslip widget therefore cannot load through its current endpoint contract; the separate payslip-list page uses the plural route. | Self | Source trace: frontend/src/pages/ess/ESSPages.jsx; backend/modules/payroll/payroll.routes.js. No focused ESS endpoint-contract test or browser E2E was found. |
 | GAP-0180 | P2 | **Open — ESS weekly attendance query sends date bounds that the backend ignores.** ESSPages.jsx requests GET /attendance with employeeId, from, to and limit=7 for the selected week, but attendanceService.list only consumes date, employeeId, month, year, status, limit and cursor. The from/to values are ignored, so the widget receives the employee's latest seven records rather than the requested Monday–Sunday window. | Self | Source trace: frontend/src/pages/ess/ESSPages.jsx; backend/modules/attendance/attendance.service.js::list and attendance.routes.js. No focused date-range contract test or browser E2E was found. |
+| GAP-0181 | P2 | **Open — Organization Settings deletion can soft-delete a department, designation or branch still referenced by an active Recruitment requisition.** deleteDepartment/deleteDesignation/deleteBranch only count linked Employees before soft deletion. Recruitment approval/posting requires the referenced organization units to remain active, so deleting an unoccupied org unit can strand pending/approved requisitions and make later approval or posting fail. | Self | Source trace: backend/modules/settings/settings.service.js::deleteDepartment/deleteDesignation/deleteBranch and backend/modules/recruitment/recruitment.service.js::assertRequisitionReferences/approveRequisition/postJob. No focused delete-with-open-requisition regression was found. No organization unit or requisition was changed. |
 
 | GAP-0120 | P1 | Verified Closed (source + disposable PostgreSQL CI): fresh bootstrap and upgrade use the same tenant-scoped KYC RLS policy; legacy NULL-tenant rows are platform-admin-only; same Aadhaar hash can coexist across tenants; non-owner/non-BYPASSRLS app-role CRUD/isolation tests pass. | Self | Exact-head commit 104fed94052ac9384acdcd636dc1c093c999b020; Backend Tests run 2096 passed (300/300); Tenant Migration PostgreSQL Integration run 1444 passed; upgrade + fresh-bootstrap KYC behavior tests passed. No production DB/catalog was accessed. |
 | GAP-0121 | P1 | **Complete (code changed)** — candidate creation validates the active job posting and its requisition against the authenticated company inside the candidate-create transaction before inserting. | Self | Current branch source reviewed in backend/modules/recruitment/recruitment.service.js; two-company API verification deferred. |
@@ -1719,3 +1720,8 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - **GAP-0179:** ESS home calls the unmounted singular Payroll route /my-payslip; the implemented route is /my-payslips. The widget suppresses the failure.
 - **GAP-0180:** ESS weekly attendance passes from/to bounds, but attendanceService.list ignores them and returns the latest seven rows for that employee.
 - No application source or test file was changed; no local test command or manual workflow was run. No user or tenant data was accessed.
+
+### Batch 108 — Organization Settings to Recruitment reference lifecycle (2026-12-26)
+
+- Department, Designation and Branch delete services prevent deletion when active Employees reference the unit, but do not check active Recruitment requisitions. Recruitment approval/posting revalidates that these references are active, so a deletion can strand a pending/approved requisition.
+- Recorded as GAP-0181. No code/test files were changed and no records were mutated.
