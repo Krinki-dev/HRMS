@@ -96,7 +96,11 @@ export default function EmployeeProfilePage() {
   const [bankForm,  setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '', accountType: 'savings' });
   const [loginEmail, setLoginEmail] = useState('');
 
-  const inv = () => qc.invalidateQueries({ queryKey: ['employee', id] });
+  const inv = () => {
+    qc.invalidateQueries({ queryKey: ['employee', id] });
+    qc.invalidateQueries({ queryKey: ['employee-documents', id] });
+    qc.invalidateQueries({ queryKey: ['employee-bank-accounts', id] });
+  };
 
   const { data: res, isLoading } = useQuery({
     queryKey: ['employee', id],
@@ -161,6 +165,22 @@ export default function EmployeeProfilePage() {
     retry: false,
   });
   const candidateOnboardingDocuments = candidateDocsQuery.data?.data || [];
+
+  const documentsQuery = useQuery({
+    queryKey: ['employee-documents', id],
+    queryFn: () => employeeApi.getDocuments(id),
+    enabled: !!emp && tab === 'documents' && isHR,
+    retry: false,
+  });
+  const documents = documentsQuery.data?.data || [];
+
+  const bankAccountsQuery = useQuery({
+    queryKey: ['employee-bank-accounts', id],
+    queryFn: () => employeeApi.getBankAccounts(id),
+    enabled: !!emp && tab === 'bank' && isHR,
+    retry: false,
+  });
+  const bankAccounts = bankAccountsQuery.data?.data || [];
 
   const deleteMutation = useMutation({
     mutationFn: () => employeeApi.remove(id),
@@ -728,11 +748,11 @@ export default function EmployeeProfilePage() {
                 <Button size="sm" onClick={() => setShowAddDoc(true)}>+ Add Document</Button>
               </div>
             )}
-            {!(emp.documents?.length) ? (
+            {!(documents.length) ? (
               <p className="text-center py-12 text-gray-400 text-sm">No documents uploaded yet.</p>
             ) : (
               <div className="space-y-2">
-                {emp.documents.map(doc => (
+                {documents.map(doc => (
                   <div key={doc.id}
                     className="flex items-center justify-between p-3 border border-gray-100 rounded-xl hover:bg-gray-50 gap-4">
                     <div className="flex-1 min-w-0">
@@ -803,11 +823,11 @@ export default function EmployeeProfilePage() {
                 <Button size="sm" onClick={() => setShowAddBank(true)}>+ Add Bank Account</Button>
               </div>
             )}
-            {!(emp.bankAccounts?.length) ? (
+            {!(bankAccounts.length) ? (
               <p className="text-center py-12 text-gray-400 text-sm">No bank accounts added.</p>
             ) : (
               <div className="space-y-3">
-                {emp.bankAccounts.map(b => (
+                {bankAccounts.map(b => (
                   <div key={b.id}
                     className="flex items-center justify-between p-4 border border-gray-100 rounded-xl">
                     <div>
