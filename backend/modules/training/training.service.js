@@ -65,6 +65,13 @@
       if (!department) throw new Error('NOT_FOUND');
     }
 
+    const maxParticipants = data.maxParticipants == null || data.maxParticipants === ''
+      ? null
+      : Number(data.maxParticipants);
+    if (maxParticipants !== null && (!Number.isSafeInteger(maxParticipants) || maxParticipants < 1)) {
+      throw new Error('INVALID_MAX_PARTICIPANTS');
+    }
+
     return tx.trainings.create({
       data: {
         company_id:          companyId,
@@ -78,7 +85,7 @@
         duration_hours:      data.durationHours  ? parseFloat(data.durationHours) : null,
         venue:               data.venue          || null,
         platform:            data.platform       || null,
-        max_participants:    data.maxParticipants ? parseInt(data.maxParticipants) : null,
+        max_participants:    maxParticipants,
         target_dept_id:      targetDeptId,
         cost:                data.cost           ? parseInt(data.cost) : null,
         status:              'upcoming',
@@ -172,9 +179,10 @@
   },
 
   nominate: async (db, companyId, trainingId, { employeeIds = [], nominatedBy }) => db.$transaction(async (tx) => {
+    if (!Array.isArray(employeeIds)) throw new Error('INVALID_NOMINATION_LIST');
     const training = await tx.trainings.findFirst({
       where: { id: trainingId, company_id: companyId, deleted_at: null },
-      select: { id: true },
+      select: { id: true, max_participants: true },
     });
     if (!training) throw new Error('NOT_FOUND');
 
@@ -192,22 +200,35 @@
     }) : [];
     if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
 
+    const lockKey = `training-nomination-capacity:${companyId}:${training.id}`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+    const existingRows = await tx.training_nominations.findMany({
+      where: { training_id: training.id },
+      select: { employee_id: true },
+    });
+    const existingIds = [...new Set(existingRows.map((row) => row.employee_id))];
+    const existingEmployees = existingIds.length ? await tx.employees.findMany({
+      where: { id: { in: existingIds }, company_id: companyId, deleted_at: null },
+      select: { id: true },
+    }) : [];
+    const existingOwnedIds = new Set(existingEmployees.map((employee) => employee.id));
+    const newEmployeeIds = uniqueEmployeeIds.filter((employeeId) => !existingOwnedIds.has(employeeId));
+
+    if (training.max_participants != null
+      && existingOwnedIds.size + newEmployeeIds.length > training.max_participants) {
+      throw new Error('TRAINING_CAPACITY_EXCEEDED');
+    }
+
     const results = [];
-    for (const employeeId of uniqueEmployeeIds) {
-      const existing = await tx.training_nominations.findFirst({
-        where: { training_id: training.id, employee_id: employeeId },
-        select: { id: true },
-      });
-      if (!existing) {
-        results.push(await tx.training_nominations.create({
-          data: {
-            training_id: training.id,
-            employee_id: employeeId,
-            nominated_by: nominatedBy,
-            status: 'nominated',
-          },
-        }));
-      }
+    for (const employeeId of newEmployeeIds) {
+      results.push(await tx.training_nominations.create({
+        data: {
+          training_id: training.id,
+          employee_id: employeeId,
+          nominated_by: nominatedBy,
+          status: 'nominated',
+        },
+      }));
     }
     return results;
   }),
@@ -223,18 +244,33 @@
   },
 
   markAttendance: async (db, companyId, trainingId, records = []) => db.$transaction(async (tx) => {
+    if (!Array.isArray(records) || records.length === 0) throw new Error('ATTENDANCE_RECORDS_REQUIRED');
+    if (records.some((record) => !record || typeof record.employeeId !== 'string' || typeof record.attended !== 'boolean')) {
+      throw new Error('INVALID_ATTENDANCE_RECORD');
+    }
+    const employeeIds = records.map((record) => record.employeeId);
+    const uniqueEmployeeIds = [...new Set(employeeIds)];
+    if (uniqueEmployeeIds.length !== records.length) throw new Error('DUPLICATE_ATTENDANCE_RECORD');
+
     const training = await tx.trainings.findFirst({
       where: { id: trainingId, company_id: companyId, deleted_at: null },
       select: { id: true },
     });
     if (!training) throw new Error('NOT_FOUND');
 
-    const employeeIds = [...new Set(records.map((record) => record.employeeId))];
-    const employees = employeeIds.length ? await tx.employees.findMany({
-      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+    const employees = uniqueEmployeeIds.length ? await tx.employees.findMany({
+      where: { id: { in: uniqueEmployeeIds }, company_id: companyId, deleted_at: null },
       select: { id: true },
     }) : [];
-    if (employees.length !== employeeIds.length) throw new Error('NOT_FOUND');
+    if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
+
+    const nominations = await tx.training_nominations.findMany({
+      where: { training_id: training.id, employee_id: { in: uniqueEmployeeIds } },
+      select: { employee_id: true },
+    });
+    if (new Set(nominations.map((row) => row.employee_id)).size !== uniqueEmployeeIds.length) {
+      throw new Error('NOT_NOMINATED');
+    }
 
     const results = [];
     for (const record of records) {
@@ -242,9 +278,15 @@
         where: { training_id: training.id, employee_id: record.employeeId },
         select: { id: true },
       });
+      const hoursAttended = record.hoursAttended == null || record.hoursAttended === ''
+        ? null
+        : Number(record.hoursAttended);
+      if (hoursAttended !== null && (!Number.isFinite(hoursAttended) || hoursAttended < 0)) {
+        throw new Error('INVALID_ATTENDANCE_RECORD');
+      }
       const data = {
         attended: record.attended,
-        hours_attended: record.hoursAttended ? parseFloat(record.hoursAttended) : null,
+        hours_attended: hoursAttended,
         marked_at: new Date(),
       };
 
@@ -285,6 +327,17 @@
         select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
+
+      const nomination = await tx.training_nominations.findFirst({
+        where: { training_id: training.id, employee_id: employee.id },
+        select: { id: true },
+      });
+      if (!nomination) throw new Error('NOT_NOMINATED');
+      const attendance = await tx.training_attendance.findFirst({
+        where: { training_id: training.id, employee_id: employee.id, attended: true },
+        select: { id: true },
+      });
+      if (!attendance) throw new Error('ATTENDANCE_REQUIRED');
 
       const existing = await tx.training_feedback.findFirst({
         where: { training_id: training.id, employee_id: employee.id },

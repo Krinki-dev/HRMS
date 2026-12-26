@@ -6,6 +6,11 @@ const h = (fn) => async (req, res) => {
   try { await fn(req, res); }
   catch (e) {
     if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Training not found.', 404);
+    if (e.message === 'TRAINING_CAPACITY_EXCEEDED') return sendError(res, ERROR_CODES.CONFLICT, 'Training capacity has been reached.', 409);
+    if (e.message === 'ATTENDANCE_RECORDS_REQUIRED' || e.message === 'INVALID_ATTENDANCE_RECORD' || e.message === 'DUPLICATE_ATTENDANCE_RECORD' || e.message === 'INVALID_MAX_PARTICIPANTS' || e.message === 'INVALID_NOMINATION_LIST') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'Training attendance, nomination or capacity data is invalid.', 400);
+    }
+    if (e.message === 'NOT_NOMINATED' || e.message === 'ATTENDANCE_REQUIRED') return sendError(res, ERROR_CODES.FORBIDDEN, 'Only nominated employees with recorded attendance can submit feedback or attendance.', 403);
     console.error(e);
     sendError(res, ERROR_CODES.SERVER, 'Internal server error.', 500);
   }
