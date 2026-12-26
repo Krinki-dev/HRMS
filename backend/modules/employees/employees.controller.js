@@ -36,12 +36,22 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.SERVER, 'Secure document scanning is temporarily unavailable. Try again later.', 503);
     if (e.message === 'NOT_FOUND_OR_NOT_DELETED')
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found in deleted records.', 404);
+    if (e.message === 'EMPLOYEE_EXIT_COMPLETED')
+      return sendError(res, ERROR_CODES.CONFLICT, 'An employee with an existing exit process cannot be restored. Resolve the exit process first.', 409);
+    if (e.message === 'INVALID_EMPLOYMENT_STATUS_TRANSITION' || e.message === 'EMPLOYMENT_TERMINATED')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Login and employment status cannot be reactivated after a terminal employment state.', 409);
+    if (e.message === 'INVALID_EMPLOYMENT_DATE')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Enter valid employment dates: date of birth must be before joining, and leaving/probation/confirmation dates cannot precede joining.', 400);
     if (e.message === 'INVALID_REFERENCE')
       return sendError(res, ERROR_CODES.VALIDATION, 'Department, designation, branch, or reporting manager must belong to this company.', 400);
     if (e.message === 'DUPLICATE_CODE')
       return sendError(res, ERROR_CODES.VALIDATION, 'Employee code already exists. Leave blank for auto-generation.', 400);
     if (e.message === 'INVALID_BANK_ACCOUNT')
       return sendError(res, ERROR_CODES.VALIDATION, 'Enter a bank name, account number, and valid 11-character Indian IFSC code.', 400);
+    if (e.message === 'INVALID_ACCESS_AUDIT_ACTOR')
+      return sendError(res, ERROR_CODES.FORBIDDEN, 'An authenticated actor is required to access sensitive employee data.', 403);
+    if (e.message === 'DOCUMENT_ACCESS_AUDIT_FAILED')
+      return sendError(res, ERROR_CODES.SERVER, 'Sensitive data access could not be audited; the request was blocked.', 503);
     if (e.message === 'NO_EMAIL')
       return sendError(res, ERROR_CODES.VALIDATION, 'No email found for this employee. Add an email first.', 400);
     if (e.message === 'EMAIL_EXISTS')
@@ -72,6 +82,12 @@ module.exports = {
 
   getOne: wrap(async (req, res) => {
     sendSuccess(res, await svc.getOne(req.db, req.user.companyId, req.params.id));
+  }),
+
+  getSelf: wrap(async (req, res) => {
+    if (!req.user?.employeeId) return sendError(res, ERROR_CODES.NOT_FOUND, 'No employee profile is linked to this account.', 404);
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendSuccess(res, await svc.getOne(req.db, req.user.companyId, req.user.employeeId));
   }),
 
   createVerificationLink: wrap(async (req, res) => {
@@ -265,7 +281,7 @@ module.exports = {
   }),
 
   getBankAccounts: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getBankAccounts(req.db, req.user.companyId, req.params.id));
+    sendSuccess(res, await svc.getBankAccounts(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
   addBankAccount: wrap(async (req, res) => {
     if (!req.body.bankName || !req.body.accountNumber || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(req.body.ifscCode || '').toUpperCase()))
@@ -281,7 +297,7 @@ module.exports = {
   }),
 
   getDocuments: wrap(async (req, res) => {
-    sendSuccess(res, await svc.getDocuments(req.db, req.user.companyId, req.params.id));
+    sendSuccess(res, await svc.getDocuments(req.db, req.user.companyId, req.params.id, actor(req)));
   }),
   getCandidateOnboardingDocuments: wrap(async (req, res) => {
     sendSuccess(res, await svc.getCandidateOnboardingDocuments(req.db, req.user.companyId, req.params.id, { userId: req.user.id, ip: req.ip }));
@@ -338,7 +354,7 @@ module.exports = {
   }),
 
   downloadDocument: wrap(async (req, res) => {
-    const document = await svc.getDocumentFile(req.db, req.user.companyId, req.params.id, req.params.did);
+    const document = await svc.getDocumentFile(req.db, req.user.companyId, req.params.id, req.params.did, actor(req));
     if (!document.file_url) return sendError(res, ERROR_CODES.NOT_FOUND, 'No file is attached to this document.', 404);
     if (!document.file_url || /^https?:\/\//i.test(document.file_url)) {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'No private file is attached to this document.', 404);

@@ -161,7 +161,7 @@ test('audited employee sensitive reveal decrypts Aadhaar, PAN, and bank account 
   const employeeService = require('../modules/employees/employees.service');
   const { encrypt } = require('../shared/utils/encryption');
   let audit;
-  const db = {
+  const tx = {
     employees: {
       findFirst: async () => ({
         id: 'employee-a',
@@ -183,8 +183,9 @@ test('audited employee sensitive reveal decrypts Aadhaar, PAN, and bank account 
     },
     audit_logs: { create: async ({ data }) => { audit = data; return data; } },
   };
+  const db = { $transaction: (callback) => callback(tx) };
 
-  const revealed = await employeeService.unmask(db, 'company-a', 'employee-a');
+  const revealed = await employeeService.unmask(db, 'company-a', 'employee-a', { userId: 'hr-a' });
   assert.equal(revealed.aadhaarNumber, '123456789012');
   assert.equal(revealed.panNumber, 'ABCDE1234F');
   assert.equal(revealed.uanNumber, '100200300400');

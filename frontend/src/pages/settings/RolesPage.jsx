@@ -28,13 +28,18 @@ const MODULES = [
 ];
 
 const ACTIONS = [
-  { id: 'view',    label: 'View' },
-  { id: 'create',  label: 'Create' },
-  { id: 'edit',    label: 'Edit' },
-  { id: 'delete',  label: 'Delete' },
-  { id: 'export',  label: 'Export' },
+  { id: 'view', label: 'View' },
+  { id: 'create', label: 'Create' },
+  { id: 'edit', label: 'Edit' },
+  { id: 'delete', label: 'Delete' },
+  { id: 'export', label: 'Export' },
   { id: 'approve', label: 'Approve' },
+  { id: 'view_sensitive', label: 'Sensitive View', modules: ['employees', 'recruitment'], baseAction: 'view' },
+  { id: 'edit_sensitive', label: 'Sensitive Edit', modules: ['employees'], baseAction: 'edit' },
+  { id: 'export_sensitive', label: 'Sensitive Export', modules: ['employees'], baseAction: 'export' },
+  { id: 'verify_documents', label: 'Verify Documents', modules: ['employees'], baseAction: 'edit' },
 ];
+const actionsForModule = (module) => ACTIONS.filter((action) => !action.modules || action.modules.includes(module));
 
 const emptyPerms = () => Object.fromEntries(
   MODULES.map(m => [m.id, Object.fromEntries(ACTIONS.map(a => [a.id, false]))])
@@ -43,22 +48,33 @@ const emptyPerms = () => Object.fromEntries(
 function PermissionMatrix({ value, onChange, disabled }) {
   const toggle = (module, action) => {
     if (disabled) return;
+    const definition = ACTIONS.find((item) => item.id === action);
+    if (!definition || (definition.modules && !definition.modules.includes(module))) return;
     const newPerms = { ...value, [module]: { ...value[module], [action]: !value[module]?.[action] } };
-    
     if (action === 'view' && value[module]?.view) {
-      newPerms[module] = Object.fromEntries(ACTIONS.map(a => [a.id, false]));
+      newPerms[module] = Object.fromEntries(actionsForModule(module).map(a => [a.id, false]));
     }
-    
     if (action !== 'view' && !value[module]?.view) {
       newPerms[module] = { ...newPerms[module], view: true };
+    }
+    if (!value[module]?.[action] && definition.baseAction) {
+      newPerms[module][definition.baseAction] = true;
     }
     onChange(newPerms);
   };
 
   const toggleAll = (module) => {
     if (disabled) return;
-    const allOn = ACTIONS.every(a => value[module]?.[a.id]);
-    onChange({ ...value, [module]: Object.fromEntries(ACTIONS.map(a => [a.id, !allOn])) });
+    const moduleActions = actionsForModule(module);
+    const allOn = moduleActions.every(a => value[module]?.[a.id]);
+    onChange({
+      ...value,
+      [module]: {
+        ...value[module],
+        ...Object.fromEntries(moduleActions.map(a => [a.id, !allOn])),
+        ...(!allOn ? Object.fromEntries(moduleActions.filter(a => a.baseAction).map(a => [a.baseAction, true])) : {}),
+      },
+    });
   };
 
   return (
@@ -76,7 +92,8 @@ function PermissionMatrix({ value, onChange, disabled }) {
         <tbody className="divide-y divide-gray-50">
           {MODULES.map(m => {
             const perms  = value[m.id] || {};
-            const allOn  = ACTIONS.every(a => perms[a.id]);
+            const moduleActions = actionsForModule(m.id);
+            const allOn  = moduleActions.every(a => perms[a.id]);
             return (
               <tr key={m.id} className="hover:bg-gray-50">
                 <td className="px-4 py-2.5">
@@ -85,13 +102,16 @@ function PermissionMatrix({ value, onChange, disabled }) {
                 </td>
                 {ACTIONS.map(a => (
                   <td key={a.id} className="text-center px-3 py-2.5">
-                    <input
-                      type="checkbox"
-                      checked={!!perms[a.id]}
-                      onChange={() => toggle(m.id, a.id)}
-                      disabled={disabled}
-                      className="w-4 h-4 accent-blue-600 cursor-pointer disabled:cursor-default"
-                    />
+                    {moduleActions.includes(a) ? (
+                      <input
+                        type="checkbox"
+                        checked={!!perms[a.id]}
+                        onChange={() => toggle(m.id, a.id)}
+                        disabled={disabled}
+                        aria-label={`${m.label} ${a.label}`}
+                        className="w-4 h-4 accent-blue-600 cursor-pointer disabled:cursor-default"
+                      />
+                    ) : <span className="text-gray-200">—</span>}
                   </td>
                 ))}
                 <td className="text-center px-3 py-2.5">
@@ -234,7 +254,7 @@ export default function RolesPage() {
             <div className="flex flex-wrap gap-1.5">
               {MODULES.map(m => {
                 const p = role.permissions?.[m.id] || {};
-                const actions = ACTIONS.filter(a => p[a.id]).map(a => a.label);
+                const actions = actionsForModule(m.id).filter(a => p[a.id]).map(a => a.label);
                 if (!actions.length) return null;
                 return (
                   <span key={m.id}

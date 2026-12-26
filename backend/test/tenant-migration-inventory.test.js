@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, buildAnnouncementAudienceReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { OPERATIONAL_MODEL_MANIFEST } = require('../modules/platform/tenantMigrationModelManifest');
+const { OPERATIONAL_PRISMA_RELATIONS } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
 
 test('classifies direct company tables and descendants through foreign keys', () => {
   const result = classifyTenantTables({
@@ -227,4 +229,167 @@ test('builds a read-only inventory using the verified operational company UUID',
   });
   assert.ok(calls.some((call) => call.params?.[0] === '11111111-1111-4111-8111-111111111111'));
   assert.ok(calls.every((call) => /^\s*SELECT/i.test(call.sql)), 'tenant data inventory must remain SELECT-only');
+});
+
+test('uses explicit compound-manifest anchors for scalar child-table ownership', () => {
+  const result = classifyTenantTables({
+    tables: [
+      'employees', 'leave_types', 'users', 'payroll_runs',
+      'leave_applications', 'regularization_requests', 'compoff_records',
+      'tds_declarations', 'temp_auth_tokens', 'payroll_bonuses',
+    ],
+    columns: [
+      { table_name: 'employees', column_name: 'company_id' },
+      { table_name: 'leave_types', column_name: 'company_id' },
+      { table_name: 'users', column_name: 'company_id' },
+      { table_name: 'payroll_runs', column_name: 'company_id' },
+    ],
+    foreignKeys: [
+      { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'leave_types', child_columns: ['leave_type_id'], parent_columns: ['id'] },
+      { table_name: 'payroll_bonuses', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
+      { table_name: 'payroll_bonuses', foreign_table_name: 'payroll_runs', child_columns: ['payroll_run_id'], parent_columns: ['id'] },
+    ],
+  });
+
+  assert.equal(result.leave_applications.scope, 'dependent');
+  assert.deepEqual(result.leave_applications.via, ['employees']);
+  assert.equal(result.regularization_requests.scope, 'dependent');
+  assert.deepEqual(result.regularization_requests.via, ['employees']);
+  assert.equal(result.compoff_records.scope, 'dependent');
+  assert.deepEqual(result.compoff_records.via, ['employees']);
+  assert.equal(result.tds_declarations.scope, 'dependent');
+  assert.deepEqual(result.tds_declarations.via, ['employees']);
+  assert.equal(result.temp_auth_tokens.scope, 'dependent');
+  assert.deepEqual(result.temp_auth_tokens.via, ['users']);
+  assert.equal(result.payroll_bonuses.scope, 'dependent');
+  assert.deepEqual(result.payroll_bonuses.via, ['payroll_runs']);
+});
+
+test('classifies keyed OTP, global reference and retained shared tables explicitly', () => {
+  const result = classifyTenantTables({
+    tables: ['otp_store', 'pt_slabs', 'lwf_rules', 'portal_urls', 'system_logs', 'sync_conflict_logs'],
+    columns: [
+      { table_name: 'otp_store', column_name: 'identifier' },
+      { table_name: 'pt_slabs', column_name: 'state' },
+      { table_name: 'lwf_rules', column_name: 'state' },
+      { table_name: 'portal_urls', column_name: 'portal' },
+      { table_name: 'system_logs', column_name: 'event_type' },
+      { table_name: 'sync_conflict_logs', column_name: 'record_id' },
+    ],
+    foreignKeys: [],
+  });
+  assert.equal(result.otp_store.scope, 'keyed');
+  assert.equal(result.otp_store.disposition.key, 'tenant_company_otp_identifier');
+  assert.equal(result.pt_slabs.scope, 'global_reference');
+  assert.equal(result.pt_slabs.disposition.copyMode, 'seed_all_rows');
+  assert.equal(result.lwf_rules.scope, 'global_reference');
+  assert.equal(result.portal_urls.scope, 'global_reference');
+  assert.equal(result.system_logs.scope, 'retained_shared');
+  assert.equal(result.sync_conflict_logs.scope, 'retained_shared');
+});
+
+test('all 88 Operational models have a deterministic explicit ownership disposition', () => {
+  const tables = OPERATIONAL_MODEL_MANIFEST.map((model) => model.name);
+  const columns = OPERATIONAL_MODEL_MANIFEST
+    .filter((model) => model.expectedScope === 'direct' || model.expectedScope === 'root')
+    .map((model) => ({ table_name: model.name, column_name: 'company_id' }));
+  columns.push({ table_name: 'companies', column_name: 'id' });
+  const foreignKeys = OPERATIONAL_PRISMA_RELATIONS.map((relation) => ({
+    table_name: relation.table,
+    foreign_table_name: relation.foreignTable,
+    constraint_name: `${relation.table}_${relation.field}_manifest`,
+    child_columns: relation.childColumns,
+    parent_columns: relation.parentColumns,
+    is_validated: true,
+  }));
+  const result = classifyTenantTables({ tables, columns, foreignKeys });
+  const mismatches = OPERATIONAL_MODEL_MANIFEST
+    .filter((model) => {
+      const expected = model.expectedScope === 'root' ? 'direct' : model.expectedScope;
+      return result[model.name]?.scope !== expected;
+    })
+    .map((model) => ({
+      table: model.name,
+      expected: model.expectedScope,
+      actual: result[model.name]?.scope,
+    }));
+  assert.deepEqual(mismatches, []);
+  assert.equal(Object.keys(result).length, 88);
+});
+
+test('builds employee-mediated reference checks with missing and cross-employee detection', () => {
+  const query = buildMultiHopLogicalReferenceQuery({
+    sourceSchema: 'tenant_source',
+    reference: {
+      table: 'attendance', employeeColumn: 'employee_id', referenceColumn: 'leave_application_id',
+      parentTable: 'leave_applications', parentKey: 'id', parentEmployeeColumn: 'employee_id', nullable: true,
+    },
+  });
+  assert.match(query.sql, /owner\.company_id = \$1/);
+  assert.match(query.sql, /parent\.\"employee_id\" IS DISTINCT FROM child\.\"employee_id\"/);
+  assert.match(query.sql, /missing_reference_rows/);
+  assert.match(query.sql, /nullable_reference_rows/);
+  assert.throws(() => buildMultiHopLogicalReferenceQuery({
+    sourceSchema: 'tenant_source',
+    reference: { table: 'attendance;DROP TABLE employees', employeeColumn: 'employee_id', referenceColumn: 'leave_application_id',
+      parentTable: 'leave_applications', parentKey: 'id', parentEmployeeColumn: 'employee_id' },
+  }), /invalid SQL identifier/);
+});
+
+
+test('builds safe JSON interviewer ownership and assignment checks', () => {
+  const queries = buildInterviewActorReferenceQueries({ sourceSchema: 'tenant_source' });
+  assert.match(queries.collectionSql, /pg_input_is_valid/);
+  assert.match(queries.collectionSql, /jsonb_array_elements_text/);
+  assert.match(queries.collectionSql, /cross_tenant_interviewer_rows/);
+  assert.match(queries.feedbackSql, /unassigned_feedback_rows/);
+  assert.match(queries.feedbackSql, /scoped_feedback\.parsed_ids \? scoped_feedback\.interviewer_id/);
+  assert.throws(() => buildInterviewActorReferenceQueries({ sourceSchema: 'tenant_source;DROP' }), /invalid/);
+});
+
+
+test('Central migration inventory fails closed when no Central connection is supplied', async () => {
+  const result = await inspectCentralTenantReferences({
+    tenantId: '11111111-1111-4111-8111-111111111111',
+    companyId: '22222222-2222-4222-8222-222222222222',
+    operationalPool: { query: async () => { throw new Error('must not query Operational DB'); } },
+    sourceSchema: 'tenant_source',
+  });
+  assert.equal(result.checks.length, 0);
+  assert.equal(result.unresolved.length, 1);
+  await assert.rejects(() => inspectCentralTenantReferences({
+    centralDatabaseUrl: 'https://example.invalid/db',
+    tenantId: '11111111-1111-4111-8111-111111111111',
+    companyId: '22222222-2222-4222-8222-222222222222',
+    operationalPool: { query: async () => [] },
+    sourceSchema: 'tenant_source',
+  }), /PostgreSQL only/);
+});
+
+
+test('builds typed audit-log target checks without treating date/year labels as entity IDs', () => {
+  const query = buildAuditLogRecordReferenceQuery({
+    sourceSchema: 'tenant_source',
+    reference: { recordType: 'employee_document', table: 'employee_documents', employeeJoin: true },
+  });
+  assert.match(query.sql, /target\.id::text = log\.record_id/);
+  assert.match(query.sql, /owner\.company_id IS DISTINCT FROM \$1/);
+  assert.match(query.sql, /log\.record_type = \$2/);
+  assert.throws(() => buildAuditLogRecordReferenceQuery({
+    sourceSchema: 'tenant_source',
+    reference: { recordType: 'employee_document', table: 'employee_documents;DROP', employeeJoin: true },
+  }), /invalid SQL identifier/);
+});
+
+
+test('builds safe announcement audience JSON and same-company recipient checks', () => {
+  const query = buildAnnouncementAudienceReferenceQuery({ sourceSchema: 'tenant_source' });
+  assert.match(query.sql, /pg_input_is_valid/);
+  assert.match(query.sql, /jsonb_array_elements_text/);
+  assert.match(query.sql, /cross_company_user_rows/);
+  assert.match(query.sql, /specific_audience_empty_rows/);
+  assert.throws(() => buildAnnouncementAudienceReferenceQuery({
+    sourceSchema: 'tenant_source;DROP',
+  }), /invalid SQL identifier/);
 });

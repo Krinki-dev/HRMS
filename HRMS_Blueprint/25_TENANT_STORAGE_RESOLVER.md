@@ -48,3 +48,11 @@ Do not mark paid storage ready in a dedicated schema until a reviewed migration 
 ## Validation status
 
 This note reflects static source review only. No live Central/tenant database catalog, provisioning, paid migration, backup, restore or deployment operation was performed. See `cycles/CYCLE-01-SOURCE-AUDIT-PHASE-142.md` and HRMS-CORR-002 for current release blockers.
+
+
+## Customer-managed database destination allowlist (2026-12-26)
+
+- Customer-managed connection modes remain disabled unless CUSTOMER_DATABASE_CONNECTIONS_ENABLED is exactly true.
+- external_cloud and explicitly configured cloud database URLs additionally require the exact hostname to appear in CUSTOMER_DATABASE_ALLOWED_HOSTS (comma-separated, no wildcards).
+- The resolver rejects cloud metadata/link-local destinations and rejects private/reserved literal IP targets for external-cloud endpoints. Local customer-managed mode may use private LAN/loopback targets because it is intended for a customer-controlled server.
+- This is defense in depth, not a substitute for DNS-rebinding protection or a verified outbound firewall. The flag must remain false until the deployment egress policy blocks loopback, link-local, metadata and unauthorized private infrastructure; a hostname allowlist does not pin DNS answers.

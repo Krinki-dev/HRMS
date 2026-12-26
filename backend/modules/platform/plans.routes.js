@@ -162,6 +162,8 @@ router.put('/admin/plans/pricing', auth, requirePlatformAdmin, async (req, res) 
     logger.info(`[Admin] Module pricing updated by ${req.user?.email}`);
     return sendSuccess(res, pricing, 'Module pricing saved');
   } catch (err) {
+    if (err.code === 'ERR_PLATFORM_PLAN_CONFIG') return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    logger.error('[Admin/plans/pricing]', err);
     return sendError(res, ERROR_CODES.SERVER, 'Save failed', 500);
   }
 });
@@ -184,6 +186,8 @@ router.put('/admin/plans/discounts', auth, requirePlatformAdmin, async (req, res
     });
     return sendSuccess(res, d, 'Discounts saved');
   } catch (err) {
+    if (err.code === 'ERR_PLATFORM_PLAN_CONFIG') return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    logger.error('[Admin/plans/discounts]', err);
     return sendError(res, ERROR_CODES.SERVER, 'Save failed', 500);
   }
 });

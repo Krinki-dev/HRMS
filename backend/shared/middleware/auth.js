@@ -1,8 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { sendError, ERROR_CODES } = require('../utils/response');
 const { PrismaClient } = require('@prisma/client');
-const { resolveTenantIdentity, matchesTenantContext } = require('../utils/tenantIdentity');
+const { resolveTenantIdentity, getSignedCentralTenantId, matchesTenantContext } = require('../utils/tenantIdentity');
 const { withPlatformAdminRLS } = require('../utils/rlsContext');
+const { resolveTenantDB } = require('./tenant');
 
 // ── Singleton Prisma client for the central (platform-level) database ─────────
 function getCentralClient() {
@@ -34,68 +35,88 @@ const authMiddleware = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
 
-    // Password reset/change increments token_version. Check it on every
-    // authenticated request so existing access and refresh sessions are revoked.
-    if (req.db?.users?.findFirst) {
-      // Operational user UUIDs are database-local. Bind every revocation
-      // lookup to the signed company identity. Legacy tokens stored that
-      // operational company ID in tenantId; modern tokens carry companyId.
-      const sessionCompanyId = decoded.companyId || (!decoded.centralTenantId ? decoded.tenantId : null);
-      if (!sessionCompanyId) {
-        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session is missing its Operational company binding. Please log in again.', 401);
-      }
-      const sessionUser = await req.db.users.findFirst({
-        where: {
-          id: decoded.id,
-          company_id: sessionCompanyId,
-          is_active: true,
-          deleted_at: null,
-        },
-        select: { token_version: true },
-      });
-      const currentVersion = Number(sessionUser?.token_version || 0);
-      const presentedVersion = decoded.tokenVersion === undefined ? 0 : Number(decoded.tokenVersion);
-      if (!sessionUser || !Number.isInteger(presentedVersion) || presentedVersion !== currentVersion) {
-        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session has been revoked. Please log in again.', 401);
-      }
-    } else if (decoded.tokenVersion !== undefined) {
-      return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
-    }
-
-    // Bind the Central principal to the signed/request tenant before reading
-    // any privilege flag. Operational user UUIDs are tenant-database-local.
-    const signedCentralTenantId = decoded.centralTenantId || decoded.tenantId || req.tenant?.id || null;
+    // Resolve Central identity before operational token revocation.
+    // Platform-root hosts intentionally have no tenant DB attached by tenantMiddleware.
+    // A Platform Admin may resolve only their Central-indexed home tenant DB;
+    // a request hostname must never choose the revocation database.
+    // Legacy tokens used tenantId for Operational companyId, not Central tenantId.
+    const signedCentralTenantId = getSignedCentralTenantId(decoded);
     const signedPrincipalId = decoded.centralPrincipalId || null;
     let isPlatformAdmin = false;
     let indexedTenantId = null;
     let indexedPrincipalId = null;
+
     try {
-      if (signedCentralTenantId) {
-        const central = getCentralClient();
-        const rows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
-          SELECT ui.id, ui.is_platform_admin, ui.company_id
-          FROM central_user_index ui
-          INNER JOIN tenants t ON t.id = ui.company_id
-          WHERE ui.user_id = ${decoded.id}::uuid
-            AND ui.company_id = ${signedCentralTenantId}::uuid
-            AND ui.is_active = true
-            -- Keep Central Platform Admin identity resolvable for suspended-tenant recovery.
-            AND t.storage_status = 'ready'
-            AND t.deleted_at IS NULL
-            AND (${signedPrincipalId}::uuid IS NULL OR ui.id = ${signedPrincipalId}::uuid)
-          ORDER BY ui.id
-          LIMIT 2
-        `);
-        if (rows.length === 1) {
-          isPlatformAdmin = rows[0].is_platform_admin === true;
-          indexedTenantId = rows[0].company_id || null;
-          indexedPrincipalId = rows[0].id || null;
-        }
-        // Zero or multiple matches fail closed: no tenant binding, no privilege.
+      const central = getCentralClient();
+      const rows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
+        SELECT ui.id, ui.is_platform_admin, ui.company_id
+        FROM central_user_index ui
+        INNER JOIN tenants t ON t.id = ui.company_id
+        WHERE ui.user_id = ${decoded.id}::uuid
+          AND ui.is_active = true
+          AND t.storage_status = 'ready'
+          AND t.deleted_at IS NULL
+          AND (${signedCentralTenantId}::uuid IS NULL OR ui.company_id = ${signedCentralTenantId}::uuid)
+          AND (${signedPrincipalId}::uuid IS NULL OR ui.id = ${signedPrincipalId}::uuid)
+        ORDER BY ui.id
+        LIMIT 2
+      `);
+      if (rows.length === 1) {
+        isPlatformAdmin = rows[0].is_platform_admin === true;
+        indexedTenantId = rows[0].company_id || null;
+        indexedPrincipalId = rows[0].id || null;
       }
+      // Zero or multiple matches fail closed: no tenant binding, no privilege.
     } catch (e) {
-      // Central lookup failures never grant platform-admin privileges.
       console.warn('[Auth] Could not resolve tenant-bound Central principal:', e.message);
+    }
+
+    // Password reset/change increments token_version. Keep checking it on every
+    // request. At the platform root, resolve the signed home tenant DB instead
+    // of bypassing revocation or trusting the tenant selected by the hostname.
+    if (decoded.tokenVersion !== undefined) {
+      let sessionDb = req.db;
+      if (isPlatformAdmin && indexedTenantId &&
+          (!sessionDb?.users?.findFirst || req.tenant?.id !== indexedTenantId)) {
+        try {
+          // Fetch connection details only for a verified Platform Admin whose
+          // token-version check cannot use the already-bound tenant database.
+          const central = getCentralClient();
+          const tenantRows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
+            SELECT id, plan, db_mode, db_url, schema_name, storage_tier,
+              storage_status, local_db_type, local_db_host, local_db_port,
+              local_db_name, local_db_user, local_db_pass
+            FROM tenants
+            WHERE id = ${indexedTenantId}::uuid
+              AND storage_status = 'ready'
+              AND deleted_at IS NULL
+            LIMIT 1
+          `);
+          if (tenantRows.length !== 1) {
+            return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
+          }
+          sessionDb = await resolveTenantDB(tenantRows[0], req, res);
+        } catch (error) {
+          console.warn('[Auth] Platform Admin session database could not be resolved:', error.message);
+          return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
+        }
+      }
+      if (!sessionDb?.users?.findFirst) {
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session context unavailable. Please log in again.', 401);
+      }
+      const sessionCompanyId = decoded.companyId || (!decoded.centralTenantId ? decoded.tenantId : null);
+      if (!sessionCompanyId) {
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session is missing its Operational company binding. Please log in again.', 401);
+      }
+      const sessionUser = await sessionDb.users.findFirst({
+        where: { id: decoded.id, company_id: sessionCompanyId, is_active: true, deleted_at: null },
+        select: { token_version: true },
+      });
+      const currentVersion = Number(sessionUser?.token_version || 0);
+      const presentedVersion = Number(decoded.tokenVersion);
+      if (!sessionUser || !Number.isInteger(presentedVersion) || presentedVersion !== currentVersion) {
+        return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Session has been revoked. Please log in again.', 401);
+      }
     }
 
     const tenantIdentity = resolveTenantIdentity({

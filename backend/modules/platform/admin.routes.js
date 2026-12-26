@@ -8,22 +8,7 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 const auth        = require('../../shared/middleware/auth');
 const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 
-async function resolveOperationalCompanyId(tenantDb, requestedCompanyId) {
-  if (requestedCompanyId) {
-    const company = await tenantDb.companies.findFirst({
-      where: { id: requestedCompanyId },
-      select: { id: true },
-    });
-    if (!company) throw new Error('OPERATIONAL_COMPANY_NOT_FOUND');
-    return company.id;
-  }
-  const companies = await tenantDb.companies.findMany({
-    select: { id: true },
-    take: 2,
-  });
-  if (companies.length !== 1) throw new Error('OPERATIONAL_COMPANY_ID_REQUIRED');
-  return companies[0].id;
-}
+const { resolveOperationalCompanyId } = require('./operationalCompanyResolver');
 
 const nodemailer  = require('nodemailer');
 const { buildSmtpTransportOptions } = require('./smtpTransportOptions');
@@ -114,23 +99,13 @@ router.get('/stats', async (req, res) => {
   try {
     const c = getCentral();
 
-    const [allTenants, recentTenants, employeeCapacity, kycCount] = await Promise.all([
+    const [allTenants, recentTenants, employeeCapacity, kycCount, planCounts] = await Promise.all([
       c.$queryRaw`
         SELECT
-          COUNT(*) FILTER (WHERE deleted_at IS NULL)                  AS total,
-          COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL)  AS active,
+          COUNT(*) FILTER (WHERE deleted_at IS NULL) AS total,
+          COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL) AS active,
           COUNT(*) FILTER (WHERE is_active = false AND deleted_at IS NULL) AS suspended,
-          COUNT(*) FILTER (WHERE deleted_at IS NOT NULL)              AS deleted,
-          COUNT(*) FILTER (WHERE plan = 'free' AND deleted_at IS NULL)                       AS plan_free,
-          COUNT(*) FILTER (WHERE plan = 'trial' AND deleted_at IS NULL)                      AS plan_trial,
-          COUNT(*) FILTER (WHERE plan = 'starter' AND deleted_at IS NULL)                    AS plan_starter,
-          COUNT(*) FILTER (WHERE plan = 'pro' AND deleted_at IS NULL)                        AS plan_pro,
-          COUNT(*) FILTER (WHERE plan = 'enterprise' AND deleted_at IS NULL)                 AS plan_enterprise,
-          COUNT(*) FILTER (WHERE plan = 'free' AND is_active = true AND deleted_at IS NULL) AS active_plan_free,
-          COUNT(*) FILTER (WHERE plan = 'trial' AND is_active = true AND deleted_at IS NULL) AS active_plan_trial,
-          COUNT(*) FILTER (WHERE plan = 'starter' AND is_active = true AND deleted_at IS NULL) AS active_plan_starter,
-          COUNT(*) FILTER (WHERE plan = 'pro' AND is_active = true AND deleted_at IS NULL) AS active_plan_pro,
-          COUNT(*) FILTER (WHERE plan = 'enterprise' AND is_active = true AND deleted_at IS NULL) AS active_plan_enterprise,
+          COUNT(*) FILTER (WHERE deleted_at IS NOT NULL) AS deleted,
           COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '7 days' AND deleted_at IS NULL) AS new_this_week,
           COUNT(*) FILTER (WHERE plan_expires_at IS NOT NULL AND plan_expires_at < NOW() + INTERVAL '7 days' AND plan_expires_at > NOW() AND deleted_at IS NULL) AS expiring_soon
         FROM tenants
@@ -143,10 +118,20 @@ router.get('/stats', async (req, res) => {
         LIMIT 10
       `,
       getEmployeeCapacity(c.$queryRaw),
-      getCentralKycRecordCount(c.$queryRaw)
+      getCentralKycRecordCount(c.$queryRaw),
+      c.$queryRaw`
+        SELECT plan,
+          COUNT(*) FILTER (WHERE deleted_at IS NULL) AS total,
+          COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL) AS active
+        FROM tenants
+        WHERE deleted_at IS NULL
+        GROUP BY plan
+      `
     ]);
 
     const stats = allTenants[0] || {};
+    const byPlan = Object.fromEntries(planCounts.map((row) => [row.plan, Number(row.total || 0)]));
+    const byPlanActive = Object.fromEntries(planCounts.map((row) => [row.plan, Number(row.active || 0)]));
 
     return sendSuccess(res, {
       totalTenants:  Number(stats.total || 0),
@@ -160,20 +145,8 @@ router.get('/stats', async (req, res) => {
       deleted:       Number(stats.deleted || 0),
       newThisWeek:   Number(stats.new_this_week || 0),
       expiringSoon:  Number(stats.expiring_soon || 0),
-      byPlan: {
-        free:       Number(stats.plan_free || 0),
-        trial:      Number(stats.plan_trial || 0),
-        starter:    Number(stats.plan_starter || 0),
-        pro:        Number(stats.plan_pro || 0),
-        enterprise: Number(stats.plan_enterprise || 0),
-      },
-      byPlanActive: {
-        free:       Number(stats.active_plan_free || 0),
-        trial:      Number(stats.active_plan_trial || 0),
-        starter:    Number(stats.active_plan_starter || 0),
-        pro:        Number(stats.active_plan_pro || 0),
-        enterprise: Number(stats.active_plan_enterprise || 0),
-      },
+      byPlan,
+      byPlanActive,
       recentTenants: recentTenants.map(t => ({
         id:         t.id,
         name:       t.name,
@@ -904,6 +877,53 @@ router.put('/tenants/:id/modules', async (req, res) => {
 });
 
 /**
+ * GET /tenants/:id/operational-companies
+ * Lists tenant-local companies so Platform Admin can select the SMTP owner explicitly.
+ */
+router.get('/tenants/:id/operational-companies', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
+  try {
+    const c = getCentral();
+    const tenantRows = await c.$queryRaw`
+      SELECT plan, db_url, db_mode, schema_name, storage_tier, storage_status,
+             local_db_type, local_db_host, local_db_port, local_db_name,
+             local_db_user, local_db_pass
+      FROM tenants
+      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
+    if (!dbUrl) return sendSuccess(res, { companies: [] });
+
+    const tenantDb = new PrismaClient({ datasources: { db: { url: dbUrl } } });
+    try {
+      const companies = await tenantDb.companies.findMany({
+        where: { deleted_at: null },
+        select: { id: true, name: true, legal_name: true, is_active: true },
+        orderBy: { name: 'asc' },
+        take: 100,
+      });
+      return sendSuccess(res, {
+        companies: companies.map((company) => ({
+          id: company.id,
+          name: company.name,
+          legalName: company.legal_name,
+          isActive: company.is_active,
+        })),
+      });
+    } finally {
+      await tenantDb.$disconnect();
+    }
+  } catch (err) {
+    logger.error('[Admin/operational companies] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load operational companies', 500);
+  }
+});
+
+/**
  * GET /tenants/:id/notifications
  * Retrieves notification (SMTP/SMS) config directly from the tenant's database.
  */
@@ -1423,6 +1443,8 @@ router.get('/tenants/:id/migration-preview', async (req, res) => {
     });
     const inventory = await inspectTenantMigration({
       databaseUrl: source.databaseUrl,
+      centralDatabaseUrl: process.env.CENTRAL_DATABASE_URL,
+      centralSchema: 'public',
       tenantId,
       gstin: tenant.gstin,
       pan: tenant.pan,

@@ -66,9 +66,31 @@ test('decrypts a configured external PostgreSQL URL using injected decryption',(
   const result=resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',
     db_url:'enc:postgresql://client:pw@db.client.test:5432/hrms',
-  }),{decryptValue,cloudDatabaseUrl:cloudUrl,env:{CUSTOMER_DATABASE_CONNECTIONS_ENABLED:'true'}});
+  }),{decryptValue,cloudDatabaseUrl:cloudUrl,env:{CUSTOMER_DATABASE_CONNECTIONS_ENABLED:'true',CUSTOMER_DATABASE_ALLOWED_HOSTS:'db.client.test'}});
   assert.equal(new URL(result.databaseUrl).hostname,'db.client.test');
 });
+test('external customer database targets require an exact host allowlist and reject private/metadata destinations', () => {
+  const base = {
+    db_mode: 'external_cloud',
+    db_url: 'enc:postgresql://client:pw@db.client.test:5432/hrms',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  };
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  const allowed = resolveTenantStorageTarget(tenant(base), { decryptValue, env });
+  assert.equal(new URL(allowed.databaseUrl).hostname, 'db.client.test');
+
+  assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: 'enc:postgresql://client:pw@other.client.test:5432/hrms' }), {
+    decryptValue, env,
+  }), { code: 'CUSTOMER_DATABASE_HOST_NOT_ALLOWLISTED' });
+  assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: 'enc:postgresql://client:pw@169.254.169.254:5432/latest' }), {
+    decryptValue, env: { ...env, CUSTOMER_DATABASE_ALLOWED_HOSTS: '169.254.169.254' },
+  }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' });
+  assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: 'enc:postgresql://client:pw@10.20.30.40:5432/hrms' }), {
+    decryptValue, env: { ...env, CUSTOMER_DATABASE_ALLOWED_HOSTS: '10.20.30.40' },
+  }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' });
+});
+
 test('requires a decryptor for encrypted tenant URLs',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',

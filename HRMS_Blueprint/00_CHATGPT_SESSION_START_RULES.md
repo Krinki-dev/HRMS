@@ -3,8 +3,8 @@
 **Purpose:** This file is the operating contract for every ChatGPT session that changes the HRMS repository. Read it before inspecting, planning, editing, or committing HRMS work.
 
 **Canonical repository:** `Krinki-dev/HRMS`  
-**Only working branch:** `fix/gap-batch-0094-0112-2026-12-21`  
-**Only active pull request:** [PR #33](https://github.com/Krinki-dev/HRMS/pull/33)  
+**Only working branch:** `audit/generated-prisma-duplicate-disposition-2026-12-24`  
+**Only active pull request:** [PR #34](https://github.com/Krinki-dev/HRMS/pull/34)  
 **Canonical GAP register:** `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`
 
 ## 1. Mandatory start-of-session loading
@@ -13,48 +13,55 @@ At the beginning of **every new HRMS chat/session**, before doing any project wo
 
 1. Open and read this entire file: `HRMS_Blueprint/00_CHATGPT_SESSION_START_RULES.md`.
 2. Open and read the current canonical GAP register: `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`, including its latest status/ledger and any continuation notes.
-3. Inspect the current state of the one allowed branch and PR #33 (head SHA, open/closed state, latest commits, and changed files).
+3. Inspect the current state of the one allowed branch and PR #34 (head SHA, open/closed state, latest commits, and changed files).
 4. Read the latest batch/continuation notes and relevant source files before editing.
 5. State the current position briefly: active batch, latest commit, GAPs already covered, and next recorded GAPs to address.
 6. If this file or the canonical register cannot be accessed, **stop and ask for access/the file**. Do not invent project state and do not ask the user to repeat rules already written here.
 
 Do not rely on a partial chat transcript, an old summary, or memory instead of refreshing these repository documents. Memory is a reminder to load the source documents; this file and the master register are the project source of truth.
 
-## 2. Testing and fixture-edit permissions — narrowly scoped owner override (2026-12-23)
+## 2. Testing permissions and evidence reuse
 
-The owner originally prohibited all test execution and test-file edits. On 2026-12-23, the owner gave a narrow explicit override for the current P3 failure-clearance task: correct the test fixtures/contracts that are necessary to clear those recorded failing checks, then perform the specifically authorized static 88-model inventory test after the P3 failures are cleared.
+The owner has explicitly authorized the following verification for the current Platform Admin audit:
+- Backend test suite.
+- Frontend production build.
+- Targeted disposable PostgreSQL integration checks.
+- Targeted browser/UI verification where a suitable test deployment and account are available.
 
-- This override is **not** general permission to run the full suite, E2E/browser/smoke tests, migrations, production checks, or arbitrary CI workflows.
-- Do not manually dispatch/rerun workflows unless the owner separately authorizes that action. A push may trigger configured automation automatically; distinguish automatic CI evidence from tests personally run in this session.
-- The static 88-model inventory test is limited to schema/manifest/matrix parity; it is not tenant-isolation proof and cannot promote any model to VERIFIED.
-- Test-fixture edits must remain limited to reproducing/correcting the explicitly authorized P3 failures. Do not add unrelated tests or fixtures.
-- All other tests remain prohibited unless the owner explicitly authorizes them.
+Boundaries:
+- The owner has now explicitly authorized application source fixes and directly relevant regression-test additions/updates for the recorded Platform Admin GAPs in PR #34. This does not authorize production database access, production migrations, live payments, deployment, or destructive operations.
+- Do not manually dispatch or rerun GitHub workflows unless separately authorized. A repository push may trigger configured CI automatically; label it as automatic CI, not a test personally run in this chat.
+- Run a shared test suite once and map its coverage to every relevant GAP. Reuse evidence when the application source commit is unchanged; do not repeat identical tests under separate module names.
+- Retest only when relevant source changes, the prior evidence does not cover the affected behavior, or a failure requires confirmation.
+- Never mark a GAP verified/closed solely because an aggregate CI workflow passes. Record exact scope and residual coverage.
 
-**Status language:** distinguish `Code changed`, `fixture changed`, `static inventory test run`, and `automatic CI result`. Never mark a model VERIFIED or a GAP closed solely because a static inventory assertion or aggregate CI passes.
+Current evidence is recorded in the Master GAP Register and PR #34.
 
-## 3. Work only through the already-recorded GAPs first
+## 3. Scope, root-cause deduplication and the canonical register
 
-- The first priority is to cover **all GAPs already recorded** in the canonical master GAP register.
-- Do not start unrelated enhancements, new feature ideas, refactors, or newly discovered scope while recorded GAPs remain unaddressed, unless a recorded GAP requires that dependency or the owner explicitly reprioritizes.
-- Work in batches of approximately **8–10 recorded GAPs**. Review each candidate against current source before changing it; avoid duplicate fixes where the code already addresses the issue.
-- A GAP may be marked code-fixed only when the relevant source change has actually been committed. Keep it separate from verified/closed status.
-- Where evidence is insufficient or a change would be unsafe/speculative, record the blocker and the precise evidence/decision needed. Do not invent a fix just to close a GAP.
-- Preserve a running ledger with canonical total, code-fixed, open/not-started, blocked/needs decision, and any separately verified status. Since testing is prohibited, do not move a GAP to verified/closed on the basis of unrun tests.
-- Update the master GAP register and PR #33 description/notes after each completed batch, including what changed, what remains open, and the no-test status.
+- Current owner-approved audit scope: **remaining HRMS modules sequentially**, beginning with GAP-0002 (Operational tenant isolation and role/permission controls). The owner explicitly expanded the scope on 2026-12-24; see section 12. Continue to reconcile all findings against the canonical Master GAP Register and avoid duplicate root-cause work.
+- Maintain one canonical issue document: `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md`. Do not create a separate audit document for each module or batch.
+- Create or retain one GAP per distinct root cause. If one root cause affects several modules or screens, list every affected area under that same GAP; do not create repeated module-specific GAPs.
+- If a new observation is residual scope of an existing GAP, update that existing GAP instead of assigning a new number.
+- Add a new GAP number only when source evidence establishes a genuinely distinct root cause.
+- Work in substantial, coherent batches. Re-read the canonical register and relevant source before each batch; do not repeat completed discovery.
+- Distinguish confirmed source defects, architecture/lifecycle gaps, test-coverage gaps, and withdrawn false positives.
+- Audit findings are not code fixes. Do not change application source or tests unless the owner separately authorizes implementation.
 
 ## 4. Git and pull-request boundaries
 
-- Use **only** branch `fix/gap-batch-0094-0112-2026-12-21` and the existing PR #33.
-- Never create another branch or PR for this work.
+- Use only branch `audit/generated-prisma-duplicate-disposition-2026-12-24` and the existing [PR #34](https://github.com/Krinki-dev/HRMS/pull/34).
+- The owner explicitly approved expanding this existing audit branch/PR to include the Platform Admin audit. PR #34 is the single PR for the duplicate-file disposition and this Platform Admin audit.
+- Do not create another branch or PR for individual modules, batches, or findings.
 - Never commit to, push to, or otherwise modify `main`.
-- Never merge PR #33. Merge requires the owner's explicit instruction.
-- Before updating a file, fetch its latest branch content and current blob SHA. Do not overwrite from stale copies.
-- Keep commits focused and descriptive. Do not amend/rewrite history unless explicitly authorized.
-- If the expected branch or PR is missing/renamed/closed, stop and report; do not silently create a replacement.
+- Never merge PR #34. Merge requires the owner's explicit instruction.
+- Before updating a file, fetch its latest branch content and current blob SHA. Use a fast-forward update with the expected branch head; do not overwrite concurrent changes.
+- Keep the Master GAP Register as the single issue record. Update the existing PR description rather than opening another PR.
+- If the expected branch or PR is missing, renamed, or closed, stop and report; do not silently create a replacement.
 
 ## 5. Change scope and safety
 
-- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. Do not modify test files.
+- Make source-code/configuration/documentation changes only when directly needed to address recorded GAPs. The owner has explicitly authorized code-level remediation and directly related regression-test additions/updates for the newly audited HRMS modules on the existing PR #34 branch, in addition to the previously authorized GAP-0003/0004/0005/0006 work. Do not modify unrelated tests or fixtures. See the latest owner override in section 12.
 - No production database access or data changes, schema changes, migrations, seed operations, deployment, infrastructure changes, billing/payment operations, or destructive/customer-data actions without explicit owner authorization.
 - Do not enable dormant or hard-disabled functionality merely because code appears incomplete. Respect security, privacy, consent, compliance, and release gates.
 - Prefer minimal, targeted, auditable changes. Preserve tenant isolation, authorization checks, fail-closed behavior, and privacy boundaries.
@@ -63,20 +70,179 @@ The owner originally prohibited all test execution and test-file edits. On 2026-
 
 ## 6. Communication and continuity
 
-- The owner is not a programmer and should not have to repeat standing instructions. Explain technical outcomes in clear Hindi unless the owner switches language.
-- Do actual repository work when asked to continue; avoid empty progress messages.
-- Give concise, evidence-based updates after meaningful batches. Distinguish clearly between: inspected, code changed, committed, automatically triggered by platform, and verified (only if the owner later changes the no-test rule and authorizes verification).
-- Never claim work is complete when only some files/GAPs were reviewed.
-- Never ask the owner to repeat known branch, PR, batch-size, testing, or safety constraints.
-- If the owner corrects a process mistake, acknowledge it, reverse unauthorized changes where safe, and update this document/memory so it is not repeated.
+- The owner is not a programmer. Explain progress and decisions in clear Hindi unless the owner switches language.
+- Make technical choices within the authorized scope; do not repeatedly ask the owner to choose between implementation details.
+- Ask the owner only when explicit authorization, product policy, legal/compliance interpretation, or a material business decision is genuinely required.
+- Give concise, evidence-based updates after meaningful batches. Distinguish inspected, source-confirmed, code changed, committed, automatic CI, personally run tests, and verified.
+- Do not claim an audit or fix is complete while material scope remains unchecked.
+- If the owner corrects a process mistake, acknowledge it and update this document and memory so it is not repeated.
 
-## 7. Current baseline at document creation
+## 7. Current baseline
 
-- Work is on the one allowed side branch and PR #33; `main` must remain untouched.
-- Batch 30 included GAP-0085 notification audience authorization hardening and a master-register update.
-- The owner has clarified that test execution and test-file edits are prohibited. Earlier automatic workflow output is historical feedback only; it does not authorize further testing.
-- The next session must refresh the latest branch/PR/register state and continue with the remaining recorded GAPs, not restart the project or ask the owner to restate the rules.
+- PR #33 was merged and closed. Do not attempt to reopen it.
+- Current authorized target: branch `audit/generated-prisma-duplicate-disposition-2026-12-24`, PR #34, base `main`. The first Platform Admin source-audit head was `3f7a246deff391810ced441db800af61c1753aef`; consolidated documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` added the findings without changing application source.
+- PR #34 originally dispositioned all 18 same-basename groups: 0 safe deletions; all groups retained with reasons.
+- The owner has now explicitly approved expanding PR #34 to include the Platform Admin audit. Platform Admin is the only active audit scope.
+- Automatic CI on documentation commit `16c37c9edc5dba3fae3202d7190e668dcdedc513` passed Backend Tests and Tenant Migration PostgreSQL Integration; Supabase preview was skipped. The frontend source is unchanged from application baseline `b6350690f3dc79a4595c5b50144ec771884b9861`, where Frontend Build and 11 UI tests passed. Reuse that evidence; do not rerun solely because documentation changed.
+- PostgreSQL baseline generation on the same application source baseline passed on disposable PostgreSQL 16 and uploaded a review-only artifact; this does not establish a committed canonical deployment migration history.
+- Platform Admin source fixes and directly relevant regression tests are owner-authorized in PR #34. Batch 75 implemented the primary remediation; Batch 76 hardened malformed billing snapshots and deleted operational-company selection. Application source head after Batch 79: `2bb94da828118c50b5816f7d2fe3edca53f88a48`. Automatic Backend Tests (919 passed, 0 failed), Frontend Build + Platform Admin browser tests (11 passed, 0 failed), and Tenant Migration PostgreSQL Integration all passed on this head: runs `51606780638`, `51606780612`, `51606780640` respectively. No production database, migration execution, deployment, live payment, DNS/SSL operation, or customer data operation is authorized.
 
----
+## 8. Owner-approved consolidated audit rule (2026-12-24)
 
-**Instruction to the assistant:** Read this file and the canonical GAP register at the start of every HRMS session. Follow the restrictions above as hard constraints, not optional preferences.
+The owner requires a low-overhead workflow:
+- One Master GAP Register for all findings.
+- One authorized working branch and one consolidated PR for the current audit.
+- One integrated test-analysis plan; shared tests are run once and their evidence is reused across affected modules.
+- One GAP per distinct root cause, with all affected modules/screens listed under it. Reopen or extend an existing GAP when a finding is residual to that root cause.
+- No new per-module audit documents, duplicate GAP numbers, or separate PRs for each batch.
+- The assistant should make technical choices within scope and ask the owner only for decisions/permissions that cannot safely be inferred.
+
+PR #34 is the owner-approved current audit PR. It must not be merged without explicit owner approval.
+
+
+## 9. Continuation checkpoint (2026-12-24)
+
+- Latest recorded implementation batch: Batch 79 — least-privilege Platform Admin auth credential lookup and captured-order amount binding for legacy renewal fallback.
+- Related regression tests include `backend/test/platform-operational-company.test.js`, `backend/test/platform-admin-authorization.test.js`, and `backend/test/billing-renewal.test.js`.
+- New helper: `backend/modules/platform/operationalCompanyResolver.js`.
+- Batch 77 historical CI passed on source head `8ec8f58c7f77ef70c1a48c2c7fdd268dab390f47` (runs `51605563512`, `51605563535`, `51605563539`). Batch 80 final CI passed on source head `2bb94da828118c50b5816f7d2fe3edca53f88a48`: Backend Tests 919/919 (run `51606780638`), Frontend Build and 11 browser tests (run `51606780612`), Tenant Migration PostgreSQL Integration (run `51606780640`).
+- GAP-0005 remains partial; safe missing-bootstrap reconstruction requires an owner-approved recovery/credential policy.
+- GAP-0160 remains open; DNS ownership and SSL readiness require a selected provider and deployment integration.
+- GAP-0003, GAP-0004 and GAP-0006 remain architecture/operational blockers, not code-only closures.
+- Do not merge PR #34. Do not start other module audits until the owner authorizes the next scope.
+
+
+## 10. Final Platform Admin implementation checkpoint (2026-12-24)
+
+- Batch 78: Central identity lookup no longer selects tenant database connection credentials. A second tenant-storage lookup occurs only after Central identity confirms Platform Admin status and a token-version check needs lazy home-tenant DB resolution. Regression contract added to `backend/test/platform-admin-authorization.test.js`.
+- Batch 79: legacy captured-checkout renewal fallback now selects `amount_paise` and requires strict equality with `metadata.price.total_paise` before accepting the snapshot. Mismatched, missing, coerced or unsafe totals fail closed. Regression cases added to `backend/test/billing-renewal.test.js`.
+- Batch 80: Automatic CI passed on final application source head `2bb94da828118c50b5816f7d2fe3edca53f88a48`: Backend Tests 919 passed / 0 failed; Frontend Build and Platform Admin browser tests 11 passed / 0 failed; Tenant Migration PostgreSQL Integration passed. No workflow was manually dispatched or rerun.
+- These CI checks ran on disposable test databases/browser runtime only. No local tests were personally run in this chat; the results are automatic GitHub Actions evidence.
+- Live deployed Platform Root browser/auth session and live multi-company SMTP delivery remain unverified because no staging deployment/account is connected. No production environment was used.
+- Do not merge PR #34. Do not begin PR #35 or another module audit until the owner authorizes it.
+
+## 11. Owner direction — finish platform-critical GAPs before other module audits (2026-12-24)
+
+The owner explicitly instructed that GAP-0003, GAP-0004, GAP-0005 and GAP-0006 receive their code-level remediation first. Do not start any other HRMS module audit until this work is completed or every remaining item is explicitly identified as requiring a genuine owner policy/provider decision or separate runtime/production authorization. Preserve the existing historical GAP IDs; future audits must reconcile against the Master GAP Register and must not reopen the same root cause as a duplicate new GAP.
+
+Batch 81 implementation evidence:
+- GAP-0003: migrate-deploy.js now rejects noncanonical timestamp directories, missing migration.sql, empty SQL and SQL Server syntax. Disposable PostgreSQL 16 baseline workflow passed on commit 51235a911748908da5d35ce72168a4f3e5d7640d; it remains review-only and is not a populated-installation upgrade.
+- GAP-0004: no unsafe generic copy engine was added. The inventory remains copyAllowed=false; a reviewed all-table ownership manifest, migration/security baseline, write quiescence/final-sync and rollback are prerequisites.
+- GAP-0005: code-level recovery is complete for the documented supported case. In addition to bounded lease retry, the repository already contains one-time email-token recovery for an existing active Super Admin after seed failure, including Central digest storage, 20-minute expiry, single-use consumption, rate limiting, anti-enumeration, SMTP-failure revocation and disposable PostgreSQL integration. Missing company/user/role records remain deliberately ineligible; do not invent identities.
+- GAP-0006: isolated PostgreSQL restore service and CLI added. The CLI is disabled in production and requires an empty hrms_restore_* database plus explicit database-name confirmation. A real disposable PostgreSQL restore integration test has now been added, using a random isolated database and encrypted test dump; it has not yet been run by CI. No customer restore was performed.
+- Automatic CI on commit 51235a911748908da5d35ce72168a4f3e5d7640d passed Backend Tests 929/929, Tenant PostgreSQL Baseline Generation, Tenant Migration PostgreSQL Integration and Frontend Build (runs 51608645394, 51608645398, 51608645426, 51608645423). Commits after that SHA added additional guard checks and the restore CLI; those later commits are not covered by those CI runs. No manual workflow dispatch/rerun.
+- Latest code/documentation must remain on branch audit/generated-prisma-duplicate-disposition-2026-12-24 and PR #34. Do not merge. Do not run production migrations, production restores, deployments, payments, DNS/SSL changes or customer-data operations without separate explicit authorization.
+
+- Batch 82 correction: the secure bootstrap recovery code and its PostgreSQL integration test were already present in the repository and passed in CI (Backend run 51608645394, subtest passed; 929/929, 0 skipped). Do not describe GAP-0005 as awaiting a new credential policy. A new actual PostgreSQL restore integration test for GAP-0006 has been added after that run and still needs automatic CI verification.
+
+- Batch 83: GAP-0004's current ownership ledger has 88 Operational models, 71 NEEDS_RECHECK, 17 NOT_ASSESSED and 14 schema-unlinked models. These require explicit copy/exclude/seed/actor/reference dispositions before a safe copy engine; do not bypass the inventory gate. GAP-0006 restore preflight/post-checks now exclude PostgreSQL internal pg_* schemas such as pg_toast, and the disposable PostgreSQL restore integration test is wired into Backend Tests but awaits an automatic run after its addition.
+
+- Batch 84 exact-head CI: source head 714680fdd2c8c72471a734db4520349219e2e013 passed Backend Tests 934/934 (0 failed, 0 skipped), Tenant PostgreSQL Baseline Generation, Tenant Migration PostgreSQL Integration and Frontend Build. Backend logs explicitly confirm both the one-time admin bootstrap recovery PostgreSQL integration and encrypted isolated PostgreSQL restore integration passed. Runs: 51610866977, 51610867052, 51610866988, 51610866980. The earlier run's one static assertion failure was fixed before this successful exact-head run.
+
+- Batch 86: GAP-0004's 88-model scope map is now deterministic: 1 root, 39 direct, 42 dependent, 1 keyed OTP, 3 global reference and 2 retained-shared tables; zero models remain schema_unlinked. Nine Operational multi-hop/actor references and 12 Central cross-database references remain deferred. The copy/cutover/rollback engine and write-quiescence/parity proof are still absent; keep paid activation blocked. Exact-head CI on 355a52de933a7a29bc174f51125743eae81cb548 passed Backend 937/937 (0 skipped), Tenant Migration PostgreSQL Integration, Tenant PostgreSQL Baseline Generation and Frontend Build (runs 51614941079, 51614941021, 51614940949, 51614940979).
+
+## 12. Owner direction — expand audit to remaining HRMS modules (2026-12-24)
+
+The owner has explicitly asked to continue the complete HRMS audit while they are unavailable for Railway/Supabase access for the next 2–3 days. This supersedes the earlier sequencing restriction in section 11 that prohibited starting another module audit until GAP-0003/0004/0005/0006 were code-complete or dispositioned.
+
+- Begin with the next recorded P0 focus, GAP-0002: Operational tenant isolation and role/permission authorization. Reconcile prior Phases 109/143, issue #18, the current Master GAP Register, and current branch source before repeating discovery.
+- Continue sequentially through existing GAP IDs and module records. Add a new GAP ID only for a distinct, source-supported root cause; extend an existing GAP for residual scope of the same cause.
+- The owner has authorized directly related code fixes and regression tests for newly audited module findings in PR #34. Keep all work on branch `audit/generated-prisma-duplicate-disposition-2026-12-24` and update the single Master GAP Register.
+- Keep earlier GAP-0003/0004/0005/0006 residuals visible and accurately dispositioned; this scope expansion does not close them or authorize unsafe migration/copy/cutover/restore operations.
+- No Railway/Supabase access, production/customer database, production migration/restore, deployment, live payment, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun is authorized by this scope expansion.
+- Distinguish source-confirmed, code-changed, test-added, automatic CI, and live-runtime verified. Never claim live verification without a connected staging environment.
+
+
+## 13. Latest owner sequencing correction — finish GAP-0003/0004/0005/0006 first (2026-12-24)
+
+The owner has now explicitly clarified the sequencing again: continue code-level work on GAP-0003, GAP-0004, GAP-0005 and GAP-0006 first. Section 12's temporary authorization to proceed with GAP-0002 and other module audits is superseded by this newer instruction. Do not begin or continue any other HRMS module audit until these four GAPs have been completed or their remaining non-code dependencies have been explicitly dispositioned with the owner.
+
+- Continue only within the existing PR #34 and branch `audit/generated-prisma-duplicate-disposition-2026-12-24`; keep the single canonical Master GAP Register.
+- Batch 88 added executable same-employee multi-hop checks for Attendance leave applications, FNF exit/payslip, leave-encashment payslip and expense-claim payslip references. Three Operational references and 12 Central cross-database references remain deferred.
+- The latest code commit at this checkpoint is `5000a9c5d5f03c7433d4630e8632755de8436653`; Batch 88/89 unit and disposable PostgreSQL integration tests are added but automatic CI has not yet been verified. Do not report them as passed until a normal automatic PR workflow run covers the exact code head.
+- GAP-0004 remains inventory-only (`copyAllowed=false`). No copy engine, destination writes, promotion, write freeze/final sync, cutover or rollback is implemented or authorized. Keep paid activation fail-closed.
+- Preserve the existing no-production-operations boundary: no production/customer DB operations, migration, restore, deployment, payment, SMTP delivery, DNS/SSL mutation, customer data copy, or manual workflow dispatch/rerun without separate explicit authorization.
+- `main` must remain untouched; PR #34 must remain open and unmerged until explicit approval.
+
+
+## 14. GAP-0004 actor-reference tranche update (2026-12-24)
+
+- Batch 89 uses the checked-in Recruitment service contract to validate the `interviews.interviewer_ids` JSON string array and `interview_feedback.interviewer_id`: every listed actor must resolve to a user in the candidate's company, and each feedback actor must also be present in that interview's assignment array.
+- The JSON string is checked with PostgreSQL input validation before casting. Malformed/non-array JSON, missing users, cross-company users and unassigned feedback actors are counted as blockers.
+- The deferred Operational reference list is now three items: `employees.central_kyc_id`, `audit_logs.record_id`, and announcement/survey audience collections. Twelve Central references remain deferred.
+- The disposable PostgreSQL fixture now exercises both employee-mediated references and Recruitment actor references. Source code commit: `5000a9c5d5f03c7433d4630e8632755de8436653`; the PR's current documentation head is `786dd8f32599c32c99d5718635c40039a850efb7`.
+- On PR head `786dd8f...`, Tenant Migration PostgreSQL Integration and Tenant PostgreSQL Baseline Generation completed successfully; Backend Tests and Frontend Build were still running at the last status check. Do not call the whole tranche verified until all required workflows complete successfully and the backend log confirms the new integration test executed.
+
+
+## 15. GAP-0004 Central cross-database checks (2026-12-24)
+
+- Batch 90 adds a separate read-only Central database inventory to `inspectTenantMigration`. The Platform Admin preview route passes `CENTRAL_DATABASE_URL`; the helper uses an explicit read-only transaction and sets both tenant and Platform Admin RLS context inside that transaction. If Central access or required schema evidence is missing, the inventory blocks promotion.
+- Checked Central-to-Operational references: KYC employee IDs, Central user-index user IDs, company-document uploaders, candidate-verification candidate/employee/creator IDs, and consent-event session/subject consistency. Also checks Central document-review document/tenant and payment-order invoice/tenant consistency, plus backup/tenant DB config tenant references.
+- Legacy unscoped Central KYC rows are counted separately and never assigned. Central-only tenant metadata, document-review platform actors, tenant migration email labels and platform audit history remain in Central; they are not copied or rewritten in the Operational schema. Company document `uploaded_by` is validated as an Operational user ID because the checked-in route writes `req.user.id`.
+- The deferred Operational reference list remains three: `employees.central_kyc_id`, `audit_logs.record_id`, and announcement/survey audience collections. Central-only references are now checked or explicitly retained in Central, not treated as Operational copy targets.
+- Latest source code commit: `d69b105b40bad1eaff7ebb68a3a39d9a6bb21381`; new Central PostgreSQL integration coverage is added but automatic CI is not yet verified. Wait for the exact PR workflow results; no manual dispatch/rerun.
+- No production migration, copy, restore, deployment, customer data operation or other module audit is authorized by this workstream. Keep `copyAllowed=false` and paid activation fail-closed.
+
+
+## 16. GAP-0004 bidirectional Central-KYC reference completion (2026-12-24)
+
+- Batch 91 adds the reverse check from Operational `employees.central_kyc_id` to Central `central_kyc_records.id`, including missing KYC record, wrong Central tenant and wrong employee pairing. The earlier Central-to-Operational `central_kyc_records.employee_id` check remains.
+- Both directions are now checked within the read-only Central transaction plus Operational read-only queries. KYC payload/PII is not selected or returned; only IDs and aggregate integrity counts are used.
+- The deferred Operational references are now two: polymorphic `audit_logs.record_id` and opaque announcement/survey audience collections. The latest source code commit is `03b5b7308a2df0a9aebc6c004b0f686dc5747ee5`; automatic CI is pending.
+- Continue only GAP-0003/0004/0005/0006 work in PR #34. Do not start another module audit. Keep paid shared-to-dedicated activation fail-closed and do not perform production/customer operations.
+
+
+## 17. GAP-0004 typed audit-log record references (2026-12-24)
+
+- Batch 92 replaces the polymorphic `audit_logs.record_id` blanket blocker with a checked `record_type` map grounded in current writers. Employee/candidate/invite/document target types are resolved to their actual same-company tables; date/year and no-target audit labels are retained as non-relational labels.
+- Unknown or NULL record types with non-NULL record IDs, missing target rows, and cross-company targets block migration. `audit_logs.user_id` remains checked separately as a same-company actor.
+- The only remaining deferred Operational reference is the opaque `announcements.audience_ids` / `surveys.audience_ids` collection. Do not infer its serialization or recipient domain.
+- Latest source code commit: `d853d1ac6af1bf892b0b13a7de1aa3edbab0cdb0`; Batch 92 CI is pending. Continue only GAP-0003/0004/0005/0006 work; no other module audit or production/customer operation.
+
+
+## 18. GAP-0004 unscoped audit-history retention (2026-12-24)
+
+- Batch 93 counts `audit_logs` rows with `company_id IS NULL`. These rows have no provable tenant owner and remain in shared source; never assign them to a dedicated tenant schema.
+- The disposable PostgreSQL test covers one unscoped audit row and verifies it is counted separately. Latest source code commit: `ac3e93d64c365654a80c85ce973847bff829054b`; CI is pending.
+- The only deferred Operational reference is the opaque `announcements.audience_ids` / `surveys.audience_ids` collection. Continue the GAP-0003/0004/0005/0006 work only.
+
+
+## 19. GAP-0004 announcement audience validation (2026-12-24)
+
+- Batch 94 validates active `announcements.audience_ids` against the existing Notifications service contract: JSON string array, `all`/`specific` consistency, and same-company user ownership. Historical users need to exist and remain in the same company; current active/deleted status is not required for historical records.
+- Malformed JSON, invalid audience type, empty specific audience, non-empty all audience, missing recipient and cross-company recipient are blockers. Unit and disposable PostgreSQL integration tests cover each case.
+- Only `surveys.audience_ids` remains deferred because no active survey writer/reader contract was found. Latest source code commit: `90be97c58e3a046077fdc58ef2fafe1ec927f774`; automatic CI is pending.
+
+
+## 20. GAP-0004 audience JSON count correction (2026-12-24)
+
+- Batch 95 prevents malformed JSON from being double-counted as a valid empty `specific` audience or non-empty `all` audience. Shape consistency is evaluated only when JSON parsed successfully as an array.
+- Latest source code commit: `f6a6231da78b14e58caaedeca4d6f5ecb8dacb0d`; exact-head CI is pending.
+
+## 21. Latest owner sequencing — GAP-0003/0004/0005/0006 first (2026-12-24)
+
+- The latest retrievable owner instruction is to complete or explicitly disposition the remaining code-level work for GAP-0003, GAP-0004, GAP-0005 and GAP-0006 before starting any other HRMS module audit. Re-audit later only to verify that the known issues no longer reappear as new findings.
+- Do not continue GAP-0002 or start another module audit in this tranche. Batch 96 GAP-0002 notes are present in the shared branch from parallel work and are retained for traceability, but they do not change the current sequencing authorization. Do not extend that work until the four platform-critical gaps are addressed.
+- Continue in PR #34 and the single Master GAP Register. No PR #35, no merge, no main changes without explicit approval.
+- No manual workflow dispatch/rerun. Use normal automatic PR CI and report the exact tested head.
+- No production/customer DB operations, migrations, copies, restores, deployments, payments, SMTP delivery, DNS/SSL mutation, destructive action or live customer data access.
+
+
+## 22. Owner override — resume remaining HRMS module audits (2026-12-25)
+
+The owner has now explicitly directed that the HRMS module audit start immediately and has confirmed that the main Platform Admin code-audit tranche is complete. This instruction supersedes the sequencing prohibition in section 21 that said not to start GAP-0002/other HRMS modules until GAP-0003/0004/0005/0006 were fully dispositioned.
+
+- Resume the HRMS audit on the existing branch and PR #34 only; do not create a new branch or PR and do not merge.
+- Start with GAP-0002 / Operational tenant isolation and proceed through the Employee Master foundation first, then Organization Settings, Attendance, Leave, Payroll, Recruitment/Onboarding, Performance, Training, Assets/Expenses, Compliance/Reports, Notifications/Automation/ESS.
+- Treat historical code fixes and tests as reusable evidence, not as a full module sign-off. Current 88-model matrix baseline remains 71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED until specific evidence justifies a status change.
+- Preserve GAP-0003/0004/0005/0006 as separate open/partial platform-critical residuals; the new module scope does not close them or authorize production/customer operations.
+- Code fixes and directly related regression tests for newly audited HRMS findings remain authorized within PR #34. Update only the single canonical Master GAP Register; deduplicate by root cause and reuse historical IDs.
+- No production/customer DB access, migrations, copy/cutover/restore, deployment, live payments, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun is authorized.
+- Latest HRMS audit batches: Batch 99 — Employee profile update-request target identity and transactional decision fixes (GAP-0163/0164); Batch 100 — ClamAV scan before Employee XLSX preview parsing (residual GAP-0011). Exact-head automatic CI is pending for these changes. Continue the Employee module audit; do not mark it complete.
+
+
+## 24. Owner authorization — begin sequential module corrections (2026-12-26)
+
+The owner has explicitly authorized starting code corrections now that the HRMS source audit is complete. Work one module at a time, in a substantial coherent batch: confirm the recorded root cause, make the smallest safe source correction, add directly relevant regression coverage, verify the change, then proceed to the next module. Do not interleave modules. Continue only on the existing branch `audit/generated-prisma-duplicate-disposition-2026-12-24` and PR #34; update the single Master GAP Register. The earlier audit-phase instruction to defer all code corrections is superseded by this owner authorization.
+
+All existing safety boundaries remain: no production/customer database access or mutation, schema changes, migrations, deployment, live payments, SMTP delivery, DNS/SSL mutation, destructive action, or manual workflow dispatch/rerun. Do not merge PR #34 or modify main. Report exact source/test commit and distinguish code-changed, tests personally run, automatic CI and live-runtime verification.

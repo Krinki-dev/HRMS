@@ -19,7 +19,10 @@ const ctrl = {
 
   list: async (req, res) => {
     try { sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query)); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed to fetch records.', 500); }
+    catch (e) {
+      if (e.message === 'INVALID_DATE_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Provide a valid from/to date range.', 400);
+      sendError(res, ERROR_CODES.SERVER, 'Failed to fetch records.', 500);
+    }
   },
 
   getToday: async (req, res) => {
@@ -80,11 +83,12 @@ const ctrl = {
   },
 
   updateRecord: async (req, res) => {
-    try { sendSuccess(res, await svc.updateRecord(req.db, req.params.id, req.user.companyId, req.body)); }
+    try { sendSuccess(res, await svc.updateRecord(req.db, req.params.id, req.user.companyId, req.user.id, req.body)); }
     catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Record not found.', 404);
       if (e.message === 'INVALID_STATUS') return sendError(res, ERROR_CODES.VALIDATION, 'Attendance status is invalid.', 400);
       if (e.message === 'INVALID_TIME_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Check-out must be later than check-in; both times must be supplied together.', 400);
+      if (e.message === 'CORRECTION_REASON_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'A correction reason is required.', 400);
       sendError(res, ERROR_CODES.SERVER, 'Update failed.', 500);
     }
   },

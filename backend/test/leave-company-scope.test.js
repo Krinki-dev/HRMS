@@ -368,29 +368,43 @@ test('leave type creation and initial balances share a transaction with locked c
   assert.ok(balanceRows.every((row) => row.leave_type_id === 'leave-type-new'));
 });
 
-test('manual leave accrual keeps completed balances but explicitly reports an audit write failure', async () => {
-  let balanceUpserts = 0;
+test('manual leave accrual rolls back balance changes when the period ledger audit write fails', async () => {
+  let committedBalanceUpserts = 0;
+  let stagedBalanceUpserts = 0;
   let parentLocks = 0;
   const db = {
-    $transaction: async (callback) => callback(db),
-    $queryRaw: async () => { parentLocks++; return [{ id: 'locked-parent' }]; },
-    leave_types: {
-      findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
+    $transaction: async (callback) => {
+      stagedBalanceUpserts = 0;
+      const tx = {
+        $queryRaw: async (strings) => {
+          if (strings.join('').includes('FOR SHARE')) parentLocks++;
+          return [{ id: 'locked-parent' }];
+        },
+        leave_types: {
+          findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
+        },
+        employees: {
+          findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
+        },
+        leave_balances: { upsert: async () => { stagedBalanceUpserts++; } },
+        audit_logs: {
+          findFirst: async () => null,
+          create: async () => { throw new Error('audit store unavailable'); },
+        },
+      };
+      try {
+        const result = await callback(tx);
+        committedBalanceUpserts = stagedBalanceUpserts;
+        return result;
+      } catch (error) {
+        throw error;
+      }
     },
-    employees: {
-      findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
-    },
-    leave_balances: { upsert: async () => { balanceUpserts++; } },
-    audit_logs: { create: async () => { throw new Error('audit store unavailable'); } },
   };
 
-  const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
-
-  assert.equal(balanceUpserts, 1);
-  assert.equal(parentLocks, 2, 'employee and leave type are locked before the balance upsert');
-  assert.equal(result.processed, 1);
-  assert.equal(result.accrued, 1);
-  assert.equal(result.auditLogFailed, true);
+  await assert.rejects(() => leaveService.manualAccrue(db, COMPANY_A, 'manager-a'), /audit store unavailable/);
+  assert.equal(committedBalanceUpserts, 0, 'the failed transaction must not commit its balance upsert');
+  assert.equal(parentLocks, 2, 'employee and leave type parent rows are locked before balance mutation');
 });
 
 
@@ -406,7 +420,10 @@ test('manual leave accrual writes schema-valid company and actor-attributed audi
       findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
     },
     leave_balances: { upsert: async () => ({}) },
-    audit_logs: { create: async ({ data }) => { auditData = data; return { id: 'audit-a' }; } },
+    audit_logs: {
+      findFirst: async () => null,
+      create: async ({ data }) => { auditData = data; return { id: 'audit-a' }; },
+    },
   };
 
   const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
@@ -418,8 +435,14 @@ test('manual leave accrual writes schema-valid company and actor-attributed audi
   assert.equal(auditData.action, 'manual_accrue');
   assert.ok(auditData.new_values);
   assert.equal(Object.hasOwn(auditData, 'meta'), false);
+  const nowIST = new Date();
+  nowIST.setMinutes(nowIST.getMinutes() + 330);
+  const [year, month] = nowIST.toISOString().slice(0, 7).split('-').map(Number);
   assert.deepEqual(JSON.parse(auditData.new_values), {
-    year: new Date().getFullYear(),
+    year,
+    month,
+    periodKey: String(year),
+    leaveTypeId: 'leave-type-a',
     processed: 1,
     accrued: 1,
   });

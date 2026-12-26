@@ -363,18 +363,43 @@ async function main() {
 
   // ── 9. Roles ──────────────────────────────────────────────────
   const roles = [
-    { id: 'role-superadmin-001', name: 'Super Admin', perms: ALL_PERMISSIONS,        system: true },
-    { id: 'role-hradmin-001',    name: 'HR Admin',    perms: HR_ADMIN_PERMISSIONS,   system: true },
-    { id: 'role-hrmanager-001',  name: 'HR Manager',  perms: HR_ADMIN_PERMISSIONS,   system: true },
-    { id: 'role-manager-001',    name: 'Manager',     perms: MANAGER_PERMISSIONS,    system: true },
-    { id: 'role-employee-001',   name: 'Employee',    perms: EMPLOYEE_PERMISSIONS,   system: true },
-    { id: 'role-accountant-001', name: 'Accountant',  perms: ACCOUNTANT_PERMISSIONS, system: true },
+    { id: 'role-superadmin-001', name: 'Super Admin', perms: ALL_PERMISSIONS, system: true },
+    { id: 'role-hradmin-001', name: 'HR Admin', perms: HR_ADMIN_PERMISSIONS, system: true },
+    { id: 'role-hrmanager-001', name: 'HR Manager', perms: HR_ADMIN_PERMISSIONS, system: true },
+    { id: 'role-manager-001', name: 'Manager', perms: MANAGER_PERMISSIONS, system: true },
+    { id: 'role-employee-001', name: 'Employee', perms: EMPLOYEE_PERMISSIONS, system: true },
+    { id: 'role-accountant-001', name: 'Accountant', perms: ACCOUNTANT_PERMISSIONS, system: true },
   ];
+  const sensitiveRoleGrants = {
+    'Super Admin': {
+      employees: { view_sensitive: true, edit_sensitive: true, export_sensitive: true, verify_documents: true },
+      recruitment: { view_sensitive: true },
+    },
+    'HR Admin': {
+      employees: { view_sensitive: true, edit_sensitive: true, verify_documents: true },
+      recruitment: { view_sensitive: true },
+    },
+    'HR Manager': {
+      employees: { view_sensitive: true, edit_sensitive: true, verify_documents: true },
+      recruitment: { view_sensitive: true },
+    },
+    Accountant: { employees: { view_sensitive: true, export_sensitive: true } },
+  };
+  const sensitiveDefaults = {
+    employees: { view_sensitive: false, edit_sensitive: false, export_sensitive: false, verify_documents: false },
+    recruitment: { view_sensitive: false },
+  };
   for (const r of roles) {
+    const grants = sensitiveRoleGrants[r.name] || {};
+    const permissions = {
+      ...r.perms,
+      employees: { ...sensitiveDefaults.employees, ...r.perms.employees, ...grants.employees },
+      recruitment: { ...sensitiveDefaults.recruitment, ...r.perms.recruitment, ...grants.recruitment },
+    };
     await prisma.roles.upsert({
-      where:  { id: r.id },
-      update: { permissions: p(r.perms) },
-      create: { id: r.id, company_id: company.id, name: r.name, permissions: p(r.perms), is_system: r.system },
+      where: { id: r.id },
+      update: { permissions: p(permissions) },
+      create: { id: r.id, company_id: company.id, name: r.name, permissions: p(permissions), is_system: r.system },
     });
   }
   console.log('\\u2705 Roles: Super Admin, HR Admin, HR Manager, Manager, Employee, Accountant');

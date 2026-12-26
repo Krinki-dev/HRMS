@@ -64,11 +64,11 @@ const attendanceTimingFlags = (checkIn, checkOut, shift) => {
   let earlyDeparture = false;
   if (checkIn && shift.start_time) {
     const [hour, minute] = shift.start_time.split(':').map(Number);
-    lateArrival = istMinutes(checkIn) > hour * 60 + minute + (shift.late_grace_mins || 15);
+    lateArrival = istMinutes(checkIn) > hour * 60 + minute + (shift.late_grace_mins ?? 15);
   }
   if (checkOut && shift.end_time) {
     const [hour, minute] = shift.end_time.split(':').map(Number);
-    earlyDeparture = istMinutes(checkOut) < hour * 60 + minute - (shift.early_leave_mins || 15);
+    earlyDeparture = istMinutes(checkOut) < hour * 60 + minute - (shift.early_leave_mins ?? 15);
   }
   return { late_arrival: lateArrival, early_departure: earlyDeparture };
 };
@@ -184,11 +184,24 @@ const attendanceService = {
   },
 
   list: async (db, companyId, query = {}) => {
-    const { date, employeeId, month, year, status, limit = 50, cursor } = query;
+    const { date, from, to, employeeId, month, year, status, limit = 50, cursor } = query;
     logger.debug(`${THEME.ICONS.PROCESS} Listing attendance records for company: ${companyId}`);
 
     const where = { employee: { company_id: companyId } };
-    if (date)       where.date        = new Date(date);
+    if (from !== undefined || to !== undefined) {
+      const isValidDate = (value) => typeof value === 'string'
+        && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        && Number.isFinite(new Date(value).getTime())
+        && new Date(value).toISOString().slice(0, 10) === value;
+      if (!isValidDate(from) || !isValidDate(to) || from > to || date || (month && year)) {
+        throw new Error('INVALID_DATE_RANGE');
+      }
+      const endExclusive = new Date(`${to}T00:00:00.000Z`);
+      endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+      where.date = { gte: new Date(`${from}T00:00:00.000Z`), lt: endExclusive };
+    } else if (date) {
+      where.date = new Date(date);
+    }
     if (employeeId) where.employee_id = employeeId;
     if (status)     where.status      = status;
     if (month && year) {
@@ -257,7 +270,7 @@ const attendanceService = {
 
     if (empShift?.shift?.start_time) {
       const [sh, sm] = empShift.shift.start_time.split(':').map(Number);
-      const grace = empShift.shift.late_grace_mins || 15;
+      const grace = empShift.shift.late_grace_mins ?? 15;
       const istNow = new Date(now.getTime() + 330 * 60000);
       const nowMin = istNow.getHours() * 60 + istNow.getMinutes();
       isLate = nowMin > (sh * 60 + sm + grace);
@@ -334,7 +347,7 @@ const attendanceService = {
       overtimeHours = Math.max(0, workingHours - (empShift.shift.total_hours || 8));
       if (empShift.shift.end_time) {
         const [eh, em] = empShift.shift.end_time.split(':').map(Number);
-        const grace = empShift.shift.early_leave_mins || 15;
+        const grace = empShift.shift.early_leave_mins ?? 15;
         const istNow = new Date(now.getTime() + 330 * 60000);
         isEarlyDeparture = (istNow.getHours() * 60 + istNow.getMinutes()) < (eh * 60 + em - grace);
       }
@@ -477,37 +490,40 @@ const attendanceService = {
     return results;
   },
 
-  updateRecord: async (db, id, companyId, data) => db.$transaction(async (tx) => {
-    const record = await tx.attendance.findFirst({
-      where: { id, employee: { company_id: companyId, deleted_at: null } },
-    });
-    if (!record) throw new Error('NOT_FOUND');
-    await lockCompanyEmployee(tx, companyId, record.employee_id);
+  updateRecord: async (db, id, companyId, userId, data = {}) => {
+    const correctionReason = typeof data.correctionReason === 'string' ? data.correctionReason.trim() : '';
+    if (!correctionReason) throw new Error('CORRECTION_REASON_REQUIRED');
+    if (typeof userId !== 'string' || !userId.trim()) throw new Error('INVALID_CORRECTION_ACTOR');
 
-    const nextCheckIn = data.checkIn !== undefined
-      ? (data.checkIn ? new Date(data.checkIn) : null)
-      : record.check_in;
-    const nextCheckOut = data.checkOut !== undefined
-      ? (data.checkOut ? new Date(data.checkOut) : null)
-      : record.check_out;
-    if (!validTimePair(nextCheckIn, nextCheckOut)) throw new Error('INVALID_TIME_RANGE');
-    if (data.status && !ALLOWED_ATTENDANCE_STATUSES.has(data.status)) throw new Error('INVALID_STATUS');
+    return db.$transaction(async (tx) => {
+      const record = await tx.attendance.findFirst({
+        where: { id, employee: { company_id: companyId, deleted_at: null } },
+      });
+      if (!record) throw new Error('NOT_FOUND');
+      await lockCompanyEmployee(tx, companyId, record.employee_id);
 
-    const timesChanged = data.checkIn !== undefined || data.checkOut !== undefined;
-    const workingHours = timesChanged
-      ? (nextCheckIn && nextCheckOut ? calcWorkingHours(nextCheckIn, nextCheckOut) : 0)
-      : record.working_hours;
-    const shift = timesChanged ? await getEffectiveShift(tx, record.employee_id, companyId, record.date) : null;
-    const overtimeHours = timesChanged && shift && workingHours > 0
-      ? Math.max(0, workingHours - (Number(shift.total_hours) || 8))
-      : timesChanged ? 0 : record.overtime_hours;
-    const timingFlags = timesChanged
-      ? attendanceTimingFlags(nextCheckIn, nextCheckOut, shift)
-      : { late_arrival: record.late_arrival, early_departure: record.early_departure };
+      const nextCheckIn = data.checkIn !== undefined
+        ? (data.checkIn ? new Date(data.checkIn) : null)
+        : record.check_in;
+      const nextCheckOut = data.checkOut !== undefined
+        ? (data.checkOut ? new Date(data.checkOut) : null)
+        : record.check_out;
+      if (!validTimePair(nextCheckIn, nextCheckOut)) throw new Error('INVALID_TIME_RANGE');
+      if (data.status && !ALLOWED_ATTENDANCE_STATUSES.has(data.status)) throw new Error('INVALID_STATUS');
 
-    return tx.attendance.updateMany({
-      where: { id, employee: { company_id: companyId, deleted_at: null } },
-      data: {
+      const timesChanged = data.checkIn !== undefined || data.checkOut !== undefined;
+      const workingHours = timesChanged
+        ? (nextCheckIn && nextCheckOut ? calcWorkingHours(nextCheckIn, nextCheckOut) : 0)
+        : record.working_hours;
+      const shift = timesChanged ? await getEffectiveShift(tx, record.employee_id, companyId, record.date) : null;
+      const overtimeHours = timesChanged && shift && workingHours > 0
+        ? Math.max(0, workingHours - (Number(shift.total_hours) || 8))
+        : timesChanged ? 0 : record.overtime_hours;
+      const timingFlags = timesChanged
+        ? attendanceTimingFlags(nextCheckIn, nextCheckOut, shift)
+        : { late_arrival: record.late_arrival, early_departure: record.early_departure };
+
+      const updateData = {
         check_in: nextCheckIn,
         check_out: nextCheckOut,
         status: data.status || record.status,
@@ -517,12 +533,53 @@ const attendanceService = {
         late_arrival: timingFlags.late_arrival,
         early_departure: timingFlags.early_departure,
         regularized: data.regularized ?? record.regularized,
-      },
-    }).then(async (result) => {
-      if (result.count !== 1) throw new Error('NOT_FOUND');
-      return tx.attendance.findFirst({ where: { id, employee: { company_id: companyId, deleted_at: null } } });
+      };
+      const updated = await tx.attendance.updateMany({
+        where: { id, employee: { company_id: companyId, deleted_at: null } },
+        data: updateData,
+      });
+      if (updated.count !== 1) throw new Error('NOT_FOUND');
+
+      const updatedRecord = await tx.attendance.findFirst({
+        where: { id, employee: { company_id: companyId, deleted_at: null } },
+      });
+      if (!updatedRecord) throw new Error('NOT_FOUND');
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: userId,
+          module: 'attendance',
+          action: 'correction',
+          record_type: 'attendance',
+          record_id: String(id),
+          old_values: JSON.stringify({
+            status: record.status,
+            check_in: record.check_in,
+            check_out: record.check_out,
+            working_hours: record.working_hours,
+            overtime_hours: record.overtime_hours,
+            late_arrival: record.late_arrival,
+            early_departure: record.early_departure,
+            regularized: record.regularized,
+          }),
+          new_values: JSON.stringify({
+            status: updatedRecord.status,
+            check_in: updatedRecord.check_in,
+            check_out: updatedRecord.check_out,
+            working_hours: updatedRecord.working_hours,
+            overtime_hours: updatedRecord.overtime_hours,
+            late_arrival: updatedRecord.late_arrival,
+            early_departure: updatedRecord.early_departure,
+            regularized: updatedRecord.regularized,
+            correctionReason,
+          }),
+        },
+      });
+
+      return updatedRecord;
     });
-  }),
+  },
 
   submitRegularization: async (db, employeeId, companyId, data) => {
     const { date, requestedCheckIn, requestedCheckOut, reason } = data;
@@ -770,9 +827,9 @@ const attendanceService = {
 
   createShift: async (db, companyId, data) => settingsService.createShift(db, companyId, normalizeShiftPayload(data)),
 
-  updateShift: async (db, id, companyId, data) => settingsService.updateShift(db, id, companyId, normalizeShiftPayload(data)),
+  updateShift: async (db, id, companyId, data) => settingsService.updateShift(db, companyId, id, normalizeShiftPayload(data)),
 
-  deleteShift: async (db, id, companyId) => settingsService.deleteShift(db, id, companyId),
+  deleteShift: async (db, id, companyId) => settingsService.deleteShift(db, companyId, id),
 
   getHolidays: async (db, companyId, year) => {
     const y = parseInt(year) || new Date().getFullYear();
@@ -866,6 +923,8 @@ const attendanceService = {
 
     return { month: m, year: y, employees: Object.values(byEmployee) };
   },
+
+  _attendanceTimingFlags: attendanceTimingFlags,
 
   _fmt: (r) => ({
     id:              r.id,

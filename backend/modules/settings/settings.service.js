@@ -386,6 +386,15 @@ const settingsService = {
         where: { department_id: department.id, company_id: companyId, deleted_at: null },
       });
       if (employeeCount > 0) throw new Error('HAS_EMPLOYEES');
+      const requisitionCount = await tx.job_requisitions.count({
+        where: {
+          department_id: department.id,
+          company_id: companyId,
+          deleted_at: null,
+          status: { in: ['pending_approval', 'approved', 'posted'] },
+        },
+      });
+      if (requisitionCount > 0) throw new Error('HAS_REQUISITIONS');
       const deleted = await tx.departments.updateMany({
         where: { id: department.id, company_id: companyId, deleted_at: null },
         data: { deleted_at: new Date(), is_active: false },
@@ -441,6 +450,15 @@ const settingsService = {
         where: { designation_id: designation.id, company_id: companyId, deleted_at: null },
       });
       if (employeeCount > 0) throw new Error('HAS_EMPLOYEES');
+      const requisitionCount = await tx.job_requisitions.count({
+        where: {
+          designation_id: designation.id,
+          company_id: companyId,
+          deleted_at: null,
+          status: { in: ['pending_approval', 'approved', 'posted'] },
+        },
+      });
+      if (requisitionCount > 0) throw new Error('HAS_REQUISITIONS');
       const deleted = await tx.designations.updateMany({
         where: { id: designation.id, company_id: companyId, deleted_at: null },
         data: { deleted_at: new Date(), is_active: false },
@@ -505,6 +523,15 @@ const settingsService = {
         where: { branch_id: branch.id, company_id: companyId, deleted_at: null },
       });
       if (employeeCount > 0) throw new Error('HAS_EMPLOYEES');
+      const requisitionCount = await tx.job_requisitions.count({
+        where: {
+          branch_id: branch.id,
+          company_id: companyId,
+          deleted_at: null,
+          status: { in: ['pending_approval', 'approved', 'posted'] },
+        },
+      });
+      if (requisitionCount > 0) throw new Error('HAS_REQUISITIONS');
       const deleted = await tx.branches.updateMany({
         where: { id: branch.id, company_id: companyId, deleted_at: null },
         data: { deleted_at: new Date(), is_active: false },

@@ -246,8 +246,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     parents: [
       { alias: 'asset', table: 'assets', childColumns: ['asset_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
       { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'allocator', table: 'users', childColumns: ['allocated_by'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
     ],
-    evidence: 'Operational schema; allocated employee and asset must share company. Actor allocated_by remains deferred.',
+    evidence: 'Operational schema; allocated employee, asset and optional allocating user must share company.',
   },
   {
     id: 'announcement_reads.user_id+announcement_id',
@@ -255,7 +256,7 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     scopeAlias: 'announcement',
     parents: [
       { alias: 'announcement', table: 'announcements', childColumns: ['announcement_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'reader_user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
     ],
     evidence: 'Operational schema; announcement and reader must share company. Audience authorization remains separate.',
   },
@@ -280,6 +281,107 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     evidence: 'Operational schema; employee and appraisal cycle must share company.',
   },
   {
+    id: 'departments.parent_id+head_id',
+    table: 'departments',
+    scopeAlias: 'departmentParent',
+    parents: [
+      { alias: 'departmentParent', table: 'departments', childColumns: ['parent_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+      { alias: 'departmentHead', table: 'employees', childColumns: ['head_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+    ],
+    evidence: 'Department hierarchy and optional department head must remain within the same company.',
+  },
+  {
+    id: 'compliance_files.filing_id',
+    table: 'compliance_files',
+    scopeAlias: 'filing',
+    parents: [
+      { alias: 'filing', table: 'compliance_filings', childColumns: ['filing_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+    ],
+    evidence: 'Compliance file metadata is company-scoped and its optional filing reference must resolve to the same company.',
+  },
+  {
+    id: 'candidate_onboarding_invites.candidate_id+created_by',
+    table: 'candidate_onboarding_invites',
+    scopeAlias: 'candidate',
+    parents: [
+      { alias: 'candidate', table: 'candidates', childColumns: ['company_id', 'candidate_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'creator', table: 'users', childColumns: ['created_by'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Invite candidate and creating user must belong to the same Operational company.',
+  },
+  {
+    id: 'audit_logs.user_id',
+    table: 'audit_logs',
+    scopeAlias: 'audit_actor',
+    parents: [
+      { alias: 'audit_actor', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: true },
+    ],
+    evidence: 'Optional audit actor user, when present, must belong to the same company; polymorphic record_id remains deferred.',
+  },
+  {
+    id: 'attendance.employee_id+leave_application_id',
+    table: 'attendance',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Attendance is employee-owned; leave_application_id requires a separate same-employee multi-hop validation before copying.',
+  },
+  {
+    id: 'regularization_requests.employee_id',
+    table: 'regularization_requests',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Active Attendance request lifecycle; the request inherits tenant ownership from its employee.',
+  },
+  {
+    id: 'compoff_records.employee_id',
+    table: 'compoff_records',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Legacy/dormant Comp-Off rows remain attributable only through their employee; no automatic row deletion.',
+  },
+  {
+    id: 'tds_declarations.employee_id',
+    table: 'tds_declarations',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Employee TDS declarations inherit ownership from the employee record.',
+  },
+  {
+    id: 'temp_auth_tokens.user_id',
+    table: 'temp_auth_tokens',
+    scopeAlias: 'token_user',
+    parents: [
+      { alias: 'token_user', table: 'users', childColumns: ['user_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Legacy temporary auth tokens are user-owned; token expiry/consumption state must be preserved or explicitly invalidated during cutover.',
+  },
+  {
+    id: 'fnf_settlements.employee_id',
+    table: 'fnf_settlements',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'FNF settlement employee is the tenant ownership anchor; exit and payslip pairing remain separately deferred.',
+  },
+  {
+    id: 'expense_claims.employee_id',
+    table: 'expense_claims',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'Expense claims inherit tenant ownership from the employee; payslip pairing remains separately deferred.',
+  },
+  {
     id: 'appraisals.employee_id+cycle_id',
     table: 'appraisals',
     scopeAlias: 'cycle',
@@ -291,45 +393,177 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
   },
 ]);
 
+// Explicit employee-mediated references whose parent rows do not carry a
+// direct company_id relationship to the child. The employee is the ownership
+// anchor; every referenced parent must resolve to that exact same employee.
+const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
+  {
+    id: 'attendance.leave_application_id->leave_applications.employee_id',
+    table: 'attendance',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'leave_application_id',
+    parentTable: 'leave_applications',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational Prisma composite relation: attendance(employee_id, leave_application_id) references leave_applications(employee_id, id).',
+  },
+  {
+    id: 'fnf_settlements.exit_id->employee_exits.employee_id',
+    table: 'fnf_settlements',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'exit_id',
+    parentTable: 'employee_exits',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: false,
+    evidence: 'Operational schema: FNF exit and settlement must belong to the same employee.',
+  },
+  {
+    id: 'fnf_settlements.payslip_id->payslips.employee_id',
+    table: 'fnf_settlements',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'payslip_id',
+    parentTable: 'payslips',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational schema: optional FNF payslip must belong to the settlement employee.',
+  },
+  {
+    id: 'leave_encashments.payslip_id->payslips.employee_id',
+    table: 'leave_encashments',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'payslip_id',
+    parentTable: 'payslips',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational schema: optional leave-encashment payslip must belong to the encashment employee.',
+  },
+  {
+    id: 'expense_claims.payslip_id->payslips.employee_id',
+    table: 'expense_claims',
+    employeeColumn: 'employee_id',
+    referenceColumn: 'payslip_id',
+    parentTable: 'payslips',
+    parentKey: 'id',
+    parentEmployeeColumn: 'employee_id',
+    nullable: true,
+    evidence: 'Operational schema: optional expense-claim payslip must belong to the claim employee.',
+  },
+]);
+
+// Recruitment stores interviewer assignments as a JSON string array and feedback
+// actors as scalar user IDs. These are validated against the candidate's company.
+const OPERATIONAL_INTERVIEW_ACTOR_REFERENCES = Object.freeze([
+  {
+    id: 'interviews.interviewer_ids->users.id',
+    table: 'interviews',
+    actorColumn: 'interviewer_ids',
+    evidence: 'Recruitment service parses a JSON array and accepts only active users belonging to the candidate company.',
+  },
+  {
+    id: 'interview_feedback.interviewer_id->users.id+interviews.interviewer_ids',
+    table: 'interview_feedback',
+    actorColumn: 'interviewer_id',
+    evidence: 'Recruitment service requires feedback actor to be an active same-company user assigned in the parent interview JSON array.',
+  },
+]);
+
 // These candidates are intentionally not queried by the same-schema checker.
 // Each needs a different ownership path, actor contract, or cross-database
 // authority decision. They remain explicit blockers until reviewed.
+const OPERATIONAL_ANNOUNCEMENT_AUDIENCE_REFERENCE_CHECKS = Object.freeze([
+  {
+    id: 'announcements.audience_ids->users.id',
+    table: 'announcements',
+    audienceTypeColumn: 'audience_type',
+    audienceIdsColumn: 'audience_ids',
+    evidence: 'notifications.service.create validates all specific recipients against active same-company users and stores JSON.stringify(userIds).',
+  },
+]);
+
+const OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES = Object.freeze([
+  { recordType: 'employee', table: 'employees', targetCompanyColumn: 'company_id' },
+  { recordType: 'employee_lifecycle', table: 'employees', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_onboarding_documents', table: 'employees', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_documents', table: 'candidates', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_conversion', table: 'candidates', targetCompanyColumn: 'company_id' },
+  { recordType: 'candidate_onboarding_invite', table: 'candidate_onboarding_invites', targetCompanyColumn: 'company_id' },
+  { recordType: 'employee_document', table: 'employee_documents', employeeJoin: true },
+]);
+
+const OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES = Object.freeze([
+  { recordType: 'attendance', reason: 'record_id stores a date label, not an attendance row UUID.' },
+  { recordType: 'leave_balances', reason: 'record_id stores a leave year label, not a leave-balance row UUID.' },
+  { recordType: 'kyc', reason: 'Current writer records the KYC action without a polymorphic record_id.' },
+  { recordType: 'tenant_branch_link', reason: 'Current writer records the branch-link request without a polymorphic record_id.' },
+]);
+
 const DEFERRED_LOGICAL_REFERENCES = Object.freeze([
-  { id: 'employees.central_kyc_id', table: 'employees', field: 'central_kyc_id', reason: 'Cross-database Central KYC reference; requires Central tenant plus operational company/employee binding.' },
-  { id: 'departments.head_id', table: 'departments', field: 'head_id', reason: 'Scalar actor/employee semantics and active writer contract require confirmation.' },
-  { id: 'regularization_requests.employee_id', table: 'regularization_requests', field: 'employee_id', reason: 'No direct company column or declared FK; employee-root path needs dedicated manifest query.' },
-  { id: 'tds_declarations.employee_id', table: 'tds_declarations', field: 'employee_id', reason: 'Employee-only scalar ownership; orphan rows cannot be attributed to a company without an approved secondary anchor.' },
-  { id: 'temp_auth_tokens.user_id', table: 'temp_auth_tokens', field: 'user_id', reason: 'Scalar Operational user reference; active lifecycle and physical constraint need explicit reconciliation.' },
-  { id: 'compoff_records.employee_id', table: 'compoff_records', field: 'employee_id', reason: 'Schema-only/dormant lifecycle; owner and active path unconfirmed.' },
-  { id: 'fnf_settlements.employee_id/exit_id/payslip_id', table: 'fnf_settlements', field: 'employee_id,exit_id,payslip_id', reason: 'Multiple scalar parents and dormant lifecycle require explicit ownership and employee/exit pairing.' },
-  { id: 'leave_encashments.payslip_id', table: 'leave_encashments', field: 'payslip_id', reason: 'Optional payslip must be bound to the same employee and company; employee/leave-type pair is checked separately.' },
-  { id: 'asset_allocations.allocated_by', table: 'asset_allocations', field: 'allocated_by', reason: 'Allocator is an actor reference; authorized user/employee identity contract requires separate review.' },
-  { id: 'candidate_onboarding_invites.created_by', table: 'candidate_onboarding_invites', field: 'created_by', reason: 'Actor UUID domain is not established by the scalar field; resolve user/employee semantics before checking.' },
-  { id: 'expense_items.claim_id', table: 'expense_items', field: 'claim_id', reason: 'Claim parent has no direct company column; ownership path through claim employee needs a multi-hop query.' },
-  { id: 'compliance_files.filing_id', table: 'compliance_files', field: 'filing_id', reason: 'Schema-only/dormant file metadata; filing/company lifecycle not mounted.' },
-  { id: 'expense_claims.employee_id/payslip_id', table: 'expense_claims', field: 'employee_id,payslip_id', reason: 'Employee/payslip pairing needs same-employee validation; payslip ownership is multi-hop through employee/payroll run.' },
-  { id: 'interviews.interviewer_ids', table: 'interviews', field: 'interviewer_ids', reason: 'Opaque JSON/string ID collection; encoding and actor domain must be approved.' },
-  { id: 'interview_feedback.interviewer_id', table: 'interview_feedback', field: 'interviewer_id', reason: 'Actor authorization must be resolved through the same-company interview assignment.' },
-  { id: 'audit_logs.user_id/record_id', table: 'audit_logs', field: 'user_id,record_id', reason: 'Actor identity and polymorphic target require explicit entity-type/ownership contract.' },
-  { id: 'announcements.audience_ids/surveys.audience_ids', table: 'announcements', field: 'audience_ids', reason: 'Opaque audience collections; encoding and referenced actor/entity types require review.' },
-  { id: 'Central central_kyc_records.employee_id', table: 'central_kyc_records', field: 'employee_id', reason: 'Cross-database operational employee UUID; validate against tenant-resolved Operational company, not Central tenant UUID.' },
-  { id: 'Central central_user_index.company_id', table: 'central_user_index', field: 'company_id', reason: 'Despite its name, this is a Central tenants.id reference and a separate identity domain.' },
-  { id: 'Central central_kyc_records.tenant_id', table: 'central_kyc_records', field: 'tenant_id', reason: 'Nullable Central tenant reference; legacy tenantless rows must remain unassigned without owner evidence.' },
-  { id: 'Central backup_config.company_id', table: 'backup_config', field: 'company_id', reason: 'Central tenant UUID despite company_id naming; do not confuse with Operational companies.id.' },
-  { id: 'Central tenant_db_config.company_id', table: 'tenant_db_config', field: 'company_id', reason: 'Central tenant UUID despite company_id naming; legacy configuration lifecycle remains separately governed.' },
-  { id: 'Central candidate_verification_sessions.tenant_id/company_id/candidate_id/employee_id/created_by', table: 'candidate_verification_sessions', field: 'tenant_id,company_id,candidate_id,employee_id,created_by', reason: 'New Central model carries both Central tenant and Operational company IDs plus optional candidate/employee and actor references; cross-domain mapping must be explicitly validated.' },
-  { id: 'Central candidate_verification_consent_events.tenant_id/session_id/candidate_id/employee_id', table: 'candidate_verification_consent_events', field: 'tenant_id,session_id,candidate_id,employee_id', reason: 'Central consent event must be bound to a same-tenant verification session and consistent candidate/employee subject; no operational DB FK exists.' },
-  { id: 'Central company_document_reviews.document_id/tenant_id', table: 'company_document_reviews', field: 'document_id,tenant_id', reason: 'Two Central parent references must resolve to the same tenant; composite equality is not declared.' },
-  { id: 'tds_declarations.employee_id', table: 'tds_declarations', field: 'employee_id', reason: 'Employee-only scalar ownership; orphan rows cannot be attributed to a company without an approved secondary anchor.' },
-  { id: 'sync_conflict_logs.record_id', table: 'sync_conflict_logs', field: 'record_id', reason: 'Polymorphic record ID lacks an entity-type and company ownership contract; sync feature is dormant.' },
-  { id: 'Central payment_orders.invoice_id/tenant_id', table: 'payment_orders', field: 'invoice_id,tenant_id', reason: 'Central invoice and order must resolve to the same tenants.id; Central DB inventory is not invoked by the Operational tenant checker.' },
-  { id: 'Central company_document_reviews.reviewer_id/uploaded_by', table: 'company_document_reviews', field: 'reviewer_id,uploaded_by', reason: 'Central actor UUID domain and stable identity mapping require an owner-approved contract.' },
-  { id: 'Central tenant_migration_jobs.requested_by_email', table: 'tenant_migration_jobs', field: 'requested_by_email', reason: 'Email is an audit actor label, not a stable actor UUID; retain as explicitly non-relational until identity policy is decided.' },
-  { id: 'Central platform_admin_audit_logs.actor_user_id/target_id', table: 'platform_admin_audit_logs', field: 'actor_user_id,target_id', reason: 'Actor and polymorphic target identity domains require Central-specific manifest rules.' },
+  { id: 'surveys.audience_ids', table: 'surveys', field: 'audience_ids', reason: 'No active survey writer/reader contract was found; retain as an explicit blocker until the dormant survey audience schema is owner-approved.' },
+]);
+
+const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
+  { id: 'central_kyc_records.tenant_id', disposition: 'retain_in_central', reason: 'Central KYC rows remain in the Central database; tenant-scoped rows are validated and legacy NULL tenant_id rows are counted but never backfilled or assigned.' },
+  { id: 'central_user_index.company_id', disposition: 'retain_in_central', reason: 'This column is the Central tenants.id relation; user_id is separately checked against the target Operational company.' },
+  { id: 'backup_config.company_id/tenant_db_config.company_id', disposition: 'retain_in_central', reason: 'These configuration rows are Central tenant metadata and are not copied into Operational schemas; tenant existence is checked.' },
+  { id: 'company_document_reviews.document_id/tenant_id', disposition: 'retain_in_central', reason: 'Both parents remain Central; the inventory checks document existence and same-tenant equality before migration.' },
+  { id: 'payment_orders.invoice_id/tenant_id', disposition: 'retain_in_central', reason: 'Orders and invoices remain Central; the inventory checks invoice existence and same-tenant equality.' },
+  { id: 'company_document_reviews.reviewer_id', disposition: 'retain_central_platform_actor', reason: 'Reviewer UUID is a Central platform-admin actor reference without a declared Operational-user relation; preserve unchanged in Central.' },
+  { id: 'tenant_migration_jobs.requested_by_email', disposition: 'retain_central_audit_label', reason: 'Email is a non-relational audit label; preserve unchanged in the Central migration ledger.' },
+  { id: 'platform_admin_audit_logs.actor_user_id/target_id', disposition: 'retain_central_audit_history', reason: 'Central platform audit actors and polymorphic targets remain in Central; no Operational copy or ID rewrite is performed.' },
+]);
+
+const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
+  {
+    table: 'otp_store',
+    scope: 'keyed',
+    key: 'tenant_company_otp_identifier',
+    reason: 'OTP identifier is explicitly namespaced as tenant:<Central tenant UUID>:company:<Operational company UUID>:email:<address>; copy only the exact immutable tenant/company prefix.',
+  },
+  {
+    table: 'pt_slabs',
+    scope: 'global_reference',
+    copyMode: 'seed_all_rows',
+    reason: 'State-wise professional-tax statutory reference data has no tenant owner column.',
+  },
+  {
+    table: 'lwf_rules',
+    scope: 'global_reference',
+    copyMode: 'seed_all_rows',
+    reason: 'State-wise labour-welfare statutory reference data has no tenant owner column.',
+  },
+  {
+    table: 'portal_urls',
+    scope: 'global_reference',
+    copyMode: 'seed_all_rows',
+    reason: 'Portal/state URL catalog is global reference data; seed the complete catalog into each dedicated schema.',
+  },
+  {
+    table: 'system_logs',
+    scope: 'retained_shared',
+    disposition: 'retain_in_shared_source',
+    reason: 'Global unscoped system log stream; retain in shared source/logging rather than copy mixed-tenant records into one tenant schema.',
+  },
+  {
+    table: 'sync_conflict_logs',
+    scope: 'retained_shared',
+    disposition: 'retain_in_shared_source',
+    reason: 'Dormant polymorphic sync-conflict log has no tenant/entity ownership key; retain in shared source pending a dedicated sync ownership contract.',
+  },
 ]);
 
 module.exports = {
   OPERATIONAL_LOGICAL_REFERENCES,
   OPERATIONAL_COMPOUND_REFERENCES,
+  OPERATIONAL_MULTI_HOP_REFERENCES,
+  OPERATIONAL_INTERVIEW_ACTOR_REFERENCES,
+  OPERATIONAL_ANNOUNCEMENT_AUDIENCE_REFERENCE_CHECKS,
+  OPERATIONAL_AUDIT_RECORD_REFERENCE_TYPES,
+  OPERATIONAL_AUDIT_NON_RELATIONAL_RECORD_TYPES,
+  CENTRAL_RETAINED_REFERENCE_DISPOSITIONS,
+  OPERATIONAL_SCOPE_DISPOSITIONS,
   DEFERRED_LOGICAL_REFERENCES,
 };

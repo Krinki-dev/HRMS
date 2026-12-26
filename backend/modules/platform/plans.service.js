@@ -9,6 +9,7 @@ const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const { v4: uuidv4 }    = require('uuid');
 const logger            = require('../../shared/utils/logger');
+const { validateModulePricing, validateDiscountConfig, BILLING_MONTHS } = require('./platformPlanConfigValidation');
 
 // ── DB storage keys ──────────────────────────────────────────────────────────
 const KEY = {
@@ -226,23 +227,36 @@ async function deletePlan(id, transaction = null) {
 // ── Module Pricing ────────────────────────────────────────────────────────────
 async function getModulePricing() {
   const data = await _read(KEY.PRICING);
-  return { ...DEFAULT_MODULE_PRICING, ...(data?.pricing || {}) };
+  const merged = { ...DEFAULT_MODULE_PRICING, ...(data?.pricing || {}) };
+  try {
+    return validateModulePricing(merged);
+  } catch (error) {
+    logger.error('[Plans] Stored module pricing is invalid; using the safe default catalog:', error.message);
+    return { ...DEFAULT_MODULE_PRICING };
+  }
 }
 
 async function saveModulePricing(pricing, transaction = null) {
-  await _write(KEY.PRICING, { pricing }, transaction);
-  return pricing;
+  const validated = validateModulePricing(pricing);
+  await _write(KEY.PRICING, { pricing: validated }, transaction);
+  return validated;
 }
 
 // ── Discounts ─────────────────────────────────────────────────────────────────
 async function getDiscounts() {
   const data = await _read(KEY.DISCOUNTS);
-  return data?.discounts || DEFAULT_DISCOUNTS;
+  try {
+    return validateDiscountConfig(data?.discounts || DEFAULT_DISCOUNTS);
+  } catch (error) {
+    logger.error('[Plans] Stored discount configuration is invalid; using safe defaults:', error.message);
+    return DEFAULT_DISCOUNTS;
+  }
 }
 
 async function saveDiscounts(discounts, transaction = null) {
-  await _write(KEY.DISCOUNTS, { discounts }, transaction);
-  return discounts;
+  const validated = validateDiscountConfig(discounts);
+  await _write(KEY.DISCOUNTS, { discounts: validated }, transaction);
+  return validated;
 }
 
 // ── Promo Codes ───────────────────────────────────────────────────────────────
@@ -284,7 +298,7 @@ async function validatePromoCode(code) {
  * @param {object} opts
  * @param {string}   opts.planSlug        e.g. "starter"
  * @param {string[]} opts.selectedAddons  e.g. ["recruitment","performance"]
- * @param {number}   opts.billingMonths   1 | 6 | 12 | 24
+ * @param {number}   opts.billingMonths   1 | 3 | 6 | 12 | 24
  * @param {number}   opts.employeeCount   for excess employee calculation
  * @param {string}   [opts.promoCode]     optional promo code
  * @returns {object} Full price breakdown + total_paise
@@ -292,7 +306,7 @@ async function validatePromoCode(code) {
 function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0 } = {}) {
   if (!Array.isArray(plans) || !modulePricing || !discounts) throw new Error('Plan pricing catalog is unavailable');
   if (typeof planSlug !== 'string' || !planSlug.trim()) throw new Error('A valid plan is required');
-  if (![1, 6, 12, 24].includes(Number(billingMonths))) throw new Error('Billing period must be 1, 6, 12 or 24 months');
+  if (!BILLING_MONTHS.has(Number(billingMonths))) throw new Error('Billing period must be 1, 3, 6, 12 or 24 months');
   billingMonths = Number(billingMonths);
   if (!Number.isSafeInteger(employeeCount) || employeeCount < 0 || employeeCount > 1000000) {
     throw new Error('Employee count must be a whole number between 0 and 1,000,000');
@@ -426,8 +440,8 @@ async function calculatePrice({ planSlug, selectedAddons = [], billingMonths = 1
  * saveSelectionToTenantConfig
  * Called by payment.controller.js AFTER successful payment verification.
  * Translates the plan selection into a tenant_pricing_configs row so the
- * monthly billing cron (billing.cron.js + subscriptionCalculator.js) can
- * correctly re-bill the tenant automatically next month.
+ * monthly billing cron can generate a manual renewal invoice from the exact
+ * contracted checkout snapshot without inferring price from active modules.
  *
  * @param {string} tenantId
  * @param {object} priceResult — return value of calculatePrice()
@@ -445,6 +459,19 @@ async function saveSelectionToTenantConfig(tenantId, priceResult, meta = {}, db 
   const moduleDiscountMeta = {
     __renewalMode: meta.renewalMode === 'auto' ? 'auto' : 'manual',
     __paymentMethod: meta.paymentMethod || null,
+    __renewalSnapshot: {
+      version: 1,
+      planSlug: plan.slug,
+      employeeCount: Number(priceResult.employeeCount),
+      baseMonthlyPaise: Number(breakdown.base_monthly_paise),
+      bundleDiscountPct: Number(breakdown.bundle_discount_pct || 0),
+      addons: (breakdown.addons || []).map((addon) => ({
+        module: String(addon.module),
+        type: addon.type,
+        unitPaise: Number(addon.unit_paise),
+        monthlyPaise: Number(addon.monthly_paise),
+      })),
+    },
   };
 
   const json = JSON.stringify({

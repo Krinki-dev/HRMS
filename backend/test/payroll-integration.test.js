@@ -166,6 +166,21 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const emp3 = await db.employees.create({
     data: { company_id: companyA.id, employee_code: 'A-003', first_name: 'Dev', last_name: 'Test', status: 'active' },
   });
+  // Employee 4 joins mid-month: monthly salary must be prorated from the
+  // joining date against the full month's scheduled working days.
+  const emp4 = await db.employees.create({
+    data: {
+      company_id: companyA.id, employee_code: 'A-005', first_name: 'Meera', last_name: 'Joshi',
+      status: 'active', date_of_joining: new Date(Date.UTC(YEAR, MONTH - 1, 15, 12)),
+    },
+  });
+  const salary4 = await db.employee_salaries.create({
+    data: {
+      employee_id: emp4.id, salary_structure_id: structA.id,
+      ctc_annual: 1200000, basic: 1000000, hra: 500000, gross_monthly: 1500000,
+      net_monthly: 1500000, effective_from: new Date(YEAR, 0, 1),
+    },
+  });
   const empCorruptSalary = await db.employees.create({
     data: { company_id: companyA.id, employee_code: 'A-004', first_name: 'Corrupt', last_name: 'Salary', status: 'active' },
   });
@@ -179,18 +194,18 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
   let softDeletedShift;
   t.after(async () => {
-    await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
-    await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.leave_encashments.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, emp4.id, empCorruptSalary.id] } } });
+    await db.leave_applications.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, emp4.id, empCorruptSalary.id] } } });
     await db.leave_types.deleteMany({ where: { id: { in: [annualLeaveType.id, foreignLeaveType.id, unpaidLeaveType.id, paidLeaveType.id] } } });
     await db.payroll_publication_deliveries.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } }).catch(() => {});
-    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.payslips.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, emp4.id, empCorruptSalary.id] } } });
     await db.payroll_bonuses.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
     await db.payroll_runs.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
-    await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id] } } });
+    await db.attendance.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp4.id] } } });
     await db.employee_shifts.deleteMany({ where: { employee_id: emp3.id } });
     await db.shifts.deleteMany({ where: { id: { in: [sixDayShift.id, softDeletedShift?.id].filter(Boolean) } } });
-    await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id, empCorruptSalary.id] } } });
+    await db.employee_salaries.deleteMany({ where: { employee_id: { in: [emp1.id, emp2.id, empB.id, emp3.id, emp4.id, empCorruptSalary.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [emp1.id, emp2.id, empB.id, emp3.id, emp4.id, empCorruptSalary.id] } } });
     await db.departments.deleteMany({ where: { id: foreignDepartment.id } });
     await db.salary_structures.deleteMany({ where: { id: { in: [structA.id, structB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
@@ -348,10 +363,10 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(untouchedForeignEncashment.status, 'approved');
     assert.equal(untouchedForeignEncashment.payslip_id, null);
 
-    assert.equal(result.payslipCount, 3, 'all active Company A employees should be included');
+    assert.equal(result.payslipCount, 4, 'all active Company A employees should be included');
 
     const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id }, orderBy: { employee: { employee_code: 'asc' } } });
-    assert.equal(payslips.length, 3);
+    assert.equal(payslips.length, 4);
 
     const [p1, p2] = payslips;
 
@@ -380,6 +395,18 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       .length;
     assert.equal(p3.working_days, expectedSixDayWorkingDays, 'six-day shift counts Saturdays as scheduled working days');
     assert.equal(p3.lop_days, 0);
+
+    const p4 = payslips.find((slip) => slip.employee_id === emp4.id);
+    const joiningDay = 15;
+    const daysInPayrollMonth = new Date(YEAR, MONTH, 0).getDate();
+    const expectedEligibleDays = Array.from({ length: daysInPayrollMonth - joiningDay + 1 }, (_, index) => (
+      new Date(Date.UTC(YEAR, MONTH - 1, joiningDay + index))
+    )).filter((date) => date.getUTCDay() !== 0 && date.getUTCDay() !== 6).length;
+    assert.equal(p4.paid_days, expectedEligibleDays, 'paid days begin on the joining date');
+    assert.equal(p4.lop_days, 0);
+    assert.equal(p4.basic, Math.round(salary4.basic * expectedEligibleDays / p4.working_days), 'mid-month joiner basic is prorated against the full month\'s working days');
+    assert.equal(p4.hra, Math.round(salary4.hra * expectedEligibleDays / p4.working_days));
+    assert.equal(p4.gross, p4.basic + p4.hra);
 
     // Company B must be completely absent from Company A's run.
     const leaked = payslips.find((p) => p.employee_id === empB.id);
@@ -455,6 +482,18 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       { message: 'INVALID_EMPLOYEE_SALARY_OWNERSHIP' },
     );
     await db.employee_salaries.delete({ where: { id: corruptSalary.id } });
+  });
+
+  await t.test('manual LOP edits preserve mid-month joining proration', async () => {
+    const before = await db.payslips.findFirst({ where: { payroll_run_id: run.id, employee_id: emp4.id } });
+    const eligibleDays = before.paid_days + before.lop_days;
+    const edited = await payrollService.updatePayslip(db, run.id, emp4.id, { lop_days: 1 }, companyA.id);
+    assert.equal(edited.paid_days, eligibleDays - 1);
+    assert.equal(edited.basic, Math.round(salary4.basic * (eligibleDays - 1) / edited.working_days));
+    await assert.rejects(
+      () => payrollService.updatePayslip(db, run.id, emp4.id, { lop_days: eligibleDays + 1 }, companyA.id),
+      { message: 'INVALID_PAYSLIP_INPUT' },
+    );
   });
 
   await t.test('manual LOP edits recalculate earnings and keep payroll run totals synchronized', async () => {

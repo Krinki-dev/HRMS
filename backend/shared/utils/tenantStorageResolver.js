@@ -51,6 +51,66 @@ function buildLocalPostgresUrl(tenant, decryptValue) {
   return url.toString();
 }
 
+function normalizeHost(hostname) {
+  return String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+}
+
+function ipv4Parts(host) {
+  const parts = host.split('.').map(Number);
+  return parts.length === 4 && parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255) ? parts : null;
+}
+
+function isUnsafeMetadataHost(host) {
+  const normalized = normalizeHost(host);
+  if (['metadata', 'metadata.google.internal', 'metadata.google', 'metadata.azure.internal', 'instance-data.ec2.internal'].includes(normalized)) return true;
+  const v4 = ipv4Parts(normalized);
+  if (v4) {
+    const [a, b] = v4;
+    return (a === 169 && b === 254) || normalized === '100.100.100.200';
+  }
+  return normalized === 'fd00:ec2::254' || normalized.startsWith('fe80:');
+}
+
+function isPrivateOrReservedHost(host) {
+  const parts = ipv4Parts(host);
+  if (parts) {
+    const [a, b] = parts;
+    return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
+      || a >= 224;
+  }
+  if (host.includes(':')) {
+    return host === '::' || host === '::1' || host.startsWith('fc')
+      || host.startsWith('fd') || host.startsWith('fe80:') || host.startsWith('ff');
+  }
+  return false;
+}
+
+function assertSafeCustomerDatabaseHost(hostname, { dbMode, configuredDatabase, env = process.env } = {}) {
+  const host = normalizeHost(hostname);
+  if (!host || isUnsafeMetadataHost(host)) {
+    const error = new Error('Customer database host resolves to a blocked metadata or link-local destination.');
+    error.code = 'CUSTOMER_DATABASE_HOST_BLOCKED';
+    throw error;
+  }
+  const isCustomTarget = dbMode === 'external_cloud' || (dbMode === 'cloud' && configuredDatabase);
+  if (!isCustomTarget) return true;
+
+  const allowedHosts = String(env.CUSTOMER_DATABASE_ALLOWED_HOSTS || '')
+    .split(',').map((value) => normalizeHost(value.trim())).filter(Boolean);
+  if (!allowedHosts.includes(host)) {
+    const error = new Error('Customer-managed PostgreSQL host is not in CUSTOMER_DATABASE_ALLOWED_HOSTS.');
+    error.code = 'CUSTOMER_DATABASE_HOST_NOT_ALLOWLISTED';
+    throw error;
+  }
+  if (isPrivateOrReservedHost(host) || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    const error = new Error('External customer PostgreSQL targets must use an allowlisted public host.');
+    error.code = 'CUSTOMER_DATABASE_HOST_BLOCKED';
+    throw error;
+  }
+  return true;
+}
+
 function resolveTenantStorageTarget(tenant, {
   cloudDatabaseUrl,
   decryptValue,
@@ -102,6 +162,11 @@ function resolveTenantStorageTarget(tenant, {
   }
 
   const parsed = validatePostgresUrl(rawUrl);
+  assertSafeCustomerDatabaseHost(parsed.hostname, {
+    dbMode: tenant.db_mode,
+    configuredDatabase: tenant.db_mode === 'external_cloud' || Boolean(tenant.db_url),
+    env,
+  });
   let schemaName = null;
 
   if (tier === STORAGE_TIERS.SHARED || tier === STORAGE_TIERS.DEDICATED_SCHEMA) {
@@ -136,4 +201,4 @@ function resolveTenantStorageTarget(tenant, {
   });
 }
 
-module.exports = { resolveTenantStorageTarget, buildLocalPostgresUrl };
+module.exports = { resolveTenantStorageTarget, buildLocalPostgresUrl, assertSafeCustomerDatabaseHost };

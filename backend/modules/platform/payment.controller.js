@@ -494,7 +494,7 @@ exports.createSubscriptionOrder = async (req, res) => {
     const { planSlug, selectedAddons = [], billingMonths = 1, promoCode, method = 'razorpay', renewalMode = 'manual' } = req.body || {};
     if (method !== 'razorpay') return sendError(res, ERROR_CODES.VALIDATION, 'Only Razorpay is available at launch.', 503);
     if (renewalMode !== 'manual') return sendError(res, ERROR_CODES.VALIDATION, 'Only manual renewal is supported.', 400);
-    if (!planSlug || !Array.isArray(selectedAddons) || selectedAddons.length > 20 || ![1, 6, 12, 24].includes(Number(billingMonths))) {
+    if (!planSlug || !Array.isArray(selectedAddons) || selectedAddons.length > 20 || ![1, 3, 6, 12, 24].includes(Number(billingMonths))) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Invalid plan selection.', 400);
     }
     const tenant = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({
@@ -611,6 +611,9 @@ exports.verifySubscription = async (req, res) => {
         !Number.isInteger(Number(snapshot.billingMonths)) ||
         !Number.isSafeInteger(Number(snapshot.price?.total_paise)) ||
         Number(snapshot.price.total_paise) !== Number(stored.amount_paise) ||
+        !Number.isSafeInteger(Number(snapshot.employeeCount)) || Number(snapshot.employeeCount) < 0 || Number(snapshot.employeeCount) > 1000000 ||
+        ![1, 3, 6, 12, 24].includes(Number(snapshot.billingMonths)) ||
+        !Array.isArray(snapshot.price?.breakdown?.addons) ||
         snapshot.renewalMode !== 'manual') {
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Stored subscription order snapshot is invalid.', 400);
     }
@@ -658,7 +661,23 @@ exports.verifySubscription = async (req, res) => {
         data: { is_active: false, disabled_at: new Date() },
       });
       const breakdown = snapshot.price.breakdown || {};
-      const renewalMeta = { __renewalMode: 'manual', __paymentMethod: 'razorpay' };
+      const renewalMeta = {
+        __renewalMode: 'manual',
+        __paymentMethod: 'razorpay',
+        __renewalSnapshot: {
+          version: 1,
+          planSlug: snapshot.planSlug,
+          employeeCount: Number(snapshot.employeeCount),
+          baseMonthlyPaise: Number(breakdown.base_monthly_paise),
+          bundleDiscountPct: Number(breakdown.bundle_discount_pct || 0),
+          addons: (breakdown.addons || []).map((addon) => ({
+            module: String(addon.module),
+            type: addon.type,
+            unitPaise: Number(addon.unit_paise),
+            monthlyPaise: Number(addon.monthly_paise),
+          })),
+        },
+      };
       await tx.tenant_pricing_configs.upsert({
         where: { tenant_id: tenantId },
         update: {

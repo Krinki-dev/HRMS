@@ -21,6 +21,8 @@ const fmtShort = (d) => d
   ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
   : '—';
 
+const asArray = (value) => Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : [];
+
 const STATUS_STYLE = {
   present:  { bg: '#dcfce7', color: '#15803d' },
   absent:   { bg: '#fee2e2', color: '#b91c1c' },
@@ -41,14 +43,14 @@ export function ESSDashboard() {
     queryFn:  () => leaveApi.getBalances(),
     staleTime: 300_000,
   });
-  const balances = balRes?.data || [];
+  const balances = asArray(balRes);
 
   const { data: myLeavesRes } = useQuery({
     queryKey: ['ess-my-leaves'],
     queryFn:  () => leaveApi.myApplications({ limit: 5 }),
     staleTime: 60_000,
   });
-  const myLeaves = myLeavesRes?.data || [];
+  const myLeaves = asArray(myLeavesRes);
 
   const mondayDate = (() => {
     const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1);
@@ -65,14 +67,14 @@ export function ESSDashboard() {
     staleTime: 60_000,
     enabled: !!user?.employeeId,
   });
-  const weekAtt = attRes?.data || [];
+  const weekAtt = asArray(attRes);
 
   const { data: payRes } = useQuery({
     queryKey: ['ess-latest-payslip'],
-    queryFn:  () => api.get('/payroll/my-payslip').then(r => r.data).catch(() => null),
+    queryFn:  () => api.get('/payroll/my-payslips').then(r => r.data).catch(() => null),
     staleTime: 300_000,
   });
-  const latestPayslip = payRes?.data;
+  const latestPayslip = asArray(payRes)[0] || payRes?.data || null;
 
   const totalLeaveAvailable = balances.reduce((s, b) => s + (b.remainingDays ?? b.remaining_days ?? 0), 0);
   const pendingLeaves = myLeaves.filter(l => l.status === 'pending').length;
@@ -155,7 +157,53 @@ export function ESSDashboard() {
         <Link to="/ess/leave-apply" style={{ fontSize: 11, padding: '8px 16px', background: '#7c3aed', color: '#fff', borderRadius: 6, textDecoration: 'none', fontWeight: 600 }}>+ Apply leave</Link>
         <Link to="/ess/payslips"    style={{ fontSize: 11, padding: '8px 16px', background: 'transparent', border: '0.5px solid rgba(0,0,0,0.15)', borderRadius: 6, textDecoration: 'none', color: '#334155' }}>Download payslip</Link>
         {user?.employeeId && (
-          <Link to={`/employees/${user.employeeId}`} style={{ fontSize: 11, padding: '8px 16px', background: 'transparent', border: '0.5px solid rgba(0,0,0,0.15)', borderRadius: 6, textDecoration: 'none', color: '#334155' }}>View my profile</Link>
+          <Link to="/ess/profile" style={{ fontSize: 11, padding: '8px 16px', background: 'transparent', border: '0.5px solid rgba(0,0,0,0.15)', borderRadius: 6, textDecoration: 'none', color: '#334155' }}>View my profile</Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ESSProfile() {
+  const { user } = useAuthStore();
+  const { data: response, isLoading, isError } = useQuery({
+    queryKey: ['ess-my-profile'],
+    queryFn: () => api.get('/employees/me').then(r => r.data),
+    staleTime: 300_000,
+  });
+  const employee = response?.data || response;
+  const fields = [
+    ['Employee code', employee?.employeeCode],
+    ['Department', employee?.department?.name],
+    ['Designation', employee?.designation?.name],
+    ['Branch', employee?.branch?.name],
+    ['Work email', employee?.workEmail],
+    ['Phone', employee?.phone],
+    ['Joining date', employee?.dateOfJoining ? fmtDate(employee.dateOfJoining) : null],
+    ['Employment status', employee?.status],
+  ];
+  return (
+    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 20 }}>
+        <div style={{ fontSize: 16, fontWeight: 700, color: '#0f172a' }}>My profile</div>
+        <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Your employee information linked to this login.</div>
+        {isLoading && <p style={{ fontSize: 12, color: '#64748b', marginTop: 18 }}>Loading profile…</p>}
+        {isError && <p style={{ fontSize: 12, color: '#b91c1c', marginTop: 18 }}>Unable to load your profile. Please contact HR.</p>}
+        {employee && (
+          <>
+            <div style={{ marginTop: 18, paddingBottom: 14, borderBottom: '1px solid #e2e8f0' }}>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{employee.firstName} {employee.lastName}</div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 3 }}>{user?.email || employee.workEmail || 'Employee'}</div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 16, marginTop: 16 }}>
+              {fields.map(([label, value]) => (
+                <div key={label}>
+                  <div style={{ fontSize: 10, color: '#64748b', marginBottom: 4 }}>{label}</div>
+                  <div style={{ fontSize: 13, color: '#0f172a', fontWeight: 600 }}>{value || '—'}</div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -174,21 +222,21 @@ export function ESSLeaveApply() {
     queryFn:  leaveApi.getLeaveTypes,
     staleTime: 300_000,
   });
-  const types = typesRes?.data || [];
+  const types = asArray(typesRes);
 
   const { data: balRes } = useQuery({
     queryKey: ['ess-balances'],
     queryFn:  leaveApi.getBalances,
     staleTime: 60_000,
   });
-  const balances = balRes?.data || [];
+  const balances = asArray(balRes);
 
   const { data: myRes } = useQuery({
     queryKey: ['ess-my-leaves'],
     queryFn:  () => leaveApi.myApplications({ limit: 10 }),
     staleTime: 30_000,
   });
-  const myApps = myRes?.data || [];
+  const myApps = asArray(myRes);
 
   const applyM = useMutation({
     mutationFn: (d) => leaveApi.apply(d),
@@ -364,6 +412,7 @@ export function ESSLeaveApply() {
 
 export function ESSPayslips() {
   const { user } = useAuthStore();
+  const empId = user?.employeeId;
   const [drawerPayslip, setDrawerPayslip] = useState(null);
 
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -373,15 +422,15 @@ export function ESSPayslips() {
     queryFn:  () => api.get('/payroll/my-payslips').then(r => r.data),
     staleTime: 300_000,
   });
-  const payslips = slipsRes?.data || [];
+  const payslips = asArray(slipsRes);
 
   const { data: salRes } = useQuery({
     queryKey: ['ess-salary', empId],
-    queryFn:  () => api.get(`/employees/${empId}`).then(r => r.data).catch(() => null),
+    queryFn:  () => api.get('/payroll/my-salary').then(r => r.data),
     enabled:  !!empId,
     staleTime: 300_000,
   });
-  const ctc = salRes?.data?.employee_salary?.ctc;
+  const ctc = salRes?.ctcAnnual ?? salRes?.data?.ctcAnnual;
 
   const ytdTDS = payslips.reduce((s, p) => s + (p?.tds || 0), 0);
   const latestNet = payslips[0]?.net_salary;

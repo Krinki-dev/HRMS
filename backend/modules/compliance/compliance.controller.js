@@ -147,6 +147,7 @@ const ctrl = {
       if (!empId) return sendError(res, ERROR_CODES.VALIDATION, 'No employee record for this user.', 400);
       sendSuccess(res, await svc.getMyDeclaration(req.db, empId, req.user.companyId, req.query.fy));
     } catch (e) {
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.FORBIDDEN, 'Employee record is not active for this company.', 403);
       console.error('[Compliance/getMyDeclaration]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'Failed to load declaration.', 500);
     }
@@ -158,6 +159,7 @@ const ctrl = {
       if (!empId) return sendError(res, ERROR_CODES.VALIDATION, 'No employee record for this user.', 400);
       sendSuccess(res, await svc.saveDeclaration(req.db, empId, req.user.companyId, req.body), 'Declaration saved.');
     } catch (e) {
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.FORBIDDEN, 'Employee record is not active for this company.', 403);
       console.error('[Compliance/saveDeclaration]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'Failed to save declaration.', 500);
     }
@@ -199,6 +201,7 @@ const ctrl = {
       sendSuccess(res, await svc.generateLWFReturn(req.db, req.user.companyId, parseInt(month), parseInt(year)));
     } catch (e) {
       if (e.message === 'NO_PAYROLL') return sendError(res, ERROR_CODES.NOT_FOUND, 'No payroll found for this period.', 404);
+      if (e.message === 'PAYROLL_NOT_LOCKED') return sendError(res, ERROR_CODES.VALIDATION, 'Payroll must be processed before generating the LWF return.');
       console.error('[Compliance/generateLWFReturn]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'LWF return generation failed.', 500);
     }

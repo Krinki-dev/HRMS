@@ -35,8 +35,24 @@ test('expenses service enforces company ownership on claims and claim items', {
   t.after(async () => {
     await db.expense_items.deleteMany({ where: { claim_id: { in: [claimA.id, claimB.id] } } });
     await db.expense_claims.deleteMany({ where: { id: { in: [claimA.id, claimB.id] } } });
+    await db.expense_policies.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
+  });
+
+  await t.test('active category policies enforce maximum amount and receipt threshold', async () => {
+    await expenses.createPolicy(db, companyA.id, { category: 'travel', maxAmount: 10000 });
+    await expenses.createPolicy(db, companyA.id, { category: 'meals', receiptRequiredAbove: 10000 });
+
+    await assert.rejects(
+      () => expenses.createClaim(db, employeeA.id, companyA.id, { items: [item('travel')] }),
+      { message: 'POLICY_MAX_AMOUNT_EXCEEDED' },
+    );
+    await assert.rejects(
+      () => expenses.createClaim(db, employeeA.id, companyA.id, { items: [item('meals')] }),
+      { message: 'POLICY_RECEIPT_REQUIRED' },
+    );
+    assert.equal(await db.expense_claims.count({ where: { employee_id: employeeA.id } }), 1);
   });
 
   await t.test('claim creation rejects an employee from another company', async () => {
@@ -85,6 +101,33 @@ test('expenses service enforces company ownership on claims and claim items', {
       { message: 'NOT_FOUND' },
     );
     assert.equal(await db.expense_claims.count({ where: { id: claimB.id } }), 1);
+  });
+
+  await t.test('approver cannot approve negative, fractional or above-requested amounts', async () => {
+    const ownItem = claimA.items[0];
+    for (const approvedAmount of [-1, 12500.5, '12.5', '', '12500oops']) {
+      await assert.rejects(
+        () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+          approveItems: [{ itemId: ownItem.id, approved: true, approvedAmount }],
+        }),
+        { message: 'INVALID_APPROVED_AMOUNT' },
+      );
+    }
+    await assert.rejects(
+      () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+        approveItems: [{ itemId: ownItem.id, approved: true, approvedAmount: 12501 }],
+      }),
+      { message: 'APPROVED_AMOUNT_EXCEEDS_REQUESTED' },
+    );
+
+    const [unchangedItem, unchangedClaim] = await Promise.all([
+      db.expense_items.findUnique({ where: { id: ownItem.id }, select: { is_approved: true, approved_amount: true } }),
+      db.expense_claims.findUnique({ where: { id: claimA.id }, select: { status: true, approved_amount: true } }),
+    ]);
+    assert.equal(unchangedItem.is_approved, null);
+    assert.equal(unchangedItem.approved_amount, null);
+    assert.equal(unchangedClaim.status, 'pending');
+    assert.equal(unchangedClaim.approved_amount, null);
   });
 
   await t.test('approver cannot mutate an item belonging to another claim/company', async () => {

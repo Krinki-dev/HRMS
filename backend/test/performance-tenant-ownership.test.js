@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const service = require('../modules/performance/performance.service');
 
 const companyA = 'company-a';
@@ -51,7 +53,7 @@ test('manager appraisal rejects a cross-company employee before writing', async 
   };
   const db = { $transaction: async (callback) => callback(tx) };
   await assert.rejects(
-    service.submitManagerAppraisal(db, companyA, 'manager-a', { employeeId: employeeB }),
+    service.submitManagerAppraisal(db, companyA, 'manager-a', 'manager-employee-a', false, { employeeId: employeeB }),
     /NOT_FOUND/
   );
   assert.equal(createCalled, false);
@@ -61,7 +63,7 @@ test('appraisal finalization rejects an appraisal from another company', async (
   let updateCalled = false;
   const tx = { appraisals: { findFirst: async () => null, updateMany: async () => { updateCalled = true; return { count: 1 }; } } };
   const db = { $transaction: async (callback) => callback(tx) };
-  await assert.rejects(service.finalizeAppraisal(db, companyA, 'appraisal-b', {}), /NOT_FOUND/);
+  await assert.rejects(service.finalizeAppraisal(db, companyA, 'appraisal-b', 'manager-a', 'manager-employee-a', false, {}), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 
@@ -98,7 +100,7 @@ test('foreign-company goal approval performs no write', async () => {
     performance_goals: { findFirst: async ({ where }) => { assert.deepEqual(where, { id: 'goal-b', cycle: { company_id: companyA } }); return null; }, updateMany: async () => { updateCalled = true; return { count: 1 }; } },
   };
   const db = { $transaction: async (callback) => callback(tx) };
-  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-b'), /NOT_FOUND/);
+  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'manager-employee-a', false, 'goal-b'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
 });
 
@@ -110,6 +112,28 @@ test('goal approval refuses an employee from another company before write', asyn
     employees: { findFirst: async () => null },
   };
   const db = { $transaction: async (callback) => callback(tx) };
-  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'goal-a'), /NOT_FOUND/);
+  await assert.rejects(service.approveGoal(db, companyA, 'manager-a', 'manager-employee-a', false, 'goal-a'), /NOT_FOUND/);
   assert.equal(updateCalled, false);
+});
+
+
+test('Performance approval and finalization routes require dedicated approve permission', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/performance/performance.routes.js'), 'utf8');
+  assert.match(routes, /router\.put\s*\('\/goals\/:id\/approve',\s*can\('approve'\)/);
+  assert.match(routes, /router\.put\s*\('\/appraisals\/:id\/finalize',\s*can\('approve'\)/);
+});
+
+
+test('Performance finalization controller maps incomplete, duplicate and invalid rating errors', () => {
+  const controller = fs.readFileSync(path.join(__dirname, '../modules/performance/performance.controller.js'), 'utf8');
+  assert.match(controller, /APPRAISALS_INCOMPLETE/);
+  assert.match(controller, /ALREADY_FINALIZED/);
+  assert.match(controller, /INVALID_OVERALL_RATING/);
+});
+
+
+test('Performance manager-scope controller uses authenticated employee identity and trusted HR bypass', () => {
+  const controller = fs.readFileSync(path.join(__dirname, '../modules/performance/performance.controller.js'), 'utf8');
+  assert.match(controller, /req\.user\.employeeId/);
+  assert.match(controller, /isTrustedHR\(req\)/);
 });

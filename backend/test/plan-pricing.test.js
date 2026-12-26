@@ -103,7 +103,7 @@ test('rejects modules included in the plan or not offered as add-ons', () => {
 });
 
 test('rejects invalid billing periods, employee counts and duplicate add-ons', () => {
-  assert.throws(() => calculate({ billingMonths: 3 }), /Billing period/);
+  assert.throws(() => calculate({ billingMonths: 2 }), /Billing period/);
   assert.throws(() => calculate({ employeeCount: -1 }), /Employee count/);
   assert.throws(() => calculate({ employeeCount: '12' }), /Employee count/);
   assert.throws(() => calculate({ selectedAddons: ['recruitment', 'recruitment'] }), /Duplicate add-ons/);
@@ -113,4 +113,15 @@ test('rejects malformed add-on prices and discount configuration', () => {
   const brokenPricing = { recruitment: { price_paise: -1, type: 'flat' } };
   assert.throws(() => calculate({ selectedAddons: ['recruitment'], modulePricing: brokenPricing }), /Pricing is not configured/);
   assert.throws(() => calculate({ discounts: { tenure: [{ months: 12, pct: 150 }], bundle: {} }, billingMonths: 12 }), /Discount configuration/);
+});
+
+
+test('supports the three-month billing term exposed by the Pricing Manager', () => {
+  const result = calculate({ billingMonths: 3, selectedAddons: ['recruitment'] });
+  assert.equal(result.billingMonths, 3);
+  assert.equal(result.breakdown.gross_paise, 469900 * 3);
+});
+
+test('rejects a billing term outside the supported checkout periods', () => {
+  assert.throws(() => calculate({ billingMonths: 2 }), /Billing period/);
 });

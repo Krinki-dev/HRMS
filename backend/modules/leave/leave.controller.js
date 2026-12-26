@@ -4,7 +4,9 @@ const eventNotifier = require('../notifications/event-notifier.service');
 const logger = require('../../shared/utils/logger');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
-const ADMIN_ROLES = ['super_admin','admin','hr_admin'];
+const { isTrustedSystemRole } = require('../../shared/utils/isTrustedSystemRole');
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin']);
+const isTrustedHR = (req) => isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES);
 
 const wrap = (fn) => async (req, res) => {
   try { await fn(req, res); }
@@ -18,6 +20,12 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'OVERLAPPING_LEAVE') {
       return sendError(res, ERROR_CODES.VALIDATION, 'Leave dates overlap an existing active application.', 409);
     }
+    if (e.message === 'CORRECTION_REASON_REQUIRED' || e.message === 'INVALID_CORRECTION_STATUS') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'A valid status and correction reason are required.', 400);
+    }
+    if (e.message === 'INVALID_CORRECTION_TRANSITION' || e.message === 'NO_CHANGE' || e.message === 'PAST_LEAVE') {
+      return sendError(res, ERROR_CODES.VALIDATION, 'This leave status transition is not allowed.', 409);
+    }
     if (e.message === 'ATTENDANCE_ALREADY_LINKED_TO_LEAVE') {
       return sendError(res, ERROR_CODES.DUPLICATE, 'Attendance is already linked to another approved leave.', 409);
     }
@@ -28,7 +36,7 @@ const wrap = (fn) => async (req, res) => {
 
 const ctrl = {
   dashboard: wrap(async (req, res) => {
-    const isHR = ADMIN_ROLES.includes(req.user.role);
+    const isHR = isTrustedHR(req);
     // Employees always see their own dashboard. Only HR/admin may request
     // another employee's dashboard, and the service verifies company ownership.
     const empId = req.user.employeeId || (isHR ? req.query.employeeId : null);
@@ -75,6 +83,14 @@ const ctrl = {
         NO_WORKING_DAYS:      'No working days in selected range.',
         INSUFFICIENT_BALANCE: 'Insufficient leave balance.',
         INVALID_LEAVE_TYPE:   'Invalid leave type.',
+        PAST_DATE_NOT_ALLOWED: 'This leave type does not allow applications for past dates.',
+        ADVANCE_NOTICE_REQUIRED: 'Apply earlier to meet this leave type’s advance-notice requirement.',
+        HALF_DAY_NOT_ALLOWED: 'Half-day applications are not allowed for this leave type.',
+        MINIMUM_DAYS_NOT_MET: 'The application is shorter than the minimum days allowed for this leave type.',
+        MAXIMUM_DAYS_EXCEEDED: 'The application exceeds the maximum days allowed for this leave type.',
+        DOCUMENT_REQUIRED: 'A supporting document is required for this leave application.',
+        GENDER_NOT_ELIGIBLE: 'This leave type is not available for the employee gender on record.',
+        INVALID_LEAVE_POLICY: 'The leave type has an invalid policy configuration. Contact HR.',
       };
       if (e.message === 'OVERLAPPING_LEAVE') {
         return sendError(res, ERROR_CODES.VALIDATION, 'You already have leave for these dates.', 409);
@@ -85,14 +101,14 @@ const ctrl = {
   }),
 
   getPendingApprovals: wrap(async (req, res) => {
-    const isHR      = ADMIN_ROLES.includes(req.user.role);
+    const isHR      = isTrustedHR(req);
     const managerId = req.user.employeeId;
     sendSuccess(res, await svc.getPendingApprovals(req.db, req.user.companyId, isHR, managerId));
   }),
 
   approveLeave: wrap(async (req, res) => {
     try {
-      const isHR = ADMIN_ROLES.includes(req.user.role);
+      const isHR = isTrustedHR(req);
       await svc.approveLeave(req.db, req.params.id, req.user.companyId, req.user.id, req.user.employeeId, isHR);
 
       try {
@@ -139,7 +155,7 @@ const ctrl = {
     const { reason } = req.body;
     if (!reason?.trim()) return sendError(res, ERROR_CODES.VALIDATION, 'Rejection reason required.');
     try {
-      const isHR = ADMIN_ROLES.includes(req.user.role);
+      const isHR = isTrustedHR(req);
       await svc.rejectLeave(req.db, req.params.id, req.user.companyId, req.user.id, reason, req.user.employeeId, isHR);
 
       try {
@@ -224,7 +240,7 @@ const ctrl = {
   }),
 
   getBalances: wrap(async (req, res) => {
-    const canViewAll = ADMIN_ROLES.includes(req.user.role);
+    const canViewAll = isTrustedHR(req);
     const empId = canViewAll && req.query.employeeId ? req.query.employeeId : req.user.employeeId;
     if (!empId) return sendSuccess(res, []);
     sendSuccess(res, await svc.getBalances(req.db, empId, req.user.companyId, req.query.year));
@@ -251,6 +267,14 @@ const ctrl = {
   deleteLeaveType: wrap(async (req, res) => {
     await svc.deleteLeaveType(req.db, req.params.id, req.user.companyId);
     sendSuccess(res, null, 'Leave type deleted.');
+  }),
+
+  correctLeave: wrap(async (req, res) => {
+    const result = await svc.correctLeave(
+      req.db, req.params.id, req.user.companyId, req.user.id,
+      req.user.employeeId, isTrustedHR(req), req.body,
+    );
+    sendSuccess(res, result, 'Leave corrected and audit logged.');
   }),
 
   manualAccrue: wrap(async (req, res) => {

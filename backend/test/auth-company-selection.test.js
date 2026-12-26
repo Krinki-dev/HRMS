@@ -76,7 +76,8 @@ test('password login blocks deleted and terminated employee accounts', () => {
   const start = service.indexOf('async validateUserLogin(');
   const end = service.indexOf('async isPlatformAdmin(', start);
   const method = service.slice(start, end);
-  assert.match(method, /user\.employee_id && \(!user\.employee \|\| user\.employee\.deleted_at \|\| user\.employee\.status === 'terminated'\)/);
+  assert.match(method, /!this\.hasActiveEmployee\(user\)/);
+  assert.match(service, /\['active', 'probation', 'notice'\]\.includes/);
 });
 
 
@@ -84,7 +85,7 @@ test('refresh token cannot renew a session for a deleted or terminated employee'
   const start = routes.indexOf("router.post('/refresh'");
   const end = routes.indexOf("router.", start + 20);
   const route = routes.slice(start, end > start ? end : undefined);
-  assert.match(route, /user\.employee_id && \(!user\.employee \|\| user\.employee\.deleted_at \|\| user\.employee\.status === 'terminated'\)/);
+  assert.match(route, /!authService\.hasActiveEmployee\(user\)/);
 });
 
 
@@ -99,6 +100,8 @@ test('authentication fails closed when a user references a foreign-company Emplo
   const loginStart = service.indexOf('async validateUserLogin(');
   const loginEnd = service.indexOf('async isPlatformAdmin(', loginStart);
   assert.match(service.slice(loginStart, loginEnd), /!this\.hasValidCompanyRelations\(user\)/);
+  assert.match(service.slice(loginStart, loginEnd), /!this\.hasActiveEmployee\(user\)/);
+  assert.match(routes, /!authService\.hasActiveEmployee\(user\)/);
 
   const otpStart = routes.indexOf("if (purpose === 'login')");
   const otpEnd = routes.indexOf("router.", otpStart + 20);

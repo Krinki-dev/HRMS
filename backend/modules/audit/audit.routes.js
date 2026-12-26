@@ -9,7 +9,8 @@ const { buildAuditWhere } = require('./auditQuery');
 router.use(auth);
 router.use(requireCompanyContext);
 
-const ADMIN_ROLES = ['super_admin', 'admin', 'hr_admin', 'Super Admin', 'Admin'];
+const { isTrustedSystemRole } = require('../../shared/utils/isTrustedSystemRole');
+const SENSITIVE_AUDIT_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin']);
 
 const safeJson = (str) => {
   if (!str) return null;
@@ -67,7 +68,7 @@ router.get('/', checkPermission('settings', 'view'), async (req, res) => {
       cursor, limit = '50',
     } = req.query;
 
-    const canSeeSensitive = ADMIN_ROLES.includes(req.user.role);
+    const canSeeSensitive = isTrustedSystemRole(req.operationalUser, SENSITIVE_AUDIT_SYSTEM_ROLES);
     const companyId       = req.user.companyId;
     const take            = Math.min(parseInt(limit, 10) || 50, 200);
 
@@ -110,7 +111,7 @@ router.get('/', checkPermission('settings', 'view'), async (req, res) => {
 router.get('/export', checkPermission('settings', 'export'), async (req, res) => {
   const prisma = req.db; 
   try {
-    const canSeeSensitive = ADMIN_ROLES.includes(req.user.role);
+    const canSeeSensitive = isTrustedSystemRole(req.operationalUser, SENSITIVE_AUDIT_SYSTEM_ROLES);
     const companyId       = req.user.companyId;
     const { module: mod, action, from, to } = req.query;
 
@@ -168,7 +169,7 @@ router.get('/export', checkPermission('settings', 'export'), async (req, res) =>
 router.get('/:id', checkPermission('settings', 'view'), async (req, res) => {
   const prisma = req.db; 
   try {
-    const canSeeSensitive = ADMIN_ROLES.includes(req.user.role);
+    const canSeeSensitive = isTrustedSystemRole(req.operationalUser, SENSITIVE_AUDIT_SYSTEM_ROLES);
     const row = await prisma.audit_logs.findFirst({
       where: { id: req.params.id, company_id: req.user.companyId },
     });

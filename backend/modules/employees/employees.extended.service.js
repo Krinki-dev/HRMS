@@ -525,6 +525,55 @@ const prevEmploymentService = {
   },
 };
 
+async function applyEmployeeProfileUpdateRequest(tx, companyId, employeeId, profile = {}) {
+  const hasNestedChanges = ['localAddr', 'permAddr', 'education', 'family', 'prevEmp'].some((key) => profile[key] !== undefined);
+  if (!hasNestedChanges) return;
+  const employeeLock = await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL FOR UPDATE`;
+  if (!employeeLock.length) throw new Error('NOT_FOUND');
+
+  if (profile.localAddr && typeof profile.localAddr === 'object') {
+    await upsertAddressInTransaction(tx, employeeId, 'local', profile.localAddr);
+  }
+  if (profile.permAddr && typeof profile.permAddr === 'object') {
+    await upsertAddressInTransaction(tx, employeeId, 'permanent', profile.permAddr);
+  }
+
+  if (Array.isArray(profile.education)) {
+    await tx.employee_education.updateMany({
+      where: { employee_id: employeeId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    for (const row of profile.education.slice(0, 50)) {
+      if (row?.eduLevel) await tx.employee_education.create({ data: educationPayload(employeeId, row) });
+    }
+  }
+
+  if (Array.isArray(profile.family)) {
+    await tx.employee_family.updateMany({
+      where: { employee_id: employeeId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    for (const row of profile.family.slice(0, 50)) {
+      if (row?.name && row?.relationship) {
+        // Self-service update requests cannot write family Aadhaar identifiers.
+        await tx.employee_family.create({ data: familyPayload(employeeId, row, false) });
+      }
+    }
+  }
+
+  if (Array.isArray(profile.prevEmp)) {
+    await tx.employee_prev_employment.updateMany({
+      where: { employee_id: employeeId, deleted_at: null },
+      data: { deleted_at: new Date() },
+    });
+    for (const row of profile.prevEmp.slice(0, 50)) {
+      if (row?.isFresher || row?.organizationName) {
+        await tx.employee_prev_employment.create({ data: previousEmploymentPayload(employeeId, row) });
+      }
+    }
+  }
+}
+
 module.exports = {
   draftService,
   addressService,
@@ -532,5 +581,6 @@ module.exports = {
   familyService,
   prevEmploymentService,
   stripSensitiveAadhaarFields,
+  applyEmployeeProfileUpdateRequest,
 };
 

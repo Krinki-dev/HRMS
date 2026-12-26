@@ -11,7 +11,11 @@ const h = (fn) => async (req, res) => {
     if (e.message === 'NOT_FOUND')               return sendError(res, ERROR_CODES.NOT_FOUND,  'Claim not found.', 404);
     if (e.message === 'ITEM_NOT_FOUND')           return sendError(res, ERROR_CODES.NOT_FOUND,  'Expense item not found for this claim.', 404);
     if (e.message === 'CLAIM_NOT_PENDING')        return sendError(res, ERROR_CODES.VALIDATION, 'Only pending claims can be approved or rejected.', 409);
+    if (e.message === 'INVALID_APPROVED_AMOUNT')   return sendError(res, ERROR_CODES.VALIDATION, 'Approved amount must be a non-negative whole number.', 400);
+    if (e.message === 'APPROVED_AMOUNT_EXCEEDS_REQUESTED') return sendError(res, ERROR_CODES.VALIDATION, 'Approved amount cannot exceed the amount requested for that expense item.', 400);
     if (e.message === 'NO_ITEMS')                return sendError(res, ERROR_CODES.VALIDATION, 'At least one expense item is required.');
+    if (e.message === 'POLICY_MAX_AMOUNT_EXCEEDED') return sendError(res, ERROR_CODES.VALIDATION, 'An expense item exceeds the active category policy limit.', 400);
+    if (e.message === 'POLICY_RECEIPT_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'A receipt is required for this expense amount under the active policy.', 400);
     if (e.message === 'CANNOT_DELETE')           return sendError(res, ERROR_CODES.VALIDATION, 'Only pending claims can be deleted.');
     if (e.message === 'FILE_STORAGE_NOT_CONFIGURED')
       return sendError(res, ERROR_CODES.SERVER, 'File storage is not configured. Contact your admin.', 503);

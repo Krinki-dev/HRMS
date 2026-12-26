@@ -166,6 +166,7 @@ test('employee document creation rejects an object key owned by another company'
 
 
 test('employee document metadata redacts object keys outside the authenticated company prefix', async () => {
+  let auditData;
   const tx = {
     $queryRaw: async (strings, ...values) => {
       assert.match(strings.join('?'), /FOR SHARE/);
@@ -178,10 +179,50 @@ test('employee document metadata redacts object keys outside the authenticated c
         { id: 'owned-doc', file_url: 'company-a/employee-documents/owned.pdf' },
       ],
     },
+    audit_logs: { create: async ({ data }) => { auditData = data; } },
   };
   const db = { $transaction: async (callback) => callback(tx) };
 
-  const documents = await employeeService.getDocuments(db, 'company-a', 'employee-a');
+  const documents = await employeeService.getDocuments(db, 'company-a', 'employee-a', { userId: 'actor-1', ip: '127.0.0.1' });
   assert.equal(documents.find((document) => document.id === 'foreign-doc').file_url, null);
   assert.equal(documents.find((document) => document.id === 'owned-doc').file_url, 'company-a/employee-documents/owned.pdf');
+  assert.equal(auditData.action, 'view_sensitive');
+  assert.equal(auditData.record_type, 'employee_documents');
+  assert.equal(auditData.user_id, 'actor-1');
+  assert.deepEqual(JSON.parse(auditData.new_values), { employee_id: 'employee-a', documentCount: 2 });
+});
+
+
+test('employee bank-account reads fail closed unless the sensitive access audit commits', async () => {
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employee_bank_accounts: { findMany: async () => [{ id: 'bank-a', account_number: 'encrypted-value' }] },
+    audit_logs: { create: async ({ data }) => { assert.equal(data.action, 'view_sensitive'); assert.equal(data.record_type, 'employee_bank_accounts'); assert.equal(data.user_id, 'actor-a'); } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  const rows = await employeeService.getBankAccounts(db, 'company-a', 'employee-a', { userId: 'actor-a', ip: '127.0.0.1' });
+  assert.equal(rows.length, 1);
+
+  const failingDb = { $transaction: async (callback) => callback({
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employee_bank_accounts: { findMany: async () => [{ id: 'bank-a' }] },
+    audit_logs: { create: async () => { throw new Error('audit storage unavailable'); } },
+  }) };
+  await assert.rejects(employeeService.getBankAccounts(failingDb, 'company-a', 'employee-a', { userId: 'actor-a' }), { message: 'DOCUMENT_ACCESS_AUDIT_FAILED' });
+});
+
+test('employee document downloads write an actor-attributed access audit before returning file metadata', async () => {
+  let auditData;
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employee_documents: { findFirst: async () => ({ id: 'doc-a', file_url: 'company-a/employee-documents/doc-a.pdf' }) },
+    audit_logs: { create: async ({ data }) => { auditData = data; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  const doc = await employeeService.getDocumentFile(db, 'company-a', 'employee-a', 'doc-a', { userId: 'actor-a', ip: '127.0.0.1' });
+  assert.equal(doc.id, 'doc-a');
+  assert.equal(auditData.action, 'view_sensitive');
+  assert.equal(auditData.record_type, 'employee_document_download');
+  assert.equal(auditData.record_id, 'doc-a');
+  assert.deepEqual(JSON.parse(auditData.new_values), { employee_id: 'employee-a', access: 'download' });
 });

@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const BASE_URL = 'http://ci.localhost:4174';
+
+async function waitForServer(child, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`Vite exited early with code ${child.exitCode}`);
+    try { if ((await fetch(BASE_URL)).ok) return; } catch { /* Server is starting. */ }
+    await delay(250);
+  }
+  throw new Error('Vite did not become ready within 30 seconds');
+}
+
+test('Employee self-profile, Payslips and leave application render without the employees.view permission', { timeout: 90000 }, async (t) => {
+  const server = spawn('npm', ['run', 'dev', '--', '--host', '0.0.0.0', '--port', '4174', '--strictPort'], {
+    stdio: 'ignore',
+    shell: process.platform === 'win32',
+  });
+  let browser;
+  t.after(async () => {
+    if (browser) await browser.close();
+    if (server.exitCode === null) {
+      server.kill('SIGTERM');
+      await Promise.race([new Promise((resolve) => server.once('exit', resolve)), delay(3000)]);
+      if (server.exitCode === null) server.kill('SIGKILL');
+    }
+  });
+
+  await waitForServer(server);
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    localStorage.setItem('hrms-auth', JSON.stringify({
+      state: {
+        isLoggedIn: true,
+        user: {
+          id: '00000000-0000-4000-8000-000000000101',
+          name: 'CI Employee',
+          email: 'employee@example.test',
+          role: 'employee',
+          employeeId: '00000000-0000-4000-8000-000000000102',
+          permissions: { employees: { view: false } },
+          is_platform_admin: false,
+          isSetupComplete: true,
+          isFirstLogin: false,
+          tenantId: '00000000-0000-4000-8000-000000000103',
+          subdomain: 'ci',
+        },
+        companyName: 'CI Workspace',
+      },
+      version: 2,
+    }));
+  });
+
+  const requested = [];
+  let leaveSubmission = null;
+  const page = await context.newPage();
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    requested.push(url.pathname);
+    let data = [];
+    if (url.pathname.endsWith('/employees/me')) {
+      data = {
+        id: '00000000-0000-4000-8000-000000000102',
+        firstName: 'CI', lastName: 'Employee', employeeCode: 'CI-001',
+        workEmail: 'employee@example.test', phone: '9999999999',
+        dateOfJoining: '2024-01-15', status: 'active',
+        department: { name: 'Engineering' }, designation: { name: 'Analyst' }, branch: { name: 'Delhi' },
+      };
+    } else if (url.pathname.endsWith('/payroll/my-salary')) {
+      data = { ctcAnnual: 12000000 };
+    } else if (url.pathname.endsWith('/payroll/my-payslips')) {
+      data = [{ id: 'payslip-a', month: 3, year: 2026, basic: 5000000, hra: 1500000, gross: 7000000, pf_employee: 600000, esi_employee: 0, tds: 500000, net_salary: 8500000 }];
+    } else if (url.pathname.endsWith('/leave/types')) {
+      data = [{ id: 'leave-type-a', name: 'Casual Leave', code: 'CL' }];
+    } else if (url.pathname.endsWith('/leave/my')) {
+      data = [];
+    } else if (url.pathname.endsWith('/leave/balances')) {
+      data = [{ leaveType: { id: 'leave-type-a' }, remainingDays: 10 }];
+    } else if (url.pathname.endsWith('/leave/apply') && route.request().method() === 'POST') {
+      leaveSubmission = JSON.parse(route.request().postData() || '{}');
+      data = { id: 'leave-a', status: 'pending' };
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) });
+  });
+
+  await page.goto(`${BASE_URL}/ess/profile`);
+  await page.getByText('My profile', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByText('CI-001', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByText('Engineering', { exact: true }).waitFor({ state: 'visible' });
+
+  await page.goto(`${BASE_URL}/ess/payslips`);
+  await page.getByText('Annual CTC', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByText('₹1,20,000', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('cell', { name: '₹85,000' }).waitFor({ state: 'visible' });
+
+  assert.ok(requested.includes('/api/v1/employees/me'));
+  assert.ok(requested.includes('/api/v1/payroll/my-salary'));
+  assert.ok(requested.includes('/api/v1/payroll/my-payslips'));
+  await page.goto(`${BASE_URL}/ess/leave-apply`);
+  await page.locator('select').first().selectOption('leave-type-a');
+  const dateInputs = page.locator('input[type="date"]');
+  await dateInputs.nth(0).fill('2027-01-05');
+  await dateInputs.nth(1).fill('2027-01-06');
+  await page.locator('textarea').fill('Annual leave');
+  await page.getByRole('button', { name: 'Submit request' }).click();
+  await page.getByText('Your request was submitted successfully.', { exact: false }).waitFor({ state: 'visible' });
+  assert.deepEqual(leaveSubmission, {
+    leaveTypeId: 'leave-type-a', fromDate: '2027-01-05', toDate: '2027-01-06',
+    reason: 'Annual leave', dayType: 'full',
+  });
+
+  assert.equal(requested.some((path) => path === '/api/v1/employees/00000000-0000-4000-8000-000000000102'), false);
+  await context.close();
+});

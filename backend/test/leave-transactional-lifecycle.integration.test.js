@@ -39,6 +39,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
   });
 
   t.after(async () => {
+    await db.audit_logs.deleteMany({ where: { company_id: company.id } });
     await db.attendance.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_applications.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_balances.deleteMany({ where: { employee_id: employee.id } });
@@ -54,6 +55,40 @@ test('Leave application, approval, rejection and cancellation transitions are at
     toDate: `2027-01-${String(day).padStart(2, '0')}`,
     halfDay: false,
     reason,
+  });
+
+  await t.test('concurrent manual accrual is idempotent for each leave type and accrual period', async () => {
+    const monthlyType = await db.leave_types.create({
+      data: {
+        company_id: company.id,
+        name: 'Monthly Idempotent Accrual',
+        code: `MI${suffix}`,
+        accrual_type: 'monthly',
+        accrual_days: 2,
+        min_service_months: 0,
+      },
+    });
+    const periodNow = new Date();
+    periodNow.setMinutes(periodNow.getMinutes() + 330);
+    const year = periodNow.getUTCFullYear();
+    const month = periodNow.getUTCMonth() + 1;
+    const periodKey = `${year}-${String(month).padStart(2, '0')}`;
+    const outcomes = await Promise.all([
+      leaveService.manualAccrue(db, company.id, 'accrual-operator-a'),
+      leaveService.manualAccrue(db, company.id, 'accrual-operator-b'),
+    ]);
+    const balance = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: monthlyType.id, year } },
+    });
+    const ledger = await db.audit_logs.findMany({
+      where: {
+        company_id: company.id, module: 'leave', action: 'manual_accrue',
+        record_type: 'leave_type_period', record_id: `${monthlyType.id}:${periodKey}`,
+      },
+    });
+    assert.equal(balance.accrued, 2, 'one monthly accrual is applied despite concurrent invocations');
+    assert.equal(ledger.length, 1, 'one period ledger claim is committed');
+    assert.ok(outcomes.some((result) => result.skipped > 0), 'the repeated invocation must skip already-accrued type/period rows');
   });
 
   await t.test('application creation and pending-balance reservation commit together', async () => {
@@ -95,6 +130,46 @@ test('Leave application, approval, rejection and cancellation transitions are at
     await assert.rejects(apply(5, 'Sequential overlap should be rejected'), /OVERLAPPING_LEAVE/);
   });
 
+  await t.test('manual correction applies safe leave transitions, balance effects and audit trail atomically', async () => {
+    const application = await apply(8, 'Corrected leave application');
+    const approved = await leaveService.correctLeave(
+      db, application.id, company.id, 'correction-operator', null, true,
+      { status: 'approved', correctionReason: 'HR verified the original leave evidence.' },
+    );
+    assert.equal(approved.status, 'approved');
+
+    const attendance = await db.attendance.findUnique({
+      where: { employee_id_date: { employee_id: employee.id, date: new Date('2027-01-08T00:00:00.000Z') } },
+    });
+    assert.equal(attendance.status, 'on_leave');
+    await assert.rejects(
+      () => leaveService.correctLeave(
+        db, application.id, company.id, 'correction-operator', null, true,
+        { status: 'rejected', correctionReason: 'Invalid reversal attempt.' },
+      ),
+      { message: 'INVALID_CORRECTION_TRANSITION' },
+    );
+
+    const cancelled = await leaveService.correctLeave(
+      db, application.id, company.id, 'correction-operator', null, true,
+      { status: 'cancelled', correctionReason: 'HR reversed the approved leave after review.' },
+    );
+    assert.equal(cancelled.status, 'cancelled');
+    assert.equal(await db.attendance.count({
+      where: { employee_id: employee.id, date: new Date('2027-01-08T00:00:00.000Z') },
+    }), 0);
+
+    const auditRows = await db.audit_logs.findMany({
+      where: { company_id: company.id, module: 'leave', action: 'correction', record_id: application.id },
+      orderBy: { created_at: 'asc' },
+    });
+    assert.equal(auditRows.length, 2);
+    assert.equal(JSON.parse(auditRows[0].old_values).status, 'pending');
+    assert.equal(JSON.parse(auditRows[0].new_values).status, 'approved');
+    assert.equal(JSON.parse(auditRows[0].new_values).correctionReason, 'HR verified the original leave evidence.');
+    assert.equal(JSON.parse(auditRows[1].new_values).status, 'cancelled');
+  });
+
   await t.test('concurrent overlapping applications reserve balance only once', async () => {
     const outcomes = await Promise.allSettled([
       apply(14, 'Concurrent application A'),
@@ -117,8 +192,14 @@ test('Leave application, approval, rejection and cancellation transitions are at
     // this successful Jan 14 reservation adds one more pending day.
     assert.equal(balance.pending, 2);
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
-    assert.equal(mutex.lock_version, 2, 'only the successful reservation commits a mutex version increment');
+    // Jan 5, Jan 8 (later corrected/cancelled), and Jan 14 are three successful reservations.
+    // The rejected duplicate attempts roll back their transaction and do not increment this counter.
+    assert.equal(mutex.lock_version, 3, 'each successful application commits one mutex version increment');
     await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
+    const afterCancel = await db.leave_balances.findUnique({
+      where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },
+    });
+    assert.equal(afterCancel.pending, 1, 'cancelling the Jan 14 pending application releases its reservation');
   });
 
   await t.test('concurrent non-overlapping requests cannot over-reserve a one-day balance', async () => {
