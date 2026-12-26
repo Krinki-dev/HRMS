@@ -36,6 +36,10 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.SERVER, 'Secure document scanning is temporarily unavailable. Try again later.', 503);
     if (e.message === 'NOT_FOUND_OR_NOT_DELETED')
       return sendError(res, ERROR_CODES.NOT_FOUND,  'Employee not found in deleted records.', 404);
+    if (e.message === 'EMPLOYEE_EXIT_COMPLETED')
+      return sendError(res, ERROR_CODES.CONFLICT, 'A completed employee exit cannot be restored. Review the exit settlement instead.', 409);
+    if (e.message === 'INVALID_EMPLOYMENT_STATUS_TRANSITION' || e.message === 'EMPLOYMENT_TERMINATED')
+      return sendError(res, ERROR_CODES.VALIDATION, 'Login and employment status cannot be reactivated after a terminal employment state.', 409);
     if (e.message === 'INVALID_REFERENCE')
       return sendError(res, ERROR_CODES.VALIDATION, 'Department, designation, branch, or reporting manager must belong to this company.', 400);
     if (e.message === 'DUPLICATE_CODE')
