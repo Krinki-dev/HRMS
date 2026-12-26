@@ -44,6 +44,17 @@ test('department removal ignores a foreign-company employee linked through a cor
     employees: {
       count: async ({ where }) => { employeeCountQuery = where; return 0; },
     },
+    job_requisitions: {
+      count: async ({ where }) => {
+        assert.deepEqual(where, {
+          department_id: DEPARTMENT_A,
+          company_id: COMPANY_A,
+          deleted_at: null,
+          status: { in: ['pending_approval', 'approved', 'posted'] },
+        });
+        return 0;
+      },
+    },
   };
   const db = { $transaction: async (callback) => callback(tx) };
 
