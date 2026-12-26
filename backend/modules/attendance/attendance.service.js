@@ -190,7 +190,7 @@ const attendanceService = {
     const where = { employee: { company_id: companyId } };
     if (from !== undefined || to !== undefined) {
       const isValidDate = (value) => typeof value === 'string'
-        && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+        && /^\d{4}-\d{2}-\d{2}$/.test(value)
         && Number.isFinite(new Date(value).getTime())
         && new Date(value).toISOString().slice(0, 10) === value;
       if (!isValidDate(from) || !isValidDate(to) || from > to || date || (month && year)) {
