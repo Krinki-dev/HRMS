@@ -192,7 +192,9 @@ test('Leave application, approval, rejection and cancellation transitions are at
     // this successful Jan 14 reservation adds one more pending day.
     assert.equal(balance.pending, 2);
     const mutex = await db.employee_leave_locks.findUnique({ where: { employee_id: employee.id } });
-    assert.equal(mutex.lock_version, 2, 'only the successful reservation commits a mutex version increment');
+    // Jan 5, Jan 8 (later corrected/cancelled), and Jan 14 are three successful reservations.
+    // The rejected duplicate attempts roll back their transaction and do not increment this counter.
+    assert.equal(mutex.lock_version, 3, 'each successful application commits one mutex version increment');
     await leaveService.cancelLeave(db, applications[0].id, employee.id, company.id);
     const afterCancel = await db.leave_balances.findUnique({
       where: { employee_id_leave_type_id_year: { employee_id: employee.id, leave_type_id: leaveType.id, year: 2027 } },

@@ -2088,3 +2088,10 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Manual accrual advisory lock now returns a Prisma-compatible integer. Period ledger audit remains in the same transaction as accrual; an audit write failure rejects and rolls back the balance changes.
 - Updated regression fixtures for transactional rollback, per-type/year audit payload, six trusted-HR controller checks and the Jan 14 reservation release. No customer balances or applications were changed.
 - CI verification is pending.
+
+
+### Batch 143 — Leave concurrency regression fixture correction (2026-12-26)
+
+- Corrected the Leave transactional lifecycle integration test's expected employee mutex version from 2 to 3. The fixture has already committed three successful applications by that assertion (Jan 5, Jan 8, Jan 14); later correction/cancellation does not decrement the monotonic reservation counter.
+- The first assertion failure aborted the Jan 14 cleanup, which left a pending reservation and caused four subsequent balance assertions to fail as cascading test contamination. No Leave service logic was changed because the observed evidence identified a stale test expectation, not a demonstrated service defect.
+- Re-run the complete Backend Tests workflow to confirm the five Leave lifecycle assertions pass and check for any independent remaining failures.
