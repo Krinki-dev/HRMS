@@ -91,6 +91,42 @@ test('external customer database targets require an exact host allowlist and rej
   }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' });
 });
 
+test('external customer database targets reject IPv4-mapped, private, link-local, multicast and special-purpose IPv6 literals', () => {
+  const base = {
+    db_mode: 'external_cloud',
+    db_url: 'enc:postgresql://client:pw@[2001:4860:4860::8888]:5432/hrms',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  };
+  const env = {
+    CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true',
+    CUSTOMER_DATABASE_ALLOWED_HOSTS: '2001:4860:4860::8888,::ffff:127.0.0.1,fc00::1,fe90::1,ff02::1,2001:db8::1',
+  };
+  const allowed = resolveTenantStorageTarget(tenant(base), { decryptValue, env });
+  assert.equal(new URL(allowed.databaseUrl).hostname, '[2001:4860:4860::8888]');
+
+  for (const host of ['::ffff:127.0.0.1', 'fc00::1', 'fe90::1', 'ff02::1', '2001:db8::1']) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: `enc:postgresql://client:pw/[${host}]:5432/hrms`.replace('/[', '@[') }), {
+      decryptValue, env,
+    }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' }, host);
+  }
+});
+
+test('customer local mode also blocks the AWS IPv6 metadata endpoint', () => {
+  assert.throws(() => resolveTenantStorageTarget(tenant({
+    db_mode: 'local',
+    db_url: null,
+    local_db_type: 'postgres',
+    local_db_host: 'fd00:ec2::254',
+    local_db_port: 5432,
+    local_db_name: 'hrms',
+    local_db_user: 'client',
+    local_db_pass: 'pw',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  }), { env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' });
+});
+
 test('requires a decryptor for encrypted tenant URLs',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',
