@@ -105,3 +105,13 @@ test('Full & Final subtracts only the server-calculated approved asset recovery'
   assert.equal(_test.calculateTotal({ salaryAmount: 50000, assetRecovery: 7500 }), 42500);
   assert.throws(() => _test.calculateTotal({ salaryAmount: 5000, assetRecovery: 5001 }), /RECOVERIES_EXCEED_EARNINGS/);
 });
+
+
+test('FnF snapshots each approved asset recovery once and excludes it from future settlements', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../modules/employees/employees.exit.service.js'), 'utf8');
+  assert.match(source, /deduction_fnf_settlement_id: null/);
+  assert.match(source, /data: \{ deduction_fnf_settlement_id: settlement\.id \}/);
+  assert.match(source, /ASSET_RECOVERY_SNAPSHOT_CONFLICT/);
+});

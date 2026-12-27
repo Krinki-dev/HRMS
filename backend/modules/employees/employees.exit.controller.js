@@ -25,6 +25,7 @@ const messages = {
   SEPARATION_OF_DUTIES_REQUIRED: ['The settlement creator, approver and payment recorder must be different authorised users.', 403],
   INVALID_PAYMENT_REFERENCE: ['A payment reference of up to 120 characters is required.', 400],
   INVALID_PAYMENT_DATE: ['Enter a valid payment date no later than tomorrow.', 400],
+  ASSET_RECOVERY_SNAPSHOT_CONFLICT: ['An approved asset recovery changed during Full & Final finalization. Refresh and try again.', 409],
 };
 
 const wrap = (fn) => async (req, res) => {

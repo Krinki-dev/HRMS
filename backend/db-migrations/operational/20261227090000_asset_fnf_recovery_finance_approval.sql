@@ -20,7 +20,8 @@ ALTER TABLE "asset_allocations"
   ADD COLUMN IF NOT EXISTS "deduction_requested_by" TEXT,
   ADD COLUMN IF NOT EXISTS "deduction_reviewed_by" TEXT,
   ADD COLUMN IF NOT EXISTS "deduction_reviewed_at" TIMESTAMP(3),
-  ADD COLUMN IF NOT EXISTS "deduction_review_note" TEXT;
+  ADD COLUMN IF NOT EXISTS "deduction_review_note" TEXT,
+  ADD COLUMN IF NOT EXISTS "deduction_fnf_settlement_id" TEXT;
 
 ALTER TABLE "fnf_settlements"
   ADD COLUMN IF NOT EXISTS "asset_recovery" INTEGER NOT NULL DEFAULT 0;

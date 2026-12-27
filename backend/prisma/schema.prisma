@@ -1294,6 +1294,7 @@ model asset_allocations {
   deduction_reviewed_by  String?
   deduction_reviewed_at  DateTime?
   deduction_review_note  String?
+  deduction_fnf_settlement_id String?
   allocated_by           String?
   created_at            DateTime  @default(now())
   updated_at            DateTime  @updatedAt

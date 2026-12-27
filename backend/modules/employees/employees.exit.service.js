@@ -188,12 +188,14 @@ const employeeExitService = {
     const [approvedAssetRecoveries, pendingAssetRecoveries] = await Promise.all([
       db.asset_allocations.findMany({
         where: { employee_id: employeeId, returned_at: { not: null }, deduct_from_fnf: true,
-          deduction_status: 'approved', asset: { company_id: companyId, deleted_at: null } },
+          deduction_status: 'approved', deduction_fnf_settlement_id: null,
+          asset: { company_id: companyId, deleted_at: null } },
         select: { id: true, deduction_amount: true, deduction_reviewed_at: true, deduction_review_note: true },
       }),
       db.asset_allocations.findMany({
         where: { employee_id: employeeId, returned_at: { not: null }, deduct_from_fnf: true,
-          deduction_status: 'pending', asset: { company_id: companyId, deleted_at: null } },
+          deduction_status: 'pending', deduction_fnf_settlement_id: null,
+          asset: { company_id: companyId, deleted_at: null } },
         select: { id: true, deduction_amount: true, created_at: true },
       }),
     ]);
@@ -231,8 +233,9 @@ const employeeExitService = {
       if (prior) throw new Error('SETTLEMENT_ALREADY_PROCESSED');
       const approvedAssetRecoveries = await tx.asset_allocations.findMany({
         where: { employee_id: employee.id, returned_at: { not: null }, deduct_from_fnf: true,
-          deduction_status: 'approved', asset: { company_id: companyId, deleted_at: null } },
-        select: { deduction_amount: true },
+          deduction_status: 'approved', deduction_fnf_settlement_id: null,
+          asset: { company_id: companyId, deleted_at: null } },
+        select: { id: true, deduction_amount: true },
       });
       const assetRecovery = approvedAssetRecoveries.reduce((sum, item) => sum + money(item.deduction_amount, 'assetRecovery'), 0);
       const totalPayable = calculateTotal({ ...settlementData, assetRecovery });
@@ -253,6 +256,19 @@ const employeeExitService = {
           created_by: actorId,
         },
       });
+      if (approvedAssetRecoveries.length) {
+        const linked = await tx.asset_allocations.updateMany({
+          where: {
+            id: { in: approvedAssetRecoveries.map((item) => item.id) },
+            employee_id: employee.id,
+            deduction_status: 'approved',
+            deduction_fnf_settlement_id: null,
+            asset: { company_id: companyId, deleted_at: null },
+          },
+          data: { deduction_fnf_settlement_id: settlement.id },
+        });
+        if (linked.count !== approvedAssetRecoveries.length) throw new Error('ASSET_RECOVERY_SNAPSHOT_CONFLICT');
+      }
       logger.info('[EmployeeExit] FnF draft created', { employeeId, companyId, exitId: exit.id, settlementId: settlement.id });
       return settlement;
     }, { isolationLevel: 'Serializable' });
