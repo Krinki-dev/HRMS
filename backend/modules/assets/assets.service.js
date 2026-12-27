@@ -299,6 +299,25 @@ const assetsService = {
     });
   },
 
+  listPendingFnFRecoveries: async (db, companyId) => {
+    const rows = await db.asset_allocations.findMany({
+      where: { returned_at: { not: null }, deduct_from_fnf: true, deduction_status: 'pending',
+        asset: { company_id: companyId, deleted_at: null } },
+      include: { asset: true },
+      orderBy: { returned_at: 'desc' },
+    });
+    const employeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))];
+    const employees = employeeIds.length ? await db.employees.findMany({
+      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true, first_name: true, last_name: true, employee_code: true },
+    }) : [];
+    const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
+    return rows.filter((row) => row.asset && employeeById.has(row.employee_id)).map((row) => ({
+      ...row,
+      employee: employeeById.get(row.employee_id),
+    }));
+  },
+
   approveFnFRecovery: (db, companyId, assetId, allocationId, actorId) =>
     reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 'approved'),
 

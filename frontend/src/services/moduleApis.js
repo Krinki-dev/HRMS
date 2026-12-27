@@ -42,6 +42,9 @@ export const assetsApi = {
   remove:      (id)        => api.delete(`/assets/assets/${id}`).then(r => r.data),
   allocate:    (id, d)     => api.post(`/assets/assets/${id}/allocate`, d).then(r => r.data),
   returnAsset: (id, d)     => api.put(`/assets/assets/${id}/return`, d).then(r => r.data),
+  pendingFnFRecoveries: () => api.get('/assets/assets/fnf-recovery/pending').then(r => r.data),
+  approveFnFRecovery: (assetId, allocationId) => api.post(`/assets/assets/${assetId}/allocations/${allocationId}/fnf-recovery/approve`).then(r => r.data),
+  rejectFnFRecovery: (assetId, allocationId, reviewNote) => api.post(`/assets/assets/${assetId}/allocations/${allocationId}/fnf-recovery/reject`, { reviewNote }).then(r => r.data),
   byEmployee:  (empId)     => api.get(`/assets/assets/employee/${empId}`).then(r => r.data),
 };
 

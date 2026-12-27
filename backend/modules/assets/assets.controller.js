@@ -31,6 +31,7 @@ module.exports = {
   remove:      h(async (req, res) => sendSuccess(res, await svc.remove(req.db, req.user.companyId, req.params.id), 'Deleted.')),
   allocate:    h(async (req, res) => sendSuccess(res, await svc.allocate(req.db, req.user.companyId, req.params.id, { ...req.body, allocatedBy: req.user.id }), 'Asset allocated.')),
   returnAsset: h(async (req, res) => sendSuccess(res, await svc.returnAsset(req.db, req.user.companyId, req.params.id, { ...req.body, actorId: req.user.id }), 'Asset returned.')),
+  listPendingFnFRecoveries: h(async (req, res) => sendSuccess(res, await svc.listPendingFnFRecoveries(req.db, req.user.companyId))),
   approveFnFRecovery: h(async (req, res) => sendSuccess(res, await svc.approveFnFRecovery(req.db, req.user.companyId, req.params.id, req.params.allocationId, req.user.id), 'Asset recovery approved for Full & Final.')),
   rejectFnFRecovery: h(async (req, res) => sendSuccess(res, await svc.rejectFnFRecovery(req.db, req.user.companyId, req.params.id, req.params.allocationId, req.user.id, req.body?.reviewNote), 'Asset recovery rejected.')),
   byEmployee:  h(async (req, res) => sendSuccess(res, await svc.byEmployee(req.db, req.user.companyId, req.params.empId))),
