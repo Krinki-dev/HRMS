@@ -288,3 +288,12 @@ The versioned runner must not apply legacy migrations to a populated database ju
 ## 30. Release migration hook — versioned runner and tenant orchestrator (2026-12-27)
 
 The owner authorized completing the GAP-0003 release code path without reactivating Railway. The root/backend Railway pre-deploy configurations and backend Procfile now call `npm run migrate:release`, which runs the Central versioned migration stream first and then sequentially migrates every unique ready Operational database/schema. Ordinary application startup must remain migration-free. The release command must fail closed on missing baseline adoption, checksum drift, unresolved tenant routing, or any migration error. This is code configuration only; do not import/apply Railway IaC, reactivate accounts, deploy, or connect to live databases without separate approval.
+
+
+## 31. Exact-head code/CI status — GAP-0193 and GAP-0003 (2026-12-27)
+
+GAP-0193's Finance approval workflow is implemented at source and disposable PostgreSQL CI verified. The Finance Review queue, separation-of-duties rule, approve/reject audit fields, approved-only F&F inclusion and one-time settlement linkage are covered. Keep live tenant rollout pending until migration baseline adoption is approved.
+
+GAP-0003 now has versioned Central/Operational manifests, checksum ledger, explicit baseline-version adoption, ready-tenant orchestration and a release hook that fails closed. Exact source head `027d8b8474a9ab44a182d4ce29cd8093cd09d1de` passed Backend Tests 1,087/1,087, Frontend Build, Tenant Migration PostgreSQL Integration and Tenant PostgreSQL Baseline Generation. Do not mark GAP-0003 closed: canonical baseline artifacts/adoption, Operational RLS/security bootstrap, backup/restore and live target acceptance remain open.
+
+Keep the migration layer PostgreSQL/provider-neutral. Do not reactivate or pay Railway, apply infrastructure, or perform live migration/deployment until separately approved. Oracle Cloud is a possible future hosting provider only; verify its actual Always Free quotas, PostgreSQL hosting model, storage/compute limits, network egress and total cost before choosing it.

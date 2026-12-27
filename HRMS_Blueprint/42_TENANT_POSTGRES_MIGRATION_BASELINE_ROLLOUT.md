@@ -147,3 +147,13 @@ replay protection, Aadhaar verification metadata/cleanup and employee-photo cons
 versioned runner sets `SET LOCAL search_path` inside each migration transaction, so these
 files now target the selected shared or dedicated tenant schema. A manifest regression test
 rejects any future Operational SQL containing a hard-coded public schema qualifier.
+
+
+## Batch 178H — exact-head verification (2026-12-27)
+
+At source head `027d8b8474a9ab44a182d4ce29cd8093cd09d1de`, all four automatic PR checks passed:
+Backend Tests #4899 (1,087/1,087; 0 failed/skipped), Frontend Build #1820,
+Tenant Migration PostgreSQL Integration #4240 and Tenant PostgreSQL Baseline Generation
+#996. The Finance recovery, employee-photo-consent and refresh-token replay SQL migrations
+were each applied twice in disposable PostgreSQL CI. This verifies code and disposable
+upgrade behavior only; no customer/production database was migrated.

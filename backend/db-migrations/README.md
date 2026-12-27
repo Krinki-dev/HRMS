@@ -369,3 +369,12 @@ All Operational manifest SQL must be schema-relative: use unqualified table/inde
 names and let the runner's transaction-local `search_path` select the target tenant schema.
 Explicit `public.` qualifiers are prohibited in Operational migrations because they would
 bypass dedicated tenant schemas. Central migrations remain explicitly Central/public.
+
+
+## Exact-head disposable CI evidence
+
+At source head `027d8b8474a9ab44a182d4ce29cd8093cd09d1de`, Backend Tests passed 1,087/1,087
+with no failures/skips; Frontend Build, Tenant Migration PostgreSQL Integration and Tenant
+PostgreSQL Baseline Generation passed. The Finance asset-recovery, employee-photo-consent
+and refresh-token replay SQL migrations each ran twice successfully in disposable PostgreSQL.
+This is not evidence of a production/customer migration or baseline adoption.
