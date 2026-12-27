@@ -1,0 +1,74 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { resolveTarget, readMigrationFiles, applyMigrations } = require('../scripts/migration-runner');
+
+function withDirectory(run) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hrms-versioned-migrations-'));
+  try { run(directory); } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+}
+
+test('versioned migration target requires an explicit target and target-specific URL', () => {
+  assert.throws(() => resolveTarget(undefined, {}), /MIGRATION_TARGET_REQUIRED/);
+  assert.throws(() => resolveTarget('central', {}), /MIGRATION_DATABASE_URL_REQUIRED/);
+  assert.throws(() => resolveTarget('operational', { DEV_TENANT_DATABASE_URL: 'postgres://tenant' }), /OPERATIONAL_MIGRATION_SCHEMA_REQUIRED/);
+  assert.deepEqual(resolveTarget('central', { CENTRAL_DIRECT_URL: 'postgres://central' }),
+    { target: 'central', connectionString: 'postgres://central', schema: 'public', ledger: 'hrms_central_schema_migrations' });
+  assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', MIGRATION_SCHEMA: 'tenant_a' }).schema, 'tenant_a');
+});
+
+test('migration files require immutable timestamped names and non-empty SQL', () => {
+  withDirectory((directory) => {
+    assert.throws(() => readMigrationFiles(directory), /NO_VERSIONED_MIGRATIONS/);
+    fs.writeFileSync(path.join(directory, 'not-versioned.sql'), 'SELECT 1;');
+    assert.throws(() => readMigrationFiles(directory), /INVALID_MIGRATION_FILENAME/);
+  });
+  withDirectory((directory) => {
+    fs.writeFileSync(path.join(directory, '20261227090000_example.sql'), 'SELECT 1;');
+    const [migration] = readMigrationFiles(directory);
+    assert.match(migration.checksum, /^[a-f0-9]{64}$/);
+    assert.equal(migration.name, '20261227090000_example.sql');
+  });
+});
+
+test('versioned runner serializes a release, records successful SQL and skips identical checksums', async () => {
+  const statements = [];
+  const ledger = new Map();
+  const client = {
+    async query(sql, params = []) {
+      statements.push(sql);
+      if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      if (sql.startsWith('SELECT migration_name')) return { rows: [...ledger].map(([migration_name, checksum]) => ({ migration_name, checksum })) };
+      if (sql.startsWith('INSERT INTO')) { ledger.set(params[0], params[1]); return { rows: [] }; }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const pool = { connect: async () => client };
+  const migration = { name: '20261227090000_example.sql', checksum: 'a'.repeat(64), sql: 'CREATE TABLE sample (id integer);' };
+  const first = await applyMigrations({ pool, target: 'operational', schema: 'public', migrations: [migration] });
+  const second = await applyMigrations({ pool, target: 'operational', schema: 'public', migrations: [migration] });
+  assert.deepEqual(first.applied, [migration.name]);
+  assert.deepEqual(second.applied, []);
+  assert.equal(second.skipped, 1);
+  assert.ok(statements.includes('BEGIN'));
+  assert.ok(statements.includes('COMMIT'));
+});
+
+test('versioned runner refuses checksum drift for an already applied migration', async () => {
+  const migration = { name: '20261227090000_example.sql', checksum: 'b'.repeat(64), sql: 'SELECT 2;' };
+  const client = {
+    async query(sql) {
+      if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      if (sql.startsWith('SELECT migration_name')) return { rows: [{ migration_name: migration.name, checksum: 'a'.repeat(64) }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  await assert.rejects(applyMigrations({ pool: { connect: async () => client }, target: 'central', schema: 'public', migrations: [migration] }),
+    /MIGRATION_CHECKSUM_MISMATCH/);
+});

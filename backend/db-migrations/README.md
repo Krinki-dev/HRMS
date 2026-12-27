@@ -290,3 +290,25 @@ metadata to returned asset allocations and an approved-recovery snapshot to Full
 Existing flagged amounts are moved to pending review, never auto-approved. The migration
 targets one Operational PostgreSQL schema only and must not be run against Central.
 It is not automatically executed by the current release hook.
+
+
+## Versioned release migration runner (code groundwork)
+
+`backend/scripts/migration-runner.js` is the checksum-tracked runner for separate
+Central and Operational streams. It requires an explicit target, selects a target-specific
+direct URL, requires an explicit Operational schema, takes a PostgreSQL advisory lock,
+records successful migrations in a target-specific ledger, executes each SQL file and its
+ledger entry in one transaction, skips identical checksums, and aborts on checksum drift.
+
+- Central: `backend/db-migrations/central/` is intentionally empty until historical SQL
+  has been reconciled into an immutable ordered history and baseline adoption is verified.
+  The runner refuses an empty stream.
+- Operational: `backend/db-migrations/operational/` contains the Finance-approved asset
+  recovery migration. It targets one explicit database/schema; it is not an all-tenant
+  orchestrator.
+- Local command: `MIGRATION_SCHEMA=public node scripts/migration-runner.js --target=operational`.
+
+The runner is not wired into Railway's release command. Central history, complete
+Operational RLS/security bootstrap, populated-installation baseline adoption, and
+per-tenant migration orchestration are still release blockers. No database was accessed
+or modified by adding this code.

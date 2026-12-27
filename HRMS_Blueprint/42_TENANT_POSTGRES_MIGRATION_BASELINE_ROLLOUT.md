@@ -76,3 +76,17 @@ The owner selected versioned migrations before each application release.
 **Not yet complete:** the pre-deploy command still invokes the existing single-file Central migration script; it does not yet represent the full Central migration history or tenant Operational migration chain. The Operational Prisma baseline remains a review-only artifact until its RLS, policies, functions, triggers, grants and application-role bootstrap are included and tested. Existing installations also need a verified schema-equivalence and baseline-adoption path. GAP-0003 therefore remains OPEN / partially mitigated.
 
 **Release safety:** a pre-deploy migration failure must abort the release. Do not deploy this configuration until the migration script, migration target, database role, backup/restore evidence and migration contents have been independently reviewed. No production/customer migration or deployment was performed by this tranche.
+
+
+## Batch 178B — versioned migration runner groundwork (2026-12-27)
+
+A source-controlled runner now separates Central and Operational migration histories,
+requires explicit target selection and Operational schema targeting, uses PostgreSQL
+advisory locks, records SHA-256 checksums, executes migration SQL and ledger insertion
+transactionally, skips unchanged applied migrations, and rejects checksum drift.
+
+It is not enabled in Railway release configuration. The Central stream is intentionally
+empty until legacy SQL history and populated-installation baseline adoption are reconciled.
+Operational rollout still requires the full security/RLS bootstrap, verified adoption for
+existing databases, and orchestration across every tenant database/schema. The current
+Finance asset-recovery migration is additive and has not been executed.

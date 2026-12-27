@@ -1,0 +1,124 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const TARGETS = Object.freeze({
+  central: {
+    ledger: 'hrms_central_schema_migrations',
+    urlVariables: ['CENTRAL_DIRECT_URL', 'CENTRAL_DATABASE_URL'],
+    schemaRequired: false,
+  },
+  operational: {
+    ledger: 'hrms_operational_schema_migrations',
+    urlVariables: ['OPERATIONAL_DIRECT_URL', 'DEV_TENANT_DIRECT_URL', 'DEV_TENANT_DATABASE_URL'],
+    schemaRequired: true,
+  },
+});
+
+function quoteIdentifier(value) {
+  if (typeof value !== 'string' || !/^[a-z_][a-z0-9_]*$/i.test(value)) throw new Error('INVALID_MIGRATION_SCHEMA');
+  return '"' + value.replace(/"/g, '""') + '"';
+}
+
+function resolveTarget(target, env = process.env) {
+  const definition = TARGETS[target];
+  if (!definition) throw new Error('MIGRATION_TARGET_REQUIRED');
+  const connectionString = definition.urlVariables.map((key) => env[key]).find((value) => typeof value === 'string' && value.trim());
+  if (!connectionString) throw new Error('MIGRATION_DATABASE_URL_REQUIRED');
+  const schema = target === 'central' ? (env.MIGRATION_SCHEMA || 'public') : env.MIGRATION_SCHEMA;
+  if (definition.schemaRequired && !schema) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
+  quoteIdentifier(schema);
+  return { target, connectionString, schema, ledger: definition.ledger };
+}
+
+function readMigrationFiles(directory) {
+  if (!fs.existsSync(directory) || !fs.statSync(directory).isDirectory()) throw new Error('MIGRATION_DIRECTORY_MISSING');
+  const names = fs.readdirSync(directory).filter((name) => name.endsWith('.sql')).sort();
+  if (names.length === 0) throw new Error('NO_VERSIONED_MIGRATIONS');
+  return names.map((name) => {
+    if (!/^\d{14}_[a-z0-9_]+\.sql$/.test(name)) throw new Error('INVALID_MIGRATION_FILENAME: ' + name);
+    const sql = fs.readFileSync(path.join(directory, name), 'utf8');
+    if (!sql.trim()) throw new Error('EMPTY_MIGRATION: ' + name);
+    if (/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im.test(sql)) throw new Error('MIGRATION_MUST_NOT_MANAGE_TRANSACTION: ' + name);
+    return { name, sql, checksum: crypto.createHash('sha256').update(sql, 'utf8').digest('hex') };
+  });
+}
+
+async function applyMigrations({ pool, target, schema, ledger, migrations }) {
+  const schemaSql = quoteIdentifier(schema);
+  const ledgerSql = schemaSql + '.' + quoteIdentifier(ledger || TARGETS[target]?.ledger || '');
+  const client = await pool.connect();
+  const lockKey = 'hrms:' + target + ':' + schema;
+  let locked = false;
+  const applied = [];
+  try {
+    const schemaExists = await client.query('SELECT schema_name FROM information_schema.schemata WHERE schema_name = $1', [schema]);
+    if (!schemaExists.rows.length) throw new Error('MIGRATION_SCHEMA_NOT_FOUND');
+    await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+    locked = true;
+    await client.query('SET search_path TO ' + schemaSql + ', public');
+    await client.query(
+      'CREATE TABLE IF NOT EXISTS ' + ledgerSql + ' (' +
+      'migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now(), execution_ms INTEGER NOT NULL)'
+    );
+    const history = await client.query('SELECT migration_name, checksum FROM ' + ledgerSql);
+    const existing = new Map(history.rows.map((row) => [row.migration_name, String(row.checksum).trim()]));
+    for (const migration of migrations) {
+      const prior = existing.get(migration.name);
+      if (prior) {
+        if (prior !== migration.checksum) throw new Error('MIGRATION_CHECKSUM_MISMATCH: ' + migration.name);
+        continue;
+      }
+      const started = Date.now();
+      await client.query('BEGIN');
+      try {
+        await client.query(migration.sql);
+        await client.query(
+          'INSERT INTO ' + ledgerSql + ' (migration_name, checksum, execution_ms) VALUES ($1, $2, $3)',
+          [migration.name, migration.checksum, Math.max(0, Date.now() - started)]
+        );
+        await client.query('COMMIT');
+        applied.push(migration.name);
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      }
+    }
+    return { target, schema, applied, skipped: migrations.length - applied.length };
+  } finally {
+    if (locked) await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]).catch(() => {});
+    client.release();
+  }
+}
+
+async function main(argv = process.argv.slice(2), env = process.env) {
+  const args = Object.fromEntries(argv.filter((arg) => arg.startsWith('--')).map((arg) => {
+    const [key, ...value] = arg.slice(2).split('=');
+    return [key, value.join('=')];
+  }));
+  const target = args.target || env.MIGRATION_TARGET;
+  if (args.schema) env.MIGRATION_SCHEMA = args.schema;
+  const config = resolveTarget(target, env);
+  const directory = path.resolve(__dirname, '../db-migrations', config.target);
+  const migrations = readMigrationFiles(directory);
+  const { Pool } = require('pg');
+  const pool = new Pool({ connectionString: config.connectionString, max: 1 });
+  try {
+    const result = await applyMigrations({ pool, ...config, migrations });
+    console.log('[Migration] ' + result.target + '/' + result.schema + ': applied=' + result.applied.length + ', unchanged=' + result.skipped);
+  } finally {
+    await pool.end();
+  }
+}
+
+if (require.main === module) {
+  require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+  main().catch((error) => {
+    console.error('[Migration] BLOCKED: ' + error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { TARGETS, quoteIdentifier, resolveTarget, readMigrationFiles, applyMigrations, main };
