@@ -407,8 +407,11 @@ export default function AssetsPage() {
                 <span className="text-xs font-bold text-red-700 uppercase">Deduct recovery cost from F&F</span>
               </label>
               {returnForm.deductFromFnF && (
-                <Input label="Recovery Amount (₹) *" type="number" value={returnForm.deductionAmount}
-                  onChange={e => setReturnForm(p => ({ ...p, deductionAmount: e.target.value }))} />
+                <>
+                  <Input label="Recovery Amount (₹) *" type="number" value={returnForm.deductionAmount}
+                    onChange={e => setReturnForm(p => ({ ...p, deductionAmount: e.target.value }))} />
+                  <p className="text-xs text-amber-700">This amount will be sent to Finance for approval. It will not be deducted from Full & Final unless Finance approves it.</p>
+                </>
               )}
             </div>
           )}

@@ -33,7 +33,7 @@ async function reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 
     const updated = await tx.asset_allocations.updateMany({
       where: { id: allocation.id, asset_id: assetId, returned_at: { not: null }, deduct_from_fnf: true,
         deduction_status: 'pending', deduction_requested_by: { not: actorId } },
-      data: { deduction_status: decision, deduction_approved_by: actorId, deduction_approved_at: new Date(),
+      data: { deduction_status: decision, deduction_reviewed_by: actorId, deduction_reviewed_at: new Date(),
         deduction_review_note: reviewNote == null ? null : String(reviewNote).trim().slice(0, 1000) || null },
     });
     if (updated.count !== 1) throw new Error('FNF_RECOVERY_NOT_PENDING');
@@ -280,8 +280,8 @@ const assetsService = {
           deduction_amount: recovery.amount,
           deduction_status: recovery.status,
           deduction_requested_by: recovery.requested ? actorId : null,
-          deduction_approved_by: null,
-          deduction_approved_at: null,
+          deduction_reviewed_by: null,
+          deduction_reviewed_at: null,
           deduction_review_note: null,
         },
       });

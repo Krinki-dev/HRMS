@@ -18,8 +18,8 @@ $migration$;
 ALTER TABLE "asset_allocations"
   ADD COLUMN IF NOT EXISTS "deduction_status" TEXT NOT NULL DEFAULT 'not_requested',
   ADD COLUMN IF NOT EXISTS "deduction_requested_by" TEXT,
-  ADD COLUMN IF NOT EXISTS "deduction_approved_by" TEXT,
-  ADD COLUMN IF NOT EXISTS "deduction_approved_at" TIMESTAMP(3),
+  ADD COLUMN IF NOT EXISTS "deduction_reviewed_by" TEXT,
+  ADD COLUMN IF NOT EXISTS "deduction_reviewed_at" TIMESTAMP(3),
   ADD COLUMN IF NOT EXISTS "deduction_review_note" TEXT;
 
 ALTER TABLE "fnf_settlements"

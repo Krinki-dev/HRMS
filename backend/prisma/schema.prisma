@@ -1291,8 +1291,8 @@ model asset_allocations {
   deduction_amount       Int?
   deduction_status       String    @default("not_requested")
   deduction_requested_by String?
-  deduction_approved_by  String?
-  deduction_approved_at  DateTime?
+  deduction_reviewed_by  String?
+  deduction_reviewed_at  DateTime?
   deduction_review_note  String?
   allocated_by           String?
   created_at            DateTime  @default(now())

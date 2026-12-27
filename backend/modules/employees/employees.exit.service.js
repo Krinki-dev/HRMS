@@ -189,7 +189,7 @@ const employeeExitService = {
       db.asset_allocations.findMany({
         where: { employee_id: employeeId, returned_at: { not: null }, deduct_from_fnf: true,
           deduction_status: 'approved', asset: { company_id: companyId, deleted_at: null } },
-        select: { id: true, deduction_amount: true, deduction_approved_at: true, deduction_review_note: true },
+        select: { id: true, deduction_amount: true, deduction_reviewed_at: true, deduction_review_note: true },
       }),
       db.asset_allocations.findMany({
         where: { employee_id: employeeId, returned_at: { not: null }, deduct_from_fnf: true,
