@@ -37,8 +37,7 @@ function resolveTarget(target, env = process.env) {
 
 function normalizeMigrationSql(rawSql, name) {
   let sql = String(rawSql || '');
-  const leadingComments = /^\s*(?:(?:--[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/\s*))*/;
-  const hasOuterBegin = new RegExp('^\\\\s*(?:(?:--[^\\\\n]*(?:\\\\n|$))|(?:/\\\\*[\\\\s\\\\S]*?\\\\*/\\\\s*))*BEGIN(?:\\\\s+TRANSACTION)?\\\\s*;', 'i').test(sql);
+  const hasOuterBegin = /^\s*(?:(?:--[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/\s*))*BEGIN(?:\s+TRANSACTION)?\s*;/i.test(sql);
   const hasOuterCommit = /COMMIT\s*;\s*(?:(?:--[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/\s*))*$/i.test(sql);
   if (hasOuterBegin !== hasOuterCommit) throw new Error('MIGRATION_TRANSACTION_WRAPPER_INVALID: ' + name);
   if (hasOuterBegin) {
