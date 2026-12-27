@@ -281,3 +281,12 @@ The old `backend/db-migrations` directory contains Central, tenant-operational, 
 For an existing installation, the release process must first establish schema equivalence and migration history. A baseline may be adopted only after a verified backup and an explicit comparison proves that the database already contains the baseline's effects. Never mark a migration applied merely to bypass a failure. Rollback planning must use a tested forward fix or verified restore; generic down-SQL is not assumed safe.
 
 No database was migrated and no deployment was performed as part of this code change.
+
+
+## Operational Finance-approved asset recovery
+
+`operational/20261227090000_asset_fnf_recovery_finance_approval.sql` adds Finance review
+metadata to returned asset allocations and an approved-recovery snapshot to Full & Final.
+Existing flagged amounts are moved to pending review, never auto-approved. The migration
+targets one Operational PostgreSQL schema only and must not be run against Central.
+It is not automatically executed by the current release hook.

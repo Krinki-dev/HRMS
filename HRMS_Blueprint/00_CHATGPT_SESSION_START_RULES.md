@@ -264,3 +264,10 @@ The owner selected Option A for GAP-0003: PostgreSQL migrations are to be versio
 Batch 177 moved the existing Central schema migration command to Railway `preDeployCommand` in both Railway configuration files and added a one-time Procfile `release` process. Railway `startCommand` and Procfile `web` now start only the application server. A regression test protects this boundary.
 
 This is only release-lifecycle groundwork. The invoked script still applies one legacy Central SQL file; the complete Central migration ledger, tenant Operational migration orchestration, full RLS/security baseline, populated-install baseline adoption, checksum verification and tested rollback/forward-recovery path remain open. Keep GAP-0003 P0 open. Do not run a migration or deploy without separate explicit approval. Never automatically sweep the mixed historical `backend/db-migrations` directory into one database target.
+
+
+## 27. Owner approval — Finance review for asset FnF recovery (2026-12-27)
+
+The owner selected Option 2 for GAP-0193: an asset-return recovery amount is recorded as pending and must be approved by an authorized Finance user before inclusion in Full & Final. The built-in Accountant role is the default Finance approver; Super Admin may also hold the dedicated permission. The requester cannot approve their own request. Pending/rejected amounts are not deducted. The approved amount is snapshotted server-side when the FnF draft is created; further review is blocked after draft creation.
+
+The owner authorized implementation of this workflow and its directly related Operational SQL migration in the existing PR #34 branch. Do not execute the migration against any live/customer database without separate approval.
