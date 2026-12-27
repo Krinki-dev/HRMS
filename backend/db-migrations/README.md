@@ -363,3 +363,9 @@ baseline has been adopted in this repository or against a live database.
 Schema fingerprints normalize the target schema identifier to a stable placeholder, so
 equivalent dedicated tenant schemas can be compared against the same reviewed baseline
 without treating their schema names as structural differences.
+
+
+All Operational manifest SQL must be schema-relative: use unqualified table/index/function
+names and let the runner's transaction-local `search_path` select the target tenant schema.
+Explicit `public.` qualifiers are prohibited in Operational migrations because they would
+bypass dedicated tenant schemas. Central migrations remain explicitly Central/public.

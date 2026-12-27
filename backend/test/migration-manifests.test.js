@@ -19,4 +19,5 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   assert.ok(!central.some((item) => item.name.includes('inventory')));
   assert.ok(!central.some((item) => item.name.includes('classification_preview')));
   assert.ok(operational.some((item) => item.name.includes('asset_fnf_recovery_finance_approval')));
+  assert.ok(operational.every((item) => !/\\bpublic\\./i.test(item.sql)), 'Operational migrations must honor the target schema search_path');
 });

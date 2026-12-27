@@ -138,3 +138,12 @@ This is source configuration only. No Railway project was imported, no service c
 was applied, no account was reactivated, and no deployment/migration was run. Until every
 target has a verified baseline adoption and the Operational RLS/security baseline is complete,
 the new release hook will intentionally abort rather than guess.
+
+
+## Batch 178G — schema-relative Operational migration SQL (2026-12-27)
+
+Removed hard-coded `public.` qualifiers from the Operational migrations for refresh-token
+replay protection, Aadhaar verification metadata/cleanup and employee-photo consent. The
+versioned runner sets `SET LOCAL search_path` inside each migration transaction, so these
+files now target the selected shared or dedicated tenant schema. A manifest regression test
+rejects any future Operational SQL containing a hard-coded public schema qualifier.
