@@ -1,0 +1,57 @@
+{
+  "target": "operational",
+  "migrations": [
+    {
+      "name": "20261207000000_refresh_token_replay_guard.sql",
+      "file": "../20261207_refresh_token_replay_guard.sql"
+    },
+    {
+      "name": "20261210000100_aadhaar_verification_requested_flag.sql",
+      "file": "../20261210_add_aadhaar_verification_requested_flag.sql"
+    },
+    {
+      "name": "20261210000200_legacy_aadhaar_draft_cleanup.sql",
+      "file": "../20261210_remove_legacy_hr_aadhaar_draft_data.sql"
+    },
+    {
+      "name": "20261210000300_candidate_employee_conversion.sql",
+      "file": "../20261210_candidate_employee_conversion.sql"
+    },
+    {
+      "name": "20261210000400_employee_fnf_approval_payment.sql",
+      "file": "../20261210_employee_fnf_approval_payment.sql"
+    },
+    {
+      "name": "20261214000100_employee_leave_locks.sql",
+      "file": "../20261214_employee_leave_locks.sql"
+    },
+    {
+      "name": "20261214000200_leave_attendance_provenance.sql",
+      "file": "../20261214_leave_attendance_provenance.sql"
+    },
+    {
+      "name": "20261214000300_leave_overlap_exclusion.sql",
+      "file": "../20261214_leave_overlap_exclusion.sql"
+    },
+    {
+      "name": "20261215000000_payroll_publication_delivery_ledger.sql",
+      "file": "../20261215_payroll_publication_delivery_ledger.sql"
+    },
+    {
+      "name": "20261216000000_employee_shifts_soft_delete.sql",
+      "file": "../20261216_employee_shifts_soft_delete.sql"
+    },
+    {
+      "name": "20261219000000_user_token_version.sql",
+      "file": "../20261219_user_token_version.sql"
+    },
+    {
+      "name": "20261222000000_employee_photo_consent.sql",
+      "file": "../20261222_employee_photo_consent.sql"
+    },
+    {
+      "name": "20261227090000_asset_fnf_recovery_finance_approval.sql",
+      "file": "20261227090000_asset_fnf_recovery_finance_approval.sql"
+    }
+  ]
+}

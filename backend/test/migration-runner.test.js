@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { resolveTarget, readMigrationFiles, applyMigrations } = require('../scripts/migration-runner');
+const { resolveTarget, normalizeMigrationSql, readMigrationFiles, applyMigrations } = require('../scripts/migration-runner');
 
 function withDirectory(run) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hrms-versioned-migrations-'));
@@ -74,4 +74,31 @@ test('versioned runner refuses checksum drift for an already applied migration',
   };
   await assert.rejects(applyMigrations({ pool: { connect: async () => client }, target: 'central', schema: 'public', migrations: [migration] }),
     /MIGRATION_CHECKSUM_MISMATCH/);
+});
+
+
+test('migration loader reads an ordered manifest without copying legacy SQL files', () => {
+  withDirectory((root) => {
+    const directory = path.join(root, 'operational');
+    fs.mkdirSync(directory);
+    fs.writeFileSync(path.join(root, '20261227090000_example.sql'), 'BEGIN; SELECT 1; COMMIT;');
+    fs.writeFileSync(path.join(directory, 'manifest.json'), JSON.stringify({
+      migrations: [{ name: '20261227090000_example.sql', file: '../20261227090000_example.sql' }],
+    }));
+    const [migration] = readMigrationFiles(directory);
+    assert.equal(migration.sql.trim(), 'SELECT 1;');
+    assert.match(migration.checksum, /^[a-f0-9]{64}$/);
+  });
+});
+
+test('migration loader blocks manifest path traversal and malformed transaction wrappers', () => {
+  withDirectory((root) => {
+    const directory = path.join(root, 'central');
+    fs.mkdirSync(directory);
+    fs.writeFileSync(path.join(directory, 'manifest.json'), JSON.stringify({
+      migrations: [{ name: '20261227090000_example.sql', file: '../../outside.sql' }],
+    }));
+    assert.throws(() => readMigrationFiles(directory), /MIGRATION_PATH_OUTSIDE_ROOT/);
+  });
+  assert.throws(() => normalizeMigrationSql('BEGIN; SELECT 1;', 'bad.sql'), /MIGRATION_TRANSACTION_WRAPPER_INVALID/);
 });

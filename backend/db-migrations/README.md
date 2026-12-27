@@ -327,3 +327,14 @@ This is code groundwork only. It is not connected to Railway's release hook, and
 Central history remains intentionally empty until legacy migrations and baseline adoption
 are reconciled. Customer-managed DB modes remain subject to the existing disabled-by-default
 network policy and allowlist. No live Central or tenant database was accessed.
+
+
+## Migration stream manifests
+
+The `central/manifest.json` and `operational/manifest.json` files are the explicit
+ordered allowlists for executable migrations. They reference the existing root-level SQL
+files by relative path; source SQL is not duplicated. Read-only inventory/preview scripts
+are excluded. The broad consolidated Central upgrade file is retained as legacy reference
+and excluded from the chain because it overlaps granular Central migrations. The loader
+normalizes only an outer BEGIN/COMMIT wrapper so the runner can atomically commit SQL and
+its checksum ledger row together; nested transaction control remains rejected.

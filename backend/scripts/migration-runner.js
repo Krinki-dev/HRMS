@@ -33,18 +33,50 @@ function resolveTarget(target, env = process.env) {
   return { target, connectionString, schema, ledger: definition.ledger };
 }
 
+function normalizeMigrationSql(rawSql, name) {
+  let sql = String(rawSql || '');
+  const hasOuterBegin = /^\s*BEGIN(?:\s+TRANSACTION)?\s*;\s*/i.test(sql);
+  const hasOuterCommit = /\s*COMMIT\s*;\s*(?:--[^\n]*(?:\n|$)\s*)*$/.test(sql);
+  if (hasOuterBegin !== hasOuterCommit) throw new Error('MIGRATION_TRANSACTION_WRAPPER_INVALID: ' + name);
+  if (hasOuterBegin) {
+    sql = sql.replace(/^\s*BEGIN(?:\s+TRANSACTION)?\s*;\s*/i, '');
+    sql = sql.replace(/\s*COMMIT\s*;\s*(?:--[^\n]*(?:\n|$)\s*)*$/, '');
+  }
+  if (/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im.test(sql)) throw new Error('MIGRATION_MUST_NOT_MANAGE_TRANSACTION: ' + name);
+  if (!sql.trim()) throw new Error('EMPTY_MIGRATION: ' + name);
+  return sql;
+}
+
 function readMigrationFiles(directory) {
   if (!fs.existsSync(directory) || !fs.statSync(directory).isDirectory()) throw new Error('MIGRATION_DIRECTORY_MISSING');
-  const names = fs.readdirSync(directory).filter((name) => name.endsWith('.sql')).sort();
-  if (names.length === 0) throw new Error('NO_VERSIONED_MIGRATIONS');
-  return names.map((name) => {
-    if (!/^\d{14}_[a-z0-9_]+\.sql$/.test(name)) throw new Error('INVALID_MIGRATION_FILENAME: ' + name);
-    const sql = fs.readFileSync(path.join(directory, name), 'utf8');
-    if (!sql.trim()) throw new Error('EMPTY_MIGRATION: ' + name);
-    if (/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im.test(sql)) throw new Error('MIGRATION_MUST_NOT_MANAGE_TRANSACTION: ' + name);
+  const rootDirectory = path.resolve(directory, '..');
+  const manifestPath = path.join(directory, 'manifest.json');
+  let entries;
+  if (fs.existsSync(manifestPath)) {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    if (!manifest || !Array.isArray(manifest.migrations)) throw new Error('INVALID_MIGRATION_MANIFEST');
+    entries = manifest.migrations;
+  } else {
+    entries = fs.readdirSync(directory).filter((name) => name.endsWith('.sql')).sort()
+      .map((name) => ({ name, file: name }));
+  }
+  if (entries.length === 0) throw new Error('NO_VERSIONED_MIGRATIONS');
+  return entries.map((entry) => {
+    const name = entry?.name;
+    const relativeFile = entry?.file;
+    if (typeof name !== 'string' || !/^\d{14}_[a-z0-9_]+\.sql$/.test(name)) throw new Error('INVALID_MIGRATION_FILENAME: ' + String(name));
+    if (typeof relativeFile !== 'string' || path.isAbsolute(relativeFile)) throw new Error('INVALID_MIGRATION_PATH: ' + name);
+    const filePath = path.resolve(directory, relativeFile);
+    const relativeToRoot = path.relative(rootDirectory, filePath);
+    if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot) || !filePath.endsWith('.sql')) {
+      throw new Error('MIGRATION_PATH_OUTSIDE_ROOT: ' + name);
+    }
+    const rawSql = fs.readFileSync(filePath, 'utf8');
+    const sql = normalizeMigrationSql(rawSql, name);
     return { name, sql, checksum: crypto.createHash('sha256').update(sql, 'utf8').digest('hex') };
   });
 }
+
 
 async function applyMigrations({ pool, target, schema, ledger, migrations }) {
   const schemaSql = quoteIdentifier(schema);
@@ -128,4 +160,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { TARGETS, quoteIdentifier, resolveTarget, readMigrationFiles, applyMigrations, main };
+module.exports = { TARGETS, quoteIdentifier, resolveTarget, normalizeMigrationSql, readMigrationFiles, applyMigrations, main };
