@@ -42,7 +42,7 @@ test('versioned runner serializes a release, records successful SQL and skips id
     async query(sql, params = []) {
       statements.push(sql);
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
-      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1' }] };
+      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1', baseline_version: '20261227090000_example.sql' }] };
       if (sql.startsWith('SELECT checksum')) {
         const migrationName = params[0];
         return { rows: ledger.has(migrationName) ? [{ checksum: ledger.get(migrationName) }] : [] };
@@ -125,7 +125,8 @@ test('baseline adoption refuses a catalog that does not match the approved finge
   };
   await assert.rejects(adoptBaseline({
     pool: { connect: async () => client },
-    target: 'central', schema: 'public', baselineId: 'baseline-v1',
+    target: 'central', schema: 'public', baselineId: 'baseline-v1', baselineVersion: '20261227090000_example.sql',
     expectedFingerprint: 'a'.repeat(64), adoptedBy: 'release-review',
+    migrations: [{ name: '20261227090000_example.sql', checksum: 'b'.repeat(64), sql: 'SELECT 1;' }],
   }), /MIGRATION_BASELINE_FINGERPRINT_MISMATCH/);
 });

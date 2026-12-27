@@ -347,7 +347,11 @@ baseline-adoption record. First run `node scripts/migration-runner.js --target=o
 --schema=public --print-fingerprint` and compare the fingerprint with the independently
 reviewed canonical baseline artifact. Only after exact equivalence is established may an
 operator run `--adopt-baseline --baseline-id=<approved-id>
---expected-fingerprint=<sha256> --adopted-by=<reviewer>`. The same process applies to
+--baseline-version=<last-known-applied-migration-or-baseline>
+--expected-fingerprint=<sha256> --adopted-by=<reviewer>`. The baseline version must be
+`baseline` for a schema before the first manifest migration, or the exact final migration
+name whose post-migration catalog fingerprint was reviewed. The runner records checksums
+for every migration through that version so it will not replay old SQL against an existing schema. The same process applies to
 Central. This records the fingerprint and reviewer; it does not change application tables.
 
 A changed/unknown schema must not be adopted by guessing. The fingerprint covers tables,

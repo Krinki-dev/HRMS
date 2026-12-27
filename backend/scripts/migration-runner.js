@@ -110,37 +110,63 @@ async function computeSchemaFingerprint(client, schema) {
   return { fingerprint: crypto.createHash('sha256').update(serialized, 'utf8').digest('hex'), catalog };
 }
 
-async function adoptBaseline({ pool, target, schema, baseline, baselineId, expectedFingerprint, adoptedBy }) {
+async function adoptBaseline({ pool, target, schema, baseline, ledger, baselineId, baselineVersion, expectedFingerprint, adoptedBy, migrations }) {
   if (typeof baselineId !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(baselineId)) throw new Error('MIGRATION_BASELINE_ID_REQUIRED');
   if (typeof expectedFingerprint !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedFingerprint)) throw new Error('MIGRATION_BASELINE_FINGERPRINT_REQUIRED');
   if (typeof adoptedBy !== 'string' || !adoptedBy.trim() || adoptedBy.length > 128) throw new Error('MIGRATION_BASELINE_ADOPTED_BY_REQUIRED');
+  if (typeof baselineVersion !== 'string' || !migrations?.length) throw new Error('MIGRATION_BASELINE_VERSION_REQUIRED');
+  if (baselineVersion !== 'baseline' && !migrations.some((migration) => migration.name === baselineVersion)) {
+    throw new Error('MIGRATION_BASELINE_VERSION_UNKNOWN');
+  }
   const schemaSql = quoteIdentifier(schema);
   const baselineSql = schemaSql + '.' + quoteIdentifier(baseline || TARGETS[target]?.baseline || '');
+  const ledgerSql = schemaSql + '.' + quoteIdentifier(ledger || TARGETS[target]?.ledger || '');
   const client = await pool.connect();
   try {
     const schemaExists = await client.query('SELECT schema_name FROM information_schema.schemata WHERE schema_name = $1', [schema]);
     if (!schemaExists.rows.length) throw new Error('MIGRATION_SCHEMA_NOT_FOUND');
     await client.query('BEGIN');
     try {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['hrms:baseline:' + target + ':' + schema]);
       await client.query('SET LOCAL search_path TO ' + schemaSql + ', public');
       const actual = await computeSchemaFingerprint(client, schema);
-      if (actual.fingerprint !== String(expectedFingerprint).toLowerCase()) {
+      if (actual.fingerprint !== expectedFingerprint.toLowerCase()) {
         throw new Error('MIGRATION_BASELINE_FINGERPRINT_MISMATCH: expected ' + expectedFingerprint + ' but catalog is ' + actual.fingerprint);
       }
       await client.query(
         'CREATE TABLE IF NOT EXISTS ' + baselineSql + ' (' +
-        'baseline_id TEXT PRIMARY KEY, fingerprint CHAR(64) NOT NULL, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now(), adopted_by VARCHAR(128) NOT NULL)'
+        'baseline_id TEXT PRIMARY KEY, baseline_version TEXT NOT NULL, fingerprint CHAR(64) NOT NULL, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now(), adopted_by VARCHAR(128) NOT NULL)'
       );
-      const prior = await client.query('SELECT fingerprint FROM ' + baselineSql + ' WHERE baseline_id = $1', [baselineId]);
-      if (prior.rows.length && String(prior.rows[0].fingerprint).trim() !== actual.fingerprint) {
+      await client.query('ALTER TABLE ' + baselineSql + ' ADD COLUMN IF NOT EXISTS baseline_version TEXT NOT NULL DEFAULT \'baseline\'');
+      await client.query(
+        'CREATE TABLE IF NOT EXISTS ' + ledgerSql + ' (' +
+        'migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now(), execution_ms INTEGER NOT NULL)'
+      );
+      const prior = await client.query('SELECT fingerprint, baseline_version FROM ' + baselineSql + ' WHERE baseline_id = $1', [baselineId]);
+      if (prior.rows.length && (String(prior.rows[0].fingerprint).trim() !== actual.fingerprint
+        || prior.rows[0].baseline_version !== baselineVersion)) {
         throw new Error('MIGRATION_BASELINE_ID_CHECKSUM_MISMATCH');
       }
+      const adoptedMigrations = baselineVersion === 'baseline' ? [] : migrations.filter((migration) => migration.name <= baselineVersion);
+      for (const migration of adoptedMigrations) {
+        const history = await client.query('SELECT checksum FROM ' + ledgerSql + ' WHERE migration_name = $1', [migration.name]);
+        if (history.rows.length) {
+          if (String(history.rows[0].checksum).trim() !== migration.checksum) throw new Error('MIGRATION_CHECKSUM_MISMATCH: ' + migration.name);
+        } else {
+          await client.query(
+            'INSERT INTO ' + ledgerSql + ' (migration_name, checksum, execution_ms) VALUES ($1, $2, 0)',
+            [migration.name, migration.checksum]
+          );
+        }
+      }
       if (!prior.rows.length) {
-        await client.query('INSERT INTO ' + baselineSql + ' (baseline_id, fingerprint, adopted_by) VALUES ($1, $2, $3)',
-          [baselineId, actual.fingerprint, String(adoptedBy).trim()]);
+        await client.query(
+          'INSERT INTO ' + baselineSql + ' (baseline_id, baseline_version, fingerprint, adopted_by) VALUES ($1, $2, $3, $4)',
+          [baselineId, baselineVersion, actual.fingerprint, adoptedBy.trim()]
+        );
       }
       await client.query('COMMIT');
-      return { target, schema, baselineId, fingerprint: actual.fingerprint, alreadyAdopted: prior.rows.length > 0 };
+      return { target, schema, baselineId, baselineVersion, fingerprint: actual.fingerprint, alreadyAdopted: prior.rows.length > 0, adoptedMigrationCount: adoptedMigrations.length };
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       throw error;
@@ -149,6 +175,7 @@ async function adoptBaseline({ pool, target, schema, baseline, baselineId, expec
     client.release();
   }
 }
+
 
 async function applyMigrations({ pool, target, schema, ledger, migrations }) {
   const schemaSql = quoteIdentifier(schema);
@@ -167,9 +194,10 @@ async function applyMigrations({ pool, target, schema, ledger, migrations }) {
     const baselineSql = schemaSql + '.' + quoteIdentifier(TARGETS[target]?.baseline || '');
     await client.query(
       'CREATE TABLE IF NOT EXISTS ' + baselineSql + ' (' +
-      'baseline_id TEXT PRIMARY KEY, fingerprint CHAR(64) NOT NULL, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now(), adopted_by VARCHAR(128) NOT NULL)'
+      'baseline_id TEXT PRIMARY KEY, baseline_version TEXT NOT NULL, fingerprint CHAR(64) NOT NULL, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now(), adopted_by VARCHAR(128) NOT NULL)'
     );
-    const baseline = await client.query('SELECT baseline_id FROM ' + baselineSql + ' ORDER BY adopted_at DESC LIMIT 1');
+    await client.query('ALTER TABLE ' + baselineSql + " ADD COLUMN IF NOT EXISTS baseline_version TEXT NOT NULL DEFAULT 'baseline'");
+    const baseline = await client.query('SELECT baseline_id, baseline_version FROM ' + baselineSql + ' ORDER BY adopted_at DESC LIMIT 1');
     if (!baseline.rows.length) throw new Error('MIGRATION_BASELINE_NOT_ADOPTED');
 
     // Transaction-scoped advisory locks work with both direct PostgreSQL and
@@ -224,9 +252,11 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   const pool = new Pool({ connectionString: config.connectionString, max: 1 });
   try {
     if (args['adopt-baseline']) {
+      const migrations = readMigrationFiles(directory);
       const result = await adoptBaseline({
-        pool, ...config, baselineId: args['baseline-id'], expectedFingerprint: args['expected-fingerprint'],
-        adoptedBy: args['adopted-by'] || env.MIGRATION_BASELINE_ADOPTED_BY,
+        pool, ...config, baselineId: args['baseline-id'], baselineVersion: args['baseline-version'],
+        expectedFingerprint: args['expected-fingerprint'], adoptedBy: args['adopted-by'] || env.MIGRATION_BASELINE_ADOPTED_BY,
+        migrations,
       });
       console.log('[Migration] Baseline adopted: ' + result.target + '/' + result.schema + ' ' + result.baselineId + ' ' + result.fingerprint);
       return;

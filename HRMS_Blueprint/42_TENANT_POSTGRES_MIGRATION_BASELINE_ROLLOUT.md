@@ -127,7 +127,7 @@ the SQL and checksum row.
 
 Before any migration runs, the runner requires a baseline-adoption record. An operator can
 print the current catalog fingerprint, compare it with the independently reviewed canonical
-baseline artifact, then adopt it with an expected SHA-256, baseline ID and reviewer identity.
+baseline artifact, then adopt it with an expected SHA-256, baseline ID, exact last-applied migration version and reviewer identity. Adoption also records the checksums of all manifest migrations up to that version in the migration ledger; this prevents replaying historical SQL against an already-upgraded database.
 The fingerprint includes table/column structure, constraints, indexes, RLS, triggers,
 routines, grants and enum labels. No baseline has been adopted. The release hook remains
 unchanged until the reference baselines and upgrade path are independently verified.
