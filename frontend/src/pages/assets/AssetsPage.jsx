@@ -91,7 +91,7 @@ export default function AssetsPage() {
   });
 
   const assets = listData?.data?.data || [];
-  const pendingRecoveries = recoveryData?.data?.data || [];
+  const pendingRecoveries = recoveryData?.data || [];
   const dash = dashData?.data;
 
   const recoveryReviewMut = useMutation({

@@ -57,12 +57,15 @@ function readMigrationFiles(directory) {
   if (fs.existsSync(manifestPath)) {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     if (!manifest || !Array.isArray(manifest.migrations)) throw new Error('INVALID_MIGRATION_MANIFEST');
+    if (manifest.target && manifest.target !== path.basename(directory)) throw new Error('MIGRATION_MANIFEST_TARGET_MISMATCH');
     entries = manifest.migrations;
   } else {
     entries = fs.readdirSync(directory).filter((name) => name.endsWith('.sql')).sort()
       .map((name) => ({ name, file: name }));
   }
   if (entries.length === 0) throw new Error('NO_VERSIONED_MIGRATIONS');
+  const seenNames = new Set();
+  let previousName = null;
   return entries.map((entry) => {
     const name = entry?.name;
     const relativeFile = entry?.file;
@@ -105,9 +108,9 @@ async function computeSchemaFingerprint(client, schema) {
 }
 
 async function adoptBaseline({ pool, target, schema, baseline, baselineId, expectedFingerprint, adoptedBy }) {
-  if (!/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(String(baselineId || ''))) throw new Error('MIGRATION_BASELINE_ID_REQUIRED');
-  if (!/^[a-f0-9]{64}$/i.test(String(expectedFingerprint || ''))) throw new Error('MIGRATION_BASELINE_FINGERPRINT_REQUIRED');
-  if (!String(adoptedBy || '').trim() || String(adoptedBy).length > 128) throw new Error('MIGRATION_BASELINE_ADOPTED_BY_REQUIRED');
+  if (typeof baselineId !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(baselineId)) throw new Error('MIGRATION_BASELINE_ID_REQUIRED');
+  if (typeof expectedFingerprint !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedFingerprint)) throw new Error('MIGRATION_BASELINE_FINGERPRINT_REQUIRED');
+  if (typeof adoptedBy !== 'string' || !adoptedBy.trim() || adoptedBy.length > 128) throw new Error('MIGRATION_BASELINE_ADOPTED_BY_REQUIRED');
   const schemaSql = quoteIdentifier(schema);
   const baselineSql = schemaSql + '.' + quoteIdentifier(baseline || TARGETS[target]?.baseline || '');
   const client = await pool.connect();
