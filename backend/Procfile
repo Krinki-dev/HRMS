@@ -1,1 +1,2 @@
+release: node scripts/apply_canonical_schema_migration.js
 web: node server.js

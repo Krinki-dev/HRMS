@@ -259,3 +259,25 @@ The repository's existing tenant Prisma migration history is a legacy SQL Server
 - The lease service is not wired to a background worker or public route. No production migration or job execution has been performed.
 
 Before applying the migration to any Central database, verify a restorable backup, the exact Central target, migration role and RLS application role. Do not run it against a tenant operational database.
+
+
+## Owner-approved release migration policy (2026-12-27)
+
+The owner selected **Option A**: database migrations are versioned and run as a release step before the new application version receives traffic. A migration failure must stop the release; application instances must not run DDL as part of ordinary server startup.
+
+### Release-stage separation now in source
+
+- Both Railway configuration files run the existing Central schema migration script through `deploy.preDeployCommand`.
+- Their `startCommand` now starts only `server.js`; it does not execute migrations on every application instance/restart.
+- The backend `Procfile` declares the same script as a one-time `release` process and keeps the `web` process migration-free.
+- `backend/test/migration-release-stage.test.js` protects these configuration boundaries.
+
+### Important implementation boundary
+
+This is the first release-lifecycle correction, **not completion of the full Option A migration system**. The current `apply_canonical_schema_migration.js` still applies one legacy Central SQL file; it is not yet a complete immutable migration ledger for every Central and tenant Operational migration. The Operational Prisma baseline remains review-only because the generated relational schema does not include the complete RLS/policy/function/trigger/grant security bootstrap. Do not treat it as a deployable fresh-install or populated-database upgrade.
+
+The old `backend/db-migrations` directory contains Central, tenant-operational, diagnostic and historical files. It must not be swept into one automatic batch. Each future migration must declare its target (Central or Operational), use an immutable timestamped version, be checksum-tracked, and have disposable PostgreSQL clean-install/upgrade coverage. Operational migrations must be applied to the correct tenant database(s), not to the Central database.
+
+For an existing installation, the release process must first establish schema equivalence and migration history. A baseline may be adopted only after a verified backup and an explicit comparison proves that the database already contains the baseline's effects. Never mark a migration applied merely to bypass a failure. Rollback planning must use a tested forward fix or verified restore; generic down-SQL is not assumed safe.
+
+No database was migrated and no deployment was performed as part of this code change.

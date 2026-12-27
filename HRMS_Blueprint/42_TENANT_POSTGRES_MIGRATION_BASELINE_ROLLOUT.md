@@ -65,3 +65,14 @@ No production database is accessed by this workflow.
 - **Security limitation:** the Prisma-generated baseline contained zero RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom PostgreSQL types. It validates relational datamodel equivalence only; it is not a complete production bootstrap or tenant-isolation proof.
 - A separate reviewed Operational security/bootstrap layer and restricted-role tenant A/B tests are mandatory. The canonical Operational migration history/lock is not ready for customer deployment; the guarded deploy command must continue to fail closed.
 - No customer/production database was accessed or changed by this validation.
+
+
+## Owner-approved Option A — release migration strategy (2026-12-27)
+
+The owner selected versioned migrations before each application release.
+
+**Implemented in this tranche:** Railway's existing Central schema migration command is moved from ordinary `startCommand` to `preDeployCommand` in both repository-level and backend-level Railway configurations. The Procfile also declares a `release` process. Application `startCommand` / `web` now starts only the server. A regression test checks that migrations cannot silently return to per-instance startup.
+
+**Not yet complete:** the pre-deploy command still invokes the existing single-file Central migration script; it does not yet represent the full Central migration history or tenant Operational migration chain. The Operational Prisma baseline remains a review-only artifact until its RLS, policies, functions, triggers, grants and application-role bootstrap are included and tested. Existing installations also need a verified schema-equivalence and baseline-adoption path. GAP-0003 therefore remains OPEN / partially mitigated.
+
+**Release safety:** a pre-deploy migration failure must abort the release. Do not deploy this configuration until the migration script, migration target, database role, backup/restore evidence and migration contents have been independently reviewed. No production/customer migration or deployment was performed by this tranche.

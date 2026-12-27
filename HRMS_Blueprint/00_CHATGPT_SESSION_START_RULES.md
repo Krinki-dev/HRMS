@@ -255,3 +255,12 @@ The owner has clarified the next sequence:
 - First complete the 19 independently actionable source/test workstreams. They are now recorded Verified Closed: GAP-0001 and GAP-0182–GAP-0192 plus GAP-0194–GAP-0200 (18 module corrections + GAP-0001 = 19). Exact source/test evidence is recorded in Master GAP Register Batches 172–176. GAP-0193 is not part of these 19; it remains a decision item because F&F asset-recovery deductions affect settlement/accounting semantics.
 - After the 19 are closed, present the remaining owner-dependent decisions **one question at a time** in plain Hindi. Each question must be non-technical and state the available choices, practical benefits and drawbacks. Wait for the owner's answer before presenting the next decision. Do not send a combined questionnaire or ask the owner to make implementation-level choices.
 - Do not begin another audit or code-analysis pass until the existing 37-gap correction/decision sequence is complete. Continue only on this branch and PR #34; do not merge, deploy, run production/customer DB operations, perform migrations/schema changes, or dispatch/rerun workflows without separate explicit authorization.
+
+
+## 26. Owner-approved Option A — versioned migrations before every release (2026-12-27)
+
+The owner selected Option A for GAP-0003: PostgreSQL migrations are to be versioned, immutable and executed as a release step before each application release. A failed migration must stop the release; app instances must not run DDL during ordinary startup.
+
+Batch 177 moved the existing Central schema migration command to Railway `preDeployCommand` in both Railway configuration files and added a one-time Procfile `release` process. Railway `startCommand` and Procfile `web` now start only the application server. A regression test protects this boundary.
+
+This is only release-lifecycle groundwork. The invoked script still applies one legacy Central SQL file; the complete Central migration ledger, tenant Operational migration orchestration, full RLS/security baseline, populated-install baseline adoption, checksum verification and tested rollback/forward-recovery path remain open. Keep GAP-0003 P0 open. Do not run a migration or deploy without separate explicit approval. Never automatically sweep the mixed historical `backend/db-migrations` directory into one database target.
