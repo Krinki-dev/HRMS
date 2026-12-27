@@ -37,12 +37,13 @@ function resolveTarget(target, env = process.env) {
 
 function normalizeMigrationSql(rawSql, name) {
   let sql = String(rawSql || '');
-  const hasOuterBegin = /^\s*BEGIN(?:\s+TRANSACTION)?\s*;\s*/i.test(sql);
-  const hasOuterCommit = /\s*COMMIT\s*;\s*(?:--[^\n]*(?:\n|$)\s*)*$/.test(sql);
+  const leadingComments = /^\s*(?:(?:--[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/\s*))*/;
+  const hasOuterBegin = new RegExp('^\\\\s*(?:(?:--[^\\\\n]*(?:\\\\n|$))|(?:/\\\\*[\\\\s\\\\S]*?\\\\*/\\\\s*))*BEGIN(?:\\\\s+TRANSACTION)?\\\\s*;', 'i').test(sql);
+  const hasOuterCommit = /COMMIT\s*;\s*(?:(?:--[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/\s*))*$/i.test(sql);
   if (hasOuterBegin !== hasOuterCommit) throw new Error('MIGRATION_TRANSACTION_WRAPPER_INVALID: ' + name);
   if (hasOuterBegin) {
-    sql = sql.replace(/^\s*BEGIN(?:\s+TRANSACTION)?\s*;\s*/i, '');
-    sql = sql.replace(/\s*COMMIT\s*;\s*(?:--[^\n]*(?:\n|$)\s*)*$/, '');
+    sql = sql.replace(/^\s*(?:(?:--[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/\s*))*(BEGIN(?:\s+TRANSACTION)?\s*;\s*)/i, (match) => match.replace(/BEGIN(?:\s+TRANSACTION)?\s*;\s*/i, ''));
+    sql = sql.replace(/COMMIT\s*;\s*(?:(?:--[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/\s*))*$/i, '');
   }
   if (/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im.test(sql)) throw new Error('MIGRATION_MUST_NOT_MANAGE_TRANSACTION: ' + name);
   if (!sql.trim()) throw new Error('EMPTY_MIGRATION: ' + name);
