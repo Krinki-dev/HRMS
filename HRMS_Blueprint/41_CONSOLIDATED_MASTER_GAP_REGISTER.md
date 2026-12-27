@@ -2412,3 +2412,13 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Backend PostgreSQL CI applied the Finance asset-recovery migration twice, employee-photo-consent migration twice, and refresh-token replay-guard migration twice; all idempotency steps passed.
 - Finance approval, separation-of-duties, rejection audit, post-draft lock, F&F one-time snapshot, migration baseline/version tests and migration-manifest checks passed in the backend suite.
 - No live Central/tenant database, production migration, Railway account, deployment or billing action was used.
+
+
+### Batch 179A — HRMS-managed encrypted backup provider (2026-12-27)
+
+- Added `hrms` as a third backup destination without removing optional Google Drive or OneDrive.
+- HRMS-managed backups use AES-256-GCM encrypted artifacts in a separate private MinIO/S3-compatible bucket (`MINIO_BACKUP_BUCKET`, default `hrms-backups`).
+- Object names are tenant-UUID scoped; retention cleanup cannot list/delete other tenant prefixes. Added tenant-scoped download helper for future restore workflows.
+- Account backup setup UI now offers HRMS Managed Encrypted Storage without customer cloud credentials.
+- Added tests for tenant-prefix isolation, private-bucket upload metadata, retention and tenant-restricted download.
+- Source-level provider implementation only. Durable object-store capacity, backup key custody/rotation, all-storage-tier coverage and automated restore drills remain open. Do not treat this as a production backup SLA or enable destructive deletion.

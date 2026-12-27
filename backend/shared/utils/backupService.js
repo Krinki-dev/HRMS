@@ -282,6 +282,58 @@ async function uploadToOneDrive(config, filePath, filename) {
   };
 }
 
+
+const BACKUP_COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+async function uploadToHrmsStorage(_config, filePath, filename, companyId, storage = require('./minio')) {
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+  if (typeof filename !== 'string' || path.basename(filename) !== filename || !filename.startsWith('backup_') || !filename.endsWith('.enc')) throw new Error('BACKUP_FILENAME_INVALID');
+  const bucket = storage.BACKUP_BUCKET_NAME || 'hrms-backups';
+  await storage.ensureBucket(bucket);
+  const stats = await fs.promises.stat(filePath);
+  if (!stats.isFile() || stats.size <= BACKUP_ENVELOPE_HEADER_BYTES) throw new Error('BACKUP_ARTIFACT_INVALID');
+  const objectKey = 'tenants/' + companyId + '/' + filename;
+  await storage.minioClient.putObject(bucket, objectKey, fs.createReadStream(filePath), stats.size, {
+    'Content-Type': 'application/octet-stream',
+    'X-HRMS-Tenant-Id': companyId,
+    'X-HRMS-Backup-Encrypted': 'aes-256-gcm',
+  });
+  return { fileId: objectKey, objectKey, fileUrl: 'hrms://' + bucket + '/' + objectKey };
+}
+async function cleanHrmsStorageBackups(config, companyId, storage = require('./minio')) {
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+  const retentionDays = Math.max(7, Math.min(365, Number(config?.retention_days) || 30));
+  const cutoff = Date.now() - retentionDays * 86400000;
+  const bucket = storage.BACKUP_BUCKET_NAME || 'hrms-backups';
+  await storage.ensureBucket(bucket);
+  const prefix = 'tenants/' + companyId + '/';
+  const objects = await new Promise((resolve, reject) => {
+    const items = [];
+    const stream = storage.minioClient.listObjectsV2(bucket, prefix, true);
+    stream.on('data', (item) => items.push(item));
+    stream.on('error', reject);
+    stream.on('end', () => resolve(items));
+  });
+  for (const item of objects) {
+    if (!item.name?.startsWith(prefix) || !item.name.split('/').pop().startsWith('backup_')) continue;
+    const modifiedAt = item.lastModified ? new Date(item.lastModified).getTime() : NaN;
+    if (Number.isFinite(modifiedAt) && modifiedAt < cutoff) {
+      await storage.minioClient.removeObject(bucket, item.name);
+      logger.info('[Backup] HRMS managed storage: expired tenant backup removed', { companyId, objectKey: item.name });
+    }
+  }
+}
+async function downloadHrmsBackupToFile(objectKey, outputPath, companyId, storage = require('./minio')) {
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+  const expectedPrefix = 'tenants/' + companyId + '/';
+  if (typeof objectKey !== 'string' || !objectKey.startsWith(expectedPrefix) || objectKey.includes('..') || objectKey.includes('\\')) throw new Error('BACKUP_OBJECT_KEY_INVALID');
+  if (!outputPath) throw new Error('BACKUP_DOWNLOAD_OUTPUT_REQUIRED');
+  const bucket = storage.BACKUP_BUCKET_NAME || 'hrms-backups';
+  await storage.ensureBucket(bucket);
+  const input = await storage.minioClient.getObject(bucket, objectKey);
+  await pipeline(input, fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 }));
+  return outputPath;
+}
+
 async function cleanOldBackups(config, provider) {
   const retentionDays = config.retention_days || 30;
   const cutoffDate    = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
@@ -425,6 +477,10 @@ async function runBackup(db, companyId) {
       case 'onedrive':
         uploadResult = await uploadToOneDrive(config, filePath, filename);
         break;
+      case 'hrms':
+        uploadResult = await uploadToHrmsStorage(config, filePath, filename, companyId);
+        await cleanHrmsStorageBackups(config, companyId);
+        break;
       default:
         throw new Error(`Unknown backup provider: ${config.provider}`);
     }
@@ -439,7 +495,7 @@ async function runBackup(db, companyId) {
         last_backup_at:       new Date(),
         last_backup_status:   'success',
         last_backup_size_bytes: BigInt(sizeBytes),
-        last_backup_file_url: uploadResult?.fileUrl || null,
+        last_backup_file_url: uploadResult?.fileUrl || uploadResult?.objectKey || null,
         last_error:           null,
       },
     }));
@@ -578,4 +634,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, gdriveOAuth };
