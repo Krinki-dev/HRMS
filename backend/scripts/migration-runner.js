@@ -7,11 +7,13 @@ const crypto = require('node:crypto');
 const TARGETS = Object.freeze({
   central: {
     ledger: 'hrms_central_schema_migrations',
+    baseline: 'hrms_central_schema_baselines',
     urlVariables: ['CENTRAL_DIRECT_URL', 'CENTRAL_DATABASE_URL'],
     schemaRequired: false,
   },
   operational: {
     ledger: 'hrms_operational_schema_migrations',
+    baseline: 'hrms_operational_schema_baselines',
     urlVariables: ['OPERATIONAL_DIRECT_URL', 'DEV_TENANT_DIRECT_URL', 'DEV_TENANT_DATABASE_URL'],
     schemaRequired: true,
   },
@@ -78,6 +80,69 @@ function readMigrationFiles(directory) {
 }
 
 
+async function computeSchemaFingerprint(client, schema) {
+  const excluded = ['prisma_migrations', 'hrms_central_schema_migrations', 'hrms_operational_schema_migrations',
+    'hrms_central_schema_baselines', 'hrms_operational_schema_baselines'];
+  const catalog = {};
+  const queries = [
+    ['tables', 'SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = $1 AND table_name <> ALL($2::text[]) ORDER BY table_name'],
+    ['columns', 'SELECT table_name, column_name, ordinal_position, data_type, udt_name, is_nullable, column_default, character_maximum_length, numeric_precision, numeric_scale FROM information_schema.columns WHERE table_schema = $1 AND table_name <> ALL($2::text[]) ORDER BY table_name, ordinal_position'],
+    ['constraints', 'SELECT c.relname AS table_name, con.conname, con.contype, pg_get_constraintdef(con.oid, true) AS definition FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname <> ALL($2::text[]) ORDER BY c.relname, con.conname'],
+    ['indexes', 'SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = $1 AND tablename <> ALL($2::text[]) ORDER BY tablename, indexname'],
+    ['policies', 'SELECT c.relname AS table_name, c.relrowsecurity, c.relforcerowsecurity, p.polname, p.polcmd, p.polpermissive, p.polroles::text AS roles, pg_get_expr(p.polqual, p.polrelid) AS using_expression, pg_get_expr(p.polwithcheck, p.polrelid) AS check_expression FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname <> ALL($2::text[]) ORDER BY c.relname, p.polname'],
+    ['triggers', 'SELECT c.relname AS table_name, t.tgname, pg_get_triggerdef(t.oid, true) AS definition FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND NOT t.tgisinternal AND c.relname <> ALL($2::text[]) ORDER BY c.relname, t.tgname'],
+    ['routines', 'SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS arguments, pg_get_functiondef(p.oid) AS definition FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 ORDER BY p.proname, arguments'],
+    ['grants', 'SELECT table_name, grantee, privilege_type, is_grantable FROM information_schema.role_table_grants WHERE table_schema = $1 AND table_name <> ALL($2::text[]) ORDER BY table_name, grantee, privilege_type'],
+    ['enumTypes', 'SELECT t.typname, e.enumlabel, e.enumsortorder FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1 ORDER BY t.typname, e.enumsortorder'],
+  ];
+  for (const [key, sql] of queries) {
+    const result = await client.query(sql, [schema, excluded]);
+    catalog[key] = result.rows;
+  }
+  const serialized = JSON.stringify(catalog);
+  return { fingerprint: crypto.createHash('sha256').update(serialized, 'utf8').digest('hex'), catalog };
+}
+
+async function adoptBaseline({ pool, target, schema, baseline, baselineId, expectedFingerprint, adoptedBy }) {
+  if (!/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(String(baselineId || ''))) throw new Error('MIGRATION_BASELINE_ID_REQUIRED');
+  if (!/^[a-f0-9]{64}$/i.test(String(expectedFingerprint || ''))) throw new Error('MIGRATION_BASELINE_FINGERPRINT_REQUIRED');
+  if (!String(adoptedBy || '').trim() || String(adoptedBy).length > 128) throw new Error('MIGRATION_BASELINE_ADOPTED_BY_REQUIRED');
+  const schemaSql = quoteIdentifier(schema);
+  const baselineSql = schemaSql + '.' + quoteIdentifier(baseline || TARGETS[target]?.baseline || '');
+  const client = await pool.connect();
+  try {
+    const schemaExists = await client.query('SELECT schema_name FROM information_schema.schemata WHERE schema_name = $1', [schema]);
+    if (!schemaExists.rows.length) throw new Error('MIGRATION_SCHEMA_NOT_FOUND');
+    await client.query('BEGIN');
+    try {
+      await client.query('SET LOCAL search_path TO ' + schemaSql + ', public');
+      const actual = await computeSchemaFingerprint(client, schema);
+      if (actual.fingerprint !== String(expectedFingerprint).toLowerCase()) {
+        throw new Error('MIGRATION_BASELINE_FINGERPRINT_MISMATCH: expected ' + expectedFingerprint + ' but catalog is ' + actual.fingerprint);
+      }
+      await client.query(
+        'CREATE TABLE IF NOT EXISTS ' + baselineSql + ' (' +
+        'baseline_id TEXT PRIMARY KEY, fingerprint CHAR(64) NOT NULL, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now(), adopted_by VARCHAR(128) NOT NULL)'
+      );
+      const prior = await client.query('SELECT fingerprint FROM ' + baselineSql + ' WHERE baseline_id = $1', [baselineId]);
+      if (prior.rows.length && String(prior.rows[0].fingerprint).trim() !== actual.fingerprint) {
+        throw new Error('MIGRATION_BASELINE_ID_CHECKSUM_MISMATCH');
+      }
+      if (!prior.rows.length) {
+        await client.query('INSERT INTO ' + baselineSql + ' (baseline_id, fingerprint, adopted_by) VALUES ($1, $2, $3)',
+          [baselineId, actual.fingerprint, String(adoptedBy).trim()]);
+      }
+      await client.query('COMMIT');
+      return { target, schema, baselineId, fingerprint: actual.fingerprint, alreadyAdopted: prior.rows.length > 0 };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    }
+  } finally {
+    client.release();
+  }
+}
+
 async function applyMigrations({ pool, target, schema, ledger, migrations }) {
   const schemaSql = quoteIdentifier(schema);
   const ledgerSql = schemaSql + '.' + quoteIdentifier(ledger || TARGETS[target]?.ledger || '');
@@ -92,6 +157,13 @@ async function applyMigrations({ pool, target, schema, ledger, migrations }) {
       'CREATE TABLE IF NOT EXISTS ' + ledgerSql + ' (' +
       'migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now(), execution_ms INTEGER NOT NULL)'
     );
+    const baselineSql = schemaSql + '.' + quoteIdentifier(TARGETS[target]?.baseline || '');
+    await client.query(
+      'CREATE TABLE IF NOT EXISTS ' + baselineSql + ' (' +
+      'baseline_id TEXT PRIMARY KEY, fingerprint CHAR(64) NOT NULL, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now(), adopted_by VARCHAR(128) NOT NULL)'
+    );
+    const baseline = await client.query('SELECT baseline_id FROM ' + baselineSql + ' ORDER BY adopted_at DESC LIMIT 1');
+    if (!baseline.rows.length) throw new Error('MIGRATION_BASELINE_NOT_ADOPTED');
 
     // Transaction-scoped advisory locks work with both direct PostgreSQL and
     // transaction-pooling proxies. Every migration and its ledger row commit together.
@@ -141,10 +213,33 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   if (args.schema) env.MIGRATION_SCHEMA = args.schema;
   const config = resolveTarget(target, env);
   const directory = path.resolve(__dirname, '../db-migrations', config.target);
-  const migrations = readMigrationFiles(directory);
   const { Pool } = require('pg');
   const pool = new Pool({ connectionString: config.connectionString, max: 1 });
   try {
+    if (args['print-fingerprint'] || args['adopt-baseline']) {
+      const client = await pool.connect();
+      try {
+        const exists = await client.query('SELECT schema_name FROM information_schema.schemata WHERE schema_name = $1', [config.schema]);
+        if (!exists.rows.length) throw new Error('MIGRATION_SCHEMA_NOT_FOUND');
+        await client.query('BEGIN');
+        await client.query('SET LOCAL search_path TO ' + quoteIdentifier(config.schema) + ', public');
+        const actual = await computeSchemaFingerprint(client, config.schema);
+        await client.query('COMMIT');
+        if (args['adopt-baseline']) {
+          const result = await adoptBaseline({
+            pool, ...config, baselineId: args['baseline-id'], expectedFingerprint: args['expected-fingerprint'],
+            adoptedBy: args['adopted-by'] || env.MIGRATION_BASELINE_ADOPTED_BY,
+          });
+          console.log('[Migration] Baseline adopted: ' + result.target + '/' + result.schema + ' ' + result.baselineId + ' ' + result.fingerprint);
+        } else {
+          console.log('[Migration] Catalog fingerprint ' + config.target + '/' + config.schema + ': ' + actual.fingerprint);
+        }
+      } finally {
+        client.release();
+      }
+      return;
+    }
+    const migrations = readMigrationFiles(directory);
     const result = await applyMigrations({ pool, ...config, migrations });
     console.log('[Migration] ' + result.target + '/' + result.schema + ': applied=' + result.applied.length + ', unchanged=' + result.skipped);
   } finally {
@@ -160,4 +255,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { TARGETS, quoteIdentifier, resolveTarget, normalizeMigrationSql, readMigrationFiles, applyMigrations, main };
+module.exports = { TARGETS, quoteIdentifier, resolveTarget, normalizeMigrationSql, readMigrationFiles, computeSchemaFingerprint, adoptBaseline, applyMigrations, main };

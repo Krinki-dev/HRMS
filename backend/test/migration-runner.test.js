@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { resolveTarget, normalizeMigrationSql, readMigrationFiles, applyMigrations } = require('../scripts/migration-runner');
+const { resolveTarget, normalizeMigrationSql, readMigrationFiles, computeSchemaFingerprint, adoptBaseline, applyMigrations } = require('../scripts/migration-runner');
 
 function withDirectory(run) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hrms-versioned-migrations-'));
@@ -42,6 +42,7 @@ test('versioned runner serializes a release, records successful SQL and skips id
     async query(sql, params = []) {
       statements.push(sql);
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1' }] };
       if (sql.startsWith('SELECT checksum')) {
         const migrationName = params[0];
         return { rows: ledger.has(migrationName) ? [{ checksum: ledger.get(migrationName) }] : [] };
@@ -67,6 +68,7 @@ test('versioned runner refuses checksum drift for an already applied migration',
   const client = {
     async query(sql) {
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1' }] };
       if (sql.startsWith('SELECT checksum')) return { rows: [{ checksum: 'a'.repeat(64) }] };
       return { rows: [] };
     },
@@ -101,4 +103,29 @@ test('migration loader blocks manifest path traversal and malformed transaction 
     assert.throws(() => readMigrationFiles(directory), /MIGRATION_PATH_OUTSIDE_ROOT/);
   });
   assert.throws(() => normalizeMigrationSql('BEGIN; SELECT 1;', 'bad.sql'), /MIGRATION_TRANSACTION_WRAPPER_INVALID/);
+});
+
+
+test('schema fingerprint is stable and includes the security-relevant catalog surfaces', async () => {
+  const client = { query: async () => ({ rows: [{ name: 'same' }] }) };
+  const first = await computeSchemaFingerprint(client, 'public');
+  const second = await computeSchemaFingerprint(client, 'public');
+  assert.equal(first.fingerprint, second.fingerprint);
+  assert.match(first.fingerprint, /^[a-f0-9]{64}$/);
+  assert.deepEqual(Object.keys(first.catalog), ['tables', 'columns', 'constraints', 'indexes', 'policies', 'triggers', 'routines', 'grants', 'enumTypes']);
+});
+
+test('baseline adoption refuses a catalog that does not match the approved fingerprint', async () => {
+  const client = {
+    async query(sql) {
+      if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  await assert.rejects(adoptBaseline({
+    pool: { connect: async () => client },
+    target: 'central', schema: 'public', baselineId: 'baseline-v1',
+    expectedFingerprint: 'a'.repeat(64), adoptedBy: 'release-review',
+  }), /MIGRATION_BASELINE_FINGERPRINT_MISMATCH/);
 });

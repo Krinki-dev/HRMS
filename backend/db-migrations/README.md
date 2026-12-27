@@ -338,3 +338,19 @@ are excluded. The broad consolidated Central upgrade file is retained as legacy 
 and excluded from the chain because it overlaps granular Central migrations. The loader
 normalizes only an outer BEGIN/COMMIT wrapper so the runner can atomically commit SQL and
 its checksum ledger row together; nested transaction control remains rejected.
+
+
+## Mandatory baseline adoption gate
+
+The runner refuses to execute any migration until the target schema has an explicit
+baseline-adoption record. First run `node scripts/migration-runner.js --target=operational
+--schema=public --print-fingerprint` and compare the fingerprint with the independently
+reviewed canonical baseline artifact. Only after exact equivalence is established may an
+operator run `--adopt-baseline --baseline-id=<approved-id>
+--expected-fingerprint=<sha256> --adopted-by=<reviewer>`. The same process applies to
+Central. This records the fingerprint and reviewer; it does not change application tables.
+
+A changed/unknown schema must not be adopted by guessing. The fingerprint covers tables,
+columns, constraints, indexes, RLS policies/flags, triggers, routines, table grants and enum
+labels. Migration ledger/baseline metadata tables are excluded from the fingerprint. No
+baseline has been adopted in this repository or against a live database.
