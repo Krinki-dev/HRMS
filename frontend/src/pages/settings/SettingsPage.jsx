@@ -576,10 +576,8 @@ function AccountDangerTab() {
     confirmText === 'DELETE' &&
     (!requiresExternalConfirm || confirmExternalDelete) &&
     (!needsSetup || (
-      provider &&
-      clientId &&
-      clientSecret &&
-      (provider === 'hrms' || (clientId && clientSecret && (provider !== 'gdrive' || refreshToken)))
+      provider === 'hrms' ||
+      (clientId && clientSecret && (provider !== 'gdrive' || refreshToken))
     ));
 
   const deleteMutation = useMutation({
@@ -612,7 +610,7 @@ function AccountDangerTab() {
         {needsSetup && (
           <div className="space-y-3 border border-amber-300 bg-amber-50 rounded-xl p-3">
             <p className="text-xs font-semibold text-amber-800">
-              Backup credentials were not set during onboarding. Configure now to continue.
+              Backup destination is not configured. Select HRMS Managed Storage or connect your own cloud drive.
             </p>
             <div>
               <label className="text-xs font-semibold text-gray-600 block mb-1">Provider *</label>
