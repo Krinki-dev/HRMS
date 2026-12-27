@@ -283,3 +283,8 @@ GAP-0003 implementation must proceed as far as safely possible in code: immutabl
 ## 29. Migration baseline safety — no implicit adoption (2026-12-27)
 
 The versioned runner must not apply legacy migrations to a populated database just because its ledger is empty. It now requires an explicit baseline-adoption record created only after the live catalog fingerprint exactly matches an independently reviewed canonical baseline. Printing a fingerprint is read-only; adopting a baseline requires the expected SHA-256, a baseline ID and reviewer identity. Never guess or force an adoption to bypass a mismatch.
+
+
+## 30. Release migration hook — versioned runner and tenant orchestrator (2026-12-27)
+
+The owner authorized completing the GAP-0003 release code path without reactivating Railway. The root/backend Railway pre-deploy configurations and backend Procfile now call `npm run migrate:release`, which runs the Central versioned migration stream first and then sequentially migrates every unique ready Operational database/schema. Ordinary application startup must remain migration-free. The release command must fail closed on missing baseline adoption, checksum drift, unresolved tenant routing, or any migration error. This is code configuration only; do not import/apply Railway IaC, reactivate accounts, deploy, or connect to live databases without separate approval.

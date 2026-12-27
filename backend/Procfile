@@ -1,2 +1,2 @@
-release: node scripts/apply_canonical_schema_migration.js
+release: npm run migrate:release
 web: node server.js

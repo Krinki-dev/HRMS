@@ -85,11 +85,7 @@ requires explicit target selection and Operational schema targeting, uses Postgr
 advisory locks, records SHA-256 checksums, executes migration SQL and ledger insertion
 transactionally, skips unchanged applied migrations, and rejects checksum drift.
 
-It is not enabled in Railway release configuration. The Central stream is intentionally
-empty until legacy SQL history and populated-installation baseline adoption are reconciled.
-Operational rollout still requires the full security/RLS bootstrap, verified adoption for
-existing databases, and orchestration across every tenant database/schema. The current
-Finance asset-recovery migration is additive and has not been executed.
+The release hook now calls the versioned Central runner and the ready-tenant Operational orchestrator. The Central and Operational manifests reference the vetted legacy SQL files without duplicating them. Release remains fail-closed until each database/schema has an independently reviewed baseline fingerprint and baseline version adopted. Operational rollout still requires the complete RLS/security bootstrap and backup/restore evidence. The Finance asset-recovery migration is additive and has not been executed.
 
 
 ## Batch 178C — tenant-wide Operational migration orchestration (2026-12-27)
@@ -101,9 +97,7 @@ failure. The migration runner now uses transaction-scoped advisory locks and SET
 search_path so each migration is pinned to one transaction and works with transaction
 pooling proxies. Unit tests cover target deduplication, sequential execution and pool cleanup.
 
-The orchestrator remains disabled from Railway release until the Central stream, complete
-Operational security/bootstrap, populated-installation baseline adoption, and production
-direct-connection/network policy gates are complete.
+The orchestrator is now wired into the Railway release hook after Central migrations. It remains fail-closed on missing baseline adoption, unresolved customer-managed database routing, and any target migration failure.
 
 
 ## Batch 178D — migration orchestration and Finance workflow acceptance (2026-12-27)
@@ -129,5 +123,18 @@ Before any migration runs, the runner requires a baseline-adoption record. An op
 print the current catalog fingerprint, compare it with the independently reviewed canonical
 baseline artifact, then adopt it with an expected SHA-256, baseline ID, exact last-applied migration version and reviewer identity. Adoption also records the checksums of all manifest migrations up to that version in the migration ledger; this prevents replaying historical SQL against an already-upgraded database.
 The fingerprint includes table/column structure, constraints, indexes, RLS, triggers,
-routines, grants and enum labels. No baseline has been adopted. The release hook remains
-unchanged until the reference baselines and upgrade path are independently verified.
+routines, grants and enum labels. No baseline has been adopted. The release hook invokes the new runner but will stop safely until the reference baselines and upgrade path are independently verified.
+
+
+## Batch 178F — release hook wired to versioned Central + Operational migrations (2026-12-27)
+
+The root and backend Railway configuration files now use `npm run migrate:release` in
+`preDeployCommand`. The backend Procfile uses the same release process. The package script
+runs the Central versioned migration runner first and then the all-ready-tenant Operational
+orchestrator. The application `startCommand` and Procfile `web` continue to start only the
+server. The release-stage regression test protects this separation and sequence.
+
+This is source configuration only. No Railway project was imported, no service configuration
+was applied, no account was reactivated, and no deployment/migration was run. Until every
+target has a verified baseline adoption and the Operational RLS/security baseline is complete,
+the new release hook will intentionally abort rather than guess.
