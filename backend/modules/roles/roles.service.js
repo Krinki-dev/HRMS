@@ -6,6 +6,7 @@
 
 const ALL_ACTIONS = ['view','create','edit','delete','export','approve'];
 
+const SPECIAL_ACTIONS = { payroll: ['approve_asset_recovery'] };
 const SENSITIVE_ACTIONS = {
   employees: ['view_sensitive', 'edit_sensitive', 'export_sensitive', 'verify_documents'],
   recruitment: ['view_sensitive'],
@@ -14,6 +15,7 @@ const withSensitiveDefaults = (permissions) => Object.fromEntries(
   ALL_MODULES.map((module) => [module, {
     ...(permissions[module] || {}),
     ...Object.fromEntries((SENSITIVE_ACTIONS[module] || []).map((action) => [action, false])),
+    ...Object.fromEntries((SPECIAL_ACTIONS[module] || []).map((action) => [action, false])),
   }])
 );
 const grantSensitive = (permissions, grants = {}) => {
@@ -26,10 +28,14 @@ const grantSensitive = (permissions, grants = {}) => {
   }
   return result;
 };
-const fullAccess = () => grantSensitive(
-  Object.fromEntries(ALL_MODULES.map(m => [m, Object.fromEntries(ALL_ACTIONS.map(a => [a, true]))])),
-  { employees: SENSITIVE_ACTIONS.employees, recruitment: SENSITIVE_ACTIONS.recruitment },
-);
+const fullAccess = () => {
+  const permissions = grantSensitive(
+    Object.fromEntries(ALL_MODULES.map(m => [m, Object.fromEntries(ALL_ACTIONS.map(a => [a, true]))])),
+    { employees: SENSITIVE_ACTIONS.employees, recruitment: SENSITIVE_ACTIONS.recruitment },
+  );
+  permissions.payroll.approve_asset_recovery = true;
+  return permissions;
+};
 const readOnly = () => withSensitiveDefaults(Object.fromEntries(
   ALL_MODULES.map(m => [m, { view: true, create: false, edit: false, delete: false, export: false, approve: false }])
 ));
@@ -259,17 +265,21 @@ const rolesService = {
     {
       name: 'Accountant',
       description: 'Payroll and compliance view + export',
-      permissions: grantSensitive(
-        Object.fromEntries(ALL_MODULES.map(m => [m, {
-          view: ['payroll','compliance','expenses','reports'].includes(m),
-          create: ['payroll'].includes(m),
-          edit: ['payroll'].includes(m),
-          delete: false,
-          export: ['payroll','compliance','reports','expenses'].includes(m),
-          approve: ['expenses'].includes(m),
-        }])),
-        { employees: ['view_sensitive', 'export_sensitive'] },
-      ),
+      permissions: (() => {
+        const permissions = grantSensitive(
+          Object.fromEntries(ALL_MODULES.map(m => [m, {
+            view: ['payroll','compliance','expenses','reports'].includes(m),
+            create: ['payroll'].includes(m),
+            edit: ['payroll'].includes(m),
+            delete: false,
+            export: ['payroll','compliance','reports','expenses'].includes(m),
+            approve: ['expenses'].includes(m),
+          }])),
+          { employees: ['view_sensitive', 'export_sensitive'] },
+        );
+        permissions.payroll.approve_asset_recovery = true;
+        return permissions;
+      })(),
     },
     {
       name: 'Recruiter',

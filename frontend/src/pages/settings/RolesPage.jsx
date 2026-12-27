@@ -38,6 +38,7 @@ const ACTIONS = [
   { id: 'edit_sensitive', label: 'Sensitive Edit', modules: ['employees'], baseAction: 'edit' },
   { id: 'export_sensitive', label: 'Sensitive Export', modules: ['employees'], baseAction: 'export' },
   { id: 'verify_documents', label: 'Verify Documents', modules: ['employees'], baseAction: 'edit' },
+  { id: 'approve_asset_recovery', label: 'Approve Asset Recovery', modules: ['payroll'], baseAction: 'view' },
 ];
 const actionsForModule = (module) => ACTIONS.filter((action) => !action.modules || action.modules.includes(module));
 

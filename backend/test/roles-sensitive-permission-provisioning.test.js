@@ -20,6 +20,7 @@ test('sensitive permission actions are available in role templates with least-pr
   assert.equal(superAdmin.employees.export_sensitive, true);
   assert.equal(superAdmin.employees.verify_documents, true);
   assert.equal(superAdmin.recruitment.view_sensitive, true);
+  assert.equal(superAdmin.payroll.approve_asset_recovery, true);
   assert.equal(hrAdmin.employees.view_sensitive, true);
   assert.equal(hrAdmin.employees.edit_sensitive, true);
   assert.equal(hrAdmin.employees.verify_documents, true);
@@ -28,6 +29,10 @@ test('sensitive permission actions are available in role templates with least-pr
   assert.equal(accountant.employees.view_sensitive, true);
   assert.equal(accountant.employees.export_sensitive, true);
   assert.equal(accountant.employees.edit_sensitive, false);
+  assert.equal(accountant.payroll.approve_asset_recovery, true);
+  assert.equal(hrAdmin.payroll.approve_asset_recovery, false);
+  assert.equal(manager.payroll.approve_asset_recovery, false);
+  assert.equal(employee.payroll.approve_asset_recovery, false);
   assert.equal(recruiter.recruitment.view_sensitive, true);
   assert.equal(manager.employees.view_sensitive, false);
   assert.equal(manager.employees.edit_sensitive, false);
@@ -37,7 +42,7 @@ test('sensitive permission actions are available in role templates with least-pr
 
 test('Roles UI exposes applicable sensitive controls and base permission coupling', () => {
   const ui = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/settings/RolesPage.jsx'), 'utf8');
-  for (const action of ['view_sensitive', 'edit_sensitive', 'export_sensitive', 'verify_documents']) {
+  for (const action of ['view_sensitive', 'edit_sensitive', 'export_sensitive', 'verify_documents', 'approve_asset_recovery']) {
     assert.ok(ui.includes(`id: '${action}'`), `missing UI action ${action}`);
   }
   assert.match(ui, /modules: \['employees', 'recruitment'\]/);
