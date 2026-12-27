@@ -343,5 +343,5 @@ const assetsService = {
 };
 
 module.exports = assetsService;
-module.exports._test = { normalizeFnFDeductionRequest };
+module.exports._test = { normalizeFnFDeductionRequest, reviewFnFRecovery };
 

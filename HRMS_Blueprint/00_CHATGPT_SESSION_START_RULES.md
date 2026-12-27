@@ -271,3 +271,10 @@ This is only release-lifecycle groundwork. The invoked script still applies one 
 The owner selected Option 2 for GAP-0193: an asset-return recovery amount is recorded as pending and must be approved by an authorized Finance user before inclusion in Full & Final. The built-in Accountant role is the default Finance approver; Super Admin may also hold the dedicated permission. The requester cannot approve their own request. Pending/rejected amounts are not deducted. The approved amount is snapshotted server-side when the FnF draft is created; further review is blocked after draft creation.
 
 The owner authorized implementation of this workflow and its directly related Operational SQL migration in the existing PR #34 branch. Do not execute the migration against any live/customer database without separate approval.
+
+
+## 28. Owner direction — complete code-level work before reactivating cloud accounts (2026-12-27)
+
+The owner instructed that all work safely possible in source control must be completed before paying/reactivating Railway or other deployment accounts. Continue code, tests, migration scripts, documentation and local/disposable CI validation without incurring live infrastructure charges. The owner is considering Oracle Cloud as a future low-cost hosting option; do not assume any free-tier capacity or design a provider-specific deployment until its current quotas, limitations, networking and total cost are verified. Keep the PostgreSQL architecture portable.
+
+GAP-0003 implementation must proceed as far as safely possible in code: immutable versioned migrations, separate Central/Operational histories, tenant target orchestration, security/RLS baseline, baseline adoption and tests. No production/customer DB migration, deployment, live provider change, billing action or infrastructure apply is authorized. Keep Railway release integration disabled until the full migration chain and adoption gates are verified.

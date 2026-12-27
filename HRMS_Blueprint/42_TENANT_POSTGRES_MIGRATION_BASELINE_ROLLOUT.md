@@ -104,3 +104,14 @@ pooling proxies. Unit tests cover target deduplication, sequential execution and
 The orchestrator remains disabled from Railway release until the Central stream, complete
 Operational security/bootstrap, populated-installation baseline adoption, and production
 direct-connection/network policy gates are complete.
+
+
+## Batch 178D — migration orchestration and Finance workflow acceptance (2026-12-27)
+
+The ready-tenant orchestrator and Finance-review queue are now present in source. The
+orchestrator groups tenants that share one physical database/schema so the same migration
+is applied once, and keeps dedicated tenant schemas/databases isolated. It does not run
+automatically during application startup and is not yet connected to Railway release.
+
+The Finance workflow now exposes the pending queue, enforces a separate approval permission,
+records the reviewer and prevents a recovery from being reused by a later F&F settlement.
