@@ -1,3 +1,46 @@
+function normalizeFnFDeductionRequest(deductFromFnF, deductionAmount) {
+  if (deductFromFnF !== true) return { requested: false, amount: null, status: 'not_requested' };
+  const amount = Number(deductionAmount);
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000) throw new Error('INVALID_FNF_DEDUCTION_AMOUNT');
+  return { requested: true, amount, status: 'pending' };
+}
+
+async function reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, decision, reviewNote) {
+  if (!['approved', 'rejected'].includes(decision)) throw new Error('INVALID_FNF_RECOVERY_DECISION');
+  return db.$transaction(async (tx) => {
+    const asset = await tx.assets.findFirst({ where: { id: assetId, company_id: companyId, deleted_at: null }, select: { id: true } });
+    if (!asset) throw new Error('NOT_FOUND');
+    const allocation = await tx.asset_allocations.findFirst({
+      where: { id: allocationId, asset_id: assetId, returned_at: { not: null }, deduct_from_fnf: true,
+        deduction_status: 'pending', asset: { company_id: companyId, deleted_at: null } },
+    });
+    if (!allocation) throw new Error('FNF_RECOVERY_NOT_PENDING');
+    const employee = await tx.employees.findFirst({
+      where: { id: allocation.employee_id, company_id: companyId, deleted_at: null }, select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+    if (!actorId || allocation.deduction_requested_by === actorId) throw new Error('FNF_RECOVERY_SEPARATION_OF_DUTIES');
+    const exit = await tx.employee_exits.findFirst({
+      where: { employee_id: employee.id, employee: { company_id: companyId, deleted_at: null } },
+      orderBy: { created_at: 'desc' }, select: { id: true },
+    });
+    if (exit) {
+      const settlement = await tx.fnf_settlements.findFirst({
+        where: { exit_id: exit.id, employee_id: employee.id }, select: { id: true },
+      });
+      if (settlement) throw new Error('FNF_DRAFT_ALREADY_CREATED');
+    }
+    const updated = await tx.asset_allocations.updateMany({
+      where: { id: allocation.id, asset_id: assetId, returned_at: { not: null }, deduct_from_fnf: true,
+        deduction_status: 'pending', deduction_requested_by: { not: actorId } },
+      data: { deduction_status: decision, deduction_approved_by: actorId, deduction_approved_at: new Date(),
+        deduction_review_note: reviewNote == null ? null : String(reviewNote).trim().slice(0, 1000) || null },
+    });
+    if (updated.count !== 1) throw new Error('FNF_RECOVERY_NOT_PENDING');
+    return tx.asset_allocations.findFirst({ where: { id: allocation.id, asset_id: assetId } });
+  }, { isolationLevel: 'Serializable' });
+}
+
 const assetsService = {
 
   dashboard: async (db, companyId) => {
@@ -214,58 +257,53 @@ const assetsService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  returnAsset: async (db, companyId, assetId, { returnDate, conditionAtReturn, damageNotes, deductFromFnF, deductionAmount }) => {
+  returnAsset: async (db, companyId, assetId, { returnDate, conditionAtReturn, damageNotes, deductFromFnF, deductionAmount, actorId }) => {
+    const recovery = normalizeFnFDeductionRequest(deductFromFnF, deductionAmount);
     return db.$transaction(async (tx) => {
-      const asset = await tx.assets.findFirst({
-        where: { id: assetId, company_id: companyId, deleted_at: null },
-      });
+      const asset = await tx.assets.findFirst({ where: { id: assetId, company_id: companyId, deleted_at: null } });
       if (!asset) throw new Error('NOT_FOUND');
       if (asset.status !== 'allocated') throw new Error('NOT_ALLOCATED');
-
-      const alloc = await tx.asset_allocations.findFirst({
-        where: { asset_id: assetId, returned_at: null },
-      });
+      const alloc = await tx.asset_allocations.findFirst({ where: { asset_id: assetId, returned_at: null } });
       if (!alloc) throw new Error('NOT_ALLOCATED');
-
       const employee = await tx.employees.findFirst({
-        where: { id: alloc.employee_id, company_id: companyId, deleted_at: null },
-        select: { id: true },
+        where: { id: alloc.employee_id, company_id: companyId, deleted_at: null }, select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
-
-      if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) {
-        throw new Error('INVALID_RETURN_CONDITION');
-      }
-
+      if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) throw new Error('INVALID_RETURN_CONDITION');
       const allocationUpdate = await tx.asset_allocations.updateMany({
-        where: {
-          id: alloc.id,
-          asset_id: assetId,
-          employee_id: employee.id,
-          returned_at: null,
-        },
+        where: { id: alloc.id, asset_id: assetId, employee_id: employee.id, returned_at: null },
         data: {
-          returned_at:         returnDate ? new Date(returnDate) : new Date(),
+          returned_at: returnDate ? new Date(returnDate) : new Date(),
           condition_at_return: conditionAtReturn || null,
-          damage_notes:        damageNotes       || null,
-          deduct_from_fnf:     deductFromFnF     || false,
-          deduction_amount:    deductionAmount   ? parseInt(deductionAmount) : null,
+          damage_notes: damageNotes || null,
+          deduct_from_fnf: recovery.requested,
+          deduction_amount: recovery.amount,
+          deduction_status: recovery.status,
+          deduction_requested_by: recovery.requested ? actorId : null,
+          deduction_approved_by: null,
+          deduction_approved_at: null,
+          deduction_review_note: null,
         },
       });
       if (allocationUpdate.count !== 1) throw new Error('NOT_ALLOCATED');
-
-      const newStatus = conditionAtReturn === 'lost'
-        ? 'lost'
+      const newStatus = conditionAtReturn === 'lost' ? 'lost'
         : (conditionAtReturn === 'damaged' ? 'under_repair' : 'available');
       const assetUpdate = await tx.assets.updateMany({
         where: { id: assetId, company_id: companyId, deleted_at: null, status: 'allocated' },
         data: { status: newStatus },
       });
       if (assetUpdate.count !== 1) throw new Error('ASSET_STATE_CHANGED');
-
-      return { returned: true };
+      return { returned: true, fnfRecovery: recovery.requested
+        ? { status: 'pending_finance_approval', amount: recovery.amount }
+        : { status: 'not_requested', amount: 0 } };
     });
   },
+
+  approveFnFRecovery: (db, companyId, assetId, allocationId, actorId) =>
+    reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 'approved'),
+
+  rejectFnFRecovery: (db, companyId, assetId, allocationId, actorId, reviewNote) =>
+    reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 'rejected', reviewNote),
 
   byEmployee: async (db, companyId, employeeId) => {
     const employee = await db.employees.findFirst({
@@ -286,4 +324,5 @@ const assetsService = {
 };
 
 module.exports = assetsService;
+module.exports._test = { normalizeFnFDeductionRequest };
 
