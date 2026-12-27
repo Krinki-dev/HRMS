@@ -96,7 +96,8 @@ async function computeSchemaFingerprint(client, schema) {
     ['enumTypes', 'SELECT t.typname, e.enumlabel, e.enumsortorder FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = $1 ORDER BY t.typname, e.enumsortorder'],
   ];
   for (const [key, sql] of queries) {
-    const result = await client.query(sql, [schema, excluded]);
+    const params = sql.includes('$2') ? [schema, excluded] : [schema];
+    const result = await client.query(sql, params);
     catalog[key] = result.rows;
   }
   const serialized = JSON.stringify(catalog);
@@ -207,7 +208,7 @@ async function applyMigrations({ pool, target, schema, ledger, migrations }) {
 async function main(argv = process.argv.slice(2), env = process.env) {
   const args = Object.fromEntries(argv.filter((arg) => arg.startsWith('--')).map((arg) => {
     const [key, ...value] = arg.slice(2).split('=');
-    return [key, value.join('=')];
+    return [key, value.length ? value.join('=') : true];
   }));
   const target = args.target || env.MIGRATION_TARGET;
   if (args.schema) env.MIGRATION_SCHEMA = args.schema;
@@ -216,7 +217,15 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   const { Pool } = require('pg');
   const pool = new Pool({ connectionString: config.connectionString, max: 1 });
   try {
-    if (args['print-fingerprint'] || args['adopt-baseline']) {
+    if (args['adopt-baseline']) {
+      const result = await adoptBaseline({
+        pool, ...config, baselineId: args['baseline-id'], expectedFingerprint: args['expected-fingerprint'],
+        adoptedBy: args['adopted-by'] || env.MIGRATION_BASELINE_ADOPTED_BY,
+      });
+      console.log('[Migration] Baseline adopted: ' + result.target + '/' + result.schema + ' ' + result.baselineId + ' ' + result.fingerprint);
+      return;
+    }
+    if (args['print-fingerprint']) {
       const client = await pool.connect();
       try {
         const exists = await client.query('SELECT schema_name FROM information_schema.schemata WHERE schema_name = $1', [config.schema]);
@@ -225,15 +234,10 @@ async function main(argv = process.argv.slice(2), env = process.env) {
         await client.query('SET LOCAL search_path TO ' + quoteIdentifier(config.schema) + ', public');
         const actual = await computeSchemaFingerprint(client, config.schema);
         await client.query('COMMIT');
-        if (args['adopt-baseline']) {
-          const result = await adoptBaseline({
-            pool, ...config, baselineId: args['baseline-id'], expectedFingerprint: args['expected-fingerprint'],
-            adoptedBy: args['adopted-by'] || env.MIGRATION_BASELINE_ADOPTED_BY,
-          });
-          console.log('[Migration] Baseline adopted: ' + result.target + '/' + result.schema + ' ' + result.baselineId + ' ' + result.fingerprint);
-        } else {
-          console.log('[Migration] Catalog fingerprint ' + config.target + '/' + config.schema + ': ' + actual.fingerprint);
-        }
+        console.log('[Migration] Catalog fingerprint ' + config.target + '/' + config.schema + ': ' + actual.fingerprint);
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
       } finally {
         client.release();
       }
