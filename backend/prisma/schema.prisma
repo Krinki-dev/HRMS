@@ -797,6 +797,7 @@ model fnf_settlements {
   reimbursements     Int       @default(0)
   notice_recovery    Int       @default(0)
   loan_recovery      Int       @default(0)
+  asset_recovery     Int       @default(0)
   total_payable      Int
   payslip_id         String?
   status             String    @default("draft")
@@ -1287,8 +1288,13 @@ model asset_allocations {
   condition_at_return   String?
   damage_notes          String?
   deduct_from_fnf       Boolean   @default(false)
-  deduction_amount      Int?
-  allocated_by          String?
+  deduction_amount       Int?
+  deduction_status       String    @default("not_requested")
+  deduction_requested_by String?
+  deduction_approved_by  String?
+  deduction_approved_at  DateTime?
+  deduction_review_note  String?
+  allocated_by           String?
   created_at            DateTime  @default(now())
   updated_at            DateTime  @updatedAt
 

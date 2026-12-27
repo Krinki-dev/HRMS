@@ -41,7 +41,8 @@ function calculateTotal(data) {
     + money(data.gratuity, 'gratuity')
     + money(data.reimbursements, 'reimbursements');
   const recoveries = money(data.noticeRecovery, 'noticeRecovery')
-    + money(data.loanRecovery, 'loanRecovery');
+    + money(data.loanRecovery, 'loanRecovery')
+    + money(data.assetRecovery, 'assetRecovery');
   if (recoveries > earnings) throw new Error('RECOVERIES_EXCEED_EARNINGS');
   return earnings - recoveries;
 }
@@ -184,6 +185,20 @@ const employeeExitService = {
       include: { leave_type: true },
     });
     const settlement = await findCompanySettlement(db, exit.id, employeeId);
+    const [approvedAssetRecoveries, pendingAssetRecoveries] = await Promise.all([
+      db.asset_allocations.findMany({
+        where: { employee_id: employeeId, returned_at: { not: null }, deduct_from_fnf: true,
+          deduction_status: 'approved', asset: { company_id: companyId, deleted_at: null } },
+        select: { id: true, deduction_amount: true, deduction_approved_at: true, deduction_review_note: true },
+      }),
+      db.asset_allocations.findMany({
+        where: { employee_id: employeeId, returned_at: { not: null }, deduct_from_fnf: true,
+          deduction_status: 'pending', asset: { company_id: companyId, deleted_at: null } },
+        select: { id: true, deduction_amount: true, created_at: true },
+      }),
+    ]);
+    const approvedAssetRecoveryAmount = approvedAssetRecoveries.reduce((sum, item) => sum + money(item.deduction_amount, 'assetRecovery'), 0);
+    const pendingAssetRecoveryAmount = pendingAssetRecoveries.reduce((sum, item) => sum + money(item.deduction_amount, 'assetRecovery'), 0);
     return {
       employee: { id: employee.id, employeeCode: employee.employee_code, name: [employee.first_name, employee.last_name].filter(Boolean).join(' ') },
       exit: { id: exit.id, separationType: exit.separation_type, lastWorkingDate: exit.last_working_date, noticePeriodDays: exit.notice_period_days, noticeServed: exit.notice_served, status: exit.status },
@@ -193,13 +208,18 @@ const employeeExitService = {
       daysInFinalMonth,
       leaveBalances: balances.map(b => ({ leaveType: b.leave_type?.name || b.leave_type?.code || 'Leave', balance: Math.max(0, Number(b.opening || 0) + Number(b.accrued || 0) - Number(b.used || 0) - Number(b.pending || 0) - Number(b.lapsed || 0)) })),
       checklist: exit.checklist_items,
-      settlement: settlement ? { id: settlement.id, status: settlement.status, totalPayable: settlement.total_payable, approvedAt: settlement.approved_at, paymentDate: settlement.payment_date, paidAt: settlement.processed_at } : null,
+      assetRecovery: {
+        approvedAmount: approvedAssetRecoveryAmount,
+        pendingAmount: pendingAssetRecoveryAmount,
+        approvedAllocations: approvedAssetRecoveries,
+        pendingAllocations: pendingAssetRecoveries,
+      },
+      settlement: settlement ? { id: settlement.id, status: settlement.status, totalPayable: settlement.total_payable, assetRecovery: settlement.asset_recovery, approvedAt: settlement.approved_at, paymentDate: settlement.payment_date, paidAt: settlement.processed_at } : null,
       calculationNotice: 'Indicative data only. HR must verify attendance, approved leave encashment policy, gratuity eligibility, reimbursements, loans, notice recovery and applicable statutory rules before entering final amounts. This preview does not calculate statutory gratuity or make a payment.',
     };
   },
 
   async processSettlement(db, companyId, employeeId, settlementData, actorId) {
-    const totalPayable = calculateTotal(settlementData);
     const salaryDays = Number(settlementData.salaryDays ?? 0);
     if (!Number.isInteger(salaryDays) || salaryDays < 0 || salaryDays > 366) throw new Error('INVALID_SALARY_DAYS');
     return db.$transaction(async (tx) => {
@@ -209,6 +229,13 @@ const employeeExitService = {
       if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
       const prior = await findCompanySettlement(tx, exit.id, employee.id);
       if (prior) throw new Error('SETTLEMENT_ALREADY_PROCESSED');
+      const approvedAssetRecoveries = await tx.asset_allocations.findMany({
+        where: { employee_id: employee.id, returned_at: { not: null }, deduct_from_fnf: true,
+          deduction_status: 'approved', asset: { company_id: companyId, deleted_at: null } },
+        select: { deduction_amount: true },
+      });
+      const assetRecovery = approvedAssetRecoveries.reduce((sum, item) => sum + money(item.deduction_amount, 'assetRecovery'), 0);
+      const totalPayable = calculateTotal({ ...settlementData, assetRecovery });
       const settlement = await tx.fnf_settlements.create({
         data: {
           employee_id: employee.id,
@@ -220,6 +247,7 @@ const employeeExitService = {
           reimbursements: money(settlementData.reimbursements, 'reimbursements'),
           notice_recovery: money(settlementData.noticeRecovery, 'noticeRecovery'),
           loan_recovery: money(settlementData.loanRecovery, 'loanRecovery'),
+          asset_recovery: assetRecovery,
           total_payable: totalPayable,
           status: 'draft',
           created_by: actorId,

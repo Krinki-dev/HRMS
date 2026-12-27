@@ -99,3 +99,9 @@ test('FnF settlement lookup fails closed on a foreign employee without loading t
   );
   assert.deepEqual(countWhere, { exit_id: 'exit-company-a' });
 });
+
+
+test('Full & Final subtracts only the server-calculated approved asset recovery', () => {
+  assert.equal(_test.calculateTotal({ salaryAmount: 50000, assetRecovery: 7500 }), 42500);
+  assert.throws(() => _test.calculateTotal({ salaryAmount: 5000, assetRecovery: 5001 }), /RECOVERIES_EXCEED_EARNINGS/);
+});
