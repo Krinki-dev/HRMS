@@ -130,3 +130,17 @@ test('baseline adoption refuses a catalog that does not match the approved finge
     migrations: [{ name: '20261227090000_example.sql', checksum: 'b'.repeat(64), sql: 'SELECT 1;' }],
   }), /MIGRATION_BASELINE_FINGERPRINT_MISMATCH/);
 });
+
+
+test('schema fingerprints normalize dedicated schema names while preserving catalog structure', async () => {
+  const clientFor = (schema) => ({
+    async query(sql) {
+      if (sql.includes('FROM pg_indexes')) return { rows: [{ indexdef: 'CREATE INDEX ON "' + schema + '".employees (company_id)' }] };
+      if (sql.includes('FROM pg_namespace')) return { rows: [{ owner: 'hrms_runtime' }] };
+      return { rows: [] };
+    },
+  });
+  const shared = await computeSchemaFingerprint(clientFor('public'), 'public');
+  const dedicated = await computeSchemaFingerprint(clientFor('tenant_alpha'), 'tenant_alpha');
+  assert.equal(shared.fingerprint, dedicated.fingerprint);
+});

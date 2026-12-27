@@ -358,3 +358,8 @@ A changed/unknown schema must not be adopted by guessing. The fingerprint covers
 columns, constraints, indexes, RLS policies/flags, triggers, routines, table grants and enum
 labels. Migration ledger/baseline metadata tables are excluded from the fingerprint. No
 baseline has been adopted in this repository or against a live database.
+
+
+Schema fingerprints normalize the target schema identifier to a stable placeholder, so
+equivalent dedicated tenant schemas can be compared against the same reviewed baseline
+without treating their schema names as structural differences.

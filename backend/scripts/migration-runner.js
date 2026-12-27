@@ -106,8 +106,19 @@ async function computeSchemaFingerprint(client, schema) {
     const result = await client.query(sql, params);
     catalog[key] = result.rows;
   }
-  const serialized = JSON.stringify(catalog);
-  return { fingerprint: crypto.createHash('sha256').update(serialized, 'utf8').digest('hex'), catalog };
+  function normalizeSchemaReferences(value) {
+    if (typeof value === 'string') {
+      return value.replaceAll('"' + schema + '".', '"{schema}".').replaceAll(schema + '.', '{schema}.');
+    }
+    if (Array.isArray(value)) return value.map(normalizeSchemaReferences);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeSchemaReferences(item)]));
+    }
+    return value;
+  }
+  const normalizedCatalog = normalizeSchemaReferences(catalog);
+  const serialized = JSON.stringify(normalizedCatalog);
+  return { fingerprint: crypto.createHash('sha256').update(serialized, 'utf8').digest('hex'), catalog: normalizedCatalog };
 }
 
 async function adoptBaseline({ pool, target, schema, baseline, ledger, baselineId, baselineVersion, expectedFingerprint, adoptedBy, migrations }) {
