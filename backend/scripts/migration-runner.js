@@ -51,29 +51,36 @@ async function applyMigrations({ pool, target, schema, ledger, migrations }) {
   const ledgerSql = schemaSql + '.' + quoteIdentifier(ledger || TARGETS[target]?.ledger || '');
   const client = await pool.connect();
   const lockKey = 'hrms:' + target + ':' + schema;
-  let locked = false;
   const applied = [];
+  let skipped = 0;
   try {
     const schemaExists = await client.query('SELECT schema_name FROM information_schema.schemata WHERE schema_name = $1', [schema]);
     if (!schemaExists.rows.length) throw new Error('MIGRATION_SCHEMA_NOT_FOUND');
-    await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
-    locked = true;
-    await client.query('SET search_path TO ' + schemaSql + ', public');
     await client.query(
       'CREATE TABLE IF NOT EXISTS ' + ledgerSql + ' (' +
       'migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now(), execution_ms INTEGER NOT NULL)'
     );
-    const history = await client.query('SELECT migration_name, checksum FROM ' + ledgerSql);
-    const existing = new Map(history.rows.map((row) => [row.migration_name, String(row.checksum).trim()]));
+
+    // Transaction-scoped advisory locks work with both direct PostgreSQL and
+    // transaction-pooling proxies. Every migration and its ledger row commit together.
     for (const migration of migrations) {
-      const prior = existing.get(migration.name);
-      if (prior) {
-        if (prior !== migration.checksum) throw new Error('MIGRATION_CHECKSUM_MISMATCH: ' + migration.name);
-        continue;
-      }
-      const started = Date.now();
       await client.query('BEGIN');
       try {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockKey]);
+        await client.query('SET LOCAL search_path TO ' + schemaSql + ', public');
+        const history = await client.query(
+          'SELECT checksum FROM ' + ledgerSql + ' WHERE migration_name = $1',
+          [migration.name]
+        );
+        if (history.rows.length) {
+          if (String(history.rows[0].checksum).trim() !== migration.checksum) {
+            throw new Error('MIGRATION_CHECKSUM_MISMATCH: ' + migration.name);
+          }
+          await client.query('COMMIT');
+          skipped += 1;
+          continue;
+        }
+        const started = Date.now();
         await client.query(migration.sql);
         await client.query(
           'INSERT INTO ' + ledgerSql + ' (migration_name, checksum, execution_ms) VALUES ($1, $2, $3)',
@@ -86,12 +93,12 @@ async function applyMigrations({ pool, target, schema, ledger, migrations }) {
         throw error;
       }
     }
-    return { target, schema, applied, skipped: migrations.length - applied.length };
+    return { target, schema, applied, skipped };
   } finally {
-    if (locked) await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]).catch(() => {});
     client.release();
   }
 }
+
 
 async function main(argv = process.argv.slice(2), env = process.env) {
   const args = Object.fromEntries(argv.filter((arg) => arg.startsWith('--')).map((arg) => {

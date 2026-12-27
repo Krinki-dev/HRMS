@@ -90,3 +90,17 @@ empty until legacy SQL history and populated-installation baseline adoption are 
 Operational rollout still requires the full security/RLS bootstrap, verified adoption for
 existing databases, and orchestration across every tenant database/schema. The current
 Finance asset-recovery migration is additive and has not been executed.
+
+
+## Batch 178C — tenant-wide Operational migration orchestration (2026-12-27)
+
+Added a sequential orchestrator that reads ready tenants from Central, resolves storage
+through the existing fail-closed storage resolver, deduplicates shared database/schema
+targets, preserves separate dedicated-schema/database ledgers, and stops on any target
+failure. The migration runner now uses transaction-scoped advisory locks and SET LOCAL
+search_path so each migration is pinned to one transaction and works with transaction
+pooling proxies. Unit tests cover target deduplication, sequential execution and pool cleanup.
+
+The orchestrator remains disabled from Railway release until the Central stream, complete
+Operational security/bootstrap, populated-installation baseline adoption, and production
+direct-connection/network policy gates are complete.

@@ -2375,3 +2375,11 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Added tests for explicit target/URL selection, migration naming, transactional ledger writes, idempotent repeat execution and checksum mismatch.
 - The Central migration stream is intentionally empty and fails closed pending historical SQL reconciliation. The Operational runner targets one named schema/database at a time; it is not yet a tenant-wide orchestrator.
 - The runner is deliberately not wired to Railway pre-deploy. No live database or Railway account was used.
+
+
+### Batch 178C — all-tenant Operational migration orchestration (2026-12-27)
+
+- Added a sequential code-level orchestrator that reads Central tenants with ready storage, resolves their PostgreSQL target through the audited tenant resolver, deduplicates identical database/schema targets, and applies migrations separately to each target's Operational ledger.
+- Shared tenants on the same public schema are migrated once; dedicated schemas/databases are isolated. The process aborts on the first failure and closes each pool.
+- Changed advisory locking to transaction-scoped locking and `SET LOCAL search_path` so the migration and ledger write remain pinned to one transaction, including when a transaction-pooling proxy is used.
+- Tests cover deduplication, per-target isolation, sequential application and cleanup. This is not yet wired into Railway; Central migration history and baseline/security adoption remain blockers. No database was connected to or changed.

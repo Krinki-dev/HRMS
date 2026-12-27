@@ -312,3 +312,18 @@ The runner is not wired into Railway's release command. Central history, complet
 Operational RLS/security bootstrap, populated-installation baseline adoption, and
 per-tenant migration orchestration are still release blockers. No database was accessed
 or modified by adding this code.
+
+
+## Per-tenant Operational release orchestration (code groundwork)
+
+`backend/scripts/migrate-all-operational.js` enumerates Central tenants whose storage
+status is `ready`, resolves each through the existing audited tenant storage resolver,
+removes Prisma-only schema URL parameters for the PostgreSQL driver, and deduplicates
+identical database/schema targets. Shared public-schema tenants are migrated once;
+dedicated schemas/databases receive separate migration histories. The runner is
+sequential and aborts on the first target failure while closing the connection pool.
+
+This is code groundwork only. It is not connected to Railway's release hook, and the
+Central history remains intentionally empty until legacy migrations and baseline adoption
+are reconciled. Customer-managed DB modes remain subject to the existing disabled-by-default
+network policy and allowlist. No live Central or tenant database was accessed.

@@ -42,7 +42,10 @@ test('versioned runner serializes a release, records successful SQL and skips id
     async query(sql, params = []) {
       statements.push(sql);
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
-      if (sql.startsWith('SELECT migration_name')) return { rows: [...ledger].map(([migration_name, checksum]) => ({ migration_name, checksum })) };
+      if (sql.startsWith('SELECT checksum')) {
+        const migrationName = params[0];
+        return { rows: ledger.has(migrationName) ? [{ checksum: ledger.get(migrationName) }] : [] };
+      }
       if (sql.startsWith('INSERT INTO')) { ledger.set(params[0], params[1]); return { rows: [] }; }
       return { rows: [] };
     },
@@ -64,7 +67,7 @@ test('versioned runner refuses checksum drift for an already applied migration',
   const client = {
     async query(sql) {
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
-      if (sql.startsWith('SELECT migration_name')) return { rows: [{ migration_name: migration.name, checksum: 'a'.repeat(64) }] };
+      if (sql.startsWith('SELECT checksum')) return { rows: [{ checksum: 'a'.repeat(64) }] };
       return { rows: [] };
     },
     release() {},
