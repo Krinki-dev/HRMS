@@ -70,6 +70,9 @@ function readMigrationFiles(directory) {
     const name = entry?.name;
     const relativeFile = entry?.file;
     if (typeof name !== 'string' || !/^\d{14}_[a-z0-9_]+\.sql$/.test(name)) throw new Error('INVALID_MIGRATION_FILENAME: ' + String(name));
+    if (seenNames.has(name) || (previousName && previousName >= name)) throw new Error('MIGRATION_MANIFEST_ORDER_INVALID: ' + name);
+    seenNames.add(name);
+    previousName = name;
     if (typeof relativeFile !== 'string' || path.isAbsolute(relativeFile)) throw new Error('INVALID_MIGRATION_PATH: ' + name);
     const filePath = path.resolve(directory, relativeFile);
     const relativeToRoot = path.relative(rootDirectory, filePath);
