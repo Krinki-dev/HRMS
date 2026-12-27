@@ -115,3 +115,19 @@ automatically during application startup and is not yet connected to Railway rel
 
 The Finance workflow now exposes the pending queue, enforces a separate approval permission,
 records the reviewer and prevents a recovery from being reused by a later F&F settlement.
+
+
+## Batch 178E — explicit migration manifests and schema baseline adoption (2026-12-27)
+
+The runner now loads explicit Central and Operational manifests (18 and 13 migrations,
+respectively) without copying legacy SQL files. Read-only inventory/preview scripts and the
+overlapping consolidated Central upgrade are excluded. The loader validates migration
+names/paths and strips only an outer transaction wrapper so the runner can atomically commit
+the SQL and checksum row.
+
+Before any migration runs, the runner requires a baseline-adoption record. An operator can
+print the current catalog fingerprint, compare it with the independently reviewed canonical
+baseline artifact, then adopt it with an expected SHA-256, baseline ID and reviewer identity.
+The fingerprint includes table/column structure, constraints, indexes, RLS, triggers,
+routines, grants and enum labels. No baseline has been adopted. The release hook remains
+unchanged until the reference baselines and upgrade path are independently verified.

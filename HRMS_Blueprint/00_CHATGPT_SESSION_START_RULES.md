@@ -278,3 +278,8 @@ The owner authorized implementation of this workflow and its directly related Op
 The owner instructed that all work safely possible in source control must be completed before paying/reactivating Railway or other deployment accounts. Continue code, tests, migration scripts, documentation and local/disposable CI validation without incurring live infrastructure charges. The owner is considering Oracle Cloud as a future low-cost hosting option; do not assume any free-tier capacity or design a provider-specific deployment until its current quotas, limitations, networking and total cost are verified. Keep the PostgreSQL architecture portable.
 
 GAP-0003 implementation must proceed as far as safely possible in code: immutable versioned migrations, separate Central/Operational histories, tenant target orchestration, security/RLS baseline, baseline adoption and tests. No production/customer DB migration, deployment, live provider change, billing action or infrastructure apply is authorized. Keep Railway release integration disabled until the full migration chain and adoption gates are verified.
+
+
+## 29. Migration baseline safety — no implicit adoption (2026-12-27)
+
+The versioned runner must not apply legacy migrations to a populated database just because its ledger is empty. It now requires an explicit baseline-adoption record created only after the live catalog fingerprint exactly matches an independently reviewed canonical baseline. Printing a fingerprint is read-only; adopting a baseline requires the expected SHA-256, a baseline ID and reviewer identity. Never guess or force an adoption to bypass a mismatch.

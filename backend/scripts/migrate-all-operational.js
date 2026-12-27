@@ -69,7 +69,7 @@ async function main() {
     const result = await migrateAllOperationalTenants({
       centralDb: centralPrisma,
       resolveStorageTarget: (tenant) => resolveTenantStorageTarget(tenant, {
-        cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || process.env.DEV_TENANT_DATABASE_URL,
+        cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
         decryptValue: (value) => decrypt(value) || value,
         env: process.env,
       }),
