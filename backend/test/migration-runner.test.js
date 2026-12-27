@@ -144,3 +144,33 @@ test('schema fingerprints normalize dedicated schema names while preserving cata
   const dedicated = await computeSchemaFingerprint(clientFor('tenant_alpha'), 'tenant_alpha');
   assert.equal(shared.fingerprint, dedicated.fingerprint);
 });
+
+
+test('baseline adoption records an immutable checksum ledger through the reviewed version', async () => {
+  const inserts = [];
+  const client = {
+    async query(sql) {
+      if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      if (sql.startsWith('SELECT fingerprint')) return { rows: [] };
+      if (sql.startsWith('SELECT checksum')) return { rows: [] };
+      if (sql.startsWith('INSERT INTO')) inserts.push(sql);
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const pool = { connect: async () => client };
+  const migrations = [
+    { name: '20261227080000_first.sql', checksum: 'a'.repeat(64), sql: 'SELECT 1;' },
+    { name: '20261227090000_second.sql', checksum: 'b'.repeat(64), sql: 'SELECT 2;' },
+    { name: '20261227100000_future.sql', checksum: 'c'.repeat(64), sql: 'SELECT 3;' },
+  ];
+  const expectedFingerprint = (await computeSchemaFingerprint(client, 'public')).fingerprint;
+  const result = await adoptBaseline({
+    pool, target: 'operational', schema: 'public', baselineId: 'approved-v1',
+    baselineVersion: '20261227090000_second.sql', expectedFingerprint,
+    adoptedBy: 'release-review', migrations,
+  });
+  assert.equal(result.adoptedMigrationCount, 2);
+  assert.equal(inserts.filter((sql) => sql.includes('hrms_operational_schema_migrations')).length, 2);
+  assert.equal(inserts.filter((sql) => sql.includes('hrms_operational_schema_baselines')).length, 1);
+});
