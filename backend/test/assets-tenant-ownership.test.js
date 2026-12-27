@@ -238,7 +238,7 @@ test('asset return commits allocation and asset status changes together', async 
   };
 
   const result = await service.returnAsset(db, companyA, assetA, { conditionAtReturn: 'good' });
-  assert.deepEqual(result, { returned: true });
+  assert.deepEqual(result, { returned: true, fnfRecovery: { status: 'not_requested', amount: 0 } });
   assert.deepEqual(state, { allocationReturned: true, assetStatus: 'available' });
 });
 
