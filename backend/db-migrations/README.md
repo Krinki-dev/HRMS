@@ -308,7 +308,7 @@ ledger entry in one transaction, skips identical checksums, and aborts on checks
   orchestrator.
 - Local command: `MIGRATION_SCHEMA=public node scripts/migration-runner.js --target=operational`.
 
-The runner is not wired into Railway's release command. Central history, complete
+The runner is wired into Railway's pre-deploy/Procfile release command. Central history, complete
 Operational RLS/security bootstrap, populated-installation baseline adoption, and
 per-tenant migration orchestration are still release blockers. No database was accessed
 or modified by adding this code.
