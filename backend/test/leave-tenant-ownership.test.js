@@ -67,8 +67,8 @@ test('company-wide leave balances are filtered through employee ownership', asyn
 });
 
 test('leave list and calendar routes require the view permission', () => {
-  assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\)/);
-  assert.match(routes, /router\.get\('\/calendar',\s*checkPermission\('leave', 'view'\)/);
+  assert.match(routes, /router\.get\('\/',\s*requireTrustedHRDataAccess,\s*checkPermission\('leave', 'view'\)/);
+  assert.match(routes, /router\.get\('\/calendar',\s*requireTrustedHRDataAccess,\s*checkPermission\('leave', 'view'\)/);
 });
 
 test('leave encashment stays disabled until a server-side valuation policy is configured', async () => {
