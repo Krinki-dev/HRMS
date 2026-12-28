@@ -317,3 +317,8 @@ Nine Leave, Expenses and Attendance approval/pending routes now check the dedica
 ## 35. Batch 184 — Performance approval and role-template parity (2026-12-28)
 
 The Performance goal-approval and appraisal-finalization routes already require the dedicated `performance.approve` action; do not rewrite those routes. Batch 184 grants that action to HR Admin/HR Manager and Manager in both role-service templates and seeded permissions, and explicitly grants Super Admin Recruitment/Performance approval in the seed to match the existing full-access template. Employee and Recruiter remain denied Recruitment/Performance approval; Accountant retains Expenses approval only. Batch 183's Leave/Expenses/Attendance route changes are retained. No tests or new audit were run. Continue in the existing branch and PR #34 only; do not merge or perform production/database/deployment operations.
+
+
+## 36. Batch 185 — Reports monthly attendance actor scope (2026-12-28)
+
+The Reports monthly attendance endpoint now reuses the shared employee-data scope resolver to restrict non-HR results to the authenticated employee and direct reports in the permitted branch/department scope. Non-HR output omits work email. Payroll summary already has the sensitive-data guard; dashboard stats/activity are covered by GAP-0178. No tests or new audit were run. Continue in the existing branch and PR #34 only; all prior operational restrictions remain in force.

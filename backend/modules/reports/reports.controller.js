@@ -1,5 +1,6 @@
 ﻿const { sendSuccess, sendError } = require('../../shared/utils/response');
 const { resolveCompanyId } = require('../../shared/utils/tenantResolver');
+const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
 
 const sanitizeEmployeeDepartment = (employee, companyId) => {
   if (!employee) return employee;
@@ -15,6 +16,11 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
     const db          = req.db;
     const companyId   = await resolveCompanyId(req);
     const { month, year, departmentId } = req.query;
+    const scope = await resolveEmployeeDataScope(db, companyId, {
+      employeeId: req.user.employeeId,
+      operationalUser: req.operationalUser,
+      isPlatformAdmin: req.user.is_platform_admin === true,
+    });
 
     const targetMonth = month ? parseInt(month) : new Date().getMonth() + 1;
     const targetYear  = year  ? parseInt(year)  : new Date().getFullYear();
@@ -28,6 +34,7 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
         is: {
           company_id: companyId,
           deleted_at: null,
+          ...(!scope.isHR ? { id: { in: scope.employeeIds } } : {}),
           ...(departmentId ? { department_id: departmentId, department: { is: { company_id: companyId } } } : {}),
         },
       },
@@ -41,7 +48,7 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
             id:          true,
             first_name:  true,
             last_name:   true,
-            work_email:  true,
+            ...(scope.isHR ? { work_email: true } : {}),
             department_id: true,
             department:  { select: { name: true, company_id: true } },
           },
@@ -79,7 +86,7 @@ exports.getMonthlyAttendanceSummary = async (req, res) => {
     const summaryData = Array.from(summaryMap.values()).map(item => ({
       employeeId:      item.employee.id,
       employeeName:    `${item.employee.first_name} ${item.employee.last_name}`.trim(),
-      email:           item.employee.work_email,
+      ...(scope.isHR ? { email: item.employee.work_email } : {}),
       department:      item.employee.department?.name || null,
       totalDays:       item.totalDays,
       presentDays:     item.presentDays,
