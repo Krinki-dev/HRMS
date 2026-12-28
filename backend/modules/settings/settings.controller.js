@@ -15,7 +15,9 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'MISSING_FIELDS')  return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time and end time are required.');
     if (e.message === 'INVALID_SHIFT_TIME') return sendError(res, ERROR_CODES.VALIDATION, 'Shift times must use valid 24-hour HH:MM values.', 400);
     if (e.message === 'INVALID_WEEK_OFFS') return sendError(res, ERROR_CODES.VALIDATION, 'Week-off days must be integers from 0 (Sunday) to 6 (Saturday).', 400);
-    if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A new shift assignment must start after the current assignment begins.', 400);
+    if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A valid effective date is required and must follow the current assignment start date.', 400);
+    if (e.message === 'SHIFT_ASSIGNMENT_FORBIDDEN') return sendError(res, ERROR_CODES.FORBIDDEN, 'You may assign shifts only within your authorized reporting, branch and department scope.', 403);
+    if (e.message === 'SHIFT_ASSIGNMENT_AUDIT_ACTOR_REQUIRED') return sendError(res, ERROR_CODES.FORBIDDEN, 'An authenticated actor is required for an audited shift assignment.', 403);
     console.error('[Settings]', e.message);
     sendError(res, ERROR_CODES.SERVER, 'Server error.', 500);
   }
@@ -37,13 +39,19 @@ module.exports = {
   deleteHoliday:        wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); await svc.deleteHoliday(req.db, tenantId, req.params.id); sendSuccess(res, null, 'Holiday deleted.'); }),
 
   listShifts:   wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); return sendSuccess(res, await svc.listShifts(req.db, tenantId)); }),
+  listAssignableShiftEmployees: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const actor = { userId: req.user.id, employeeId: req.user.employeeId, operationalUser: req.operationalUser, isPlatformAdmin: req.user.is_platform_admin === true };
+    return sendSuccess(res, await svc.listAssignableShiftEmployees(req.db, tenantId, req.query, actor));
+  }),
   createShift:  wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); return sendSuccess(res, await svc.createShift(req.db, tenantId, req.body), 'Shift created.', 201); }),
   updateShift:  wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); return sendSuccess(res, await svc.updateShift(req.db, tenantId, req.params.id, req.body), 'Shift updated.'); }),
   deleteShift:  wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); await svc.deleteShift(req.db, tenantId, req.params.id); sendSuccess(res, null, 'Shift deleted.'); }),
   assignShift:  wrap(async (req, res) => {
     if (!req.body.employeeIds?.length) return sendError(res, ERROR_CODES.VALIDATION, 'employeeIds required.');
     const tenantId = await resolveCompanyId(req);
-    sendSuccess(res, await svc.assignShift(req.db, tenantId, req.params.id, req.body), 'Shift assigned.');
+    const actor = { userId: req.user.id, employeeId: req.user.employeeId, operationalUser: req.operationalUser, isPlatformAdmin: req.user.is_platform_admin === true };
+    sendSuccess(res, await svc.assignShift(req.db, tenantId, req.params.id, req.body, actor), 'Shift assigned.');
   }),
 
   listDepartments:   wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); return sendSuccess(res, await svc.listDepartments(req.db, tenantId)); }),

@@ -2,7 +2,7 @@
 const router  = express.Router();
 const ctrl    = require('./attendance.controller');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
-const requireSettingsAdminRole = require('../../shared/middleware/requireSettingsAdminRole');
+const requireAttendancePolicyAdminRole = require('../../shared/middleware/requireAttendancePolicyAdminRole');
 const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const { checkPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
@@ -31,14 +31,14 @@ router.get  ('/overtime/pending',       checkPermission('attendance','view'),   
 router.put  ('/overtime/:id/approve',   checkPermission('attendance','edit'),   ctrl.approveOvertime);
 
 router.get  ('/shifts',                 checkPermission('attendance','view'),   ctrl.getShifts);
-router.post ('/shifts',                 requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.createShift);
-router.put  ('/shifts/:id',             requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','edit'),   ctrl.updateShift);
-router.delete('/shifts/:id',            requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','delete'), ctrl.deleteShift);
+router.post ('/shifts',                 requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.createShift);
+router.put  ('/shifts/:id',             requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','edit'),   ctrl.updateShift);
+router.delete('/shifts/:id',            requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','delete'), ctrl.deleteShift);
 
 router.get  ('/holidays',               checkPermission('attendance','view'),   ctrl.getHolidays);
-router.post ('/holidays',               requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.addHoliday);
-router.delete('/holidays/:id',          requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','delete'), ctrl.deleteHoliday);
-router.post ('/holidays/load-national', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.loadNationalHolidays);
+router.post ('/holidays',               requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.addHoliday);
+router.delete('/holidays/:id',          requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','delete'), ctrl.deleteHoliday);
+router.post ('/holidays/load-national', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.loadNationalHolidays);
 
 router.get  ('/reports/monthly',        checkPermission('attendance','view'),   ctrl.monthlyReport);
 

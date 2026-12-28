@@ -12,7 +12,7 @@ const settingsRoutes = fs.readFileSync(
   require.resolve('../modules/settings/settings.routes'),
   'utf8',
 );
-const requireSettingsAdminRole = require('../shared/middleware/requireSettingsAdminRole');
+const requireAttendancePolicyAdminRole = require('../shared/middleware/requireAttendancePolicyAdminRole');
 const { checkPermission, checkModuleEnabled } = require('../shared/middleware/permission');
 
 function runMiddleware(middleware, req) {
@@ -56,8 +56,8 @@ test('Attendance and Settings shift/holiday writes share the same entitlement an
     ['post', '/holidays/load-national', 'create'],
     ['delete', '/holidays/:id', 'delete'],
   ]) {
-    const attendanceNeedle = `router.${method}('${path}',requireSetupComplete,requireSettingsAdminRole,checkPermission('attendance','${action}'),`;
-    const settingsNeedle = `router.${method}('${path}',attendanceModuleEnabled,requireSetupComplete,requireSettingsAdminRole,canAttendance('${action}'),`;
+    const attendanceNeedle = `router.${method}('${path}',requireSetupComplete,requireAttendancePolicyAdminRole,checkPermission('attendance','${action}'),`;
+    const settingsNeedle = `router.${method}('${path}',attendanceModuleEnabled,requireSetupComplete,requireAttendancePolicyAdminRole,canAttendance('${action}'),`;
     assert.ok(attendanceSource.includes(attendanceNeedle), `Attendance ${method.toUpperCase()} ${path} must keep setup/admin/attendance gates`);
     assert.ok(settingsSource.includes(settingsNeedle), `Settings ${method.toUpperCase()} ${path} must use the same Attendance policy`);
   }
@@ -70,7 +70,7 @@ test('seeded HR Admin role can manage shifts through the canonical Attendance pe
     tenant: { enabledModules: ['attendance'] },
   };
   const module = await runMiddleware(checkModuleEnabled('attendance'), req);
-  const role = await runMiddleware(requireSettingsAdminRole, req);
+  const role = await runMiddleware(requireAttendancePolicyAdminRole, req);
   const permission = await runMiddleware(checkPermission('attendance', 'create'), req);
 
   assert.equal(module.nextCalled, true);
@@ -84,12 +84,9 @@ test('HR Manager role is not granted Attendance setup writes by the role gate or
     operationalUser: { role: { name: 'HR Manager', is_system: true } },
     tenant: { enabledModules: ['attendance'] },
   };
-  const role = await runMiddleware(requireSettingsAdminRole, req);
-  assert.equal(role.nextCalled, true);
-
-  const permission = await runMiddleware(checkPermission('attendance', 'create'), req);
-  assert.equal(permission.nextCalled, false);
-  assert.equal(permission.responseStatus, 403);
+  const role = await runMiddleware(requireAttendancePolicyAdminRole, req);
+  assert.equal(role.nextCalled, false);
+  assert.equal(role.responseStatus, 403);
 });
 
 test('Settings compatibility routes enforce Attendance module entitlement', async () => {
@@ -101,4 +98,28 @@ test('Settings compatibility routes enforce Attendance module entitlement', asyn
   assert.equal(result.nextCalled, false);
   assert.equal(result.responseStatus, 403);
   assert.equal(result.responseBody.code, 'ERR_FORBIDDEN');
+});
+
+test('only trusted Super Admin and HR Admin may mutate Attendance shift and holiday policy', async () => {
+  for (const roleName of ['Super Admin', 'HR Admin']) {
+    const result = await runMiddleware(requireAttendancePolicyAdminRole, {
+      user: { is_platform_admin: false },
+      operationalUser: { role: { name: roleName, is_system: true } },
+    });
+    assert.equal(result.nextCalled, true, roleName);
+  }
+  for (const roleName of ['HR Manager', 'Manager', 'Admin']) {
+    const result = await runMiddleware(requireAttendancePolicyAdminRole, {
+      user: { is_platform_admin: false },
+      operationalUser: { role: { name: roleName, is_system: true } },
+    });
+    assert.equal(result.nextCalled, false, roleName);
+    assert.equal(result.responseStatus, 403);
+  }
+});
+
+test('day-level shift assignment uses attendance approval permission, not the policy-admin gate', () => {
+  const source = settingsRoutes.replace(/\\s+/g, '');
+  assert.ok(source.includes("router.post('/shifts/:id/assign',attendanceModuleEnabled,requireSetupComplete,canAttendance('approve'),ctrl.assignShift)"));
+  assert.ok(source.includes("router.get('/shifts/assignable-employees',attendanceModuleEnabled,canAttendance('approve'),ctrl.listAssignableShiftEmployees)"));
 });

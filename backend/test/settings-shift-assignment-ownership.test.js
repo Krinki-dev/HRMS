@@ -62,7 +62,7 @@ test('shift assignment rejects a foreign employee before any assignment write', 
     settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
       employeeIds: [EMPLOYEE_A, EMPLOYEE_B],
       effectiveFrom: '2026-11-30',
-    }),
+    }, HR_ADMIN),
     /NOT_FOUND/
   );
 
@@ -78,8 +78,8 @@ test('mixed-company employee selection is all-or-nothing', async () => {
 
   await assert.rejects(
     settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
-      employeeIds: [EMPLOYEE_A, EMPLOYEE_B],
-    }),
+      employeeIds: [EMPLOYEE_A, EMPLOYEE_B], effectiveFrom: '2026-11-30',
+    }, HR_ADMIN),
     /NOT_FOUND/
   );
 
@@ -96,7 +96,7 @@ test('valid shift assignment deduplicates IDs and writes inside one transaction'
   const result = await settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
     employeeIds: [EMPLOYEE_A, EMPLOYEE_A, EMPLOYEE_B],
     effectiveFrom: '2026-11-30',
-  });
+  }, HR_ADMIN);
 
   assert.deepEqual(result, { assigned: 2 });
   assert.equal(db.calls.transaction, 1);
@@ -121,8 +121,8 @@ test('shift assignment refuses to overwrite an existing cross-company assignment
 
   await assert.rejects(
     settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
-      employeeIds: [EMPLOYEE_A],
-    }),
+      employeeIds: [EMPLOYEE_A], effectiveFrom: '2026-11-30',
+    }, HR_ADMIN),
     /SHIFT_ASSIGNMENT_CONFLICT/
   );
 
@@ -171,7 +171,7 @@ test('shift assignment refuses an effective date before the active assignment be
     settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
       employeeIds: [EMPLOYEE_A],
       effectiveFrom: '2026-11-30',
-    }),
+    }, HR_ADMIN),
     /INVALID_EFFECTIVE_DATE/
   );
 
@@ -201,4 +201,63 @@ test('shift creation rejects malformed time values and week-off days', async () 
     /INVALID_WEEK_OFFS/
   );
   assert.equal(createCalled, false);
+});
+
+test('manager may assign shifts only to active descendants in the same branch and department', async () => {
+  const managerId = '33333333-3333-4333-8333-333333333333';
+  const managerActor = {
+    userId: 'manager-user',
+    employeeId: managerId,
+    operationalUser: { role: { name: 'Manager', is_system: true } },
+  };
+  const db = createDb({
+    employees: [{ id: EMPLOYEE_A }],
+    manager: { id: managerId, branch_id: 'branch-a', department_id: 'dept-a' },
+    scopeRows: [{ id: EMPLOYEE_A }],
+  });
+  const result = await settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
+    employeeIds: [EMPLOYEE_A],
+    effectiveFrom: '2026-12-01',
+  }, managerActor);
+  assert.deepEqual(result, { assigned: 1 });
+  assert.equal(db.calls.creates.length, 1);
+  assert.equal(db.calls.audit.length, 1);
+  assert.equal(db.calls.audit[0].data.user_id, 'manager-user');
+  assert.equal(db.calls.audit[0].data.module, 'attendance');
+  assert.equal(db.calls.audit[0].data.action, 'shift_assign');
+  assert.equal(JSON.parse(db.calls.audit[0].data.new_values).effective_date, '2026-12-01');
+});
+
+test('manager cannot assign a shift to an employee outside the downward reporting hierarchy', async () => {
+  const managerId = '33333333-3333-4333-8333-333333333333';
+  const managerActor = {
+    userId: 'manager-user',
+    employeeId: managerId,
+    operationalUser: { role: { name: 'Manager', is_system: true } },
+  };
+  const db = createDb({
+    employees: [{ id: EMPLOYEE_A }],
+    manager: { id: managerId, branch_id: 'branch-a', department_id: 'dept-a' },
+    scopeRows: [],
+  });
+  await assert.rejects(
+    settingsService.assignShift(db, COMPANY_A, SHIFT_A, {
+      employeeIds: [EMPLOYEE_A],
+      effectiveFrom: '2026-12-01',
+    }, managerActor),
+    /SHIFT_ASSIGNMENT_FORBIDDEN/
+  );
+  assert.equal(db.calls.updates.length, 0);
+  assert.equal(db.calls.creates.length, 0);
+  assert.equal(db.calls.audit?.length || 0, 0);
+});
+
+test('shift assignment requires an explicit valid effective date', async () => {
+  const db = createDb({ employees: [{ id: EMPLOYEE_A }] });
+  await assert.rejects(
+    settingsService.assignShift(db, COMPANY_A, SHIFT_A, { employeeIds: [EMPLOYEE_A] }, HR_ADMIN),
+    /INVALID_EFFECTIVE_DATE/
+  );
+  assert.equal(db.calls.updates.length, 0);
+  assert.equal(db.calls.creates.length, 0);
 });
