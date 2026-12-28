@@ -25,11 +25,11 @@ router.put  ('/:id',                    checkPermission('attendance','edit'),   
 
 router.get  ('/regularize/pending',     requireTrustedHRDataAccess, checkPermission('attendance','view'),   ctrl.getPendingRegularizations);
 router.post ('/regularize',                                                     ctrl.submitRegularization);
-router.put  ('/regularize/:id/approve', checkPermission('attendance','edit'),   ctrl.approveRegularization);
-router.put  ('/regularize/:id/reject',  checkPermission('attendance','edit'),   ctrl.rejectRegularization);
+router.put  ('/regularize/:id/approve', checkPermission('attendance','approve'), ctrl.approveRegularization);
+router.put  ('/regularize/:id/reject',  checkPermission('attendance','approve'), ctrl.rejectRegularization);
 
 router.get  ('/overtime/pending',       requireTrustedHRDataAccess, checkPermission('attendance','view'),   ctrl.getPendingOvertime);
-router.put  ('/overtime/:id/approve',   checkPermission('attendance','edit'),   ctrl.approveOvertime);
+router.put  ('/overtime/:id/approve',   checkPermission('attendance','approve'), ctrl.approveOvertime);
 
 router.get  ('/shifts',                 checkPermission('attendance','view'),   ctrl.getShifts);
 router.post ('/shifts',                 requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.createShift);

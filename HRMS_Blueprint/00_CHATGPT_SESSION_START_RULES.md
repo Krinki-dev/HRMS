@@ -307,3 +307,8 @@ The owner confirmed that all 17 outstanding owner decisions have been answered a
 ## 33. Owner instruction — code-only correction batches (2026-12-28)
 
 The owner directed that implementation batches maximize the number of corrections, targeting approximately 8–10 related corrections where feasible, based only on existing audit findings and approved owner decisions. Do not start new audits or additional testing for these batches unless the owner later authorizes it. Record that tests were not run; do not imply validation or closure. Keep the existing branch/PR and all production, migration, deployment, merge, payment, SMTP and DNS/SSL restrictions unchanged. Combine only related changes with a coherent shared implementation; prioritize least privilege and fail-closed behavior when the approved scope is not yet safely enforceable.
+
+
+## 34. Batch 183 — dedicated approval permission enforcement (2026-12-28)
+
+Nine Leave, Expenses and Attendance approval/pending routes now check the dedicated `approve` action rather than `edit`, matching the existing seeded role permission intent. Recruitment requisition routes already used `approve`. GAP-0169 remains partial pending Performance approval-path and role-template parity work. No tests or new audit were run, per owner instruction. Continue in the existing branch and PR #34 only; all prior operational restrictions remain in force.

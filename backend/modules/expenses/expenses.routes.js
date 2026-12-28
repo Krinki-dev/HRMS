@@ -31,11 +31,11 @@ const can = (action) => perm.checkPermission('expenses', action);
 
 router.get('/claims', can('view'), ctrl.listClaims);
 router.post('/claims', can('create'), ctrl.createClaim);
-router.get('/claims/pending', can('edit'), ctrl.pendingApprovals);
+router.get('/claims/pending', can('approve'), ctrl.pendingApprovals);
 router.get('/claims/:id', can('view'), ctrl.getClaim);
 router.get('/claims/:id/items/:itemId/receipt', can('view'), ctrl.getReceipt);
-router.put('/claims/:id/approve', can('edit'), ctrl.approveClaim);
-router.put('/claims/:id/reject', can('edit'), ctrl.rejectClaim);
+router.put('/claims/:id/approve', can('approve'), ctrl.approveClaim);
+router.put('/claims/:id/reject', can('approve'), ctrl.rejectClaim);
 router.delete('/claims/:id', can('delete'), ctrl.deleteClaim);
 
 router.post('/upload', can('create'), uploadReceiptFile, ctrl.uploadReceipt);
