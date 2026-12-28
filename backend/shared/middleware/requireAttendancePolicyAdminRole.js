@@ -10,7 +10,7 @@ module.exports = function requireAttendancePolicyAdminRole(req, res, next) {
     return res.status(403).json({
       success: false,
       code: 'FORBIDDEN',
-      message: 'Only Super Admin or HR Admin may change Attendance, shift or holiday policy.',
+      message: 'Only Super Admin or HR Admin may change Attendance, shift, holiday or Leave policy.',
     });
   }
   return next();

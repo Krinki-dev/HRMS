@@ -126,6 +126,29 @@ const sanitizeEmployeeDepartment = (employee, companyId) => {
   };
 };
 
+
+function leavePolicySnapshot(leaveType) {
+  if (!leaveType) return null;
+  const fields = [
+    'id', 'name', 'code', 'is_paid', 'accrual_type', 'accrual_days', 'max_balance',
+    'carry_forward', 'max_carry_forward', 'encashable', 'min_days_per_app',
+    'max_days_per_app', 'advance_notice_days', 'allow_past_date', 'half_day_allowed',
+    'document_required', 'document_after_days', 'gender_specific', 'min_service_months',
+    'is_active', 'deleted_at',
+  ];
+  return Object.fromEntries(fields.map((field) => [field, leaveType[field] ?? null]));
+}
+async function writeLeavePolicyAudit(tx, companyId, actor, action, leaveTypeId, oldType, newType) {
+  if (!actor?.userId) throw new Error('LEAVE_POLICY_AUDIT_ACTOR_REQUIRED');
+  await tx.audit_logs.create({ data: {
+    company_id: companyId, user_id: actor.userId, module: 'leave', action,
+    record_id: leaveTypeId, record_type: 'leave_type_policy',
+    old_values: oldType ? JSON.stringify(leavePolicySnapshot(oldType)) : null,
+    new_values: newType ? JSON.stringify(leavePolicySnapshot(newType)) : null,
+    ip_address: actor.ipAddress || null,
+  }});
+}
+
 const leaveService = {
 
   dashboard: async (db, employeeId, companyId, isHR = false, teamEmployeeIds = []) => {
@@ -715,8 +738,9 @@ const leaveService = {
     });
   },
 
-  createLeaveType: async (db, companyId, data) => {
+  createLeaveType: async (db, companyId, data, actor) => {
     return db.$transaction(async (tx) => {
+      if (!actor?.userId) throw new Error('LEAVE_POLICY_AUDIT_ACTOR_REQUIRED');
       const lt = await tx.leave_types.create({
         data: {
           company_id:          companyId,
@@ -765,11 +789,12 @@ const leaveService = {
           skipDuplicates: true,
         });
       }
+      await writeLeavePolicyAudit(tx, companyId, actor, 'leave_policy.create', lt.id, null, lt);
       return lt;
     });
   },
 
-  updateLeaveType: async (db, id, companyId, data) => {
+  updateLeaveType: async (db, id, companyId, data, actor) => {
     return db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw`
         SELECT id FROM leave_types
@@ -805,23 +830,30 @@ const leaveService = {
       if (updated.count !== 1) throw new Error('NOT_FOUND');
       const updatedType = await tx.leave_types.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!updatedType) throw new Error('NOT_FOUND');
+      await writeLeavePolicyAudit(tx, companyId, actor, 'leave_policy.update', id, lt, updatedType);
       return updatedType;
     });
   },
 
-  deleteLeaveType: async (db, id, companyId) => {
+  deleteLeaveType: async (db, id, companyId, actor) => {
     return db.$transaction(async (tx) => {
+      if (!actor?.userId) throw new Error('LEAVE_POLICY_AUDIT_ACTOR_REQUIRED');
       const locked = await tx.$queryRaw`
         SELECT id FROM leave_types
         WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
         FOR UPDATE
       `;
       if (!locked.length) throw new Error('NOT_FOUND');
+      const oldType = await tx.leave_types.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+      if (!oldType) throw new Error('NOT_FOUND');
+      const deletedAt = new Date();
       const updated = await tx.leave_types.updateMany({
         where: { id, company_id: companyId, deleted_at: null },
-        data: { deleted_at: new Date(), is_active: false },
+        data: { deleted_at: deletedAt, is_active: false },
       });
       if (updated.count !== 1) throw new Error('NOT_FOUND');
+      const deletedType = { ...oldType, deleted_at: deletedAt, is_active: false };
+      await writeLeavePolicyAudit(tx, companyId, actor, 'leave_policy.delete', id, oldType, deletedType);
       return tx.leave_types.findFirst({ where: { id, company_id: companyId } });
     });
   },

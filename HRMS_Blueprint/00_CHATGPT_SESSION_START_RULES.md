@@ -332,3 +332,8 @@ Attendance Dashboard employee-level counts/lists and Leave Dashboard team data/p
 ## 38. Batch 187 — GAP-0170 Holiday Calendar code-only safeguards (2026-12-28)
 
 The holiday policy endpoints now validate strict date/year/type values and active company-owned branch IDs, persist supported date/branch edits, and write atomic audit records for create/update/delete and annual candidate inserts. Candidate loading is serialized with a transaction-scoped advisory lock. Calendar freeze/versioning, floating-holiday quotas, legal-state guardrails, approval and publication remain blocked because the existing schema has no safe storage model; do not add schema or migrations without separate authorization. No tests or new audit were run. Continue only on the existing branch and PR #34; preserve all production, schema, migration, deployment, merge and manual-CI restrictions.
+
+
+## 40. Batch 190 — GAP-0073 Shift and Leave policy audit/immutability (2026-12-28)
+
+Shift policy create/update/delete and Leave-type policy create/update/delete now write atomic audit records. Leave-type mutation routes require trusted Super Admin/HR Admin in addition to existing Leave action permissions. A shift definition with assignment history is immutable; create a new shift definition and use the existing effective-dated employee assignment path for changes, preserving historical assignment meaning. Leave-type effective-date/versioning and Shift Swap remain open; do not imply audit metadata alone enforces a future effective date. No tests or new audit were run. Continue only on the existing branch and PR #34; preserve schema, production, migration, deployment, merge and manual-CI restrictions.

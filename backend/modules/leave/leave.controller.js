@@ -25,6 +25,7 @@ const resolveApprovalScope = async (req) => {
 const wrap = (fn) => async (req, res) => {
   try { await fn(req, res); }
   catch (e) {
+    if (e.message === 'LEAVE_POLICY_AUDIT_ACTOR_REQUIRED') return sendError(res, ERROR_CODES.FORBIDDEN, 'An authenticated actor is required for audited Leave policy changes.', 403);
     if (e.message === 'NOT_FOUND') {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'Leave record or employee not found.', 404);
     }
@@ -291,15 +292,18 @@ const ctrl = {
   createLeaveType: wrap(async (req, res) => {
     const { name, code } = req.body;
     if (!name || !code) return sendError(res, ERROR_CODES.VALIDATION, 'Name and code required.');
-    sendSuccess(res, await svc.createLeaveType(req.db, req.user.companyId, req.body), 'Leave type created.', 201);
+    const actor = { userId: req.user?.id, ipAddress: req.ip };
+    sendSuccess(res, await svc.createLeaveType(req.db, req.user.companyId, req.body, actor), 'Leave type created.', 201);
   }),
 
   updateLeaveType: wrap(async (req, res) => {
-    sendSuccess(res, await svc.updateLeaveType(req.db, req.params.id, req.user.companyId, req.body));
+    const actor = { userId: req.user?.id, ipAddress: req.ip };
+    sendSuccess(res, await svc.updateLeaveType(req.db, req.params.id, req.user.companyId, req.body, actor));
   }),
 
   deleteLeaveType: wrap(async (req, res) => {
-    await svc.deleteLeaveType(req.db, req.params.id, req.user.companyId);
+    const actor = { userId: req.user?.id, ipAddress: req.ip };
+    await svc.deleteLeaveType(req.db, req.params.id, req.user.companyId, actor);
     sendSuccess(res, null, 'Leave type deleted.');
   }),
 

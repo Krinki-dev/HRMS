@@ -5,6 +5,7 @@ const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const requireTrustedHRDataAccess = require('../../shared/middleware/requireTrustedHRDataAccess');
+const requireAttendancePolicyAdminRole = require('../../shared/middleware/requireAttendancePolicyAdminRole');
 const { checkPermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 
 router.use(auth);
@@ -60,18 +61,21 @@ router.put(
 router.post(
   '/types',
   requireSetupComplete,
+  requireAttendancePolicyAdminRole,
   checkPermission('leave', 'create'),
   ctrl.createLeaveType
 );
 router.put(
   '/types/:id',
   requireSetupComplete,
+  requireAttendancePolicyAdminRole,
   checkPermission('leave', 'edit'),
   ctrl.updateLeaveType
 );
 router.delete(
   '/types/:id',
   requireSetupComplete,
+  requireAttendancePolicyAdminRole,
   checkPermission('leave', 'delete'),
   ctrl.deleteLeaveType
 );

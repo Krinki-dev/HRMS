@@ -127,6 +127,27 @@ async function writeHolidayAudit(tx, companyId, actor, action, recordId, oldHoli
   });
 }
 
+
+function shiftPolicySnapshot(shift) {
+  if (!shift) return null;
+  return {
+    id: shift.id, name: shift.name, start_time: shift.start_time, end_time: shift.end_time,
+    total_hours: shift.total_hours, late_grace_mins: shift.late_grace_mins,
+    early_leave_mins: shift.early_leave_mins, week_offs: shift.week_offs,
+    is_active: shift.is_active, deleted_at: shift.deleted_at || null,
+  };
+}
+async function writeShiftPolicyAudit(tx, companyId, actor, action, shift, oldShift, newShift) {
+  if (!actor?.userId) throw new Error('SHIFT_POLICY_AUDIT_ACTOR_REQUIRED');
+  await tx.audit_logs.create({ data: {
+    company_id: companyId, user_id: actor.userId, module: 'attendance', action,
+    record_id: shift.id, record_type: 'shift_policy',
+    old_values: oldShift ? JSON.stringify(shiftPolicySnapshot(oldShift)) : null,
+    new_values: newShift ? JSON.stringify(shiftPolicySnapshot(newShift)) : null,
+    ip_address: actor.ipAddress || null,
+  }});
+}
+
 const SHIFT_POLICY_ADMIN_ROLES = new Set(['super_admin', 'hr_admin']);
 const SHIFT_ASSIGNMENT_MANAGER_ROLES = new Set(['manager', 'supervisor', 'plant_manager']);
 
@@ -358,44 +379,40 @@ const settingsService = {
     }));
   },
 
-  createShift: async (db, companyId, data) => {
+  createShift: async (db, companyId, data, actor) => {
     if (!data.name || !data.startTime || !data.endTime) throw new Error('MISSING_FIELDS');
-
+    if (!actor?.userId) throw new Error('SHIFT_POLICY_AUDIT_ACTOR_REQUIRED');
     const totalHours = shiftDuration(data.startTime, data.endTime);
     const weekOffs = data.weekOffs ?? [0, 6];
     validateWeekOffs(weekOffs);
-
-    return db.shifts.create({
-      data: {
-        company_id:       companyId,
-        name:             data.name,
-        start_time:       data.startTime,
-        end_time:         data.endTime,
-        total_hours:      totalHours,
-        late_grace_mins:  data.lateGraceMins  ?? 15,
-        early_leave_mins: data.earlyLeaveMins ?? 15,
-        week_offs:        JSON.stringify(weekOffs), 
-        is_active:        true,
-      },
-    });
+    return db.$transaction(async (tx) => {
+      const shift = await tx.shifts.create({ data: {
+        company_id: companyId, name: data.name, start_time: data.startTime, end_time: data.endTime,
+        total_hours: totalHours, late_grace_mins: data.lateGraceMins ?? 15,
+        early_leave_mins: data.earlyLeaveMins ?? 15, week_offs: JSON.stringify(weekOffs), is_active: true,
+      }});
+      await writeShiftPolicyAudit(tx, companyId, actor, 'shift_policy.create', shift, null, shift);
+      return shift;
+    }, { isolationLevel: 'Serializable' });
   },
 
-  updateShift: async (db, companyId, id, data) => {
+  updateShift: async (db, companyId, id, data, actor) => {
     return db.$transaction(async (tx) => {
+      if (!actor?.userId) throw new Error('SHIFT_POLICY_AUDIT_ACTOR_REQUIRED');
+      const locked = await tx.$queryRaw`SELECT id FROM shifts WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL FOR UPDATE`;
+      if (!locked.length) throw new Error('NOT_FOUND');
       const shift = await tx.shifts.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!shift) throw new Error('NOT_FOUND');
+      const assignmentHistory = await tx.employee_shifts.count({ where: { shift_id: id, deleted_at: null } });
+      if (assignmentHistory > 0) throw new Error('SHIFT_POLICY_VERSION_REQUIRED');
       const startTime = data.startTime ?? shift.start_time;
       const endTime = data.endTime ?? shift.end_time;
       const totalHours = shiftDuration(startTime, endTime);
       if (data.weekOffs !== undefined) validateWeekOffs(data.weekOffs);
-
       const updated = await tx.shifts.updateMany({
         where: { id, company_id: companyId, deleted_at: null },
         data: {
-          name: data.name || shift.name,
-          start_time: startTime,
-          end_time: endTime,
-          total_hours: totalHours,
+          name: data.name || shift.name, start_time: startTime, end_time: endTime, total_hours: totalHours,
           late_grace_mins: data.lateGraceMins ?? shift.late_grace_mins,
           early_leave_mins: data.earlyLeaveMins ?? shift.early_leave_mins,
           week_offs: data.weekOffs ? JSON.stringify(data.weekOffs) : shift.week_offs,
@@ -403,25 +420,28 @@ const settingsService = {
         },
       });
       if (updated.count !== 1) throw new Error('NOT_FOUND');
-      return tx.shifts.findFirst({ where: { id: shift.id, company_id: companyId, deleted_at: null } });
+      const saved = await tx.shifts.findFirst({ where: { id: shift.id, company_id: companyId, deleted_at: null } });
+      await writeShiftPolicyAudit(tx, companyId, actor, 'shift_policy.update', shift, shift, saved);
+      return saved;
     }, { isolationLevel: 'Serializable' });
   },
 
-  deleteShift: async (db, companyId, id) => {
+  deleteShift: async (db, companyId, id, actor) => {
     return db.$transaction(async (tx) => {
-      const lockedShift = await tx.$queryRaw`
-        SELECT id FROM shifts
-        WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
-        FOR UPDATE
-      `;
+      if (!actor?.userId) throw new Error('SHIFT_POLICY_AUDIT_ACTOR_REQUIRED');
+      const lockedShift = await tx.$queryRaw`SELECT id FROM shifts WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL FOR UPDATE`;
       if (!lockedShift.length) throw new Error('NOT_FOUND');
+      const shift = await tx.shifts.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+      if (!shift) throw new Error('NOT_FOUND');
       const counts = await countCompanyActiveShiftAssignments(tx, companyId, [id]);
       if ((counts.get(id) || 0) > 0) throw new Error('SHIFT_IN_USE');
+      const deletedAt = new Date();
       const deleted = await tx.shifts.updateMany({
         where: { id, company_id: companyId, deleted_at: null },
-        data: { deleted_at: new Date(), is_active: false },
+        data: { deleted_at: deletedAt, is_active: false },
       });
       if (deleted.count !== 1) throw new Error('NOT_FOUND');
+      await writeShiftPolicyAudit(tx, companyId, actor, 'shift_policy.delete', shift, shift, { ...shift, deleted_at: deletedAt, is_active: false });
       return { deleted: true };
     }, { isolationLevel: 'Serializable' });
   },
