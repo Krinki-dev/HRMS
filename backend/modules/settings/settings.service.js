@@ -1,3 +1,5 @@
+const { getIndianHolidayCandidates } = require('./indianHolidayCalendar');
+
 function shiftMinutes(value) {
   if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
     throw new Error('INVALID_SHIFT_TIME');
@@ -118,44 +120,32 @@ const settingsService = {
   },
 
   loadNationalHolidays: async (db, companyId, year) => {
-    const y = parseInt(year) || new Date().getFullYear();
-
-    const NATIONAL = [
-      { name: 'New Year\'s Day',      date: `${y}-01-01`, type: 'national' },
-      { name: 'Republic Day',         date: `${y}-01-26`, type: 'national' },
-      { name: 'Holi',                 date: `${y}-03-14`, type: 'national' },
-      { name: 'Good Friday',          date: `${y}-04-18`, type: 'national' },
-      { name: 'Dr. Ambedkar Jayanti', date: `${y}-04-14`, type: 'national' },
-      { name: 'Labour Day',           date: `${y}-05-01`, type: 'national' },
-      { name: 'Independence Day',     date: `${y}-08-15`, type: 'national' },
-      { name: 'Gandhi Jayanti',       date: `${y}-10-02`, type: 'national' },
-      { name: 'Diwali',               date: `${y}-10-20`, type: 'national' },
-      { name: 'Christmas Day',        date: `${y}-12-25`, type: 'national' },
-    ];
+    const y = parseInt(year, 10) || new Date().getFullYear();
+    const { holidays, deferred } = getIndianHolidayCandidates(y);
 
     let added = 0;
-    for (const h of NATIONAL) {
-      const date = new Date(h.date);
+    for (const holiday of holidays) {
+      const date = new Date(`${holiday.date}T00:00:00.000Z`);
       const exists = await db.holidays.findFirst({
         where: { company_id: companyId, date, deleted_at: null },
       });
       if (!exists) {
         await db.holidays.create({
           data: {
-            company_id:         companyId,
-            name:               h.name,
+            company_id: companyId,
+            name: holiday.name,
             date,
-            year:               y,
-            type:               h.type,
+            year: y,
+            type: holiday.type,
             applicable_branches: '[]',
-            recurring_yearly:   true,
+            recurring_yearly: holiday.recurringYearly,
           },
         });
         added++;
       }
     }
 
-    return { added, total: NATIONAL.length };
+    return { year: y, added, total: holidays.length, deferred };
   },
 
   updateHoliday: async (db, companyId, id, data) => {

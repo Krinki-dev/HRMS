@@ -199,7 +199,7 @@ function HolidaysTab() {
 
   const loadMutation = useMutation({
     mutationFn: () => settingsApi.loadNationalHolidays(selYear),
-    onSuccess: (r) => { toast.success(`${r.data.added} national holidays loaded!`); qc.invalidateQueries({ queryKey: ['holidays'] }); },
+    onSuccess: (r) => { const deferred = r.data.deferred?.length || 0; toast.success(`${r.data.added} holidays loaded for ${r.data.year}; ${deferred} movable/state dates need verified calendar input.`); qc.invalidateQueries({ queryKey: ['holidays'] }); },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed.'),
   });
 
