@@ -312,3 +312,8 @@ The owner directed that implementation batches maximize the number of correction
 ## 34. Batch 183 — dedicated approval permission enforcement (2026-12-28)
 
 Nine Leave, Expenses and Attendance approval/pending routes now check the dedicated `approve` action rather than `edit`, matching the existing seeded role permission intent. Recruitment requisition routes already used `approve`. GAP-0169 remains partial pending Performance approval-path and role-template parity work. No tests or new audit were run, per owner instruction. Continue in the existing branch and PR #34 only; all prior operational restrictions remain in force.
+
+
+## 35. Batch 184 — Performance approval and role-template parity (2026-12-28)
+
+The Performance goal-approval and appraisal-finalization routes already require the dedicated `performance.approve` action; do not rewrite those routes. Batch 184 grants that action to HR Admin/HR Manager and Manager in both role-service templates and seeded permissions, and explicitly grants Super Admin Recruitment/Performance approval in the seed to match the existing full-access template. Employee and Recruiter remain denied Recruitment/Performance approval; Accountant retains Expenses approval only. Batch 183's Leave/Expenses/Attendance route changes are retained. No tests or new audit were run. Continue in the existing branch and PR #34 only; do not merge or perform production/database/deployment operations.

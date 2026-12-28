@@ -233,7 +233,7 @@ const rolesService = {
           edit: ['employees','attendance','leave','payroll','compliance','recruitment','training'].includes(m),
           delete: ['employees','attendance','leave'].includes(m),
           export: ['employees','payroll','compliance','reports'].includes(m),
-          approve: ['leave','attendance','expenses'].includes(m),
+          approve: ['leave','attendance','expenses','performance'].includes(m),
         }])),
         { employees: ['view_sensitive', 'edit_sensitive', 'verify_documents'], recruitment: ['view_sensitive'] },
       ),
@@ -247,7 +247,7 @@ const rolesService = {
         edit: ['attendance','performance'].includes(m),
         delete: false,
         export: ['reports'].includes(m),
-        approve: ['leave','attendance','expenses'].includes(m),
+        approve: ['leave','attendance','expenses','performance'].includes(m),
       }]))),
     },
     {
