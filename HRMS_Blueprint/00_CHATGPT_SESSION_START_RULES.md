@@ -327,3 +327,8 @@ The Reports monthly attendance endpoint now reuses the shared employee-data scop
 ## 37. Batch 186 — Attendance and Leave dashboard hierarchy scope (2026-12-28)
 
 Attendance Dashboard employee-level counts/lists and Leave Dashboard team data/pending approvals now reuse the shared employee-data scope resolver. Manager scope is restricted by branch and department; non-manager employees receive no team-wide Leave data; approvers do not see their own request in the pending-approval queue. Employee self-service Leave balances/applications remain intact. GAP-0166 remains partial; broad unscoped Attendance/Leave list/report routes remain fail-closed. No tests or new audit were run, per owner instruction. Continue on the existing branch and PR #34 only; all operational restrictions remain unchanged.
+
+
+## 38. Batch 187 — GAP-0170 Holiday Calendar code-only safeguards (2026-12-28)
+
+The holiday policy endpoints now validate strict date/year/type values and active company-owned branch IDs, persist supported date/branch edits, and write atomic audit records for create/update/delete and annual candidate inserts. Candidate loading is serialized with a transaction-scoped advisory lock. Calendar freeze/versioning, floating-holiday quotas, legal-state guardrails, approval and publication remain blocked because the existing schema has no safe storage model; do not add schema or migrations without separate authorization. No tests or new audit were run. Continue only on the existing branch and PR #34; preserve all production, schema, migration, deployment, merge and manual-CI restrictions.

@@ -13,6 +13,11 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'HAS_REQUISITIONS') return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete — active recruitment requisitions reference this organization unit.');
     if (e.message === 'SHIFT_IN_USE')    return sendError(res, ERROR_CODES.VALIDATION, 'Cannot delete — employees are on this shift.');
     if (e.message === 'MISSING_FIELDS')  return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time and end time are required.');
+    if (e.message === 'INVALID_HOLIDAY_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Holiday date must be a valid YYYY-MM-DD date.', 400);
+    if (e.message === 'INVALID_HOLIDAY_YEAR') return sendError(res, ERROR_CODES.VALIDATION, 'Holiday year must be a valid year from 1900 to 2200.', 400);
+    if (e.message === 'INVALID_HOLIDAY_TYPE') return sendError(res, ERROR_CODES.VALIDATION, 'Holiday type must be national, state, optional or company.', 400);
+    if (e.message === 'INVALID_HOLIDAY_BRANCHES') return sendError(res, ERROR_CODES.VALIDATION, 'Every selected branch must be active and belong to this company.', 400);
+    if (e.message === 'HOLIDAY_AUDIT_ACTOR_REQUIRED') return sendError(res, ERROR_CODES.FORBIDDEN, 'An authenticated actor is required for holiday policy changes.', 403);
     if (e.message === 'INVALID_SHIFT_TIME') return sendError(res, ERROR_CODES.VALIDATION, 'Shift times must use valid 24-hour HH:MM values.', 400);
     if (e.message === 'INVALID_WEEK_OFFS') return sendError(res, ERROR_CODES.VALIDATION, 'Week-off days must be integers from 0 (Sunday) to 6 (Saturday).', 400);
     if (e.message === 'INVALID_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'A valid effective date is required and must follow the current assignment start date.', 400);
@@ -32,11 +37,25 @@ module.exports = {
   addHoliday:           wrap(async (req, res) => {
     if (!req.body.name || !req.body.date) return sendError(res, ERROR_CODES.VALIDATION, 'Name and date required.');
     const tenantId = await resolveCompanyId(req);
-    sendSuccess(res, await svc.addHoliday(req.db, tenantId, req.body), 'Holiday added.', 201);
+    const actor = { userId: req.user?.id, ipAddress: req.ip };
+    sendSuccess(res, await svc.addHoliday(req.db, tenantId, req.body, actor), 'Holiday added.', 201);
   }),
-  loadNationalHolidays: wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); return sendSuccess(res, await svc.loadNationalHolidays(req.db, tenantId, req.body.year), 'National holidays loaded.'); }),
-  updateHoliday:        wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); return sendSuccess(res, await svc.updateHoliday(req.db, tenantId, req.params.id, req.body), 'Holiday updated.'); }),
-  deleteHoliday:        wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); await svc.deleteHoliday(req.db, tenantId, req.params.id); sendSuccess(res, null, 'Holiday deleted.'); }),
+  loadNationalHolidays: wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const actor = { userId: req.user?.id, ipAddress: req.ip };
+    return sendSuccess(res, await svc.loadNationalHolidays(req.db, tenantId, req.body.year, actor), 'National holidays loaded.');
+  }),
+  updateHoliday:        wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const actor = { userId: req.user?.id, ipAddress: req.ip };
+    return sendSuccess(res, await svc.updateHoliday(req.db, tenantId, req.params.id, req.body, actor), 'Holiday updated.');
+  }),
+  deleteHoliday:        wrap(async (req, res) => {
+    const tenantId = await resolveCompanyId(req);
+    const actor = { userId: req.user?.id, ipAddress: req.ip };
+    await svc.deleteHoliday(req.db, tenantId, req.params.id, actor);
+    sendSuccess(res, null, 'Holiday deleted.');
+  }),
 
   listShifts:   wrap(async (req, res) => { const tenantId = await resolveCompanyId(req); return sendSuccess(res, await svc.listShifts(req.db, tenantId)); }),
   listAssignableShiftEmployees: wrap(async (req, res) => {

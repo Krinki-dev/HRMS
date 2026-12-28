@@ -53,6 +53,80 @@ function validateWeekOffs(weekOffs) {
 }
 
 
+
+const HOLIDAY_TYPES = new Set(['national', 'state', 'optional', 'company']);
+
+function parseHolidayYear(value, fallback = new Date().getUTCFullYear()) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const year = typeof value === 'number' ? value : (typeof value === 'string' && /^\\d{4}$/.test(value) ? Number(value) : NaN);
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) throw new Error('INVALID_HOLIDAY_YEAR');
+  return year;
+}
+
+function parseHolidayDate(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    throw new Error('INVALID_HOLIDAY_DATE');
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new Error('INVALID_HOLIDAY_DATE');
+  }
+  return date;
+}
+
+function normalizeHolidayType(value, fallback = 'national') {
+  const type = value === undefined || value === null || value === '' ? fallback : value;
+  if (typeof type !== 'string' || !HOLIDAY_TYPES.has(type)) throw new Error('INVALID_HOLIDAY_TYPE');
+  return type;
+}
+
+async function normalizeHolidayBranches(db, companyId, branchIds) {
+  const ids = branchIds === undefined || branchIds === null ? [] : branchIds;
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== ids.length) {
+    throw new Error('INVALID_HOLIDAY_BRANCHES');
+  }
+  if (!ids.length) return [];
+  const rows = await db.branches.findMany({
+    where: { company_id: companyId, id: { in: ids }, deleted_at: null, is_active: true },
+    select: { id: true },
+  });
+  if (rows.length !== ids.length) throw new Error('INVALID_HOLIDAY_BRANCHES');
+  return rows.map((row) => row.id);
+}
+
+function holidayAuditSnapshot(holiday) {
+  if (!holiday) return null;
+  let applicableBranches = [];
+  try { applicableBranches = JSON.parse(holiday.applicable_branches || '[]'); } catch (_) { /* legacy malformed value is represented as empty */ }
+  return {
+    id: holiday.id,
+    name: holiday.name,
+    date: holiday.date instanceof Date ? holiday.date.toISOString().slice(0, 10) : holiday.date,
+    year: holiday.year,
+    type: holiday.type,
+    applicableBranches,
+    recurringYearly: holiday.recurring_yearly,
+    deletedAt: holiday.deleted_at || null,
+  };
+}
+
+async function writeHolidayAudit(tx, companyId, actor, action, recordId, oldHoliday, newHoliday) {
+  if (!actor?.userId) throw new Error('HOLIDAY_AUDIT_ACTOR_REQUIRED');
+  await tx.audit_logs.create({
+    data: {
+      company_id: companyId,
+      user_id: actor.userId,
+      module: 'attendance',
+      action,
+      record_id: recordId,
+      record_type: 'holiday',
+      old_values: oldHoliday ? JSON.stringify(holidayAuditSnapshot(oldHoliday)) : null,
+      new_values: newHoliday ? JSON.stringify(holidayAuditSnapshot(newHoliday)) : null,
+      ip_address: actor.ipAddress || null,
+    },
+  });
+}
+
 const SHIFT_POLICY_ADMIN_ROLES = new Set(['super_admin', 'hr_admin']);
 const SHIFT_ASSIGNMENT_MANAGER_ROLES = new Set(['manager', 'supervisor', 'plant_manager']);
 
@@ -144,88 +218,131 @@ const settingsService = {
   },
 
   listHolidays: async (db, companyId, year) => {
-    const y = parseInt(year) || new Date().getFullYear();
+    const y = parseHolidayYear(year);
     return db.holidays.findMany({
       where: { company_id: companyId, year: y, deleted_at: null },
       orderBy: { date: 'asc' },
     });
   },
 
-  addHoliday: async (db, companyId, data) => {
-    const date = new Date(data.date);
-    const year = date.getFullYear();
+  addHoliday: async (db, companyId, data, actor) => {
+    const name = typeof data.name === 'string' ? data.name.trim() : '';
+    if (!name || name.length > 120) throw new Error('NAME_REQUIRED');
+    const date = parseHolidayDate(data.date);
+    const year = date.getUTCFullYear();
+    const type = normalizeHolidayType(data.type);
+    const applicableBranches = await normalizeHolidayBranches(db, companyId, data.applicableBranches);
 
-    const exists = await db.holidays.findFirst({
-      where: { company_id: companyId, date, deleted_at: null },
-    });
-    if (exists) throw new Error('DUPLICATE_DATE');
-
-    return db.holidays.create({
-      data: {
-        company_id:         companyId,
-        name:               data.name,
-        date,
-        year,
-        type:               data.type              || 'national',
-        applicable_branches: JSON.stringify(data.applicableBranches || []),
-        recurring_yearly:   data.recurringYearly   || false,
-      },
-    });
-  },
-
-  loadNationalHolidays: async (db, companyId, year) => {
-    const y = parseInt(year, 10) || new Date().getFullYear();
-    const { holidays, deferred } = getIndianHolidayCandidates(y);
-
-    let added = 0;
-    for (const holiday of holidays) {
-      const date = new Date(`${holiday.date}T00:00:00.000Z`);
-      const exists = await db.holidays.findFirst({
+    return db.$transaction(async (tx) => {
+      const exists = await tx.holidays.findFirst({
         where: { company_id: companyId, date, deleted_at: null },
       });
-      if (!exists) {
-        await db.holidays.create({
-          data: {
-            company_id: companyId,
-            name: holiday.name,
-            date,
-            year: y,
-            type: holiday.type,
-            applicable_branches: '[]',
-            recurring_yearly: holiday.recurringYearly,
-          },
-        });
-        added++;
-      }
-    }
+      if (exists) throw new Error('DUPLICATE_DATE');
 
-    return { year: y, added, total: holidays.length, deferred };
+      const holiday = await tx.holidays.create({
+        data: {
+          company_id: companyId,
+          name,
+          date,
+          year,
+          type,
+          applicable_branches: JSON.stringify(applicableBranches),
+          recurring_yearly: data.recurringYearly === true,
+        },
+      });
+      await writeHolidayAudit(tx, companyId, actor, 'holiday.create', holiday.id, null, holiday);
+      return holiday;
+    }, { isolationLevel: 'Serializable' });
   },
 
-  updateHoliday: async (db, companyId, id, data) => {
+  loadNationalHolidays: async (db, companyId, year, actor) => {
+    const y = parseHolidayYear(year);
+    const { holidays, deferred } = getIndianHolidayCandidates(y);
+
+    const result = await db.$transaction(async (tx) => {
+      const lockKey = `holiday-calendar:${companyId}:${y}`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+
+      let added = 0;
+      for (const candidate of holidays) {
+        const date = parseHolidayDate(candidate.date);
+        const exists = await tx.holidays.findFirst({
+          where: { company_id: companyId, date, deleted_at: null },
+        });
+        if (exists) continue;
+
+        const holiday = await tx.holidays.create({
+          data: {
+            company_id: companyId,
+            name: candidate.name,
+            date,
+            year: y,
+            type: normalizeHolidayType(candidate.type),
+            applicable_branches: '[]',
+            recurring_yearly: candidate.recurringYearly === true,
+          },
+        });
+        await writeHolidayAudit(tx, companyId, actor, 'holiday.calendar_candidate_loaded', holiday.id, null, holiday);
+        added++;
+      }
+      return added;
+    }, { isolationLevel: 'Serializable' });
+
+    return { year: y, added: result, total: holidays.length, deferred };
+  },
+
+  updateHoliday: async (db, companyId, id, data, actor) => {
     return db.$transaction(async (tx) => {
       const holiday = await tx.holidays.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!holiday) throw new Error('NOT_FOUND');
+
+      const nextDate = data.date === undefined ? holiday.date : parseHolidayDate(data.date);
+      const nextYear = nextDate.getUTCFullYear();
+      const nextName = data.name === undefined ? holiday.name : (typeof data.name === 'string' ? data.name.trim() : '');
+      if (!nextName || nextName.length > 120) throw new Error('NAME_REQUIRED');
+      const nextType = normalizeHolidayType(data.type, holiday.type);
+      const nextBranches = data.applicableBranches === undefined
+        ? JSON.parse(holiday.applicable_branches || '[]')
+        : await normalizeHolidayBranches(tx, companyId, data.applicableBranches);
+
+      if (nextDate.getTime() !== holiday.date.getTime()) {
+        const duplicate = await tx.holidays.findFirst({
+          where: { company_id: companyId, date: nextDate, deleted_at: null, id: { not: id } },
+        });
+        if (duplicate) throw new Error('DUPLICATE_DATE');
+      }
+
       const updated = await tx.holidays.updateMany({
         where: { id: holiday.id, company_id: companyId, deleted_at: null },
         data: {
-          name: data.name || holiday.name,
-          type: data.type || holiday.type,
+          name: nextName,
+          date: nextDate,
+          year: nextYear,
+          type: nextType,
+          applicable_branches: JSON.stringify(nextBranches),
           recurring_yearly: data.recurringYearly ?? holiday.recurring_yearly,
         },
       });
       if (updated.count !== 1) throw new Error('NOT_FOUND');
-      return tx.holidays.findFirst({ where: { id: holiday.id, company_id: companyId, deleted_at: null } });
+      const saved = await tx.holidays.findFirst({ where: { id: holiday.id, company_id: companyId, deleted_at: null } });
+      await writeHolidayAudit(tx, companyId, actor, 'holiday.update', holiday.id, holiday, saved);
+      return saved;
     }, { isolationLevel: 'Serializable' });
   },
 
-  deleteHoliday: async (db, companyId, id) => {
-    const deleted = await db.holidays.updateMany({
-      where: { id, company_id: companyId, deleted_at: null },
-      data: { deleted_at: new Date() },
-    });
-    if (deleted.count !== 1) throw new Error('NOT_FOUND');
-    return { deleted: true };
+  deleteHoliday: async (db, companyId, id, actor) => {
+    return db.$transaction(async (tx) => {
+      const holiday = await tx.holidays.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+      if (!holiday) throw new Error('NOT_FOUND');
+      const deletedAt = new Date();
+      const deleted = await tx.holidays.updateMany({
+        where: { id, company_id: companyId, deleted_at: null },
+        data: { deleted_at: deletedAt },
+      });
+      if (deleted.count !== 1) throw new Error('NOT_FOUND');
+      await writeHolidayAudit(tx, companyId, actor, 'holiday.delete', holiday.id, holiday, { ...holiday, deleted_at: deletedAt });
+      return { deleted: true };
+    }, { isolationLevel: 'Serializable' });
   },
 
   listShifts: async (db, companyId) => {
