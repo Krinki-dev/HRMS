@@ -137,8 +137,11 @@ const leaveService = {
     const teamEmployeeScope = isHR
       ? { company_id: companyId }
       : { company_id: companyId, id: { in: Array.isArray(teamEmployeeIds) ? teamEmployeeIds : [] } };
+    const approvalEmployeeScope = isHR
+      ? { company_id: companyId, ...(employee?.id ? { id: { not: employee.id } } : {}) }
+      : teamEmployeeScope;
 
-    const [balances, myPending, myUpcoming, pendingCount, teamOnLeave] = await Promise.all([
+    const [balances, myPending, myUpcoming, pendingCount, pendingApprovalItems, teamOnLeave] = await Promise.all([
       
       employee ? db.leave_balances.findMany({
         where: { employee_id: employee.id, year, leave_type: { company_id: companyId, deleted_at: null } },
@@ -160,8 +163,21 @@ const leaveService = {
       db.leave_applications.count({
         where: {
           status: 'pending',
-          employee: teamEmployeeScope,
+          employee: approvalEmployeeScope,
           leave_type: { company_id: companyId, deleted_at: null },
+        },
+      }),
+      db.leave_applications.findMany({
+        where: {
+          status: 'pending',
+          employee: approvalEmployeeScope,
+          leave_type: { company_id: companyId, deleted_at: null },
+        },
+        orderBy: { created_at: 'asc' },
+        take: 5,
+        include: {
+          employee: { select: { id: true, first_name: true, last_name: true, employee_code: true } },
+          leave_type: { select: { name: true, code: true, is_paid: true } },
         },
       }),
       
@@ -186,6 +202,7 @@ const leaveService = {
       myPending,
       myUpcoming,
       pendingApprovals: pendingCount,
+      pendingApprovalItems,
       teamOnLeave: teamOnLeave.map(l => ({
         id:        l.id,
         employee:  { id: l.employee.id, fullName: `${l.employee.first_name} ${l.employee.last_name}`, photoUrl: l.employee.photo_url ? `/employees/${l.employee.id}/photo` : null },
@@ -403,7 +420,7 @@ const leaveService = {
   getPendingApprovals: async (db, companyId, isHR = false, managerId = null, scopedEmployeeIds = []) => {
     const where = {
       status:   'pending',
-      employee: { company_id: companyId },
+      employee: { company_id: companyId, ...(managerId ? { id: { not: managerId } } : {}) },
       leave_type: { company_id: companyId, deleted_at: null },
     };
 
@@ -435,13 +452,12 @@ const leaveService = {
     }));
   },
 
-  approveLeave: async (db, applicationId, companyId, approverId, approverEmployeeId = null, isHR = false) => {
+  approveLeave: async (db, applicationId, companyId, approverId, approverEmployeeId = null, isHR = false, scopedEmployeeIds = []) => {
     return db.$transaction(async (tx) => {
       logger.info(`${THEME.ICONS.SUCCESS} Approving leave: ${applicationId} by ${approverId}`);
-      const ownership = {
-        company_id: companyId,
-        ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}),
-      };
+      const ownership = isHR
+        ? { company_id: companyId, ...(approverEmployeeId ? { id: { not: approverEmployeeId } } : {}) }
+        : { company_id: companyId, id: { in: Array.isArray(scopedEmployeeIds) ? scopedEmployeeIds : [] } };
       const initialApp = await tx.leave_applications.findFirst({
         where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
@@ -473,7 +489,7 @@ const leaveService = {
     }, { isolationLevel: 'ReadCommitted' });
   },
 
-  rejectLeave: async (db, applicationId, companyId, approverId, reason, approverEmployeeId = null, isHR = false) => {
+  rejectLeave: async (db, applicationId, companyId, approverId, reason, approverEmployeeId = null, isHR = false, scopedEmployeeIds = []) => {
     if (!reason?.trim()) throw new Error('REASON_REQUIRED');
     return db.$transaction(async (tx) => {
       logger.warn(`${THEME.ICONS.ERROR} Rejecting leave: ${applicationId}`);

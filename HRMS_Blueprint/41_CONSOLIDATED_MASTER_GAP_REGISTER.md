@@ -2511,3 +2511,14 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Holiday create/update/soft-delete write an audit row in the same transaction as the mutation. The annual candidate loader now uses a transaction-scoped advisory lock and records each inserted candidate, preventing concurrent duplicate calendar loads and ensuring audit failure rolls back the batch.
 - Existing authorization remains restricted to the Attendance policy-admin role and dedicated Attendance action permissions. No employee RH quota, freeze/version, publication, or legal-state selection behavior was fabricated; the current schema cannot safely persist those approved requirements without a separately authorized schema change.
 - Code-only change. No tests, new audit, schema changes, migrations, seed operations, live tenant reads/writes, deployment, or manual CI dispatch/reruns were performed.
+
+
+### Batch 188 — GAP-0166 Leave Dashboard and approval workflow end-to-end scope alignment (2026-12-28)
+
+- Corrected the Leave Dashboard data contract: the Pending Approvals card now renders a dedicated `pendingApprovalItems` collection from the team approval scope, rather than incorrectly rendering the employee's own `myPending` applications as approvable requests.
+- The dashboard's approval collection is limited to trusted HR's company scope or the manager's already-resolved direct-report scope (same branch/department; Plant Manager branch scope). The actor's own application is excluded from approval counts, cards and pending-approval lists.
+- The pending approvals API and both approve/reject mutations now use the same resolved employee-ID set. The service rechecks that exact set in the database transaction; the previous `reporting_to`-only mutation predicate is removed, so a request outside the manager's branch/department scope cannot be decided by bypassing the list.
+- Preserved the route-level `leave.approve` permission guard and the existing transactional pending-state claim, balance updates, attendance linkage and notification behavior.
+- Frontend Dashboard and Leave Approvals views now invalidate each other's React Query data after a decision and surface API error messages; this prevents stale approval counts/lists after approve/reject.
+- No schema migration was needed: the existing employee/application relations and employee IDs are sufficient for the scope predicates. No new database objects or data changes were introduced.
+- This is a source-only correction based on previously recorded GAP-0166 findings. No tests, new audit, live tenant reads, production database changes, migrations, deployment or manual workflow dispatch/reruns were performed. Exact-head CI remains unverified.

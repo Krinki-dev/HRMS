@@ -51,8 +51,12 @@ export function LeaveDashboardPage() {
 
   const approveMutation = useMutation({
     mutationFn: (id) => leaveApi.approve(id),
-    onSuccess: () => { toast.success('Leave approved!'); queryClient.invalidateQueries(['leave-dashboard']); },
-    onError: () => toast.error('Failed to approve.'),
+    onSuccess: () => {
+      toast.success('Leave approved!');
+      queryClient.invalidateQueries(['leave-dashboard']);
+      queryClient.invalidateQueries(['leave-approvals']);
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to approve.'),
   });
 
   const rejectMutation = useMutation({
@@ -62,7 +66,9 @@ export function LeaveDashboardPage() {
       setRejectModal({ open: false, id: null });
       setRejectReason('');
       queryClient.invalidateQueries(['leave-dashboard']);
+      queryClient.invalidateQueries(['leave-approvals']);
     },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to reject.'),
   });
 
   if (isLoading) return <div className="flex justify-center py-20"><Spinner size="lg" /></div>;
@@ -98,7 +104,7 @@ export function LeaveDashboardPage() {
               <Button size="sm" variant="outline" onClick={() => navigate('/leave/approvals')}>View All</Button>
             </div>
             <div className="space-y-3">
-              {(dash?.myPending || []).slice(0, 5).map(app => (
+              {(dash?.pendingApprovalItems || []).map(app => (
                 <div key={app.id} className="flex items-start justify-between p-3 bg-amber-50 rounded-lg">
                   <div>
                     <p className="text-sm font-medium text-gray-900">

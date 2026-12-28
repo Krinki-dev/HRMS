@@ -8,6 +8,19 @@ const { isTrustedSystemRole } = require('../../shared/utils/isTrustedSystemRole'
 const { resolveEmployeeDataScope, MANAGER_ROLES } = require('../../shared/utils/employeeDataScope');
 const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin']);
 const isTrustedHR = (req) => isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES);
+const resolveApprovalScope = async (req) => {
+  const scope = await resolveEmployeeDataScope(req.db, req.user.companyId, {
+    employeeId: req.user.employeeId,
+    operationalUser: req.operationalUser,
+    isPlatformAdmin: req.user.is_platform_admin === true,
+  });
+  return {
+    isHR: scope.isHR,
+    scopedEmployeeIds: scope.isHR
+      ? null
+      : (MANAGER_ROLES.has(scope.roleName) ? scope.employeeIds.filter((id) => id !== req.user.employeeId) : []),
+  };
+};
 
 const wrap = (fn) => async (req, res) => {
   try { await fn(req, res); }
@@ -110,22 +123,19 @@ const ctrl = {
   }),
 
   getPendingApprovals: wrap(async (req, res) => {
-    const scope = await resolveEmployeeDataScope(req.db, req.user.companyId, {
-      employeeId: req.user.employeeId,
-      operationalUser: req.operationalUser,
-      isPlatformAdmin: req.user.is_platform_admin === true,
-    });
-    const isHR = scope.isHR;
-    const teamEmployeeIds = isHR
-      ? null
-      : (MANAGER_ROLES.has(scope.roleName) ? scope.employeeIds.filter((id) => id !== req.user.employeeId) : []);
-    sendSuccess(res, await svc.getPendingApprovals(req.db, req.user.companyId, isHR, req.user.employeeId, teamEmployeeIds));
+    const scope = await resolveApprovalScope(req);
+    sendSuccess(res, await svc.getPendingApprovals(
+      req.db, req.user.companyId, scope.isHR, req.user.employeeId, scope.scopedEmployeeIds
+    ));
   }),
 
   approveLeave: wrap(async (req, res) => {
     try {
-      const isHR = isTrustedHR(req);
-      await svc.approveLeave(req.db, req.params.id, req.user.companyId, req.user.id, req.user.employeeId, isHR);
+      const scope = await resolveApprovalScope(req);
+      await svc.approveLeave(
+        req.db, req.params.id, req.user.companyId, req.user.id,
+        req.user.employeeId, scope.isHR, scope.scopedEmployeeIds
+      );
 
       try {
         const application = await req.db.leave_applications.findUnique({
@@ -171,8 +181,11 @@ const ctrl = {
     const { reason } = req.body;
     if (!reason?.trim()) return sendError(res, ERROR_CODES.VALIDATION, 'Rejection reason required.');
     try {
-      const isHR = isTrustedHR(req);
-      await svc.rejectLeave(req.db, req.params.id, req.user.companyId, req.user.id, reason, req.user.employeeId, isHR);
+      const scope = await resolveApprovalScope(req);
+      await svc.rejectLeave(
+        req.db, req.params.id, req.user.companyId, req.user.id, reason,
+        req.user.employeeId, scope.isHR, scope.scopedEmployeeIds
+      );
 
       try {
         const application = await req.db.leave_applications.findUnique({
