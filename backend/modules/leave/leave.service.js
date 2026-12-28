@@ -214,7 +214,7 @@ const leaveService = {
     };
   },
 
-  calendar: async (db, companyId, month, year) => {
+  calendar: async (db, companyId, month, year, scopedEmployeeIds = null) => {
     const m     = parseInt(month) || new Date().getMonth() + 1;
     const y     = parseInt(year)  || new Date().getFullYear();
     const start = new Date(`${y}-${String(m).padStart(2,'0')}-01`);
@@ -226,7 +226,10 @@ const leaveService = {
       db.leave_applications.findMany({
         where: {
           status:   'approved',
-          employee: { company_id: companyId },
+          employee: {
+            company_id: companyId,
+            ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
+          },
           leave_type: { company_id: companyId, deleted_at: null },
           OR: [
             { from_date: { gte: start, lt: end } },
@@ -247,18 +250,24 @@ const leaveService = {
     return { leaves, holidays, month: m, year: y };
   },
 
-  list: async (db, companyId, query = {}) => {
+  list: async (db, companyId, query = {}, scopedEmployeeIds = null) => {
     const { status, employeeId, from, to, limit = 30, cursor } = query;
     logger.debug(`${THEME.ICONS.PROCESS} Listing leave applications for company: ${companyId}`);
 
-    const where = { employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } };
+    const where = {
+      employee: {
+        company_id: companyId,
+        ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
+      },
+      leave_type: { company_id: companyId, deleted_at: null },
+    };
     if (status)     where.status      = status;
     if (employeeId) where.employee_id = employeeId;
     if (from && to) where.from_date   = { gte: new Date(from), lte: new Date(to) };
 
     return db.leave_applications.findMany({
       where,
-      take:    parseInt(limit),
+      take:    Math.min(Math.max(parseInt(limit, 10) || 30, 1), 100),
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: { created_at: 'desc' },
       include: {

@@ -72,11 +72,17 @@ const ctrl = {
   }),
 
   calendar: wrap(async (req, res) => {
-    sendSuccess(res, await svc.calendar(req.db, req.user.companyId, req.query.month, req.query.year));
+    const scope = await resolveApprovalScope(req);
+    sendSuccess(res, await svc.calendar(
+      req.db, req.user.companyId, req.query.month, req.query.year, scope.scopedEmployeeIds
+    ));
   }),
 
   list: wrap(async (req, res) => {
-    sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query));
+    const scope = await resolveApprovalScope(req);
+    sendSuccess(res, await svc.list(
+      req.db, req.user.companyId, req.query, scope.scopedEmployeeIds
+    ));
   }),
 
   myApplications: wrap(async (req, res) => {

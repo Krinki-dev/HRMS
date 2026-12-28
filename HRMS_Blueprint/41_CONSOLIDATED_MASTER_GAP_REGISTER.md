@@ -2522,3 +2522,13 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Frontend Dashboard and Leave Approvals views now invalidate each other's React Query data after a decision and surface API error messages; this prevents stale approval counts/lists after approve/reject.
 - No schema migration was needed: the existing employee/application relations and employee IDs are sufficient for the scope predicates. No new database objects or data changes were introduced.
 - This is a source-only correction based on previously recorded GAP-0166 findings. No tests, new audit, live tenant reads, production database changes, migrations, deployment or manual workflow dispatch/reruns were performed. Exact-head CI remains unverified.
+
+
+### Batch 189 — GAP-0166 Leave calendar and application list hierarchy scope (2026-12-28)
+
+- Implemented server-resolved employee scope for the Leave Calendar and Leave Applications list. Trusted HR retains company-wide access; Manager/Supervisor receive only direct reports within the employee-data resolver's same-branch/same-department boundary; Plant Manager receives only the resolver's branch-scoped direct reports; actors without an eligible manager/HR scope receive no team records.
+- The scope is applied inside the Prisma employee relation predicate for both queries. Client-supplied employeeId remains only an additional filter and cannot widen the server-resolved scope. List page size is bounded to 1–100 records.
+- Restored the Calendar and List routes from the temporary trusted-HR-only gate to the existing leave.view permission, because both endpoints now enforce row-level scope in their database queries. Other broad Leave endpoints (all balances, accrual log, reports) remain fail-closed behind trusted-HR middleware until their own query-level scope is implemented.
+- Updated the HR Leave Management frontend to refresh the leave list, dashboard and approval queues together after approve/reject, prevent duplicate decision clicks while a mutation is pending, and display actionable load/decision errors.
+- No database migration was required: existing employee/application relations and IDs support the server-side predicates. No schema, seed, tenant data or operational configuration was changed.
+- Source-only correction based on previously recorded GAP-0166 findings. No tests, new audit, live tenant reads, production database changes, migrations, deployment or manual CI dispatch/reruns were performed. Exact-head CI remains unverified.
