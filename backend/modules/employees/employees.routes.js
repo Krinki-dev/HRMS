@@ -204,6 +204,16 @@ router.post('/bulk-import/xlsx/preview', requireSetupComplete, checkPermission('
   validateAndScanEmployeeWorkbook,
   ctrl.previewWorkbookImport
 );
+router.post('/bulk-import/xlsx/commit', requireSetupComplete, checkPermission('employees', 'create'),
+  (req, res, next) => workbookUpload.single('file')(req, res, (err) => {
+    if (err) return sendError(res, 'VALIDATION', err.message || 'Workbook upload failed.', 400);
+    next();
+  }),
+  validateAndScanEmployeeWorkbook,
+  ctrl.commitWorkbookImport
+);
+router.get('/export.xlsx', checkPermission('employees', 'export'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.downloadExportWorkbook);
+
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
 router.get('/export.csv', checkPermission('employees', 'export'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.downloadExportCsv);
 

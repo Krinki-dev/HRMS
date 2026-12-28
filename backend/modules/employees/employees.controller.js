@@ -476,16 +476,47 @@ module.exports = {
       const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
       const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
       const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+      const detailRows = Object.entries(parsed.sheets).filter(([name, rows]) => name !== 'Employees' && rows.length > 0);
+      const commitSupported = mode === 'create-only' && validation.valid && parsed.sheets.Employees?.length > 0 && detailRows.length === 0;
       sendSuccess(res, {
         valid: validation.valid, mode, rowCount: validation.rowCount,
         sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
         errorCount: validation.errors.length, errors: validation.errors.slice(0, 500),
-        fileDigest, commitSupported: false,
+        fileDigest, commitSupported,
+        commitReason: commitSupported ? null : (mode !== 'create-only'
+          ? 'Only create-only imports can be committed.'
+          : (detailRows.length ? 'Clear all detail worksheets before committing. This commit currently imports the Employees worksheet only.' : 'Add at least one employee row before committing.')),
       }, validation.valid
-        ? 'Workbook structure is valid. This preview does not persist or commit records.'
+        ? 'Workbook structure is valid. Commit is available only for a create-only Employees worksheet with empty detail sheets.'
         : 'Workbook contains validation errors. No records have been changed.');
     } catch (error) {
       return sendError(res, ERROR_CODES.VALIDATION, error.message || 'Invalid XLSX workbook.', 400);
+    }
+  }),
+
+  commitWorkbookImport: wrap(async (req, res) => {
+    if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'Select the same .xlsx workbook that passed preview.', 400);
+    const suppliedDigest = String(req.body?.fileDigest || '').trim().toLowerCase();
+    const actualDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+    if (!/^[a-f0-9]{64}$/.test(suppliedDigest) || suppliedDigest !== actualDigest) {
+      return sendError(res, ERROR_CODES.CONFLICT, 'The workbook changed after preview. Generate a new preview before committing.', 409);
+    }
+    const mode = String(req.body?.mode || 'create-only');
+    if (mode !== 'create-only') return sendError(res, ERROR_CODES.VALIDATION, 'Only create-only workbook commits are enabled.', 400);
+    try {
+      const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
+      const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
+      if (!validation.valid) return sendError(res, ERROR_CODES.VALIDATION, 'Workbook validation failed. No employees were created.', 400, validation.errors.slice(0, 500));
+      const detailRows = Object.entries(parsed.sheets).filter(([name, rows]) => name !== 'Employees' && rows.length > 0);
+      if (detailRows.length) return sendError(res, ERROR_CODES.VALIDATION, 'Clear all detail worksheets. This commit currently imports the Employees worksheet only.', 400);
+      const result = await svc.bulkCreateWorkbookEmployees(req.db, req.user.companyId, parsed.sheets.Employees || [], actor(req));
+      sendSuccess(res, { created: result.created, fileDigest: actualDigest }, `Imported ${result.created} employees atomically.`, 201);
+    } catch (error) {
+      const message = error.message || 'Workbook import failed.';
+      if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE'].includes(message)) {
+        return sendError(res, ERROR_CODES.VALIDATION, message, 400);
+      }
+      throw error;
     }
   }),
 
@@ -524,6 +555,37 @@ module.exports = {
     res.setHeader('Content-Disposition', 'attachment; filename="employee_import_template.csv"');
     res.send(headers.join(',') + '\n' + example);
   },
+
+  downloadExportWorkbook: wrap(async (req, res) => {
+    const { search, status, type } = req.query;
+    const employees = await svc.exportList(req.db, req.user.companyId, { search, status, type });
+    const rows = employees.map((employee) => ({
+      employeeCode: employee.employeeCode,
+      firstName: employee.firstName,
+      lastName: employee.lastName,
+      middleName: employee.middleName || '',
+      fatherName: employee.fatherName || '',
+      motherName: employee.motherName || '',
+      spouseName: employee.spouseName || '',
+      dateOfBirth: employee.dateOfBirth ? new Date(employee.dateOfBirth).toISOString().slice(0, 10) : '',
+      dateOfJoining: employee.dateOfJoining ? new Date(employee.dateOfJoining).toISOString().slice(0, 10) : '',
+      probationEndDate: employee.probationEndDate ? new Date(employee.probationEndDate).toISOString().slice(0, 10) : '',
+      gender: employee.gender || '',
+      maritalStatus: employee.maritalStatus || '',
+      bloodGroup: employee.bloodGroup || '',
+      employmentType: employee.employmentType || 'full_time',
+      departmentName: employee.department?.name || '',
+      designationName: employee.designation?.name || '',
+      branchName: employee.branch?.name || '',
+    }));
+    const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA, { Employees: rows }, { includeInstructions: true });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="employees_export.xlsx"');
+    res.setHeader('Content-Length', workbook.length);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(workbook);
+  }),
 
   downloadExportCsv: wrap(async (req, res) => {
     const { search, status, type } = req.query;

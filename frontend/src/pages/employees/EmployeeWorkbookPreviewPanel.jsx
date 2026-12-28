@@ -5,7 +5,7 @@ import { employeeApi } from '../../services/employeeApi';
 import { Button } from '../../components/ui/Common';
 
 const MODES = [
-  { value: 'create-only', label: 'Create-only validation', detail: 'Check the rules for new employees. This preview does not create records.' },
+  { value: 'create-only', label: 'Create-only import', detail: 'Validate and commit new employee master records. Detail worksheets must be empty.' },
   { value: 'update-only', label: 'Update-only validation', detail: 'Check update rules and child Record IDs only. This preview does not update records.' },
   { value: 'upsert', label: 'Upsert validation', detail: 'Check create-or-update rules only. This preview does not create or update records.' },
 ];
@@ -19,6 +19,21 @@ export default function EmployeeWorkbookPreviewPanel() {
   const downloadMutation = useMutation({
     mutationFn: () => employeeApi.downloadWorkbookTemplate(),
     onError: (error) => toast.error(error.response?.data?.message || 'Could not download the workbook template.'),
+  });
+
+  const exportMutation = useMutation({
+    mutationFn: () => employeeApi.exportWorkbook(),
+    onError: (error) => toast.error(error.response?.data?.message || 'Could not export the employee workbook.'),
+  });
+
+  const commitMutation = useMutation({
+    mutationFn: () => employeeApi.commitWorkbook(file, mode, preview?.fileDigest),
+    onSuccess: (data) => {
+      toast.success(`Imported ${data?.created || 0} employees atomically.`);
+      setPreview(null);
+      setFile(null);
+    },
+    onError: (error) => toast.error(error.response?.data?.message || 'Workbook import failed. No partial import was committed.'),
   });
 
   const previewMutation = useMutation({
@@ -70,6 +85,10 @@ export default function EmployeeWorkbookPreviewPanel() {
             Use the multi-sheet .xlsx template to validate employee, contact, address, family, education and previous-employment rows.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => exportMutation.mutate()} disabled={exportMutation.isPending}>
+          {exportMutation.isPending ? 'Exporting…' : 'Export XLSX'}
+        </Button>
         <Button
           variant="outline"
           onClick={() => downloadMutation.mutate()}
@@ -77,6 +96,7 @@ export default function EmployeeWorkbookPreviewPanel() {
         >
           {downloadMutation.isPending ? 'Preparing…' : 'Download XLSX template'}
         </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_1.4fr_auto] gap-3 items-end">
@@ -114,7 +134,7 @@ export default function EmployeeWorkbookPreviewPanel() {
       {fileError && <p className="text-sm text-red-600">{fileError}</p>}
 
       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-        This is a non-mutating preview. It does not create or update employees. The secure one-time preview token and transactional commit stage are not enabled yet.
+        Import is create-only and atomic. The Employees worksheet is committed; keep ContactDetails, Addresses, Family, Education and PreviousEmployment empty until their transactional import stages are enabled.
       </div>
 
       {preview && (
@@ -165,6 +185,16 @@ export default function EmployeeWorkbookPreviewPanel() {
             <p className="text-sm text-green-700">No validation errors found in the uploaded workbook.</p>
           )}
 
+          {preview.commitReason && !preview.commitSupported && (
+            <p className="text-xs text-amber-800">{preview.commitReason}</p>
+          )}
+          {preview.commitSupported && preview.valid && (
+            <div className="flex justify-end">
+              <Button onClick={() => commitMutation.mutate()} disabled={commitMutation.isPending || !file}>
+                {commitMutation.isPending ? 'Importing atomically…' : `Commit ${preview.sheetCounts?.Employees || 0} employees`}
+              </Button>
+            </div>
+          )}
           {preview.fileDigest && (
             <p className="text-[11px] text-gray-500 break-all">
               SHA-256 file digest: <code>{preview.fileDigest}</code>

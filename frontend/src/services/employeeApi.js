@@ -96,6 +96,29 @@ export const employeeApi = {
     });
     return res.data?.data || res.data;
   },
+  commitWorkbook: async (file, mode, fileDigest) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mode', mode);
+    form.append('fileDigest', fileDigest);
+    const res = await api.post('/employees/bulk-import/xlsx/commit', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data?.data || res.data;
+  },
+  exportWorkbook: async (params) => {
+    const res = await api.get('/employees/export.xlsx', { params, responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'employees_export.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return res.data;
+  },
+
 
   bulkImport: (rows) => api.post('/employees/bulk-import', { rows }).then(r => r.data),
 
