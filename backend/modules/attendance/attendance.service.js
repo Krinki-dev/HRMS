@@ -660,7 +660,7 @@ const attendanceService = {
       INNER JOIN employees AS e ON e.id = rr.employee_id
       WHERE e.company_id = ${companyId}
         AND e.deleted_at IS NULL
-        AND (${scopedEmployeeIds === null} OR e.id = ANY(${scopedEmployeeIds}::uuid[]))
+        AND (${scopedEmployeeIds === null} OR e.id = ANY(string_to_array(${Array.isArray(scopedEmployeeIds) ? scopedEmployeeIds.join(',') : ''}, ',')::uuid[]))
         AND rr.status = 'pending'
       ORDER BY rr.created_at ASC
     `;

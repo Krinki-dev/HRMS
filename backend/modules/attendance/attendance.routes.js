@@ -2,7 +2,6 @@
 const router  = express.Router();
 const ctrl    = require('./attendance.controller');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
-const requireTrustedHRDataAccess = require('../../shared/middleware/requireTrustedHRDataAccess');
 const requireAttendancePolicyAdminRole = require('../../shared/middleware/requireAttendancePolicyAdminRole');
 const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
