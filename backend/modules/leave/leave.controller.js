@@ -59,11 +59,10 @@ const ctrl = {
     // Employees always see their own dashboard. Only HR/admin may request
     // another employee's dashboard, and the service verifies company ownership.
     const empId = req.user.employeeId || (isHR ? req.query.employeeId : null);
-    if (!empId) return sendSuccess(res, {
+    if (!empId && !isHR) return sendSuccess(res, {
       balances: [], myPending: [], myUpcoming: [],
-      pendingApprovals: isHR
-        ? await svc.list(req.db, req.user.companyId, { status: 'pending', limit: 1 }).then(r => r.length)
-        : 0,
+      pendingApprovals: 0,
+      pendingApprovalItems: [],
       teamOnLeave: [],
     });
     const teamEmployeeIds = isHR
