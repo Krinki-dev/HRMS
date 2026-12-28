@@ -1,6 +1,8 @@
 ﻿const svc = require('./assets.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
+const employeeDataActor = (req) => ({ employeeId: req.user.employeeId, operationalUser: req.operationalUser, isPlatformAdmin: req.user.is_platform_admin === true });
+
 const h = (fn) => async (req, res) => {
   try { await fn(req, res); }
   catch (e) {
@@ -24,9 +26,9 @@ const h = (fn) => async (req, res) => {
 
 module.exports = {
   dashboard:   h(async (req, res) => sendSuccess(res, await svc.dashboard(req.db, req.user.companyId))),
-  list:        h(async (req, res) => sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query))),
+  list:        h(async (req, res) => sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query, employeeDataActor(req)))),
   create:      h(async (req, res) => sendSuccess(res, await svc.create(req.db, req.user.companyId, req.body), 'Asset created.', 201)),
-  get:         h(async (req, res) => sendSuccess(res, await svc.get(req.db, req.user.companyId, req.params.id))),
+  get:         h(async (req, res) => sendSuccess(res, await svc.get(req.db, req.user.companyId, req.params.id, employeeDataActor(req)))),
   update:      h(async (req, res) => sendSuccess(res, await svc.update(req.db, req.user.companyId, req.params.id, req.body))),
   remove:      h(async (req, res) => sendSuccess(res, await svc.remove(req.db, req.user.companyId, req.params.id), 'Deleted.')),
   allocate:    h(async (req, res) => sendSuccess(res, await svc.allocate(req.db, req.user.companyId, req.params.id, { ...req.body, allocatedBy: req.user.id }), 'Asset allocated.')),
@@ -34,6 +36,6 @@ module.exports = {
   listPendingFnFRecoveries: h(async (req, res) => sendSuccess(res, await svc.listPendingFnFRecoveries(req.db, req.user.companyId))),
   approveFnFRecovery: h(async (req, res) => sendSuccess(res, await svc.approveFnFRecovery(req.db, req.user.companyId, req.params.id, req.params.allocationId, req.user.id), 'Asset recovery approved for Full & Final.')),
   rejectFnFRecovery: h(async (req, res) => sendSuccess(res, await svc.rejectFnFRecovery(req.db, req.user.companyId, req.params.id, req.params.allocationId, req.user.id, req.body?.reviewNote), 'Asset recovery rejected.')),
-  byEmployee:  h(async (req, res) => sendSuccess(res, await svc.byEmployee(req.db, req.user.companyId, req.params.empId))),
+  byEmployee:  h(async (req, res) => sendSuccess(res, await svc.byEmployee(req.db, req.user.companyId, req.params.empId, employeeDataActor(req)))),
 };
 

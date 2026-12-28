@@ -1,6 +1,7 @@
 'use strict';
 
 const { validateExpenseReceiptObjectKey } = require('./expenseReceiptValidation');
+const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
 
 async function findCompanyExpenseClaim(db, claimId, companyId) {
   // expense_claims has no company_id or Prisma Employee relation. Resolve
@@ -19,34 +20,36 @@ async function findCompanyExpenseClaim(db, claimId, companyId) {
 
 const expensesService = {
 
-  listClaims: async (db, employeeId, companyId, { status, mine } = {}) => {
+  listClaims: async (db, employeeId, companyId, { status, mine, excludeEmployeeId } = {}, actor = {}) => {
+    const scope = await resolveEmployeeDataScope(db, companyId, { ...actor, employeeId: actor.employeeId || employeeId });
     const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true, first_name: true, last_name: true, employee_code: true },
+      where: { company_id: companyId, deleted_at: null, ...(scope.isHR ? {} : { id: { in: scope.employeeIds } }) },
+      select: { id: true, first_name: true, last_name: true, employee_code: true, department_id: true },
     });
-    const companyEmployeeIds = companyEmployees.map((employee) => employee.id);
-    if (mine && !companyEmployeeIds.includes(employeeId)) return [];
-
-    const where = { employee_id: { in: companyEmployeeIds } };
-    if (mine) where.employee_id = employeeId;
+    const allowedIds = companyEmployees.map((employee) => employee.id);
+    if (mine && (!employeeId || !allowedIds.includes(employeeId))) return [];
+    const visibleIds = mine ? [employeeId] : allowedIds.filter((id) => !excludeEmployeeId || id !== excludeEmployeeId);
+    if (!visibleIds.length) return [];
+    const where = { employee_id: { in: visibleIds } };
     if (status) where.status = status;
-
-    const claims = await db.expense_claims.findMany({
-      where,
-      include: { items: true },
-      orderBy: { created_at: 'desc' },
-    });
+    const claims = await db.expense_claims.findMany({ where, include: { items: true }, orderBy: { created_at: 'desc' } });
     const empMap = Object.fromEntries(companyEmployees.map((employee) => [employee.id, employee]));
     return claims.map((claim) => ({ ...claim, employee: empMap[claim.employee_id] || null }));
   },
 
-  pendingApprovals: async (db, companyId) => {
-    return expensesService.listClaims(db, null, companyId, { status: 'pending' });
+  pendingApprovals: async (db, companyId, actor = {}) => {
+    const scope = await resolveEmployeeDataScope(db, companyId, actor);
+    return expensesService.listClaims(db, actor.employeeId || null, companyId, {
+      status: 'pending',
+      excludeEmployeeId: scope.isHR ? null : actor.employeeId,
+    }, actor);
   },
 
-  getClaim: async (db, id, employeeId, companyId) => {
+  getClaim: async (db, id, employeeId, companyId, actor = {}) => {
     const ownership = await findCompanyExpenseClaim(db, id, companyId);
     if (!ownership) throw new Error('NOT_FOUND');
+    const scope = await resolveEmployeeDataScope(db, companyId, { ...actor, employeeId: actor.employeeId || employeeId });
+    if (!scope.isHR && !scope.employeeIds.includes(ownership.employee_id)) throw new Error('NOT_FOUND');
     const claim = await db.expense_claims.findFirst({
       where: { id, employee_id: ownership.employee_id },
       include: { items: true },
@@ -282,16 +285,16 @@ const expensesService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  getReceiptUrl: async (db, companyId, claimId, itemId) => {
+  getReceiptUrl: async (db, companyId, claimId, itemId, actor = {}) => {
     const ownership = await findCompanyExpenseClaim(db, claimId, companyId);
     if (!ownership) throw new Error('NOT_FOUND');
+    const scope = await resolveEmployeeDataScope(db, companyId, actor);
+    if (!scope.isHR && !scope.employeeIds.includes(ownership.employee_id)) throw new Error('NOT_FOUND');
     const item = await db.expense_items.findFirst({
       where: { id: itemId, claim_id: claimId },
       select: { receipt_url: true },
     });
-    if (!item?.receipt_url || !validateExpenseReceiptObjectKey(companyId, item.receipt_url)) {
-      throw new Error('NOT_FOUND');
-    }
+    if (!item?.receipt_url || !validateExpenseReceiptObjectKey(companyId, item.receipt_url)) throw new Error('NOT_FOUND');
     const minio = require('../../shared/utils/minio');
     try {
       await minio.minioClient.statObject(minio.BUCKET_NAME, item.receipt_url);

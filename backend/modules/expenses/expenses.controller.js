@@ -31,13 +31,14 @@ const h = (fn) => async (req, res) => {
 };
 
 const empId = (req) => req.user.employeeId;
+const employeeDataActor = (req) => ({ employeeId: empId(req), operationalUser: req.operationalUser, isPlatformAdmin: req.user.is_platform_admin === true });
 
 module.exports = {
-  listClaims:       h(async (req, res) => sendSuccess(res, await svc.listClaims(req.db, empId(req), req.user.companyId, { ...req.query, mine: req.query.mine === 'true' }))),
+  listClaims:       h(async (req, res) => sendSuccess(res, await svc.listClaims(req.db, empId(req), req.user.companyId, { ...req.query, mine: req.query.mine === 'true' }, employeeDataActor(req)))),
   createClaim:      h(async (req, res) => sendSuccess(res, await svc.createClaim(req.db, empId(req), req.user.companyId, req.body), 'Claim submitted.', 201)),
-  pendingApprovals: h(async (req, res) => sendSuccess(res, await svc.pendingApprovals(req.db, req.user.companyId))),
-  getClaim:         h(async (req, res) => sendSuccess(res, await svc.getClaim(req.db, req.params.id, empId(req), req.user.companyId))),
-  getReceipt:       h(async (req, res) => sendSuccess(res, await svc.getReceiptUrl(req.db, req.user.companyId, req.params.id, req.params.itemId))),
+  pendingApprovals: h(async (req, res) => sendSuccess(res, await svc.pendingApprovals(req.db, req.user.companyId, employeeDataActor(req)))),
+  getClaim:         h(async (req, res) => sendSuccess(res, await svc.getClaim(req.db, req.params.id, empId(req), req.user.companyId, employeeDataActor(req)))),
+  getReceipt:       h(async (req, res) => sendSuccess(res, await svc.getReceiptUrl(req.db, req.user.companyId, req.params.id, req.params.itemId, employeeDataActor(req)))),
   approveClaim:     h(async (req, res) => {
     const claim = await svc.approveClaim(req.db, req.user.companyId, req.params.id, req.user.id, req.body);
     eventNotifier.notifyExpenseDecision({
