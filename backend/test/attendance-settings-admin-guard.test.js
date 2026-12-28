@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const requireSettingsAdminRole = require('../shared/middleware/requireSettingsAdminRole');
+const requireAttendancePolicyAdminRole = require('../shared/middleware/requireAttendancePolicyAdminRole');
 
 function invoke(role, isPlatformAdmin = false, hasSystemRole = true) {
   let nextCalled = false;
@@ -61,12 +62,12 @@ test('Attendance shift and holiday mutations require setup completion and HR-adm
   const normalized = routes.replace(/\s+/g, ' ');
 
   const expected = [
-    "router.post ('/shifts', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.createShift);",
-    "router.put ('/shifts/:id', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','edit'), ctrl.updateShift);",
-    "router.delete('/shifts/:id', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','delete'), ctrl.deleteShift);",
-    "router.post ('/holidays', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.addHoliday);",
-    "router.delete('/holidays/:id', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','delete'), ctrl.deleteHoliday);",
-    "router.post ('/holidays/load-national', requireSetupComplete, requireSettingsAdminRole, checkPermission('attendance','create'), ctrl.loadNationalHolidays);",
+    "router.post ('/shifts', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.createShift);",
+    "router.put ('/shifts/:id', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','edit'), ctrl.updateShift);",
+    "router.delete('/shifts/:id', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','delete'), ctrl.deleteShift);",
+    "router.post ('/holidays', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.addHoliday);",
+    "router.delete('/holidays/:id', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','delete'), ctrl.deleteHoliday);",
+    "router.post ('/holidays/load-national', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.loadNationalHolidays);",
   ];
   for (const route of expected) assert.ok(normalized.includes(route), route);
 
@@ -85,5 +86,23 @@ test('operational Settings mutations share the HR-admin guard without gating com
   assert.match(settingsRoutes, /router\.put\('\/company',[^\n]*ctrl\.updateCompany\)/);
   assert.match(settingsRoutes, /router\.put\('\/db-config',[^\n]*ctrl\.updateDbConfig\)/);
   assert.match(settingsRoutes, /router\.post\([\s\S]*?'\/departments',[\s\S]*?requireSettingsAdminRole[\s\S]*?ctrl\.createDepartment/);
-  assert.match(settingsRoutes, /router\.post\([\s\S]*?'\/shifts',[\s\S]*?requireSettingsAdminRole[\s\S]*?ctrl\.createShift/);
+  assert.match(settingsRoutes, /router\.post\([\s\S]*?'\/shifts',[\s\S]*?requireAttendancePolicyAdminRole[\s\S]*?ctrl\.createShift/);
+  assert.match(settingsRoutes, /router\.post\([\s\S]*?'\/holidays',[\s\S]*?requireAttendancePolicyAdminRole[\s\S]*?ctrl\.addHoliday/);
+});
+
+test('Attendance policy guard is narrower than the general Settings guard', () => {
+  for (const role of ['Super Admin', 'HR Admin']) {
+    const req = { user: { is_platform_admin: false }, operationalUser: { role: { name: role, is_system: true } } };
+    let nextCalled = false;
+    requireAttendancePolicyAdminRole(req, { status() { return this; }, json() { return this; } }, () => { nextCalled = true; });
+    assert.equal(nextCalled, true, role);
+  }
+  for (const role of ['HR Manager', 'Company Admin', 'Manager', 'Admin']) {
+    const req = { user: { is_platform_admin: false }, operationalUser: { role: { name: role, is_system: true } } };
+    let nextCalled = false;
+    let statusCode;
+    requireAttendancePolicyAdminRole(req, { status(code) { statusCode = code; return this; }, json() { return this; } }, () => { nextCalled = true; });
+    assert.equal(nextCalled, false, role);
+    assert.equal(statusCode, 403);
+  }
 });

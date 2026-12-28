@@ -377,8 +377,6 @@ const settingsService = {
     if (typeof effectiveFrom !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) throw new Error('INVALID_EFFECTIVE_DATE');
     const from = new Date(`${effectiveFrom}T00:00:00.000Z`);
     if (Number.isNaN(from.getTime()) || from.toISOString().slice(0, 10) !== effectiveFrom) throw new Error('INVALID_EFFECTIVE_DATE');
-    if (!actor.userId) throw new Error('SHIFT_ASSIGNMENT_AUDIT_ACTOR_REQUIRED');
-
     return db.$transaction(async (tx) => {
       const lockedShift = await tx.$queryRaw`
         SELECT id FROM shifts
@@ -430,6 +428,7 @@ const settingsService = {
       if (activeAssignments.some((assignment) => from <= new Date(assignment.effective_from))) {
         throw new Error('INVALID_EFFECTIVE_DATE');
       }
+      if (!actor.userId) throw new Error('SHIFT_ASSIGNMENT_AUDIT_ACTOR_REQUIRED');
 
       for (const employee of employees) {
         const previous = activeAssignments.find((assignment) => assignment.employee_id === employee.id) || null;

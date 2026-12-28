@@ -84,7 +84,7 @@ test('settings shift and holiday operations are scoped to the authenticated comp
     { message: 'NOT_FOUND' },
   );
   await assert.rejects(
-    () => settings.assignShift(db, companyA.id, shiftA.id, { employeeIds: [employeeB.id], effectiveFrom: new Date('2026-12-01T00:00:00.000Z') }),
+    () => settings.assignShift(db, companyA.id, shiftA.id, { employeeIds: [employeeB.id], effectiveFrom: '2026-12-01' }, { userId: 'not-used-for-foreign-employee', operationalUser: { role: { name: 'HR Admin', is_system: true } } }),
     { message: 'NOT_FOUND' },
   );
 
