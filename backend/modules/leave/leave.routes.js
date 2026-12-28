@@ -4,6 +4,7 @@ const ctrl    = require('./leave.controller');
 const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
+const requireTrustedHRDataAccess = require('../../shared/middleware/requireTrustedHRDataAccess');
 const { checkPermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 
 router.use(auth);
@@ -11,14 +12,14 @@ router.use(requireCompanyContext);
 router.use(checkModuleEnabled('leave'));
 
 router.get('/dashboard',                  ctrl.dashboard);
-router.get('/calendar',                   checkPermission('leave', 'view'), ctrl.calendar);
-router.get('/',                           checkPermission('leave', 'view'), ctrl.list);
+router.get('/calendar',                   requireTrustedHRDataAccess, checkPermission('leave', 'view'), ctrl.calendar);
+router.get('/',                           requireTrustedHRDataAccess, checkPermission('leave', 'view'), ctrl.list);
 router.get('/my',                         ctrl.myApplications);
 router.get('/balances',                   ctrl.getBalances);
-router.get('/balances/all',               checkPermission('leave', 'view'),   ctrl.getAllBalances);
+router.get('/balances/all',               requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.getAllBalances);
 router.get('/types',                      ctrl.getLeaveTypes);
-router.get('/accrual-log',                checkPermission('leave', 'view'),   ctrl.accrualLog);
-router.get('/reports',                    checkPermission('leave', 'view'),   ctrl.report);
+router.get('/accrual-log',                requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.accrualLog);
+router.get('/reports',                    requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.report);
 router.get('/approvals/pending',          checkPermission('leave', 'edit'),   ctrl.getPendingApprovals);
 
 router.post(

@@ -302,3 +302,8 @@ Keep the migration layer PostgreSQL/provider-neutral. Do not reactivate or pay R
 ## 32. Owner authorization — decision-based implementation batches (2026-12-28)
 
 The owner confirmed that all 17 outstanding owner decisions have been answered and directed implementation to begin. This supersedes the decision-gathering pause in section 25. Implement from the approved decisions and canonical Master GAP Register; do not ask the owner to repeat those decisions. Work in coherent batches, combining two or three decisions when they genuinely share code paths, tests or module boundaries. Do not force unrelated changes into one batch. Continue only on the existing branch and PR #34. Existing restrictions remain: no main changes or merge, no production/customer DB access or mutation, no live migrations or deployment, no payments, SMTP delivery, DNS/SSL mutation, destructive actions, or manual CI workflow dispatch/rerun. Record implementation and verification separately in the Master GAP Register.
+
+
+## 33. Owner instruction — code-only correction batches (2026-12-28)
+
+The owner directed that implementation batches maximize the number of corrections, targeting approximately 8–10 related corrections where feasible, based only on existing audit findings and approved owner decisions. Do not start new audits or additional testing for these batches unless the owner later authorizes it. Record that tests were not run; do not imply validation or closure. Keep the existing branch/PR and all production, migration, deployment, merge, payment, SMTP and DNS/SSL restrictions unchanged. Combine only related changes with a coherent shared implementation; prioritize least privilege and fail-closed behavior when the approved scope is not yet safely enforceable.
