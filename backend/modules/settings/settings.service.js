@@ -374,7 +374,7 @@ const settingsService = {
     const uniqueEmployeeIds = [...new Set((Array.isArray(employeeIds) ? employeeIds : []).filter(Boolean))];
     if (!uniqueEmployeeIds.length) throw new Error('EMPLOYEES_REQUIRED');
 
-    if (typeof effectiveFrom !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(effectiveFrom)) throw new Error('INVALID_EFFECTIVE_DATE');
+    if (typeof effectiveFrom !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) throw new Error('INVALID_EFFECTIVE_DATE');
     const from = new Date(`${effectiveFrom}T00:00:00.000Z`);
     if (Number.isNaN(from.getTime()) || from.toISOString().slice(0, 10) !== effectiveFrom) throw new Error('INVALID_EFFECTIVE_DATE');
     if (!actor.userId) throw new Error('SHIFT_ASSIGNMENT_AUDIT_ACTOR_REQUIRED');
