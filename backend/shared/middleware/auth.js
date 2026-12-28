@@ -42,6 +42,7 @@ const authMiddleware = async (req, res, next) => {
     // Legacy tokens used tenantId for Operational companyId, not Central tenantId.
     const signedCentralTenantId = getSignedCentralTenantId(decoded);
     const signedPrincipalId = decoded.centralPrincipalId || null;
+    const signedOperationalCompanyId = decoded.companyId || (!decoded.centralTenantId ? decoded.tenantId : null);
     let isPlatformAdmin = false;
     let indexedTenantId = null;
     let indexedPrincipalId = null;
@@ -51,13 +52,15 @@ const authMiddleware = async (req, res, next) => {
     try {
       const central = getCentralClient();
       const rows = await withPlatformAdminRLS(central, (tx) => tx.$queryRaw`
-        SELECT ui.id, ui.is_platform_admin, ui.company_id
+        SELECT ui.id, ui.is_platform_admin, ui.company_id, t.operational_company_id
         FROM central_user_index ui
         INNER JOIN tenants t ON t.id = ui.company_id
         WHERE ui.user_id = ${decoded.id}::uuid
           AND ui.is_active = true
           AND t.storage_status = 'ready'
           AND t.deleted_at IS NULL
+          AND ${signedOperationalCompanyId}::uuid IS NOT NULL
+          AND t.operational_company_id = ${signedOperationalCompanyId}::uuid
           AND (${signedCentralTenantId}::uuid IS NULL OR ui.company_id = ${signedCentralTenantId}::uuid)
           AND (${signedPrincipalId}::uuid IS NULL OR ui.id = ${signedPrincipalId}::uuid)
         ORDER BY ui.id

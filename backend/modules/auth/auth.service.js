@@ -365,11 +365,16 @@ const authService = {
     // corresponding operational user ID. Never search the shared public
     // users table by email alone: that would mix companies/tenants.
     const memberships = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-      SELECT user_id
-      FROM central_user_index
-      WHERE LOWER(email) = ${normalizedEmail}
-        AND company_id = ${tenantId}::uuid
-        AND is_active = true
+      SELECT ui.user_id, t.operational_company_id
+      FROM central_user_index ui
+      INNER JOIN tenants t ON t.id = ui.company_id
+      WHERE LOWER(ui.email) = ${normalizedEmail}
+        AND ui.company_id = ${tenantId}::uuid
+        AND ui.is_active = true
+        AND t.is_active = true
+        AND t.storage_status = 'ready'
+        AND t.deleted_at IS NULL
+        AND t.operational_company_id IS NOT NULL
       LIMIT 2
     `);
     if (memberships.length !== 1 || !memberships[0].user_id) {
@@ -377,10 +382,20 @@ const authService = {
     }
 
     const user = await db.users.findFirst({
-      where: { id: memberships[0].user_id, email: normalizedEmail, is_active: true, deleted_at: null },
+      where: {
+        id: memberships[0].user_id,
+        email: normalizedEmail,
+        company_id: memberships[0].operational_company_id,
+        is_active: true,
+        deleted_at: null,
+      },
       include: { company: true },
     });
-    if (!user || !user.company?.is_active || user.company.deleted_at) {
+    // The Central tenant's immutable company anchor is the only supported
+    // one-company mapping in the current schema. Never let a Central index row
+    // authenticate a user row belonging to another company in a shared schema.
+    if (!user || user.company_id !== memberships[0].operational_company_id ||
+        !user.company?.is_active || user.company.deleted_at) {
       return { status: 'not_found' };
     }
     if (requestedCompanyId && requestedCompanyId !== user.company_id) {

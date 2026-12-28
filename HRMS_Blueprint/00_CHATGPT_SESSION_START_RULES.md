@@ -347,3 +347,8 @@ When the owner asks to complete a specific GAP, do not split the same GAP into a
 ## 42. Batch 192 — GAP-0002 Central membership revocation enforcement (2026-12-28)
 
 Protected Operational requests now require exactly one active Central user-index principal matching the signed user and tenant/principal binding. A still-valid JWT cannot bypass a revoked, missing or ambiguous Central membership; Central lookup failure returns 503 and fails closed. The existing Operational company/user/role/Employee membership checks remain mandatory. This is a targeted source correction only and does not close GAP-0002 or verify the 88-model access matrix. No tests or new audit were run. Continue only on the existing branch and PR #34; preserve all production, schema, migration, deployment, merge and manual-CI restrictions.
+
+
+## 43. Batch 193 — GAP-0002 Central-to-Operational company identity binding (2026-12-28)
+
+Central user-index authentication must bind to the immutable `tenants.operational_company_id` at login identity resolution and on every protected request. The Operational user row must have that exact `company_id`; a Central principal cannot authenticate a user from another company in a shared schema. NULL legacy mappings fail closed until audited mapping. This is the current one-company-per-Central-tenant contract only; do not imply it implements the owner-approved multi-company membership workflow, which needs a separately approved membership schema and rollout. No tests/new audit, schema changes/migrations, live DB operations, deployment, manual CI or merge. Continue GAP-0002 only on the existing branch and PR #34.
