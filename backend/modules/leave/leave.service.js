@@ -1000,6 +1000,7 @@ const leaveService = {
       employee: {
         company_id: companyId,
         ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
+      },
       leave_type: { company_id: companyId, deleted_at: null },
     };
     if (status)      where.status        = status;
