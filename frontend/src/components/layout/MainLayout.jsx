@@ -19,6 +19,7 @@ const NAV_SECTIONS = [
     items: [
       { to: '/employees',  icon: '👥', label: 'Employees',  perm: 'employees' },
       { to: '/attendance', icon: '🕐', label: 'Attendance', perm: 'attendance' },
+      { to: '/attendance/shifts', icon: '🔁', label: 'Shift Assignment', perm: 'attendance', action: 'approve' },
       { to: '/leave',      icon: '🏖', label: 'Leave',      perm: 'leave' },
     ],
   },
@@ -142,11 +143,11 @@ export default function MainLayout() {
     setCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
   }
 
-  function canSee(perm) {
+  function canSee(perm, action = 'view') {
     if (!perm) return true;
     const p = user?.permissions?.[perm];
     if (!p) return false;
-    return p.view === true;
+    return p[action] === true;
   }
 
   const breadcrumb = BREADCRUMBS[location.pathname] || '';
@@ -177,7 +178,7 @@ export default function MainLayout() {
       {}
       <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
         {NAV_SECTIONS.map(section => {
-          const visibleItems = section.items.filter(item => canSee(item.perm));
+          const visibleItems = section.items.filter(item => canSee(item.perm, item.action));
           if (visibleItems.length === 0) return null;
           const isCollapsed = collapsed[section.id];
 
