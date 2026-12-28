@@ -58,13 +58,13 @@ const HOLIDAY_TYPES = new Set(['national', 'state', 'optional', 'company']);
 
 function parseHolidayYear(value, fallback = new Date().getUTCFullYear()) {
   if (value === undefined || value === null || value === '') return fallback;
-  const year = typeof value === 'number' ? value : (typeof value === 'string' && /^\\d{4}$/.test(value) ? Number(value) : NaN);
+  const year = typeof value === 'number' ? value : (typeof value === 'string' && /^\d{4}$/.test(value) ? Number(value) : NaN);
   if (!Number.isInteger(year) || year < 1900 || year > 2200) throw new Error('INVALID_HOLIDAY_YEAR');
   return year;
 }
 
 function parseHolidayDate(value) {
-  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new Error('INVALID_HOLIDAY_DATE');
   }
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -231,9 +231,9 @@ const settingsService = {
     const date = parseHolidayDate(data.date);
     const year = date.getUTCFullYear();
     const type = normalizeHolidayType(data.type);
-    const applicableBranches = await normalizeHolidayBranches(db, companyId, data.applicableBranches);
 
     return db.$transaction(async (tx) => {
+      const applicableBranches = await normalizeHolidayBranches(tx, companyId, data.applicableBranches);
       const exists = await tx.holidays.findFirst({
         where: { company_id: companyId, date, deleted_at: null },
       });
