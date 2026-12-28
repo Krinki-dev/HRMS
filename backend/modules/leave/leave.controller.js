@@ -5,6 +5,7 @@ const logger = require('../../shared/utils/logger');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 
 const { isTrustedSystemRole } = require('../../shared/utils/isTrustedSystemRole');
+const { resolveEmployeeDataScope, MANAGER_ROLES } = require('../../shared/utils/employeeDataScope');
 const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin']);
 const isTrustedHR = (req) => isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES);
 
@@ -36,7 +37,12 @@ const wrap = (fn) => async (req, res) => {
 
 const ctrl = {
   dashboard: wrap(async (req, res) => {
-    const isHR = isTrustedHR(req);
+    const scope = await resolveEmployeeDataScope(req.db, req.user.companyId, {
+      employeeId: req.user.employeeId,
+      operationalUser: req.operationalUser,
+      isPlatformAdmin: req.user.is_platform_admin === true,
+    });
+    const isHR = scope.isHR;
     // Employees always see their own dashboard. Only HR/admin may request
     // another employee's dashboard, and the service verifies company ownership.
     const empId = req.user.employeeId || (isHR ? req.query.employeeId : null);
@@ -47,7 +53,10 @@ const ctrl = {
         : 0,
       teamOnLeave: [],
     });
-    sendSuccess(res, await svc.dashboard(req.db, empId, req.user.companyId, isHR));
+    const teamEmployeeIds = isHR
+      ? null
+      : (MANAGER_ROLES.has(scope.roleName) ? scope.employeeIds.filter((id) => id !== req.user.employeeId) : []);
+    sendSuccess(res, await svc.dashboard(req.db, empId, req.user.companyId, isHR, teamEmployeeIds));
   }),
 
   calendar: wrap(async (req, res) => {
@@ -101,9 +110,16 @@ const ctrl = {
   }),
 
   getPendingApprovals: wrap(async (req, res) => {
-    const isHR      = isTrustedHR(req);
-    const managerId = req.user.employeeId;
-    sendSuccess(res, await svc.getPendingApprovals(req.db, req.user.companyId, isHR, managerId));
+    const scope = await resolveEmployeeDataScope(req.db, req.user.companyId, {
+      employeeId: req.user.employeeId,
+      operationalUser: req.operationalUser,
+      isPlatformAdmin: req.user.is_platform_admin === true,
+    });
+    const isHR = scope.isHR;
+    const teamEmployeeIds = isHR
+      ? null
+      : (MANAGER_ROLES.has(scope.roleName) ? scope.employeeIds.filter((id) => id !== req.user.employeeId) : []);
+    sendSuccess(res, await svc.getPendingApprovals(req.db, req.user.companyId, isHR, req.user.employeeId, teamEmployeeIds));
   }),
 
   approveLeave: wrap(async (req, res) => {

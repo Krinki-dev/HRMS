@@ -322,3 +322,8 @@ The Performance goal-approval and appraisal-finalization routes already require 
 ## 36. Batch 185 — Reports monthly attendance actor scope (2026-12-28)
 
 The Reports monthly attendance endpoint now reuses the shared employee-data scope resolver to restrict non-HR results to the authenticated employee and direct reports in the permitted branch/department scope. Non-HR output omits work email. Payroll summary already has the sensitive-data guard; dashboard stats/activity are covered by GAP-0178. No tests or new audit were run. Continue in the existing branch and PR #34 only; all prior operational restrictions remain in force.
+
+
+## 37. Batch 186 — Attendance and Leave dashboard hierarchy scope (2026-12-28)
+
+Attendance Dashboard employee-level counts/lists and Leave Dashboard team data/pending approvals now reuse the shared employee-data scope resolver. Manager scope is restricted by branch and department; non-manager employees receive no team-wide Leave data; approvers do not see their own request in the pending-approval queue. Employee self-service Leave balances/applications remain intact. GAP-0166 remains partial; broad unscoped Attendance/Leave list/report routes remain fail-closed. No tests or new audit were run, per owner instruction. Continue on the existing branch and PR #34 only; all operational restrictions remain unchanged.

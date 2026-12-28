@@ -5,6 +5,7 @@
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
 const settingsService = require('../settings/settings.service');
+const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
 
 const WEEKDAY_INDEX = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
 const normalizeShiftPayload = (data = {}) => ({
@@ -126,24 +127,30 @@ const sanitizeEmployeeOrgReferences = (employee, companyId) => {
 
 const attendanceService = {
 
-  dashboard: async (db, companyId, date) => {
+  dashboard: async (db, companyId, date, actor = {}) => {
     const targetDate = date || todayIST();
+    const scope = await resolveEmployeeDataScope(db, companyId, actor);
+    const employeeScope = scope.isHR ? {} : { id: { in: scope.employeeIds } };
+    const attendanceEmployeeScope = scope.isHR
+      ? { company_id: companyId }
+      : { company_id: companyId, id: { in: scope.employeeIds } };
     logger.debug(`${THEME.ICONS.INFO} Fetching attendance dashboard for ${targetDate}`);
 
     const notMarkedWhere = {
       company_id: companyId,
+      ...employeeScope,
       status: 'active',
       deleted_at: null,
       attendance: { none: { date: new Date(targetDate) } },
     };
     const [totalActive, todayRecords, notMarked, notMarkedCount] = await Promise.all([
       db.employees.count({
-        where: { company_id: companyId, status: 'active', deleted_at: null },
+        where: { company_id: companyId, ...employeeScope, status: 'active', deleted_at: null },
       }),
       db.attendance.findMany({
         where: {
           date:     new Date(targetDate),
-          employee: { company_id: companyId },
+          employee: attendanceEmployeeScope,
         },
         include: {
           employee: {

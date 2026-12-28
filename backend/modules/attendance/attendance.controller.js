@@ -13,7 +13,11 @@ function handleShiftError(res, error) {
 
 const ctrl = {
   dashboard: async (req, res) => {
-    try { sendSuccess(res, await svc.dashboard(req.db, req.user.companyId, req.query.date)); }
+    try { sendSuccess(res, await svc.dashboard(req.db, req.user.companyId, req.query.date, {
+        employeeId: req.user.employeeId,
+        operationalUser: req.operationalUser,
+        isPlatformAdmin: req.user.is_platform_admin === true,
+      })); }
     catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed to load dashboard.', 500); }
   },
 

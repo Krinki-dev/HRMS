@@ -128,7 +128,7 @@ const sanitizeEmployeeDepartment = (employee, companyId) => {
 
 const leaveService = {
 
-  dashboard: async (db, employeeId, companyId, isHR = false) => {
+  dashboard: async (db, employeeId, companyId, isHR = false, teamEmployeeIds = []) => {
     const today = new Date(todayIST());
     const year  = today.getFullYear();
     logger.debug(`${THEME.ICONS.INFO} Fetching leave dashboard for employee ${employeeId}`);
@@ -136,7 +136,7 @@ const leaveService = {
     const employee = employeeId ? await requireCompanyEmployee(db, companyId, employeeId) : null;
     const teamEmployeeScope = isHR
       ? { company_id: companyId }
-      : { company_id: companyId, reporting_to: employee?.id || '__no_employee__' };
+      : { company_id: companyId, id: { in: Array.isArray(teamEmployeeIds) ? teamEmployeeIds : [] } };
 
     const [balances, myPending, myUpcoming, pendingCount, teamOnLeave] = await Promise.all([
       
@@ -400,7 +400,7 @@ const leaveService = {
     }
   },
 
-  getPendingApprovals: async (db, companyId, isHR = false, managerId = null) => {
+  getPendingApprovals: async (db, companyId, isHR = false, managerId = null, scopedEmployeeIds = []) => {
     const where = {
       status:   'pending',
       employee: { company_id: companyId },
@@ -408,8 +408,8 @@ const leaveService = {
     };
 
     if (!isHR) {
-      if (!managerId) return [];
-      where.employee = { company_id: companyId, reporting_to: managerId };
+      if (!managerId || !Array.isArray(scopedEmployeeIds) || scopedEmployeeIds.length === 0) return [];
+      where.employee = { company_id: companyId, id: { in: scopedEmployeeIds } };
     }
 
     const applications = await db.leave_applications.findMany({
