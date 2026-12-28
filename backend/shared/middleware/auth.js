@@ -45,6 +45,8 @@ const authMiddleware = async (req, res, next) => {
     let isPlatformAdmin = false;
     let indexedTenantId = null;
     let indexedPrincipalId = null;
+    let centralPrincipalResolved = false;
+    let centralLookupFailed = false;
 
     try {
       const central = getCentralClient();
@@ -62,13 +64,28 @@ const authMiddleware = async (req, res, next) => {
         LIMIT 2
       `);
       if (rows.length === 1) {
+        centralPrincipalResolved = true;
         isPlatformAdmin = rows[0].is_platform_admin === true;
         indexedTenantId = rows[0].company_id || null;
         indexedPrincipalId = rows[0].id || null;
       }
-      // Zero or multiple matches fail closed: no tenant binding, no privilege.
+      // Zero or multiple matches are not an ordinary-user fallback: an active
+      // Central membership is required on every protected request.
     } catch (e) {
+      centralLookupFailed = true;
       console.warn('[Auth] Could not resolve tenant-bound Central principal:', e.message);
+    }
+
+    // A signed token alone must not outlive Central membership revocation.
+    // Fail closed if the Central authority is unavailable or the exact
+    // user/tenant/principal membership is missing, inactive, or ambiguous.
+    if (centralLookupFailed) {
+      return sendError(res, ERROR_CODES.DB_CONNECTION,
+        'Company membership could not be verified. Please retry.', 503);
+    }
+    if (!centralPrincipalResolved) {
+      return sendError(res, ERROR_CODES.UNAUTHORIZED,
+        'This session is no longer linked to an active company membership. Please log in again.', 401);
     }
 
     // Password reset/change increments token_version. Keep checking it on every
