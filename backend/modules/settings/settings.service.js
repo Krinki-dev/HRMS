@@ -1,4 +1,5 @@
 const { getIndianHolidayCandidates } = require('./indianHolidayCalendar');
+const { isTrustedSystemRole, normalizeRoleName } = require('../../shared/utils/isTrustedSystemRole');
 
 function shiftMinutes(value) {
   if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
@@ -49,6 +50,59 @@ function validateWeekOffs(weekOffs) {
   if (!Array.isArray(weekOffs) || weekOffs.some(day => !Number.isInteger(day) || day < 0 || day > 6)) {
     throw new Error('INVALID_WEEK_OFFS');
   }
+}
+
+
+const SHIFT_POLICY_ADMIN_ROLES = new Set(['super_admin', 'hr_admin']);
+const SHIFT_ASSIGNMENT_MANAGER_ROLES = new Set(['manager', 'supervisor', 'plant_manager']);
+
+async function resolveShiftAssignmentScope(tx, companyId, actor = {}) {
+  if (actor.isPlatformAdmin === true || isTrustedSystemRole(actor.operationalUser, SHIFT_POLICY_ADMIN_ROLES)) return null;
+
+  const roleName = normalizeRoleName(actor.operationalUser?.role?.name);
+  if (!SHIFT_ASSIGNMENT_MANAGER_ROLES.has(roleName) || !actor.employeeId) {
+    throw new Error('SHIFT_ASSIGNMENT_FORBIDDEN');
+  }
+
+  const managerRows = await tx.$queryRaw`
+    SELECT id, branch_id, department_id
+    FROM employees
+    WHERE id = ${actor.employeeId}
+      AND company_id = ${companyId}
+      AND status = 'active'
+      AND deleted_at IS NULL
+    FOR SHARE
+  `;
+  const manager = managerRows[0];
+  if (!manager?.branch_id || (roleName !== 'plant_manager' && !manager.department_id)) {
+    throw new Error('SHIFT_ASSIGNMENT_FORBIDDEN');
+  }
+
+  const scopedRows = await tx.$queryRaw`
+    WITH RECURSIVE shift_assignment_scope AS (
+      SELECT id, branch_id, department_id, ARRAY[id::text] AS path, 0 AS depth
+      FROM employees
+      WHERE id = ${actor.employeeId}
+        AND company_id = ${companyId}
+        AND status = 'active'
+        AND deleted_at IS NULL
+      UNION ALL
+      SELECT e.id, e.branch_id, e.department_id, scope.path || e.id::text, scope.depth + 1
+      FROM employees e
+      INNER JOIN shift_assignment_scope scope ON e.reporting_to = scope.id
+      WHERE e.company_id = ${companyId}
+        AND e.status = 'active'
+        AND e.deleted_at IS NULL
+        AND NOT (e.id::text = ANY(scope.path))
+        AND scope.depth < 32
+    )
+    SELECT scoped.id
+    FROM shift_assignment_scope scoped
+    WHERE scoped.depth > 0
+      AND scoped.branch_id = ${manager.branch_id}
+      AND (${roleName === 'plant_manager'}::boolean OR scoped.department_id = ${manager.department_id})
+  `;
+  return new Set(scopedRows.map((row) => row.id));
 }
 
 const settingsService = {
@@ -255,12 +309,75 @@ const settingsService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  assignShift: async (db, companyId, shiftId, { employeeIds, effectiveFrom }) => {
+  listAssignableShiftEmployees: async (db, companyId, query = {}, actor = {}) => db.$transaction(async (tx) => {
+    const allowedIds = await resolveShiftAssignmentScope(tx, companyId, actor);
+    const search = typeof query.search === 'string' ? query.search.trim() : '';
+    const requestedLimit = Number.parseInt(query.limit, 10);
+    const take = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 100;
+    const where = {
+      company_id: companyId,
+      status: 'active',
+      deleted_at: null,
+      ...(allowedIds ? { id: { in: [...allowedIds] } } : {}),
+      ...(search ? {
+        OR: [
+          { first_name: { contains: search, mode: 'insensitive' } },
+          { last_name: { contains: search, mode: 'insensitive' } },
+          { employee_code: { contains: search, mode: 'insensitive' } },
+        ],
+      } : {}),
+    };
+    const employees = await tx.employees.findMany({
+      where,
+      take,
+      orderBy: [{ first_name: 'asc' }, { last_name: 'asc' }],
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        employee_code: true,
+        employment_type: true,
+        department: { select: { name: true } },
+      },
+    });
+    const employeeIds = employees.map((employee) => employee.id);
+    if (!employeeIds.length) return [];
+    const today = new Date();
+    const assignments = await tx.employee_shifts.findMany({
+      where: {
+        employee_id: { in: employeeIds },
+        deleted_at: null,
+        effective_from: { lte: today },
+        OR: [{ effective_to: null }, { effective_to: { gte: today } }],
+        shift: { company_id: companyId, deleted_at: null, is_active: true },
+      },
+      include: { shift: { select: { name: true } } },
+      orderBy: { effective_from: 'desc' },
+    });
+    const currentShiftByEmployee = new Map();
+    for (const assignment of assignments) {
+      if (!currentShiftByEmployee.has(assignment.employee_id)) {
+        currentShiftByEmployee.set(assignment.employee_id, assignment.shift?.name || null);
+      }
+    }
+    return employees.map((employee) => ({
+      id: employee.id,
+      fullName: [employee.first_name, employee.last_name].filter(Boolean).join(' ').trim(),
+      employeeCode: employee.employee_code,
+      department: employee.department ? { name: employee.department.name } : null,
+      currentShift: currentShiftByEmployee.get(employee.id) || null,
+      employmentType: employee.employment_type,
+    }));
+  }),
+
+  assignShift: async (db, companyId, shiftId, { employeeIds, effectiveFrom }, actor = {}) => {
     const uniqueEmployeeIds = [...new Set((Array.isArray(employeeIds) ? employeeIds : []).filter(Boolean))];
     if (!uniqueEmployeeIds.length) throw new Error('EMPLOYEES_REQUIRED');
 
-    const from = effectiveFrom ? new Date(effectiveFrom) : new Date();
-    if (Number.isNaN(from.getTime())) throw new Error('INVALID_EFFECTIVE_DATE');
+    if (typeof effectiveFrom !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(effectiveFrom)) throw new Error('INVALID_EFFECTIVE_DATE');
+    const from = new Date(`${effectiveFrom}T00:00:00.000Z`);
+    if (Number.isNaN(from.getTime()) || from.toISOString().slice(0, 10) !== effectiveFrom) throw new Error('INVALID_EFFECTIVE_DATE');
+    if (!actor.userId) throw new Error('SHIFT_ASSIGNMENT_AUDIT_ACTOR_REQUIRED');
 
     return db.$transaction(async (tx) => {
       const lockedShift = await tx.$queryRaw`
@@ -287,6 +404,11 @@ const settingsService = {
       });
       if (!shift) throw new Error('NOT_FOUND');
 
+      const allowedEmployeeIds = await resolveShiftAssignmentScope(tx, companyId, actor);
+      if (allowedEmployeeIds && uniqueEmployeeIds.some((employeeId) => !allowedEmployeeIds.has(employeeId))) {
+        throw new Error('SHIFT_ASSIGNMENT_FORBIDDEN');
+      }
+
       const employees = await tx.employees.findMany({
         where: {
           id: { in: uniqueEmployeeIds },
@@ -300,7 +422,7 @@ const settingsService = {
 
       const activeAssignments = await tx.employee_shifts.findMany({
         where: { employee_id: { in: uniqueEmployeeIds }, effective_to: null, deleted_at: null },
-        include: { shift: { select: { company_id: true } } },
+        include: { shift: { select: { id: true, company_id: true } } },
       });
       if (activeAssignments.some((assignment) => assignment.shift?.company_id !== companyId)) {
         throw new Error('SHIFT_ASSIGNMENT_CONFLICT');
@@ -310,17 +432,40 @@ const settingsService = {
       }
 
       for (const employee of employees) {
+        const previous = activeAssignments.find((assignment) => assignment.employee_id === employee.id) || null;
         await tx.employee_shifts.updateMany({
           where: { employee_id: employee.id, effective_to: null, deleted_at: null },
           data:  { effective_to: from },
         });
-        await tx.employee_shifts.create({
+        const created = await tx.employee_shifts.create({
           data: { employee_id: employee.id, shift_id: shiftId, effective_from: from },
+        });
+        await tx.audit_logs.create({
+          data: {
+            company_id: companyId,
+            user_id: actor.userId,
+            module: 'attendance',
+            action: 'shift_assign',
+            record_type: 'employee_shift',
+            record_id: created.id || employee.id,
+            old_values: JSON.stringify({
+              shift_id: previous?.shift?.id || null,
+              effective_from: previous?.effective_from || null,
+            }),
+            new_values: JSON.stringify({
+              employee_id: employee.id,
+              shift_id: shiftId,
+              effective_from: from.toISOString(),
+              effective_date: effectiveFrom,
+              actor_employee_id: actor.employeeId || null,
+              actor_role: normalizeRoleName(actor.operationalUser?.role?.name) || 'platform_admin',
+            }),
+          },
         });
       }
 
       return { assigned: employees.length };
-    });
+    }, { isolationLevel: 'Serializable' });
   },
 
   listDepartments: async (db, companyId) => {

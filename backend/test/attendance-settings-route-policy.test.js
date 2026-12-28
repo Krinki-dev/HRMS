@@ -119,7 +119,7 @@ test('only trusted Super Admin and HR Admin may mutate Attendance shift and holi
 });
 
 test('day-level shift assignment uses attendance approval permission, not the policy-admin gate', () => {
-  const source = settingsRoutes.replace(/\\s+/g, '');
+  const source = settingsRoutes.replace(/\s+/g, '');
   assert.ok(source.includes("router.post('/shifts/:id/assign',attendanceModuleEnabled,requireSetupComplete,canAttendance('approve'),ctrl.assignShift)"));
   assert.ok(source.includes("router.get('/shifts/assignable-employees',attendanceModuleEnabled,canAttendance('approve'),ctrl.listAssignableShiftEmployees)"));
 });
