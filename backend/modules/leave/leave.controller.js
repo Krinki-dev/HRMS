@@ -344,7 +344,8 @@ const ctrl = {
   }),
 
   report: wrap(async (req, res) => {
-    sendSuccess(res, await svc.report(req.db, req.user.companyId, req.query));
+    const scope = await resolveApprovalScope(req);
+    sendSuccess(res, await svc.report(req.db, req.user.companyId, req.query, scope.scopedEmployeeIds));
   }),
 };
 

@@ -20,7 +20,7 @@ router.get('/balances',                   ctrl.getBalances);
 router.get('/balances/all',               requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.getAllBalances);
 router.get('/types',                      ctrl.getLeaveTypes);
 router.get('/accrual-log',                requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.accrualLog);
-router.get('/reports',                    requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.report);
+router.get('/reports',                    checkPermission('leave', 'view'), ctrl.report);
 router.get('/approvals/pending',          checkPermission('leave', 'approve'), ctrl.getPendingApprovals);
 
 router.post(

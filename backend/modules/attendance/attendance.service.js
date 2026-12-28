@@ -190,11 +190,12 @@ const attendanceService = {
     };
   },
 
-  list: async (db, companyId, query = {}) => {
+  list: async (db, companyId, query = {}, scopedEmployeeIds = null) => {
     const { date, from, to, employeeId, month, year, status, limit = 50, cursor } = query;
+    if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return [];
     logger.debug(`${THEME.ICONS.PROCESS} Listing attendance records for company: ${companyId}`);
 
-    const where = { employee: { company_id: companyId } };
+    const where = { employee: { company_id: companyId, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) } };
     if (from !== undefined || to !== undefined) {
       const isValidDate = (value) => typeof value === 'string'
         && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -220,7 +221,7 @@ const attendanceService = {
 
     const records = await db.attendance.findMany({
       where,
-      take:    parseInt(limit),
+      take:    Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100),
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: [{ date: 'desc' }, { check_in: 'asc' }],
       include: {
@@ -383,11 +384,13 @@ const attendanceService = {
     };
   }),
 
-  getUnmarked: async (db, companyId, date) => {
+  getUnmarked: async (db, companyId, date, scopedEmployeeIds = null) => {
     const targetDate = date || todayIST();
+    if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return [];
     const employees = await db.employees.findMany({
       where: {
         company_id: companyId,
+        ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
         status:     'active',
         deleted_at: null,
         attendance: { none: { date: new Date(targetDate) } },
@@ -402,7 +405,8 @@ const attendanceService = {
     return employees.map((employee) => sanitizeEmployeeOrgReferences(employee, companyId));
   },
 
-  bulkMark: async (db, companyId, userId, { date, records }) => {
+  bulkMark: async (db, companyId, userId, { date, records }, scopedEmployeeIds = null) => {
+    if (Array.isArray(scopedEmployeeIds) && records.some((record) => !scopedEmployeeIds.includes(record.employeeId))) throw new Error('OUT_OF_SCOPE');
     const targetDate = new Date(date);
     const today      = new Date(todayIST());
     if (!Number.isFinite(targetDate.getTime())) throw new Error('INVALID_DATE');
@@ -497,14 +501,14 @@ const attendanceService = {
     return results;
   },
 
-  updateRecord: async (db, id, companyId, userId, data = {}) => {
+  updateRecord: async (db, id, companyId, userId, data = {}, scopedEmployeeIds = null) => {
     const correctionReason = typeof data.correctionReason === 'string' ? data.correctionReason.trim() : '';
     if (!correctionReason) throw new Error('CORRECTION_REASON_REQUIRED');
     if (typeof userId !== 'string' || !userId.trim()) throw new Error('INVALID_CORRECTION_ACTOR');
 
     return db.$transaction(async (tx) => {
       const record = await tx.attendance.findFirst({
-        where: { id, employee: { company_id: companyId, deleted_at: null } },
+        where: { id, employee: { company_id: companyId, deleted_at: null, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) } },
       });
       if (!record) throw new Error('NOT_FOUND');
       await lockCompanyEmployee(tx, companyId, record.employee_id);
@@ -542,13 +546,13 @@ const attendanceService = {
         regularized: data.regularized ?? record.regularized,
       };
       const updated = await tx.attendance.updateMany({
-        where: { id, employee: { company_id: companyId, deleted_at: null } },
+        where: { id, employee: { company_id: companyId, deleted_at: null, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) } },
         data: updateData,
       });
       if (updated.count !== 1) throw new Error('NOT_FOUND');
 
       const updatedRecord = await tx.attendance.findFirst({
-        where: { id, employee: { company_id: companyId, deleted_at: null } },
+        where: { id, employee: { company_id: companyId, deleted_at: null, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) } },
       });
       if (!updatedRecord) throw new Error('NOT_FOUND');
 
@@ -627,9 +631,10 @@ const attendanceService = {
     }
   },
 
-  getPendingRegularizations: async (db, companyId) => {
+  getPendingRegularizations: async (db, companyId, scopedEmployeeIds = null) => {
+    if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return [];
     // The Prisma model intentionally has no employee relation or company_id column.
-    // Join through employees in SQL so the company predicate is enforced in the DB.
+    // Join through employees so company and hierarchy predicates are enforced in SQL.
     return db.$queryRaw`
       SELECT
         rr.id,
@@ -655,20 +660,21 @@ const attendanceService = {
       INNER JOIN employees AS e ON e.id = rr.employee_id
       WHERE e.company_id = ${companyId}
         AND e.deleted_at IS NULL
+        AND (${scopedEmployeeIds === null} OR e.id = ANY(${scopedEmployeeIds}::uuid[]))
         AND rr.status = 'pending'
       ORDER BY rr.created_at ASC
     `;
   },
 
-  approveRegularization: async (db, requestId, companyId, approverId) => db.$transaction(async (tx) => {
+  approveRegularization: async (db, requestId, companyId, approverId, scopedEmployeeIds = null) => db.$transaction(async (tx) => {
     const req = await findCompanyRegularizationRequest(tx, requestId, companyId);
-    if (!req) throw new Error('NOT_FOUND');
+    if (!req || (Array.isArray(scopedEmployeeIds) && !scopedEmployeeIds.includes(req.employee_id))) throw new Error('NOT_FOUND');
     await lockCompanyEmployee(tx, companyId, req.employee_id);
 
     const claimed = await tx.regularization_requests.updateMany({
       // Keep the employee binding observed and company-validated above in the
       // compare-and-set itself; a concurrent reassignment must not be approved.
-      where: { id: requestId, employee_id: req.employee_id, status: 'pending' },
+      where: { id: requestId, employee_id: Array.isArray(scopedEmployeeIds) ? { equals: req.employee_id, in: scopedEmployeeIds } : req.employee_id, status: 'pending' },
       data: { status: 'approved', approved_by: approverId, approved_at: new Date() },
     });
     if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
@@ -712,25 +718,26 @@ const attendanceService = {
     });
   }),
 
-  rejectRegularization: async (db, requestId, companyId, approverId, reason) => db.$transaction(async (tx) => {
+  rejectRegularization: async (db, requestId, companyId, approverId, reason, scopedEmployeeIds = null) => db.$transaction(async (tx) => {
     if (!reason || !String(reason).trim()) throw new Error('REASON_REQUIRED');
     const request = await findCompanyRegularizationRequest(tx, requestId, companyId);
-    if (!request) throw new Error('NOT_FOUND');
+    if (!request || (Array.isArray(scopedEmployeeIds) && !scopedEmployeeIds.includes(request.employee_id))) throw new Error('NOT_FOUND');
     await lockCompanyEmployee(tx, companyId, request.employee_id);
 
     // Compare-and-set prevents two approvers from deciding the same pending request.
     const updated = await tx.regularization_requests.updateMany({
-      where: { id: request.id, employee_id: request.employee_id, status: 'pending' },
+      where: { id: request.id, employee_id: Array.isArray(scopedEmployeeIds) ? { equals: request.employee_id, in: scopedEmployeeIds } : request.employee_id, status: 'pending' },
       data: { status: 'rejected', approved_by: approverId, rejection_reason: String(reason).trim() },
     });
     if (updated.count !== 1) throw new Error('ALREADY_DECIDED');
     return { rejected: true };
   }),
 
-  getPendingOvertime: async (db, companyId) => {
+  getPendingOvertime: async (db, companyId, scopedEmployeeIds = null) => {
+    if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return [];
     return db.attendance.findMany({
       where: {
-        employee:      { company_id: companyId, deleted_at: null },
+        employee: { company_id: companyId, deleted_at: null, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) },
         overtime_hours: { gt: 0 },
         ot_status:     'pending',
       },
@@ -741,16 +748,16 @@ const attendanceService = {
     });
   },
 
-  approveOvertime: async (db, id, companyId, { type }) => db.$transaction(async (tx) => {
+  approveOvertime: async (db, id, companyId, { type }, scopedEmployeeIds = null) => db.$transaction(async (tx) => {
     if (!['pay', 'comp_off'].includes(type)) throw new Error('INVALID_OVERTIME_TYPE');
     const record = await tx.attendance.findFirst({
-      where: { id, employee: { company_id: companyId, deleted_at: null }, ot_status: 'pending' },
+      where: { id, employee: { company_id: companyId, deleted_at: null, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) }, ot_status: 'pending' },
     });
     if (!record) throw new Error('NOT_FOUND');
     await lockCompanyEmployee(tx, companyId, record.employee_id);
 
     const claimed = await tx.attendance.updateMany({
-      where: { id, ot_status: 'pending', employee: { company_id: companyId, deleted_at: null } },
+      where: { id, ot_status: 'pending', employee: { company_id: companyId, deleted_at: null, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) } },
       data: { ot_status: 'approved', ot_type: type },
     });
     if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
@@ -881,17 +888,18 @@ const attendanceService = {
   loadNationalHolidays: async (db, companyId, year) =>
     settingsService.loadNationalHolidays(db, companyId, year),
 
-  monthlyReport: async (db, companyId, month, year) => {
+  monthlyReport: async (db, companyId, month, year, scopedEmployeeIds = null) => {
     const m     = parseInt(month);
     const y     = parseInt(year);
     const start = new Date(`${y}-${String(m).padStart(2,'0')}-01`);
     const end   = new Date(start);
     end.setMonth(end.getMonth() + 1);
 
+    if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return { month: m, year: y, employees: [] };
     const records = await db.attendance.findMany({
       where: {
-        date:     { gte: start, lt: end },
-        employee: { company_id: companyId },
+        date: { gte: start, lt: end },
+        employee: { company_id: companyId, ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}) },
       },
       include: {
         employee: {

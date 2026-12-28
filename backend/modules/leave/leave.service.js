@@ -288,7 +288,7 @@ const leaveService = {
     if (employeeId) where.employee_id = employeeId;
     if (from && to) where.from_date   = { gte: new Date(from), lte: new Date(to) };
 
-    return db.leave_applications.findMany({
+    const applications = await db.leave_applications.findMany({
       where,
       take:    Math.min(Math.max(parseInt(limit, 10) || 30, 1), 100),
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -298,6 +298,9 @@ const leaveService = {
         leave_type: { select: { id: true, name: true, code: true } },
       },
     });
+    return Array.isArray(scopedEmployeeIds)
+      ? applications.map(({ reason: _reason, ...application }) => application)
+      : applications;
   },
 
   myApplications: async (db, employeeId, companyId, query = {}) => {
@@ -990,10 +993,13 @@ const leaveService = {
     throw new Error('ENCASHMENT_POLICY_REQUIRED');
   },
 
-  report: async (db, companyId, query) => {
+  report: async (db, companyId, query, scopedEmployeeIds = null) => {
     const { month, year, employeeId, leaveTypeId, status } = query;
+    if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return [];
     const where = {
-      employee: { company_id: companyId },
+      employee: {
+        company_id: companyId,
+        ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
       leave_type: { company_id: companyId, deleted_at: null },
     };
     if (status)      where.status        = status;
@@ -1013,13 +1019,18 @@ const leaveService = {
         leave_type: { select: { name: true, code: true, is_paid: true } },
       },
     });
-    return applications.map((application) => ({
-      ...application,
-      employee: sanitizeEmployeeDepartment(application.employee, companyId) ? {
-        ...sanitizeEmployeeDepartment(application.employee, companyId),
-        photo_url: application.employee.photo_url ? `/employees/${application.employee.id}/photo` : null,
-      } : null,
-    }));
+    return applications.map((application) => {
+      const safeApplication = Array.isArray(scopedEmployeeIds)
+        ? (({ reason: _reason, ...safe }) => safe)(application)
+        : application;
+      return {
+        ...safeApplication,
+        employee: sanitizeEmployeeDepartment(application.employee, companyId) ? {
+          ...sanitizeEmployeeDepartment(application.employee, companyId),
+          photo_url: application.employee.photo_url ? `/employees/${application.employee.id}/photo` : null,
+        } : null,
+      };
+    });
   },
 
   _updateBalance: async (db, employeeId, leaveTypeId, year, companyId, { pendingDelta = 0, usedDelta = 0, accruedDelta = 0 }) => {

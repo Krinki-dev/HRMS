@@ -13,22 +13,22 @@ router.use(requireCompanyContext);
 router.use(checkModuleEnabled('attendance'));
 
 router.get  ('/dashboard',              checkPermission('attendance','view'),   ctrl.dashboard);
-router.get  ('/',                       requireTrustedHRDataAccess, checkPermission('attendance','view'),   ctrl.list);
+router.get  ('/',                       checkPermission('attendance','view'),   ctrl.list);
 
 router.get  ('/today',                                                          ctrl.getToday);
 router.post ('/checkin',                                                        ctrl.checkIn);
 router.post ('/checkout',                                                       ctrl.checkOut);
 
-router.get  ('/unmarked',               requireTrustedHRDataAccess, checkPermission('attendance','view'),   ctrl.getUnmarked);
+router.get  ('/unmarked',               checkPermission('attendance','view'),   ctrl.getUnmarked);
 router.post ('/bulk-mark',              checkPermission('attendance','create'), ctrl.bulkMark);
 router.put  ('/:id',                    checkPermission('attendance','edit'),   ctrl.updateRecord);
 
-router.get  ('/regularize/pending',     requireTrustedHRDataAccess, checkPermission('attendance','view'),   ctrl.getPendingRegularizations);
+router.get  ('/regularize/pending',     checkPermission('attendance','view'),   ctrl.getPendingRegularizations);
 router.post ('/regularize',                                                     ctrl.submitRegularization);
 router.put  ('/regularize/:id/approve', checkPermission('attendance','approve'), ctrl.approveRegularization);
 router.put  ('/regularize/:id/reject',  checkPermission('attendance','approve'), ctrl.rejectRegularization);
 
-router.get  ('/overtime/pending',       requireTrustedHRDataAccess, checkPermission('attendance','view'),   ctrl.getPendingOvertime);
+router.get  ('/overtime/pending',       checkPermission('attendance','view'),   ctrl.getPendingOvertime);
 router.put  ('/overtime/:id/approve',   checkPermission('attendance','approve'), ctrl.approveOvertime);
 
 router.get  ('/shifts',                 checkPermission('attendance','view'),   ctrl.getShifts);
@@ -41,7 +41,7 @@ router.post ('/holidays',               requireSetupComplete, requireAttendanceP
 router.delete('/holidays/:id',          requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','delete'), ctrl.deleteHoliday);
 router.post ('/holidays/load-national', requireSetupComplete, requireAttendancePolicyAdminRole, checkPermission('attendance','create'), ctrl.loadNationalHolidays);
 
-router.get  ('/reports/monthly',        requireTrustedHRDataAccess, checkPermission('attendance','view'),   ctrl.monthlyReport);
+router.get  ('/reports/monthly',        checkPermission('attendance','view'),   ctrl.monthlyReport);
 
 module.exports = router;
 
