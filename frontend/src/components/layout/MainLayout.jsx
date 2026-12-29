@@ -11,6 +11,7 @@ const NAV_SECTIONS = [
     label: 'Main',
     items: [
       { to: '/dashboard', icon: '▦', label: 'Dashboard', end: true, perm: null },
+      { to: '/notifications', icon: '🔔', label: 'Announcements', perm: null },
     ],
   },
   {
@@ -80,6 +81,7 @@ const NAV_SECTIONS = [
 
 const BREADCRUMBS = {
   '/dashboard':                    'Dashboard',
+  '/notifications':                'Announcements',
   '/employees':                    'Employees',
   '/employees/add':                'Add Employee',
   '/employees/import':             'Import Employees',
