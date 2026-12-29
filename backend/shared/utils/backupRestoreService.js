@@ -132,10 +132,27 @@ async function restoreBackupToIsolatedDatabase({
   const payloadPath = path.join(tempDirectory, `${randomUUID()}.payload`);
   const sqlPath = path.join(tempDirectory, `${randomUUID()}.sql`);
   let pool;
+  const recoveryState = {
+    status: 'in_progress',
+    tenantId: companyId,
+    operationalDatabase: target.databaseName,
+    centralDatabase: expectedCentralTargetDatabaseName || null,
+    filesBucket: restoreFilesBucket || null,
+    operationalRestored: false,
+    centralMetadataRestored: false,
+    fileObjectsIncluded: false,
+    fileObjectsRestored: 0,
+    fileBytesRestored: 0,
+    startedAt: new Date().toISOString(),
+    stage: 'decrypting',
+  };
 
   try {
     await decryptFile(encryptedPath, companyId, payloadPath);
+    recoveryState.stage = 'unpacking_and_checksum_validation';
     const unpacked = await unpackBackupBundle(payloadPath, tempDirectory, companyId);
+    recoveryState.fileObjectsIncluded = Boolean(unpacked.manifest?.filesIncluded);
+    recoveryState.manifestSha256 = unpacked.manifestSha256 || null;
     let filesBucketPrepared = false;
     if (unpacked.fileArtifacts?.length) {
       if (!restoreFilesBucket) throw new Error('RESTORE_FILES_BUCKET_REQUIRED_FOR_BACKUP_WITH_MINIO_FILES');
@@ -165,6 +182,7 @@ async function restoreBackupToIsolatedDatabase({
         expectedTargetDatabaseName: expectedCentralTargetDatabaseName,
       });
       centralSnapshotToRestore = unpacked.centralSnapshot;
+      recoveryState.stage = 'central_target_preflight_complete';
     }
 
     async function restoreCentralMetadata() {
@@ -271,7 +289,16 @@ async function restoreBackupToIsolatedDatabase({
     if (Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0) !== 0) {
       throw new Error('Restore completed with unvalidated foreign-key constraints.');
     }
+    recoveryState.operationalRestored = true;
+    recoveryState.operationalTables = Number(result.table_count || 0);
+    recoveryState.operationalSequences = Number(result.sequence_count || 0);
+    recoveryState.operationalViews = Number(result.view_count || 0);
+    recoveryState.invalidForeignKeys = Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0);
+    recoveryState.stage = 'operational_restored';
+
     centralRestore = await restoreCentralMetadata();
+    recoveryState.centralMetadataRestored = Boolean(centralRestore?.restored);
+    recoveryState.stage = centralRestore ? 'central_metadata_restored' : 'central_metadata_not_in_legacy_backup';
 
     let restoredFiles = { restoredFiles: 0, restoredBytes: 0 };
     if (filesBucketPrepared) {
@@ -281,6 +308,12 @@ async function restoreBackupToIsolatedDatabase({
         restoreFilesBucket,
       );
     }
+    recoveryState.fileObjectsRestored = restoredFiles.restoredFiles;
+    recoveryState.fileBytesRestored = restoredFiles.restoredBytes;
+    recoveryState.stage = 'file_objects_restored';
+    recoveryState.status = 'completed';
+    recoveryState.completedAt = new Date().toISOString();
+
     return {
       restored: true,
       targetDatabase: target.databaseName,
@@ -292,25 +325,19 @@ async function restoreBackupToIsolatedDatabase({
       files: restoredFiles,
       bundleVersion: unpacked.manifest?.version || 0,
       manifestSha256: unpacked.manifestSha256 || null,
-      recoveryEvidence: {
-        tenantId: companyId,
-        operationalDatabase: target.databaseName,
-        centralDatabase: centralRestore?.targetDatabase || null,
-        operationalTables: Number(result.table_count || 0),
-        operationalSequences: Number(result.sequence_count || 0),
-        operationalViews: Number(result.view_count || 0),
-        invalidForeignKeys: Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0),
-        centralMetadataRestored: Boolean(centralRestore?.restored),
-        fileObjectsIncluded: Boolean(unpacked.manifest?.filesIncluded),
-        fileObjectsRestored: restoredFiles.restoredFiles,
-        fileBytesRestored: restoredFiles.restoredBytes,
-        filesBucket: restoredFiles.targetBucket || null,
-        completedAt: new Date().toISOString(),
-      },
+      recoveryEvidence: recoveryState,
+
       integrity: centralRestore
         ? 'Operational database and isolated Central tenant metadata restored; application-level parity still requires a separate recovery acceptance.'
         : 'Operational database restored from a legacy operational-only artifact; Central metadata was not present in that backup.',
     };
+  } catch (error) {
+    recoveryState.status = recoveryState.operationalRestored || recoveryState.centralMetadataRestored
+      || recoveryState.fileObjectsRestored > 0 ? 'partial_failure' : 'failed';
+    recoveryState.failedAt = new Date().toISOString();
+    recoveryState.errorCode = error.code || error.name || 'RESTORE_FAILED';
+    error.recoveryEvidence = { ...recoveryState };
+    throw error;
   } finally {
     if (pool) await pool.end().catch(() => {});
     await fs.promises.rm(tempDirectory, { recursive: true, force: true }).catch(() => {});
