@@ -383,18 +383,31 @@ const BACKUP_COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89
 async function recordAnnualArchiveEvidence(companyId, provider, filename, artifactId, sha256) {
   const classes = getBackupRetentionClassesFromName(filename);
   if (!classes?.some((item) => /^y(?:[8-9]|[1-9][0-9]|100)$/.test(item))) return;
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+  if (!['hrms', 'gdrive', 'onedrive'].includes(provider)) throw new Error('BACKUP_PROVIDER_UNSUPPORTED');
+  const normalizedArtifactId = String(artifactId || '').trim();
+  if (!normalizedArtifactId || normalizedArtifactId.length > 1024) throw new Error('BACKUP_ARCHIVE_ARTIFACT_ID_INVALID');
+  const normalizedSha256 = String(sha256 || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(normalizedSha256)) throw new Error('BACKUP_ARCHIVE_SHA256_INVALID');
   const indiaYear = new Date(Date.now() + 330 * 60 * 1000).getUTCFullYear();
   await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_retention_archive_evidence.upsert({
     where: { tenant_id_backup_year_provider: { tenant_id: companyId, backup_year: indiaYear - 1, provider } },
-    update: { artifact_id: String(artifactId), sha256, verified_at: new Date() },
-    create: { tenant_id: companyId, backup_year: indiaYear - 1, provider, artifact_id: String(artifactId), sha256, verified_at: new Date() },
+    update: { artifact_id: normalizedArtifactId, sha256: normalizedSha256, verified_at: new Date() },
+    create: { tenant_id: companyId, backup_year: indiaYear - 1, provider, artifact_id: normalizedArtifactId, sha256: normalizedSha256, verified_at: new Date() },
   }));
 }
 async function hasVerifiedAnnualArchive(companyId, provider, backupYear) {
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))
+    || !['hrms', 'gdrive', 'onedrive'].includes(provider)
+    || !Number.isInteger(backupYear)) return false;
   const evidence = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_retention_archive_evidence.findUnique({
-    where: { tenant_id_backup_year_provider: { tenant_id: companyId, backup_year: backupYear, provider } }, select: { id: true },
+    where: { tenant_id_backup_year_provider: { tenant_id: companyId, backup_year: backupYear, provider } },
+    select: { artifact_id: true, sha256: true, verified_at: true },
   }));
-  return Boolean(evidence);
+  return Boolean(evidence
+    && typeof evidence.artifact_id === 'string' && evidence.artifact_id.trim()
+    && /^[a-f0-9]{64}$/i.test(String(evidence.sha256 || '').trim())
+    && evidence.verified_at instanceof Date && Number.isFinite(evidence.verified_at.getTime()));
 }
 async function isSafeToDeleteExpiredBackup(companyId, provider, filename, createdAt) {
   if (!isExpiredGfsBackup(filename, createdAt)) return false;
