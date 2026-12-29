@@ -121,7 +121,7 @@ If isolated acceptance fails, do not cut over. Keep the live system unchanged, p
 - [ ] Explicit legacy storage classification and a safe row-level or dedicated-target strategy for each legacy tenant class.
 - [ ] External secret-manager escrow, independent custodians, access logs, historical-key inventory and exercised recovery of each retained key generation.
 - [ ] External immutable evidence storage and trusted final-hash anchoring for every recovery journal.
-- [ ] Two-person production approval signing process and operator identity/key lifecycle established outside source control.
+- [ ] Two-person Ed25519 production approval signing process, offline private-key custody, public-key rotation/revocation and durable shared nonce-store governance.
 - [ ] Disposable end-to-end recovery acceptance across Operational DB, Central DB and MinIO, including injected partial failures and replay/rollback handling.
 - [ ] Production customer-specific RPO/RTO, maintenance, write-freeze, customer communication, cutover and rollback approval.
 
