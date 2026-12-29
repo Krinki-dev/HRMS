@@ -1025,4 +1025,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, readBackupEncryptionMetadata, parseBackupKeyring, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, prepareIsolatedRestoreBucket, assertRestoreMinioEndpointAllowed, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, readBackupEncryptionMetadata, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, prepareIsolatedRestoreBucket, assertRestoreMinioEndpointAllowed, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
