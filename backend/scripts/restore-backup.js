@@ -121,7 +121,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       restoreFilesBucket: args['--confirm-files-bucket'] || null,
       evidenceJournal: journal,
     });
-    await journal.append({
+    const finalEvidenceRecord = await journal.append({
       type: 'recovery_receipt_summary',
       status: result.recoveryEvidence.status,
       manifestSha256: result.manifestSha256 || null,
@@ -131,15 +131,16 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       centralMetadataRestored: result.recoveryEvidence.centralMetadataRestored,
       fileObjectsRestored: result.recoveryEvidence.fileObjectsRestored,
     });
-    return { ...result, sourceProvider: args.provider, evidenceFile: evidencePath };
+    return { ...result, sourceProvider: args.provider, evidenceFile: evidencePath, evidenceFinalHash: finalEvidenceRecord.hash };
   } catch (error) {
-    await journal.append({
+    const failureEvidenceRecord = await journal.append({
       type: 'restore_cli_failed',
       stage: error.recoveryEvidence?.stage || 'artifact_retrieval_or_preflight',
       errorCode: error.recoveryEvidence?.errorCode || error.code || error.name || 'RESTORE_FAILED',
       recoveryStatus: error.recoveryEvidence?.status || 'failed_before_restore',
     }).catch(() => {});
     error.evidenceFile = evidencePath;
+    error.evidenceFinalHash = failureEvidenceRecord?.hash || null;
     throw error;
   } finally {
     await journal.close();
@@ -160,6 +161,7 @@ if (require.main === module) {
       manifestSha256: result.manifestSha256,
       recoveryEvidence: result.recoveryEvidence,
       evidenceFile: result.evidenceFile,
+      evidenceFinalHash: result.evidenceFinalHash,
     }) + '\n');
   }).catch((error) => {
     process.stderr.write(JSON.stringify({
@@ -167,6 +169,7 @@ if (require.main === module) {
       errorCode: error.recoveryEvidence?.errorCode || error.code || error.name || 'RESTORE_FAILED',
       recoveryEvidence: error.recoveryEvidence || null,
       evidenceFile: error.evidenceFile || null,
+      evidenceFinalHash: error.evidenceFinalHash || null,
     }) + '\n');
     process.exitCode = 1;
   });
