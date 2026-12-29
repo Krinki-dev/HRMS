@@ -1432,6 +1432,7 @@ const employeeService = {
     return db.$transaction(async (tx) => {
       const approvalAction = mode === 'update-only' ? 'bulk_update_xlsx' : 'bulk_upsert_xlsx';
       if (actor.approvalNonce) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${actor.approvalNonce}))::text AS lock_acquired`;
         const priorApproval = await tx.audit_logs.findFirst({
           where: {
             company_id: companyId, module: 'employees', action: approvalAction,
@@ -1678,7 +1679,8 @@ const employeeService = {
           new_values: JSON.stringify({
             mode, created, updated, contactDetails: contacts.length, addresses: addressCount,
             family: familyCount, education: educationCount, previousEmployment: previousEmploymentCount,
-            approvedBy: actor.approverUserId || null, workbookDigest: actor.fileDigest || null, approvalNonce: actor.approvalNonce || null,
+            approvedBy: actor.approverUserId || null, importedBy: actor.importerUserId || null,
+            workbookDigest: actor.fileDigest || null, approvalNonce: actor.approvalNonce || null,
           }),
           ip_address: actor.ip || null,
         },

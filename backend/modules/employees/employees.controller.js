@@ -556,9 +556,9 @@ module.exports = {
         const approval = verifyWorkbookApprovalToken(req.body?.previewToken);
         if (approval.companyId !== req.user.companyId || approval.fileDigest !== actualDigest || approval.mode !== mode) return sendError(res, ERROR_CODES.CONFLICT, 'The approval token does not match this company, workbook or import mode. Preview again.', 409);
         if (!approval.userId || approval.userId === req.user.id) return sendError(res, ERROR_CODES.FORBIDDEN, 'A different authorized user must approve and commit update/upsert imports.', 403);
-        result = await svc.applyWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode, { ...actor(req), approverUserId: req.user.id, fileDigest: actualDigest, approvalNonce: approval.nonce });
+        result = await svc.applyWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode, { ...actor(req), approverUserId: req.user.id, importerUserId: approval.userId, fileDigest: actualDigest, approvalNonce: approval.nonce });
       }
-      sendSuccess(res, { ...result, fileDigest: actualDigest, mode }, 'Workbook import committed: ' + (result.created || 0) + ' created, ' + (result.updated || 0) + ' updated.', 201);
+      sendSuccess(res, { ...result, fileDigest: actualDigest, mode }, 'Workbook import committed: ' + (result.created || 0) + ' created, ' + (result.updated || 0) + ' updated.', mode === 'create-only' ? 201 : 200);
     } catch (error) {
       const message = error.message || 'Workbook import failed.';
       if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE', 'INVALID_WORKBOOK_ROWS', 'INVALID_EMPLOYMENT_STATUS_TRANSITION', 'WORKBOOK_JOINING_DATE_IMMUTABLE', 'WORKBOOK_APPROVAL_REPLAYED'].includes(message)) return sendError(res, ERROR_CODES.VALIDATION, message, 400);
