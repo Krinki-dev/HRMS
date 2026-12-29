@@ -3,6 +3,18 @@
 **Status:** Partial / P0. Dedicated-storage backup and staged recovery source paths are implemented. Shared/legacy row-level export remains fail-closed; no production recovery or recovery drill has been executed.
 **Scope:** Source-controlled backup/recovery controls and operator procedure. This document does not authorize a live restore, migration, provider change, cutover, or customer-data operation.
 
+## 0. Independent backup destinations (GAP-0075)
+
+Every enabled tenant backup produces one authenticated encrypted artifact and treats the destinations as independent copies:
+
+- **Syntern-managed storage:** mandatory baseline destination in the private MinIO/S3-compatible backup bucket, under a tenant UUID prefix.
+- **Customer Google Drive:** an additional destination when the customer's Drive credentials are configured.
+- **Customer OneDrive:** an additional destination when the customer's OneDrive credentials are configured.
+
+A failure at one destination must not prevent upload attempts to the others. The run result must distinguish complete success from partial success and expose per-destination outcomes. Retention cleanup is performed only after a successful upload to that destination; a failed upload must never trigger cleanup there. The same encrypted artifact is reused across destinations.
+
+This source contract does not itself prove provider connectivity, capacity, key custody, restore readiness or a production SLA. Existing `backup_config.retention_days` is a single per-tenant age limit; the daily/weekly/monthly scheduler cadence is separate. Do not infer a tiered daily/weekly/monthly retention schedule or legal record-class retention from that field. Legal hold, statutory retention, erasure and customer contract terms must be represented by an approved policy and enforced before any destructive deletion.
+
 ## 1. Supported backup scope and bundle contract
 
 Automated backup is supported only when the Central tenant record is classified `READY` and Operational storage is:
