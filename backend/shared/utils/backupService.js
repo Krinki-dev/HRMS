@@ -29,31 +29,109 @@ function tmpPath(filename) {
 }
 
 const BACKUP_ENVELOPE_MAGIC_V1 = Buffer.from('HRMSBK01', 'ascii');
-const BACKUP_ENVELOPE_MAGIC = Buffer.from('HRMSBK02', 'ascii');
-const BACKUP_ENVELOPE_HEADER_BYTES = 36;
+const BACKUP_ENVELOPE_MAGIC_V2 = Buffer.from('HRMSBK02', 'ascii');
+const BACKUP_ENVELOPE_MAGIC_V3 = Buffer.from('HRMSBK03', 'ascii');
+const BACKUP_ENVELOPE_HEADER_BYTES_V2 = 36;
+const BACKUP_ENVELOPE_KEY_ID_BYTES = 16;
+const BACKUP_ENVELOPE_HEADER_BYTES_V3 = 8 + BACKUP_ENVELOPE_KEY_ID_BYTES + 12 + 16;
 
-function deriveBackupKey(companyId) {
-  const secret = String(process.env.BACKUP_ENCRYPTION_KEY || '').trim();
-  const normalizedCompanyId = String(companyId || '').toLowerCase();
-  if (secret.length < 32) {
-    throw new Error('BACKUP_ENCRYPTION_KEY must be configured with at least 32 characters.');
+function parseBackupKeyring(env = process.env) {
+  let parsed = {};
+  const raw = String(env.BACKUP_ENCRYPTION_KEYRING_JSON || '').trim();
+  if (raw) {
+    try { parsed = JSON.parse(raw); }
+    catch { throw new Error('BACKUP_ENCRYPTION_KEYRING_INVALID_JSON'); }
   }
-  return crypto.scryptSync(secret, `syntern-backup:${normalizedCompanyId}`, 32);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('BACKUP_ENCRYPTION_KEYRING_INVALID');
+  }
+  const keys = new Map();
+  for (const [keyId, secretValue] of Object.entries(parsed)) {
+    if (!/^[A-Za-z0-9._-]{1,16}$/.test(keyId) || typeof secretValue !== 'string' || secretValue.length < 32) {
+      throw new Error('BACKUP_ENCRYPTION_KEYRING_INVALID_ENTRY');
+    }
+    keys.set(keyId, secretValue);
+  }
+  if (!keys.size && String(env.BACKUP_ENCRYPTION_KEY || '').trim().length >= 32) {
+    keys.set('default', String(env.BACKUP_ENCRYPTION_KEY).trim());
+  }
+  const legacySecret = String(env.BACKUP_ENCRYPTION_LEGACY_KEY || env.BACKUP_ENCRYPTION_KEY || '').trim();
+  if (legacySecret.length >= 32 && !keys.has('legacy-v2')) keys.set('legacy-v2', legacySecret);
+  return {
+    keys,
+    currentKeyId: String(env.BACKUP_ENCRYPTION_CURRENT_KEY_ID || 'default').trim(),
+  };
+}
+
+function deriveLegacyBackupKey(companyId) {
+  const { keys } = parseBackupKeyring();
+  const secret = String(process.env.BACKUP_ENCRYPTION_LEGACY_KEY
+    || process.env.BACKUP_ENCRYPTION_KEY
+    || keys.get('legacy-v2')
+    || keys.get('default')
+    || '').trim();
+  if (secret.length < 32) throw new Error('BACKUP_LEGACY_DECRYPTION_KEY_UNAVAILABLE');
+  return crypto.scryptSync(secret, 'syntern-backup:' + String(companyId || '').toLowerCase(), 32);
+}
+
+function deriveVersionedBackupKey(companyId, keyId) {
+  const { keys } = parseBackupKeyring();
+  const secret = keys.get(keyId);
+  if (!secret) throw new Error('BACKUP_HISTORICAL_ENCRYPTION_KEY_UNAVAILABLE');
+  return crypto.scryptSync(
+    secret,
+    'syntern-backup:v3:' + String(companyId || '').toLowerCase() + ':' + keyId,
+    32,
+  );
+}
+
+function getCurrentBackupKeyId() {
+  const { keys, currentKeyId } = parseBackupKeyring();
+  if (!/^[A-Za-z0-9._-]{1,16}$/.test(currentKeyId) || !keys.has(currentKeyId)) {
+    throw new Error('BACKUP_CURRENT_ENCRYPTION_KEY_ID_UNAVAILABLE');
+  }
+  return currentKeyId;
+}
+
+async function readBackupEncryptionMetadata(encryptedPath) {
+  const handle = await fs.promises.open(encryptedPath, 'r');
+  const magicBuffer = Buffer.alloc(8);
+  let bytesRead;
+  try { ({ bytesRead } = await handle.read(magicBuffer, 0, 8, 0)); }
+  finally { await handle.close(); }
+  if (bytesRead !== 8) throw new Error('BACKUP_ENVELOPE_INVALID');
+  if (magicBuffer.equals(BACKUP_ENVELOPE_MAGIC_V3)) {
+    const handleV3 = await fs.promises.open(encryptedPath, 'r');
+    const header = Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES_V3);
+    try {
+      const result = await handleV3.read(header, 0, header.length, 0);
+      if (result.bytesRead !== header.length) throw new Error('BACKUP_ENVELOPE_INVALID');
+    } finally { await handleV3.close(); }
+    const keyId = header.subarray(8, 24).toString('ascii').replace(/\0+$/, '');
+    if (!/^[A-Za-z0-9._-]{1,16}$/.test(keyId)) throw new Error('BACKUP_ENVELOPE_KEY_ID_INVALID');
+    return { version: 3, keyId, algorithm: 'aes-256-gcm' };
+  }
+  if (magicBuffer.equals(BACKUP_ENVELOPE_MAGIC_V2)) return { version: 2, keyId: 'legacy-v2', algorithm: 'aes-256-gcm' };
+  if (magicBuffer.equals(BACKUP_ENVELOPE_MAGIC_V1)) return { version: 1, keyId: 'legacy-v1', algorithm: 'aes-256-gcm' };
+  throw new Error('BACKUP_ENVELOPE_INVALID');
 }
 
 async function encryptBackupFile(filePath, companyId) {
-  const key = deriveBackupKey(companyId);
+  const keyId = getCurrentBackupKeyId();
+  const key = deriveVersionedBackupKey(companyId, keyId);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from(`syntern-backup:v2:${String(companyId).toLowerCase()}`, 'utf8'));
-  const encryptedPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.enc`;
+  cipher.setAAD(Buffer.from('syntern-backup:v3:' + String(companyId).toLowerCase() + ':' + keyId, 'utf8'));
+  const encryptedPath = filePath + '.' + crypto.randomBytes(6).toString('hex') + '.enc';
 
   try {
     const output = fs.createWriteStream(encryptedPath, { flags: 'wx', mode: 0o600 });
-    output.write(Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES));
+    output.write(Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES_V3));
     await pipeline(fs.createReadStream(filePath), cipher, output);
 
-    const header = Buffer.concat([BACKUP_ENVELOPE_MAGIC, iv, cipher.getAuthTag()]);
+    const keyIdBytes = Buffer.alloc(BACKUP_ENVELOPE_KEY_ID_BYTES);
+    keyIdBytes.write(keyId, 0, 'ascii');
+    const header = Buffer.concat([BACKUP_ENVELOPE_MAGIC_V3, keyIdBytes, iv, cipher.getAuthTag()]);
     const handle = await fs.promises.open(encryptedPath, 'r+');
     try {
       await handle.write(header, 0, header.length, 0);
@@ -66,8 +144,10 @@ async function encryptBackupFile(filePath, companyId) {
     await fs.promises.unlink(filePath);
     return {
       filePath: encryptedPath,
-      filename: `${path.basename(filePath)}.enc`,
+      filename: path.basename(filePath) + '.enc',
       sizeBytes: stats.size,
+      encryptionVersion: 3,
+      encryptionKeyId: keyId,
     };
   } catch (error) {
     await fs.promises.unlink(encryptedPath).catch(() => {});
@@ -77,35 +157,40 @@ async function encryptBackupFile(filePath, companyId) {
 
 async function decryptBackupFile(encryptedPath, companyId, outputPath) {
   if (!outputPath) throw new Error('BACKUP_DECRYPT_OUTPUT_REQUIRED');
-  const key = deriveBackupKey(companyId);
+  const metadata = await readBackupEncryptionMetadata(encryptedPath);
+  const headerBytes = metadata.version === 3
+    ? BACKUP_ENVELOPE_HEADER_BYTES_V3
+    : BACKUP_ENVELOPE_HEADER_BYTES_V2;
+  const header = Buffer.alloc(headerBytes);
   const handle = await fs.promises.open(encryptedPath, 'r');
-  const header = Buffer.alloc(BACKUP_ENVELOPE_HEADER_BYTES);
-  let bytesRead;
   try {
-    ({ bytesRead } = await handle.read(header, 0, header.length, 0));
-  } finally {
-    await handle.close();
-  }
-  const magic = header.subarray(0, BACKUP_ENVELOPE_MAGIC.length);
-  const isV2 = magic.equals(BACKUP_ENVELOPE_MAGIC);
-  const isV1 = magic.equals(BACKUP_ENVELOPE_MAGIC_V1);
-  if (bytesRead !== BACKUP_ENVELOPE_HEADER_BYTES || (!isV1 && !isV2)) {
-    throw new Error('BACKUP_ENVELOPE_INVALID');
-  }
+    const result = await handle.read(header, 0, header.length, 0);
+    if (result.bytesRead !== header.length) throw new Error('BACKUP_ENVELOPE_INVALID');
+  } finally { await handle.close(); }
 
-  const iv = header.subarray(8, 20);
-  const authTag = header.subarray(20, 36);
+  const isV3 = metadata.version === 3;
+  const isV2 = metadata.version === 2;
+  const key = isV3
+    ? deriveVersionedBackupKey(companyId, metadata.keyId)
+    : deriveLegacyBackupKey(companyId);
+  const ivStart = isV3 ? 24 : 8;
+  const iv = header.subarray(ivStart, ivStart + 12);
+  const authTag = header.subarray(ivStart + 12, ivStart + 28);
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  if (isV2) decipher.setAAD(Buffer.from(`syntern-backup:v2:${String(companyId).toLowerCase()}`, 'utf8'));
+  if (isV3) {
+    decipher.setAAD(Buffer.from('syntern-backup:v3:' + String(companyId).toLowerCase() + ':' + metadata.keyId, 'utf8'));
+  } else if (isV2) {
+    decipher.setAAD(Buffer.from('syntern-backup:v2:' + String(companyId).toLowerCase(), 'utf8'));
+  }
   decipher.setAuthTag(authTag);
   try {
     await pipeline(
-      fs.createReadStream(encryptedPath, { start: BACKUP_ENVELOPE_HEADER_BYTES }),
+      fs.createReadStream(encryptedPath, { start: headerBytes }),
       decipher,
       fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
     );
     return outputPath;
-  } catch (error) {
+  } catch {
     await fs.promises.unlink(outputPath).catch(() => {});
     throw new Error('BACKUP_DECRYPTION_OR_AUTHENTICATION_FAILED');
   }
@@ -936,4 +1021,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, prepareIsolatedRestoreBucket, assertRestoreMinioEndpointAllowed, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, readBackupEncryptionMetadata, parseBackupKeyring, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, prepareIsolatedRestoreBucket, assertRestoreMinioEndpointAllowed, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
