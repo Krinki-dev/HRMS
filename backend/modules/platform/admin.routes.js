@@ -678,7 +678,18 @@ router.put('/tenants/:id', async (req, res) => {
     set('plan',             normalizedPlan);
     set('plan_expires_at',  normalizedPlanExpiresAt);
     set('max_employees',    normalizedMaxEmployees);
-    set('custom_domain',    normalizedCustomDomain);
+    if (customDomain !== undefined) {
+      const domainParam = `${idx++}`;
+      setParts.push(`custom_domain = ${domainParam}`);
+      params.push(normalizedCustomDomain);
+      // Any actual domain change invalidates previous ownership and certificate state.
+      setParts.push(`custom_domain_dns_status = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN 'pending' ELSE custom_domain_dns_status END`);
+      setParts.push(`custom_domain_dns_verified_at = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_dns_verified_at END`);
+      setParts.push(`custom_domain_dns_provider = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_dns_provider END`);
+      setParts.push(`custom_domain_ssl_status = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN 'pending' ELSE custom_domain_ssl_status END`);
+      setParts.push(`custom_domain_ssl_verified_at = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_ssl_verified_at END`);
+      setParts.push(`custom_domain_last_checked_at = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_last_checked_at END`);
+    }
     set('logo_url',         logoUrl);
     set('primary_color',    primaryColor);
     set('background_color', backgroundColor);
