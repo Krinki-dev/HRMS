@@ -2717,7 +2717,7 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 ## Batch 209 — code corrections for GAP-0013 / GAP-0014 / GAP-0075 / GAP-0078 / GAP-0160 (2026-12-29)
 
 - GAP-0013: `/ready` now bounds the Central DB probe, disables caching on readiness responses, and logs only a sanitized error code.
-- GAP-0014: added a reusable legal-minimum retention resolver; the approved eight-year minimum and 8–100-year limit are applied to the backup annual-retention extension path. Other record classes still require their approved legal schedule and integration.
+- Cross-cutting retention safeguard: added a reusable legal-minimum retention resolver; the approved eight-year minimum and 8–100-year limit are applied to the backup annual-retention extension path. This does not satisfy GAP-0014, whose canonical HRMS-B-017 scope is module completeness.
 - GAP-0075: annual archive evidence now requires a valid tenant, supported destination, non-empty artifact identifier, SHA-256 digest, and verification timestamp before it can authorize cleanup.
 - GAP-0078: release preflight statically validates both Central and Operational manifests before any migration database connection or mutation begins. This is not a rollback implementation.
 - GAP-0160: added tenant-bound TXT DNS ownership challenge endpoints, audit evidence and Admin UI controls. Tenant routing now requires a successful TXT check and HTTPS for custom-domain requests. SSL provisioning/readiness and Cloudflare provider integration remain open.
