@@ -619,16 +619,25 @@ async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targ
   const bucket = targetBucket;
   await prepareIsolatedRestoreBucket(bucket, storage);
   let restoredBytes = 0;
-  for (const artifact of fileArtifacts) {
-    const objectKey = validateTenantObjectKey(artifact.objectKey, companyId);
-    const stats = await fs.promises.stat(artifact.filePath);
-    if (!stats.isFile()) throw new Error('RESTORE_FILE_ARTIFACT_INVALID');
-    await storage.minioClient.putObject(bucket, objectKey, fs.createReadStream(artifact.filePath), stats.size, {
-      'Content-Type': artifact.contentType || 'application/octet-stream',
-      'X-HRMS-Tenant-Id': companyId,
-      'X-HRMS-Restored-From-Backup': 'true',
-    });
-    restoredBytes += stats.size;
+  const uploadedKeys = [];
+  try {
+    for (const artifact of fileArtifacts) {
+      const objectKey = validateTenantObjectKey(artifact.objectKey, companyId);
+      const stats = await fs.promises.stat(artifact.filePath);
+      if (!stats.isFile()) throw new Error('RESTORE_FILE_ARTIFACT_INVALID');
+      await storage.minioClient.putObject(bucket, objectKey, fs.createReadStream(artifact.filePath), stats.size, {
+        'Content-Type': artifact.contentType || 'application/octet-stream',
+        'X-HRMS-Tenant-Id': companyId,
+        'X-HRMS-Restored-From-Backup': 'true',
+      });
+      uploadedKeys.push(objectKey);
+      restoredBytes += stats.size;
+    }
+  } catch (error) {
+    if (uploadedKeys.length) {
+      await storage.minioClient.removeObjects(bucket, uploadedKeys).catch(() => {});
+    }
+    throw error;
   }
   return { restoredFiles: fileArtifacts.length, restoredBytes, targetBucket: bucket };
 }
