@@ -41,49 +41,54 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
   const txtRecordDomain = normalizedRecordName.startsWith('_hrms-verification.')
     ? normalizedRecordName.slice('_hrms-verification.'.length)
     : '';
+  const cnameTarget = String(env.CUSTOM_DOMAIN_CNAME_TARGET || '').trim().toLowerCase().replace(/\.$/, '');
   if (!DOMAIN_RE.test(normalizedDomain) || !DOMAIN_RE.test(txtRecordDomain)
     || txtRecordDomain !== normalizedDomain || !normalizedRecordValue) {
     throw new Error('CLOUDFLARE_DNS_CHALLENGE_INVALID');
   }
+  if (cnameTarget && !DOMAIN_RE.test(cnameTarget)) throw new Error('CLOUDFLARE_CNAME_TARGET_INVALID');
+
   const zoneId = getTenantZoneId(tenantId, env);
   const zone = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId), { method: 'GET' }, env);
   const zoneName = String(zone?.name || '').toLowerCase();
   if (!DOMAIN_RE.test(zoneName) || !(normalizedDomain === zoneName || normalizedDomain.endsWith('.' + zoneName))
-    || !(normalizedRecordName === zoneName || normalizedRecordName.endsWith('.' + zoneName))) {
+    || !(normalizedRecordName.endsWith('.' + zoneName))) {
     throw new Error('CLOUDFLARE_ZONE_DOMAIN_MISMATCH');
   }
 
-  const query = '?type=TXT&name=' + encodeURIComponent(normalizedRecordName) + '&per_page=100';
-  const existing = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + query, { method: 'GET' }, env);
-  const match = Array.isArray(existing) ? existing.find((record) => record.type === 'TXT' && record.name === normalizedRecordName && record.content === normalizedRecordValue) : null;
-  let txtRecordId = match?.id || null;
+  // Preflight every conflicting CNAME owner before making any DNS mutation.
+  let matchingCname = null;
+  if (cnameTarget) {
+    const cnameQuery = '?name=' + encodeURIComponent(normalizedDomain) + '&per_page=100';
+    const cnameRecords = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + cnameQuery, { method: 'GET' }, env);
+    const ownerRecords = Array.isArray(cnameRecords) ? cnameRecords.filter((record) => record.name === normalizedDomain) : [];
+    const conflicting = ownerRecords.find((record) => record.type !== 'CNAME');
+    if (conflicting) throw new Error('CLOUDFLARE_CNAME_CONFLICTING_RECORD');
+    matchingCname = ownerRecords.find((record) => record.type === 'CNAME'
+      && String(record.content || '').toLowerCase().replace(/\.$/, '') === cnameTarget) || null;
+    if (ownerRecords.some((record) => record.type === 'CNAME') && !matchingCname) {
+      throw new Error('CLOUDFLARE_CNAME_TARGET_CONFLICT');
+    }
+  }
+
+  const txtQuery = '?type=TXT&name=' + encodeURIComponent(normalizedRecordName) + '&per_page=100';
+  const existingTxt = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + txtQuery, { method: 'GET' }, env);
+  const matchingTxt = Array.isArray(existingTxt) ? existingTxt.find((record) => record.type === 'TXT'
+    && record.name === normalizedRecordName && record.content === normalizedRecordValue) : null;
+  let txtRecordId = matchingTxt?.id || null;
   let txtCreated = false;
-  if (!match) {
-    const created = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records', {
+  if (!matchingTxt) {
+    const createdTxt = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records', {
       method: 'POST',
       body: JSON.stringify({ type: 'TXT', name: normalizedRecordName, content: normalizedRecordValue, ttl: 3600, proxied: false }),
     }, env);
-    txtRecordId = created.id;
+    txtRecordId = createdTxt.id;
     txtCreated = true;
   }
 
-  // CNAME routing is optional and only created when the platform owner has
-  // explicitly configured the canonical ingress target. Never overwrite a
-  // customer's existing conflicting record.
-  const cnameTarget = String(env.CUSTOM_DOMAIN_CNAME_TARGET || '').trim().toLowerCase().replace(/\.$/, '');
   let cname = null;
   if (cnameTarget) {
-    if (!DOMAIN_RE.test(cnameTarget)) throw new Error('CLOUDFLARE_CNAME_TARGET_INVALID');
-    const cnameQuery = '?name=' + encodeURIComponent(normalizedDomain) + '&per_page=100';
-    const cnameRecords = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + cnameQuery, { method: 'GET' }, env);
-    const matching = Array.isArray(cnameRecords)
-      ? cnameRecords.find((record) => record.type === 'CNAME' && record.name === normalizedDomain && String(record.content || '').toLowerCase().replace(/\.$/, '') === cnameTarget)
-      : null;
-    const conflicting = Array.isArray(cnameRecords)
-      ? cnameRecords.find((record) => record.name === normalizedDomain && record.type !== 'CNAME')
-      : null;
-    if (conflicting) throw new Error('CLOUDFLARE_CNAME_CONFLICTING_RECORD');
-    if (matching) cname = { recordId: matching.id, target: cnameTarget, created: false };
+    if (matchingCname) cname = { recordId: matchingCname.id, target: cnameTarget, created: false };
     else {
       const createdCname = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records', {
         method: 'POST',
@@ -94,5 +99,4 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
   }
   return { provider: 'cloudflare', recordId: txtRecordId, recordName: normalizedRecordName, created: txtCreated, cname };
 }
-
 module.exports = { getTenantZoneId, ensureCloudflareTxtChallenge };
