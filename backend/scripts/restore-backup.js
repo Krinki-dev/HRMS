@@ -114,7 +114,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     let evidenceFile = null;
     if (args['--evidence-file']) {
       evidenceFile = path.resolve(args['--evidence-file']);
-      await fs.promises.writeFile(evidenceFile, `${JSON.stringify(result.recoveryEvidence, null, 2)}\\n`, {
+      await fs.promises.writeFile(evidenceFile, `${JSON.stringify(result.recoveryEvidence, null, 2)}\n`, {
         flag: 'wx',
         mode: 0o600,
       });
@@ -137,9 +137,9 @@ if (require.main === module) {
       manifestSha256: result.manifestSha256,
       recoveryEvidence: result.recoveryEvidence,
       evidenceFile: result.evidenceFile,
-    })}\\n`);
+    })}\n`);
   }).catch((error) => {
-    process.stderr.write(`Restore drill failed: ${error.message}\\n`);
+    process.stderr.write(`Restore drill failed: ${error.message}\n`);
     process.exitCode = 1;
   });
 }
