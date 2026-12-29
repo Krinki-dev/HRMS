@@ -361,3 +361,14 @@ The owner explicitly paused GAP-0006 code corrections and authorized the current
 ## 46. Owner instruction — GAP-0042 code-only completion without verification (2026-12-29)
 
 The owner explicitly instructed that no verification or testing is to be performed now; application-wide verification will be a single later phase. Complete any remaining safe, self-contained GAP-0042 source corrections and documentation, then commit them on the existing branch/PR #34. Batch 197 hardens duplicate Prisma sslaccept query-parameter handling. Do not run tests, CI, runtime checks, DNS/network probes, database connections, migrations, deployments or merges. GAP-0042 application-source correction scope is recorded complete, but the GAP remains Partial until DNS-rebinding and deployment egress/VPN controls are independently implemented and evidenced. Keep CUSTOMER_DATABASE_CONNECTIONS_ENABLED=false.
+
+
+## 47. GAP-0040 / GAP-0073 / GAP-0093 / GAP-0151 continuation (2026-12-29)
+
+- Continue only on `audit/generated-prisma-duplicate-disposition-2026-12-24` and PR #34. The branch exists and compares 605 commits ahead of `main`; `main` remains untouched. No merge or deployment.
+- GAP-0040: source-level false-positive disposition recorded. Check-in controller/service signatures align; location/IP remain null and no location feature is enabled.
+- GAP-0093: in-app announcement feed endpoints are now mounted at `/api/v1/notifications/feed`; Notifications page is wired into both tenant route trees and navigation. Publishing is restricted to trusted policy administrators. No external email/SMS/WhatsApp delivery added.
+- GAP-0073: retain approved role boundary. Do not invent Shift Swap acceptance/approval sequencing or Leave policy effective-date/version semantics; the existing schema has no dedicated fields/model. Await one concise owner confirmation before adding the required Operational schema/migration.
+- GAP-0151: fail-closed attestation persistence boundary remains. Official UIDAI Offline e-KYC public certificate is listed as `uidai_offline_publickey_2026.cer`; actual XML signature verifier, pinned trust anchor provisioning, reviewed-payload binding and consent/revocation lifecycle remain to be implemented. Do not enable either UIDAI release gate.
+- Batch 203 commits: `7688af3e8bf65725acc2c13d72909a958d240a03`, `f8d60492b0d3781715d6aaa1b4e242d4c1a0f952`, `8d4d9830de3b1c3a7a3a44c6401b850f893417bb`, `cdcd1b325e0ca5cdc3bfde3f50ff45929437b488`, `dd39d75cc93aaf1112caf1c59bc44116e99c756d`, `74ae6246f9d86681393f8d17afe32d44178bb4a0`; register update `2261ed770b213facbf27bb8586e6888be5562ad2`. Batch 204 register update: `68599daaebad43cb267f393e088adee11a090972`.
+- No tests, CI, frontend build, runtime checks or live notifications were run. No schema migration was created/executed, no production/customer DB, deployment, main change or merge occurred.
