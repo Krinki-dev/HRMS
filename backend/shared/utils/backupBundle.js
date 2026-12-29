@@ -24,9 +24,16 @@ async function hashFile(filePath) {
   return hash.digest('hex');
 }
 
+function normalizeContentType(value) {
+  const candidate = String(value || '');
+  return candidate.length <= 255 && /^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/.test(candidate)
+    ? candidate
+    : 'application/octet-stream';
+}
+
 function validateTenantObjectKey(objectKey, companyId) {
   if (typeof objectKey !== 'string' || !objectKey.startsWith(`${companyId}/`)
-      || objectKey.includes('\\\\') || objectKey.includes('..')) {
+      || objectKey.includes(String.fromCharCode(92)) || objectKey.includes('..')) {
     throw new Error('BACKUP_FILE_OBJECT_KEY_INVALID');
   }
   const parts = objectKey.split('/');
@@ -66,14 +73,12 @@ async function createBackupBundle({
     if (seenKeys.has(objectKey)) throw new Error('BACKUP_DUPLICATE_FILE_OBJECT');
     seenKeys.add(objectKey);
     const stats = await fs.promises.stat(artifact.filePath);
-    if (!stats.isFile() || stats.size <= 0) throw new Error('BACKUP_FILE_ARTIFACT_INVALID');
+    if (!stats.isFile()) throw new Error('BACKUP_FILE_ARTIFACT_INVALID');
     files.push({
       objectKey,
       sizeBytes: stats.size,
       sha256: await hashFile(artifact.filePath),
-      contentType: /^[A-Za-z0-9!#      contentType: String(artifact.contentType || 'application/octet-stream').slice(0, 255),^_.+-]+\\/[A-Za-z0-9!#      contentType: String(artifact.contentType || 'application/octet-stream').slice(0, 255),^_.+-]+$/.test(String(artifact.contentType || ''))
-        ? String(artifact.contentType).slice(0, 255)
-        : 'application/octet-stream',
+      contentType: normalizeContentType(artifact.contentType),
       filePath: artifact.filePath,
     });
   }
@@ -231,7 +236,7 @@ async function unpackBackupBundle(payloadPath, outputDirectory, expectedCompanyI
       objectKey: file.objectKey,
       filePath,
       sizeBytes: file.sizeBytes,
-      contentType: file.contentType || 'application/octet-stream',
+      contentType: normalizeContentType(file.contentType),
     });
     nextStart += file.sizeBytes;
   }
