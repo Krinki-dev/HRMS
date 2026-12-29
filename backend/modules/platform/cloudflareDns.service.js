@@ -38,7 +38,11 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
   const normalizedDomain = String(domain || '').trim().toLowerCase();
   const normalizedRecordName = String(recordName || '').trim().toLowerCase();
   const normalizedRecordValue = String(recordValue || '').trim();
-  if (!DOMAIN_RE.test(normalizedDomain) || !DOMAIN_RE.test(normalizedRecordName) || !normalizedRecordValue) {
+  const txtRecordDomain = normalizedRecordName.startsWith('_hrms-verification.')
+    ? normalizedRecordName.slice('_hrms-verification.'.length)
+    : '';
+  if (!DOMAIN_RE.test(normalizedDomain) || !DOMAIN_RE.test(txtRecordDomain)
+    || txtRecordDomain !== normalizedDomain || !normalizedRecordValue) {
     throw new Error('CLOUDFLARE_DNS_CHALLENGE_INVALID');
   }
   const zoneId = getTenantZoneId(tenantId, env);
