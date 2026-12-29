@@ -9,7 +9,11 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { createGunzip } = require('node:zlib');
 const { Pool } = require('pg');
-const { decryptBackupFile } = require('./backupService');
+const {
+  decryptBackupFile,
+  prepareIsolatedRestoreBucket,
+  restoreTenantFilesToIsolatedBucket,
+} = require('./backupService');
 const { unpackBackupBundle } = require('./backupBundle');
 const {
   validateCentralTenantSnapshot,
@@ -97,6 +101,7 @@ async function restoreBackupToIsolatedDatabase({
   expectedTargetDatabaseName,
   centralTargetDatabaseUrl,
   expectedCentralTargetDatabaseName,
+  restoreFilesBucket,
   spawnImpl = spawn,
   poolFactory = (config) => new Pool(config),
   decryptFile = decryptBackupFile,
@@ -110,13 +115,18 @@ async function restoreBackupToIsolatedDatabase({
   const target = parseRestoreTarget(targetDatabaseUrl, expectedTargetDatabaseName);
   const tempDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hrms-restore-'));
   const payloadPath = path.join(tempDirectory, `${randomUUID()}.payload`);
-  const gzipPath = path.join(tempDirectory, `${randomUUID()}.sql.gz`);
   const sqlPath = path.join(tempDirectory, `${randomUUID()}.sql`);
   let pool;
 
   try {
     await decryptFile(encryptedPath, companyId, payloadPath);
     const unpacked = await unpackBackupBundle(payloadPath, tempDirectory, companyId);
+    let filesBucketPrepared = false;
+    if (unpacked.fileArtifacts?.length) {
+      if (!restoreFilesBucket) throw new Error('RESTORE_FILES_BUCKET_REQUIRED_FOR_BACKUP_WITH_MINIO_FILES');
+      await prepareIsolatedRestoreBucket(restoreFilesBucket);
+      filesBucketPrepared = true;
+    }
     let centralRestore = null;
     if (unpacked.centralSnapshot) {
       validateCentralTenantSnapshot(unpacked.centralSnapshot, companyId);
@@ -229,6 +239,14 @@ async function restoreBackupToIsolatedDatabase({
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
     `);
+    let restoredFiles = { restoredFiles: 0, restoredBytes: 0 };
+    if (filesBucketPrepared) {
+      restoredFiles = await restoreTenantFilesToIsolatedBucket(
+        unpacked.fileArtifacts,
+        companyId,
+        restoreFilesBucket,
+      );
+    }
     const result = verification.rows[0] || {};
     if (Number(result.table_count || 0) === 0) {
       throw new Error('Restore command completed but no user tables were found in the isolated target.');
@@ -244,6 +262,7 @@ async function restoreBackupToIsolatedDatabase({
       viewCount: Number(result.view_count || 0),
       unvalidatedForeignKeyCount: Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0),
       centralMetadata: centralRestore,
+      files: restoredFiles,
       bundleVersion: unpacked.manifest?.version || 0,
       manifestSha256: unpacked.manifestSha256 || null,
       recoveryEvidence: {
@@ -255,6 +274,10 @@ async function restoreBackupToIsolatedDatabase({
         operationalViews: Number(result.view_count || 0),
         invalidForeignKeys: Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0),
         centralMetadataRestored: Boolean(centralRestore?.restored),
+        fileObjectsIncluded: Boolean(unpacked.manifest?.filesIncluded),
+        fileObjectsRestored: restoredFiles.restoredFiles,
+        fileBytesRestored: restoredFiles.restoredBytes,
+        filesBucket: restoredFiles.targetBucket || null,
         completedAt: new Date().toISOString(),
       },
       integrity: centralRestore
