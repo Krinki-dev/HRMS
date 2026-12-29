@@ -108,10 +108,10 @@ async function main(argv = process.argv.slice(2), env = process.env) {
 if (require.main === module) {
   main().then((result) => {
     process.stdout.write(
-      `Restore drill completed: provider=${result.sourceProvider}, database=${result.targetDatabase}, tables=${result.tableCount}, sequences=${result.sequenceCount}, views=${result.viewCount}, invalidFKs=${result.unvalidatedForeignKeyCount}.\\n`,
+      `Restore drill completed: provider=${result.sourceProvider}, database=${result.targetDatabase}, tables=${result.tableCount}, sequences=${result.sequenceCount}, views=${result.viewCount}, invalidFKs=${result.unvalidatedForeignKeyCount}.\n`,
     );
   }).catch((error) => {
-    process.stderr.write(`Restore drill failed: ${error.message}\\n`);
+    process.stderr.write(`Restore drill failed: ${error.message}\n`);
     process.exitCode = 1;
   });
 }
