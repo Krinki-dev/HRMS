@@ -397,8 +397,6 @@ async function uploadToHrmsStorage(_config, filePath, filename, companyId, stora
 }
 async function cleanHrmsStorageBackups(config, companyId, storage = require('./minio')) {
   if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
-  const retentionDays = Math.max(7, Math.min(365, Number(config?.retention_days) || 30));
-  const cutoff = Date.now() - retentionDays * 86400000;
   const bucket = storage.BACKUP_BUCKET_NAME || 'hrms-backups';
   await storage.ensureBucket(bucket);
   const prefix = 'tenants/' + companyId + '/';
@@ -411,10 +409,9 @@ async function cleanHrmsStorageBackups(config, companyId, storage = require('./m
   });
   for (const item of objects) {
     if (!item.name?.startsWith(prefix) || !item.name.split('/').pop().startsWith('backup_')) continue;
-    const modifiedAt = item.lastModified ? new Date(item.lastModified).getTime() : NaN;
-    if (Number.isFinite(modifiedAt) && modifiedAt < cutoff) {
+    if (isExpiredGfsBackup(item.name, item.lastModified)) {
       await storage.minioClient.removeObject(bucket, item.name);
-      logger.info('[Backup] HRMS managed storage: expired tenant backup removed', { companyId, objectKey: item.name });
+      logger.info('[Backup] HRMS managed storage: expired GFS tenant backup removed', { companyId, objectKey: item.name });
     }
   }
 }
@@ -544,9 +541,7 @@ async function downloadBackupArtifact(provider, companyId, artifactId, outputPat
 }
 
 async function cleanOldBackups(config, provider) {
-  const retentionDays = config.retention_days || 30;
-  const cutoffDate    = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
-  logger.info(`[Backup] Retention: removing backups older than ${retentionDays} days (before ${cutoffDate.toDateString()})`);
+  logger.info('[Backup] Applying tagged GFS retention (daily 30d, weekly 12w, monthly 12m, yearly 7y)');
 
   try {
     if (provider === 'gdrive') {
@@ -574,9 +569,9 @@ async function cleanOldBackups(config, provider) {
       } while (pageToken);
 
       for (const file of files) {
-        if (new Date(file.createdTime) < cutoffDate) {
+        if (isExpiredGfsBackup(file.name, file.createdTime)) {
           await drive.files.delete({ fileId: file.id });
-          logger.info(`[Backup] GDrive: Deleted expired backup ${file.name}`);
+          logger.info(`[Backup] GDrive: Deleted expired GFS backup ${file.name}`);
         }
       }
     } else if (provider === 'onedrive') {
@@ -622,7 +617,7 @@ async function cleanOldBackups(config, provider) {
       }
 
       for (const item of items) {
-        if (item.name?.startsWith('backup_') && new Date(item.createdDateTime) < cutoffDate) {
+        if (item.name?.startsWith('backup_') && isExpiredGfsBackup(item.name, item.createdDateTime)) {
           const deleteRes = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/items/${item.id}`, {
             method: 'DELETE',
             headers: { Authorization: `Bearer ${token.access_token}` },
@@ -744,6 +739,50 @@ async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targ
 
 const activeBackupRuns = new Set();
 
+function getBackupRetentionClasses(now = new Date()) {
+  // GFS points are selected from the first scheduled backup after each
+  // completed period. All calendar boundaries are evaluated in India time.
+  const ist = new Date(now.getTime() + 330 * 60 * 1000);
+  const weekday = ist.getUTCDay();
+  const dayOfMonth = ist.getUTCDate();
+  const month = ist.getUTCMonth();
+  const classes = ['d30'];
+  if (weekday === 1) classes.push('w12'); // Monday: previous week close
+  if (dayOfMonth === 1) classes.push('m12'); // First day: previous month close
+  if (month === 0 && dayOfMonth === 1) classes.push('y7'); // First day: previous year close
+  return classes;
+}
+
+function getBackupRetentionClassesFromName(filename) {
+  const match = String(filename || '').match(/__gfs-(d30(?:-w12)?(?:-m12)?(?:-y7)?)\\.hrmsbundle\\.enc$/i);
+  return match ? match[1].toLowerCase().split('-') : null;
+}
+
+function getBackupRetentionExpiry(createdAt, classes) {
+  const created = new Date(createdAt);
+  if (!Number.isFinite(created.getTime()) || !Array.isArray(classes) || !classes.includes('d30')) return null;
+  const expiries = [];
+  for (const retentionClass of classes) {
+    const expiry = new Date(created);
+    if (retentionClass === 'd30') expiry.setUTCDate(expiry.getUTCDate() + 30);
+    else if (retentionClass === 'w12') expiry.setUTCDate(expiry.getUTCDate() + 84);
+    else if (retentionClass === 'm12') expiry.setUTCMonth(expiry.getUTCMonth() + 12);
+    else if (retentionClass === 'y7') expiry.setUTCFullYear(expiry.getUTCFullYear() + 7);
+    else return null;
+    expiries.push(expiry.getTime());
+  }
+  return expiries.length ? Math.max(...expiries) : null;
+}
+
+function isExpiredGfsBackup(filename, createdAt, now = new Date()) {
+  const classes = getBackupRetentionClassesFromName(filename);
+  // Unknown/legacy names are preserved. Never apply a blanket deletion rule
+  // to an artifact whose retention class cannot be established.
+  if (!classes) return false;
+  const expiresAt = getBackupRetentionExpiry(createdAt, classes);
+  return expiresAt !== null && expiresAt <= now.getTime();
+}
+
 function sanitizeBackupError(error) {
   const message = String(error?.message || 'BACKUP_FAILED')
     .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[database-url]')
@@ -816,9 +855,11 @@ async function runBackup(db, companyId) {
     const fileArtifacts = config.include_files
       ? await createTenantFileSnapshot(companyId, backupTempDirectory)
       : [];
+    const retentionClasses = getBackupRetentionClasses(new Date());
+    const retentionTag = `__gfs-${retentionClasses.join('-')}`;
     bundlePath = path.join(
       require('os').tmpdir(),
-      `backup_${companyId.slice(0, 8)}_${Date.now()}_${crypto.randomBytes(5).toString('hex')}.hrmsbundle`,
+      `backup_${companyId.slice(0, 8)}_${Date.now()}_${crypto.randomBytes(5).toString('hex')}${retentionTag}.hrmsbundle`,
     );
     const bundle = await createBackupBundle({
       operationalDumpPath: dumpPath,
@@ -978,23 +1019,13 @@ function shouldRunScheduledBackup(config, now = new Date()) {
   const currentTime = `${String(nowIST.getUTCHours()).padStart(2, '0')}:${String(nowIST.getUTCMinutes()).padStart(2, '0')}`;
   if (String(config.schedule_time || '02:00') !== currentTime) return false;
 
-  const schedule = String(config.schedule || 'daily').toLowerCase();
-  if (!['daily', 'weekly', 'monthly'].includes(schedule)) return false;
-  if (schedule === 'weekly' && nowIST.getUTCDay() !== 1) return false;
-  if (schedule === 'monthly' && nowIST.getUTCDate() !== 1) return false;
-
-  if (config.last_backup_at && config.last_backup_status === 'success') {
+  // Run one daily recovery point for every enabled tenant. Weekly, monthly
+  // and yearly GFS points reuse selected daily artifacts via retention tags.
+  if (config.last_backup_at && ['success', 'partial'].includes(config.last_backup_status)) {
     const lastIST = new Date(new Date(config.last_backup_at).getTime() + 5.5 * 60 * 60 * 1000);
-    if (schedule === 'daily' &&
-        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
-        lastIST.getUTCMonth() === nowIST.getUTCMonth() &&
-        lastIST.getUTCDate() === nowIST.getUTCDate()) return false;
-    if (schedule === 'weekly' &&
-        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
-        Math.floor((nowIST - lastIST) / (7 * 24 * 60 * 60 * 1000)) === 0) return false;
-    if (schedule === 'monthly' &&
-        lastIST.getUTCFullYear() === nowIST.getUTCFullYear() &&
-        lastIST.getUTCMonth() === nowIST.getUTCMonth()) return false;
+    if (lastIST.getUTCFullYear() === nowIST.getUTCFullYear()
+        && lastIST.getUTCMonth() === nowIST.getUTCMonth()
+        && lastIST.getUTCDate() === nowIST.getUTCDate()) return false;
   }
   return true;
 }
