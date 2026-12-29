@@ -2,7 +2,7 @@
 
 const MODULES = new Set([
   'payroll', 'compliance', 'fieldforce', 'recruitment', 'performance',
-  'training', 'expenses', 'assets', 'ai',
+  'training', 'expenses', 'assets', 'ai', 'backup_retention_extension',
 ]);
 const BILLING_MONTHS = new Set([1, 3, 6, 12, 24]);
 
@@ -31,7 +31,7 @@ function percentage(value, label) {
 function validateModulePricing(input) {
   const pricing = plainObject(input, 'Module pricing');
   const entries = Object.entries(pricing);
-  if (!entries.length || entries.length > MODULES.size) throw invalid('Module pricing must contain 1 to 9 supported modules.');
+  if (!entries.length || entries.length > MODULES.size) throw invalid('Module pricing contains an unsupported number of modules.');
   const normalized = {};
   for (const [moduleName, raw] of entries) {
     if (!MODULES.has(moduleName)) throw invalid(`Unsupported module pricing key: ${moduleName}.`);
