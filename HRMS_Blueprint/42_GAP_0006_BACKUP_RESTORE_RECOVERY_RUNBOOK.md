@@ -13,7 +13,28 @@ Every enabled tenant backup produces one authenticated encrypted artifact and tr
 
 A failure at one destination must not prevent upload attempts to the others. The run result must distinguish complete success from partial success and expose per-destination outcomes. Retention cleanup is performed only after a successful upload to that destination; a failed upload must never trigger cleanup there. The same encrypted artifact is reused across destinations.
 
-This source contract does not itself prove provider connectivity, capacity, key custody, restore readiness or a production SLA. Existing `backup_config.retention_days` is a single per-tenant age limit; the daily/weekly/monthly scheduler cadence is separate. Do not infer a tiered daily/weekly/monthly retention schedule or legal record-class retention from that field. Legal hold, statutory retention, erasure and customer contract terms must be represented by an approved policy and enforced before any destructive deletion.
+This source contract does not itself prove provider connectivity, capacity, key custody, restore readiness or a production SLA.
+
+## 0.1 GFS retention policy (approved)
+
+Use a Grandfather-Father-Son (GFS) recovery-point policy across each configured destination:
+
+| Class | Selection | Retention |
+|---|---|---:|
+| Daily | Every scheduled daily recovery point | 30 days |
+| Weekly | First daily point after the prior week closes (Monday, India time) | 12 weeks |
+| Monthly | First daily point after the prior month closes (day 1, India time) | 12 months |
+| Yearly legal archive | First daily point after the prior calendar year closes (1 January, India time) | 7 years |
+
+One encrypted daily artifact may carry multiple retention classes. Its effective expiry is the latest expiry among all its assigned classes; a short-term cleanup must never delete a point that also carries a longer-term class. This is GFS point marking, not four independent full database dumps. Every yearly point is copied to Syntern-managed storage and to each customer Drive destination configured for that tenant.
+
+Retention metadata is embedded in the artifact filename using a controlled `__gfs-d30-w12-m12-y7` suffix. Unknown/legacy backup names are preserved; never apply a blanket 30-day deletion to an artifact without an explicit recognized retention class. A failed destination upload must not trigger cleanup on that destination.
+
+**Legal retention precedence:** seven years is the platform's minimum yearly archive baseline, not permission to shorten any longer applicable legal, regulatory, investigation, dispute, or customer-contract retention. Companies Act accounting books may require eight financial years; the Income-tax Rules, 2026 specify seven tax years for covered books/documents and daily backups on servers physically located in India. The policy engine must apply record-class and customer/jurisdiction overrides before deletion. Where the required legal location applies, a non-India cloud copy alone is not sufficient.
+
+**Deletion safety:** a yearly archive must not be deleted by daily/weekly/monthly cleanup. Before any yearly expiry deletion is enabled, implement and check an auditable legal-hold/release workflow and verify that no longer statutory/customer retention applies. Until that workflow is present, yearly archives must fail closed and remain preserved after the nominal seven-year date. Expired short-term classes may be pruned only after successful upload and integrity verification of the recovery point that supersedes them.
+
+
 
 ## 1. Supported backup scope and bundle contract
 
