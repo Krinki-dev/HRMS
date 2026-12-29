@@ -74,6 +74,7 @@ export default function AdminDomains() {
     onSuccess: (res, id) => {
       const result = res?.data ?? res;
       setDomainResults((items) => ({ ...items, [id]: result }));
+      setDomainChallenges((items) => ({ ...items, [id]: { ...(items[id] || {}), dnsOwnershipVerified: !!result?.dnsOwnershipVerified, dnsStatus: result?.dnsOwnershipVerified ? 'verified' : 'failed', sslStatus: result?.sslStatus || 'pending' } }));
       toast.success(result?.dnsOwnershipVerified ? 'DNS ownership verified; SSL remains pending' : 'DNS TXT record not found yet');
     },
     onError: (e) => toast.error(e.response?.data?.message || 'DNS verification unavailable'),
@@ -126,8 +127,8 @@ export default function AdminDomains() {
                         <span className="admin-pill admin-pill--accent" style={{ textTransform: 'uppercase' }}>{t.plan}</span>
                       </td>
                       <td>
-                        <span className={`admin-pill ${domainResults[t.id]?.dnsOwnershipVerified ? 'admin-pill--success' : 'admin-pill--warning'}`} style={{ fontSize: 9 }}>
-                          {domainResults[t.id]?.dnsOwnershipVerified ? 'DNS verified · SSL pending' : 'DNS unverified'}
+                        <span className={`admin-pill ${(domainResults[t.id]?.dnsOwnershipVerified ?? domainChallenges[t.id]?.dnsOwnershipVerified) ? 'admin-pill--success' : 'admin-pill--warning'}`} style={{ fontSize: 9 }}>
+                          {(domainResults[t.id]?.dnsOwnershipVerified ?? domainChallenges[t.id]?.dnsOwnershipVerified) ? 'DNS verified · SSL pending' : (domainChallenges[t.id]?.dnsStatus === 'failed' ? 'DNS check failed' : 'DNS unverified')}
                         </span>
                       </td>
                       <td style={{ fontSize: 10, color: 'var(--admin-text-muted)', minWidth: 230 }}>
