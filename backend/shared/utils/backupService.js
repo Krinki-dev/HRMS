@@ -380,6 +380,33 @@ async function uploadToOneDrive(config, filePath, filename) {
 
 
 const BACKUP_COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+async function recordAnnualArchiveEvidence(companyId, provider, filename, artifactId, sha256) {
+  const classes = getBackupRetentionClassesFromName(filename);
+  if (!classes?.some((item) => /^y(?:[8-9]|[1-9][0-9]|100)$/.test(item))) return;
+  const indiaYear = new Date(Date.now() + 330 * 60 * 1000).getUTCFullYear();
+  await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_retention_archive_evidence.upsert({
+    where: { tenant_id_backup_year_provider: { tenant_id: companyId, backup_year: indiaYear - 1, provider } },
+    update: { artifact_id: String(artifactId), sha256, verified_at: new Date() },
+    create: { tenant_id: companyId, backup_year: indiaYear - 1, provider, artifact_id: String(artifactId), sha256, verified_at: new Date() },
+  }));
+}
+async function hasVerifiedAnnualArchive(companyId, provider, backupYear) {
+  const evidence = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_retention_archive_evidence.findUnique({
+    where: { tenant_id_backup_year_provider: { tenant_id: companyId, backup_year: backupYear, provider } }, select: { id: true },
+  }));
+  return Boolean(evidence);
+}
+async function isSafeToDeleteExpiredBackup(companyId, provider, filename, createdAt) {
+  if (!isExpiredGfsBackup(filename, createdAt)) return false;
+  const classes = getBackupRetentionClassesFromName(filename);
+  if (!classes) return false;
+  if (classes.some((item) => /^y(?:[8-9]|[1-9][0-9]|100)$/.test(item))) return true;
+  const created = new Date(createdAt);
+  if (!Number.isFinite(created.getTime())) return false;
+  const backupYear = new Date(created.getTime() + 330 * 60 * 1000).getUTCFullYear();
+  return hasVerifiedAnnualArchive(companyId, provider, backupYear);
+}
+
 async function hasActiveBackupRetentionHold(companyId) {
   const hold = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_retention_holds.findFirst({ where: { tenant_id: companyId, released_at: null }, select: { id: true } }));
   return Boolean(hold);
@@ -414,7 +441,7 @@ async function cleanHrmsStorageBackups(config, companyId, storage = require('./m
   });
   for (const item of objects) {
     if (!item.name?.startsWith(prefix) || !item.name.split('/').pop().startsWith('backup_')) continue;
-    if (isExpiredGfsBackup(item.name, item.lastModified)) {
+    if (await isSafeToDeleteExpiredBackup(companyId, 'hrms', item.name, item.lastModified)) {
       await storage.minioClient.removeObject(bucket, item.name);
       logger.info('[Backup] HRMS managed storage: expired GFS tenant backup removed', { companyId, objectKey: item.name });
     }
@@ -575,7 +602,7 @@ async function cleanOldBackups(config, provider) {
       } while (pageToken);
 
       for (const file of files) {
-        if (isExpiredGfsBackup(file.name, file.createdTime)) {
+        if (await isSafeToDeleteExpiredBackup(config.company_id, 'gdrive', file.name, file.createdTime)) {
           await drive.files.delete({ fileId: file.id });
           logger.info(`[Backup] GDrive: Deleted expired GFS backup ${file.name}`);
         }
@@ -623,7 +650,7 @@ async function cleanOldBackups(config, provider) {
       }
 
       for (const item of items) {
-        if (item.name?.startsWith('backup_') && isExpiredGfsBackup(item.name, item.createdDateTime)) {
+        if (item.name?.startsWith('backup_') && await isSafeToDeleteExpiredBackup(config.company_id, 'onedrive', item.name, item.createdDateTime)) {
           const deleteRes = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/items/${item.id}`, {
             method: 'DELETE',
             headers: { Authorization: `Bearer ${token.access_token}` },
@@ -796,7 +823,7 @@ async function sha256File(filePath) {
   for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
   return hash.digest('hex');
 }
-async function verifyBackupDestinationReadback(provider, config, result, filePath, companyId) {
+async function verifyBackupDestinationReadback(provider, config, result, filePath, companyId, filename) {
   const readbackPath = tmpPath(`hrms-backup-readback-${crypto.randomBytes(12).toString('hex')}.enc`);
   try {
     if (provider === 'hrms') await downloadHrmsBackupToFile(result.objectKey, readbackPath, companyId);
@@ -805,6 +832,7 @@ async function verifyBackupDestinationReadback(provider, config, result, filePat
     else throw new Error('BACKUP_PROVIDER_UNSUPPORTED');
     const [sourceHash, remoteHash] = await Promise.all([sha256File(filePath), sha256File(readbackPath)]);
     if (sourceHash !== remoteHash) throw new Error('BACKUP_REMOTE_READBACK_SHA256_MISMATCH');
+    await recordAnnualArchiveEvidence(companyId, provider, filename, result.fileId || result.objectKey, sourceHash);
     return { verified: true, sha256: sourceHash };
   } finally { await fs.promises.unlink(readbackPath).catch(() => {}); }
 }
@@ -930,7 +958,7 @@ async function runBackup(db, companyId) {
         let result;
         if (provider === 'hrms') {
           result = await uploadToHrmsStorage(config, filePath, filename, companyId);
-          await verifyBackupDestinationReadback(provider, config, result, filePath, companyId);
+          await verifyBackupDestinationReadback(provider, config, result, filePath, companyId, filename);
           await cleanHrmsStorageBackups(config, companyId);
         } else if (provider === 'gdrive') {
           result = await uploadToGoogleDrive(config, filePath, filename);
