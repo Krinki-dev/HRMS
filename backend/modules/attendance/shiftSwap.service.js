@@ -115,7 +115,7 @@ const service = {
     const managerInbox = [];
     for (const request of candidates) {
       try { await db.$transaction((tx) => assertManagerScope(tx, companyId, actor, [request.requester_employee_id, request.target_employee_id])); managerInbox.push(request); }
-      catch (_) { /* outside this manager's authorized reporting scope */ }
+      catch (error) { if (error.message !== 'SHIFT_SWAP_APPROVAL_FORBIDDEN') throw error; }
     }
     return [...own, ...managerInbox.filter((item) => !own.some((mine) => mine.id === item.id))];
   },
