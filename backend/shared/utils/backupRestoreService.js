@@ -10,6 +10,12 @@ const { pipeline } = require('node:stream/promises');
 const { createGunzip } = require('node:zlib');
 const { Pool } = require('pg');
 const { decryptBackupFile } = require('./backupService');
+const { unpackBackupBundle } = require('./backupBundle');
+const {
+  validateCentralTenantSnapshot,
+  restoreCentralTenantSnapshot,
+  snapshotDigest,
+} = require('./centralBackupSnapshot');
 
 const COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RESTORE_DATABASE_PATTERN = /^hrms_restore_[a-z0-9_]{3,48}$/;
@@ -72,11 +78,25 @@ function buildEmptyTargetGuardSql() {
   `;
 }
 
+function validateCentralRestoreTargetName(databaseUrl, expectedDatabaseName) {
+  let parsed;
+  try { parsed = new URL(databaseUrl); } catch { throw new Error('CENTRAL_RESTORE_TARGET_INVALID'); }
+  const name = decodeURIComponent(parsed.pathname.slice(1));
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !parsed.hostname
+      || !parsed.username || !/^hrms_restore_central_[a-z0-9_]{3,48}$/.test(name)
+      || name !== expectedDatabaseName || parsed.searchParams.has('schema')) {
+    throw new Error('CENTRAL_RESTORE_TARGET_MUST_BE_EXPLICIT_ISOLATED_DATABASE');
+  }
+  return name;
+}
+
 async function restoreBackupToIsolatedDatabase({
   encryptedPath,
   companyId,
   targetDatabaseUrl,
   expectedTargetDatabaseName,
+  centralTargetDatabaseUrl,
+  expectedCentralTargetDatabaseName,
   spawnImpl = spawn,
   poolFactory = (config) => new Pool(config),
   decryptFile = decryptBackupFile,
@@ -89,13 +109,43 @@ async function restoreBackupToIsolatedDatabase({
   }
   const target = parseRestoreTarget(targetDatabaseUrl, expectedTargetDatabaseName);
   const tempDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hrms-restore-'));
+  const payloadPath = path.join(tempDirectory, `${randomUUID()}.payload`);
   const gzipPath = path.join(tempDirectory, `${randomUUID()}.sql.gz`);
   const sqlPath = path.join(tempDirectory, `${randomUUID()}.sql`);
   let pool;
 
   try {
-    await decryptFile(encryptedPath, companyId, gzipPath);
-    await pipeline(fs.createReadStream(gzipPath), createGunzip(), fs.createWriteStream(sqlPath, { flags: 'wx', mode: 0o600 }));
+    await decryptFile(encryptedPath, companyId, payloadPath);
+    const unpacked = await unpackBackupBundle(payloadPath, tempDirectory, companyId);
+    let centralRestore = null;
+    if (unpacked.centralSnapshot) {
+      validateCentralTenantSnapshot(unpacked.centralSnapshot, companyId);
+      const digest = snapshotDigest(unpacked.centralSnapshot);
+      if (digest !== unpacked.manifest?.centralMetadata?.snapshotSha256) {
+        throw new Error('CENTRAL_BACKUP_SNAPSHOT_CHECKSUM_MISMATCH');
+      }
+      if (!centralTargetDatabaseUrl || !expectedCentralTargetDatabaseName) {
+        throw new Error('CENTRAL_RESTORE_TARGET_REQUIRED_FOR_COMPLETE_BUNDLE_RECOVERY');
+      }
+      const centralDatabaseName = validateCentralRestoreTargetName(
+        centralTargetDatabaseUrl,
+        expectedCentralTargetDatabaseName,
+      );
+      if (centralDatabaseName === expectedTargetDatabaseName) {
+        throw new Error('OPERATIONAL_AND_CENTRAL_RESTORE_TARGETS_MUST_BE_DIFFERENT');
+      }
+      centralRestore = await restoreCentralTenantSnapshot(unpacked.centralSnapshot, {
+        companyId,
+        targetDatabaseUrl: centralTargetDatabaseUrl,
+        expectedTargetDatabaseName: expectedCentralTargetDatabaseName,
+      });
+    }
+
+    await pipeline(
+      fs.createReadStream(unpacked.operationalDumpPath),
+      createGunzip(),
+      fs.createWriteStream(sqlPath, { flags: 'wx', mode: 0o600 }),
+    );
     const sqlStats = await fs.promises.stat(sqlPath);
     if (!sqlStats.size) throw new Error('Decrypted backup contains an empty SQL dump.');
 
@@ -193,7 +243,23 @@ async function restoreBackupToIsolatedDatabase({
       sequenceCount: Number(result.sequence_count || 0),
       viewCount: Number(result.view_count || 0),
       unvalidatedForeignKeyCount: Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0),
-      integrity: 'PostgreSQL transaction committed; application-level parity still requires a separate restore drill.',
+      centralMetadata: centralRestore,
+      bundleVersion: unpacked.manifest?.version || 0,
+      manifestSha256: unpacked.manifestSha256 || null,
+      recoveryEvidence: {
+        tenantId: companyId,
+        operationalDatabase: target.databaseName,
+        centralDatabase: centralRestore?.targetDatabase || null,
+        operationalTables: Number(result.table_count || 0),
+        operationalSequences: Number(result.sequence_count || 0),
+        operationalViews: Number(result.view_count || 0),
+        invalidForeignKeys: Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0),
+        centralMetadataRestored: Boolean(centralRestore?.restored),
+        completedAt: new Date().toISOString(),
+      },
+      integrity: centralRestore
+        ? 'Operational database and isolated Central tenant metadata restored; application-level parity still requires a separate recovery acceptance.'
+        : 'Operational database restored from a legacy operational-only artifact; Central metadata was not present in that backup.',
     };
   } finally {
     if (pool) await pool.end().catch(() => {});
@@ -204,5 +270,6 @@ async function restoreBackupToIsolatedDatabase({
 module.exports = {
   parseRestoreTarget,
   buildEmptyTargetGuardSql,
+  validateCentralRestoreTargetName,
   restoreBackupToIsolatedDatabase,
 };
