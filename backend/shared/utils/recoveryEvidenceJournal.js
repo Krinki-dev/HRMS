@@ -68,7 +68,7 @@ async function createEvidenceJournal(filePath, initialEvent = {}, env = process.
   };
 }
 
-async function verifyEvidenceJournal(filePath, env = process.env) {
+async function verifyEvidenceJournal(filePath, env = process.env, expectedFinalHash = null) {
   const key = getEvidenceKey(env);
   const raw = await fs.promises.readFile(filePath, 'utf8');
   const lines = raw.split('\n').filter(Boolean);
@@ -94,7 +94,10 @@ async function verifyEvidenceJournal(filePath, env = process.env) {
     expectedSequence += 1;
   }
   if (!lines.length) throw new Error('RECOVERY_EVIDENCE_EMPTY');
-  return { valid: true, eventCount: lines.length, finalHash: previousHash };
+  if (expectedFinalHash && String(expectedFinalHash).toLowerCase() !== previousHash) {
+    throw new Error('RECOVERY_EVIDENCE_FINAL_HASH_ANCHOR_MISMATCH');
+  }
+  return { valid: true, eventCount: lines.length, finalHash: previousHash, anchored: Boolean(expectedFinalHash) };
 }
 
 module.exports = { createEvidenceJournal, verifyEvidenceJournal, canonicalize };
