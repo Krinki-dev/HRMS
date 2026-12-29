@@ -86,6 +86,7 @@ import SettingsPage             from './pages/settings/SettingsPage';
 import RolesPage                from './pages/settings/RolesPage';
 import AuditLogPage             from './pages/settings/AuditLogPage';
 import AutomationPage           from './pages/automation/AutomationPage';
+import NotificationsPage        from './pages/notifications/NotificationsPage';
 import GstPublicPage            from './pages/gst-public/GstPublicPage';
 
 function PlanBanner() {
@@ -245,6 +246,7 @@ export default function App() {
           <>
             <Route element={<HRAppLayout />}>
               <Route path="/dashboard"          element={<HRDashboard />} />
+              <Route path="/notifications"      element={<NotificationsPage />} />
               <Route path="/employees"          element={<HREmployees />} />
               <Route path="/employees/add"      element={<AddEmployeePage />} />
               <Route path="/employees/import"   element={<EmployeeImportPage />} />
@@ -289,6 +291,7 @@ export default function App() {
         {IS_PLATFORM_ROOT && (
           <Route element={<AppLayout />}>
             <Route path="/dashboard"                  element={<DashboardPage />} />
+            <Route path="/notifications"              element={<NotificationsPage />} />
             <Route path="/employees"                  element={<EmployeeListPage />} />
             <Route path="/employees/add"              element={<AddEmployeePage />} />
             <Route path="/employees/import"           element={<EmployeeImportPage />} />
