@@ -62,7 +62,33 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
     method: 'POST',
     body: JSON.stringify({ type: 'TXT', name: normalizedRecordName, content: normalizedRecordValue, ttl: 3600, proxied: false }),
   }, env);
-  return { provider: 'cloudflare', recordId: created.id, recordName: normalizedRecordName, created: true };
+
+  // CNAME routing is optional and only created when the platform owner has
+  // explicitly configured the canonical ingress target. Never overwrite a
+  // customer's existing conflicting record.
+  const cnameTarget = String(env.CUSTOM_DOMAIN_CNAME_TARGET || '').trim().toLowerCase().replace(/\\.$/, '');
+  let cname = null;
+  if (cnameTarget) {
+    if (!DOMAIN_RE.test(cnameTarget)) throw new Error('CLOUDFLARE_CNAME_TARGET_INVALID');
+    const cnameQuery = '?type=CNAME&name=' + encodeURIComponent(normalizedDomain) + '&per_page=100';
+    const cnameRecords = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + cnameQuery, { method: 'GET' }, env);
+    const matching = Array.isArray(cnameRecords)
+      ? cnameRecords.find((record) => record.type === 'CNAME' && record.name === normalizedDomain && String(record.content || '').toLowerCase().replace(/\\.$/, '') === cnameTarget)
+      : null;
+    const conflicting = Array.isArray(cnameRecords)
+      ? cnameRecords.find((record) => record.name === normalizedDomain && record.type !== 'CNAME')
+      : null;
+    if (conflicting) throw new Error('CLOUDFLARE_CNAME_CONFLICTING_RECORD');
+    if (matching) cname = { recordId: matching.id, target: cnameTarget, created: false };
+    else {
+      const createdCname = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records', {
+        method: 'POST',
+        body: JSON.stringify({ type: 'CNAME', name: normalizedDomain, content: cnameTarget, ttl: 3600, proxied: false }),
+      }, env);
+      cname = { recordId: createdCname.id, target: cnameTarget, created: true };
+    }
+  }
+  return { provider: 'cloudflare', recordId: created.id, recordName: normalizedRecordName, created: true, cname };
 }
 
 module.exports = { getTenantZoneId, ensureCloudflareTxtChallenge };
