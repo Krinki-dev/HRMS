@@ -295,7 +295,7 @@ test('classifies keyed OTP, global reference and retained shared tables explicit
 test('91-model ownership matrix and executable Operational manifest contain the same model set', () => {
   const matrixPath = path.resolve(__dirname, '../../HRMS_Blueprint/cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md');
   const matrix = fs.readFileSync(matrixPath, 'utf8');
-  const matrixModels = [...matrix.matchAll(/^\\| \\x60([^\\x60]+)\\x60 \\|/gm)].map((match) => match[1]).sort();
+  const matrixModels = [...matrix.matchAll(/^\| \x60([^\x60]+)\x60 \|/gm)].map((match) => match[1]).sort();
   const manifestModels = OPERATIONAL_MODEL_MANIFEST.map((model) => model.name).sort();
   assert.equal(matrixModels.length, 91);
   assert.deepEqual(matrixModels, manifestModels);
