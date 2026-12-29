@@ -13,6 +13,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const { sendError }       = require('../../shared/utils/response');
+const { EMPLOYEE_WORKBOOK_SCHEMA } = require('./employee-workbook.schema');
+const { parseEmployeeWorkbook } = require('./employeeWorkbookXlsx');
 const { scanBuffer } = require('../../shared/utils/clamavScanner');
 
 // Employee photos are held in memory only until validation, malware scanning,
@@ -96,6 +98,19 @@ async function validateAndScanEmployeeWorkbook(req, res, next) {
       return sendError(res, 'VALIDATION', 'Uploaded workbook failed malware scanning.', 400);
     }
     return sendError(res, 'ERR_UPLOAD_SCAN', 'Workbook preview is unavailable because malware scanning could not be completed.', 503);
+  }
+}
+
+function requireSensitiveWorkbookPermission(req, res, next) {
+  try {
+    const parsed = parseEmployeeWorkbook(req.file?.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
+    const hasFamilyDisabilityData = (parsed.sheets.Family || []).some((row) =>
+      row.disabilityStatus !== undefined && row.disabilityStatus !== null && String(row.disabilityStatus).trim() !== ''
+    );
+    if (!hasFamilyDisabilityData) return next();
+    return checkSensitivePermission('employees', 'edit_sensitive')(req, res, next);
+  } catch (error) {
+    return sendError(res, 'VALIDATION', error.message || 'Invalid employee workbook.', 400);
   }
 }
 
@@ -210,6 +225,7 @@ router.post('/bulk-import/xlsx/commit', requireSetupComplete, checkPermission('e
     next();
   }),
   validateAndScanEmployeeWorkbook,
+  requireSensitiveWorkbookPermission,
   ctrl.commitWorkbookImport
 );
 router.get('/export.xlsx', checkPermission('employees', 'export'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.downloadExportWorkbook);

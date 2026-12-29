@@ -1198,11 +1198,11 @@ const employeeService = {
       employees.forEach(visit);
 
       const externalManagerCodes = [...new Set(employees
-        .map((row) => normalizeCode(row.managerEmployeeCode))
-        .filter((code) => code && !rowsByCode.has(code)))];
+        .map((row) => String(row.managerEmployeeCode || '').trim())
+        .filter((code) => code && !rowsByCode.has(normalizeCode(code))))];
       const externalManagers = externalManagerCodes.length
         ? await tx.employees.findMany({
-          where: { company_id: companyId, employee_code: { in: externalManagerCodes }, deleted_at: null, status: 'active' },
+          where: { company_id: companyId, employee_code: { in: externalManagerCodes, mode: 'insensitive' }, deleted_at: null, status: 'active' },
           select: { id: true, employee_code: true },
         })
         : [];
