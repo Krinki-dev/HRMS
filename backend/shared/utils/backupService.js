@@ -380,6 +380,10 @@ async function uploadToOneDrive(config, filePath, filename) {
 
 
 const BACKUP_COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+async function hasActiveBackupRetentionHold(companyId) {
+  const hold = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_retention_holds.findFirst({ where: { tenant_id: companyId, released_at: null }, select: { id: true } }));
+  return Boolean(hold);
+}
 async function uploadToHrmsStorage(_config, filePath, filename, companyId, storage = require('./minio')) {
   if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
   if (typeof filename !== 'string' || path.basename(filename) !== filename || !filename.startsWith('backup_') || !filename.endsWith('.enc')) throw new Error('BACKUP_FILENAME_INVALID');
@@ -397,6 +401,7 @@ async function uploadToHrmsStorage(_config, filePath, filename, companyId, stora
 }
 async function cleanHrmsStorageBackups(config, companyId, storage = require('./minio')) {
   if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+  if (await hasActiveBackupRetentionHold(companyId)) { logger.info('[Backup] Retention cleanup skipped: active legal hold', { companyId, provider: 'hrms' }); return; }
   const bucket = storage.BACKUP_BUCKET_NAME || 'hrms-backups';
   await storage.ensureBucket(bucket);
   const prefix = 'tenants/' + companyId + '/';
@@ -541,7 +546,8 @@ async function downloadBackupArtifact(provider, companyId, artifactId, outputPat
 }
 
 async function cleanOldBackups(config, provider) {
-  logger.info('[Backup] Applying tagged GFS retention (daily 30d, weekly 12w, monthly 12m, yearly 8y)');
+  if (config.company_id && await hasActiveBackupRetentionHold(config.company_id)) { logger.info('[Backup] Retention cleanup skipped: active legal hold', { companyId: config.company_id, provider }); return; }
+  logger.info('[Backup] Applying tagged GFS retention (daily 30d, weekly 12w, monthly 12m, yearly 8y+)');
 
   try {
     if (provider === 'gdrive') {
@@ -739,7 +745,9 @@ async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targ
 
 const activeBackupRuns = new Set();
 
-function getBackupRetentionClasses(now = new Date()) {
+function getBackupRetentionClasses(now = new Date(), annualRetentionYears = 8) {
+  const requestedYears = Number(annualRetentionYears);
+  const yearlyRetentionYears = Number.isInteger(requestedYears) && requestedYears >= 8 && requestedYears <= 100 ? requestedYears : 8;
   // GFS points are selected from the first scheduled backup after each
   // completed period. All calendar boundaries are evaluated in India time.
   const ist = new Date(now.getTime() + 330 * 60 * 1000);
@@ -749,12 +757,12 @@ function getBackupRetentionClasses(now = new Date()) {
   const classes = ['d30'];
   if (weekday === 1) classes.push('w12'); // Monday: previous week close
   if (dayOfMonth === 1) classes.push('m12'); // First day: previous month close
-  if (month === 0 && dayOfMonth === 1) classes.push('y8'); // First day: previous year close
+  if (month === 0 && dayOfMonth === 1) classes.push(`y${yearlyRetentionYears}`); // First day: previous year close
   return classes;
 }
 
 function getBackupRetentionClassesFromName(filename) {
-  const match = String(filename || '').match(/__gfs-(d30(?:-w12)?(?:-m12)?(?:-y8)?)\.hrmsbundle\.enc$/i);
+  const match = String(filename || '').match(/__gfs-(d30(?:-w12)?(?:-m12)?(?:-y(?:[8-9]|[1-9][0-9]|100))?)\.hrmsbundle\.enc$/i);
   return match ? match[1].toLowerCase().split('-') : null;
 }
 
@@ -767,7 +775,7 @@ function getBackupRetentionExpiry(createdAt, classes) {
     if (retentionClass === 'd30') expiry.setUTCDate(expiry.getUTCDate() + 30);
     else if (retentionClass === 'w12') expiry.setUTCDate(expiry.getUTCDate() + 84);
     else if (retentionClass === 'm12') expiry.setUTCMonth(expiry.getUTCMonth() + 12);
-    else if (retentionClass === 'y8') expiry.setUTCFullYear(expiry.getUTCFullYear() + 8);
+    else if (/^y(?:[8-9]|[1-9][0-9]|100)$/.test(retentionClass)) expiry.setUTCFullYear(expiry.getUTCFullYear() + Number(retentionClass.slice(1)));
     else return null;
     expiries.push(expiry.getTime());
   }
@@ -779,13 +787,27 @@ function isExpiredGfsBackup(filename, createdAt, now = new Date()) {
   // Unknown/legacy names are preserved. Never apply a blanket deletion rule
   // to an artifact whose retention class cannot be established.
   if (!classes) return false;
-  // Annual legal archives are not auto-deleted until an auditable legal-hold
-  // and release workflow exists. This is deliberately fail-closed.
-  if (classes.includes('y8')) return false;
   const expiresAt = getBackupRetentionExpiry(createdAt, classes);
   return expiresAt !== null && expiresAt <= now.getTime();
 }
 
+async function sha256File(filePath) {
+  const hash = crypto.createHash('sha256');
+  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+  return hash.digest('hex');
+}
+async function verifyBackupDestinationReadback(provider, config, result, filePath, companyId) {
+  const readbackPath = tmpPath(`hrms-backup-readback-${crypto.randomBytes(12).toString('hex')}.enc`);
+  try {
+    if (provider === 'hrms') await downloadHrmsBackupToFile(result.objectKey, readbackPath, companyId);
+    else if (provider === 'gdrive') await downloadGoogleDriveBackup(config, result.fileId, readbackPath);
+    else if (provider === 'onedrive') await downloadOneDriveBackup(config, result.fileId, readbackPath);
+    else throw new Error('BACKUP_PROVIDER_UNSUPPORTED');
+    const [sourceHash, remoteHash] = await Promise.all([sha256File(filePath), sha256File(readbackPath)]);
+    if (sourceHash !== remoteHash) throw new Error('BACKUP_REMOTE_READBACK_SHA256_MISMATCH');
+    return { verified: true, sha256: sourceHash };
+  } finally { await fs.promises.unlink(readbackPath).catch(() => {}); }
+}
 function sanitizeBackupError(error) {
   const message = String(error?.message || 'BACKUP_FAILED')
     .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[database-url]')
@@ -858,7 +880,16 @@ async function runBackup(db, companyId) {
     const fileArtifacts = config.include_files
       ? await createTenantFileSnapshot(companyId, backupTempDirectory)
       : [];
-    const retentionClasses = getBackupRetentionClasses(new Date());
+    const extensionEntitlement = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const [tenantState, addon] = await Promise.all([
+        tx.tenants.findUnique({ where: { id: companyId }, select: { plan_expires_at: true } }),
+        tx.tenant_modules.findFirst({ where: { tenant_id: companyId, module_name: 'backup_retention_extension', is_active: true }, select: { id: true } }),
+      ]);
+      return Boolean(addon && tenantState?.plan_expires_at && new Date(tenantState.plan_expires_at) > new Date());
+    });
+    const configuredRetentionYears = Number(config.retention_years || 8);
+    const annualRetentionYears = extensionEntitlement && Number.isInteger(configuredRetentionYears) ? Math.max(8, Math.min(100, configuredRetentionYears)) : 8;
+    const retentionClasses = getBackupRetentionClasses(new Date(), annualRetentionYears);
     const retentionTag = `__gfs-${retentionClasses.join('-')}`;
     bundlePath = path.join(
       require('os').tmpdir(),
@@ -899,15 +930,18 @@ async function runBackup(db, companyId) {
         let result;
         if (provider === 'hrms') {
           result = await uploadToHrmsStorage(config, filePath, filename, companyId);
+          await verifyBackupDestinationReadback(provider, config, result, filePath, companyId);
           await cleanHrmsStorageBackups(config, companyId);
         } else if (provider === 'gdrive') {
           result = await uploadToGoogleDrive(config, filePath, filename);
+          await verifyBackupDestinationReadback(provider, config, result, filePath, companyId);
           await cleanOldBackups(config, provider);
         } else if (provider === 'onedrive') {
           result = await uploadToOneDrive(config, filePath, filename);
+          await verifyBackupDestinationReadback(provider, config, result, filePath, companyId);
           await cleanOldBackups(config, provider);
         }
-        return { provider, success: true, fileId: result?.fileId || result?.objectKey || null,
+        return { provider, success: true, readbackVerified: true, fileId: result?.fileId || result?.objectKey || null,
           fileUrl: result?.fileUrl || result?.objectKey || null };
       } catch (error) {
         return { provider, success: false, error: sanitizeBackupError(error) };
