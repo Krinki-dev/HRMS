@@ -151,3 +151,20 @@ test('Cloudflare managed CNAME refuses to overwrite an existing A record', async
     global.fetch = originalFetch;
   }
 });
+
+test('Cloudflare API refuses placeholder credentials before making a request', async () => {
+  const originalFetch = global.fetch;
+  let called = false;
+  global.fetch = async () => { called = true; throw new Error('network must not be called'); };
+  try {
+    await assert.rejects(() => ensureCloudflareTxtChallenge({
+      tenantId, domain: 'hr.example.com',
+      recordName: '_hrms-verification.hr.example.com',
+      recordValue: 'hrms-domain-verification=abc123',
+      env: { ...env, CLOUDFLARE_API_TOKEN: 'REPLACE_WITH_CLOUDFLARE_API_TOKEN' },
+    }), /CLOUDFLARE_API_TOKEN_REQUIRED/);
+    assert.equal(called, false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
