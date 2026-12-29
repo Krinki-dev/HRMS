@@ -17,7 +17,7 @@
     "migrate:employee-photo-consent": "node scripts/apply-employee-photo-consent-migration.js",
     "migrate:versioned": "node scripts/migration-runner.js",
     "migrate:all-operational": "node scripts/migrate-all-operational.js",
-    "migrate:release": "node scripts/migration-runner.js --target=central && node scripts/migrate-all-operational.js"
+    "migrate:release": "node scripts/validate-release-migrations.js && node scripts/migration-runner.js --target=central && node scripts/migrate-all-operational.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
