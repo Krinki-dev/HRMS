@@ -20,6 +20,7 @@ const ALLOWED_ARGUMENTS = new Set([
   '--company-id',
   '--confirm-target',
   '--confirm-central-target',
+  '--confirm-files-bucket',
 ]);
 
 function readArguments(argv) {
@@ -83,6 +84,12 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   if (args['--confirm-central-target'] && !env.HRMS_RESTORE_CENTRAL_TARGET_DATABASE_URL) {
     throw new Error('HRMS_RESTORE_CENTRAL_TARGET_DATABASE_URL is required when --confirm-central-target is supplied.');
   }
+  if (args['--confirm-files-bucket'] && !env.HRMS_RESTORE_FILES_BUCKET) {
+    throw new Error('HRMS_RESTORE_FILES_BUCKET is required when --confirm-files-bucket is supplied.');
+  }
+  if (args['--confirm-files-bucket'] && args['--confirm-files-bucket'] !== env.HRMS_RESTORE_FILES_BUCKET) {
+    throw new Error('--confirm-files-bucket must exactly match HRMS_RESTORE_FILES_BUCKET.');
+  }
   if (!env.HRMS_RESTORE_TARGET_DATABASE_URL) {
     throw new Error('HRMS_RESTORE_TARGET_DATABASE_URL must point to a separately created hrms_restore_* database.');
   }
@@ -110,6 +117,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       expectedTargetDatabaseName: args['--confirm-target'],
       centralTargetDatabaseUrl: env.HRMS_RESTORE_CENTRAL_TARGET_DATABASE_URL || null,
       expectedCentralTargetDatabaseName: args['--confirm-central-target'] || null,
+      restoreFilesBucket: args['--confirm-files-bucket'] || null,
     });
     let evidenceFile = null;
     if (args['--evidence-file']) {
@@ -134,6 +142,8 @@ if (require.main === module) {
       provider: result.sourceProvider,
       operationalDatabase: result.targetDatabase,
       centralMetadata: result.centralMetadata?.restored ? 'restored' : 'not_present',
+      restoredFiles: result.files?.restoredFiles || 0,
+      filesBucket: result.files?.targetBucket || null,
       manifestSha256: result.manifestSha256,
       recoveryEvidence: result.recoveryEvidence,
       evidenceFile: result.evidenceFile,
