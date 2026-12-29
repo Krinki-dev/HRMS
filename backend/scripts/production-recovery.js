@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto');
 const { restoreBackupToIsolatedDatabase } = require('../shared/utils/backupRestoreService');
 const { downloadBackupArtifact } = require('../shared/utils/backupService');
 const { createEvidenceJournal } = require('../shared/utils/recoveryEvidenceJournal');
-const { validateProductionRecoveryApproval } = require('../shared/utils/productionRecoveryApproval');
+const { validateProductionRecoveryApproval, consumeProductionRecoveryApprovalNonce } = require('../shared/utils/productionRecoveryApproval');
 
 function readArguments(argv) {
   const values = {};
@@ -59,8 +59,9 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   let tempDirectory;
   try {
     const approvalPath = path.resolve(args['--approval-file']);
-    const approvalStats = await fs.promises.stat(approvalPath);
-    if (!approvalStats.isFile() || approvalStats.size > 64 * 1024) {
+    const approvalStats = await fs.promises.lstat(approvalPath);
+    if (!approvalStats.isFile() || approvalStats.isSymbolicLink()
+        || (approvalStats.mode & 0o077) !== 0 || approvalStats.size > 64 * 1024) {
       throw new Error('PRODUCTION_RECOVERY_APPROVAL_FILE_INVALID');
     }
     const document = JSON.parse(await fs.promises.readFile(approvalPath, 'utf8'));
@@ -84,6 +85,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       throw new Error('PRODUCTION_RECOVERY_ARTIFACT_TENANT_MISMATCH');
     }
 
+    const consumedNonce = await consumeProductionRecoveryApprovalNonce(payload, env);
     await journal.append({
       type: 'dual_approval_verified',
       incidentId: payload.incidentId,
@@ -93,6 +95,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       approvedBy: verified.approvedBy,
       approvalRoles: verified.approvalRoles,
       approvalDigest: verified.approvalDigest,
+      approvalNonceDigest: consumedNonce,
       operationalTarget: operationalName,
       centralTarget: centralName,
       filesBucket,
