@@ -756,6 +756,62 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
       "id"
     ]
   }
+  {
+    table: "shift_swap_requests",
+    field: "requester_employee",
+    foreignTable: "employees",
+    childColumns: ["requester_employee_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "shift_swap_requests",
+    field: "target_employee",
+    foreignTable: "employees",
+    childColumns: ["target_employee_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "shift_swap_requests",
+    field: "requester_shift",
+    foreignTable: "shifts",
+    childColumns: ["requester_shift_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "shift_swap_requests",
+    field: "target_shift",
+    foreignTable: "shifts",
+    childColumns: ["target_shift_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "employee_shift_overrides",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["employee_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "employee_shift_overrides",
+    field: "shift",
+    foreignTable: "shifts",
+    childColumns: ["shift_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "employee_shift_overrides",
+    field: "swap_request",
+    foreignTable: "shift_swap_requests",
+    childColumns: ["shift_swap_request_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "leave_policy_versions",
+    field: "leave_type",
+    foreignTable: "leave_types",
+    childColumns: ["leave_type_id"],
+    parentColumns: ["id"]
+  },
 ]);
 
 const CENTRAL_PRISMA_RELATIONS = Object.freeze([
@@ -869,13 +925,20 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
       "id"
     ]
   }
+  {
+    table: "tenant_migration_job_state",
+    field: "job",
+    foreignTable: "tenant_migration_jobs",
+    childColumns: ["job_id"],
+    parentColumns: ["id"]
+  },
 ]);
 
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: 'b8e822ecca1947786cf07513f20e67835e2415f9',
-  centralSchemaBlob: '8dfc045665b204abb6952f1567fb2ee2fc7e5ebe',
-  operationalRelationCount: 66,
-  centralRelationCount: 10,
+  operationalSchemaBlob: '6149b2c8b2e66c479bd2336c5e97dedae9756c3e',
+  centralSchemaBlob: '81780cbc80faad7805a08bdf477ea4ca9371897e',
+  operationalRelationCount: 74,
+  centralRelationCount: 11,
 });
 
 module.exports = { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT };
