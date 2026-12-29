@@ -6,8 +6,9 @@ const dns = require('node:dns').promises;
 const verificationCache = new Map();
 
 function buildDomainVerificationChallenge(tenantId, domain, env = process.env) {
-  const secret = String(env.CUSTOM_DOMAIN_VERIFICATION_SECRET || env.ENCRYPTION_KEY || '');
-  if (Buffer.byteLength(secret, 'utf8') < 16) throw new Error('DOMAIN_VERIFICATION_SECRET_REQUIRED');
+  const secret = String(env.CUSTOM_DOMAIN_VERIFICATION_SECRET || (env.NODE_ENV === 'production' ? '' : env.ENCRYPTION_KEY) || '');
+  const minimumSecretBytes = env.NODE_ENV === 'production' ? 32 : 16;
+  if (Buffer.byteLength(secret, 'utf8') < minimumSecretBytes) throw new Error('DOMAIN_VERIFICATION_SECRET_REQUIRED');
   const key = crypto.createHash('sha256').update(secret, 'utf8').digest();
   const value = crypto.createHmac('sha256', key)
     .update('hrms-domain-v1:' + String(tenantId) + ':' + String(domain).toLowerCase())
