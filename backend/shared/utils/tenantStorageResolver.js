@@ -149,6 +149,21 @@ function assertSafeCustomerDatabaseHost(hostname, { dbMode, configuredDatabase, 
   return true;
 }
 
+function enforceCustomerDatabaseTls(parsedUrl, { dbMode, configuredDatabase } = {}) {
+  const isCustomerCloudTarget = dbMode === 'external_cloud' || (dbMode === 'cloud' && configuredDatabase);
+  if (!isCustomerCloudTarget) return;
+
+  // Customer-managed cloud PostgreSQL must verify both the certificate chain
+  // and the hostname. Never permit Prisma's invalid-certificate override.
+  const sslAccept = String(parsedUrl.searchParams.get('sslaccept') || '').toLowerCase();
+  if (sslAccept && sslAccept !== 'strict') {
+    const error = new Error('Customer-managed cloud PostgreSQL requires strict TLS certificate verification.');
+    error.code = 'CUSTOMER_DATABASE_TLS_INSECURE';
+    throw error;
+  }
+  parsedUrl.searchParams.set('sslmode', 'verify-full');
+}
+
 function resolveTenantStorageTarget(tenant, {
   cloudDatabaseUrl,
   decryptValue,
@@ -204,6 +219,10 @@ function resolveTenantStorageTarget(tenant, {
     dbMode: tenant.db_mode,
     configuredDatabase: tenant.db_mode === 'external_cloud' || Boolean(tenant.db_url),
     env,
+  });
+  enforceCustomerDatabaseTls(parsed, {
+    dbMode: tenant.db_mode,
+    configuredDatabase: tenant.db_mode === 'external_cloud' || Boolean(tenant.db_url),
   });
   let schemaName = null;
 

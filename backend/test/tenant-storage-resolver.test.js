@@ -22,6 +22,48 @@ function tenant(overrides={}) {
   };
 }
 
+
+test('customer-managed cloud PostgreSQL always uses strict TLS verification', () => {
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  const external = resolveTenantStorageTarget(tenant({
+    db_mode: 'external_cloud',
+    db_url: 'enc:postgresql://client:pw@db.client.test:5432/hrms?sslmode=disable',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  }), { decryptValue, env });
+  assert.equal(new URL(external.databaseUrl).searchParams.get('sslmode'), 'verify-full');
+
+  const configuredCloud = resolveTenantStorageTarget(tenant({
+    db_mode: 'cloud',
+    db_url: 'enc:postgresql://client:pw@db.client.test:5432/hrms?sslmode=require',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  }), { decryptValue, env, cloudDatabaseUrl: cloudUrl });
+  assert.equal(new URL(configuredCloud.databaseUrl).searchParams.get('sslmode'), 'verify-full');
+});
+
+test('customer-managed cloud PostgreSQL rejects Prisma invalid-certificate overrides', () => {
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  for (const sslaccept of ['accept_invalid_certs', 'accept_invalid_hostnames', 'false']) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({
+      db_mode: 'external_cloud',
+      db_url: `enc:postgresql://client:pw@db.client.test:5432/hrms?sslaccept=${sslaccept}`,
+      storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+      schema_name: null,
+    }), { decryptValue, env }), { code: 'CUSTOMER_DATABASE_TLS_INSECURE' }, sslaccept);
+  }
+});
+
+test('customer-local PostgreSQL preserves its customer-managed private-network TLS policy', () => {
+  const result = resolveTenantStorageTarget(tenant({
+    db_mode: 'local', db_url: null, local_db_type: 'postgres',
+    local_db_host: '192.168.1.20', local_db_port: 5432, local_db_name: 'hrms',
+    local_db_user: 'client', local_db_pass: 'pw',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE, schema_name: null,
+  }), { decryptValue, env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } });
+  assert.equal(new URL(result.databaseUrl).searchParams.has('sslmode'), false);
+});
+
 test('resolves a ready dedicated-schema tenant to its exact PostgreSQL schema',()=>{
   const result=resolveTenantStorageTarget(tenant(),{cloudDatabaseUrl:cloudUrl});
   assert.equal(result.schemaName,tenant().schema_name);
