@@ -75,6 +75,22 @@ async function audit(tx, companyId, actor, action, request, oldStatus, newStatus
 }
 
 const service = {
+  eligible: async (db, companyId, actor, shiftDate) => {
+    if (!actor.employeeId) throw new Error('EMPLOYEE_LOGIN_REQUIRED');
+    const date = parseDate(shiftDate);
+    const employee = await db.employees.findFirst({ where: { id: actor.employeeId, company_id: companyId, status: 'active', deleted_at: null }, select: { branch_id: true, department_id: true } });
+    if (!employee) throw new Error('NOT_FOUND');
+    const candidates = await db.employees.findMany({
+      where: { company_id: companyId, status: 'active', deleted_at: null, id: { not: actor.employeeId }, branch_id: employee.branch_id, department_id: employee.department_id },
+      select: { id: true, first_name: true, last_name: true, employee_code: true }, orderBy: [{ first_name: 'asc' }, { last_name: 'asc' }], take: 200,
+    });
+    const eligible = [];
+    for (const candidate of candidates) {
+      const assignment = await getAssignment(db, companyId, candidate.id, date);
+      if (assignment) eligible.push({ ...candidate, shift: { id: assignment.shift.id, name: assignment.shift.name, start_time: assignment.shift.start_time, end_time: assignment.shift.end_time } });
+    }
+    return eligible;
+  },
   list: async (db, companyId, actor) => {
     if (!actor.employeeId) return [];
     const own = await db.shift_swap_requests.findMany({
@@ -88,7 +104,19 @@ const service = {
       orderBy: { created_at: 'desc' },
       take: 100,
     });
-    return own;
+    const roleName = normalizeRoleName(actor.operationalUser?.role?.name);
+    if (!APPROVER_ROLES.has(roleName) || !actor.employeeId) return own;
+    const candidates = await db.shift_swap_requests.findMany({
+      where: { company_id: companyId, status: 'pending_approval' },
+      include: { requester_employee: { select: { id: true, first_name: true, last_name: true, employee_code: true } }, target_employee: { select: { id: true, first_name: true, last_name: true, employee_code: true } }, requester_shift: { select: { name: true, start_time: true, end_time: true } }, target_shift: { select: { name: true, start_time: true, end_time: true } } },
+      orderBy: { created_at: 'asc' }, take: 200,
+    });
+    const managerInbox = [];
+    for (const request of candidates) {
+      try { await db.$transaction((tx) => assertManagerScope(tx, companyId, actor, [request.requester_employee_id, request.target_employee_id])); managerInbox.push(request); }
+      catch (_) { /* outside this manager's authorized reporting scope */ }
+    }
+    return [...own, ...managerInbox.filter((item) => !own.some((mine) => mine.id === item.id))];
   },
 
   create: async (db, companyId, actor, data) => {
