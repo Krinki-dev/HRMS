@@ -95,7 +95,7 @@ function PlanCard({ plan, selected, onSelect, modulePricing, selectedAddons, onT
         <div className="mt-auto pt-4 border-t border-[var(--border-color)]">
           <p className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2.5">Add-on Modules</p>
           <div className="space-y-2">
-            {plan.addon_modules.map(mod => {
+            {plan.addon_modules.filter((mod) => mod !== 'backup_retention_extension').map(mod => {
               const mp = modulePricing[mod];
               if (!mp) return null;
               const active = selectedAddons.includes(mod);
@@ -225,6 +225,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
   const [selectedPlan,  setSelectedPlan]  = useState('starter');
   const [selectedAddons,setAddons]        = useState([]);
   const [billingMonths, setBilling]       = useState(1);
+  const [retentionYears, setRetentionYears] = useState(8);
   const [renewalMode,  setRenewalMode]    = useState('manual');
   const [promoCode,     setPromoCode]     = useState('');
   const [promoStatus,   setPromoStatus]   = useState(null);
@@ -247,24 +248,28 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
   }, []);
 
   // Recalculate on any change
-  const recalc = useCallback(async (slug, addons, months, code) => {
+  const recalc = useCallback(async (slug, addons, months, code, years = retentionYears) => {
     const plan = catalog?.plans?.find(p => p.slug === slug);
     if (!plan || plan.base_price_paise == null) { setPrice(null); return; }
     setCalcLoading(true);
     try {
       const res = await api.post('/platform/plans/calculate', {
         planSlug: slug, selectedAddons: addons,
-        billingMonths: months, employeeCount,
+        billingMonths: months, employeeCount, retentionYears: years,
         promoCode: code || undefined,
       });
       setPrice(res.data);
     } catch { setPrice(null); }
     finally { setCalcLoading(false); }
-  }, [catalog, employeeCount]);
+  }, [catalog, employeeCount, retentionYears]);
 
   useEffect(() => {
-    if (catalog) recalc(selectedPlan, selectedAddons, billingMonths, promoStatus === 'valid' ? promoCode : '');
-  }, [selectedPlan, selectedAddons, billingMonths, catalog]);
+    if (catalog) {
+      const addons = retentionYears > 8 ? [...new Set([...selectedAddons, 'backup_retention_extension'])] : selectedAddons.filter((item) => item !== 'backup_retention_extension');
+      if (addons.join('|') !== selectedAddons.join('|')) setAddons(addons);
+      recalc(selectedPlan, addons, billingMonths, promoStatus === 'valid' ? promoCode : '', retentionYears);
+    }
+  }, [selectedPlan, selectedAddons, billingMonths, retentionYears, catalog]);
 
   const handleSelectPlan = (slug) => {
     if (slug === selectedPlan) return;
@@ -282,7 +287,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
     try {
       await api.post('/platform/plans/validate-promo', { code: promoCode });
       setPromoStatus('valid');
-      recalc(selectedPlan, selectedAddons, billingMonths, promoCode);
+      recalc(selectedPlan, selectedAddons, billingMonths, promoCode, retentionYears);
     } catch { setPromoStatus('invalid'); }
   };
 
@@ -293,7 +298,8 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
       await onNext({
         // NEW format — consumed by updated payment.controller.js
         planSlug:      selectedPlan,
-        selectedAddons,
+        selectedAddons: retentionYears > 8 ? [...new Set([...selectedAddons, 'backup_retention_extension'])] : selectedAddons.filter((item) => item !== 'backup_retention_extension'),
+        retentionYears,
         billingMonths,
         renewalMode,
         promoCode:     promoStatus === 'valid' ? promoCode : '',
@@ -358,6 +364,15 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
         <p className="text-sm font-medium text-[var(--text-primary)]">Manual renewal</p>
         <p className="text-xs text-[var(--text-secondary)] mt-1">Automatic recurring charges are not enabled for launch. You will be able to renew your subscription manually; automatic renewal may be added later.</p>
       </div>
+
+      <section className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-raised)] px-4 py-4">
+        <label htmlFor="backup-retention-years" className="block text-sm font-semibold text-[var(--text-primary)]">Annual backup archive retention</label>
+        <p className="text-xs text-[var(--text-secondary)] mt-1">8 years is mandatory and cannot be reduced. Longer retention is an optional paid add-on; the platform owner must configure its price before checkout.</p>
+        <select id="backup-retention-years" value={retentionYears} onChange={(event) => setRetentionYears(Number(event.target.value))} className="mt-3 w-full max-w-xs rounded-lg border border-[var(--border-color)] bg-[var(--surface-muted)] px-3 py-2 text-sm">
+          {[8, 9, 10, 12, 15, 20, 25, 50, 100].map((years) => <option key={years} value={years}>{years} years{years === 8 ? ' (mandatory minimum)' : ''}</option>)}
+        </select>
+        {retentionYears > 8 && <p className="text-xs text-[var(--color-primary)] mt-2">Paid extension selected: {retentionYears - 8} additional year(s).</p>}
+      </section>
 
       {/* Plan cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
