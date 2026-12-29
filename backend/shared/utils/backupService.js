@@ -779,6 +779,9 @@ function isExpiredGfsBackup(filename, createdAt, now = new Date()) {
   // Unknown/legacy names are preserved. Never apply a blanket deletion rule
   // to an artifact whose retention class cannot be established.
   if (!classes) return false;
+  // Annual legal archives are not auto-deleted until an auditable legal-hold
+  // and release workflow exists. This is deliberately fail-closed.
+  if (classes.includes('y7')) return false;
   const expiresAt = getBackupRetentionExpiry(createdAt, classes);
   return expiresAt !== null && expiresAt <= now.getTime();
 }
