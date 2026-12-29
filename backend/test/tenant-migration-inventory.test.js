@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, buildAnnouncementAudienceReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('../modules/platform/tenantMigrationModelManifest');
 const { OPERATIONAL_COMPOUND_REFERENCES } = require('../modules/platform/tenantMigrationReferenceManifest');
@@ -288,6 +290,15 @@ test('classifies keyed OTP, global reference and retained shared tables explicit
   assert.equal(result.portal_urls.scope, 'global_reference');
   assert.equal(result.system_logs.scope, 'retained_shared');
   assert.equal(result.sync_conflict_logs.scope, 'retained_shared');
+});
+
+test('91-model ownership matrix and executable Operational manifest contain the same model set', () => {
+  const matrixPath = path.resolve(__dirname, '../../HRMS_Blueprint/cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md');
+  const matrix = fs.readFileSync(matrixPath, 'utf8');
+  const matrixModels = [...matrix.matchAll(/^\\| \\x60([^\\x60]+)\\x60 \\|/gm)].map((match) => match[1]).sort();
+  const manifestModels = OPERATIONAL_MODEL_MANIFEST.map((model) => model.name).sort();
+  assert.equal(matrixModels.length, 91);
+  assert.deepEqual(matrixModels, manifestModels);
 });
 
 test('Operational and Central inventory manifests include current schema models and relation snapshots', () => {
