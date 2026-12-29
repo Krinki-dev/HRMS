@@ -76,6 +76,10 @@
     {
       "name": "20261229000100_backup_retention_policy.sql",
       "file": "20261229000100_backup_retention_policy.sql"
+    },
+    {
+      "name": "20261229000200_tenant_custom_domain_lifecycle.sql",
+      "file": "20261229000200_tenant_custom_domain_lifecycle.sql"
     }
   ]
 }
