@@ -945,7 +945,7 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
     parentColumns: [
       "id"
     ]
-  }
+  },
   {
     table: "tenant_migration_job_state",
     field: "job",
