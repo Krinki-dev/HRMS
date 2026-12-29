@@ -120,6 +120,18 @@ model backup_retention_holds {
   @@index([tenant_id, released_at])
 }
 
+model backup_retention_archive_evidence {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  backup_year Int
+  provider    String
+  artifact_id String
+  sha256      String
+  verified_at DateTime @default(now()) @db.Timestamptz
+  @@unique([tenant_id, backup_year, provider])
+  @@index([tenant_id, backup_year])
+}
+
 model tenant_db_config {
   id                String    @id @default(uuid())
   company_id        String    @unique @db.Uuid
