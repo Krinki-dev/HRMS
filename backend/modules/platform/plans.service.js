@@ -34,7 +34,7 @@ const DEFAULT_PLANS = [
     employee_cap: null,
     per_employee_excess_paise: 0,
     included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation'],
-    addon_modules: ['recruitment','performance','training','expenses','assets','fieldforce','ai'],
+    addon_modules: ['recruitment','performance','training','expenses','assets','fieldforce','ai','backup_retention_extension'],
     highlights: [
       'Core HR foundation',
       'Attendance & leave',
@@ -57,7 +57,7 @@ const DEFAULT_PLANS = [
     employee_cap: null,
     per_employee_excess_paise: 0,
     included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training'],
-    addon_modules: ['expenses','assets','fieldforce','ai'],
+    addon_modules: ['expenses','assets','fieldforce','ai','backup_retention_extension'],
     highlights: [
       'Choose add-ons on demand',
       'Recruitment, performance, and training modules',
@@ -79,7 +79,7 @@ const DEFAULT_PLANS = [
     employee_cap: null,
     per_employee_excess_paise: 0,
     included_modules: ['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training','expenses','assets'],
-    addon_modules: ['fieldforce','ai'],
+    addon_modules: ['fieldforce','ai','backup_retention_extension'],
     highlights: [
       'Unlimited employee access',
       'Automation & compliance workflows',
@@ -100,6 +100,7 @@ const DEFAULT_MODULE_PRICING = {
   expenses:    { price_paise: 60000,  type: 'flat',         label: 'Expenses',         desc: 'Claims, approval workflow, receipts'      },
   assets:      { price_paise: 50000,  type: 'flat',         label: 'Asset Management', desc: 'Asset register, allocation, tracking'     },
   ai:          { price_paise: 75000,  type: 'flat',         label: 'AI Features',      desc: 'Smart insights, anomaly detection'        },
+  backup_retention_extension: { price_paise: 0, type: 'flat', label: 'Backup retention extension', desc: 'Per additional retained year, per month; platform owner must configure a positive price.' },
 };
 
 const DEFAULT_DISCOUNTS = {
@@ -158,6 +159,7 @@ async function _write(key, payload, transaction = null) {
 async function getPlans({ includeInactive = false } = {}) {
   const data  = await _read(KEY.PLANS);
   let plans   = data?.plans || DEFAULT_PLANS;
+  plans = plans.map((plan) => ({ ...plan, addon_modules: [...new Set([...(plan.addon_modules || []), 'backup_retention_extension'])] }));
   if (!includeInactive) plans = plans.filter(p => p.is_active);
   return plans.sort((a, b) => (a.sort_order ?? 99) - (b.sort_order ?? 99));
 }
@@ -192,7 +194,7 @@ async function savePlan(planData, transaction = null) {
   candidate.per_employee_excess_paise = 0;
   candidate.trial_days = integerField(candidate.trial_days ?? 0, 'Trial days', { min: 0, max: 365 });
   candidate.sort_order = integerField(candidate.sort_order ?? 99, 'Sort order', { min: 0, max: 100000 });
-  const allowedModules = new Set(['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training','expenses','assets','fieldforce','ai','notifications','settings','documents']);
+  const allowedModules = new Set(['employees','attendance','leave','payroll','compliance','reports','automation','recruitment','performance','training','expenses','assets','fieldforce','ai','notifications','settings','documents','backup_retention_extension']);
   for (const field of ['included_modules', 'addon_modules']) {
     if (!Array.isArray(candidate[field]) || candidate[field].some((module) => typeof module !== 'string' || !allowedModules.has(module))) {
       throw new Error(`${field} contains an unsupported module`);
@@ -303,7 +305,7 @@ async function validatePromoCode(code) {
  * @param {string}   [opts.promoCode]     optional promo code
  * @returns {object} Full price breakdown + total_paise
  */
-function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0 } = {}) {
+function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0, retentionYears = 8 } = {}) {
   if (!Array.isArray(plans) || !modulePricing || !discounts) throw new Error('Plan pricing catalog is unavailable');
   if (typeof planSlug !== 'string' || !planSlug.trim()) throw new Error('A valid plan is required');
   if (!BILLING_MONTHS.has(Number(billingMonths))) throw new Error('Billing period must be 1, 3, 6, 12 or 24 months');
@@ -315,6 +317,9 @@ function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, pla
       selectedAddons.some((module) => typeof module !== 'string' || !module.trim())) {
     throw new Error('Selected add-ons must be a list of supported module names');
   }
+  if (!Number.isInteger(Number(retentionYears)) || Number(retentionYears) < 8 || Number(retentionYears) > 100) throw new Error('Backup retention must be between 8 and 100 years');
+  retentionYears = Number(retentionYears);
+  if ((retentionYears > 8) !== selectedAddons.includes('backup_retention_extension')) throw new Error('Select the paid backup retention extension for retention above 8 years');
   const requestedAddonCount = selectedAddons.length;
   selectedAddons = [...new Set(selectedAddons)];
   if (selectedAddons.length !== requestedAddonCount) {
@@ -337,7 +342,7 @@ function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, pla
     if (!allowedAddons.has(module)) throw new Error(`Module "${module}" is not available as an add-on for this plan`);
     const price = modulePricing[module];
     if (!price || !Number.isSafeInteger(price.price_paise) || price.price_paise < 0 ||
-        !['flat', 'per_employee'].includes(price.type)) {
+        !['flat', 'per_employee'].includes(price.type) || (module === 'backup_retention_extension' && price.price_paise <= 0)) {
       throw new Error(`Pricing is not configured correctly for add-on "${module}"`);
     }
   }
@@ -350,11 +355,12 @@ function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, pla
   const addonDetails = [];
   for (const module of selectedAddons) {
     const item = modulePricing[module];
-    const monthlyCost = item.type === 'per_employee'
-      ? item.price_paise * Math.max(employeeCount, 1)
-      : item.price_paise;
+    const monthlyCost = module === 'backup_retention_extension'
+      ? item.price_paise * (retentionYears - 8)
+      : (item.type === 'per_employee' ? item.price_paise * Math.max(employeeCount, 1) : item.price_paise);
     if (!Number.isSafeInteger(monthlyCost)) throw new Error(`Add-on "${module}" price exceeds the supported amount`);
-    addonDetails.push({ module, label: item.label || module, type: item.type, unit_paise: item.price_paise, monthly_paise: monthlyCost });
+    addonDetails.push({ module, label: item.label || module, type: item.type, unit_paise: item.price_paise, monthly_paise: monthlyCost,
+      ...(module === 'backup_retention_extension' ? { extra_years: retentionYears - 8, total_retention_years: retentionYears } : {}) });
     addonTotalMonthly += monthlyCost;
   }
 
@@ -423,7 +429,7 @@ function calculatePriceFromCatalog({ plans, modulePricing, discounts, promo, pla
   };
 }
 
-async function calculatePrice({ planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0, promoCode } = {}) {
+async function calculatePrice({ planSlug, selectedAddons = [], billingMonths = 1, employeeCount = 0, promoCode, retentionYears = 8 } = {}) {
   const [plans, modulePricing, discounts] = await Promise.all([
     getPlans({ includeInactive: true }),
     getModulePricing(),
@@ -432,7 +438,7 @@ async function calculatePrice({ planSlug, selectedAddons = [], billingMonths = 1
   const promo = promoCode ? await validatePromoCode(promoCode) : null;
   if (promoCode && !promo) throw new Error('Promo code is invalid or expired');
   return calculatePriceFromCatalog({
-    plans, modulePricing, discounts, promo, planSlug, selectedAddons, billingMonths, employeeCount,
+    plans, modulePricing, discounts, promo, planSlug, selectedAddons, billingMonths, employeeCount, retentionYears,
   });
 }
 
