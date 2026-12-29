@@ -52,6 +52,14 @@
     {
       "name": "20261227090000_asset_fnf_recovery_finance_approval.sql",
       "file": "20261227090000_asset_fnf_recovery_finance_approval.sql"
+    },
+    {
+      "name": "20261229110000_shift_swap_requests.sql",
+      "file": "20261229110000_shift_swap_requests.sql"
+    },
+    {
+      "name": "20261229113000_leave_policy_versions.sql",
+      "file": "20261229113000_leave_policy_versions.sql"
     }
   ]
 }
