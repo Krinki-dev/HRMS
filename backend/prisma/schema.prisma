@@ -1790,3 +1790,48 @@ model employee_onboarding_draft {
   @@index([company_id])
   @@index([aadhaar_hash])
 }
+
+
+model shift_swap_requests {
+  id                    String   @id @default(uuid())
+  company_id            String
+  requester_employee_id String
+  target_employee_id    String
+  requester_shift_id    String
+  target_shift_id       String
+  shift_date            DateTime @db.Date
+  status                String   @default("pending_peer")
+  peer_responded_at     DateTime?
+  approved_by           String?
+  approved_at           DateTime?
+  rejection_reason      String?
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  requester_employee employees @relation("ShiftSwapRequester", fields: [requester_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  target_employee    employees @relation("ShiftSwapTarget", fields: [target_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requester_shift    shifts    @relation("ShiftSwapRequesterShift", fields: [requester_shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  target_shift       shifts    @relation("ShiftSwapTargetShift", fields: [target_shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  overrides          employee_shift_overrides[]
+
+  @@index([company_id, status, shift_date])
+  @@index([requester_employee_id, shift_date])
+  @@index([target_employee_id, shift_date])
+}
+
+model employee_shift_overrides {
+  id                    String   @id @default(uuid())
+  employee_id           String
+  shift_id              String
+  shift_date            DateTime @db.Date
+  shift_swap_request_id String
+  created_at            DateTime @default(now())
+
+  employee    employees          @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  shift       shifts             @relation(fields: [shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  swap_request shift_swap_requests @relation(fields: [shift_swap_request_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([employee_id, shift_date])
+  @@unique([shift_swap_request_id, employee_id])
+  @@index([shift_id, shift_date])
+}
