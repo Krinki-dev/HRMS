@@ -5,7 +5,7 @@ import { employeeApi } from '../../services/employeeApi';
 import { Button } from '../../components/ui/Common';
 
 const MODES = [
-  { value: 'create-only', label: 'Create-only import', detail: 'Validate and commit new employee master records. Detail worksheets must be empty.' },
+  { value: 'create-only', label: 'Create-only import', detail: 'Validate and atomically commit employee master and supported detail worksheets.' },
   { value: 'update-only', label: 'Update-only validation', detail: 'Check update rules and child Record IDs only. This preview does not update records.' },
   { value: 'upsert', label: 'Upsert validation', detail: 'Check create-or-update rules only. This preview does not create or update records.' },
 ];
@@ -29,7 +29,7 @@ export default function EmployeeWorkbookPreviewPanel() {
   const commitMutation = useMutation({
     mutationFn: () => employeeApi.commitWorkbook(file, mode, preview?.fileDigest),
     onSuccess: (data) => {
-      toast.success(`Imported ${data?.created || 0} employees atomically.`);
+      toast.success(`Imported ${data?.created || 0} employees and related workbook records atomically.`);
       setPreview(null);
       setFile(null);
     },
@@ -79,10 +79,10 @@ export default function EmployeeWorkbookPreviewPanel() {
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold text-gray-900">Excel workbook import</h2>
-            <span className="text-[11px] font-semibold rounded-full bg-blue-50 text-blue-700 px-2 py-1">Preview only</span>
+            <span className="text-[11px] font-semibold rounded-full bg-blue-50 text-blue-700 px-2 py-1">Preview + atomic import</span>
           </div>
           <p className="text-sm text-gray-600 mt-1">
-            Use the multi-sheet .xlsx template to validate employee, contact, address, family, education and previous-employment rows.
+            Use the multi-sheet .xlsx template to import and export employee, contact, address, family, education and previous-employment records.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -134,7 +134,7 @@ export default function EmployeeWorkbookPreviewPanel() {
       {fileError && <p className="text-sm text-red-600">{fileError}</p>}
 
       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-        Import is create-only and atomic. The Employees worksheet is committed; keep ContactDetails, Addresses, Family, Education and PreviousEmployment empty until their transactional import stages are enabled.
+        Create-only import commits Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment in one transaction. Existing records are never overwritten. Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex and ReferenceData empty; update-only and upsert remain preview-only.
       </div>
 
       {preview && (

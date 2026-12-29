@@ -106,13 +106,15 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Import key', 'Employee Code links all employee detail sheets.'],
         ['Sample row', 'Delete or replace EMP-SAMPLE-001 before importing.'],
         ['Dates', 'Use YYYY-MM-DD format.'],
-        ['Sensitive data', 'Do not enter Aadhaar number, OTP, share phrase, PAN, bank credentials, or document images.'],
+        ['Sensitive data', 'Do not enter Aadhaar number, OTP, share phrase, PAN, bank credentials, disability/medical evidence, or document images.'],
         ['Bank details', 'BankDetails is omitted by default and requires a separate sensitive-data permission.'],
         ['Identity verification', 'Aadhaar verification status is determined by the HRMS server, never by workbook text.'],
         ['Read-only sheets', 'Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex, and ReferenceData empty; these are handled by separate authorized workflows.'],
+        ['Create-only rule', 'Existing employee and child records are never overwritten. Duplicate employee codes or duplicate address types are rejected and the entire import rolls back.'],
         ['Employment lifecycle', 'Do not import transfers, exits, rehires, status changes, date of leaving, or confirmation dates through this workbook.'],
+        ['Supported import sheets', 'Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment. Each detail row must reference an Employee Code in this workbook.'],
         ['Date of joining', 'Date of Joining can be set only for create-only imports; it cannot be changed for existing employees.'],
-        ['Import safety', 'This workbook currently supports non-mutating validation preview only. No employee records are created or updated.'],
+        ['Import safety', 'Create-only import commits Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment together in one transaction. Update-only and upsert are preview-only.'],
       ],
     });
   }

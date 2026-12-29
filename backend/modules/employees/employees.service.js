@@ -354,6 +354,37 @@ const employeeService = {
     return employees.map(formatEmployee);
   },
 
+  exportWorkbookData: async (db, companyId, { search, status, type: empType } = {}) => {
+    const where = { company_id: companyId, deleted_at: null };
+    if (status) where.status = status;
+    if (empType) where.employment_type = empType;
+    if (search) {
+      where.OR = [
+        { first_name: { contains: search, mode: 'insensitive' } },
+        { last_name: { contains: search, mode: 'insensitive' } },
+        { work_email: { contains: search, mode: 'insensitive' } },
+        { personal_email: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search } },
+        { employee_code: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+    return db.employees.findMany({
+      where,
+      orderBy: { employee_code: 'asc' },
+      take: 2000,
+      include: {
+        department: { select: { id: true, name: true, company_id: true } },
+        designation: { select: { id: true, name: true, company_id: true } },
+        branch: { select: { id: true, name: true, company_id: true } },
+        manager: { select: { id: true, first_name: true, last_name: true, employee_code: true, company_id: true } },
+        addresses: { where: { deleted_at: null }, orderBy: { address_type: 'asc' } },
+        education: { where: { deleted_at: null }, orderBy: { passing_year: 'desc' } },
+        family_members: { where: { deleted_at: null }, orderBy: { relationship: 'asc' } },
+        prev_employment: { where: { deleted_at: null }, orderBy: { leaving_date: 'desc' } },
+      },
+    });
+  },
+
   getOne: async (db, companyId, id) => {
     const emp = await db.employees.findFirst({
       where:   { id, company_id: companyId, deleted_at: null },
@@ -1119,8 +1150,24 @@ const employeeService = {
     return { isActive: !user.is_active };
   }),
 
-  bulkCreateWorkbookEmployees: async (db, companyId, rows, actor = {}) => {
-    if (!Array.isArray(rows) || rows.length < 1 || rows.length > 1000) throw new Error('INVALID_WORKBOOK_ROWS');
+  bulkCreateWorkbookEmployees: async (db, companyId, sheets, actor = {}) => {
+    const employees = Array.isArray(sheets?.Employees) ? sheets.Employees : [];
+    const contacts = Array.isArray(sheets?.ContactDetails) ? sheets.ContactDetails : [];
+    const addresses = Array.isArray(sheets?.Addresses) ? sheets.Addresses : [];
+    const family = Array.isArray(sheets?.Family) ? sheets.Family : [];
+    const education = Array.isArray(sheets?.Education) ? sheets.Education : [];
+    const previousEmployment = Array.isArray(sheets?.PreviousEmployment) ? sheets.PreviousEmployment : [];
+    const totalRows = employees.length + contacts.length + addresses.length + family.length + education.length + previousEmployment.length;
+    if (!employees.length || employees.length > 1000 || totalRows > 5000) throw new Error('INVALID_WORKBOOK_ROWS');
+
+    const normalizeCode = (value) => String(value || '').trim().toLowerCase();
+    const asBoolean = (value) => value === true || ['true', '1', 'yes', 'y'].includes(String(value ?? '').trim().toLowerCase());
+    const asDate = (value) => value ? new Date(value) : null;
+    const asNumber = (value) => value === '' || value === null || value === undefined ? null : Number(value);
+    const contactByCode = new Map(contacts.map((row) => [normalizeCode(row.employeeCode), row]));
+    const rowsByCode = new Map(employees.map((row) => [normalizeCode(row.employeeCode), row]));
+    if (rowsByCode.size !== employees.length || [...rowsByCode.keys()].some((code) => !code)) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
+
     return db.$transaction(async (tx) => {
       const [departments, designations, branches] = await Promise.all([
         tx.departments.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
@@ -1133,40 +1180,42 @@ const employeeService = {
         designations: mapByName(designations),
         branches: mapByName(branches),
       };
-      const rowsByCode = new Map(rows.map((row) => [String(row.employeeCode || '').trim().toLowerCase(), row]));
+
       const ordered = [];
       const visiting = new Set();
       const visited = new Set();
       const visit = (row) => {
-        const code = String(row.employeeCode || '').trim().toLowerCase();
+        const code = normalizeCode(row.employeeCode);
         if (visiting.has(code)) throw new Error('WORKBOOK_MANAGER_CYCLE');
         if (visited.has(code)) return;
         visiting.add(code);
-        const managerCode = String(row.managerEmployeeCode || '').trim().toLowerCase();
-        if (managerCode) {
-          const manager = rowsByCode.get(managerCode);
-          if (!manager) throw new Error('WORKBOOK_MANAGER_REFERENCE_MISSING');
-          visit(manager);
-        }
+        const managerCode = normalizeCode(row.managerEmployeeCode);
+        if (managerCode && rowsByCode.has(managerCode)) visit(rowsByCode.get(managerCode));
         visiting.delete(code);
         visited.add(code);
         ordered.push(row);
       };
-      rows.forEach(visit);
+      employees.forEach(visit);
 
+      const externalManagerCodes = [...new Set(employees
+        .map((row) => normalizeCode(row.managerEmployeeCode))
+        .filter((code) => code && !rowsByCode.has(code)))];
+      const externalManagers = externalManagerCodes.length
+        ? await tx.employees.findMany({
+          where: { company_id: companyId, employee_code: { in: externalManagerCodes }, deleted_at: null, status: 'active' },
+          select: { id: true, employee_code: true },
+        })
+        : [];
+      const managerIds = new Map(externalManagers.map((row) => [normalizeCode(row.employee_code), row.id]));
+      const employeeIds = new Map();
       const created = [];
+
       for (const row of ordered) {
         const { departmentId, designationId, branchId } = resolveEmployeeImportReferences(row, referenceMaps);
-        let reportingTo = null;
-        const managerCode = String(row.managerEmployeeCode || '').trim();
-        if (managerCode) {
-          const manager = await tx.employees.findFirst({
-            where: { company_id: companyId, employee_code: managerCode, deleted_at: null, status: 'active' },
-            select: { id: true },
-          });
-          if (!manager) throw new Error('WORKBOOK_MANAGER_REFERENCE_INVALID');
-          reportingTo = manager.id;
-        }
+        const managerCode = normalizeCode(row.managerEmployeeCode);
+        const reportingTo = managerCode ? employeeIds.get(managerCode) || managerIds.get(managerCode) : null;
+        if (managerCode && !reportingTo) throw new Error('WORKBOOK_MANAGER_REFERENCE_INVALID');
+        const contact = contactByCode.get(normalizeCode(row.employeeCode)) || {};
         const employee = await createEmployeeInTransaction(tx, companyId, {
           employeeCode: row.employeeCode,
           firstName: row.firstName,
@@ -1182,21 +1231,142 @@ const employeeService = {
           maritalStatus: row.maritalStatus || null,
           bloodGroup: row.bloodGroup || null,
           employmentType: row.employmentType || 'full_time',
+          phone: contact.phone || null,
+          personalEmail: contact.personalEmail || null,
+          workEmail: contact.workEmail || null,
+          emergencyContactName: contact.emergencyContactName || null,
+          emergencyContactPhone: contact.emergencyContactPhone || null,
+          emergencyContactRel: contact.emergencyContactRel || null,
           departmentId,
           designationId,
           branchId,
           reportingTo,
         }, actor);
+        employeeIds.set(normalizeCode(row.employeeCode), employee.id);
         created.push(employee);
       }
-      await writeAuditLog(tx, {
-        companyId, userId: actor.userId, ip: actor.ip,
-        action: 'bulk_import_xlsx',
-        recordType: 'employee',
-        newValues: { total: created.length, employeeCodes: created.map((employee) => employee.employeeCode) },
+
+      const idFor = (row) => {
+        const id = employeeIds.get(normalizeCode(row.employeeCode));
+        if (!id) throw new Error('WORKBOOK_PARENT_REFERENCE_INVALID');
+        return id;
+      };
+
+      const addressTypes = new Set();
+      for (const row of addresses) {
+        const employeeId = idFor(row);
+        const key = `${normalizeCode(row.employeeCode)}:${String(row.addressType || '').toLowerCase()}`;
+        if (addressTypes.has(key)) throw new Error('WORKBOOK_DUPLICATE_ADDRESS_TYPE');
+        addressTypes.add(key);
+        await tx.employee_addresses.create({
+          data: {
+            employee_id: employeeId,
+            address_type: row.addressType,
+            house_no: row.houseNo || null,
+            street: row.street || null,
+            village_city: row.villageCity || null,
+            district: row.district || null,
+            state: row.state || null,
+            country: row.country || 'India',
+            pincode: row.pincode || null,
+          },
+        });
+      }
+
+      const nomineeTotals = new Map();
+      for (const row of family) {
+        const employeeId = idFor(row);
+        const isNominee = asBoolean(row.isNominee);
+        const percentage = asNumber(row.nomineePercentage) || 0;
+        if (isNominee) nomineeTotals.set(employeeId, (nomineeTotals.get(employeeId) || 0) + percentage);
+        await tx.employee_family.create({
+          data: {
+            employee_id: employeeId,
+            name: row.name,
+            relationship: row.relationship,
+            date_of_birth: asDate(row.dateOfBirth),
+            age: asNumber(row.age),
+            gender: row.gender || null,
+            is_dependent: asBoolean(row.isDependent),
+            is_nominee: isNominee,
+            nominee_percentage: percentage,
+            nominee_for: row.nomineeFor || null,
+            is_minor: asBoolean(row.isMinor),
+            guardian_name: row.guardianName || null,
+            guardian_relation: row.guardianRelation || null,
+            disability_status: asBoolean(row.disabilityStatus),
+          },
+        });
+      }
+      for (const total of nomineeTotals.values()) {
+        const rounded = Math.round(total * 100) / 100;
+        if (rounded !== 0 && Math.abs(rounded - 100) >= 0.01) throw new Error('WORKBOOK_NOMINEE_PERCENTAGE_INVALID');
+      }
+
+      for (const row of education) {
+        await tx.employee_education.create({
+          data: {
+            employee_id: idFor(row),
+            edu_level: row.eduLevel,
+            course_type: row.courseType || null,
+            stream_subject: row.streamSubject || null,
+            course_name: row.courseName || null,
+            institution_name: row.institutionName || null,
+            board_university: row.boardUniversity || null,
+            passing_year: asNumber(row.passingYear),
+            percentage: asNumber(row.percentage),
+            grade: row.grade || null,
+            roll_number: row.rollNumber || null,
+            is_current: asBoolean(row.isCurrent),
+          },
+        });
+      }
+
+      for (const row of previousEmployment) {
+        const ctc = asNumber(row.lastCtc);
+        await tx.employee_prev_employment.create({
+          data: {
+            employee_id: idFor(row),
+            is_fresher: asBoolean(row.isFresher),
+            organization_name: row.organizationName || null,
+            designation: row.designation || null,
+            department: row.department || null,
+            joining_date: asDate(row.joiningDate),
+            leaving_date: asDate(row.leavingDate),
+            last_ctc: ctc === null ? null : BigInt(Math.round(ctc * 100)),
+            reason_for_leaving: row.reasonForLeaving || null,
+            reference_name: row.referenceName || null,
+            reference_phone: row.referencePhone || null,
+          },
+        });
+      }
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: actor.userId || null,
+          module: 'employees',
+          action: 'bulk_import_xlsx',
+          record_type: 'employee',
+          new_values: JSON.stringify({
+            employees: created.length,
+            contactDetails: contacts.length,
+            addresses: addresses.length,
+            family: family.length,
+            education: education.length,
+            previousEmployment: previousEmployment.length,
+          }),
+          ip_address: actor.ip || null,
+        },
       });
-      return { created: created.length, employees: created };
-    }, { isolationLevel: 'Serializable' });
+      return {
+        created: created.length,
+        sheetCounts: {
+          Employees: created.length, ContactDetails: contacts.length, Addresses: addresses.length,
+          Family: family.length, Education: education.length, PreviousEmployment: previousEmployment.length,
+        },
+      };
+    }, { isolationLevel: 'Serializable', maxWait: 10000, timeout: 120000 });
   },
 
   bulkImport: async (db, companyId, rows, { userId, ip } = {}) => {

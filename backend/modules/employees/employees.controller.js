@@ -476,18 +476,19 @@ module.exports = {
       const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
       const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
       const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
-      const detailRows = Object.entries(parsed.sheets).filter(([name, rows]) => name !== 'Employees' && rows.length > 0);
-      const commitSupported = mode === 'create-only' && validation.valid && parsed.sheets.Employees?.length > 0 && detailRows.length === 0;
+      const writableSheets = new Set(['Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment']);
+      const unsupportedRows = Object.entries(parsed.sheets).filter(([name, rows]) => !writableSheets.has(name) && rows.length > 0);
+      const commitSupported = mode === 'create-only' && validation.valid && parsed.sheets.Employees?.length > 0 && unsupportedRows.length === 0;
       sendSuccess(res, {
         valid: validation.valid, mode, rowCount: validation.rowCount,
         sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
         errorCount: validation.errors.length, errors: validation.errors.slice(0, 500),
         fileDigest, commitSupported,
         commitReason: commitSupported ? null : (mode !== 'create-only'
-          ? 'Only create-only imports can be committed.'
-          : (detailRows.length ? 'Clear all detail worksheets before committing. This commit currently imports the Employees worksheet only.' : 'Add at least one employee row before committing.')),
+          ? 'Only create-only imports can be committed; update-only and upsert remain preview-only.'
+          : (unsupportedRows.length ? `Clear read-only worksheets before committing: ${unsupportedRows.map(([name]) => name).join(', ')}.` : 'Add at least one employee row before committing.')),
       }, validation.valid
-        ? 'Workbook structure is valid. Commit is available only for a create-only Employees worksheet with empty detail sheets.'
+        ? 'Workbook structure is valid. Employee and supported detail worksheets can be committed together in one transaction.'
         : 'Workbook contains validation errors. No records have been changed.');
     } catch (error) {
       return sendError(res, ERROR_CODES.VALIDATION, error.message || 'Invalid XLSX workbook.', 400);
@@ -507,10 +508,11 @@ module.exports = {
       const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
       const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
       if (!validation.valid) return sendError(res, ERROR_CODES.VALIDATION, 'Workbook validation failed. No employees were created.', 400, validation.errors.slice(0, 500));
-      const detailRows = Object.entries(parsed.sheets).filter(([name, rows]) => name !== 'Employees' && rows.length > 0);
-      if (detailRows.length) return sendError(res, ERROR_CODES.VALIDATION, 'Clear all detail worksheets. This commit currently imports the Employees worksheet only.', 400);
-      const result = await svc.bulkCreateWorkbookEmployees(req.db, req.user.companyId, parsed.sheets.Employees || [], actor(req));
-      sendSuccess(res, { created: result.created, fileDigest: actualDigest }, `Imported ${result.created} employees atomically.`, 201);
+      const writableSheets = new Set(['Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment']);
+      const unsupportedRows = Object.entries(parsed.sheets).filter(([name, rows]) => !writableSheets.has(name) && rows.length > 0);
+      if (unsupportedRows.length) return sendError(res, ERROR_CODES.VALIDATION, `Read-only worksheets must remain empty: ${unsupportedRows.map(([name]) => name).join(', ')}.`, 400);
+      const result = await svc.bulkCreateWorkbookEmployees(req.db, req.user.companyId, parsed.sheets, actor(req));
+      sendSuccess(res, { created: result.created, sheetCounts: result.sheetCounts, fileDigest: actualDigest }, `Imported ${result.created} employees and related workbook records atomically.`, 201);
     } catch (error) {
       const message = error.message || 'Workbook import failed.';
       if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE'].includes(message)) {
@@ -558,27 +560,67 @@ module.exports = {
 
   downloadExportWorkbook: wrap(async (req, res) => {
     const { search, status, type } = req.query;
-    const employees = await svc.exportList(req.db, req.user.companyId, { search, status, type });
-    const rows = employees.map((employee) => ({
-      employeeCode: employee.employeeCode,
-      firstName: employee.firstName,
-      lastName: employee.lastName,
-      middleName: employee.middleName || '',
-      fatherName: employee.fatherName || '',
-      motherName: employee.motherName || '',
-      spouseName: employee.spouseName || '',
-      dateOfBirth: employee.dateOfBirth ? new Date(employee.dateOfBirth).toISOString().slice(0, 10) : '',
-      dateOfJoining: employee.dateOfJoining ? new Date(employee.dateOfJoining).toISOString().slice(0, 10) : '',
-      probationEndDate: employee.probationEndDate ? new Date(employee.probationEndDate).toISOString().slice(0, 10) : '',
-      gender: employee.gender || '',
-      maritalStatus: employee.maritalStatus || '',
-      bloodGroup: employee.bloodGroup || '',
-      employmentType: employee.employmentType || 'full_time',
-      departmentName: employee.department?.name || '',
-      designationName: employee.designation?.name || '',
-      branchName: employee.branch?.name || '',
-    }));
-    const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA, { Employees: rows }, { includeInstructions: true });
+    const employees = await svc.exportWorkbookData(req.db, req.user.companyId, { search, status, type });
+    const date = (value) => value ? new Date(value).toISOString().slice(0, 10) : '';
+    const sheets = {
+      Employees: employees.map((employee) => ({
+        employeeCode: employee.employee_code,
+        firstName: employee.first_name,
+        lastName: employee.last_name,
+        middleName: employee.middle_name || '',
+        fatherName: employee.father_name || '',
+        motherName: employee.mother_name || '',
+        spouseName: employee.spouse_name || '',
+        dateOfBirth: date(employee.date_of_birth),
+        dateOfJoining: date(employee.date_of_joining),
+        probationEndDate: date(employee.probation_end_date),
+        gender: employee.gender || '',
+        maritalStatus: employee.marital_status || '',
+        bloodGroup: employee.blood_group || '',
+        employmentType: employee.employment_type || 'full_time',
+        departmentName: employee.department?.company_id === employee.company_id ? employee.department.name : '',
+        designationName: employee.designation?.company_id === employee.company_id ? employee.designation.name : '',
+        branchName: employee.branch?.company_id === employee.company_id ? employee.branch.name : '',
+        managerEmployeeCode: employee.manager?.company_id === employee.company_id ? employee.manager.employee_code : '',
+      })),
+      ContactDetails: employees.map((employee) => ({
+        employeeCode: employee.employee_code,
+        phone: employee.phone || '',
+        personalEmail: employee.personal_email || '',
+        workEmail: employee.work_email || '',
+        emergencyContactName: employee.emergency_contact_name || '',
+        emergencyContactPhone: employee.emergency_contact_phone || '',
+        emergencyContactRel: employee.emergency_contact_rel || '',
+      })),
+      Addresses: employees.flatMap((employee) => (employee.addresses || []).map((row) => ({
+        employeeCode: employee.employee_code, addressType: row.address_type,
+        houseNo: row.house_no || '', street: row.street || '', villageCity: row.village_city || '',
+        district: row.district || '', state: row.state || '', country: row.country || '', pincode: row.pincode || '',
+      }))),
+      Family: employees.flatMap((employee) => (employee.family_members || []).map((row) => ({
+        employeeCode: employee.employee_code, name: row.name, relationship: row.relationship,
+        dateOfBirth: date(row.date_of_birth), age: row.age ?? '', gender: row.gender || '',
+        isDependent: row.is_dependent, isNominee: row.is_nominee, nomineePercentage: row.nominee_percentage,
+        nomineeFor: row.nominee_for || '', isMinor: row.is_minor, guardianName: row.guardian_name || '',
+        guardianRelation: row.guardian_relation || '', disabilityStatus: row.disability_status,
+      }))),
+      Education: employees.flatMap((employee) => (employee.education || []).map((row) => ({
+        employeeCode: employee.employee_code, eduLevel: row.edu_level, courseType: row.course_type || '',
+        streamSubject: row.stream_subject || '', courseName: row.course_name || '',
+        institutionName: row.institution_name || '', boardUniversity: row.board_university || '',
+        passingYear: row.passing_year ?? '', percentage: row.percentage ?? '', grade: row.grade || '',
+        rollNumber: row.roll_number || '', isCurrent: row.is_current,
+      }))),
+      PreviousEmployment: employees.flatMap((employee) => (employee.prev_employment || []).map((row) => ({
+        employeeCode: employee.employee_code, isFresher: row.is_fresher,
+        organizationName: row.organization_name || '', designation: row.designation || '',
+        department: row.department || '', joiningDate: date(row.joining_date), leavingDate: date(row.leaving_date),
+        lastCtc: row.last_ctc == null ? '' : Number(row.last_ctc) / 100,
+        reasonForLeaving: row.reason_for_leaving || '', referenceName: row.reference_name || '',
+        referencePhone: row.reference_phone || '',
+      }))),
+    };
+    const workbook = buildEmployeeWorkbook(EMPLOYEE_WORKBOOK_SCHEMA, sheets, { includeInstructions: true });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="employees_export.xlsx"');
     res.setHeader('Content-Length', workbook.length);

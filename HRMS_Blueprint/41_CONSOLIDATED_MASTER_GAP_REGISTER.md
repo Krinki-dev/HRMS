@@ -2570,3 +2570,13 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - This uses the existing Central mapping column and migration; no schema or migration was added. It deliberately blocks legacy tenants whose mapping is still NULL until their identity is audited and mapped.
 - The existing schema supports only one Operational company per Central tenant. The approved multi-company-per-tenant membership workflow is not representable by the current `central_user_index` structure; it remains a schema/architecture blocker and is not simulated with the single-company mapping.
 - No tests, new audit, live tenant reads/writes, production database operations, migration, deployment, manual CI dispatch/rerun or merge was performed. GAP-0002 / Issue #18 remains OPEN P0; the 88-model matrix remains 71 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED.
+
+
+### Batch 194 — GAP-0010 Excel workbook import/export completion (2026-12-29)
+
+- Expanded the XLSX create-only commit from the Employees master sheet to the supported relational sheets: ContactDetails, Addresses, Family, Education and PreviousEmployment. All rows are committed in one Serializable transaction; any employee/reference/child-row/nominee validation or audit failure rolls back the complete workbook.
+- Contact details are written to the employee master record; address, family, education and previous-employment rows are created against the newly created employee IDs. Manager references may resolve to another employee in the same workbook or an existing active employee in the same company; workbook-local manager dependencies are created topologically and cycles fail closed.
+- Added nominee percentage aggregate validation, one local/permanent address per employee per workbook, safe boolean/date/number mapping and rupee-to-paise conversion for previous-employment CTC.
+- XLSX export now includes Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment, while continuing to omit Aadhaar, bank credentials, identity-verification assertions, document binaries/indexes and employment-lifecycle events. Existing export permission plus sensitive-data permission remain required; export remains company-scoped and capped at 2,000 employees.
+- Update-only and upsert remain preview-only. Create-only import never updates existing employee or child records. Read-only worksheets remain excluded from commit.
+- No database migration required: all imported fields map to existing employee and child models. No tests, new audit, live tenant access, production database changes, migration, deployment or CI dispatch/rerun was performed, as instructed. Runtime behavior remains unverified.
