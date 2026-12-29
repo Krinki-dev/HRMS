@@ -6,6 +6,7 @@ import "../../styles/hr-layout.css";
 
 const NAV=[
  {to:"/dashboard",icon:"🏠",label:"Dashboard",section:"MAIN"},
+ {to:"/notifications",icon:"🔔",label:"Announcements",section:"MAIN"},
  {to:"/employees",icon:"👥",label:"Employees",section:"MAIN"},
  {to:"/attendance",icon:"📋",label:"Attendance",section:"MAIN"},
  {to:"/leave",icon:"🏖️",label:"Leave",section:"MAIN"},
