@@ -15,7 +15,7 @@ function getTenantZoneId(tenantId, env = process.env) {
 
 async function cloudflareRequest(path, options = {}, env = process.env) {
   const token = String(env.CLOUDFLARE_API_TOKEN || '').trim();
-  if (!token) throw new Error('CLOUDFLARE_API_TOKEN_REQUIRED');
+  if (!token || token.includes('REPLACE_WITH') || token.includes('REPLACE_ME')) throw new Error('CLOUDFLARE_API_TOKEN_REQUIRED');
   const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
     ...options,
     headers: {
