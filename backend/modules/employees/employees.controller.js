@@ -478,7 +478,9 @@ module.exports = {
       const fileDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
       const writableSheets = new Set(['Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment']);
       const unsupportedRows = Object.entries(parsed.sheets).filter(([name, rows]) => !writableSheets.has(name) && rows.length > 0);
-      const commitSupported = mode === 'create-only' && validation.valid && parsed.sheets.Employees?.length > 0 && unsupportedRows.length === 0;
+      const employeeCount = parsed.sheets.Employees?.length || 0;
+      const commitRowLimitExceeded = validation.rowCount > 5000 || employeeCount > 1000;
+      const commitSupported = mode === 'create-only' && validation.valid && employeeCount > 0 && unsupportedRows.length === 0 && !commitRowLimitExceeded;
       sendSuccess(res, {
         valid: validation.valid, mode, rowCount: validation.rowCount,
         sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
@@ -486,7 +488,8 @@ module.exports = {
         fileDigest, commitSupported,
         commitReason: commitSupported ? null : (mode !== 'create-only'
           ? 'Only create-only imports can be committed; update-only and upsert remain preview-only.'
-          : (unsupportedRows.length ? `Clear read-only worksheets before committing: ${unsupportedRows.map(([name]) => name).join(', ')}.` : 'Add at least one employee row before committing.')),
+          : (commitRowLimitExceeded ? 'A workbook commit is limited to 1,000 employees and 5,000 total data rows.'
+            : (unsupportedRows.length ? `Clear read-only worksheets before committing: ${unsupportedRows.map(([name]) => name).join(', ')}.` : 'Add at least one employee row before committing.'))),
       }, validation.valid
         ? 'Workbook structure is valid. Employee and supported detail worksheets can be committed together in one transaction.'
         : 'Workbook contains validation errors. No records have been changed.');
@@ -515,7 +518,7 @@ module.exports = {
       sendSuccess(res, { created: result.created, sheetCounts: result.sheetCounts, fileDigest: actualDigest }, `Imported ${result.created} employees and related workbook records atomically.`, 201);
     } catch (error) {
       const message = error.message || 'Workbook import failed.';
-      if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE'].includes(message)) {
+      if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE', 'INVALID_WORKBOOK_ROWS'].includes(message)) {
         return sendError(res, ERROR_CODES.VALIDATION, message, 400);
       }
       throw error;

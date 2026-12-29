@@ -111,6 +111,7 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Identity verification', 'Aadhaar verification status is determined by the HRMS server, never by workbook text.'],
         ['Read-only sheets', 'Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex, and ReferenceData empty; these are handled by separate authorized workflows.'],
         ['Create-only rule', 'Existing employee and child records are never overwritten. Duplicate employee codes or duplicate address types are rejected and the entire import rolls back.'],
+        ['Workbook limits', 'A single commit supports up to 1,000 employees and 5,000 total data rows. XLSX export includes up to 2,000 matching employees.'],
         ['Employment lifecycle', 'Do not import transfers, exits, rehires, status changes, date of leaving, or confirmation dates through this workbook.'],
         ['Supported import sheets', 'Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment. Each detail row must reference an Employee Code in this workbook.'],
         ['Date of joining', 'Date of Joining can be set only for create-only imports; it cannot be changed for existing employees.'],

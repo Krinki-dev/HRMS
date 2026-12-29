@@ -134,7 +134,7 @@ export default function EmployeeWorkbookPreviewPanel() {
       {fileError && <p className="text-sm text-red-600">{fileError}</p>}
 
       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-        Create-only import commits Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment in one transaction. Existing records are never overwritten. Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex and ReferenceData empty; update-only and upsert remain preview-only.
+        Create-only import commits Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment in one transaction. Existing records are never overwritten. Family disability-status values require separate sensitive-data edit permission. Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex and ReferenceData empty; update-only and upsert remain preview-only. Commit limit: 1,000 employees / 5,000 total rows.
       </div>
 
       {preview && (
