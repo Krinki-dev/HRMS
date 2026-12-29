@@ -1,5 +1,6 @@
 const { spawn }          = require('child_process');
 const { pipeline }       = require('stream/promises');
+const { Readable }       = require('stream');
 const fs                 = require('fs');
 const path               = require('path');
 const crypto             = require('crypto');
@@ -334,6 +335,99 @@ async function downloadHrmsBackupToFile(objectKey, outputPath, companyId, storag
   const input = await storage.minioClient.getObject(bucket, objectKey);
   await pipeline(input, fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 }));
   return outputPath;
+}
+
+function getFetchImplementation() {
+  if (typeof globalThis.fetch === 'function') return globalThis.fetch.bind(globalThis);
+  try { return require('node-fetch'); }
+  catch { throw new Error('BACKUP_HTTP_CLIENT_UNAVAILABLE'); }
+}
+
+async function downloadGoogleDriveBackup(config, fileId, outputPath) {
+  let google;
+  try { ({ google } = require('googleapis')); }
+  catch { throw new Error('BACKUP_GOOGLE_CLIENT_UNAVAILABLE'); }
+  const clientId = tryDecrypt(config.gdrive_client_id_enc);
+  const clientSecret = tryDecrypt(config.gdrive_client_secret_enc);
+  const refreshToken = tryDecrypt(config.gdrive_refresh_token_enc);
+  if (!clientId || !clientSecret || !refreshToken) throw new Error('BACKUP_GOOGLE_CREDENTIALS_UNAVAILABLE');
+  const oauth = new google.auth.OAuth2(clientId, clientSecret, 'urn:ietf:wg:oauth:2.0:oob');
+  oauth.setCredentials({ refresh_token: refreshToken });
+  const drive = google.drive({ version: 'v3', auth: oauth });
+  const folderId = config.gdrive_folder_id || 'root';
+  const metadata = await drive.files.get({ fileId, fields: 'id,name,parents,trashed' });
+  const file = metadata.data;
+  if (!file || file.trashed || !String(file.name || '').startsWith('backup_')
+      || !Array.isArray(file.parents) || !file.parents.includes(folderId)) {
+    throw new Error('BACKUP_PROVIDER_ARTIFACT_NOT_OWNED_BY_COMPANY');
+  }
+  const response = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'stream' });
+  await pipeline(response.data, fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 }));
+  return outputPath;
+}
+
+async function downloadOneDriveBackup(config, itemId, outputPath) {
+  const fetch = getFetchImplementation();
+  const clientId = tryDecrypt(config.onedrive_client_id_enc);
+  const tenantId = config.onedrive_tenant_id || 'common';
+  const clientSecret = tryDecrypt(config.onedrive_client_secret_enc);
+  const serviceUser = String(process.env.ONEDRIVE_SERVICE_USER || '').trim();
+  const folderPath = config.onedrive_folder_path || '/HRMS_Backups';
+  if (!clientId || !clientSecret || !serviceUser) throw new Error('BACKUP_ONEDRIVE_CREDENTIALS_UNAVAILABLE');
+
+  const tokenResponse = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: 'https://graph.microsoft.com/.default',
+    }),
+  });
+  if (!tokenResponse.ok) throw new Error('BACKUP_ONEDRIVE_AUTH_FAILED');
+  const token = await tokenResponse.json();
+  if (!token.access_token) throw new Error('BACKUP_ONEDRIVE_AUTH_FAILED');
+
+  const itemUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(serviceUser)}/drive/items/${encodeURIComponent(itemId)}`;
+  const metadataResponse = await fetch(itemUrl, {
+    headers: { Authorization: `Bearer ${token.access_token}` },
+  });
+  if (!metadataResponse.ok) throw new Error('BACKUP_PROVIDER_ARTIFACT_NOT_FOUND');
+  const metadata = await metadataResponse.json();
+  const parentPath = String(metadata.parentReference?.path || '').toLowerCase();
+  if (!String(metadata.name || '').startsWith('backup_')
+      || !parentPath.includes(`root:${folderPath}`.toLowerCase())) {
+    throw new Error('BACKUP_PROVIDER_ARTIFACT_NOT_OWNED_BY_COMPANY');
+  }
+
+  const downloadResponse = await fetch(`${itemUrl}/content`, {
+    headers: { Authorization: `Bearer ${token.access_token}` },
+    redirect: 'follow',
+  });
+  if (!downloadResponse.ok || !downloadResponse.body) throw new Error('BACKUP_ONEDRIVE_DOWNLOAD_FAILED');
+  const body = typeof downloadResponse.body.pipe === 'function'
+    ? downloadResponse.body
+    : Readable.fromWeb(downloadResponse.body);
+  await pipeline(body, fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 }));
+  return outputPath;
+}
+
+async function downloadBackupArtifact(provider, companyId, artifactId, outputPath) {
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+  if (typeof artifactId !== 'string' || !artifactId.trim() || !outputPath) {
+    throw new Error('BACKUP_ARTIFACT_REFERENCE_REQUIRED');
+  }
+  if (provider === 'hrms') {
+    return downloadHrmsBackupToFile(artifactId, outputPath, companyId);
+  }
+  const config = await withPlatformAdminRLS(centralPrisma, (tx) => tx.backup_config.findUnique({
+    where: { company_id: companyId },
+  }));
+  if (!config) throw new Error('BACKUP_CONFIGURATION_NOT_FOUND');
+  if (provider === 'gdrive') return downloadGoogleDriveBackup(config, artifactId, outputPath);
+  if (provider === 'onedrive') return downloadOneDriveBackup(config, artifactId, outputPath);
+  throw new Error('BACKUP_PROVIDER_UNSUPPORTED');
 }
 
 async function cleanOldBackups(config, provider) {
@@ -687,4 +781,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, gdriveOAuth };
