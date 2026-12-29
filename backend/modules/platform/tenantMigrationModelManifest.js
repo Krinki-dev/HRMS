@@ -1,7 +1,7 @@
 'use strict';
 
-// Snapshot sources: Operational 88-model verification matrix and current Central
-// Prisma schema. This is a static completeness ledger, not runtime verification.
+// Snapshot sources: Operational Prisma schema + ownership verification matrix and current Central
+// Prisma schema. New models are added here before they can be considered inventory-ready. This is a static completeness ledger, not runtime verification.
 const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   {
     name: "branches",
@@ -46,16 +46,34 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks; Additional 2026-12-26 coverage: new tenant registration seeds the canonical least-privilege Employee system role; createLogin fails closed without it. Auth/registration contract tests added. Model remains NEEDS_RECHECK pending complete role CRUD and two-company integration."
   },
   {
+    name: "shift_swap_requests",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "GAP-0073 peer-accepted/manager-approved one-day swap requests; direct company_id plus requester/target employee and shift references must all resolve within the same Operational company."
+  },
+  {
     name: "shifts",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Settings company-ownership integration; attendance/leave shift reader paths; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js verifies Attendance update/delete wrappers pass companyId and shiftId in canonical Settings service order. Model remains NEEDS_RECHECK pending full Settings/Attendance role and two-company integration."
   },
   {
+    name: "employee_shift_overrides",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "GAP-0073 one-day employee shift override; employee, shift and originating swap request must all resolve to the same company. Never treat this date override as a permanent roster assignment."
+  },
+  {
     name: "holidays",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Settings company-ownership integration; attendance/leave shift reader paths"
+  },
+  {
+    name: "leave_policy_versions",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "GAP-0073 immutable effective-dated policy snapshot; ownership is inherited from the referenced company-owned leave_type. Leave applications retain their linked policy_version_id."
   },
   {
     name: "leave_types",
@@ -643,6 +661,24 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
     queryableByOperationalInventory: false
   },
   {
+    name: "backup_retention_holds",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped legal hold/release state; keep in Central and never copy into an Operational tenant schema.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "backup_retention_archive_evidence",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant/year/provider archive verification evidence; keep in Central and preserve with backup recovery metadata.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "tenant_migration_job_state",
+    expectedScope: "tenant_owned_job_state",
+    disposition: "Central worker lease and phase state keyed by tenant_migration_jobs.id; retain in Central with its parent job.",
+    queryableByOperationalInventory: false
+  },
+  {
     name: "candidate_verification_sessions",
     expectedScope: "tenant_owned_company_scoped_candidate_or_employee",
     disposition: "Carries Central tenant_id and Operational company_id plus optional cross-database candidate/employee IDs and actor UUID; enforce both identity domains.",
@@ -657,13 +693,13 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: 'ccf3b5c1935693631fe63bcec261e14b4fb8db7a',
+  operationalSchemaBlob: '6149b2c8b2e66c479bd2336c5e97dedae9756c3e',
   operationalMatrixBlob: '1fca809d709f01fab79698795c3f8e78628482bd',
-  centralSchemaBlob: '8dfc045665b204abb6952f1567fb2ee2fc7e5ebe',
-  operationalModelCount: 88,
-  centralModelCount: 20,
-  operationalScopeCounts: Object.freeze({ direct: 39, dependent: 34, schema_unlinked: 14, root: 1 }),
-  operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 71, NOT_ASSESSED: 17 }),
+  centralSchemaBlob: '81780cbc80faad7805a08bdf477ea4ca9371897e',
+  operationalModelCount: 91,
+  centralModelCount: 23,
+  operationalScopeCounts: Object.freeze({ direct: 40, dependent: 36, schema_unlinked: 14, root: 1 }),
+  operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
 module.exports = { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT };
