@@ -15,6 +15,7 @@ import {
   FileCheck,
   ScrollText,
   Activity,
+  Layers,
   Fingerprint,
   Building2,
   LogOut,
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { path: '/admin/audit-logs', icon: ScrollText,        label: 'Audit Log'           },
   { path: '/admin/provisioning', icon: Activity,          label: 'Provisioning Queue'  },
   { path: '/admin/identity-mapping', icon: Fingerprint, label: 'Identity Mapping' },
+  { path: '/admin/module-capabilities', icon: Layers, label: 'Module Capabilities' },
   { path: '/admin/settings',   icon: Settings,          label: 'Settings'           },
 ];
 
