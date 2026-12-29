@@ -91,3 +91,63 @@ test('Cloudflare zone mismatch is rejected before DNS record mutation', async ()
     global.fetch = originalFetch;
   }
 });
+
+test('Cloudflare managed CNAME is created only for the configured platform target', async () => {
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith('/zones/' + zoneId)) return response({ name: 'example.com' });
+    if (String(url).includes('/dns_records?type=TXT')) return response([]);
+    if (String(url).endsWith('/dns_records') && options.method === 'POST' && JSON.parse(options.body).type === 'TXT') {
+      return response({ id: 'txt-record' });
+    }
+    if (String(url).includes('/dns_records?name=')) return response([]);
+    if (String(url).endsWith('/dns_records') && options.method === 'POST' && JSON.parse(options.body).type === 'CNAME') {
+      return response({ id: 'cname-record' });
+    }
+    throw new Error('unexpected request');
+  };
+  try {
+    const result = await ensureCloudflareTxtChallenge({
+      tenantId, domain: 'hr.example.com',
+      recordName: '_hrms-verification.hr.example.com',
+      recordValue: 'hrms-domain-verification=abc123',
+      env: { ...env, CUSTOM_DOMAIN_CNAME_TARGET: 'app.syntern.in' },
+    });
+    assert.equal(result.cname.target, 'app.syntern.in');
+    assert.equal(result.cname.created, true);
+    const cnameBody = JSON.parse(calls[calls.length - 1].options.body);
+    assert.equal(cnameBody.type, 'CNAME');
+    assert.equal(cnameBody.name, 'hr.example.com');
+    assert.equal(cnameBody.content, 'app.syntern.in');
+    assert.equal(cnameBody.proxied, false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('Cloudflare managed CNAME refuses to overwrite an existing A record', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async (url) => {
+    if (String(url).endsWith('/zones/' + zoneId)) return response({ name: 'example.com' });
+    if (String(url).includes('/dns_records?type=TXT')) return response([{
+      id: 'existing-txt', type: 'TXT', name: '_hrms-verification.hr.example.com',
+      content: 'hrms-domain-verification=abc123',
+    }]);
+    if (String(url).includes('/dns_records?name=')) return response([{
+      id: 'existing-a', type: 'A', name: 'hr.example.com', content: '192.0.2.10',
+    }]);
+    throw new Error('unexpected request');
+  };
+  try {
+    await assert.rejects(() => ensureCloudflareTxtChallenge({
+      tenantId, domain: 'hr.example.com',
+      recordName: '_hrms-verification.hr.example.com',
+      recordValue: 'hrms-domain-verification=abc123',
+      env: { ...env, CUSTOM_DOMAIN_CNAME_TARGET: 'app.syntern.in' },
+    }), /CLOUDFLARE_CNAME_CONFLICTING_RECORD/);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
