@@ -44,8 +44,8 @@ test('provisioning queue query returns only failed and expired inactive tenant r
       VALUES
         ($1, 'Failed Co', 'failed-co', 'failed@example.test', 'failed', 'SEED_FAILED', NULL, NOW() - INTERVAL '1 day', 2, NOW() - INTERVAL '4 days', NOW() - INTERVAL '1 hour', false),
         ($2, 'Expired Co', 'expired-co', 'expired@example.test', 'provisioning', NULL, gen_random_uuid(), NOW() - INTERVAL '1 hour', 1, NOW() - INTERVAL '3 days', NOW() - INTERVAL '2 hours', false),
-        ($3, 'Active Co', 'active-co', 'active@example.test', 'failed', 'STALE', NOW() - INTERVAL '1 day', 2, NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 hour', true),
-        ($4, 'Ready Co', 'ready-co', 'ready@example.test', 'ready', NULL, NULL, 1, NOW() - INTERVAL '1 day', NOW(), false)
+        ($3, 'Active Co', 'active-co', 'active@example.test', 'failed', 'STALE', NULL, NOW() - INTERVAL '1 day', 2, NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 hour', true),
+        ($4, 'Ready Co', 'ready-co', 'ready@example.test', 'ready', NULL, NULL, NULL, 1, NOW() - INTERVAL '1 day', NOW(), false)
     `, [failedId, expiredId, activeId, readyId]);
 
     const allQuery = buildProvisioningQueueQuery({ limit: 10 });
