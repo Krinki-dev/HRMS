@@ -274,6 +274,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
   const handleSelectPlan = (slug) => {
     if (slug === selectedPlan) return;
     setSelectedPlan(slug);
+    if (slug === 'free' || catalog?.plans?.find((plan) => plan.slug === slug)?.base_price_paise == null) setRetentionYears(8);
     setAddons([]);
     setPromoStatus(null);
     setPrice(null);
@@ -368,7 +369,7 @@ export default function PlanSelectionStep({ onNext, onBack, employeeCount = 0 })
       <section className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-raised)] px-4 py-4">
         <label htmlFor="backup-retention-years" className="block text-sm font-semibold text-[var(--text-primary)]">Annual backup archive retention</label>
         <p className="text-xs text-[var(--text-secondary)] mt-1">8 years is mandatory and cannot be reduced. Longer retention is an optional paid add-on; the platform owner must configure its price before checkout.</p>
-        <select id="backup-retention-years" value={retentionYears} onChange={(event) => setRetentionYears(Number(event.target.value))} className="mt-3 w-full max-w-xs rounded-lg border border-[var(--border-color)] bg-[var(--surface-muted)] px-3 py-2 text-sm">
+        <select id="backup-retention-years" value={retentionYears} disabled={selectedPlan === 'free' || currentPlan?.base_price_paise == null} onChange={(event) => setRetentionYears(Number(event.target.value))} className="mt-3 w-full max-w-xs rounded-lg border border-[var(--border-color)] bg-[var(--surface-muted)] px-3 py-2 text-sm">
           {[8, 9, 10, 12, 15, 20, 25, 50, 100].map((years) => <option key={years} value={years}>{years} years{years === 8 ? ' (mandatory minimum)' : ''}</option>)}
         </select>
         {retentionYears > 8 && <p className="text-xs text-[var(--color-primary)] mt-2">Paid extension selected: {retentionYears - 8} additional year(s).</p>}
