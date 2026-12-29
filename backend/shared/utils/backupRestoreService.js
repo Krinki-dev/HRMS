@@ -26,7 +26,8 @@ const COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9
 const RESTORE_DATABASE_PATTERN = /^hrms_restore_[a-z0-9_]{3,48}$/;
 
 function assertRestoreHostAllowed(hostname, env = process.env) {
-  const host = String(hostname || '').toLowerCase().replace(/^\\[|\\]$/g, '');
+  const rawHost = String(hostname || '').toLowerCase();
+  const host = rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost;
   const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
   const allowedHosts = new Set(String(env.HRMS_RESTORE_ALLOWED_HOSTS || '')
     .split(',').map((item) => item.trim().toLowerCase()).filter(Boolean));
