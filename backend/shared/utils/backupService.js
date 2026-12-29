@@ -754,7 +754,7 @@ function getBackupRetentionClasses(now = new Date()) {
 }
 
 function getBackupRetentionClassesFromName(filename) {
-  const match = String(filename || '').match(/__gfs-(d30(?:-w12)?(?:-m12)?(?:-y7)?)\\.hrmsbundle\\.enc$/i);
+  const match = String(filename || '').match(/__gfs-(d30(?:-w12)?(?:-m12)?(?:-y7)?)\.hrmsbundle\.enc$/i);
   return match ? match[1].toLowerCase().split('-') : null;
 }
 
