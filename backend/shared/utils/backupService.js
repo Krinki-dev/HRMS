@@ -640,10 +640,23 @@ async function runBackup(db, companyId) {
       return { skipped: true };
     }
 
-    await withBackupRLS(db, (tx) => tx.backup_config.update({
-      where: { company_id: companyId },
+    const staleRunBefore = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    const claim = await withBackupRLS(db, (tx) => tx.backup_config.updateMany({
+      where: {
+        company_id: companyId,
+        enabled: true,
+        OR: [
+          { last_backup_status: null },
+          { last_backup_status: { not: 'running' } },
+          { AND: [{ last_backup_status: 'running' }, { updated_at: { lt: staleRunBefore } }] },
+        ],
+      },
       data: { last_backup_status: 'running', last_error: null },
     }));
+    if (claim.count !== 1) {
+      logger.info('[Backup] Another worker owns the tenant backup lease', { companyId });
+      return { skipped: true, reason: 'BACKUP_ALREADY_CLAIMED' };
+    }
 
     const tenant = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({
       where: { id: companyId },
