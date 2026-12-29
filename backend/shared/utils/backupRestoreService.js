@@ -267,6 +267,9 @@ async function restoreBackupToIsolatedDatabase({
       throw failed.reason;
     }
 
+    recoveryState.operationalRestored = true;
+    recoveryState.stage = 'operational_sql_committed';
+
     pool = poolFactory({ connectionString, max: 1, connectionTimeoutMillis: 10000 });
     const verification = await pool.query(`
       SELECT
