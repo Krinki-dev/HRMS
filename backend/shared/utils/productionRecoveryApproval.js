@@ -1,37 +1,46 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const crypto = require('node:crypto');
 const { canonicalize } = require('./recoveryEvidenceJournal');
 
 const TENANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REQUIRED_APPROVAL_ROLES = new Set(['incident_commander', 'data_owner']);
 
-function loadApproverKeys(env = process.env) {
+function loadApproverPublicKeys(env = process.env) {
   let values;
-  try { values = JSON.parse(String(env.HRMS_RECOVERY_APPROVER_KEYS_JSON || '')); }
+  try { values = JSON.parse(String(env.HRMS_RECOVERY_APPROVER_PUBLIC_KEYS_JSON || '')); }
   catch { throw new Error('PRODUCTION_RECOVERY_APPROVER_KEYS_INVALID'); }
   if (!values || typeof values !== 'object' || Array.isArray(values)) {
-    throw new Error('PRODUCTION_RECOVERY_APPROVER_KEYS_UNAVAILABLE');
+    throw new Error('PRODUCTION_RECOVERY_APPROVER_PUBLIC_KEYS_UNAVAILABLE');
   }
   const keys = new Map();
-  for (const [operatorId, secret] of Object.entries(values)) {
-    if (!/^[A-Za-z0-9._@-]{3,128}$/.test(operatorId) || typeof secret !== 'string' || secret.length < 32) {
-      throw new Error('PRODUCTION_RECOVERY_APPROVER_KEYS_INVALID');
+  for (const [operatorId, pem] of Object.entries(values)) {
+    if (!/^[A-Za-z0-9._@-]{3,128}$/.test(operatorId) || typeof pem !== 'string' || !pem.includes('PUBLIC KEY')) {
+      throw new Error('PRODUCTION_RECOVERY_APPROVER_PUBLIC_KEYS_INVALID');
     }
-    keys.set(operatorId, secret);
+    let publicKey;
+    try { publicKey = crypto.createPublicKey(pem); }
+    catch { throw new Error('PRODUCTION_RECOVERY_APPROVER_PUBLIC_KEYS_INVALID'); }
+    if (publicKey.asymmetricKeyType !== 'ed25519') {
+      throw new Error('PRODUCTION_RECOVERY_APPROVER_KEY_MUST_BE_ED25519');
+    }
+    keys.set(operatorId, publicKey);
   }
   return keys;
 }
 
-function approvalSignature(payload, operatorId, role, approvedAt, secret) {
-  const message = canonicalize({ payload, operatorId, role, approvedAt });
-  return crypto.createHmac('sha256', secret).update(message).digest('hex');
+function approvalMessage(payload, operatorId, role, approvedAt) {
+  return Buffer.from(canonicalize({ payload, operatorId, role, approvedAt }), 'utf8');
 }
 
-function safeEqualHex(left, right) {
-  const a = Buffer.from(String(left || ''), 'hex');
-  const b = Buffer.from(String(right || ''), 'hex');
-  return a.length === 32 && b.length === 32 && crypto.timingSafeEqual(a, b);
+function safeVerify(publicKey, message, signature) {
+  let bytes;
+  try { bytes = Buffer.from(String(signature || ''), 'base64'); }
+  catch { return false; }
+  if (bytes.length !== 64) return false;
+  return crypto.verify(null, message, publicKey, bytes);
 }
 
 function validateProductionRecoveryApproval(document, env = process.env, now = Date.now()) {
@@ -41,7 +50,8 @@ function validateProductionRecoveryApproval(document, env = process.env, now = D
   const payload = document.payload;
   if (payload.version !== 1 || !TENANT_ID_PATTERN.test(String(payload.tenantId || ''))
       || !['hrms', 'gdrive', 'onedrive'].includes(payload.provider)
-      || typeof payload.artifactId !== 'string' || !payload.artifactId.trim()
+      || typeof payload.artifactId !== 'string' || !payload.artifactId.trim() || payload.artifactId.length > 2048
+      || typeof payload.nonce !== 'string' || !/^[a-f0-9]{64}$/i.test(payload.nonce)
       || typeof payload.incidentId !== 'string' || !/^[A-Za-z0-9._/-]{3,100}$/.test(payload.incidentId)
       || typeof payload.reason !== 'string' || payload.reason.trim().length < 20
       || payload.reason.length > 2000
@@ -60,15 +70,15 @@ function validateProductionRecoveryApproval(document, env = process.env, now = D
     throw new Error('PRODUCTION_RECOVERY_APPROVAL_EXPIRED_OR_INVALID');
   }
 
-  const keys = loadApproverKeys(env);
+  const keys = loadApproverPublicKeys(env);
   const operators = new Set();
   const roles = new Set();
   for (const approval of document.approvals) {
     const operatorId = String(approval?.operatorId || '');
     const role = String(approval?.role || '');
     const approvedAt = String(approval?.approvedAt || '');
-    const secret = keys.get(operatorId);
-    if (!secret || !REQUIRED_APPROVAL_ROLES.has(role) || operators.has(operatorId) || roles.has(role)) {
+    const publicKey = keys.get(operatorId);
+    if (!publicKey || !REQUIRED_APPROVAL_ROLES.has(role) || operators.has(operatorId) || roles.has(role)) {
       throw new Error('PRODUCTION_RECOVERY_DUAL_APPROVAL_INVALID');
     }
     const approvedTime = Date.parse(approvedAt);
@@ -76,8 +86,7 @@ function validateProductionRecoveryApproval(document, env = process.env, now = D
         || approvedTime > expiresAt) {
       throw new Error('PRODUCTION_RECOVERY_APPROVAL_TIMESTAMP_INVALID');
     }
-    const expected = approvalSignature(payload, operatorId, role, approvedAt, secret);
-    if (!safeEqualHex(approval.signature, expected)) {
+    if (!safeVerify(publicKey, approvalMessage(payload, operatorId, role, approvedAt), approval.signature)) {
       throw new Error('PRODUCTION_RECOVERY_APPROVAL_SIGNATURE_INVALID');
     }
     operators.add(operatorId);
@@ -100,4 +109,38 @@ function validateProductionRecoveryApproval(document, env = process.env, now = D
   };
 }
 
-module.exports = { validateProductionRecoveryApproval, approvalSignature };
+async function consumeProductionRecoveryApprovalNonce(payload, env = process.env) {
+  const directory = String(env.HRMS_RECOVERY_APPROVAL_NONCE_DIR || '').trim();
+  if (!directory || !path.isAbsolute(directory)) {
+    throw new Error('PRODUCTION_RECOVERY_NONCE_STORE_UNAVAILABLE');
+  }
+  const stats = await fs.promises.lstat(directory).catch(() => null);
+  if (!stats?.isDirectory() || stats.isSymbolicLink()) {
+    throw new Error('PRODUCTION_RECOVERY_NONCE_STORE_UNAVAILABLE');
+  }
+  const nonceDigest = crypto.createHash('sha256').update(payload.nonce).digest('hex');
+  const markerPath = path.join(directory, nonceDigest + '.used');
+  let handle;
+  try {
+    handle = await fs.promises.open(markerPath, 'wx', 0o600);
+    await handle.writeFile(JSON.stringify({
+      nonceDigest,
+      incidentId: payload.incidentId,
+      tenantId: payload.tenantId,
+      consumedAt: new Date().toISOString(),
+    }) + '\n', 'utf8');
+    await handle.sync();
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('PRODUCTION_RECOVERY_APPROVAL_REPLAYED');
+    throw error;
+  } finally {
+    if (handle) await handle.close();
+  }
+  return nonceDigest;
+}
+
+module.exports = {
+  validateProductionRecoveryApproval,
+  consumeProductionRecoveryApprovalNonce,
+  approvalMessage,
+};
