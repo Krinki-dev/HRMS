@@ -5,6 +5,9 @@ export const adminApi = {
   getStats: () =>
     api.get('/platform/admin/stats').then(r => r.data),
 
+  getModuleCapabilities: () =>
+    api.get('/platform/admin/module-capabilities').then(r => r.data),
+
   listPlatformAuditLogs: (params = {}) =>
     api.get('/platform/admin/audit-logs', { params }).then(r => r.data),
 
