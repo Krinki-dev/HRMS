@@ -946,13 +946,27 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
     childColumns: ["job_id"],
     parentColumns: ["id"]
   },
+  {
+    table: "backup_retention_holds",
+    field: "tenant",
+    foreignTable: "tenants",
+    childColumns: ["tenant_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "backup_retention_archive_evidence",
+    field: "tenant",
+    foreignTable: "tenants",
+    childColumns: ["tenant_id"],
+    parentColumns: ["id"]
+  },
 ]);
 
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
   operationalSchemaBlob: '6149b2c8b2e66c479bd2336c5e97dedae9756c3e',
   centralSchemaBlob: '81780cbc80faad7805a08bdf477ea4ca9371897e',
   operationalRelationCount: 76,
-  centralRelationCount: 11,
+  centralRelationCount: 13,
 });
 
 module.exports = { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT };
