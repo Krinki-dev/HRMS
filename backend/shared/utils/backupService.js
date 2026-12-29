@@ -583,11 +583,8 @@ async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targ
   const existing = await new Promise((resolve, reject) => {
     let found = false;
     const stream = storage.minioClient.listObjectsV2(bucket, '', true);
-    stream.on('data', () => { found = true; stream.destroy(); });
-    stream.on('error', (error) => {
-      if (found && error.code === 'ERR_STREAM_PREMATURE_CLOSE') resolve(true);
-      else reject(error);
-    });
+    stream.on('data', () => { found = true; });
+    stream.on('error', reject);
     stream.on('end', () => resolve(found));
   });
   if (existing) throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EMPTY');
