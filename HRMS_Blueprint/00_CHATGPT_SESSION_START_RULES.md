@@ -397,3 +397,13 @@ The owner explicitly instructed that no verification or testing is to be perform
 - GAP-0073 source implementation from Batch 205 remains unverified: Shift Swap and effective-dated Leave policy versioning are in source, two Operational migrations are registered, and no migration/Prisma generation/build/CI/runtime verification was performed in this cycle.
 - GAP-0093 current source has feed wiring from Batch 203; historical register entries still conflict and must be reconciled in a later canonical register cleanup. No external email/SMS/WhatsApp broadcast is claimed.
 - No tests, CI, frontend build, Prisma validation/generation, runtime checks, production DB, migration execution, provider operation, deployment, merge or main-branch change were performed in this batch.
+
+
+## 50. Final pre-merge correction batch — 2026-12-29
+
+- The owner directed that the remaining safe code-level corrections in the current PR #34 batch be completed before they personally merge the branch; do not merge from ChatGPT. After the owner merges, continue from the next platform-wide analysis report.
+- Batch 208 corrected the malformed `leave_policy_versions` Prisma relation, the provisioning-query disposable integration fixture's missing `storage_lease_token` column/value, and the Central backup-retention migration's malformed SHA-256 CHECK expression. See the Batch 208 entry in the canonical Master GAP Register.
+- Automatic CI on prior source head `f0656e7eab4f24e8cb5fa9a62245f4fb7dcfd9bb` failed Backend Tests, Tenant Migration PostgreSQL Integration and Tenant PostgreSQL Baseline Generation; Frontend Build passed. Failure causes and source fixes are recorded in the register. Do not claim these fixes are verified until automatic CI runs against the final branch head and passes.
+- No tests, CI dispatch/rerun, Prisma generation, migration execution, database access, provider operations, deployment or production action was performed manually. Preserve this verification boundary; the later application-wide verification phase will cover the final merged source.
+- No further GAP-0075 implementation is planned in this batch. GAP-0013, GAP-0014, GAP-0049, GAP-0078 and GAP-0160 retain the exact residuals recorded in the canonical register; do not add blind indexes, generic migration rollback, or DNS/SSL activation without the required evidence/provider controls.
+- Continue only on `audit/generated-prisma-duplicate-disposition-2026-12-24` and PR #34. Do not modify `main`, do not merge, and do not perform live operations.
