@@ -14,6 +14,7 @@ const { withPlatformAdminRLS } = require('./rlsContext');
 const { resolveTenantStorageTarget } = require('./tenantStorageResolver');
 const { createCentralTenantSnapshot } = require('./centralBackupSnapshot');
 const { createBackupBundle, validateTenantObjectKey } = require('./backupBundle');
+const { resolveRetentionPeriod } = require('./retentionPolicy');
 
 function tryDecrypt(val) {
   if (!val) return val;
@@ -928,8 +929,9 @@ async function runBackup(db, companyId) {
       ]);
       return Boolean(addon && tenantState?.plan_expires_at && new Date(tenantState.plan_expires_at) > new Date());
     });
-    const configuredRetentionYears = Number(config.retention_years || 8);
-    const annualRetentionYears = extensionEntitlement && Number.isInteger(configuredRetentionYears) ? Math.max(8, Math.min(100, configuredRetentionYears)) : 8;
+    const annualRetentionYears = extensionEntitlement
+      ? resolveRetentionPeriod(config.retention_years ?? 8, 8, 100)
+      : 8;
     const retentionClasses = getBackupRetentionClasses(new Date(), annualRetentionYears);
     const retentionTag = `__gfs-${retentionClasses.join('-')}`;
     bundlePath = path.join(
