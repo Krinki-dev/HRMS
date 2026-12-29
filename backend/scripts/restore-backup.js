@@ -8,13 +8,15 @@ const {
   restoreBackupToIsolatedDatabase,
 } = require('../shared/utils/backupRestoreService');
 const {
-  downloadHrmsBackupToFile,
+  downloadBackupArtifact,
 } = require('../shared/utils/backupService');
 
 const ALLOWED_ARGUMENTS = new Set([
   '--file',
   '--provider',
   '--object-key',
+  '--object-id',
+  '--evidence-file',
   '--company-id',
   '--confirm-target',
   '--confirm-central-target',
@@ -43,15 +45,19 @@ function readArguments(argv) {
   }
 
   const provider = String(values['--provider'] || 'local').toLowerCase();
-  if (!['local', 'hrms'].includes(provider)) {
-    throw new Error('Restore provider must be local or hrms.');
+  if (!['local', 'hrms', 'gdrive', 'onedrive'].includes(provider)) {
+    throw new Error('Restore provider must be local, hrms, gdrive or onedrive.');
   }
   if (provider === 'local') {
-    if (!values['--file'] || values['--object-key']) {
-      throw new Error('Local restore requires --file and does not accept --object-key.');
+    if (!values['--file'] || values['--object-key'] || values['--object-id']) {
+      throw new Error('Local restore requires --file and does not accept a provider artifact ID.');
     }
-  } else if (values['--file'] || !values['--object-key']) {
-    throw new Error('HRMS managed-storage restore requires --object-key and does not accept --file.');
+  } else if (provider === 'hrms') {
+    if (values['--file'] || values['--object-id'] || !values['--object-key']) {
+      throw new Error('HRMS restore requires --object-key only.');
+    }
+  } else if (values['--file'] || values['--object-key'] || !values['--object-id']) {
+    throw new Error('Google Drive and OneDrive restore require --object-id only.');
   }
 
   return { ...values, provider };
@@ -89,10 +95,12 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       const stats = await fs.promises.stat(encryptedPath).catch(() => null);
       if (!stats?.isFile()) throw new Error('Encrypted backup file does not exist.');
     } else {
-      const objectKey = validateManagedObjectKey(args['--object-key'], args['--company-id']);
+      const artifactId = args.provider === 'hrms'
+        ? validateManagedObjectKey(args['--object-key'], args['--company-id'])
+        : args['--object-id'];
       tempDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hrms-restore-artifact-'));
       encryptedPath = path.join(tempDirectory, `${randomUUID()}.enc`);
-      await downloadHrmsBackupToFile(objectKey, encryptedPath, args['--company-id']);
+      await downloadBackupArtifact(args.provider, args['--company-id'], artifactId, encryptedPath);
     }
 
     const result = await restoreBackupToIsolatedDatabase({
@@ -103,7 +111,15 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       centralTargetDatabaseUrl: env.HRMS_RESTORE_CENTRAL_TARGET_DATABASE_URL || null,
       expectedCentralTargetDatabaseName: args['--confirm-central-target'] || null,
     });
-    return { ...result, sourceProvider: args.provider };
+    let evidenceFile = null;
+    if (args['--evidence-file']) {
+      evidenceFile = path.resolve(args['--evidence-file']);
+      await fs.promises.writeFile(evidenceFile, `${JSON.stringify(result.recoveryEvidence, null, 2)}\\n`, {
+        flag: 'wx',
+        mode: 0o600,
+      });
+    }
+    return { ...result, sourceProvider: args.provider, evidenceFile };
   } finally {
     if (tempDirectory) {
       await fs.promises.rm(tempDirectory, { recursive: true, force: true }).catch(() => {});
