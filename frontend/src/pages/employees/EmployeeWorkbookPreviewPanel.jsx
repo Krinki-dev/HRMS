@@ -191,7 +191,7 @@ export default function EmployeeWorkbookPreviewPanel() {
           )}
           {preview.commitSupported && preview.valid && (
             <div className="flex justify-end">
-              <Button onClick={() => commitMutation.mutate()} disabled={commitMutation.isPending || !file}>
+              <Button onClick={() => commitMutation.mutate()} disabled={commitMutation.isPending || !file || (preview.approvalRequired && !preview.previewToken)}>
                 {commitMutation.isPending ? 'Importing atomically…' : (preview.approvalRequired ? 'Approve & commit ' : 'Commit ') + (preview.sheetCounts?.Employees || 0) + ' employees'}
               </Button>
             </div>

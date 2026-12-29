@@ -1385,11 +1385,16 @@ const employeeService = {
     }
     const existingCount = codes.filter((code) => byCode.has(code.toLowerCase())).length;
     const missingCount = codes.length - existingCount;
-    const errors = mode === 'update-only'
-      ? rows.flatMap((row, index) => byCode.has(String(row.employeeCode || '').trim().toLowerCase()) ? [] : [{
+    const errors = rows.flatMap((row, index) => {
+      const key = String(row.employeeCode || '').trim().toLowerCase();
+      if (mode === 'update-only' && !byCode.has(key)) return [{
         sheet: 'Employees', row: index + 2, field: 'employeeCode', message: 'Employee Code does not match an existing active employee in this company.',
-      }])
-      : [];
+      }];
+      if (mode === 'upsert' && !byCode.has(key) && (!String(row.firstName || '').trim() || !String(row.lastName || '').trim())) return [{
+        sheet: 'Employees', row: index + 2, field: 'firstName/lastName', message: 'First Name and Last Name are required when upsert creates a new employee.',
+      }];
+      return [];
+    });
     return { existingCount, missingCount, errors };
   },
 
@@ -1598,7 +1603,7 @@ const employeeService = {
           is_nominee: bool(row.isNominee), nominee_percentage: number(row.nomineePercentage) || 0,
           nominee_for: row.nomineeFor || null, is_minor: bool(row.isMinor),
           guardian_name: row.guardianName || null, guardian_relation: row.guardianRelation || null,
-          disability_status: bool(row.disabilityStatus),
+          disability_status: blank(row.disabilityStatus) ? undefined : bool(row.disabilityStatus),
         }),
       });
       const educationCount = await writeChildRows({
