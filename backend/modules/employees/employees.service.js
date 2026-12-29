@@ -354,8 +354,12 @@ const employeeService = {
     return employees.map(formatEmployee);
   },
 
-  exportWorkbookData: async (db, companyId, { search, status, type: empType } = {}) => {
+  exportWorkbookData: async (db, companyId, { search, status, type: empType, employeeIds } = {}) => {
     const where = { company_id: companyId, deleted_at: null };
+    if (Array.isArray(employeeIds)) {
+      if (!employeeIds.length) return [];
+      where.id = { in: employeeIds };
+    }
     if (status) where.status = status;
     if (empType) where.employment_type = empType;
     if (search) {

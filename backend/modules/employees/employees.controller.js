@@ -15,6 +15,7 @@ const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('./employeeWork
 const { validateWorkbookData, IMPORT_MODES } = require('../../shared/import-export/workbookSchema');
 const candidateVerification = require('../recruitment/candidateVerification.service');
 const { resolveCompanyId, resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
+const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
 
 const WORKBOOK_APPROVAL_TTL_MS = 15 * 60 * 1000;
 function createWorkbookApprovalToken({ companyId, userId, fileDigest, mode }) {
@@ -608,7 +609,18 @@ module.exports = {
 
   downloadExportWorkbook: wrap(async (req, res) => {
     const { search, status, type } = req.query;
-    const employees = await svc.exportWorkbookData(req.db, req.user.companyId, { search, status, type });
+    const operationalUser = req.user.is_platform_admin === true ? null : await req.db.users.findFirst({
+      where: { id: req.user.id, company_id: req.user.companyId, deleted_at: null },
+      select: { id: true, role: { select: { name: true, is_system: true, deleted_at: true } } },
+    });
+    const exportScope = await resolveEmployeeDataScope(req.db, req.user.companyId, {
+      isPlatformAdmin: req.user.is_platform_admin === true,
+      employeeId: req.user.employeeId,
+      operationalUser,
+    });
+    const employees = await svc.exportWorkbookData(req.db, req.user.companyId, {
+      search, status, type, employeeIds: exportScope.isHR ? undefined : exportScope.employeeIds,
+    });
     const date = (value) => value ? new Date(value).toISOString().slice(0, 10) : '';
     const sheets = {
       Employees: employees.map((employee) => ({
