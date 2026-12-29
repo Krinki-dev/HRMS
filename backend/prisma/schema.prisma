@@ -1807,6 +1807,7 @@ model shift_swap_requests {
   approved_by           String?
   approved_at           DateTime?
   rejection_reason      String?
+  reason                String?
   created_at            DateTime @default(now())
   updated_at            DateTime @updatedAt
 
