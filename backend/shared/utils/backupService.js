@@ -34,17 +34,18 @@ const BACKUP_ENVELOPE_HEADER_BYTES = 36;
 
 function deriveBackupKey(companyId) {
   const secret = String(process.env.BACKUP_ENCRYPTION_KEY || '').trim();
+  const normalizedCompanyId = String(companyId || '').toLowerCase();
   if (secret.length < 32) {
     throw new Error('BACKUP_ENCRYPTION_KEY must be configured with at least 32 characters.');
   }
-  return crypto.scryptSync(secret, `syntern-backup:${companyId}`, 32);
+  return crypto.scryptSync(secret, `syntern-backup:${normalizedCompanyId}`, 32);
 }
 
 async function encryptBackupFile(filePath, companyId) {
   const key = deriveBackupKey(companyId);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from(`syntern-backup:v2:${companyId}`, 'utf8'));
+  cipher.setAAD(Buffer.from(`syntern-backup:v2:${String(companyId).toLowerCase()}`, 'utf8'));
   const encryptedPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.enc`;
 
   try {
@@ -95,7 +96,7 @@ async function decryptBackupFile(encryptedPath, companyId, outputPath) {
   const iv = header.subarray(8, 20);
   const authTag = header.subarray(20, 36);
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  if (isV2) decipher.setAAD(Buffer.from(`syntern-backup:v2:${companyId}`, 'utf8'));
+  if (isV2) decipher.setAAD(Buffer.from(`syntern-backup:v2:${String(companyId).toLowerCase()}`, 'utf8'));
   decipher.setAuthTag(authTag);
   try {
     await pipeline(
