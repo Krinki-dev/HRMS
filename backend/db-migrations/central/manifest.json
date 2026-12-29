@@ -72,6 +72,10 @@
     {
       "name": "20261224213000_tenant_migration_job_state.sql",
       "file": "../20261224213000_tenant_migration_job_state.sql"
+    },
+    {
+      "name": "20261229000100_backup_retention_policy.sql",
+      "file": "../20261229000100_backup_retention_policy.sql"
     }
   ]
 }
