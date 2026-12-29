@@ -15,7 +15,7 @@ function validateManifestDirectory(directory, expectedTarget) {
     try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
     catch { throw new Error('INVALID_MIGRATION_MANIFEST_JSON:' + expectedTarget); }
     if (!manifest || !Array.isArray(manifest.migrations)) throw new Error('INVALID_MIGRATION_MANIFEST:' + expectedTarget);
-    if (manifest.target && manifest.target !== expectedTarget) throw new Error('MIGRATION_MANIFEST_TARGET_MISMATCH:' + expectedTarget);
+    if (manifest.target !== expectedTarget) throw new Error('MIGRATION_MANIFEST_TARGET_MISMATCH:' + expectedTarget);
     entries = manifest.migrations;
   } else {
     entries = fs.readdirSync(directory).filter((name) => name.endsWith('.sql')).sort()
@@ -24,6 +24,7 @@ function validateManifestDirectory(directory, expectedTarget) {
   if (!entries.length) throw new Error('NO_VERSIONED_MIGRATIONS:' + expectedTarget);
 
   const seen = new Set();
+  const seenFiles = new Set();
   let previous = null;
   for (const entry of entries) {
     const name = entry?.name;
@@ -38,6 +39,9 @@ function validateManifestDirectory(directory, expectedTarget) {
       throw new Error('INVALID_MIGRATION_PATH:' + name);
     }
     const filePath = path.resolve(directory, relativeFile);
+    const normalizedRelativeFile = path.relative(rootDirectory, filePath);
+    if (seenFiles.has(normalizedRelativeFile)) throw new Error('DUPLICATE_MIGRATION_FILE:' + relativeFile);
+    seenFiles.add(normalizedRelativeFile);
     const relativeToRoot = path.relative(rootDirectory, filePath);
     if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot) || path.extname(filePath) !== '.sql') {
       throw new Error('MIGRATION_PATH_OUTSIDE_ROOT:' + name);
