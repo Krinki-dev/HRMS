@@ -7,7 +7,7 @@ export const attendanceApi = {
   list:             (params)    => api.get('/attendance', { params }).then(r => r.data),
 
   getToday:         ()          => api.get('/attendance/today').then(r => r.data),
-  checkIn:          (data)      => api.post('/attendance/checkin', data).then(r => r.data),
+  checkIn:          ()          => api.post('/attendance/checkin').then(r => r.data),
   checkOut:         ()          => api.post('/attendance/checkout').then(r => r.data),
 
   getUnmarked:      (date)      => api.get('/attendance/unmarked', { params: { date } }).then(r => r.data),

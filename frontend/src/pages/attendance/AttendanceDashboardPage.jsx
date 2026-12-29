@@ -140,7 +140,7 @@ export default function AttendanceDashboardPage() {
   }, [unmarkedData, showBulkMark]);
 
   const checkInMutation = useMutation({
-    mutationFn: () => attendanceApi.checkIn({ latitude: null, longitude: null }),
+    mutationFn: attendanceApi.checkIn,
     onSuccess:  (res) => {
       toast.success(res.message || 'Checked in!');
       refetchMyToday();
