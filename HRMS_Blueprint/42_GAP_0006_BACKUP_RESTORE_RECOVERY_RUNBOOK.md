@@ -67,7 +67,7 @@ The shared-tier gate now requires every Operational model to carry all of the fo
 
 Even if that manifest gate is satisfied, a reviewed row-level exporter/importer must still be wired; the current source intentionally returns `BACKUP_SHARED_DATABASE_EXPORTER_UNAVAILABLE` rather than falling through to `pg_dump`.
 
-The existing 88-model inventory is not that contract: it records 71 `NEEDS_RECHECK` and 17 `NOT_ASSESSED` models, and has no backup-specific verified predicates/dispositions. Dependent and polymorphic references, global reference rows, keyed records, retained-shared records, cycles, deferred constraints and cross-database identity links need explicit export/import semantics. A safe row-level implementation cannot be inferred from table names or the migration ownership inventory.
+The current 91-model inventory is not that contract: it records 74 `NEEDS_RECHECK` and 17 `NOT_ASSESSED` models, and has no backup-specific verified predicates/dispositions. Dependent and polymorphic references, global reference rows, keyed records, retained-shared records, cycles, deferred constraints and cross-database identity links need explicit export/import semantics. A safe row-level implementation cannot be inferred from table names or the migration ownership inventory.
 
 Legacy/unclassified storage remains blocked with `BACKUP_LEGACY_STORAGE_UNCLASSIFIED`. Do not infer its ownership boundary from database name, schema name, plan or historical convention. No shared or legacy backup is represented as complete by this batch.
 
