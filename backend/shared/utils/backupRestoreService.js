@@ -161,8 +161,6 @@ async function restoreBackupToIsolatedDatabase({
       centralSnapshotToRestore = unpacked.centralSnapshot;
     }
 
-    /*CENTRAL_RESTORE_EXECUTION*/
-
     async function restoreCentralMetadata() {
       if (!centralSnapshotToRestore) return null;
       return restoreCentralTenantSnapshot(centralSnapshotToRestore, {
@@ -196,8 +194,6 @@ async function restoreBackupToIsolatedDatabase({
     }
     await pool.end();
     pool = null;
-
-    centralRestore = await restoreCentralMetadata();
 
     const args = [
       '--no-password',
@@ -269,6 +265,8 @@ async function restoreBackupToIsolatedDatabase({
     if (Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0) !== 0) {
       throw new Error('Restore completed with unvalidated foreign-key constraints.');
     }
+    centralRestore = await restoreCentralMetadata();
+
     let restoredFiles = { restoredFiles: 0, restoredBytes: 0 };
     if (filesBucketPrepared) {
       restoredFiles = await restoreTenantFilesToIsolatedBucket(
