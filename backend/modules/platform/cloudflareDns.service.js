@@ -56,12 +56,16 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
   const query = '?type=TXT&name=' + encodeURIComponent(normalizedRecordName) + '&per_page=100';
   const existing = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + query, { method: 'GET' }, env);
   const match = Array.isArray(existing) ? existing.find((record) => record.type === 'TXT' && record.name === normalizedRecordName && record.content === normalizedRecordValue) : null;
-  if (match) return { provider: 'cloudflare', recordId: match.id, recordName: normalizedRecordName, created: false };
-
-  const created = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records', {
-    method: 'POST',
-    body: JSON.stringify({ type: 'TXT', name: normalizedRecordName, content: normalizedRecordValue, ttl: 3600, proxied: false }),
-  }, env);
+  let txtRecordId = match?.id || null;
+  let txtCreated = false;
+  if (!match) {
+    const created = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'TXT', name: normalizedRecordName, content: normalizedRecordValue, ttl: 3600, proxied: false }),
+    }, env);
+    txtRecordId = created.id;
+    txtCreated = true;
+  }
 
   // CNAME routing is optional and only created when the platform owner has
   // explicitly configured the canonical ingress target. Never overwrite a
@@ -88,7 +92,7 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
       cname = { recordId: createdCname.id, target: cnameTarget, created: true };
     }
   }
-  return { provider: 'cloudflare', recordId: created.id, recordName: normalizedRecordName, created: true, cname };
+  return { provider: 'cloudflare', recordId: txtRecordId, recordName: normalizedRecordName, created: txtCreated, cname };
 }
 
 module.exports = { getTenantZoneId, ensureCloudflareTxtChallenge };
