@@ -3,6 +3,8 @@
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
 
+const verificationCache = new Map();
+
 function buildDomainVerificationChallenge(tenantId, domain, env = process.env) {
   const secret = String(env.CUSTOM_DOMAIN_VERIFICATION_SECRET || env.ENCRYPTION_KEY || '');
   if (Buffer.byteLength(secret, 'utf8') < 32) throw new Error('DOMAIN_VERIFICATION_SECRET_REQUIRED');
@@ -26,4 +28,26 @@ async function verifyDomainTxtRecord(recordName, expectedValue, resolver = dns) 
   });
 }
 
-module.exports = { buildDomainVerificationChallenge, verifyDomainTxtRecord };
+async function verifyTenantDomainRequest({ tenantId, domain, secure, env = process.env, now = Date.now() }) {
+  if (secure !== true) return false;
+  let challenge;
+  try {
+    challenge = buildDomainVerificationChallenge(tenantId, domain, env);
+  } catch {
+    return false;
+  }
+  const cacheKey = String(tenantId) + ':' + String(domain).toLowerCase() + ':' + challenge.recordValue;
+  const cached = verificationCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) return cached.verified;
+  let verified = false;
+  try {
+    verified = await verifyDomainTxtRecord(challenge.recordName, challenge.recordValue);
+  } catch {
+    verified = false;
+  }
+  if (verificationCache.size >= 5000) verificationCache.delete(verificationCache.keys().next().value);
+  verificationCache.set(cacheKey, { verified, expiresAt: now + 30_000 });
+  return verified;
+}
+
+module.exports = { buildDomainVerificationChallenge, verifyDomainTxtRecord, verifyTenantDomainRequest };
