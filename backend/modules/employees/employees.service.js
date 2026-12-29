@@ -1428,6 +1428,26 @@ const employeeService = {
     const codes = employees.map((row) => String(row.employeeCode || '').trim());
     const codeKeys = codes.map(normalizeCode);
     if (codeKeys.some((code) => !code) || new Set(codeKeys).size !== codeKeys.length) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
+    const assertUniqueChildKeys = (rows, keyFor) => {
+      const seen = new Set();
+      for (const row of rows) {
+        const key = keyFor(row);
+        if (seen.has(key)) throw new Error('WORKBOOK_DUPLICATE_CHILD_KEY');
+        seen.add(key);
+      }
+    };
+    assertUniqueChildKeys(addresses, (row) => normalizeCode(row.employeeCode) + ':' + String(row.addressType || '').trim().toLowerCase());
+    assertUniqueChildKeys(family, (row) => normalizeCode(row.employeeCode) + ':' + String(row.name || '').trim().toLowerCase() + ':' + String(row.relationship || '').trim().toLowerCase());
+    assertUniqueChildKeys(education, (row) => [
+      normalizeCode(row.employeeCode), String(row.eduLevel || '').trim().toLowerCase(),
+      String(row.institutionName || '').trim().toLowerCase(), String(row.courseName || '').trim().toLowerCase(),
+      String(row.passingYear || '').trim(),
+    ].join(':'));
+    assertUniqueChildKeys(previousEmployment, (row) => [
+      normalizeCode(row.employeeCode), String(row.organizationName || '').trim().toLowerCase(),
+      String(row.joiningDate || '').trim(),
+    ].join(':'));
+
 
     return db.$transaction(async (tx) => {
       const approvalAction = mode === 'update-only' ? 'bulk_update_xlsx' : 'bulk_upsert_xlsx';

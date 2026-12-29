@@ -114,9 +114,9 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Workbook limits', 'A single commit supports up to 1,000 employees and 5,000 total data rows. XLSX export includes up to 2,000 matching employees.'],
         ['Employment lifecycle', 'Do not import transfers, exits, rehires, status changes, date of leaving, or confirmation dates through this workbook.'],
         ['Supported import sheets', 'Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment. Each detail row must reference an Employee Code in this workbook.'],
-        ['Date of joining', 'Date of Joining can be set only for create-only imports; it cannot be changed for existing employees.'],
+        ['Date of joining', 'Date of Joining can be set for create-only imports and newly created upsert rows; it cannot be changed for existing employees.'],
         ['Update-only', 'Updates existing employees only. Child rows must retain their Record ID from Export XLSX. A different user with Employees Edit permission approves and commits.'],
-        ['Upsert', 'Creates missing employees and updates Employee Code matches. Child rows update by Record ID; rows without Record ID create new rows (addresses match by employee and address type). A different user approves and commits.'],
+        ['Upsert', 'Creates missing employees and updates Employee Code matches. Child rows update by Record ID; rows without Record ID are matched by defined employee-scoped natural keys or created when no match exists. A different user approves and commits.'],
         ['Record IDs', 'Export XLSX includes Record IDs for Addresses, Family, Education and PreviousEmployment. Keep these IDs when updating existing child rows.'],
         ['Blank cells', 'Blank optional employee and child-detail values preserve existing values during update/upsert. Use the employee edit screen to clear a value.'],
         ['Import safety', 'Create-only, update-only and upsert are committed atomically. Update/upsert requires a different user with Employees Edit permission; approval expires after 15 minutes.']

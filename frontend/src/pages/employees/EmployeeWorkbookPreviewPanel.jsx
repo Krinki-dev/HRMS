@@ -134,7 +134,7 @@ export default function EmployeeWorkbookPreviewPanel() {
       {fileError && <p className="text-sm text-red-600">{fileError}</p>}
 
       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-        Create-only, update-only and upsert are supported. Update/upsert requires a second user with Employees Edit permission; the preview token expires after 15 minutes. Blank optional employee cells preserve existing values. Child rows update by Record ID; without a Record ID, upsert creates a new row (or matches an address by type). Family disability-status values require separate sensitive-data edit permission. Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex and ReferenceData empty. Commit limit: 1,000 employees / 5,000 total rows.
+        Create-only, update-only and upsert are supported. Update/upsert requires a second user with Employees Edit permission; the preview token expires after 15 minutes. Blank optional employee cells preserve existing values. Child rows update by Record ID; without a Record ID, upsert matches defined employee-scoped child keys or creates a new row. Family disability-status values require separate sensitive-data edit permission. Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex and ReferenceData empty. Commit limit: 1,000 employees / 5,000 total rows.
       </div>
 
       {preview && (
