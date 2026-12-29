@@ -70,14 +70,14 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
   // CNAME routing is optional and only created when the platform owner has
   // explicitly configured the canonical ingress target. Never overwrite a
   // customer's existing conflicting record.
-  const cnameTarget = String(env.CUSTOM_DOMAIN_CNAME_TARGET || '').trim().toLowerCase().replace(/\\.$/, '');
+  const cnameTarget = String(env.CUSTOM_DOMAIN_CNAME_TARGET || '').trim().toLowerCase().replace(/\.$/, '');
   let cname = null;
   if (cnameTarget) {
     if (!DOMAIN_RE.test(cnameTarget)) throw new Error('CLOUDFLARE_CNAME_TARGET_INVALID');
     const cnameQuery = '?name=' + encodeURIComponent(normalizedDomain) + '&per_page=100';
     const cnameRecords = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + cnameQuery, { method: 'GET' }, env);
     const matching = Array.isArray(cnameRecords)
-      ? cnameRecords.find((record) => record.type === 'CNAME' && record.name === normalizedDomain && String(record.content || '').toLowerCase().replace(/\\.$/, '') === cnameTarget)
+      ? cnameRecords.find((record) => record.type === 'CNAME' && record.name === normalizedDomain && String(record.content || '').toLowerCase().replace(/\.$/, '') === cnameTarget)
       : null;
     const conflicting = Array.isArray(cnameRecords)
       ? cnameRecords.find((record) => record.name === normalizedDomain && record.type !== 'CNAME')
