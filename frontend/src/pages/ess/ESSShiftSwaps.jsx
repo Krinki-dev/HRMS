@@ -75,7 +75,7 @@ export default function ESSShiftSwaps() {
       {isLoading ? <p>Loading shift swap requests…</p> : requests.length === 0 ? <div style={{ padding: 22, textAlign: 'center', border: '1px dashed #cbd5e1', borderRadius: 10, color: '#64748b' }}>No shift swap requests.</div> : <div style={{ display: 'grid', gap: 10 }}>
         {requests.map(item => {
           const isTarget = item.target_employee_id === user?.employeeId;
-          const canApprove = ['manager','supervisor','plant_manager'].includes(String(user?.role || '').toLowerCase());
+          const canApprove = ['manager','supervisor','plant_manager'].includes(String(user?.role || '').toLowerCase()) && item.requester_employee_id !== user?.employeeId && item.target_employee_id !== user?.employeeId;
           const status = item.status;
           return <article key={item.id} style={{ padding: 15, border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
