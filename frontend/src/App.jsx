@@ -24,6 +24,7 @@ import AdminDocuments    from './pages/admin/AdminDocuments';
 import AdminAuditLogs     from './pages/admin/AdminAuditLogs';
 import AdminProvisioningQueue from './pages/admin/AdminProvisioningQueue';
 import AdminIdentityMappingQueue from './pages/admin/AdminIdentityMappingQueue';
+import AdminModuleCapabilities from './pages/admin/AdminModuleCapabilities';
 
 import LandingPage         from './pages/landing/LandingPage';
 import SmartLoginPage      from './pages/auth/SmartLoginPage';
@@ -219,6 +220,7 @@ export default function App() {
               <Route path="audit-logs"  element={<AdminAuditLogs />} />
               <Route path="provisioning" element={<AdminProvisioningQueue />} />
               <Route path="identity-mapping" element={<AdminIdentityMappingQueue />} />
+              <Route path="module-capabilities" element={<AdminModuleCapabilities />} />
             </Route>
 
             <Route path="/platform"   element={<Navigate to="/admin" replace />} />
