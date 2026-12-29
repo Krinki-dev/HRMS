@@ -1424,6 +1424,7 @@ const employeeService = {
     const bool = (value) => value === true || ['true', '1', 'yes', 'y'].includes(String(value ?? '').trim().toLowerCase());
     const date = (value) => blank(value) ? null : (value instanceof Date ? value : new Date(value));
     const number = (value) => blank(value) ? null : Number(value);
+    const present = (value, transform = (item) => item) => blank(value) ? undefined : transform(value);
     const codes = employees.map((row) => String(row.employeeCode || '').trim());
     const codeKeys = codes.map(normalizeCode);
     if (codeKeys.some((code) => !code) || new Set(codeKeys).size !== codeKeys.length) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
@@ -1613,21 +1614,21 @@ const employeeService = {
         rows: addresses, model: 'employee_addresses',
         naturalWhere: (row) => ({ address_type: row.addressType }),
         mapData: (row) => ({
-          address_type: row.addressType, house_no: row.houseNo || null, street: row.street || null,
-          village_city: row.villageCity || null, district: row.district || null,
-          state: row.state || null, country: row.country || 'India', pincode: row.pincode || null,
+          address_type: row.addressType, house_no: present(row.houseNo), street: present(row.street),
+          village_city: present(row.villageCity), district: present(row.district),
+          state: present(row.state), country: present(row.country), pincode: present(row.pincode),
         }),
       });
       const familyCount = await writeChildRows({
         rows: family, model: 'employee_family',
         naturalWhere: (row) => ({ name: row.name, relationship: row.relationship }),
         mapData: (row) => ({
-          name: row.name, relationship: row.relationship, date_of_birth: date(row.dateOfBirth),
-          age: number(row.age), gender: row.gender || null, is_dependent: bool(row.isDependent),
-          is_nominee: bool(row.isNominee), nominee_percentage: number(row.nomineePercentage) || 0,
-          nominee_for: row.nomineeFor || null, is_minor: bool(row.isMinor),
-          guardian_name: row.guardianName || null, guardian_relation: row.guardianRelation || null,
-          disability_status: blank(row.disabilityStatus) ? undefined : bool(row.disabilityStatus),
+          name: row.name, relationship: row.relationship, date_of_birth: present(row.dateOfBirth, date),
+          age: present(row.age, number), gender: present(row.gender), is_dependent: present(row.isDependent, bool),
+          is_nominee: present(row.isNominee, bool), nominee_percentage: present(row.nomineePercentage, number),
+          nominee_for: present(row.nomineeFor), is_minor: present(row.isMinor, bool),
+          guardian_name: present(row.guardianName), guardian_relation: present(row.guardianRelation),
+          disability_status: present(row.disabilityStatus, bool),
         }),
       });
       const educationCount = await writeChildRows({
@@ -1637,11 +1638,11 @@ const employeeService = {
           course_name: row.courseName || null, passing_year: number(row.passingYear),
         }),
         mapData: (row) => ({
-          edu_level: row.eduLevel, course_type: row.courseType || null, stream_subject: row.streamSubject || null,
-          course_name: row.courseName || null, institution_name: row.institutionName || null,
-          board_university: row.boardUniversity || null, passing_year: number(row.passingYear),
-          percentage: number(row.percentage), grade: row.grade || null, roll_number: row.rollNumber || null,
-          is_current: bool(row.isCurrent),
+          edu_level: row.eduLevel, course_type: present(row.courseType), stream_subject: present(row.streamSubject),
+          course_name: present(row.courseName), institution_name: present(row.institutionName),
+          board_university: present(row.boardUniversity), passing_year: present(row.passingYear, number),
+          percentage: present(row.percentage, number), grade: present(row.grade), roll_number: present(row.rollNumber),
+          is_current: present(row.isCurrent, bool),
         }),
       });
       const previousEmploymentCount = await writeChildRows({
@@ -1650,12 +1651,12 @@ const employeeService = {
         mapData: (row) => {
           const ctc = number(row.lastCtc);
           return {
-            is_fresher: bool(row.isFresher), organization_name: row.organizationName || null,
-            designation: row.designation || null, department: row.department || null,
-            joining_date: date(row.joiningDate), leaving_date: date(row.leavingDate),
-            last_ctc: ctc === null ? null : BigInt(Math.round(ctc * 100)),
-            reason_for_leaving: row.reasonForLeaving || null, reference_name: row.referenceName || null,
-            reference_phone: row.referencePhone || null,
+            is_fresher: present(row.isFresher, bool), organization_name: present(row.organizationName),
+            designation: present(row.designation), department: present(row.department),
+            joining_date: present(row.joiningDate, date), leaving_date: present(row.leavingDate, date),
+            last_ctc: blank(row.lastCtc) ? undefined : BigInt(Math.round(ctc * 100)),
+            reason_for_leaving: present(row.reasonForLeaving), reference_name: present(row.referenceName),
+            reference_phone: present(row.referencePhone),
           };
         },
       });

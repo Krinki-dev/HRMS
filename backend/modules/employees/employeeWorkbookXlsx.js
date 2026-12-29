@@ -115,7 +115,11 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Employment lifecycle', 'Do not import transfers, exits, rehires, status changes, date of leaving, or confirmation dates through this workbook.'],
         ['Supported import sheets', 'Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment. Each detail row must reference an Employee Code in this workbook.'],
         ['Date of joining', 'Date of Joining can be set only for create-only imports; it cannot be changed for existing employees.'],
-        ['Import safety', 'Create-only import commits Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment together in one transaction. Update-only and upsert are preview-only.'],
+        ['Update-only', 'Updates existing employees only. Child rows must retain their Record ID from Export XLSX. A different user with Employees Edit permission approves and commits.'],
+        ['Upsert', 'Creates missing employees and updates Employee Code matches. Child rows update by Record ID; rows without Record ID create new rows (addresses match by employee and address type). A different user approves and commits.'],
+        ['Record IDs', 'Export XLSX includes Record IDs for Addresses, Family, Education and PreviousEmployment. Keep these IDs when updating existing child rows.'],
+        ['Blank cells', 'Blank optional employee and child-detail values preserve existing values during update/upsert. Use the employee edit screen to clear a value.'],
+        ['Import safety', 'Create-only, update-only and upsert are committed atomically. Update/upsert requires a different user with Employees Edit permission; approval expires after 15 minutes.']
       ],
     });
   }
