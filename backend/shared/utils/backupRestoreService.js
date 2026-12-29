@@ -141,6 +141,7 @@ async function restoreBackupToIsolatedDatabase({
       filesBucketPrepared = true;
     }
     let centralRestore = null;
+    let centralSnapshotToRestore = null;
     if (unpacked.centralSnapshot) {
       validateCentralTenantSnapshot(unpacked.centralSnapshot, companyId);
       const digest = snapshotDigest(unpacked.centralSnapshot);
@@ -157,7 +158,14 @@ async function restoreBackupToIsolatedDatabase({
       if (centralDatabaseName === expectedTargetDatabaseName) {
         throw new Error('OPERATIONAL_AND_CENTRAL_RESTORE_TARGETS_MUST_BE_DIFFERENT');
       }
-      centralRestore = await restoreCentralTenantSnapshot(unpacked.centralSnapshot, {
+      centralSnapshotToRestore = unpacked.centralSnapshot;
+    }
+
+    /*CENTRAL_RESTORE_EXECUTION*/
+
+    async function restoreCentralMetadata() {
+      if (!centralSnapshotToRestore) return null;
+      return restoreCentralTenantSnapshot(centralSnapshotToRestore, {
         companyId,
         targetDatabaseUrl: centralTargetDatabaseUrl,
         expectedTargetDatabaseName: expectedCentralTargetDatabaseName,
@@ -188,6 +196,8 @@ async function restoreBackupToIsolatedDatabase({
     }
     await pool.end();
     pool = null;
+
+    centralRestore = await restoreCentralMetadata();
 
     const args = [
       '--no-password',
@@ -252,6 +262,13 @@ async function restoreBackupToIsolatedDatabase({
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
     `);
+    const result = verification.rows[0] || {};
+    if (Number(result.table_count || 0) === 0) {
+      throw new Error('Restore command completed but no user tables were found in the isolated target.');
+    }
+    if (Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0) !== 0) {
+      throw new Error('Restore completed with unvalidated foreign-key constraints.');
+    }
     let restoredFiles = { restoredFiles: 0, restoredBytes: 0 };
     if (filesBucketPrepared) {
       restoredFiles = await restoreTenantFilesToIsolatedBucket(
@@ -259,13 +276,6 @@ async function restoreBackupToIsolatedDatabase({
         companyId,
         restoreFilesBucket,
       );
-    }
-    const result = verification.rows[0] || {};
-    if (Number(result.table_count || 0) === 0) {
-      throw new Error('Restore command completed but no user tables were found in the isolated target.');
-    }
-    if (Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0) !== 0) {
-      throw new Error('Restore completed with unvalidated foreign-key constraints.');
     }
     return {
       restored: true,
