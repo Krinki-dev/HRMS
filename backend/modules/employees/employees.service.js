@@ -1369,6 +1369,300 @@ const employeeService = {
     }, { isolationLevel: 'Serializable', maxWait: 10000, timeout: 120000 });
   },
 
+
+  previewWorkbookChanges: async (db, companyId, sheets, mode) => {
+    const rows = Array.isArray(sheets?.Employees) ? sheets.Employees : [];
+    const codes = rows.map((row) => String(row.employeeCode || '').trim()).filter(Boolean);
+    const existing = codes.length ? await db.employees.findMany({
+      where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' }, deleted_at: null },
+      select: { id: true, employee_code: true },
+    }) : [];
+    const byCode = new Map();
+    for (const employee of existing) {
+      const key = employee.employee_code.trim().toLowerCase();
+      if (byCode.has(key)) throw new Error('WORKBOOK_AMBIGUOUS_EMPLOYEE_CODE');
+      byCode.set(key, employee);
+    }
+    const existingCount = codes.filter((code) => byCode.has(code.toLowerCase())).length;
+    const missingCount = codes.length - existingCount;
+    const errors = mode === 'update-only'
+      ? rows.flatMap((row, index) => byCode.has(String(row.employeeCode || '').trim().toLowerCase()) ? [] : [{
+        sheet: 'Employees', row: index + 2, field: 'employeeCode', message: 'Employee Code does not match an existing active employee in this company.',
+      }])
+      : [];
+    return { existingCount, missingCount, errors };
+  },
+
+  applyWorkbookChanges: async (db, companyId, sheets, mode, actor = {}) => {
+    if (!['update-only', 'upsert'].includes(mode)) throw new Error('WORKBOOK_INVALID_MODE');
+    const employees = Array.isArray(sheets?.Employees) ? sheets.Employees : [];
+    const contacts = Array.isArray(sheets?.ContactDetails) ? sheets.ContactDetails : [];
+    const addresses = Array.isArray(sheets?.Addresses) ? sheets.Addresses : [];
+    const family = Array.isArray(sheets?.Family) ? sheets.Family : [];
+    const education = Array.isArray(sheets?.Education) ? sheets.Education : [];
+    const previousEmployment = Array.isArray(sheets?.PreviousEmployment) ? sheets.PreviousEmployment : [];
+    const totalRows = employees.length + contacts.length + addresses.length + family.length + education.length + previousEmployment.length;
+    if (!employees.length || employees.length > 1000 || totalRows > 5000) throw new Error('INVALID_WORKBOOK_ROWS');
+    const normalizeCode = (value) => String(value || '').trim().toLowerCase();
+    const blank = (value) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+    const bool = (value) => value === true || ['true', '1', 'yes', 'y'].includes(String(value ?? '').trim().toLowerCase());
+    const date = (value) => blank(value) ? null : (value instanceof Date ? value : new Date(value));
+    const number = (value) => blank(value) ? null : Number(value);
+    const codes = employees.map((row) => String(row.employeeCode || '').trim());
+    const codeKeys = codes.map(normalizeCode);
+    if (codeKeys.some((code) => !code) || new Set(codeKeys).size !== codeKeys.length) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
+
+    return db.$transaction(async (tx) => {
+      const existingRows = await tx.employees.findMany({
+        where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' }, deleted_at: null },
+      });
+      const existingByCode = new Map();
+      for (const employee of existingRows) {
+        const key = normalizeCode(employee.employee_code);
+        if (existingByCode.has(key)) throw new Error('WORKBOOK_AMBIGUOUS_EMPLOYEE_CODE');
+        existingByCode.set(key, employee);
+      }
+      if (mode === 'update-only' && codeKeys.some((code) => !existingByCode.has(code))) throw new Error('WORKBOOK_UPDATE_TARGET_MISSING');
+
+      const [departments, designations, branches] = await Promise.all([
+        tx.departments.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+        tx.designations.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+        tx.branches.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+      ]);
+      const mapByName = (items) => Object.fromEntries(items.map((item) => [String(item.name).trim().toLowerCase(), item.id]));
+      const referenceMaps = { departments: mapByName(departments), designations: mapByName(designations), branches: mapByName(branches) };
+      const contactByCode = new Map(contacts.map((row) => [normalizeCode(row.employeeCode), row]));
+      const rowsByCode = new Map(employees.map((row) => [normalizeCode(row.employeeCode), row]));
+      const visiting = new Set();
+      const visited = new Set();
+      const ordered = [];
+      const visit = (row) => {
+        const code = normalizeCode(row.employeeCode);
+        if (visiting.has(code)) throw new Error('WORKBOOK_MANAGER_CYCLE');
+        if (visited.has(code)) return;
+        visiting.add(code);
+        const managerCode = normalizeCode(row.managerEmployeeCode);
+        if (managerCode && rowsByCode.has(managerCode)) visit(rowsByCode.get(managerCode));
+        visiting.delete(code);
+        visited.add(code);
+        ordered.push(row);
+      };
+      employees.forEach(visit);
+
+      const employeeIds = new Map(Array.from(existingByCode.entries()).map(([code, row]) => [code, row.id]));
+      const touchedEmployeeIds = new Set();
+      let created = 0;
+      let updated = 0;
+      for (const row of ordered) {
+        const code = normalizeCode(row.employeeCode);
+        const existing = existingByCode.get(code);
+        const contact = contactByCode.get(code) || {};
+        const refs = resolveEmployeeImportReferences(row, referenceMaps);
+        if (!existing) {
+          const employee = await createEmployeeInTransaction(tx, companyId, {
+            employeeCode: row.employeeCode, firstName: row.firstName, lastName: row.lastName,
+            middleName: row.middleName || null, fatherName: row.fatherName || null,
+            motherName: row.motherName || null, spouseName: row.spouseName || null,
+            dateOfBirth: row.dateOfBirth || null, dateOfJoining: row.dateOfJoining || null,
+            probationEndDate: row.probationEndDate || null, gender: row.gender || null,
+            maritalStatus: row.maritalStatus || null, bloodGroup: row.bloodGroup || null,
+            employmentType: row.employmentType || 'full_time',
+            phone: contact.phone || null, personalEmail: contact.personalEmail || null,
+            workEmail: contact.workEmail || null, emergencyContactName: contact.emergencyContactName || null,
+            emergencyContactPhone: contact.emergencyContactPhone || null, emergencyContactRel: contact.emergencyContactRel || null,
+            departmentId: refs.departmentId, designationId: refs.designationId, branchId: refs.branchId,
+          }, actor);
+          employeeIds.set(code, employee.id);
+          touchedEmployeeIds.add(employee.id);
+          created++;
+          continue;
+        }
+        if (!blank(row.dateOfJoining)) throw new Error('WORKBOOK_JOINING_DATE_IMMUTABLE');
+        const patch = {};
+        const assign = (field, column, transform = (value) => value) => {
+          if (!blank(row[column])) patch[field] = transform(row[column]);
+        };
+        assign('first_name', 'firstName');
+        assign('last_name', 'lastName');
+        assign('middle_name', 'middleName');
+        assign('father_name', 'fatherName');
+        assign('mother_name', 'motherName');
+        assign('spouse_name', 'spouseName');
+        assign('date_of_birth', 'dateOfBirth', date);
+        assign('gender', 'gender');
+        assign('marital_status', 'maritalStatus');
+        assign('blood_group', 'bloodGroup');
+        assign('employment_type', 'employmentType');
+        assign('probation_end_date', 'probationEndDate', date);
+        if (!blank(row.departmentName)) patch.department_id = refs.departmentId;
+        if (!blank(row.designationName)) patch.designation_id = refs.designationId;
+        if (!blank(row.branchName)) patch.branch_id = refs.branchId;
+        if (!blank(contact.phone)) patch.phone = contact.phone;
+        if (!blank(contact.personalEmail)) patch.personal_email = contact.personalEmail;
+        if (!blank(contact.workEmail)) patch.work_email = contact.workEmail;
+        if (!blank(contact.emergencyContactName)) patch.emergency_contact_name = contact.emergencyContactName;
+        if (!blank(contact.emergencyContactPhone)) patch.emergency_contact_phone = contact.emergencyContactPhone;
+        if (!blank(contact.emergencyContactRel)) patch.emergency_contact_rel = contact.emergencyContactRel;
+        if (Object.keys(patch).length) {
+          validateEmployeeDateInvariants({
+            dateOfBirth: patch.date_of_birth,
+            probationEndDate: patch.probation_end_date,
+          }, existing);
+          const result = await tx.employees.updateMany({
+            where: { id: existing.id, company_id: companyId, deleted_at: null }, data: patch,
+          });
+          if (result.count !== 1) throw new Error('WORKBOOK_UPDATE_TARGET_MISSING');
+          updated++;
+        }
+        employeeIds.set(code, existing.id);
+        touchedEmployeeIds.add(existing.id);
+      }
+
+      const managerCodes = Array.from(new Set(employees.map((row) => String(row.managerEmployeeCode || '').trim()).filter(Boolean)));
+      const externalManagerCodes = managerCodes.filter((code) => !employeeIds.has(normalizeCode(code)));
+      const externalManagers = externalManagerCodes.length ? await tx.employees.findMany({
+        where: { company_id: companyId, employee_code: { in: externalManagerCodes, mode: 'insensitive' }, deleted_at: null, status: 'active' },
+        select: { id: true, employee_code: true },
+      }) : [];
+      const managerIds = new Map(externalManagers.map((row) => [normalizeCode(row.employee_code), row.id]));
+      for (const row of employees) {
+        if (blank(row.managerEmployeeCode)) continue;
+        const employeeId = employeeIds.get(normalizeCode(row.employeeCode));
+        const managerId = employeeIds.get(normalizeCode(row.managerEmployeeCode)) || managerIds.get(normalizeCode(row.managerEmployeeCode));
+        if (!managerId || managerId === employeeId) throw new Error('WORKBOOK_MANAGER_REFERENCE_INVALID');
+        await assertCompanyReferences(tx, companyId, { reportingTo: managerId }, employeeId);
+        const result = await tx.employees.updateMany({
+          where: { id: employeeId, company_id: companyId, deleted_at: null }, data: { reporting_to: managerId },
+        });
+        if (result.count !== 1) throw new Error('WORKBOOK_UPDATE_TARGET_MISSING');
+      }
+
+      const idFor = (row) => {
+        const id = employeeIds.get(normalizeCode(row.employeeCode));
+        if (!id) throw new Error('WORKBOOK_PARENT_REFERENCE_INVALID');
+        return id;
+      };
+      const writeChildRows = async ({ rows, model, mapData, naturalWhere }) => {
+        let count = 0;
+        for (const row of rows) {
+          const employeeId = idFor(row);
+          if (!blank(row.recordId)) {
+            const existing = await tx[model].findFirst({
+              where: { id: row.recordId, employee_id: employeeId, deleted_at: null }, select: { id: true },
+            });
+            if (!existing) throw new Error('WORKBOOK_CHILD_RECORD_NOT_FOUND');
+            const result = await tx[model].updateMany({
+              where: { id: existing.id, employee_id: employeeId, deleted_at: null }, data: mapData(row),
+            });
+            if (result.count !== 1) throw new Error('WORKBOOK_CHILD_RECORD_NOT_FOUND');
+          } else {
+            if (mode === 'update-only') throw new Error('WORKBOOK_CHILD_RECORD_ID_REQUIRED');
+            let matched = null;
+            if (naturalWhere) {
+              const matches = await tx[model].findMany({
+                where: { employee_id: employeeId, deleted_at: null, ...naturalWhere(row) }, select: { id: true }, take: 2,
+              });
+              if (matches.length > 1) throw new Error('WORKBOOK_CHILD_MATCH_AMBIGUOUS');
+              if (matches.length === 1) matched = matches[0];
+            }
+            if (matched) {
+              const result = await tx[model].updateMany({
+                where: { id: matched.id, employee_id: employeeId, deleted_at: null }, data: mapData(row),
+              });
+              if (result.count !== 1) throw new Error('WORKBOOK_CHILD_RECORD_NOT_FOUND');
+            } else {
+              await tx[model].create({ data: { employee_id: employeeId, ...mapData(row) } });
+            }
+          }
+          touchedEmployeeIds.add(employeeId);
+          count++;
+        }
+        return count;
+      };
+
+      const addressCount = await writeChildRows({
+        rows: addresses, model: 'employee_addresses',
+        naturalWhere: (row) => ({ address_type: row.addressType }),
+        mapData: (row) => ({
+          address_type: row.addressType, house_no: row.houseNo || null, street: row.street || null,
+          village_city: row.villageCity || null, district: row.district || null,
+          state: row.state || null, country: row.country || 'India', pincode: row.pincode || null,
+        }),
+      });
+      const familyCount = await writeChildRows({
+        rows: family, model: 'employee_family',
+        naturalWhere: (row) => ({ name: row.name, relationship: row.relationship }),
+        mapData: (row) => ({
+          name: row.name, relationship: row.relationship, date_of_birth: date(row.dateOfBirth),
+          age: number(row.age), gender: row.gender || null, is_dependent: bool(row.isDependent),
+          is_nominee: bool(row.isNominee), nominee_percentage: number(row.nomineePercentage) || 0,
+          nominee_for: row.nomineeFor || null, is_minor: bool(row.isMinor),
+          guardian_name: row.guardianName || null, guardian_relation: row.guardianRelation || null,
+          disability_status: bool(row.disabilityStatus),
+        }),
+      });
+      const educationCount = await writeChildRows({
+        rows: education, model: 'employee_education',
+        naturalWhere: (row) => ({
+          edu_level: row.eduLevel, institution_name: row.institutionName || null,
+          course_name: row.courseName || null, passing_year: number(row.passingYear),
+        }),
+        mapData: (row) => ({
+          edu_level: row.eduLevel, course_type: row.courseType || null, stream_subject: row.streamSubject || null,
+          course_name: row.courseName || null, institution_name: row.institutionName || null,
+          board_university: row.boardUniversity || null, passing_year: number(row.passingYear),
+          percentage: number(row.percentage), grade: row.grade || null, roll_number: row.rollNumber || null,
+          is_current: bool(row.isCurrent),
+        }),
+      });
+      const previousEmploymentCount = await writeChildRows({
+        rows: previousEmployment, model: 'employee_prev_employment',
+        naturalWhere: (row) => ({ organization_name: row.organizationName || null, joining_date: date(row.joiningDate) }),
+        mapData: (row) => {
+          const ctc = number(row.lastCtc);
+          return {
+            is_fresher: bool(row.isFresher), organization_name: row.organizationName || null,
+            designation: row.designation || null, department: row.department || null,
+            joining_date: date(row.joiningDate), leaving_date: date(row.leavingDate),
+            last_ctc: ctc === null ? null : BigInt(Math.round(ctc * 100)),
+            reason_for_leaving: row.reasonForLeaving || null, reference_name: row.referenceName || null,
+            reference_phone: row.referencePhone || null,
+          };
+        },
+      });
+
+      for (const employeeId of touchedEmployeeIds) {
+        const nominees = await tx.employee_family.findMany({
+          where: { employee_id: employeeId, is_nominee: true, deleted_at: null },
+          select: { nominee_percentage: true },
+        });
+        const total = Math.round(nominees.reduce((sum, row) => sum + (row.nominee_percentage || 0), 0) * 100) / 100;
+        if (total !== 0 && Math.abs(total - 100) >= 0.01) throw new Error('WORKBOOK_NOMINEE_PERCENTAGE_INVALID');
+      }
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId, user_id: actor.userId || null, module: 'employees',
+          action: mode === 'update-only' ? 'bulk_update_xlsx' : 'bulk_upsert_xlsx',
+          record_type: 'employee',
+          new_values: JSON.stringify({
+            mode, created, updated, contactDetails: contacts.length, addresses: addressCount,
+            family: familyCount, education: educationCount, previousEmployment: previousEmploymentCount,
+            approvedBy: actor.approverUserId || null, workbookDigest: actor.fileDigest || null,
+          }),
+          ip_address: actor.ip || null,
+        },
+      });
+      return {
+        created, updated,
+        sheetCounts: {
+          Employees: employees.length, ContactDetails: contacts.length, Addresses: addressCount,
+          Family: familyCount, Education: educationCount, PreviousEmployment: previousEmploymentCount,
+        },
+      };
+    }, { isolationLevel: 'Serializable', maxWait: 10000, timeout: 120000 });
+  },
+
   bulkImport: async (db, companyId, rows, { userId, ip } = {}) => {
     const results = { success: 0, failed: 0, errors: [] };
 
