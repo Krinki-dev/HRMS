@@ -115,7 +115,7 @@ async function consumeProductionRecoveryApprovalNonce(payload, env = process.env
     throw new Error('PRODUCTION_RECOVERY_NONCE_STORE_UNAVAILABLE');
   }
   const stats = await fs.promises.lstat(directory).catch(() => null);
-  if (!stats?.isDirectory() || stats.isSymbolicLink()) {
+  if (!stats?.isDirectory() || stats.isSymbolicLink() || (stats.mode & 0o077) !== 0) {
     throw new Error('PRODUCTION_RECOVERY_NONCE_STORE_UNAVAILABLE');
   }
   const nonceDigest = crypto.createHash('sha256').update(payload.nonce).digest('hex');
