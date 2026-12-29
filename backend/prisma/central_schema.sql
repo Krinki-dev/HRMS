@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS tenants (
   legal_name          TEXT,                                            -- as per MCA/GST
   subdomain           TEXT          NOT NULL UNIQUE,                   -- "pcepl" → pcepl.syntern.in
   custom_domain       TEXT          UNIQUE,                            -- "hr.pcepl.com" (optional)
+  custom_domain_dns_status TEXT NOT NULL DEFAULT 'pending',
+  custom_domain_dns_verified_at TIMESTAMPTZ,
+  custom_domain_dns_provider TEXT,
+  custom_domain_ssl_status TEXT NOT NULL DEFAULT 'pending',
+  custom_domain_ssl_verified_at TIMESTAMPTZ,
+  custom_domain_last_checked_at TIMESTAMPTZ,
   logo_url            TEXT,
   primary_color       TEXT          DEFAULT '#2563eb',
   background_color    TEXT          DEFAULT '#f8fafc',
