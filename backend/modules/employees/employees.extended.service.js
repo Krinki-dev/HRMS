@@ -205,7 +205,6 @@ async function lockCompanyEmployee(tx, companyId, employeeId) {
     SELECT id FROM employees
     WHERE id = ${employeeId}
       AND company_id = ${companyId}
-      AND status = 'active'
       AND deleted_at IS NULL
     FOR SHARE
   `;
