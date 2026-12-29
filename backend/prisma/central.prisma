@@ -120,7 +120,7 @@ model backup_retention_holds {
   released_at    DateTime? @db.Timestamptz
   release_reason String?
 
-  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "backup_retention_holds_tenant_fk")
 
   @@index([tenant_id, released_at])
 }
@@ -134,7 +134,7 @@ model backup_retention_archive_evidence {
   sha256      String
   verified_at DateTime @default(now()) @db.Timestamptz
 
-  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "backup_retention_archive_tenant_fk")
 
   @@unique([tenant_id, backup_year, provider])
   @@index([tenant_id, backup_year])
