@@ -47,6 +47,9 @@ export const adminApi = {
   verifyTenantDomain: (id) =>
     api.post(`/platform/admin/tenants/${id}/domain-verification`).then(r => r.data),
 
+  provisionTenantCloudflareDns: (id) =>
+    api.post(`/platform/admin/tenants/${id}/domain-verification/cloudflare`).then(r => r.data),
+
   suspendTenant: (id, reason = '') =>
     api.post(`/platform/admin/tenants/${id}/suspend`, { reason }).then(r => r.data),
 
