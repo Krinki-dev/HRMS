@@ -160,6 +160,13 @@ function isMappedCustomDomainHost(tenant, hostname) {
 async function enforceCustomDomainReadiness(tenant, hostname, req, res) {
   const domain = isMappedCustomDomainHost(tenant, hostname);
   if (!domain) return true;
+  // Persisted ownership state prevents a transient DNS answer or stale process cache
+  // from activating a newly mapped or changed custom domain.
+  if (tenant.custom_domain_dns_status !== 'verified' || !tenant.custom_domain_dns_verified_at) {
+    sendError(res, ERROR_CODES.NOT_FOUND,
+      'Custom domain ownership is not verified for this tenant. Complete the DNS ownership challenge first.', 404);
+    return false;
+  }
   const verified = await verifyTenantDomainRequest({
     tenantId: tenant.id,
     domain,
@@ -310,6 +317,8 @@ const tenantMiddleware = async (req, res, next) => {
     const rows = await withPlatformAdminRLS(centralDB, (tx) => tx.$queryRaw`
       SELECT
         t.id, t.name, t.subdomain, t.custom_domain,
+        t.custom_domain_dns_status, t.custom_domain_dns_verified_at,
+        t.custom_domain_dns_provider, t.custom_domain_ssl_status, t.custom_domain_ssl_verified_at,
         t.db_mode, t.db_url, t.is_active, t.is_setup_complete,
         t.schema_name, t.storage_tier, t.storage_status,
         t.local_db_type, t.local_db_host, t.local_db_port,
