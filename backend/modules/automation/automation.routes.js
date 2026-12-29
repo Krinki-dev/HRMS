@@ -22,6 +22,7 @@ const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { scanBuffer } = require('../../shared/utils/clamavScanner');
 const { updateCompanyTask } = require('./taskOwnership');
+const requireVerifiedUidaiPayload = require('./kyc/requireVerifiedUidaiPayload');
 
 router.use(auth);
 router.use(requireCompanyContext);
@@ -411,11 +412,12 @@ router.post('/kyc/upload-xml',
   }
 );
 
-router.post('/kyc/save-after-review', requireUidaiPortalRelease, async (req, res) => {
+router.post('/kyc/save-after-review', requireUidaiPortalRelease, requireVerifiedUidaiPayload, async (req, res) => {
   if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    const { kycData, aadhaarHash, method = 'xml_upload', mode = 'direct' } = req.body;
+    const { kycData, aadhaarHash, mode = 'direct' } = req.uidaiVerifiedKyc;
+    const method = 'xml_upload';
     if (!kycData || !aadhaarHash)
       return sendError(res, ERROR_CODES.VALIDATION, 'kycData and aadhaarHash required', 400);
     const { encrypt } = require('../../shared/utils/encryption');
