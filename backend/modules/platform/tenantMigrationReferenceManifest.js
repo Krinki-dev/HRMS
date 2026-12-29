@@ -517,6 +517,7 @@ const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
   {
     id: 'shift_swap_requests.requester+target+shifts',
     table: 'shift_swap_requests',
+    scopeColumn: 'company_id',
     scopeAlias: 'requesterEmployee',
     parents: [
       { alias: 'requesterEmployee', table: 'employees', childColumns: ['requester_employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
