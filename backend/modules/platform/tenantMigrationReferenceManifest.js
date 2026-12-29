@@ -514,6 +514,29 @@ const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
   { id: 'company_document_reviews.reviewer_id', disposition: 'retain_central_platform_actor', reason: 'Reviewer UUID is a Central platform-admin actor reference without a declared Operational-user relation; preserve unchanged in Central.' },
   { id: 'tenant_migration_jobs.requested_by_email', disposition: 'retain_central_audit_label', reason: 'Email is a non-relational audit label; preserve unchanged in the Central migration ledger.' },
   { id: 'platform_admin_audit_logs.actor_user_id/target_id', disposition: 'retain_central_audit_history', reason: 'Central platform audit actors and polymorphic targets remain in Central; no Operational copy or ID rewrite is performed.' },
+  {
+    id: 'shift_swap_requests.requester+target+shifts',
+    table: 'shift_swap_requests',
+    scopeAlias: 'requesterEmployee',
+    parents: [
+      { alias: 'requesterEmployee', table: 'employees', childColumns: ['requester_employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'targetEmployee', table: 'employees', childColumns: ['target_employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'requesterShift', table: 'shifts', childColumns: ['requester_shift_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'targetShift', table: 'shifts', childColumns: ['target_shift_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'GAP-0073 Operational schema and additive migration: both employees and both shifts on the swap must belong to the request company.',
+  },
+  {
+    id: 'employee_shift_overrides.employee+shift+swap_request',
+    table: 'employee_shift_overrides',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'shift', table: 'shifts', childColumns: ['shift_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'swapRequest', table: 'shift_swap_requests', childColumns: ['shift_swap_request_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'GAP-0073 Operational schema and additive migration: date override employee, shift and source request must share the same company.',
+  },
 ]);
 
 const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
