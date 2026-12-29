@@ -123,6 +123,18 @@ BEGIN
     ALTER TABLE public.tenants ADD CONSTRAINT tenants_provisioning_attempts_nonnegative
       CHECK (provisioning_attempts >= 0);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tenants_custom_domain_dns_status_check' AND conrelid='public.tenants'::regclass) THEN
+    ALTER TABLE public.tenants ADD CONSTRAINT tenants_custom_domain_dns_status_check
+      CHECK (custom_domain_dns_status IN ('pending', 'verified', 'failed'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tenants_custom_domain_ssl_status_check' AND conrelid='public.tenants'::regclass) THEN
+    ALTER TABLE public.tenants ADD CONSTRAINT tenants_custom_domain_ssl_status_check
+      CHECK (custom_domain_ssl_status IN ('pending', 'provisioning', 'active', 'failed'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tenants_custom_domain_dns_provider_check' AND conrelid='public.tenants'::regclass) THEN
+    ALTER TABLE public.tenants ADD CONSTRAINT tenants_custom_domain_dns_provider_check
+      CHECK (custom_domain_dns_provider IS NULL OR custom_domain_dns_provider IN ('customer', 'cloudflare'));
+  END IF;
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_tenants_storage_lifecycle
