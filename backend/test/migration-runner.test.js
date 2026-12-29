@@ -174,3 +174,18 @@ test('baseline adoption records an immutable checksum ledger through the reviewe
   assert.equal(inserts.filter((sql) => sql.includes('hrms_operational_schema_migrations')).length, 2);
   assert.equal(inserts.filter((sql) => sql.includes('hrms_operational_schema_baselines')).length, 1);
 });
+
+
+test('current Central and Operational manifests resolve every migration and preserve retention SQL integrity', () => {
+  const root = path.resolve(__dirname, '../db-migrations');
+  const operational = readMigrationFiles(path.join(root, 'operational'));
+  const central = readMigrationFiles(path.join(root, 'central'));
+  assert.equal(operational.length, 15);
+  assert.equal(central.length, 19);
+
+  const retention = central.find((migration) => migration.name === '20261229000100_backup_retention_policy.sql');
+  assert.ok(retention, 'Central retention migration must be loaded from its manifest');
+  assert.match(retention.sql, /CHECK \(sha256 ~ '\^\[0-9a-f\]\{64\}\$'\)/);
+  assert.match(retention.sql.trim(), /COMMIT;$/);
+  assert.doesNotMatch(retention.sql, /COMMIT;\s*\),/);
+});
