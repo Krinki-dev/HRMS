@@ -124,6 +124,38 @@ app.use((req, res, next) => {
 });
 
 app.get('/health', (_req, res) => res.json({ success: true, message: `${THEME.ICONS.SUCCESS} HRMS System Online` }));
+
+// Readiness is distinct from liveness: traffic should not be routed until the
+// central control-plane database and required authentication secrets are ready.
+app.get('/ready', async (_req, res) => {
+  const checks = {
+    environment: Boolean(
+      process.env.JWT_ACCESS_SECRET && process.env.JWT_ACCESS_SECRET.length >= 32
+      && process.env.JWT_REFRESH_SECRET && process.env.JWT_REFRESH_SECRET.length >= 32
+      && process.env.ENCRYPTION_KEY && process.env.ENCRYPTION_KEY.length >= 16
+      && !['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'ENCRYPTION_KEY']
+        .some((name) => String(process.env[name] || '').includes('REPLACE_WITH'))
+    ),
+    centralDatabase: false,
+  };
+
+  if (checks.environment) {
+    try {
+      const { centralPrisma } = require('./shared/utils/centralPrisma');
+      await centralPrisma.$queryRaw`SELECT 1`;
+      checks.centralDatabase = true;
+    } catch (error) {
+      logger.warn('[Readiness] Central database check failed', { error: error.message });
+    }
+  }
+
+  const ready = Object.values(checks).every(Boolean);
+  return res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: ready ? 'ready' : 'not_ready',
+    checks,
+  });
+});
 // Employee photos must be delivered only through the authenticated,
 // company-scoped /employees/:id/photo controller; never expose their disk path.
 app.use('/uploads/employees', (_req, res) => res.status(404).end());
