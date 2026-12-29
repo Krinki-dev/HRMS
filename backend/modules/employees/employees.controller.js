@@ -57,6 +57,8 @@ const wrap = (fn) => async (req, res) => {
       return sendError(res, ERROR_CODES.FORBIDDEN, 'The employee must grant photo consent before a photo can be uploaded.', 403);
     if (e.message === 'PHOTO_WITHDRAWAL_CLEANUP_FAILED')
       return sendError(res, ERROR_CODES.SERVER, 'Consent was withdrawn and the photo was removed from the profile, but storage cleanup needs administrator attention.', 503);
+    if (e.message === 'PHOTO_CONSENT_AUDIT_FAILED' || e.message === 'PHOTO_CONSENT_AUDIT_ACTOR_REQUIRED')
+      return sendError(res, ERROR_CODES.SERVER, 'Photo consent or update could not be safely recorded. Please retry.', 503);
     if (e.message === 'MALWARE_DETECTED')
       return sendError(res, ERROR_CODES.VALIDATION, 'The uploaded document failed malware scanning.', 422);
     if (['MALWARE_SCANNER_NOT_CONFIGURED', 'MALWARE_SCANNER_TIMEOUT', 'MALWARE_SCANNER_INVALID_RESPONSE', 'MALWARE_SCANNER_UNAVAILABLE'].includes(e.message))
