@@ -10,6 +10,8 @@ const { decrypt } = require('../../shared/utils/encryption');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { buildSmtpTransportOptions } = require('../platform/smtpTransportOptions');
 const configService = require('./notification.config.service');
+const feedController = require('./notifications.controller');
+const requireAttendancePolicyAdminRole = require('../../shared/middleware/requireAttendancePolicyAdminRole');
 
 const can = (action) => checkPermission('settings', action);
 
@@ -197,4 +199,12 @@ router.post('/notifications/test-sms', auth, requireCompanyContext, can('edit'),
     return sendError(res, ERROR_CODES.SERVER, `SMS test failed: ${err.message}`, 500);
   }
 });
+// In-app announcement feed. Reads are available to authenticated company users;
+ // only trusted policy administrators may publish to a company or selected users.
+router.get('/feed', auth, requireCompanyContext, feedController.list);
+router.get('/feed/unread-count', auth, requireCompanyContext, feedController.unreadCount);
+router.post('/feed/read-all', auth, requireCompanyContext, feedController.markAllRead);
+router.post('/feed/:id/read', auth, requireCompanyContext, feedController.markRead);
+router.post('/feed', auth, requireCompanyContext, requireAttendancePolicyAdminRole, feedController.send);
+
 module.exports = router;
