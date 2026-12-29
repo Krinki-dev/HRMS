@@ -5,12 +5,14 @@ import './ESSLayout.css';
 const NAV = [
   { path: '/ess/dashboard',   icon: '▦', label: 'My dashboard'  },
   { path: '/ess/leave-apply', icon: '◈', label: 'Apply leave'   },
+  { path: '/ess/shift-swaps', icon: '⇄', label: 'Shift swaps'     },
   { path: '/ess/payslips',    icon: '₹', label: 'My payslips'   },
 ];
 
 const PAGE_META = {
   '/ess/dashboard':   { title: 'My dashboard',  sub: 'Your personal overview'          },
   '/ess/leave-apply': { title: 'Apply leave',   sub: 'Submit and track leave requests'  },
+  '/ess/shift-swaps': { title: 'Shift swaps', sub: 'Request and approve one-day shift exchanges' },
   '/ess/payslips':    { title: 'My payslips',   sub: 'Salary slips & tax documents'     },
 };
 
