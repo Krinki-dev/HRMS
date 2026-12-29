@@ -20,7 +20,8 @@ const WORKBOOK_APPROVAL_TTL_MS = 15 * 60 * 1000;
 function createWorkbookApprovalToken({ companyId, userId, fileDigest, mode }) {
   const secret = process.env.JWT_ACCESS_SECRET;
   if (!secret) throw new Error('WORKBOOK_APPROVAL_SIGNING_UNAVAILABLE');
-  const payload = Buffer.from(JSON.stringify({ companyId, userId, fileDigest, mode, expiresAt: Date.now() + WORKBOOK_APPROVAL_TTL_MS })).toString('base64url');
+  const nonce = crypto.randomBytes(18).toString('hex');
+  const payload = Buffer.from(JSON.stringify({ companyId, userId, fileDigest, mode, nonce, expiresAt: Date.now() + WORKBOOK_APPROVAL_TTL_MS })).toString('base64url');
   const signature = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return payload + '.' + signature;
 }
@@ -555,12 +556,12 @@ module.exports = {
         const approval = verifyWorkbookApprovalToken(req.body?.previewToken);
         if (approval.companyId !== req.user.companyId || approval.fileDigest !== actualDigest || approval.mode !== mode) return sendError(res, ERROR_CODES.CONFLICT, 'The approval token does not match this company, workbook or import mode. Preview again.', 409);
         if (!approval.userId || approval.userId === req.user.id) return sendError(res, ERROR_CODES.FORBIDDEN, 'A different authorized user must approve and commit update/upsert imports.', 403);
-        result = await svc.applyWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode, { ...actor(req), approverUserId: req.user.id, fileDigest: actualDigest });
+        result = await svc.applyWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode, { ...actor(req), approverUserId: req.user.id, fileDigest: actualDigest, approvalNonce: approval.nonce });
       }
       sendSuccess(res, { ...result, fileDigest: actualDigest, mode }, 'Workbook import committed: ' + (result.created || 0) + ' created, ' + (result.updated || 0) + ' updated.', 201);
     } catch (error) {
       const message = error.message || 'Workbook import failed.';
-      if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE', 'INVALID_WORKBOOK_ROWS', 'INVALID_EMPLOYMENT_STATUS_TRANSITION', 'WORKBOOK_JOINING_DATE_IMMUTABLE'].includes(message)) return sendError(res, ERROR_CODES.VALIDATION, message, 400);
+      if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE', 'INVALID_WORKBOOK_ROWS', 'INVALID_EMPLOYMENT_STATUS_TRANSITION', 'WORKBOOK_JOINING_DATE_IMMUTABLE', 'WORKBOOK_APPROVAL_REPLAYED'].includes(message)) return sendError(res, ERROR_CODES.VALIDATION, message, 400);
       if (message === 'WORKBOOK_APPROVAL_REQUIRED' || message === 'WORKBOOK_APPROVAL_EXPIRED') return sendError(res, ERROR_CODES.FORBIDDEN, message === 'WORKBOOK_APPROVAL_EXPIRED' ? 'Workbook approval expired. Generate a fresh preview.' : 'A valid second-person approval is required.', 403);
       if (message === 'WORKBOOK_APPROVAL_SIGNING_UNAVAILABLE') return sendError(res, ERROR_CODES.SERVER, 'Secure workbook approval is unavailable. Configure the access-token signing secret.', 503);
       throw error;

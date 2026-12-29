@@ -1390,6 +1390,9 @@ const employeeService = {
       if (mode === 'update-only' && !byCode.has(key)) return [{
         sheet: 'Employees', row: index + 2, field: 'employeeCode', message: 'Employee Code does not match an existing active employee in this company.',
       }];
+      if (mode === 'upsert' && byCode.has(key) && row.dateOfJoining) return [{
+        sheet: 'Employees', row: index + 2, field: 'dateOfJoining', message: 'Date of Joining cannot be changed for an existing employee through workbook import.',
+      }];
       if (mode === 'upsert' && !byCode.has(key) && (!String(row.firstName || '').trim() || !String(row.lastName || '').trim())) return [{
         sheet: 'Employees', row: index + 2, field: 'firstName/lastName', message: 'First Name and Last Name are required when upsert creates a new employee.',
       }];
@@ -1418,6 +1421,17 @@ const employeeService = {
     if (codeKeys.some((code) => !code) || new Set(codeKeys).size !== codeKeys.length) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
 
     return db.$transaction(async (tx) => {
+      const approvalAction = mode === 'update-only' ? 'bulk_update_xlsx' : 'bulk_upsert_xlsx';
+      if (actor.approvalNonce) {
+        const priorApproval = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId, module: 'employees', action: approvalAction,
+            new_values: { contains: actor.approvalNonce },
+          },
+          select: { id: true },
+        });
+        if (priorApproval) throw new Error('WORKBOOK_APPROVAL_REPLAYED');
+      }
       const existingRows = await tx.employees.findMany({
         where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' }, deleted_at: null },
       });
@@ -1653,7 +1667,7 @@ const employeeService = {
           new_values: JSON.stringify({
             mode, created, updated, contactDetails: contacts.length, addresses: addressCount,
             family: familyCount, education: educationCount, previousEmployment: previousEmploymentCount,
-            approvedBy: actor.approverUserId || null, workbookDigest: actor.fileDigest || null,
+            approvedBy: actor.approverUserId || null, workbookDigest: actor.fileDigest || null, approvalNonce: actor.approvalNonce || null,
           }),
           ip_address: actor.ip || null,
         },
