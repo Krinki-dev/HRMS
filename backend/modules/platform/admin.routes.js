@@ -423,9 +423,12 @@ router.get('/tenants/:id/domain-verification', async (req, res) => {
   if (!isValidTenantId(tenantId)) return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
   try {
     const rows = await getCentral().$queryRaw`
-      SELECT custom_domain FROM tenants
-      WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
-      LIMIT 1
+      SELECT custom_domain, custom_domain_dns_status, custom_domain_dns_verified_at,
+             custom_domain_dns_provider, custom_domain_ssl_status, custom_domain_ssl_verified_at,
+             custom_domain_last_checked_at
+        FROM tenants
+       WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+       LIMIT 1
     `;
     if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
     const domain = normalizeCustomDomain(rows[0].custom_domain);
@@ -434,9 +437,14 @@ router.get('/tenants/:id/domain-verification', async (req, res) => {
     return sendSuccess(res, {
       domain,
       dns: challenge,
-      dnsOwnershipVerified: false,
-      sslStatus: 'pending',
-      activationAllowed: false,
+      dnsOwnershipVerified: rows[0].custom_domain_dns_status === 'verified',
+      dnsStatus: rows[0].custom_domain_dns_status || 'pending',
+      dnsVerifiedAt: rows[0].custom_domain_dns_verified_at,
+      dnsProvider: rows[0].custom_domain_dns_provider,
+      sslStatus: rows[0].custom_domain_ssl_status || 'pending',
+      sslVerifiedAt: rows[0].custom_domain_ssl_verified_at,
+      lastCheckedAt: rows[0].custom_domain_last_checked_at,
+      activationAllowed: rows[0].custom_domain_dns_status === 'verified' && rows[0].custom_domain_ssl_status === 'active',
     });
   } catch (error) {
     const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.message || '')) ? error.message : 'DOMAIN_VERIFICATION_UNAVAILABLE';
@@ -468,6 +476,19 @@ router.post('/tenants/:id/domain-verification', async (req, res) => {
     } catch (error) {
       if (!['ENODATA', 'ENOTFOUND', 'NXDOMAIN'].includes(String(error?.code || '').toUpperCase())) throw error;
     }
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await tx.$executeRaw`
+        UPDATE public.tenants
+           SET custom_domain_dns_status = ${verified ? 'verified' : 'failed'},
+               custom_domain_dns_verified_at = ${verified ? new Date() : null},
+               custom_domain_dns_provider = 'customer',
+               custom_domain_ssl_status = 'pending',
+               custom_domain_ssl_verified_at = NULL,
+               custom_domain_last_checked_at = NOW(),
+               updated_at = NOW()
+         WHERE id = ${tenantId}::uuid AND custom_domain = ${domain} AND deleted_at IS NULL
+      `;
+    });
     await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
       action: 'tenant.custom_domain.dns_verification_checked',
       targetType: 'tenant',
@@ -507,6 +528,19 @@ router.post('/tenants/:id/domain-verification/cloudflare', async (req, res) => {
     const challenge = buildDomainVerificationChallenge(tenantId, domain);
     const result = await ensureCloudflareTxtChallenge({
       tenantId, domain, recordName: challenge.recordName, recordValue: challenge.recordValue,
+    });
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      await tx.$executeRaw`
+        UPDATE public.tenants
+           SET custom_domain_dns_status = 'pending',
+               custom_domain_dns_verified_at = NULL,
+               custom_domain_dns_provider = 'cloudflare',
+               custom_domain_ssl_status = 'pending',
+               custom_domain_ssl_verified_at = NULL,
+               custom_domain_last_checked_at = NOW(),
+               updated_at = NOW()
+         WHERE id = ${tenantId}::uuid AND custom_domain = ${domain} AND deleted_at IS NULL
+      `;
     });
     await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
       action: 'tenant.custom_domain.cloudflare_txt_provisioned',
