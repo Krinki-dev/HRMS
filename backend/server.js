@@ -130,9 +130,11 @@ app.get('/health', (_req, res) => res.json({ success: true, message: `${THEME.IC
 app.get('/ready', async (_req, res) => {
   const checks = {
     environment: Boolean(
-      process.env.JWT_ACCESS_SECRET && process.env.JWT_ACCESS_SECRET.length >= 32
-      && process.env.JWT_REFRESH_SECRET && process.env.JWT_REFRESH_SECRET.length >= 32
-      && process.env.ENCRYPTION_KEY && process.env.ENCRYPTION_KEY.length >= 16
+      process.env.JWT_ACCESS_SECRET && process.env.JWT_REFRESH_SECRET && process.env.ENCRYPTION_KEY
+      && (process.env.NODE_ENV !== 'production'
+        || (process.env.JWT_ACCESS_SECRET.length >= 32
+          && process.env.JWT_REFRESH_SECRET.length >= 32
+          && process.env.ENCRYPTION_KEY.length >= 16))
       && !['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'ENCRYPTION_KEY']
         .some((name) => String(process.env[name] || '').includes('REPLACE_WITH'))
     ),
