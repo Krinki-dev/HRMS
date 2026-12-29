@@ -84,9 +84,9 @@ router.get('/plans', async (req, res) => {
 
 router.post('/plans/calculate', async (req, res) => {
   try {
-    const { planSlug, selectedAddons, billingMonths, employeeCount, promoCode } = req.body;
+    const { planSlug, selectedAddons, billingMonths, employeeCount, promoCode, retentionYears = 8 } = req.body;
     if (!planSlug) return sendError(res, ERROR_CODES.VALIDATION, 'planSlug required', 400);
-    const result = await svc.calculatePrice({ planSlug, selectedAddons, billingMonths, employeeCount, promoCode });
+    const result = await svc.calculatePrice({ planSlug, selectedAddons, billingMonths, employeeCount, promoCode, retentionYears });
     return sendSuccess(res, result);
   } catch (err) {
     const message = String(err?.message || 'Calculation failed');
