@@ -59,7 +59,6 @@ const ctrl = {
 
   checkIn: async (req, res) => {
     try {
-      // Self-service check-in is server-authoritative: ignore client time, location and IP metadata.
       const data = await svc.checkIn(req.db, req.user.companyId, req.user.employeeId);
       sendSuccess(res, data, data.message, 201);
     } catch (e) {

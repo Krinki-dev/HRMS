@@ -1,7 +1,7 @@
 # 13 — ATTENDANCE FLOWS
 > Part of HRMS Blueprint | [← Back to Index](./00_INDEX.md)
 > Format: FE = Frontend | BE = Backend | DB = Database
-> Last Updated: December 2026
+> Last Updated: June 2026
 
 ---
 
@@ -128,10 +128,11 @@
 | Show current time (live clock) | | |
 | Show today's status: Not Checked In | GET /api/v1/attendance/today | READ: attendance WHERE employee_id = ? AND date = today |
 | Large "Check In" button | | |
-| No browser geolocation or client IP is requested or collected | | |
-| POST /api/v1/attendance/checkin (empty body) | | |
-| | Resolve employee and company from authenticated server context; ignore client-supplied identity/time/location/IP | |
+| Get browser geolocation (if GPS enabled in settings) | | |
+| POST /api/v1/attendance/checkin | | |
+| Send: { timestamp, latitude, longitude, ipAddress } | | |
 | | Verify employee is active | READ: employees.status |
+| | Check IP restriction (if configured) | READ: company_settings.ip_whitelist |
 | | Verify not already checked in | READ: attendance WHERE date = today AND check_in IS NOT NULL |
 | | Get server timestamp (IST) | |
 | | Get employee's shift for today | READ: employee_shifts |
@@ -151,8 +152,8 @@
 | Show checked-in time | | |
 | Show hours worked so far (live counter) | | |
 | "Check Out" button | | |
-| POST /api/v1/attendance/checkout (empty body) | | |
-| No client timestamp, browser location or IP metadata is sent or stored | | |
+| POST /api/v1/attendance/checkout | | |
+| Send: { timestamp, latitude, longitude } | | |
 | | Verify checked in today | READ: attendance WHERE date = today AND check_in IS NOT NULL |
 | | Get server timestamp | |
 | | Calculate working_hours | |
@@ -161,8 +162,6 @@
 | | Return: { checkOutTime, workingHours, overtime } | |
 | Show summary: "Total hours: X hrs Y min" | | |
 | Show overtime if any: "OT: X hrs" | | |
-
-**Self-service punch privacy and API contract:** Check-in and check-out use the authenticated employee/company context and server clock. The browser sends no timestamp, GPS coordinates or IP address. The controller does not forward request-body metadata; the service explicitly stores NULL in the legacy `location_lat`, `location_lng` and `ip_address` fields. No location/IP-based attendance restriction is represented as active. Do not enable collection until a documented lawful purpose, notice, consent/other valid legal basis, minimization, retention and access policy is approved.
 
 ---
 ---

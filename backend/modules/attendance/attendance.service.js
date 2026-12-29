@@ -284,7 +284,6 @@ const attendanceService = {
       isLate = nowMin > (sh * 60 + sm + grace);
     }
 
-    // Privacy by default: do not collect browser coordinates or request IP without an approved policy and consent flow.
     const attendanceData = {
       check_in: now,
       status: 'present',
