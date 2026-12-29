@@ -60,6 +60,15 @@ export default function AdminDomains() {
     onError: (e) => toast.error(e.response?.data?.message || 'Unable to create DNS instructions'),
   });
 
+  const cloudflareM = useMutation({
+    mutationFn: (id) => adminApi.provisionTenantCloudflareDns(id),
+    onSuccess: (res) => {
+      const result = res?.data ?? res;
+      toast.success(result?.created ? 'Cloudflare TXT record created' : 'Cloudflare TXT record already exists');
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Cloudflare DNS setup unavailable'),
+  });
+
   const verifyM = useMutation({
     mutationFn: (id) => adminApi.verifyTenantDomain(id),
     onSuccess: (res, id) => {
@@ -134,6 +143,9 @@ export default function AdminDomains() {
                           </button>
                           <button type="button" className="btn-sm" onClick={() => verifyM.mutate(t.id)} disabled={verifyM.isPending}>
                             Verify DNS
+                          </button>
+                          <button type="button" className="btn-sm" onClick={() => cloudflareM.mutate(t.id)} disabled={cloudflareM.isPending}>
+                            Set up Cloudflare DNS
                           </button>
                         </div>
                         <div style={{ marginTop: 4 }}>SSL is not verified and this mapping is not activation-approved.</div>
