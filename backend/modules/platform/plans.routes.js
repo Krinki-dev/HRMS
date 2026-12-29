@@ -90,7 +90,7 @@ router.post('/plans/calculate', async (req, res) => {
     return sendSuccess(res, result);
   } catch (err) {
     const message = String(err?.message || 'Calculation failed');
-    const validation = /^(A valid plan|Billing period|Employee count|Selected add-ons|Duplicate add-ons|Selected plan|Module |Pricing is not configured|Discount configuration|Promo code|Calculated )/.test(message);
+    const validation = /^(A valid plan|Billing period|Employee count|Selected add-ons|Duplicate add-ons|Selected plan|Module |Pricing is not configured|Backup retention|Select the paid backup retention|Discount configuration|Promo code|Calculated )/.test(message);
     return sendError(res, validation ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER,
       validation ? message : 'Calculation failed', validation ? 400 : 500);
   }
