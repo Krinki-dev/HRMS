@@ -146,7 +146,7 @@ test('Employee attendance, self-profile, Payslips, leave application and TDS dec
   await page.getByText('Declaration saved!', { exact: true }).waitFor({ state: 'visible' });
   assert.ok(requested.includes('/api/v1/compliance/tds/declaration'));
   assert.equal(tdsDeclarationSubmission?.regime, 'old');
-  assert.match(tdsDeclarationSubmission?.financialYear || '', /^\\d{4}-\\d{4}$/);
+  assert.match(tdsDeclarationSubmission?.financialYear || '', /^\d{4}-\d{4}$/);
   assert.equal(tdsDeclarationSubmission?.hraRent, '18000');
   assert.equal(tdsDeclarationSubmission?.landlordPan, 'ABCDE1234F');
   assert.equal(tdsDeclarationSubmission?.section80c, '150000');
