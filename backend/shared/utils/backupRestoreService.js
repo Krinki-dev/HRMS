@@ -11,6 +11,7 @@ const { createGunzip } = require('node:zlib');
 const { Pool } = require('pg');
 const {
   decryptBackupFile,
+  readBackupEncryptionMetadata,
   prepareIsolatedRestoreBucket,
   restoreTenantFilesToIsolatedBucket,
 } = require('./backupService');
@@ -120,6 +121,7 @@ async function restoreBackupToIsolatedDatabase({
   spawnImpl = spawn,
   poolFactory = (config) => new Pool(config),
   decryptFile = decryptBackupFile,
+  evidenceJournal = null,
 }) {
   if (!COMPANY_ID_PATTERN.test(String(companyId || ''))) {
     throw new Error('A valid company UUID is required to decrypt this backup.');
@@ -145,12 +147,43 @@ async function restoreBackupToIsolatedDatabase({
     fileBytesRestored: 0,
     startedAt: new Date().toISOString(),
     stage: 'decrypting',
+    encryptionVersion: null,
+    encryptionKeyId: null,
+    evidenceJournal: evidenceJournal ? 'authenticated_hash_chain' : 'not_requested',
   };
 
+  async function recordRecoveryStage(stage, status = 'completed', details = {}) {
+    recoveryState.stage = stage;
+    if (evidenceJournal) {
+      await evidenceJournal.append({
+        type: 'recovery_stage',
+        tenantId: companyId,
+        stage,
+        status,
+        details,
+      });
+    }
+  }
+
   try {
+    const encryptionMetadata = await readBackupEncryptionMetadata(encryptedPath);
+    recoveryState.encryptionVersion = encryptionMetadata.version;
+    recoveryState.encryptionKeyId = encryptionMetadata.keyId;
+    await recordRecoveryStage('encrypted_artifact_identified', 'completed', {
+      encryptionVersion: encryptionMetadata.version,
+      encryptionKeyId: encryptionMetadata.keyId,
+      algorithm: encryptionMetadata.algorithm,
+    });
     await decryptFile(encryptedPath, companyId, payloadPath);
+    await recordRecoveryStage('artifact_decrypted_and_authenticated');
     recoveryState.stage = 'unpacking_and_checksum_validation';
     const unpacked = await unpackBackupBundle(payloadPath, tempDirectory, companyId);
+    await recordRecoveryStage('bundle_integrity_verified', 'completed', {
+      bundleVersion: unpacked.manifest?.version || 0,
+      manifestSha256: unpacked.manifestSha256 || null,
+      filesIncluded: Boolean(unpacked.manifest?.filesIncluded),
+      fileObjectCount: unpacked.fileArtifacts?.length || 0,
+    });
     recoveryState.fileObjectsIncluded = Boolean(unpacked.manifest?.filesIncluded);
     recoveryState.manifestSha256 = unpacked.manifestSha256 || null;
     let filesBucketPrepared = false;
@@ -182,7 +215,9 @@ async function restoreBackupToIsolatedDatabase({
         expectedTargetDatabaseName: expectedCentralTargetDatabaseName,
       });
       centralSnapshotToRestore = unpacked.centralSnapshot;
-      recoveryState.stage = 'central_target_preflight_complete';
+      await recordRecoveryStage('central_target_preflight_complete', 'completed', {
+        centralDatabase: expectedCentralTargetDatabaseName,
+      });
     }
 
     async function restoreCentralMetadata() {
@@ -268,7 +303,9 @@ async function restoreBackupToIsolatedDatabase({
     }
 
     recoveryState.operationalRestored = true;
-    recoveryState.stage = 'operational_sql_committed';
+    await recordRecoveryStage('operational_sql_committed', 'completed', {
+      operationalDatabase: target.databaseName,
+    });
 
     pool = poolFactory({ connectionString, max: 1, connectionTimeoutMillis: 10000 });
     const verification = await pool.query(`
@@ -297,11 +334,20 @@ async function restoreBackupToIsolatedDatabase({
     recoveryState.operationalSequences = Number(result.sequence_count || 0);
     recoveryState.operationalViews = Number(result.view_count || 0);
     recoveryState.invalidForeignKeys = Number(result.unvalidatedforeignkeycount || result.unvalidatedForeignKeyCount || 0);
-    recoveryState.stage = 'operational_restored';
+    await recordRecoveryStage('operational_restored', 'completed', {
+      tableCount: recoveryState.operationalTables,
+      sequenceCount: recoveryState.operationalSequences,
+      viewCount: recoveryState.operationalViews,
+      invalidForeignKeys: recoveryState.invalidForeignKeys,
+    });
 
     centralRestore = await restoreCentralMetadata();
     recoveryState.centralMetadataRestored = Boolean(centralRestore?.restored);
-    recoveryState.stage = centralRestore ? 'central_metadata_restored' : 'central_metadata_not_in_legacy_backup';
+    await recordRecoveryStage(
+      centralRestore ? 'central_metadata_restored' : 'central_metadata_not_in_legacy_backup',
+      centralRestore ? 'completed' : 'skipped',
+      { centralDatabase: expectedCentralTargetDatabaseName || null },
+    );
 
     let restoredFiles = { restoredFiles: 0, restoredBytes: 0 };
     if (filesBucketPrepared) {
@@ -313,9 +359,18 @@ async function restoreBackupToIsolatedDatabase({
     }
     recoveryState.fileObjectsRestored = restoredFiles.restoredFiles;
     recoveryState.fileBytesRestored = restoredFiles.restoredBytes;
-    recoveryState.stage = 'file_objects_restored';
+    await recordRecoveryStage('file_objects_restored', 'completed', {
+      fileCount: restoredFiles.restoredFiles,
+      byteCount: restoredFiles.restoredBytes,
+      bucket: restoredFiles.targetBucket || restoreFilesBucket || null,
+    });
     recoveryState.status = 'completed';
     recoveryState.completedAt = new Date().toISOString();
+    await recordRecoveryStage('recovery_completed', 'completed', {
+      operationalDatabase: target.databaseName,
+      centralDatabase: expectedCentralTargetDatabaseName || null,
+      fileBucket: restoreFilesBucket || null,
+    });
 
     return {
       restored: true,
@@ -340,6 +395,17 @@ async function restoreBackupToIsolatedDatabase({
     recoveryState.failedAt = new Date().toISOString();
     recoveryState.errorCode = error.code || error.name || 'RESTORE_FAILED';
     error.recoveryEvidence = { ...recoveryState };
+    if (evidenceJournal) {
+      await evidenceJournal.append({
+        type: 'recovery_failed', tenantId: companyId, stage: recoveryState.stage,
+        status: recoveryState.status, errorCode: recoveryState.errorCode,
+        partialSystems: {
+          operational: recoveryState.operationalRestored,
+          central: recoveryState.centralMetadataRestored,
+          fileObjects: recoveryState.fileObjectsRestored,
+        },
+      }).catch(() => {});
+    }
     throw error;
   } finally {
     if (pool) await pool.end().catch(() => {});
