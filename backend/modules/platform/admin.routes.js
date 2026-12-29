@@ -691,7 +691,7 @@ router.put('/tenants/:id', async (req, res) => {
     set('plan_expires_at',  normalizedPlanExpiresAt);
     set('max_employees',    normalizedMaxEmployees);
     if (customDomain !== undefined) {
-      const domainParam = `${idx++}`;
+      const domainParam = `$${idx++}`;
       setParts.push(`custom_domain = ${domainParam}`);
       params.push(normalizedCustomDomain);
       // Any actual domain change invalidates previous ownership and certificate state.
