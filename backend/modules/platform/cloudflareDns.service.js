@@ -74,7 +74,7 @@ async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, reco
   let cname = null;
   if (cnameTarget) {
     if (!DOMAIN_RE.test(cnameTarget)) throw new Error('CLOUDFLARE_CNAME_TARGET_INVALID');
-    const cnameQuery = '?type=CNAME&name=' + encodeURIComponent(normalizedDomain) + '&per_page=100';
+    const cnameQuery = '?name=' + encodeURIComponent(normalizedDomain) + '&per_page=100';
     const cnameRecords = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + cnameQuery, { method: 'GET' }, env);
     const matching = Array.isArray(cnameRecords)
       ? cnameRecords.find((record) => record.type === 'CNAME' && record.name === normalizedDomain && String(record.content || '').toLowerCase().replace(/\\.$/, '') === cnameTarget)
