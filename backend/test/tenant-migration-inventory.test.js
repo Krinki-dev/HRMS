@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, buildAnnouncementAudienceReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
-const { OPERATIONAL_MODEL_MANIFEST } = require('../modules/platform/tenantMigrationModelManifest');
-const { OPERATIONAL_PRISMA_RELATIONS } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
+const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('../modules/platform/tenantMigrationModelManifest');
+const { OPERATIONAL_COMPOUND_REFERENCES } = require('../modules/platform/tenantMigrationReferenceManifest');
+const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
 
 test('classifies direct company tables and descendants through foreign keys', () => {
   const result = classifyTenantTables({
@@ -289,7 +290,32 @@ test('classifies keyed OTP, global reference and retained shared tables explicit
   assert.equal(result.sync_conflict_logs.scope, 'retained_shared');
 });
 
-test('all 88 Operational models have a deterministic explicit ownership disposition', () => {
+test('Operational and Central inventory manifests include current schema models and relation snapshots', () => {
+  assert.equal(OPERATIONAL_MODEL_MANIFEST.length, 91);
+  assert.equal(CENTRAL_MODEL_MANIFEST.length, 23);
+  assert.equal(MODEL_MANIFEST_SNAPSHOT.operationalModelCount, OPERATIONAL_MODEL_MANIFEST.length);
+  assert.equal(MODEL_MANIFEST_SNAPSHOT.centralModelCount, CENTRAL_MODEL_MANIFEST.length);
+  assert.equal(OPERATIONAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.operationalRelationCount);
+  assert.equal(CENTRAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.centralRelationCount);
+  for (const name of ['shift_swap_requests', 'employee_shift_overrides', 'leave_policy_versions']) {
+    assert.ok(OPERATIONAL_MODEL_MANIFEST.some((model) => model.name === name), name + ' must be inventoried');
+  }
+  for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence', 'tenant_migration_job_state']) {
+    assert.ok(CENTRAL_MODEL_MANIFEST.some((model) => model.name === name), name + ' must be inventoried');
+  }
+});
+
+test('GAP-0073 shift swap and override references are same-company compound checks', () => {
+  const swap = OPERATIONAL_COMPOUND_REFERENCES.find((item) => item.table === 'shift_swap_requests');
+  const override = OPERATIONAL_COMPOUND_REFERENCES.find((item) => item.table === 'employee_shift_overrides');
+  assert.equal(swap.parents.length, 4);
+  assert.equal(override.parents.length, 3);
+  for (const reference of [swap, override]) {
+    assert.ok(reference.parents.every((parent) => parent.companyColumn === 'company_id' && parent.nullable === false));
+  }
+});
+
+test('all 91 Operational models have a deterministic explicit ownership disposition', () => {
   const tables = OPERATIONAL_MODEL_MANIFEST.map((model) => model.name);
   const columns = OPERATIONAL_MODEL_MANIFEST
     .filter((model) => model.expectedScope === 'direct' || model.expectedScope === 'root')
@@ -315,7 +341,7 @@ test('all 88 Operational models have a deterministic explicit ownership disposit
       actual: result[model.name]?.scope,
     }));
   assert.deepEqual(mismatches, []);
-  assert.equal(Object.keys(result).length, 88);
+  assert.equal(Object.keys(result).length, 91);
 });
 
 test('builds employee-mediated reference checks with missing and cross-employee detection', () => {
