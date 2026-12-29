@@ -39,6 +39,18 @@ const lockCompanyEmployee = async (tx, companyId, employeeId) => {
 };
 
 const getEffectiveShift = async (db, employeeId, companyId, date) => {
+  // Approved one-day swap overrides take precedence over the standing roster.
+  if (db.employee_shift_overrides?.findFirst) {
+    const override = await db.employee_shift_overrides.findFirst({
+      where: {
+        employee_id: employeeId,
+        shift_date: date,
+        shift: { company_id: companyId, deleted_at: null, is_active: true },
+      },
+      include: { shift: true },
+    });
+    if (override?.shift) return override.shift;
+  }
   if (!db.employee_shifts?.findFirst) return null;
   const assignment = await db.employee_shifts.findFirst({
     where: {
@@ -264,17 +276,8 @@ const attendanceService = {
 
     let isLate = false;
     const shiftDate = new Date(today);
-    const empShift = await tx.employee_shifts.findFirst({
-      where: {
-        employee_id: employeeId,
-        deleted_at: null,
-        effective_from: { lte: shiftDate },
-        OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
-        shift: { company_id: companyId, deleted_at: null, is_active: true },
-      },
-      include: { shift: true },
-      orderBy: { effective_from: 'desc' },
-    });
+    const effectiveShift = await getEffectiveShift(tx, employeeId, companyId, shiftDate);
+    const empShift = effectiveShift ? { shift: effectiveShift } : null;
 
     if (empShift?.shift?.start_time) {
       const [sh, sm] = empShift.shift.start_time.split(':').map(Number);
@@ -339,17 +342,8 @@ const attendanceService = {
     let overtimeHours = 0;
     let isEarlyDeparture = false;
     const shiftDate = new Date(today);
-    const empShift = await tx.employee_shifts.findFirst({
-      where: {
-        employee_id: employeeId,
-        deleted_at: null,
-        effective_from: { lte: shiftDate },
-        OR: [{ effective_to: null }, { effective_to: { gte: shiftDate } }],
-        shift: { company_id: companyId, deleted_at: null, is_active: true },
-      },
-      include: { shift: true },
-      orderBy: { effective_from: 'desc' },
-    });
+    const effectiveShift = await getEffectiveShift(tx, employeeId, companyId, shiftDate);
+    const empShift = effectiveShift ? { shift: effectiveShift } : null;
 
     if (empShift?.shift) {
       overtimeHours = Math.max(0, workingHours - (empShift.shift.total_hours || 8));
