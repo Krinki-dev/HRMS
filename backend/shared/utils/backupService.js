@@ -593,10 +593,25 @@ async function createTenantFileSnapshot(companyId, destinationDirectory, storage
   return artifacts;
 }
 
+function assertRestoreMinioEndpointAllowed(env = process.env) {
+  const rawEndpoint = String(env.MINIO_ENDPOINT || 'localhost').toLowerCase();
+  const endpoint = rawEndpoint.startsWith('[') && rawEndpoint.endsWith(']')
+    ? rawEndpoint.slice(1, -1)
+    : rawEndpoint;
+  const localEndpoints = new Set(['localhost', '127.0.0.1', '::1']);
+  const allowedEndpoints = new Set(String(env.HRMS_RESTORE_MINIO_ALLOWED_ENDPOINTS || '')
+    .split(',').map((item) => item.trim().toLowerCase()).filter(Boolean));
+  if (!localEndpoints.has(endpoint) && !allowedEndpoints.has(endpoint)) {
+    throw new Error('RESTORE_MINIO_ENDPOINT_NOT_ALLOWLISTED');
+  }
+  return true;
+}
+
 async function prepareIsolatedRestoreBucket(targetBucket, storage = require('./minio')) {
   if (typeof targetBucket !== 'string' || !/^hrms_restore_files_[a-z0-9_-]{3,48}$/.test(targetBucket)) {
     throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EXPLICITLY_ISOLATED');
   }
+  assertRestoreMinioEndpointAllowed();
   await storage.ensureBucket(targetBucket);
   const existing = await new Promise((resolve, reject) => {
     let found = false;
@@ -921,4 +936,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, prepareIsolatedRestoreBucket, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, prepareIsolatedRestoreBucket, assertRestoreMinioEndpointAllowed, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
