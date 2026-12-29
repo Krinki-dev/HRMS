@@ -15,7 +15,8 @@ const { buildEmployeeWorkbook, parseEmployeeWorkbook } = require('./employeeWork
 const { validateWorkbookData, IMPORT_MODES } = require('../../shared/import-export/workbookSchema');
 const candidateVerification = require('../recruitment/candidateVerification.service');
 const { resolveCompanyId, resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
-const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
+const { resolveEmployeeDataScope, HR_DATA_ROLES, MANAGER_ROLES } = require('../../shared/utils/employeeDataScope');
+const { isTrustedSystemRole } = require('../../shared/utils/isTrustedSystemRole');
 
 const WORKBOOK_APPROVAL_TTL_MS = 15 * 60 * 1000;
 function createWorkbookApprovalToken({ companyId, userId, fileDigest, mode }) {
@@ -613,10 +614,14 @@ module.exports = {
       where: { id: req.user.id, company_id: req.user.companyId, deleted_at: null },
       select: { id: true, role: { select: { name: true, is_system: true, deleted_at: true } } },
     });
+    const trustedScopeRole = isTrustedSystemRole(operationalUser, HR_DATA_ROLES)
+      || isTrustedSystemRole(operationalUser, MANAGER_ROLES);
+    const scopedOperationalUser = trustedScopeRole ? operationalUser
+      : { ...operationalUser, role: { ...operationalUser?.role, name: 'employee' } };
     const exportScope = await resolveEmployeeDataScope(req.db, req.user.companyId, {
       isPlatformAdmin: req.user.is_platform_admin === true,
       employeeId: req.user.employeeId,
-      operationalUser,
+      operationalUser: scopedOperationalUser,
     });
     const employees = await svc.exportWorkbookData(req.db, req.user.companyId, {
       search, status, type, employeeIds: exportScope.isHR ? undefined : exportScope.employeeIds,
