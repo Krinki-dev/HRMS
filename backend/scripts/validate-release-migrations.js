@@ -49,8 +49,8 @@ function validateManifestDirectory(directory, expectedTarget) {
       throw new Error('MIGRATION_FILE_OUTSIDE_ROOT:' + name);
     }
     const sql = fs.readFileSync(realFile, 'utf8')
-      .replace(/--[^\\r\\n]*/g, '')
-      .replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')
+      .replace(/--[^\r\n]*/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
       .trim();
     if (!sql) throw new Error('EMPTY_MIGRATION:' + name);
   }
