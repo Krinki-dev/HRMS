@@ -396,7 +396,7 @@ function buildCompoundLogicalReferenceQuery({ sourceSchema, reference }) {
     ? `child.${quoteIdentifier(reference.scopeColumn)} = $1`
     : `(${tenantAnchors.join(' OR ')})`;
   return {
-    sql: `SELECT ${selects.join(',\\n      ')}
+    sql: `SELECT ${selects.join(',\n      ')}
       FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.table)} AS child
       ${joins}
       WHERE ${scopePredicate}`,
