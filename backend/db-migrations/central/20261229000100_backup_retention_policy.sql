@@ -21,5 +21,20 @@ DROP POLICY IF EXISTS backup_retention_holds_platform_admin ON public.backup_ret
 CREATE POLICY backup_retention_holds_platform_admin ON public.backup_retention_holds FOR ALL
  USING (current_setting('jwt.claims.is_platform_admin', true)='true')
  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true)='true');
+CREATE TABLE IF NOT EXISTS public.backup_retention_archive_evidence (
+ id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID NOT NULL, backup_year INTEGER NOT NULL,
+ provider VARCHAR(16) NOT NULL, artifact_id TEXT NOT NULL, sha256 CHAR(64) NOT NULL,
+ verified_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ CONSTRAINT backup_retention_archive_year_check CHECK (backup_year BETWEEN 2000 AND 2200),
+ CONSTRAINT backup_retention_archive_provider_check CHECK (provider IN ('hrms','gdrive','onedrive')),
+ CONSTRAINT backup_retention_archive_sha_check CHECK (sha256 ~ '^[0-9a-f]{64}),
+ CONSTRAINT backup_retention_archive_unique UNIQUE (tenant_id, backup_year, provider)
+);
+CREATE INDEX IF NOT EXISTS idx_backup_retention_archive_lookup ON public.backup_retention_archive_evidence (tenant_id, backup_year, provider);
+ALTER TABLE public.backup_retention_archive_evidence ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS backup_retention_archive_evidence_platform_admin ON public.backup_retention_archive_evidence;
+CREATE POLICY backup_retention_archive_evidence_platform_admin ON public.backup_retention_archive_evidence FOR ALL
+ USING (current_setting('jwt.claims.is_platform_admin', true)='true')
+ WITH CHECK (current_setting('jwt.claims.is_platform_admin', true)='true');
 COMMENT ON COLUMN public.backup_config.retention_years IS 'Requested yearly archive retention. Hard minimum 8 years; values above 8 require active paid retention extension.';
 COMMIT;
