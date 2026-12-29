@@ -522,7 +522,7 @@ model leave_types {
   leave_balances     leave_balances[]
   leave_applications leave_applications[]
 
-  policy_versions leave_policy_versions[];
+  policy_versions leave_policy_versions[]
   @@index([company_id])
 }
 
