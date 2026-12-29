@@ -134,6 +134,29 @@ function validateCentralRestoreTarget(databaseUrl, expectedDatabaseName) {
   return databaseName;
 }
 
+async function assertCentralTenantRestoreTargetEmpty({
+  targetDatabaseUrl,
+  expectedTargetDatabaseName,
+  prismaFactory = (url) => new PrismaClient({ datasources: { db: { url } } }),
+}) {
+  const databaseName = validateCentralRestoreTarget(targetDatabaseUrl, expectedTargetDatabaseName);
+  const prisma = prismaFactory(targetDatabaseUrl);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('jwt.claims.is_platform_admin', 'true', true)`;
+      const delegates = ['tenants', ...TENANT_MODELS.map(([name]) => name), 'tenant_migration_job_state'];
+      for (const delegate of delegates) {
+        if (await tx[delegate].count() !== 0) {
+          throw new Error('CENTRAL_RESTORE_TARGET_MUST_BE_EMPTY_FOR_TENANT_METADATA');
+        }
+      }
+      return { empty: true, targetDatabase: databaseName };
+    }, { maxWait: 10000, timeout: 120000 });
+  } finally {
+    await prisma.$disconnect().catch(() => {});
+  }
+}
+
 async function restoreCentralTenantSnapshot(snapshot, {
   companyId,
   targetDatabaseUrl,
@@ -195,5 +218,6 @@ module.exports = {
   createCentralTenantSnapshot,
   validateCentralTenantSnapshot,
   restoreCentralTenantSnapshot,
+  assertCentralTenantRestoreTargetEmpty,
   snapshotDigest,
 };
