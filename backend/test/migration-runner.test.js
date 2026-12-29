@@ -181,7 +181,7 @@ test('current Central and Operational manifests resolve every migration and pres
   const operational = readMigrationFiles(path.join(root, 'operational'));
   const central = readMigrationFiles(path.join(root, 'central'));
   assert.equal(operational.length, 15);
-  assert.equal(central.length, 19);
+  assert.equal(central.length, 20);
 
   const retention = central.find((migration) => migration.name === '20261229000100_backup_retention_policy.sql');
   assert.ok(retention, 'Central retention migration must be loaded from its manifest');
