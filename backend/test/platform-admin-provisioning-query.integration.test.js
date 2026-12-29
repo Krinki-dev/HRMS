@@ -27,6 +27,7 @@ test('provisioning queue query returns only failed and expired inactive tenant r
         admin_email TEXT,
         storage_status TEXT NOT NULL,
         storage_error_code TEXT,
+        storage_lease_token UUID,
         storage_lease_expires_at TIMESTAMPTZ,
         provisioning_attempts INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL,
@@ -39,10 +40,10 @@ test('provisioning queue query returns only failed and expired inactive tenant r
     await client.query(`
       INSERT INTO tenants
         (id, name, subdomain, admin_email, storage_status, storage_error_code,
-         storage_lease_expires_at, provisioning_attempts, created_at, updated_at, is_active)
+         storage_lease_token, storage_lease_expires_at, provisioning_attempts, created_at, updated_at, is_active)
       VALUES
-        ($1, 'Failed Co', 'failed-co', 'failed@example.test', 'failed', 'SEED_FAILED', NOW() - INTERVAL '1 day', 2, NOW() - INTERVAL '4 days', NOW() - INTERVAL '1 hour', false),
-        ($2, 'Expired Co', 'expired-co', 'expired@example.test', 'provisioning', NULL, NOW() - INTERVAL '1 hour', 1, NOW() - INTERVAL '3 days', NOW() - INTERVAL '2 hours', false),
+        ($1, 'Failed Co', 'failed-co', 'failed@example.test', 'failed', 'SEED_FAILED', NULL, NOW() - INTERVAL '1 day', 2, NOW() - INTERVAL '4 days', NOW() - INTERVAL '1 hour', false),
+        ($2, 'Expired Co', 'expired-co', 'expired@example.test', 'provisioning', NULL, gen_random_uuid(), NOW() - INTERVAL '1 hour', 1, NOW() - INTERVAL '3 days', NOW() - INTERVAL '2 hours', false),
         ($3, 'Active Co', 'active-co', 'active@example.test', 'failed', 'STALE', NOW() - INTERVAL '1 day', 2, NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 hour', true),
         ($4, 'Ready Co', 'ready-co', 'ready@example.test', 'ready', NULL, NULL, 1, NOW() - INTERVAL '1 day', NOW(), false)
     `, [failedId, expiredId, activeId, readyId]);
