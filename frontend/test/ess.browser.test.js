@@ -18,7 +18,7 @@ async function waitForServer(child, timeoutMs = 30000) {
   throw new Error('Vite did not become ready within 30 seconds');
 }
 
-test('Employee dashboard attendance, self-profile, Payslips and leave application render without the employees.view permission', { timeout: 90000 }, async (t) => {
+test('Employee attendance, self-profile, Payslips, leave application and TDS declaration work without the employees.view permission', { timeout: 90000 }, async (t) => {
   const server = spawn('npm', ['run', 'dev', '--', '--host', '0.0.0.0', '--port', '4174', '--strictPort'], {
     stdio: 'ignore',
     shell: process.platform === 'win32',
@@ -61,6 +61,7 @@ test('Employee dashboard attendance, self-profile, Payslips and leave applicatio
 
   const requested = [];
   let leaveSubmission = null;
+  let tdsDeclarationSubmission = null;
   const page = await context.newPage();
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -89,6 +90,15 @@ test('Employee dashboard attendance, self-profile, Payslips and leave applicatio
     } else if (url.pathname.endsWith('/leave/apply') && route.request().method() === 'POST') {
       leaveSubmission = JSON.parse(route.request().postData() || '{}');
       data = { id: 'leave-a', status: 'pending' };
+    } else if (url.pathname.endsWith('/compliance/tds/declaration')) {
+      if (route.request().method() === 'POST') {
+        tdsDeclarationSubmission = JSON.parse(route.request().postData() || '{}');
+        data = { id: 'tds-declaration-a' };
+      } else {
+        data = { data: { regime: 'new', hra_rent: 0, landlord_pan: null, section_80c: 0, section_80d: 0, section_80g: 0, home_loan_interest: 0, lta: 0 } };
+      }
+    } else if (url.pathname.endsWith('/compliance/tds')) {
+      data = { hasPayroll: false };
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) });
   });
@@ -123,6 +133,23 @@ test('Employee dashboard attendance, self-profile, Payslips and leave applicatio
     leaveTypeId: 'leave-type-a', fromDate: '2027-01-05', toDate: '2027-01-06',
     reason: 'Annual leave', dayType: 'full',
   });
+
+  // Employee self-service compliance: read and save the employee's own TDS declaration.
+  await page.goto(`${BASE_URL}/compliance/tds`);
+  await page.getByRole('button', { name: /Investment Declaration/ }).click();
+  await page.getByText(/Investment Declaration —/).waitFor({ state: 'visible' });
+  await page.locator('input[type="radio"][value="old"]').check();
+  await page.getByPlaceholder('15000').fill('18000');
+  await page.getByPlaceholder('ABCDE1234F').fill('ABCDE1234F');
+  await page.getByPlaceholder('EPF + PPF + ELSS + LIC + Tuition...').fill('150000');
+  await page.getByRole('button', { name: 'Save Declaration' }).click();
+  await page.getByText('Declaration saved!', { exact: true }).waitFor({ state: 'visible' });
+  assert.ok(requested.includes('/api/v1/compliance/tds/declaration'));
+  assert.equal(tdsDeclarationSubmission?.regime, 'old');
+  assert.match(tdsDeclarationSubmission?.financialYear || '', /^\\d{4}-\\d{4}$/);
+  assert.equal(tdsDeclarationSubmission?.hraRent, '18000');
+  assert.equal(tdsDeclarationSubmission?.landlordPan, 'ABCDE1234F');
+  assert.equal(tdsDeclarationSubmission?.section80c, '150000');
 
   assert.equal(requested.some((path) => path === '/api/v1/employees/00000000-0000-4000-8000-000000000102'), false);
   await context.close();
