@@ -79,7 +79,7 @@
     },
     {
       "name": "20261229000200_tenant_custom_domain_lifecycle.sql",
-      "file": "20261229000200_tenant_custom_domain_lifecycle.sql"
+      "file": "../20261229000200_tenant_custom_domain_lifecycle.sql"
     }
   ]
 }
