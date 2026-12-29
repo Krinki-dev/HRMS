@@ -104,8 +104,17 @@ function validateCentralTenantSnapshot(snapshot, expectedCompanyId) {
   for (const [name, rows] of Object.entries(snapshot.records)) {
     if (!allowed.has(name) || !Array.isArray(rows)) throw new Error('CENTRAL_BACKUP_SNAPSHOT_INVALID');
   }
-  for (const [name] of TENANT_MODELS) {
-    if (!Array.isArray(snapshot.records[name])) throw new Error('CENTRAL_BACKUP_SNAPSHOT_INCOMPLETE');
+  for (const [name, tenantField] of TENANT_MODELS) {
+    const rows = snapshot.records[name];
+    if (!Array.isArray(rows)) throw new Error('CENTRAL_BACKUP_SNAPSHOT_INCOMPLETE');
+    if (rows.some((row) => row?.[tenantField] !== expectedCompanyId)) {
+      throw new Error('CENTRAL_BACKUP_SNAPSHOT_CROSS_TENANT_RECORD');
+    }
+  }
+  const migrationJobIds = new Set(snapshot.records.tenant_migration_jobs.map((job) => job.id));
+  if (!Array.isArray(snapshot.records.tenant_migration_job_state)
+      || snapshot.records.tenant_migration_job_state.some((row) => !migrationJobIds.has(row.job_id))) {
+    throw new Error('CENTRAL_BACKUP_SNAPSHOT_INVALID_MIGRATION_STATE');
   }
   if (!Array.isArray(snapshot.records.tenant_migration_job_state)) {
     throw new Error('CENTRAL_BACKUP_SNAPSHOT_INCOMPLETE');
@@ -138,8 +147,13 @@ async function restoreCentralTenantSnapshot(snapshot, {
   try {
     return await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT set_config('jwt.claims.is_platform_admin', 'true', true)`;
-      const tenantCount = await tx.tenants.count();
-      if (tenantCount !== 0) throw new Error('CENTRAL_RESTORE_TARGET_MUST_NOT_CONTAIN_TENANTS');
+      const targetCounts = {};
+      for (const delegate of ['tenants', ...TENANT_MODELS.map(([name]) => name), 'tenant_migration_job_state']) {
+        targetCounts[delegate] = await tx[delegate].count();
+        if (targetCounts[delegate] !== 0) {
+          throw new Error('CENTRAL_RESTORE_TARGET_MUST_BE_EMPTY_FOR_TENANT_METADATA');
+        }
+      }
 
       await tx.tenants.create({ data: decodeValue(snapshot.tenant) });
       const ordered = [
