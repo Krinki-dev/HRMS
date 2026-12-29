@@ -7,7 +7,7 @@
 
 The remaining work is not a flat list. Several items are blocked by shared foundations:
 
-1. **Tenant identity and isolation** — Central membership, Operational company binding, the 88-model ownership inventory, and every API/worker/import/export path must agree.
+1. **Tenant identity and isolation** — Central membership, Operational company binding, the 91-model ownership inventory, and every API/worker/import/export path must agree.
 2. **Migration and release control** — schema changes must flow through the checksum-tracked Central/Operational migration framework, with independently reviewed baselines and safe adoption for every existing tenant.
 3. **Backup, restore and tenant migration** — backup completeness depends on the ownership inventory, tenant topology, encryption/key custody, provider accounts, and the same release/migration controls.
 4. **HR workflows** — Leave versions, Shift Swap, attendance, holiday policy and employee data scope must use consistent company/branch/department authority and effective dates.
@@ -20,7 +20,7 @@ The remaining work is not a flat list. Several items are blocked by shared found
 
 ```text
 Central identity (GAP-0002)
-   ├── Operational company binding + 88-model ownership/path proof (GAP-0102)
+   ├── Operational company binding + 91-model ownership/path proof (GAP-0102)
    │      ├── tenant data copy / promotion / rollback (GAP-0004)
    │      ├── shared + dedicated backup/restore completeness (GAP-0006)
    │      └── cross-company API, worker, import/export and audit boundaries
@@ -57,7 +57,7 @@ UIDAI/KYC (GAP-0151)
 
 | Workstream | Current source position | What blocks completion or release | Required synchronization |
 |---|---|---|---|
-| GAP-0002 — identity/isolation | Central principal checks and Operational company binding have been added. | Full 88-model × API/service/worker/raw SQL/import/export proof; adversarial two-company evidence; approved multi-company membership schema. Legacy NULL mappings remain fail-closed. | Central principal → tenant → immutable Operational company → user/role/employee → every child query and write. Never infer company from request body or host. |
+| GAP-0002 — identity/isolation | Central principal checks and Operational company binding have been added. | Full 91-model × API/service/worker/raw SQL/import/export proof; adversarial two-company evidence; approved multi-company membership schema. Legacy NULL mappings remain fail-closed. | Central principal → tenant → immutable Operational company → user/role/employee → every child query and write. Never infer company from request body or host. |
 | GAP-0102 — migration inventory | Explicit model/reference manifests and read-only inventory code exist. | 71/88 Operational models still NEEDS_RECHECK and 17/88 NOT_ASSESSED; Central model parity and scalar/multi-hop/paired/opaque references remain incomplete. Inventory is copy-disabled. | Prisma models ↔ SQL FKs/indexes/RLS ↔ service readers/writers ↔ import/export ↔ backup/restore ↔ tenant migration copy manifest. |
 | GAP-0003 — release migrations | Versioned Central/Operational manifests, checksum runner, fingerprints, baseline adoption gate and ready-tenant orchestration are present. | Independently reviewed baseline artifacts, adoption for every existing tenant, complete Operational RLS/security bootstrap, and actual release configuration/rollback rehearsal. | Central migration must complete before Operational migrations; each tenant target is individually recorded with checksum and baseline; app startup remains migration-free. |
 | GAP-0004 — paid tenant promotion | Provisioning/activation gates exist. | No proven complete shared-to-dedicated copy, reconciliation, atomic cutover and rollback. | Depends on GAP-0002 identity, GAP-0102 copy inventory, GAP-0003 migration baseline, and GAP-0006 verified backup/restore point. |
