@@ -3,6 +3,7 @@
 const express     = require('express');
 const { normalizeCustomDomain } = require('../../shared/utils/domainValidation');
 const { buildDomainVerificationChallenge, verifyDomainTxtRecord } = require('../../shared/utils/domainVerification');
+const { ensureCloudflareTxtChallenge } = require('./cloudflareDns.service');
 const router      = express.Router();
 const { PrismaClient } = require('@prisma/client');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
@@ -483,6 +484,49 @@ router.post('/tenants/:id/domain-verification', async (req, res) => {
     const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'DNS_LOOKUP_FAILED';
     logger.warn('[Admin/domain-verification] DNS check failed', { tenantId, code });
     return sendError(res, ERROR_CODES.SERVER, 'DNS verification could not be completed. Try again later.', 503);
+  }
+});
+
+/**
+ * POST /tenants/:id/domain-verification/cloudflare
+ * Creates or reuses the tenant's TXT challenge in its explicitly mapped Cloudflare zone.
+ * Provider mutation occurs only when an authorized Platform Admin invokes this route.
+ */
+router.post('/tenants/:id/domain-verification/cloudflare', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!isValidTenantId(tenantId)) return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  try {
+    const rows = await getCentral().$queryRaw`
+      SELECT custom_domain FROM tenants
+      WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const domain = normalizeCustomDomain(rows[0].custom_domain);
+    if (!domain) return sendError(res, ERROR_CODES.CONFLICT, 'Map a valid custom domain before Cloudflare DNS setup.', 409);
+    const challenge = buildDomainVerificationChallenge(tenantId, domain);
+    const result = await ensureCloudflareTxtChallenge({
+      tenantId, domain, recordName: challenge.recordName, recordValue: challenge.recordValue,
+    });
+    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+      action: 'tenant.custom_domain.cloudflare_txt_provisioned',
+      targetType: 'tenant',
+      targetId: tenantId,
+      metadata: { domain, provider: 'cloudflare', recordName: result.recordName, created: result.created, sslStatus: 'pending' },
+    }));
+    return sendSuccess(res, {
+      domain,
+      provider: result.provider,
+      recordName: result.recordName,
+      created: result.created,
+      dnsOwnershipVerified: false,
+      sslStatus: 'pending',
+      activationAllowed: false,
+    }, result.created ? 'Cloudflare TXT challenge created; verify DNS propagation next.' : 'Cloudflare TXT challenge already exists; verify DNS propagation next.');
+  } catch (error) {
+    const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.message || '')) ? error.message : 'CLOUDFLARE_DNS_SETUP_FAILED';
+    logger.warn('[Admin/domain-verification] Cloudflare TXT setup failed', { tenantId, code });
+    return sendError(res, ERROR_CODES.SERVER, 'Cloudflare DNS setup is unavailable. Check the provider configuration.', 503);
   }
 });
 
