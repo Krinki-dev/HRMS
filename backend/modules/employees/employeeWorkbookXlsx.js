@@ -119,7 +119,7 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Upsert', 'Creates missing employees and updates Employee Code matches. Child rows update by Record ID; rows without Record ID are matched by defined employee-scoped natural keys or created when no match exists. A different user approves and commits.'],
         ['Record IDs', 'Export XLSX includes Record IDs for Addresses, Family, Education and PreviousEmployment. Keep these IDs when updating existing child rows.'],
         ['Blank cells', 'Blank optional employee and child-detail values preserve existing values during update/upsert. Use the employee edit screen to clear a value.'],
-        ['Import safety', 'Create-only, update-only and upsert are committed atomically. Update/upsert requires a different user with Employees Edit permission; approval expires after 15 minutes.']
+        ['Import safety', 'Create-only, update-only and upsert are committed atomically. Every import requires a different user with Employees Edit permission; approval expires after 15 minutes.']
       ],
     });
   }
