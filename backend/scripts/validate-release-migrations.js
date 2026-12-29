@@ -29,7 +29,7 @@ function validateManifestDirectory(directory, expectedTarget) {
   for (const entry of entries) {
     const name = entry?.name;
     const relativeFile = entry?.file;
-    if (typeof name !== 'string' || !/^\\d{14}_[a-z0-9_]+\\.sql$/.test(name)) {
+    if (typeof name !== 'string' || !/^\d{14}_[a-z0-9_]+\.sql$/.test(name)) {
       throw new Error('INVALID_MIGRATION_FILENAME:' + expectedTarget);
     }
     if (seen.has(name) || (previous && previous >= name)) throw new Error('MIGRATION_MANIFEST_ORDER_INVALID:' + name);
