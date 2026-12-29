@@ -338,7 +338,9 @@ async function downloadHrmsBackupToFile(objectKey, outputPath, companyId, storag
   const filename = typeof objectKey === 'string' && objectKey.startsWith(expectedPrefix)
     ? objectKey.slice(expectedPrefix.length)
     : '';
-  if (!/^backup_[A-Za-z0-9_.-]+\\.enc$/.test(filename) || filename.includes('..') || filename.includes('/') || filename.includes('\\\\')) {
+  if (!new RegExp('^backup_[A-Za-z0-9_.-]+[.]enc$').test(filename)
+      || filename.includes('..') || filename.includes('/')
+      || filename.includes(String.fromCharCode(92))) {
     throw new Error('BACKUP_OBJECT_KEY_INVALID');
   }
   if (!outputPath) throw new Error('BACKUP_DOWNLOAD_OUTPUT_REQUIRED');
