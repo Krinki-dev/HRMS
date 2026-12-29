@@ -887,6 +887,8 @@ async function runBackup(db, companyId) {
       provider: config.provider,
       centralMetadataSha256: centralSnapshot.sha256,
       manifestSha256: createHashSafe(bundle.manifest),
+      encryptionVersion: encrypted.encryptionVersion,
+      encryptionKeyId: encrypted.encryptionKeyId,
     });
     return {
       success: true,
@@ -894,6 +896,8 @@ async function runBackup(db, companyId) {
       duration,
       fileUrl: uploadResult?.fileUrl || null,
       bundleVersion: 1,
+      encryptionVersion: encrypted.encryptionVersion,
+      encryptionKeyId: encrypted.encryptionKeyId,
       centralMetadataSha256: centralSnapshot.sha256,
       manifestSha256: createHashSafe(bundle.manifest),
       filesIncluded: Boolean(config.include_files),
