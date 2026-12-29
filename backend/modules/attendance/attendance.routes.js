@@ -31,6 +31,7 @@ router.put  ('/regularize/:id/reject',  checkPermission('attendance','approve'),
 router.get  ('/overtime/pending',       checkPermission('attendance','approve'), ctrl.getPendingOvertime);
 router.put  ('/overtime/:id/approve',   checkPermission('attendance','approve'), ctrl.approveOvertime);
 
+router.get('/shift-swaps/eligible', shiftSwapController.eligible);
 router.get('/shift-swaps', checkPermission('attendance','view'), shiftSwapController.list);
 router.post('/shift-swaps', requireSetupComplete, checkPermission('attendance','create'), shiftSwapController.create);
 router.post('/shift-swaps/:id/accept', requireSetupComplete, shiftSwapController.accept);
