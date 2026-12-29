@@ -13,7 +13,7 @@ const { centralPrisma }  = require('./centralPrisma');
 const { withPlatformAdminRLS } = require('./rlsContext');
 const { resolveTenantStorageTarget } = require('./tenantStorageResolver');
 const { createCentralTenantSnapshot } = require('./centralBackupSnapshot');
-const { createBackupBundle } = require('./backupBundle');
+const { createBackupBundle, validateTenantObjectKey } = require('./backupBundle');
 
 function tryDecrypt(val) {
   if (!val) return val;
@@ -532,6 +532,81 @@ async function cleanOldBackups(config, provider) {
   }
 }
 
+async function createTenantFileSnapshot(companyId, destinationDirectory, storage = require('./minio')) {
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+  const bucket = storage.BUCKET_NAME || 'hrms-files';
+  await storage.ensureBucket(bucket);
+  const prefix = `${companyId}/`;
+  const objects = await new Promise((resolve, reject) => {
+    const items = [];
+    const stream = storage.minioClient.listObjectsV2(bucket, prefix, true);
+    stream.on('data', (item) => {
+      if (item.name?.startsWith(prefix)) items.push(item);
+      if (items.length > 20000) {
+        stream.destroy(new Error('BACKUP_FILE_OBJECT_LIMIT_EXCEEDED'));
+      }
+    });
+    stream.on('error', reject);
+    stream.on('end', () => resolve(items));
+  });
+
+  const artifacts = [];
+  for (let index = 0; index < objects.length; index += 1) {
+    const object = objects[index];
+    const objectKey = validateTenantObjectKey(object.name, companyId);
+    const filePath = path.join(destinationDirectory, `minio-file-${index}.blob`);
+    const input = await storage.minioClient.getObject(bucket, objectKey);
+    await pipeline(input, fs.createWriteStream(filePath, { flags: 'wx', mode: 0o600 }));
+    const stats = await fs.promises.stat(filePath);
+    if (!stats.isFile() || stats.size <= 0) throw new Error('BACKUP_MINIO_FILE_ARTIFACT_INVALID');
+    let contentType = 'application/octet-stream';
+    try {
+      const metadata = await storage.minioClient.statObject(bucket, objectKey);
+      contentType = String(metadata.metaData?.['content-type'] || metadata.metaData?.['Content-Type'] || contentType);
+    } catch {
+      // The object remains backed up as an opaque byte stream if optional metadata is unavailable.
+    }
+    artifacts.push({ objectKey, filePath, contentType });
+  }
+  return artifacts;
+}
+
+async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targetBucket, storage = require('./minio')) {
+  if (!Array.isArray(fileArtifacts) || !fileArtifacts.length) return { restoredFiles: 0, restoredBytes: 0 };
+  if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))
+      || typeof targetBucket !== 'string'
+      || !/^hrms_restore_files_[a-z0-9_-]{3,48}$/.test(targetBucket)) {
+    throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EXPLICITLY_ISOLATED');
+  }
+  const bucket = targetBucket;
+  await storage.ensureBucket(bucket);
+  const existing = await new Promise((resolve, reject) => {
+    let found = false;
+    const stream = storage.minioClient.listObjectsV2(bucket, '', true);
+    stream.on('data', () => { found = true; stream.destroy(); });
+    stream.on('error', (error) => {
+      if (found && error.code === 'ERR_STREAM_PREMATURE_CLOSE') resolve(true);
+      else reject(error);
+    });
+    stream.on('end', () => resolve(found));
+  });
+  if (existing) throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EMPTY');
+
+  let restoredBytes = 0;
+  for (const artifact of fileArtifacts) {
+    const objectKey = validateTenantObjectKey(artifact.objectKey, companyId);
+    const stats = await fs.promises.stat(artifact.filePath);
+    if (!stats.isFile() || stats.size <= 0) throw new Error('RESTORE_FILE_ARTIFACT_INVALID');
+    await storage.minioClient.putObject(bucket, objectKey, fs.createReadStream(artifact.filePath), stats.size, {
+      'Content-Type': artifact.contentType || 'application/octet-stream',
+      'X-HRMS-Tenant-Id': companyId,
+      'X-HRMS-Restored-From-Backup': 'true',
+    });
+    restoredBytes += stats.size;
+  }
+  return { restoredFiles: fileArtifacts.length, restoredBytes, targetBucket: bucket };
+}
+
 const activeBackupRuns = new Set();
 
 function sanitizeBackupError(error) {
@@ -552,6 +627,7 @@ async function runBackup(db, companyId) {
   let dumpPath;
   let bundlePath;
   let filePath;
+  let backupTempDirectory;
 
   try {
     const config = await withBackupRLS(db, (tx) => tx.backup_config.findUnique({ where: { company_id: companyId } }));
@@ -588,6 +664,10 @@ async function runBackup(db, companyId) {
     dumpPath = dump.filePath;
 
     const centralSnapshot = await createCentralTenantSnapshot(companyId, centralPrisma);
+    backupTempDirectory = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'hrms-backup-files-'));
+    const fileArtifacts = config.include_files
+      ? await createTenantFileSnapshot(companyId, backupTempDirectory)
+      : [];
     bundlePath = path.join(
       require('os').tmpdir(),
       `backup_${companyId.slice(0, 8)}_${Date.now()}_${crypto.randomBytes(5).toString('hex')}.hrmsbundle`,
@@ -596,6 +676,8 @@ async function runBackup(db, companyId) {
       operationalDumpPath: dumpPath,
       centralSnapshot,
       outputPath: bundlePath,
+      fileArtifacts,
+      filesIncluded: Boolean(config.include_files),
     });
     await fs.promises.unlink(dumpPath).catch(() => {});
     dumpPath = null;
@@ -665,6 +747,8 @@ async function runBackup(db, companyId) {
       bundleVersion: 1,
       centralMetadataSha256: centralSnapshot.sha256,
       manifestSha256: createHashSafe(bundle.manifest),
+      filesIncluded: Boolean(config.include_files),
+      fileCount: fileArtifacts.length,
       schema,
     };
   } catch (error) {
@@ -693,6 +777,7 @@ async function runBackup(db, companyId) {
     return { success: false, error: safeError };
   } finally {
     activeBackupRuns.delete(companyId);
+    if (backupTempDirectory) await fs.promises.rm(backupTempDirectory, { recursive: true, force: true }).catch(() => {});
     for (const temporaryPath of [dumpPath, bundlePath, filePath]) {
       if (temporaryPath) await fs.promises.unlink(temporaryPath).catch(() => {});
     }
@@ -786,4 +871,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
