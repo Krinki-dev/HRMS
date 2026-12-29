@@ -449,6 +449,10 @@ async function inspectCentralTenantReferences({
     invoices: ['id', 'tenant_id'],
     backup_config: ['company_id'],
     tenant_db_config: ['company_id'],
+    backup_retention_holds: ['tenant_id', 'placed_by', 'released_by'],
+    backup_retention_archive_evidence: ['tenant_id', 'backup_year', 'provider', 'sha256'],
+    tenant_migration_jobs: ['id', 'tenant_id'],
+    tenant_migration_job_state: ['job_id', 'phase', 'lease_token_hash', 'lease_expires_at'],
   };
   try {
     client = await centralPool.connect();
@@ -698,6 +702,34 @@ async function inspectCentralTenantReferences({
       );
       modelsQueried += 1;
       checks.push({ id: `Central ${table}.company_id`, missingTenantRows: Number(result.rows[0].missing_tenant_rows || 0) });
+    }
+
+    for (const table of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
+      if (!requireTables(`Central ${table}.tenant_id`, [table, 'tenants'])) continue;
+      const result = await client.query(
+        `SELECT COUNT(*) FILTER (WHERE tenant.id IS NULL)::text AS missing_tenant_rows
+         FROM ${centralTable(table)} AS retention
+         LEFT JOIN ${centralTable('tenants')} AS tenant ON tenant.id = retention.tenant_id
+         WHERE retention.tenant_id = $1::uuid OR retention.tenant_id IS NULL`,
+        [tenantId]
+      );
+      modelsQueried += 1;
+      checks.push({ id: `Central ${table}.tenant_id`, missingTenantRows: Number(result.rows[0].missing_tenant_rows || 0) });
+    }
+
+    if (requireTables('Central tenant_migration_job_state.job_id', ['tenant_migration_job_state', 'tenant_migration_jobs', 'tenants'])) {
+      const result = await client.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE job.id IS NULL)::text AS missing_job_rows,
+           COUNT(*) FILTER (WHERE job.id IS NOT NULL AND tenant.id IS NULL)::text AS missing_tenant_rows
+         FROM ${centralTable('tenant_migration_job_state')} AS state
+         LEFT JOIN ${centralTable('tenant_migration_jobs')} AS job ON job.id = state.job_id
+         LEFT JOIN ${centralTable('tenants')} AS tenant ON tenant.id = job.tenant_id
+         WHERE job.tenant_id = $1::uuid OR job.id IS NULL`,
+        [tenantId]
+      );
+      modelsQueried += 2;
+      checks.push({ id: 'Central tenant_migration_job_state.job_id', missingJobRows: Number(result.rows[0].missing_job_rows || 0), missingTenantRows: Number(result.rows[0].missing_tenant_rows || 0) });
     }
 
     await client.query('COMMIT');
