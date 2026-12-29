@@ -47,6 +47,7 @@ import BillingPage  from './pages/billing/BillingPage';
 
 import ESSLayout   from './pages/ess/ESSLayout';
 import { ESSDashboard, ESSLeaveApply, ESSPayslips, ESSProfile } from './pages/ess/ESSPages';
+import ESSShiftSwaps from './pages/ess/ESSShiftSwaps';
 
 import MainLayout               from './components/layout/MainLayout';
 import DashboardPage            from './pages/dashboard/DashboardPage';
@@ -281,6 +282,7 @@ export default function App() {
               <Route index              element={<ESSDashboard />} />
               <Route path="dashboard"   element={<ESSDashboard />} />
               <Route path="leave-apply"  element={<ESSLeaveApply />} />
+              <Route path="shift-swaps"  element={<ESSShiftSwaps />} />
               <Route path="payslips"     element={<ESSPayslips />} />
               <Route path="profile"      element={<ESSProfile />} />
             </Route>
