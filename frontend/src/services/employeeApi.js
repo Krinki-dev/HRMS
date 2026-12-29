@@ -96,11 +96,12 @@ export const employeeApi = {
     });
     return res.data?.data || res.data;
   },
-  commitWorkbook: async (file, mode, fileDigest) => {
+  commitWorkbook: async (file, mode, fileDigest, previewToken) => {
     const form = new FormData();
     form.append('file', file);
     form.append('mode', mode);
     form.append('fileDigest', fileDigest);
+    if (previewToken) form.append('previewToken', previewToken);
     const res = await api.post('/employees/bulk-import/xlsx/commit', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });

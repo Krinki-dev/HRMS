@@ -6,8 +6,8 @@ import { Button } from '../../components/ui/Common';
 
 const MODES = [
   { value: 'create-only', label: 'Create-only import', detail: 'Validate and atomically commit employee master and supported detail worksheets.' },
-  { value: 'update-only', label: 'Update-only validation', detail: 'Check update rules and child Record IDs only. This preview does not update records.' },
-  { value: 'upsert', label: 'Upsert validation', detail: 'Check create-or-update rules only. This preview does not create or update records.' },
+  { value: 'update-only', label: 'Update-only import', detail: 'Update existing employees only. Child rows require Record IDs and a different approver must commit.' },
+  { value: 'upsert', label: 'Upsert import', detail: 'Update matching employees, create missing employees, and update/create child rows. A different approver must commit.' },
 ];
 
 export default function EmployeeWorkbookPreviewPanel() {
@@ -27,9 +27,9 @@ export default function EmployeeWorkbookPreviewPanel() {
   });
 
   const commitMutation = useMutation({
-    mutationFn: () => employeeApi.commitWorkbook(file, mode, preview?.fileDigest),
+    mutationFn: () => employeeApi.commitWorkbook(file, mode, preview?.fileDigest, preview?.previewToken),
     onSuccess: (data) => {
-      toast.success(`Imported ${data?.created || 0} employees and related workbook records atomically.`);
+      toast.success('Workbook import committed: ' + (data?.created || 0) + ' created, ' + (data?.updated || 0) + ' updated.');
       setPreview(null);
       setFile(null);
     },
@@ -134,7 +134,7 @@ export default function EmployeeWorkbookPreviewPanel() {
       {fileError && <p className="text-sm text-red-600">{fileError}</p>}
 
       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-        Create-only import commits Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment in one transaction. Existing records are never overwritten. Family disability-status values require separate sensitive-data edit permission. Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex and ReferenceData empty; update-only and upsert remain preview-only. Commit limit: 1,000 employees / 5,000 total rows.
+        Create-only, update-only and upsert are supported. Update/upsert requires a second user with Employees Edit permission; the preview token expires after 15 minutes. Blank optional employee cells preserve existing values. Child rows update by Record ID; without a Record ID, upsert creates a new row (or matches an address by type). Family disability-status values require separate sensitive-data edit permission. Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex and ReferenceData empty. Commit limit: 1,000 employees / 5,000 total rows.
       </div>
 
       {preview && (
@@ -145,6 +145,7 @@ export default function EmployeeWorkbookPreviewPanel() {
             </span>
             <span className="text-xs text-gray-600">{preview.rowCount || 0} data rows · {preview.errorCount || errors.length} errors</span>
             <span className="text-xs text-gray-500">Validation profile: {preview.mode || mode}</span>
+            {preview.mode !== 'create-only' && <span className="text-xs text-gray-600">{preview.existingEmployees || 0} existing · {preview.newEmployees || 0} new</span>}
           </div>
 
           {counts.length > 0 && (
@@ -185,13 +186,13 @@ export default function EmployeeWorkbookPreviewPanel() {
             <p className="text-sm text-green-700">No validation errors found in the uploaded workbook.</p>
           )}
 
-          {preview.commitReason && !preview.commitSupported && (
+          {preview.commitReason && (
             <p className="text-xs text-amber-800">{preview.commitReason}</p>
           )}
           {preview.commitSupported && preview.valid && (
             <div className="flex justify-end">
               <Button onClick={() => commitMutation.mutate()} disabled={commitMutation.isPending || !file}>
-                {commitMutation.isPending ? 'Importing atomically…' : `Commit ${preview.sheetCounts?.Employees || 0} employees`}
+                {commitMutation.isPending ? 'Importing atomically…' : (preview.approvalRequired ? 'Approve & commit ' : 'Commit ') + (preview.sheetCounts?.Employees || 0) + ' employees'}
               </Button>
             </div>
           )}

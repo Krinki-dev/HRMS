@@ -114,6 +114,12 @@ function requireSensitiveWorkbookPermission(req, res, next) {
   }
 }
 
+
+function requireWorkbookImportApprover(req, res, next) {
+  if (!['update-only', 'upsert'].includes(String(req.body?.mode || 'create-only'))) return next();
+  return checkPermission('employees', 'edit')(req, res, next);
+}
+
 function rejectAadhaarDocumentType(req, res, next) {
   const documentType = String(req.body?.documentType || '').toLowerCase();
   const documentName = String(req.body?.documentName || '').toLowerCase();
@@ -225,6 +231,7 @@ router.post('/bulk-import/xlsx/commit', requireSetupComplete, checkPermission('e
     next();
   }),
   validateAndScanEmployeeWorkbook,
+  requireWorkbookImportApprover,
   requireSensitiveWorkbookPermission,
   ctrl.commitWorkbookImport
 );

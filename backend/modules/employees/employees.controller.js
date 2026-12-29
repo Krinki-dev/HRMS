@@ -16,6 +16,30 @@ const { validateWorkbookData, IMPORT_MODES } = require('../../shared/import-expo
 const candidateVerification = require('../recruitment/candidateVerification.service');
 const { resolveCompanyId, resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 
+const WORKBOOK_APPROVAL_TTL_MS = 15 * 60 * 1000;
+function createWorkbookApprovalToken({ companyId, userId, fileDigest, mode }) {
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret) throw new Error('WORKBOOK_APPROVAL_SIGNING_UNAVAILABLE');
+  const payload = Buffer.from(JSON.stringify({ companyId, userId, fileDigest, mode, expiresAt: Date.now() + WORKBOOK_APPROVAL_TTL_MS })).toString('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+function verifyWorkbookApprovalToken(token) {
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret || typeof token !== 'string') throw new Error('WORKBOOK_APPROVAL_REQUIRED');
+  const parts = token.split('.');
+  if (parts.length !== 2) throw new Error('WORKBOOK_APPROVAL_REQUIRED');
+  const expected = crypto.createHmac('sha256', secret).update(parts[0]).digest();
+  let supplied;
+  try { supplied = Buffer.from(parts[1], 'base64url'); } catch { throw new Error('WORKBOOK_APPROVAL_REQUIRED'); }
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) throw new Error('WORKBOOK_APPROVAL_REQUIRED');
+  let payload;
+  try { payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')); } catch { throw new Error('WORKBOOK_APPROVAL_REQUIRED'); }
+  if (!payload.expiresAt || payload.expiresAt < Date.now()) throw new Error('WORKBOOK_APPROVAL_EXPIRED');
+  return payload;
+}
+
+
 const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
@@ -468,6 +492,7 @@ module.exports = {
     sendSuccess(res, result, `Imported ${result.success} employees successfully.`, 201);
   }),
 
+
   previewWorkbookImport: wrap(async (req, res) => {
     if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'Select an .xlsx workbook to preview.', 400);
     const mode = String(req.body?.mode || 'create-only');
@@ -479,48 +504,65 @@ module.exports = {
       const writableSheets = new Set(['Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment']);
       const unsupportedRows = Object.entries(parsed.sheets).filter(([name, rows]) => !writableSheets.has(name) && rows.length > 0);
       const employeeCount = parsed.sheets.Employees?.length || 0;
-      const commitRowLimitExceeded = validation.rowCount > 5000 || employeeCount > 1000;
-      const commitSupported = mode === 'create-only' && validation.valid && employeeCount > 0 && unsupportedRows.length === 0 && !commitRowLimitExceeded;
+      const limitExceeded = validation.rowCount > 5000 || employeeCount > 1000;
+      const dbPreview = mode === 'create-only' ? { existingCount: 0, missingCount: employeeCount, errors: [] }
+        : await svc.previewWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode);
+      const errors = validation.errors.concat(dbPreview.errors || []);
+      const valid = validation.valid && errors.length === 0;
+      const commitSupported = valid && employeeCount > 0 && unsupportedRows.length === 0 && !limitExceeded;
+      const previewToken = commitSupported && mode !== 'create-only'
+        ? createWorkbookApprovalToken({ companyId: req.user.companyId, userId: req.user.id, fileDigest, mode }) : null;
+      let commitReason = null;
+      if (!commitSupported) {
+        if (limitExceeded) commitReason = 'A workbook commit is limited to 1,000 employees and 5,000 total data rows.';
+        else if (unsupportedRows.length) commitReason = 'Clear read-only worksheets before committing: ' + unsupportedRows.map(([name]) => name).join(', ') + '.';
+        else if (errors.length) commitReason = 'Resolve the validation and employee matching errors before committing.';
+        else commitReason = 'Add at least one employee row before committing.';
+      } else if (mode !== 'create-only') commitReason = 'A different user with Employees Edit permission must approve and commit this workbook.';
       sendSuccess(res, {
-        valid: validation.valid, mode, rowCount: validation.rowCount,
+        valid, mode, rowCount: validation.rowCount,
         sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
-        errorCount: validation.errors.length, errors: validation.errors.slice(0, 500),
-        fileDigest, commitSupported,
-        commitReason: commitSupported ? null : (mode !== 'create-only'
-          ? 'Only create-only imports can be committed; update-only and upsert remain preview-only.'
-          : (commitRowLimitExceeded ? 'A workbook commit is limited to 1,000 employees and 5,000 total data rows.'
-            : (unsupportedRows.length ? `Clear read-only worksheets before committing: ${unsupportedRows.map(([name]) => name).join(', ')}.` : 'Add at least one employee row before committing.'))),
-      }, validation.valid
-        ? 'Workbook structure is valid. Employee and supported detail worksheets can be committed together in one transaction.'
-        : 'Workbook contains validation errors. No records have been changed.');
+        errorCount: errors.length, errors: errors.slice(0, 500), fileDigest, commitSupported, previewToken,
+        existingEmployees: dbPreview.existingCount, newEmployees: dbPreview.missingCount,
+        approvalRequired: mode !== 'create-only', commitReason,
+      }, valid ? (mode === 'create-only' ? 'Workbook structure is valid. Create-only import is ready.'
+        : 'Workbook structure and employee matching are valid. A separate approver is required to commit changes.')
+        : 'Workbook contains validation or employee matching errors. No records have been changed.');
     } catch (error) {
       return sendError(res, ERROR_CODES.VALIDATION, error.message || 'Invalid XLSX workbook.', 400);
     }
   }),
 
+
   commitWorkbookImport: wrap(async (req, res) => {
     if (!req.file?.buffer) return sendError(res, ERROR_CODES.VALIDATION, 'Select the same .xlsx workbook that passed preview.', 400);
     const suppliedDigest = String(req.body?.fileDigest || '').trim().toLowerCase();
     const actualDigest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
-    if (!/^[a-f0-9]{64}$/.test(suppliedDigest) || suppliedDigest !== actualDigest) {
-      return sendError(res, ERROR_CODES.CONFLICT, 'The workbook changed after preview. Generate a new preview before committing.', 409);
-    }
+    if (!/^[a-f0-9]{64}$/.test(suppliedDigest) || suppliedDigest !== actualDigest) return sendError(res, ERROR_CODES.CONFLICT, 'The workbook changed after preview. Generate a new preview before committing.', 409);
     const mode = String(req.body?.mode || 'create-only');
-    if (mode !== 'create-only') return sendError(res, ERROR_CODES.VALIDATION, 'Only create-only workbook commits are enabled.', 400);
+    if (!IMPORT_MODES.includes(mode)) return sendError(res, ERROR_CODES.VALIDATION, 'Unsupported import mode.', 400);
     try {
       const parsed = parseEmployeeWorkbook(req.file.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
       const validation = validateWorkbookData(EMPLOYEE_WORKBOOK_SCHEMA, parsed.sheets, { mode });
-      if (!validation.valid) return sendError(res, ERROR_CODES.VALIDATION, 'Workbook validation failed. No employees were created.', 400, validation.errors.slice(0, 500));
+      if (!validation.valid) return sendError(res, ERROR_CODES.VALIDATION, 'Workbook validation failed. No employee data was changed.', 400, validation.errors.slice(0, 500));
       const writableSheets = new Set(['Employees', 'ContactDetails', 'Addresses', 'Family', 'Education', 'PreviousEmployment']);
       const unsupportedRows = Object.entries(parsed.sheets).filter(([name, rows]) => !writableSheets.has(name) && rows.length > 0);
-      if (unsupportedRows.length) return sendError(res, ERROR_CODES.VALIDATION, `Read-only worksheets must remain empty: ${unsupportedRows.map(([name]) => name).join(', ')}.`, 400);
-      const result = await svc.bulkCreateWorkbookEmployees(req.db, req.user.companyId, parsed.sheets, actor(req));
-      sendSuccess(res, { created: result.created, sheetCounts: result.sheetCounts, fileDigest: actualDigest }, `Imported ${result.created} employees and related workbook records atomically.`, 201);
+      if (unsupportedRows.length) return sendError(res, ERROR_CODES.VALIDATION, 'Read-only worksheets must remain empty: ' + unsupportedRows.map(([name]) => name).join(', ') + '.', 400);
+      if (validation.rowCount > 5000 || (parsed.sheets.Employees || []).length > 1000) return sendError(res, ERROR_CODES.VALIDATION, 'A workbook commit is limited to 1,000 employees and 5,000 total data rows.', 400);
+      let result;
+      if (mode === 'create-only') result = await svc.bulkCreateWorkbookEmployees(req.db, req.user.companyId, parsed.sheets, actor(req));
+      else {
+        const approval = verifyWorkbookApprovalToken(req.body?.previewToken);
+        if (approval.companyId !== req.user.companyId || approval.fileDigest !== actualDigest || approval.mode !== mode) return sendError(res, ERROR_CODES.CONFLICT, 'The approval token does not match this company, workbook or import mode. Preview again.', 409);
+        if (!approval.userId || approval.userId === req.user.id) return sendError(res, ERROR_CODES.FORBIDDEN, 'A different authorized user must approve and commit update/upsert imports.', 403);
+        result = await svc.applyWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode, { ...actor(req), approverUserId: req.user.id, fileDigest: actualDigest });
+      }
+      sendSuccess(res, { ...result, fileDigest: actualDigest, mode }, 'Workbook import committed: ' + (result.created || 0) + ' created, ' + (result.updated || 0) + ' updated.', 201);
     } catch (error) {
       const message = error.message || 'Workbook import failed.';
-      if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE', 'INVALID_WORKBOOK_ROWS'].includes(message)) {
-        return sendError(res, ERROR_CODES.VALIDATION, message, 400);
-      }
+      if (message.startsWith('WORKBOOK_') || ['DUPLICATE_CODE', 'INVALID_REFERENCE', 'INVALID_EMPLOYMENT_DATE', 'INVALID_WORKBOOK_ROWS', 'INVALID_EMPLOYMENT_STATUS_TRANSITION', 'WORKBOOK_JOINING_DATE_IMMUTABLE'].includes(message)) return sendError(res, ERROR_CODES.VALIDATION, message, 400);
+      if (message === 'WORKBOOK_APPROVAL_REQUIRED' || message === 'WORKBOOK_APPROVAL_EXPIRED') return sendError(res, ERROR_CODES.FORBIDDEN, message === 'WORKBOOK_APPROVAL_EXPIRED' ? 'Workbook approval expired. Generate a fresh preview.' : 'A valid second-person approval is required.', 403);
+      if (message === 'WORKBOOK_APPROVAL_SIGNING_UNAVAILABLE') return sendError(res, ERROR_CODES.SERVER, 'Secure workbook approval is unavailable. Configure the access-token signing secret.', 503);
       throw error;
     }
   }),
@@ -596,26 +638,26 @@ module.exports = {
         emergencyContactRel: employee.emergency_contact_rel || '',
       })),
       Addresses: employees.flatMap((employee) => (employee.addresses || []).map((row) => ({
-        employeeCode: employee.employee_code, addressType: row.address_type,
+        employeeCode: employee.employee_code, recordId: row.id, addressType: row.address_type,
         houseNo: row.house_no || '', street: row.street || '', villageCity: row.village_city || '',
         district: row.district || '', state: row.state || '', country: row.country || '', pincode: row.pincode || '',
       }))),
       Family: employees.flatMap((employee) => (employee.family_members || []).map((row) => ({
-        employeeCode: employee.employee_code, name: row.name, relationship: row.relationship,
+        employeeCode: employee.employee_code, recordId: row.id, name: row.name, relationship: row.relationship,
         dateOfBirth: date(row.date_of_birth), age: row.age ?? '', gender: row.gender || '',
         isDependent: row.is_dependent, isNominee: row.is_nominee, nomineePercentage: row.nominee_percentage,
         nomineeFor: row.nominee_for || '', isMinor: row.is_minor, guardianName: row.guardian_name || '',
         guardianRelation: row.guardian_relation || '', disabilityStatus: row.disability_status,
       }))),
       Education: employees.flatMap((employee) => (employee.education || []).map((row) => ({
-        employeeCode: employee.employee_code, eduLevel: row.edu_level, courseType: row.course_type || '',
+        employeeCode: employee.employee_code, recordId: row.id, eduLevel: row.edu_level, courseType: row.course_type || '',
         streamSubject: row.stream_subject || '', courseName: row.course_name || '',
         institutionName: row.institution_name || '', boardUniversity: row.board_university || '',
         passingYear: row.passing_year ?? '', percentage: row.percentage ?? '', grade: row.grade || '',
         rollNumber: row.roll_number || '', isCurrent: row.is_current,
       }))),
       PreviousEmployment: employees.flatMap((employee) => (employee.prev_employment || []).map((row) => ({
-        employeeCode: employee.employee_code, isFresher: row.is_fresher,
+        employeeCode: employee.employee_code, recordId: row.id, isFresher: row.is_fresher,
         organizationName: row.organization_name || '', designation: row.designation || '',
         department: row.department || '', joiningDate: date(row.joining_date), leavingDate: date(row.leaving_date),
         lastCtc: row.last_ctc == null ? '' : Number(row.last_ctc) / 100,

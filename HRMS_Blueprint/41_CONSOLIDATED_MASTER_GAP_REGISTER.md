@@ -2580,3 +2580,14 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - XLSX export now includes Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment, while continuing to omit Aadhaar, bank credentials, identity-verification assertions, document binaries/indexes and employment-lifecycle events. Existing export permission plus sensitive-data permission remain required; export remains company-scoped and capped at 2,000 employees.
 - Update-only and upsert remain preview-only. Create-only import never updates existing employee or child records. Read-only worksheets remain excluded from commit.
 - No database migration required: all imported fields map to existing employee and child models. No tests, new audit, live tenant access, production database changes, migration, deployment or CI dispatch/rerun was performed, as instructed. Runtime behavior remains unverified.
+
+
+### Batch 195 — GAP-0010 update-only and upsert import (2026-12-29)
+
+- Enabled server-side update-only and upsert commit paths for the supported workbook sheets: Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment.
+- Employee identity is resolved by company-scoped Employee Code. Update-only rejects missing employees; upsert creates missing employees and updates existing matches. Employee Code, employment status, leaving/confirmation lifecycle dates and identity-verification assertions remain immutable/read-only through workbook import; joining date may be set only for newly created employees.
+- Exported child rows now include stable Record IDs. Update-only requires Record IDs for child rows; upsert updates by supplied Record ID, creates missing child rows, and uses employee + address type or defined natural keys for matching. All child updates are constrained by employee ownership and company context; no bulk replacement/deletion is performed.
+- Blank optional employee cells preserve existing values. Sensitive Family disability-status values still require the separate sensitive-data edit permission. Aadhaar/PAN/bank fields and read-only sheets remain excluded.
+- Added signed, 15-minute preview approval tokens bound to company, uploader, mode and exact workbook SHA-256. Update/upsert commit requires Employees Create + Employees Edit permission and a different authenticated user than the uploader. Commit revalidates current data and runs in one Serializable transaction.
+- A missing signing secret fails closed. No database migration required.
+- No tests, audit, CI dispatch/rerun, live DB access, deployment or customer data operation was performed per owner instruction. Runtime behavior remains unverified.
