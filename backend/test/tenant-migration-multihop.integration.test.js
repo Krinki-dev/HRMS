@@ -83,6 +83,18 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       CREATE TABLE ${quoteIdentifier(centralSchema)}.central_user_index (id UUID PRIMARY KEY, company_id UUID, user_id UUID, is_platform_admin BOOLEAN NOT NULL DEFAULT FALSE);
       CREATE TABLE ${quoteIdentifier(centralSchema)}.backup_config (id UUID PRIMARY KEY, company_id UUID NOT NULL);
       CREATE TABLE ${quoteIdentifier(centralSchema)}.tenant_db_config (id UUID PRIMARY KEY, company_id UUID NOT NULL);
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.backup_retention_holds (
+        id UUID PRIMARY KEY, tenant_id UUID, placed_by UUID, released_by UUID
+      );
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.backup_retention_archive_evidence (
+        id UUID PRIMARY KEY, tenant_id UUID, backup_year INTEGER, provider TEXT, sha256 TEXT
+      );
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.tenant_migration_jobs (
+        id UUID PRIMARY KEY, tenant_id UUID
+      );
+      CREATE TABLE ${quoteIdentifier(centralSchema)}.tenant_migration_job_state (
+        job_id UUID, phase TEXT, lease_token_hash TEXT, lease_expires_at TIMESTAMPTZ
+      );
       CREATE TABLE ${quoteIdentifier(centralSchema)}.candidate_verification_sessions (
         id UUID PRIMARY KEY, tenant_id UUID NOT NULL, company_id UUID NOT NULL,
         candidate_id UUID, employee_id UUID, subject_type TEXT NOT NULL, created_by UUID
