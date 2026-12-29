@@ -48,7 +48,7 @@ New backups require:
 - `BACKUP_ENCRYPTION_CURRENT_KEY_ID`: exact key ID used for newly written artifacts.
 - `BACKUP_ENCRYPTION_LEGACY_KEY`: original pre-keyring secret needed to decrypt v1/v2 artifacts, retained until those artifacts expire or are re-encrypted.
 - `HRMS_RECOVERY_EVIDENCE_HMAC_KEY`: separate HMAC secret for evidence journals.
-- `HRMS_RECOVERY_APPROVER_KEYS_JSON`: separate per-operator secrets for production dual approval.
+- `HRMS_RECOVERY_APPROVER_PUBLIC_KEYS_JSON`: registered Ed25519 public keys for the two production recovery approvers; private keys remain offline with their owners.
 
 Do not reuse the application's general `ENCRYPTION_KEY`, SMTP credentials, database credentials or the evidence HMAC key as a backup encryption key.
 
@@ -77,7 +77,7 @@ The restore path records separate stages for:
 `recoveryEvidenceJournal.js` writes append-only JSONL records with monotonically increasing sequence numbers, previous-record hash, SHA-256 chain hash and HMAC-SHA-256. Files are created exclusively with mode `0600`; the HMAC key is separate from the backup encryption key. The verifier is:
 
 ```powershell
-node backend/scripts/verify-recovery-evidence.js <journal.jsonl> [trusted-final-sha256] [trusted-final-sha256] [trusted-final-sha256]
+node backend/scripts/verify-recovery-evidence.js <journal.jsonl> [trusted-final-sha256]
 ```
 
 A valid chain detects record modification, reordering and interior deletion when checked against its trusted final hash. It cannot by itself detect deletion of the entire file or truncation of its tail. After each recovery, copy the journal and final hash to an independently controlled, append-only incident/evidence repository; record that external evidence reference in the incident ticket. Never store credentials, database URLs, tokens or raw key material in the journal.
