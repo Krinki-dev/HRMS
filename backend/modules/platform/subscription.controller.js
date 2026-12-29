@@ -311,7 +311,7 @@ exports.activateTrial = async (req, res) => {
     const { planSlug, selectedAddons = [] } = req.body || {};
     if (typeof planSlug !== 'string' || !planSlug.trim() ||
         !Array.isArray(selectedAddons) || selectedAddons.length > 20 ||
-        selectedAddons.some((module) => typeof module !== 'string')) {
+        selectedAddons.some((module) => typeof module !== 'string') || selectedAddons.includes('backup_retention_extension')) {
       return sendError(res, ERROR_CODES.VALIDATION, 'A valid trial plan and add-on selection are required.', 400);
     }
 
