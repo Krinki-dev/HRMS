@@ -297,6 +297,9 @@ test('Operational and Central inventory manifests include current schema models 
   assert.equal(MODEL_MANIFEST_SNAPSHOT.centralModelCount, CENTRAL_MODEL_MANIFEST.length);
   assert.equal(OPERATIONAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.operationalRelationCount);
   assert.equal(CENTRAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.centralRelationCount);
+  for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
+    assert.ok(CENTRAL_PRISMA_RELATIONS.some((relation) => relation.table === name && relation.field === 'tenant'), name + ' must bind to Central tenant identity');
+  }
   for (const name of ['shift_swap_requests', 'employee_shift_overrides', 'leave_policy_versions']) {
     assert.ok(OPERATIONAL_MODEL_MANIFEST.some((model) => model.name === name), name + ' must be inventoried');
   }
