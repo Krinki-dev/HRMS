@@ -173,11 +173,11 @@ const sanitizeEmployeeDepartment = (employee, companyId) => {
 function leavePolicySnapshot(leaveType) {
   if (!leaveType) return null;
   const fields = [
-    'id', 'name', 'code', 'is_paid', 'accrual_type', 'accrual_days', 'max_balance',
+    'id', 'name', 'code', 'is_paid', 'accrual_type', 'accrual_days', 'accrual_from', 'prorate_first_month', 'max_balance',
     'carry_forward', 'max_carry_forward', 'encashable', 'min_days_per_app',
-    'max_days_per_app', 'advance_notice_days', 'allow_past_date', 'half_day_allowed',
+    'max_days_per_app', 'advance_notice_days', 'allow_past_date', 'gap_between_apps_days', 'half_day_allowed',
     'document_required', 'document_after_days', 'gender_specific', 'min_service_months',
-    'is_active', 'deleted_at',
+    'is_active', 'deleted_at', 'effective_from', 'version_number', 'policy_snapshot',
   ];
   return Object.fromEntries(fields.map((field) => [field, leaveType[field] ?? null]));
 }
@@ -863,8 +863,14 @@ const leaveService = {
       if (!locked.length) throw new Error('NOT_FOUND');
       const lt = await tx.leave_types.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!lt) throw new Error('NOT_FOUND');
-      const effectiveFrom = leavePolicyEffectiveDate(data.effectiveFrom);
       const latest = await tx.leave_policy_versions.findFirst({ where: { leave_type_id: id }, orderBy: { version_number: 'desc' } });
+      let defaultEffectiveFrom = null;
+      if (latest) {
+        defaultEffectiveFrom = new Date(latest.effective_from);
+        defaultEffectiveFrom.setUTCDate(defaultEffectiveFrom.getUTCDate() + 1);
+        defaultEffectiveFrom = defaultEffectiveFrom.toISOString().slice(0, 10);
+      }
+      const effectiveFrom = leavePolicyEffectiveDate(data.effectiveFrom || defaultEffectiveFrom);
       if (latest && effectiveFrom <= new Date(latest.effective_from)) throw new Error('POLICY_EFFECTIVE_DATE_MUST_ADVANCE');
       const previous = latest || null;
       const baseSnapshot = previous?.policy_snapshot || buildLeavePolicySnapshot(lt);
