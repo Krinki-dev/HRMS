@@ -124,7 +124,27 @@ The runner rejects legacy operational-only artifacts that lack Central metadata,
 
 If isolated acceptance fails, do not cut over. Keep the live system unchanged, preserve the partial-recovery journal, discard/re-provision the isolated targets under the approved procedure and investigate.
 
-## 6. Required release evidence still outstanding
+## 6. External dependencies and owner actions (not source-code tasks)
+
+The repository contains the application-side provider adapters and recovery controls, but it does not contain or provision the external accounts, secrets, custody, or immutable evidence destination. **No external account access is required from the coding assistant to continue source-only work.** The following are owner/deployment tasks:
+
+| Dependency | What it means | Trial / development | Production |
+|---|---|---|---|
+| Backup destination | Where encrypted backup artifacts are stored. | Owner may connect a personal Google Drive or OneDrive account, or a test MinIO bucket. | Configure a dedicated company/customer-controlled Drive or OneDrive account (or approved private object storage) with least-privilege access and tenant-specific folder/bucket boundaries. |
+| Google Drive authorization | OAuth client, redirect/callback, consent and refresh-token lifecycle. | Owner authorizes a test account; never paste refresh tokens into chat or commit them. | Dedicated OAuth application/account, approved redirect URI, consent, secure refresh-token storage, rotation and revocation procedure. The current adapter uses a refresh token; provider connection has not been exercised in this batch. |
+| OneDrive authorization | Microsoft Entra application, tenant ID, client secret, service-user UPN and Graph application permissions/admin consent. | Test tenant/account only. | Customer/company-controlled Entra app and service account, least-privilege permissions, admin consent, secret rotation and access review. |
+| Backup key custody | The keyring and historical keys used to decrypt retained artifacts. | Use generated non-production keys kept outside source control. | Store BACKUP_ENCRYPTION_KEYRING_JSON, current key ID, legacy key and evidence HMAC key in an approved secret manager; separate custodians and a tested recovery copy are required. |
+| Recovery approvals | Two distinct people authorize a production isolated restore. | Exercise only with test keys and isolated test targets. | Register trusted Ed25519 public keys; keep private keys offline with the incident commander and data owner; govern rotation/revocation and durable nonce storage. |
+| Independent evidence storage | A second, independently controlled location for the JSONL journal and trusted final hash. | A separate test evidence destination. | Immutable/append-only storage controlled outside the application account, with retention and access logs. |
+| Recovery acceptance | Proof that Operational DB, Central DB and files can be restored together. | Disposable PostgreSQL/MinIO test targets only. | Customer-specific RPO/RTO, maintenance/write-freeze, acceptance, cutover and rollback sign-off by the incident commander and data owner. |
+
+**Important:** Supabase is an Operational/Central database hosting choice, not a substitute for an independent backup artifact destination or secret manager. A personal Supabase project may be used for a trial only where its data and credentials are disposable/test-only. Production must use the customer's approved database project and separately controlled backup destination/credentials.
+
+### Is a Secret Manager integration currently present?
+
+No cloud Secret Manager/KMS API integration or automatic secret provisioning is evidenced in the current backup code. “Keep in the secret manager” is an operational custody requirement: an authorized operator places the required environment secrets in the deployment platform's secret store and injects them at runtime. It does not mean the HRMS application currently connects to AWS Secrets Manager, Google Secret Manager, Azure Key Vault or another vault. Do not add a fake integration or store secrets in Git. If a managed-vault connector is later selected, it requires a separate provider decision and implementation.
+
+## 7. Required release evidence still outstanding
 
 - [ ] Complete reviewed per-model backup ownership/dependency/disposition contract for all 88 Operational models.
 - [ ] Implement and wire a row-level shared export/import engine; prove two-tenant isolation and all dependency/reference cases on disposable PostgreSQL before enabling shared tier.
