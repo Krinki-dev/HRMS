@@ -1,0 +1,64 @@
+'use strict';
+
+const DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i;
+
+function getTenantZoneId(tenantId, env = process.env) {
+  const raw = String(env.CLOUDFLARE_TENANT_ZONE_IDS_JSON || '').trim();
+  if (!raw) throw new Error('CLOUDFLARE_TENANT_ZONE_MAP_REQUIRED');
+  let map;
+  try { map = JSON.parse(raw); } catch { throw new Error('CLOUDFLARE_TENANT_ZONE_MAP_INVALID'); }
+  if (!map || typeof map !== 'object' || Array.isArray(map)) throw new Error('CLOUDFLARE_TENANT_ZONE_MAP_INVALID');
+  const zoneId = String(map[String(tenantId)] || '').trim();
+  if (!/^[a-f0-9]{32}$/i.test(zoneId)) throw new Error('CLOUDFLARE_TENANT_ZONE_NOT_CONFIGURED');
+  return zoneId;
+}
+
+async function cloudflareRequest(path, options = {}, env = process.env) {
+  const token = String(env.CLOUDFLARE_API_TOKEN || '').trim();
+  if (!token) throw new Error('CLOUDFLARE_API_TOKEN_REQUIRED');
+  const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
+    ...options,
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+  let payload;
+  try { payload = await response.json(); } catch { throw new Error('CLOUDFLARE_RESPONSE_INVALID'); }
+  if (!response.ok || payload?.success !== true) {
+    const code = payload?.errors?.[0]?.code;
+    throw new Error(Number.isInteger(code) ? 'CLOUDFLARE_API_ERROR_' + code : 'CLOUDFLARE_API_REQUEST_FAILED');
+  }
+  return payload.result;
+}
+
+async function ensureCloudflareTxtChallenge({ tenantId, domain, recordName, recordValue, env = process.env }) {
+  const normalizedDomain = String(domain || '').trim().toLowerCase();
+  const normalizedRecordName = String(recordName || '').trim().toLowerCase();
+  const normalizedRecordValue = String(recordValue || '').trim();
+  if (!DOMAIN_RE.test(normalizedDomain) || !DOMAIN_RE.test(normalizedRecordName) || !normalizedRecordValue) {
+    throw new Error('CLOUDFLARE_DNS_CHALLENGE_INVALID');
+  }
+  const zoneId = getTenantZoneId(tenantId, env);
+  const zone = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId), { method: 'GET' }, env);
+  const zoneName = String(zone?.name || '').toLowerCase();
+  if (!DOMAIN_RE.test(zoneName) || !(normalizedDomain === zoneName || normalizedDomain.endsWith('.' + zoneName))
+    || !(normalizedRecordName === zoneName || normalizedRecordName.endsWith('.' + zoneName))) {
+    throw new Error('CLOUDFLARE_ZONE_DOMAIN_MISMATCH');
+  }
+
+  const query = '?type=TXT&name=' + encodeURIComponent(normalizedRecordName) + '&per_page=100';
+  const existing = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records' + query, { method: 'GET' }, env);
+  const match = Array.isArray(existing) ? existing.find((record) => record.type === 'TXT' && record.name === normalizedRecordName && record.content === normalizedRecordValue) : null;
+  if (match) return { provider: 'cloudflare', recordId: match.id, recordName: normalizedRecordName, created: false };
+
+  const created = await cloudflareRequest('/zones/' + encodeURIComponent(zoneId) + '/dns_records', {
+    method: 'POST',
+    body: JSON.stringify({ type: 'TXT', name: normalizedRecordName, content: normalizedRecordValue, ttl: 3600, proxied: false }),
+  }, env);
+  return { provider: 'cloudflare', recordId: created.id, recordName: normalizedRecordName, created: true };
+}
+
+module.exports = { getTenantZoneId, ensureCloudflareTxtChallenge };
