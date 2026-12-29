@@ -412,7 +412,7 @@ The owner explicitly instructed that no verification or testing is to be perform
 ## 50. GAP-0002 / GAP-0102 / GAP-0003 shared-chain Batch 208 (2026-12-29)
 
 - Owner requested source-only closure of safe/non-issue work across the joint dependency chain. Work remains on `audit/generated-prisma-duplicate-disposition-2026-12-24`; no merge, main change, deployment, production/customer DB operation, migration execution or baseline adoption.
-- Static Operational model manifest now matches 91 current Prisma models; Central manifest matches 23. Owning-side relation manifests match 76 Operational and 13 Central Prisma relations. Operational model status is 74 NEEDS_RECHECK / 17 NOT_ASSESSED; none promoted to VERIFIED.
+- Static Operational model manifest now matches 91 current Prisma models; Central manifest matches 23. Owning-side relation manifests match 77 Operational and 13 Central Prisma relations. Operational model status is 74 NEEDS_RECHECK / 17 NOT_ASSESSED; none promoted to VERIFIED.
 - Added inventory coverage for the three GAP-0073 Operational models and same-company Shift Swap/employee shift override compound references; direct child company scoping prevents all-foreign-parent rows being omitted from the compound check.
 - Added Central tenant relations for backup retention holds/archive evidence, matching SQL tenant FKs with RESTRICT deletion, and Central inventory checks for the new retention and migration job-state tables. Repaired malformed Central backup-retention SQL (truncated SHA check and duplicated trailing fragment).
 - Static source inspection resolved all 34 migration manifest file paths. No SQL was executed. No tests, CI, Prisma validate/generate, build or runtime verification run.
