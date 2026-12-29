@@ -812,6 +812,20 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     childColumns: ["leave_type_id"],
     parentColumns: ["id"]
   },
+  {
+    table: "employee_photo_consents",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "policy_version",
+    foreignTable: "leave_policy_versions",
+    childColumns: ["policy_version_id"],
+    parentColumns: ["id"]
+  },
 ]);
 
 const CENTRAL_PRISMA_RELATIONS = Object.freeze([
@@ -937,7 +951,7 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
   operationalSchemaBlob: '6149b2c8b2e66c479bd2336c5e97dedae9756c3e',
   centralSchemaBlob: '81780cbc80faad7805a08bdf477ea4ca9371897e',
-  operationalRelationCount: 74,
+  operationalRelationCount: 76,
   centralRelationCount: 11,
 });
 
