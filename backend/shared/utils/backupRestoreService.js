@@ -18,6 +18,7 @@ const { unpackBackupBundle } = require('./backupBundle');
 const {
   validateCentralTenantSnapshot,
   restoreCentralTenantSnapshot,
+  assertCentralTenantRestoreTargetEmpty,
   snapshotDigest,
 } = require('./centralBackupSnapshot');
 
@@ -158,6 +159,10 @@ async function restoreBackupToIsolatedDatabase({
       if (centralDatabaseName === expectedTargetDatabaseName) {
         throw new Error('OPERATIONAL_AND_CENTRAL_RESTORE_TARGETS_MUST_BE_DIFFERENT');
       }
+      await assertCentralTenantRestoreTargetEmpty({
+        targetDatabaseUrl: centralTargetDatabaseUrl,
+        expectedTargetDatabaseName: expectedCentralTargetDatabaseName,
+      });
       centralSnapshotToRestore = unpacked.centralSnapshot;
     }
 
