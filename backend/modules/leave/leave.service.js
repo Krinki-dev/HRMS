@@ -395,6 +395,7 @@ const leaveService = {
         const policyVersion = await findLeavePolicyVersion(tx, leaveTypeId, new Date(`${from.toISOString().slice(0, 10)}T00:00:00.000Z`));
         if (!policyVersion) throw new Error('LEAVE_POLICY_VERSION_MISSING');
         const leaveType = { ...leaveTypeRow, ...policyVersion.policy_snapshot };
+        if (leaveType.is_active === false) throw new Error('INVALID_LEAVE_TYPE');
 
         const employee = await tx.employees.findFirst({
           where: { id: employeeId, company_id: companyId, deleted_at: null },
@@ -933,7 +934,7 @@ const leaveService = {
       for (const lt of leaveTypes) {
         const currentPolicyVersion = await findLeavePolicyVersion(tx, lt.id, new Date(`${todayIST()}T00:00:00.000Z`));
         const effectivePolicy = currentPolicyVersion?.policy_snapshot || lt;
-        if (effectivePolicy.accrual_type === 'one_time') continue;
+        if (effectivePolicy.is_active === false || effectivePolicy.accrual_type === 'one_time') continue;
         const periodKey = effectivePolicy.accrual_type === 'monthly'
           ? `${year}-${String(month).padStart(2, '0')}`
           : String(year);
