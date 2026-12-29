@@ -76,6 +76,8 @@ model tenants {
   company_documents      company_documents[]
   company_document_reviews company_document_reviews[]
   migration_jobs            tenant_migration_jobs[]
+  backup_retention_holds    backup_retention_holds[]
+  backup_retention_archive_evidence backup_retention_archive_evidence[]
 }
 
 model backup_config {
@@ -117,6 +119,9 @@ model backup_retention_holds {
   released_by    String?
   released_at    DateTime? @db.Timestamptz
   release_reason String?
+
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
   @@index([tenant_id, released_at])
 }
 
@@ -128,6 +133,9 @@ model backup_retention_archive_evidence {
   artifact_id String
   sha256      String
   verified_at DateTime @default(now()) @db.Timestamptz
+
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
   @@unique([tenant_id, backup_year, provider])
   @@index([tenant_id, backup_year])
 }
