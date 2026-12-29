@@ -425,3 +425,16 @@ The owner explicitly instructed that no verification or testing is to be perform
 - Updated `MODEL_MANIFEST_SNAPSHOT.operationalMatrixBlob` to the current Git blob SHA for the revised matrix.
 - Found and corrected a Central manifest path error: the backup-retention SQL file lives inside `backend/db-migrations/central/`, so its manifest entry now resolves locally rather than to the parent migration directory. Added a regression test to load both current manifests (15 Operational / 19 Central) and assert the retention SQL SHA-256 constraint and clean transaction wrapper. Test not executed.
 - Reconciled the Prisma relation inventory to all 77 Operational and 13 Central owning-side relations, including `shift_swap_requests.company`. Schema hashes match the current Prisma schema blob SHAs.
+
+
+## 51. Batch 209 — owner-authorized code corrections for GAP-0013 / GAP-0014 / GAP-0075 / GAP-0078 / GAP-0160 (2026-12-29)
+
+The owner explicitly directed code correction to begin for these five GAPs, based only on existing audit data, without a new audit. This instruction authorizes the following bounded source changes on PR #34:
+
+- GAP-0013: readiness DB probe timeout and sanitized failure logging.
+- GAP-0014: shared legal-minimum retention resolver, wired to the known backup annual-retention floor only. Do not invent legal periods for other record classes.
+- GAP-0075: stricter annual archive evidence validation before cleanup authorization.
+- GAP-0078: static validation of both migration manifests before the release migration process opens any database connection. Do not add generic destructive rollback.
+- GAP-0160: tenant-bound TXT DNS ownership challenge and read-only DNS verification; custom-domain routing requires the TXT proof and HTTPS. SSL certificate provisioning/readiness, durable lifecycle state and Cloudflare provider integration remain separate release dependencies.
+
+No tests, builds, manual CI dispatch/reruns, database connections, migrations, provider operations, live DNS/SSL changes, deployments, production actions or merge were performed in this batch. Automatic CI may run as a result of source commits; report only exact-head results if they appear. Keep main untouched and PR #34 open/unmerged.
