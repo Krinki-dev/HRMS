@@ -417,3 +417,11 @@ The owner explicitly instructed that no verification or testing is to be perform
 - Added Central tenant relations for backup retention holds/archive evidence, matching SQL tenant FKs with RESTRICT deletion, and Central inventory checks for the new retention and migration job-state tables. Repaired malformed Central backup-retention SQL (truncated SHA check and duplicated trailing fragment).
 - Static source inspection resolved all 34 migration manifest file paths. No SQL was executed. No tests, CI, Prisma validate/generate, build or runtime verification run.
 - GAP-0002/0102/0003 remain open: full data-path and Central runtime proof, full 91-model reader/writer/catalog reconciliation, independently reviewed baseline artifacts, adoption of existing tenant schemas, and complete Operational RLS/security bootstrap remain outstanding.
+
+
+### Batch 208 addendum — canonical matrix and manifest path reconciliation
+
+- Updated `HRMS_Blueprint/cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md` in place: title/current branch and counts now show 91 Operational models, 40 direct company roots, 36 inherited relations, 15 without direct/inherited ownership (including the company root), 74 NEEDS_RECHECK, 17 NOT_ASSESSED and 0 VERIFIED. Added the three GAP-0073 model rows. The 91 matrix rows match the 91 executable Operational model-manifest names exactly by static source comparison.
+- Updated `MODEL_MANIFEST_SNAPSHOT.operationalMatrixBlob` to the current Git blob SHA for the revised matrix.
+- Found and corrected a Central manifest path error: the backup-retention SQL file lives inside `backend/db-migrations/central/`, so its manifest entry now resolves locally rather than to the parent migration directory. Added a regression test to load both current manifests (15 Operational / 19 Central) and assert the retention SQL SHA-256 constraint and clean transaction wrapper. Test not executed.
+- Reconciled the Prisma relation inventory to all 77 Operational and 13 Central owning-side relations, including `shift_swap_requests.company`. Schema hashes match the current Prisma schema blob SHAs.
