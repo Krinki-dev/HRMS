@@ -160,7 +160,9 @@ async function createDump(dbUrl, companyId, dbType = 'postgres') {
 
   let stderr = '';
   child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  child.stderr.on('data', (chunk) => {
+    if (stderr.length < 12000) stderr += String(chunk).slice(0, 12000 - stderr.length);
+  });
 
   const exitPromise = new Promise((resolve, reject) => {
     child.once('error', (error) => reject(new Error(`pg_dump could not start: ${error.message}`)));
@@ -222,7 +224,7 @@ async function uploadToGoogleDrive(config, filePath, filename) {
       parents: [folderId],
     },
     media: {
-      mimeType: 'application/gzip',
+      mimeType: 'application/octet-stream',
       body:     fs.createReadStream(filePath),
     },
     fields: 'id, webViewLink',
@@ -275,7 +277,7 @@ async function uploadToOneDrive(config, filePath, filename) {
       method:  'PUT',
       headers: {
         Authorization: `Bearer ${token.access_token}`,
-        'Content-Type': 'application/gzip',
+        'Content-Type': 'application/octet-stream',
       },
       body: fs.createReadStream(filePath),
       duplex: 'half',
@@ -411,10 +413,23 @@ async function downloadOneDriveBackup(config, itemId, outputPath) {
     throw new Error('BACKUP_PROVIDER_ARTIFACT_NOT_OWNED_BY_COMPANY');
   }
 
-  const downloadResponse = await fetch(`${itemUrl}/content`, {
+  let downloadResponse = await fetch(`${itemUrl}/content`, {
     headers: { Authorization: `Bearer ${token.access_token}` },
-    redirect: 'follow',
+    redirect: 'manual',
   });
+  if ([301, 302, 303, 307, 308].includes(downloadResponse.status)) {
+    const location = downloadResponse.headers.get('location');
+    let redirectUrl;
+    try { redirectUrl = new URL(location); } catch { throw new Error('BACKUP_ONEDRIVE_REDIRECT_INVALID'); }
+    const host = redirectUrl.hostname.toLowerCase();
+    const trustedDownloadHost = host.endsWith('.sharepoint.com')
+      || host.endsWith('.1drv.com')
+      || host.endsWith('.onedrive.live.com');
+    if (redirectUrl.protocol !== 'https:' || !trustedDownloadHost) {
+      throw new Error('BACKUP_ONEDRIVE_REDIRECT_BLOCKED');
+    }
+    downloadResponse = await fetch(redirectUrl.toString(), { redirect: 'error' });
+  }
   if (!downloadResponse.ok || !downloadResponse.body) throw new Error('BACKUP_ONEDRIVE_DOWNLOAD_FAILED');
   const body = typeof downloadResponse.body.pipe === 'function'
     ? downloadResponse.body
