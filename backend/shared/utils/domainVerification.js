@@ -7,8 +7,9 @@ const verificationCache = new Map();
 
 function buildDomainVerificationChallenge(tenantId, domain, env = process.env) {
   const secret = String(env.CUSTOM_DOMAIN_VERIFICATION_SECRET || env.ENCRYPTION_KEY || '');
-  if (Buffer.byteLength(secret, 'utf8') < 32) throw new Error('DOMAIN_VERIFICATION_SECRET_REQUIRED');
-  const value = crypto.createHmac('sha256', secret)
+  if (Buffer.byteLength(secret, 'utf8') < 16) throw new Error('DOMAIN_VERIFICATION_SECRET_REQUIRED');
+  const key = crypto.createHash('sha256').update(secret, 'utf8').digest();
+  const value = crypto.createHmac('sha256', key)
     .update('hrms-domain-v1:' + String(tenantId) + ':' + String(domain).toLowerCase())
     .digest('hex');
   return {
@@ -20,7 +21,7 @@ function buildDomainVerificationChallenge(tenantId, domain, env = process.env) {
 
 async function verifyDomainTxtRecord(recordName, expectedValue, resolver = dns) {
   const records = await resolver.resolveTxt(recordName);
-  const values = records.flat().map((value) => String(value).trim());
+  const values = records.map((record) => record.join('').trim());
   const expected = Buffer.from(String(expectedValue), 'utf8');
   return values.some((value) => {
     const actual = Buffer.from(value, 'utf8');
