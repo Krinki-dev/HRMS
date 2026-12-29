@@ -24,6 +24,17 @@ const {
 const COMPANY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RESTORE_DATABASE_PATTERN = /^hrms_restore_[a-z0-9_]{3,48}$/;
 
+function assertRestoreHostAllowed(hostname, env = process.env) {
+  const host = String(hostname || '').toLowerCase().replace(/^\\[|\\]$/g, '');
+  const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
+  const allowedHosts = new Set(String(env.HRMS_RESTORE_ALLOWED_HOSTS || '')
+    .split(',').map((item) => item.trim().toLowerCase()).filter(Boolean));
+  if (!localHosts.has(host) && !allowedHosts.has(host)) {
+    throw new Error('RESTORE_TARGET_HOST_NOT_ALLOWLISTED');
+  }
+  return true;
+}
+
 function parseRestoreTarget(databaseUrl, expectedDatabaseName) {
   let parsed;
   try {
@@ -35,6 +46,7 @@ function parseRestoreTarget(databaseUrl, expectedDatabaseName) {
       || !parsed.hostname || !parsed.username || !parsed.pathname || parsed.pathname === '/') {
     throw new Error('Restore target must be a complete PostgreSQL connection URL.');
   }
+  assertRestoreHostAllowed(parsed.hostname);
   const databaseName = decodeURIComponent(parsed.pathname.slice(1));
   if (!RESTORE_DATABASE_PATTERN.test(databaseName)) {
     throw new Error('Restore is restricted to a separately created hrms_restore_* database.');
@@ -91,6 +103,7 @@ function validateCentralRestoreTargetName(databaseUrl, expectedDatabaseName) {
       || name !== expectedDatabaseName || parsed.searchParams.has('schema')) {
     throw new Error('CENTRAL_RESTORE_TARGET_MUST_BE_EXPLICIT_ISOLATED_DATABASE');
   }
+  assertRestoreHostAllowed(parsed.hostname);
   return name;
 }
 
@@ -292,6 +305,7 @@ async function restoreBackupToIsolatedDatabase({
 
 module.exports = {
   parseRestoreTarget,
+  assertRestoreHostAllowed,
   buildEmptyTargetGuardSql,
   validateCentralRestoreTargetName,
   restoreBackupToIsolatedDatabase,
