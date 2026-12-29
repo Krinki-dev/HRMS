@@ -22,6 +22,7 @@ const requireCompanyContext = require('../../../shared/middleware/requireCompany
 const { resolveCentralTenantId } = require('../../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
 const { scanBuffer } = require('../../../shared/utils/clamavScanner');
+const requireVerifiedUidaiPayload = require('./requireVerifiedUidaiPayload');
 
 router.use(auth);
 router.use(requireCompanyContext);
@@ -410,25 +411,16 @@ router.post('/upload-xml',
   }
 );
 
-router.post('/save-after-review', async (req, res) => {
+router.post('/save-after-review', requireVerifiedUidaiPayload, async (req, res) => {
   if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    const { kycData, aadhaarHash, method = 'xml_upload', mode = 'direct', mobile, email } = req.body;
+    const { kycData, aadhaarHash, mode = 'direct' } = req.uidaiVerifiedKyc;
+    const method = 'xml_upload';
     if (!kycData || !aadhaarHash)
       return sendError(res, ERROR_CODES.VALIDATION, 'kycData and aadhaarHash required', 400);
 
     const { encrypt } = require('../../../shared/utils/encryption');
-
-    const contactMobile = typeof mobile === 'string' && mobile.trim()
-      ? mobile.trim()
-      : (typeof kycData.mobile_encrypted === 'string' && /^\d{10}$/.test(kycData.mobile_encrypted)
-         ? kycData.mobile_encrypted : null);
-
-    const contactEmail = typeof email === 'string' && email.trim()
-      ? email.trim()
-      : (typeof kycData.email_encrypted === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kycData.email_encrypted)
-         ? kycData.email_encrypted : null);
 
     const kycRec = await upsertKycRecord(resolveCentralTenantId(req), aadhaarHash, {
       method,
@@ -437,8 +429,8 @@ router.post('/save-after-review', async (req, res) => {
       dob:              kycData.dob              ? encrypt(kycData.dob)     : null,
       gender:           kycData.gender           ? encrypt(kycData.gender)  : null,
       careof:           kycData.careof           ? encrypt(kycData.careof)  : null,
-      mobile_encrypted: contactMobile            ? encrypt(contactMobile)   : null,
-      email_encrypted:  contactEmail             ? encrypt(contactEmail)    : null,
+      mobile_encrypted: kycData.mobile_encrypted ? encrypt(kycData.mobile_encrypted) : null,
+      email_encrypted:  kycData.email_encrypted  ? encrypt(kycData.email_encrypted)  : null,
       house:            kycData.house            ? encrypt(kycData.house)   : null,
       street:           kycData.street           ? encrypt(kycData.street)  : null,
       loc:              kycData.loc              ? encrypt(kycData.loc)     : null,
