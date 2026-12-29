@@ -128,6 +128,7 @@ app.get('/health', (_req, res) => res.json({ success: true, message: `${THEME.IC
 // Readiness is distinct from liveness: traffic should not be routed until the
 // central control-plane database and required authentication secrets are ready.
 app.get('/ready', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   const checks = {
     environment: Boolean(
       process.env.JWT_ACCESS_SECRET && process.env.JWT_REFRESH_SECRET && process.env.ENCRYPTION_KEY
@@ -142,12 +143,27 @@ app.get('/ready', async (_req, res) => {
   };
 
   if (checks.environment) {
+    let timeout;
     try {
       const { centralPrisma } = require('./shared/utils/centralPrisma');
-      await centralPrisma.$queryRaw`SELECT 1`;
+      const timeoutMs = Math.max(500, Math.min(Number(process.env.READINESS_CHECK_TIMEOUT_MS) || 3000, 10000));
+      await Promise.race([
+        centralPrisma.$queryRaw`SELECT 1`,
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => {
+            const error = new Error('READINESS_CHECK_TIMEOUT');
+            error.code = 'READINESS_CHECK_TIMEOUT';
+            reject(error);
+          }, timeoutMs);
+          timeout.unref?.();
+        }),
+      ]);
       checks.centralDatabase = true;
     } catch (error) {
-      logger.warn('[Readiness] Central database check failed', { error: error.message });
+      const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'CHECK_FAILED';
+      logger.warn('[Readiness] Central database check failed', { code });
+    } finally {
+      if (timeout) clearTimeout(timeout);
     }
   }
 
