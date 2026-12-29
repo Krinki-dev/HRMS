@@ -22,12 +22,12 @@ router.get  ('/unmarked',               checkPermission('attendance','view'),   
 router.post ('/bulk-mark',              checkPermission('attendance','create'), ctrl.bulkMark);
 router.put  ('/:id',                    checkPermission('attendance','edit'),   ctrl.updateRecord);
 
-router.get  ('/regularize/pending',     checkPermission('attendance','view'),   ctrl.getPendingRegularizations);
+router.get  ('/regularize/pending',     checkPermission('attendance','approve'), ctrl.getPendingRegularizations);
 router.post ('/regularize',                                                     ctrl.submitRegularization);
 router.put  ('/regularize/:id/approve', checkPermission('attendance','approve'), ctrl.approveRegularization);
 router.put  ('/regularize/:id/reject',  checkPermission('attendance','approve'), ctrl.rejectRegularization);
 
-router.get  ('/overtime/pending',       checkPermission('attendance','view'),   ctrl.getPendingOvertime);
+router.get  ('/overtime/pending',       checkPermission('attendance','approve'), ctrl.getPendingOvertime);
 router.put  ('/overtime/:id/approve',   checkPermission('attendance','approve'), ctrl.approveOvertime);
 
 router.get  ('/shifts',                 checkPermission('attendance','view'),   ctrl.getShifts);
