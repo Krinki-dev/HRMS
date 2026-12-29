@@ -541,6 +541,7 @@ model leave_applications {
   id               String    @id @default(uuid())
   employee_id      String
   leave_type_id    String
+  policy_version_id String?
   from_date        DateTime
   to_date          DateTime
   days             Float
@@ -558,6 +559,7 @@ model leave_applications {
 
   employee   employees   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  policy_version leave_policy_versions? @relation(fields: [policy_version_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   attendance attendance[]
 
   @@unique([employee_id, id])
@@ -1834,4 +1836,22 @@ model employee_shift_overrides {
   @@unique([employee_id, shift_date])
   @@unique([shift_swap_request_id, employee_id])
   @@index([shift_id, shift_date])
+}
+
+
+model leave_policy_versions {
+  id              String   @id @default(uuid())
+  leave_type_id   String
+  version_number  Int
+  effective_from  DateTime @db.Date
+  effective_to    DateTime? @db.Date
+  policy_snapshot Json
+  created_by      String?
+  created_at      DateTime @default(now())
+
+  leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  applications leave_applications[]
+
+  @@unique([leave_type_id, version_number])
+  @@index([leave_type_id, effective_from, effective_to])
 }
