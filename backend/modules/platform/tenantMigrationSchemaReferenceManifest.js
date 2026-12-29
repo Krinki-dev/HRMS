@@ -755,7 +755,7 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     parentColumns: [
       "id"
     ]
-  }
+  },
   {
     table: "shift_swap_requests",
     field: "company",
