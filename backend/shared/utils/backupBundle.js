@@ -30,9 +30,9 @@ function validateTenantObjectKey(objectKey, companyId) {
     throw new Error('BACKUP_FILE_OBJECT_KEY_INVALID');
   }
   const parts = objectKey.split('/');
-  if (parts.length !== 3 || parts[0] !== companyId
-      || !/^[A-Za-z0-9_-]{1,64}$/.test(parts[1])
-      || !/^[A-Za-z0-9_.-]{1,255}$/.test(parts[2])) {
+  if (parts.length < 3 || parts.length > 8 || parts[0] !== companyId
+      || parts.slice(1, -1).some((part) => !/^[A-Za-z0-9_-]{1,64}$/.test(part))
+      || !/^[A-Za-z0-9_.-]{1,255}$/.test(parts[parts.length - 1])) {
     throw new Error('BACKUP_FILE_OBJECT_KEY_INVALID');
   }
   return objectKey;
@@ -71,7 +71,9 @@ async function createBackupBundle({
       objectKey,
       sizeBytes: stats.size,
       sha256: await hashFile(artifact.filePath),
-      contentType: String(artifact.contentType || 'application/octet-stream').slice(0, 255),
+      contentType: /^[A-Za-z0-9!#      contentType: String(artifact.contentType || 'application/octet-stream').slice(0, 255),^_.+-]+\\/[A-Za-z0-9!#      contentType: String(artifact.contentType || 'application/octet-stream').slice(0, 255),^_.+-]+$/.test(String(artifact.contentType || ''))
+        ? String(artifact.contentType).slice(0, 255)
+        : 'application/octet-stream',
       filePath: artifact.filePath,
     });
   }
@@ -119,8 +121,12 @@ async function createBackupBundle({
 }
 
 async function writeHashedSection(payloadPath, start, size, outputPath) {
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(size) || size <= 0) {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(size) || size < 0) {
     throw new Error('BACKUP_BUNDLE_SECTION_INVALID');
+  }
+  if (size === 0) {
+    await fs.promises.writeFile(outputPath, Buffer.alloc(0), { flag: 'wx', mode: 0o600 });
+    return sha256(Buffer.alloc(0));
   }
   const hash = createHash('sha256');
   const meter = new Transform({
@@ -184,7 +190,7 @@ async function unpackBackupBundle(payloadPath, outputDirectory, expectedCompanyI
   const fileKeys = new Set();
   for (const file of manifest.files) {
     validateTenantObjectKey(file.objectKey, expectedCompanyId);
-    if (fileKeys.has(file.objectKey) || !Number.isSafeInteger(file.sizeBytes) || file.sizeBytes <= 0
+    if (fileKeys.has(file.objectKey) || !Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 0
         || typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
       throw new Error('BACKUP_BUNDLE_FILE_MANIFEST_INVALID');
     }
