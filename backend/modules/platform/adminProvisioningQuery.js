@@ -12,7 +12,8 @@ function buildProvisioningQueueQuery({ status = 'all', limit = 20, cursor = null
   const conditions = [
     'deleted_at IS NULL',
     'is_active = false',
-    "(storage_status = 'failed' OR (storage_status = 'provisioning' AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW())))",
+    "((storage_status = 'failed' AND storage_lease_token IS NULL AND (storage_lease_expires_at IS NULL OR storage_lease_expires_at <= NOW()))",
+    " OR (storage_status = 'provisioning' AND storage_lease_token IS NOT NULL AND storage_lease_expires_at IS NOT NULL AND storage_lease_expires_at <= NOW()))",
   ];
   const params = [];
   if (normalizedStatus === 'failed') conditions.push("storage_status = 'failed'");
