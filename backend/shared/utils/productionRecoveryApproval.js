@@ -56,6 +56,7 @@ function validateProductionRecoveryApproval(document, env = process.env, now = D
       || typeof payload.reason !== 'string' || payload.reason.trim().length < 20
       || payload.reason.length > 2000
       || !payload.targets || !/^hrms_restore_[a-z0-9_]{3,48}$/.test(String(payload.targets.operationalDatabase || ''))
+      || String(payload.targets.operationalDatabase || '').startsWith('hrms_restore_central_')
       || !/^hrms_restore_central_[a-z0-9_]{3,48}$/.test(String(payload.targets.centralDatabase || ''))
       || (payload.targets.filesBucket != null
         && !/^hrms_restore_files_[a-z0-9_-]{3,48}$/.test(String(payload.targets.filesBucket)))) {
