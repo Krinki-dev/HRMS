@@ -418,7 +418,10 @@ async function isSafeToDeleteExpiredBackup(companyId, provider, filename, create
   // same-provider evidence written only after a successful remote SHA-256 read-back.
   const created = new Date(createdAt);
   if (!Number.isFinite(created.getTime())) return false;
-  const backupYear = new Date(created.getTime() + 330 * 60 * 1000).getUTCFullYear();
+  // The GFS annual archive created in a calendar year represents the
+  // completed prior India calendar year (the same convention used when its
+  // read-back evidence is recorded). Match cleanup to that archived year.
+  const backupYear = new Date(created.getTime() + 330 * 60 * 1000).getUTCFullYear() - 1;
   return hasVerifiedAnnualArchive(companyId, provider, backupYear);
 }
 
