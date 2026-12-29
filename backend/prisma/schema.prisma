@@ -187,6 +187,10 @@ model employees {
   onboarding_drafts  employee_onboarding_draft[]
   photo_consents     employee_photo_consents[]
 
+    shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
+  shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
+  employee_shift_overrides employee_shift_overrides[]
+
   @@unique([company_id, employee_code])
   @@unique([company_id, id])
   @@index([company_id])
@@ -381,6 +385,10 @@ model shifts {
   company         companies        @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   employee_shifts employee_shifts[]
 
+    requester_shift_swaps shift_swap_requests[] @relation("ShiftSwapRequesterShift")
+  target_shift_swaps shift_swap_requests[] @relation("ShiftSwapTargetShift")
+  employee_shift_overrides employee_shift_overrides[]
+
   @@index([company_id])
 }
 
@@ -514,6 +522,7 @@ model leave_types {
   leave_balances     leave_balances[]
   leave_applications leave_applications[]
 
+    policy_versions leave_policy_versions[];
   @@index([company_id])
 }
 
