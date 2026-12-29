@@ -333,7 +333,12 @@ async function cleanHrmsStorageBackups(config, companyId, storage = require('./m
 async function downloadHrmsBackupToFile(objectKey, outputPath, companyId, storage = require('./minio')) {
   if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
   const expectedPrefix = 'tenants/' + companyId + '/';
-  if (typeof objectKey !== 'string' || !objectKey.startsWith(expectedPrefix) || objectKey.includes('..') || objectKey.includes('\\')) throw new Error('BACKUP_OBJECT_KEY_INVALID');
+  const filename = typeof objectKey === 'string' && objectKey.startsWith(expectedPrefix)
+    ? objectKey.slice(expectedPrefix.length)
+    : '';
+  if (!/^backup_[A-Za-z0-9_.-]+\\.enc$/.test(filename) || filename.includes('..') || filename.includes('/') || filename.includes('\\\\')) {
+    throw new Error('BACKUP_OBJECT_KEY_INVALID');
+  }
   if (!outputPath) throw new Error('BACKUP_DOWNLOAD_OUTPUT_REQUIRED');
   const bucket = storage.BACKUP_BUCKET_NAME || 'hrms-backups';
   await storage.ensureBucket(bucket);
@@ -558,7 +563,7 @@ async function createTenantFileSnapshot(companyId, destinationDirectory, storage
     const input = await storage.minioClient.getObject(bucket, objectKey);
     await pipeline(input, fs.createWriteStream(filePath, { flags: 'wx', mode: 0o600 }));
     const stats = await fs.promises.stat(filePath);
-    if (!stats.isFile() || stats.size <= 0) throw new Error('BACKUP_MINIO_FILE_ARTIFACT_INVALID');
+    if (!stats.isFile()) throw new Error('BACKUP_MINIO_FILE_ARTIFACT_INVALID');
     let contentType = 'application/octet-stream';
     try {
       const metadata = await storage.minioClient.statObject(bucket, objectKey);
@@ -600,7 +605,7 @@ async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targ
   for (const artifact of fileArtifacts) {
     const objectKey = validateTenantObjectKey(artifact.objectKey, companyId);
     const stats = await fs.promises.stat(artifact.filePath);
-    if (!stats.isFile() || stats.size <= 0) throw new Error('RESTORE_FILE_ARTIFACT_INVALID');
+    if (!stats.isFile()) throw new Error('RESTORE_FILE_ARTIFACT_INVALID');
     await storage.minioClient.putObject(bucket, objectKey, fs.createReadStream(artifact.filePath), stats.size, {
       'Content-Type': artifact.contentType || 'application/octet-stream',
       'X-HRMS-Tenant-Id': companyId,
