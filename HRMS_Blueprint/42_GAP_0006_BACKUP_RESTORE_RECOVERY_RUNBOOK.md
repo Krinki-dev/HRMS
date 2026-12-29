@@ -5,38 +5,38 @@
 
 ## 1. Supported backup scope and bundle contract
 
-Automated backup is supported only when the Central tenant record is classified \`READY\` and Operational storage is:
+Automated backup is supported only when the Central tenant record is classified `READY` and Operational storage is:
 
-- \`DEDICATED_SCHEMA\`: the UUID-derived tenant schema in the configured PostgreSQL database.
-- \`DEDICATED_DATABASE\`: a separately provisioned tenant PostgreSQL database, subject to the storage resolver's Enterprise/customer-managed rules.
+- `DEDICATED_SCHEMA`: the UUID-derived tenant schema in the configured PostgreSQL database.
+- `DEDICATED_DATABASE`: a separately provisioned tenant PostgreSQL database, subject to the storage resolver's Enterprise/customer-managed rules.
 
 The encrypted bundle contains:
 
 1. Operational PostgreSQL dump, gzip-compressed.
-2. Tenant-scoped Central metadata from the explicit allowlist in \`centralBackupSnapshot.js\`.
-3. Tenant-owned MinIO objects only when Central \`backup_config.include_files\` is enabled.
+2. Tenant-scoped Central metadata from the explicit allowlist in `centralBackupSnapshot.js`.
+3. Tenant-owned MinIO objects only when Central `backup_config.include_files` is enabled.
 4. Manifest entries with byte lengths and SHA-256 digests.
 
-Every new encrypted artifact uses the versioned \`HRMSBK03\` envelope: AES-256-GCM, tenant UUID and key ID bound as authenticated additional data, random per-artifact IV, and a key ID stored in the authenticated header. The decryptor retains compatibility with \`HRMSBK01\` and \`HRMSBK02\` artifacts.
+Every new encrypted artifact uses the versioned `HRMSBK03` envelope: AES-256-GCM, tenant UUID and key ID bound as authenticated additional data, random per-artifact IV, and a key ID stored in the authenticated header. The decryptor retains compatibility with `HRMSBK01` and `HRMSBK02` artifacts.
 
 Artifact providers supported by source are HRMS-managed MinIO, Google Drive, and OneDrive. Provider retrieval checks tenant/folder ownership before downloading.
 
 ## 2. Shared and legacy row-level export — deliberately blocked
 
-**Never use whole-database or whole-schema \`pg_dump\` for a shared \`public\` schema.** It can include rows belonging to other tenants.
+**Never use whole-database or whole-schema `pg_dump` for a shared `public` schema.** It can include rows belonging to other tenants.
 
 The shared-tier gate now requires every Operational model to carry all of the following in the reviewed ownership manifest:
 
-- \`backupVerified: true\`
-- An explicit \`backupDisposition\` from the allowlisted dispositions in \`sharedTenantBackupContract.js\`.
-- A reviewed \`backupOwnerPredicate\` that binds the row to the requested tenant.
-- A reviewed \`backupDependencyGroup\` that establishes safe restore ordering.
+- `backupVerified: true`
+- An explicit `backupDisposition` from the allowlisted dispositions in `sharedTenantBackupContract.js`.
+- A reviewed `backupOwnerPredicate` that binds the row to the requested tenant.
+- A reviewed `backupDependencyGroup` that establishes safe restore ordering.
 
-Even if that manifest gate is satisfied, a reviewed row-level exporter/importer must still be wired; the current source intentionally returns \`BACKUP_SHARED_DATABASE_EXPORTER_UNAVAILABLE\` rather than falling through to \`pg_dump\`.
+Even if that manifest gate is satisfied, a reviewed row-level exporter/importer must still be wired; the current source intentionally returns `BACKUP_SHARED_DATABASE_EXPORTER_UNAVAILABLE` rather than falling through to `pg_dump`.
 
-The existing 88-model inventory is not that contract: it records 71 \`NEEDS_RECHECK\` and 17 \`NOT_ASSESSED\` models, and has no backup-specific verified predicates/dispositions. Dependent and polymorphic references, global reference rows, keyed records, retained-shared records, cycles, deferred constraints and cross-database identity links need explicit export/import semantics. A safe row-level implementation cannot be inferred from table names or the migration ownership inventory.
+The existing 88-model inventory is not that contract: it records 71 `NEEDS_RECHECK` and 17 `NOT_ASSESSED` models, and has no backup-specific verified predicates/dispositions. Dependent and polymorphic references, global reference rows, keyed records, retained-shared records, cycles, deferred constraints and cross-database identity links need explicit export/import semantics. A safe row-level implementation cannot be inferred from table names or the migration ownership inventory.
 
-Legacy/unclassified storage remains blocked with \`BACKUP_LEGACY_STORAGE_UNCLASSIFIED\`. Do not infer its ownership boundary from database name, schema name, plan or historical convention. No shared or legacy backup is represented as complete by this batch.
+Legacy/unclassified storage remains blocked with `BACKUP_LEGACY_STORAGE_UNCLASSIFIED`. Do not infer its ownership boundary from database name, schema name, plan or historical convention. No shared or legacy backup is represented as complete by this batch.
 
 ## 3. Encryption keyring, historical keys and rotation
 
@@ -44,21 +44,21 @@ Legacy/unclassified storage remains blocked with \`BACKUP_LEGACY_STORAGE_UNCLASS
 
 New backups require:
 
-- \`BACKUP_ENCRYPTION_KEYRING_JSON\`: JSON object mapping key IDs (1–16 ASCII letters/digits/dot/underscore/hyphen) to independent random secrets of at least 32 characters.
-- \`BACKUP_ENCRYPTION_CURRENT_KEY_ID\`: exact key ID used for newly written artifacts.
-- \`BACKUP_ENCRYPTION_LEGACY_KEY\`: original pre-keyring secret needed to decrypt v1/v2 artifacts, retained until those artifacts expire or are re-encrypted.
-- \`HRMS_RECOVERY_EVIDENCE_HMAC_KEY\`: separate HMAC secret for evidence journals.
-- \`HRMS_RECOVERY_APPROVER_KEYS_JSON\`: separate per-operator secrets for production dual approval.
+- `BACKUP_ENCRYPTION_KEYRING_JSON`: JSON object mapping key IDs (1–16 ASCII letters/digits/dot/underscore/hyphen) to independent random secrets of at least 32 characters.
+- `BACKUP_ENCRYPTION_CURRENT_KEY_ID`: exact key ID used for newly written artifacts.
+- `BACKUP_ENCRYPTION_LEGACY_KEY`: original pre-keyring secret needed to decrypt v1/v2 artifacts, retained until those artifacts expire or are re-encrypted.
+- `HRMS_RECOVERY_EVIDENCE_HMAC_KEY`: separate HMAC secret for evidence journals.
+- `HRMS_RECOVERY_APPROVER_KEYS_JSON`: separate per-operator secrets for production dual approval.
 
-Do not reuse the application's general \`ENCRYPTION_KEY\`, SMTP credentials, database credentials or the evidence HMAC key as a backup encryption key.
+Do not reuse the application's general `ENCRYPTION_KEY`, SMTP credentials, database credentials or the evidence HMAC key as a backup encryption key.
 
 ### Rotation procedure
 
 1. Generate a new high-entropy secret in the approved secret manager. Assign a new key ID; never overwrite an existing key ID with different material.
-2. Add the new key to \`BACKUP_ENCRYPTION_KEYRING_JSON\` while retaining every historical key still referenced by retained backups. Keep the original v1/v2 key in \`BACKUP_ENCRYPTION_LEGACY_KEY\`.
-3. Change only \`BACKUP_ENCRYPTION_CURRENT_KEY_ID\` to the new ID. New artifacts then record that ID in their authenticated envelope. Existing artifacts remain decryptable using the retained key IDs.
+2. Add the new key to `BACKUP_ENCRYPTION_KEYRING_JSON` while retaining every historical key still referenced by retained backups. Keep the original v1/v2 key in `BACKUP_ENCRYPTION_LEGACY_KEY`.
+3. Change only `BACKUP_ENCRYPTION_CURRENT_KEY_ID` to the new ID. New artifacts then record that ID in their authenticated envelope. Existing artifacts remain decryptable using the retained key IDs.
 4. Confirm key custody, access logging, break-glass custodians and a separate recovery copy before removing any old key. The keyring status can be inspected without printing secret values; never log or export the JSON keyring.
-5. Remove a historical key only after the retention inventory proves no retained backup references it and the owner approves removal. If the key ID is unknown or its secret is missing, restore must fail closed with \`BACKUP_HISTORICAL_ENCRYPTION_KEY_UNAVAILABLE\`.
+5. Remove a historical key only after the retention inventory proves no retained backup references it and the owner approves removal. If the key ID is unknown or its secret is missing, restore must fail closed with `BACKUP_HISTORICAL_ENCRYPTION_KEY_UNAVAILABLE`.
 
 The key ID is recorded in backup return metadata and recovery evidence. It is not a substitute for key escrow. The repository does not store encryption secrets and does not pretend to implement a cloud KMS. Production secret-manager replication, custodian identity proof and key recovery remain environment-owner responsibilities.
 
@@ -74,11 +74,11 @@ The restore path records separate stages for:
 - Optional file-bucket preflight and MinIO object restoration.
 - Completion or partial failure, including which systems were already restored.
 
-\`recoveryEvidenceJournal.js\` writes append-only JSONL records with monotonically increasing sequence numbers, previous-record hash, SHA-256 chain hash and HMAC-SHA-256. Files are created exclusively with mode \`0600\`; the HMAC key is separate from the backup encryption key. The verifier is:
+`recoveryEvidenceJournal.js` writes append-only JSONL records with monotonically increasing sequence numbers, previous-record hash, SHA-256 chain hash and HMAC-SHA-256. Files are created exclusively with mode `0600`; the HMAC key is separate from the backup encryption key. The verifier is:
 
-\`\`\`powershell
-node backend/scripts/verify-recovery-evidence.js <journal.jsonl> [trusted-final-sha256]
-\`\`\`
+```powershell
+node backend/scripts/verify-recovery-evidence.js <journal.jsonl> [trusted-final-sha256] [trusted-final-sha256]
+```
 
 A valid chain detects record modification, reordering and interior deletion when checked against its trusted final hash. It cannot by itself detect deletion of the entire file or truncation of its tail. After each recovery, copy the journal and final hash to an independently controlled, append-only incident/evidence repository; record that external evidence reference in the incident ticket. Never store credentials, database URLs, tokens or raw key material in the journal.
 
@@ -86,23 +86,33 @@ Operational DB, Central DB and MinIO are not one distributed transaction. A fail
 
 ## 5. Production recovery authorization and execution
 
-The ordinary \`restore-backup.js\` command remains a non-production drill tool and is disabled when \`NODE_ENV=production\`.
+The ordinary `restore-backup.js` command remains a non-production drill tool and is disabled when `NODE_ENV=production`.
 
-The separate \`backend/scripts/production-recovery.js\` runner is production-only and requires:
+The separate `backend/scripts/production-recovery.js` runner is production-only and requires:
 
-- A signed approval document with an incident ID, tenant UUID, provider/artifact reference, reason, expiry, and exact isolated Operational/Central database names plus optional isolated files bucket.
-- Two distinct HMAC approvals: one \`incident_commander\` and one \`data_owner\`. Each signature is verified using that operator's independent secret from \`HRMS_RECOVERY_APPROVER_KEYS_JSON\`.
+- A mode-0600 approval document with incident ID, tenant UUID, provider/artifact reference, reason, expiry, unique 256-bit nonce, and exact isolated Operational/Central database names plus optional isolated files bucket.
+- Two independent Ed25519 signatures: one `incident_commander` and one `data_owner`. The runner contains only public keys from `HRMS_RECOVERY_APPROVER_PUBLIC_KEYS_JSON`; private keys remain with operators/offline signing devices. The nonce is consumed with exclusive file creation in durable shared `HRMS_RECOVERY_APPROVAL_NONCE_DIR` to prevent replay across runners sharing that store.
+- Each operator signs the same payload offline with `backend/scripts/sign-recovery-approval.js`, their own Ed25519 private-key file (mode 0600), and a separate output file. The second operator signs the first operator's output; the final file must contain exactly two distinct operators and roles.
 - A short-lived approval (maximum four hours) bound to the exact tenant, artifact and restore target names.
-- Production secret-manager values for the historical backup keyring and \`HRMS_RECOVERY_EVIDENCE_HMAC_KEY\`.
-- Explicit restore target URLs whose database names exactly match the signed approval and whose hosts are in \`HRMS_RESTORE_ALLOWED_HOSTS\`; optional file bucket must exactly match the signed approval and \`HRMS_RESTORE_FILES_BUCKET\`.
+- Production secret-manager values for the historical backup keyring and `HRMS_RECOVERY_EVIDENCE_HMAC_KEY`, plus the approver public keys and durable shared nonce directory.
+- Explicit restore target URLs whose database names exactly match the signed approval and whose hosts are in `HRMS_RESTORE_ALLOWED_HOSTS`; optional file bucket must exactly match the signed approval and `HRMS_RESTORE_FILES_BUCKET`.
+
+The approval draft has a `payload` object (version 1, tenantId, provider, artifactId, nonce as 64 hex characters, incidentId, reason, issuedAt, expiresAt, and targets with operationalDatabase, centralDatabase and optional filesBucket) plus an empty `approvals: []` array. Generate the nonce with a cryptographically secure random generator and keep the signed payload unchanged between signers.
+
+Offline signing commands (each private key is held by its owner and never copied to the recovery host):
+
+```powershell
+node backend/scripts/sign-recovery-approval.js --input approval-draft.json --output approval-step1.json --operator-id <incident-commander-id> --role incident_commander --private-key-file <commander-private-key.pem>
+node backend/scripts/sign-recovery-approval.js --input approval-step1.json --output signed-approval.json --operator-id <data-owner-id> --role data_owner --private-key-file <data-owner-private-key.pem>
+```
 
 Invocation:
 
-\`\`\`powershell
+```powershell
 node backend/scripts/production-recovery.js --approval-file <signed-approval.json> --evidence-file <incident-recovery.jsonl>
-\`\`\`
+```
 
-The runner retrieves the approved artifact, verifies tenant binding and encryption, then restores only to separately named empty \`hrms_restore_*\`, \`hrms_restore_central_*\` and optional \`hrms_restore_files_*\` targets. It does **not** overwrite the live customer database, change DNS, update tenant routing, switch traffic or perform cutover. Its successful result is \`staged_for_recovery_acceptance\`, not a declaration that the service is recovered.
+The runner retrieves the approved artifact, verifies tenant binding and encryption, then restores only to separately named empty `hrms_restore_*`, `hrms_restore_central_*` and optional `hrms_restore_files_*` targets. It does **not** overwrite the live customer database, change DNS, update tenant routing, switch traffic or perform cutover. Its successful result is `staged_for_recovery_acceptance`, not a declaration that the service is recovered.
 
 ### Mandatory human recovery sequence after staging
 
