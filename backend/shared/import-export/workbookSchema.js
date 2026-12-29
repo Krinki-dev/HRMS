@@ -70,7 +70,7 @@ function validateWorkbookData(schema, sheets, options = {}) {
         }
       }
       for (const [field, rule] of Object.entries(definition.fields)) {
-        const effectiveRule = mode === 'update-only' && definition.name === 'Employees' && ['firstName', 'lastName'].includes(field)
+        const effectiveRule = mode !== 'create-only' && definition.name === 'Employees' && ['firstName', 'lastName'].includes(field)
           ? { ...rule, required: false } : rule;
         const message = validateField(row[field], effectiveRule, mode);
         if (message) errors.push({ sheet: definition.name, row: rowNumber, field, message });

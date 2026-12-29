@@ -1373,20 +1373,28 @@ const employeeService = {
   previewWorkbookChanges: async (db, companyId, sheets, mode) => {
     const rows = Array.isArray(sheets?.Employees) ? sheets.Employees : [];
     const codes = rows.map((row) => String(row.employeeCode || '').trim()).filter(Boolean);
-    const existing = codes.length ? await db.employees.findMany({
-      where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' }, deleted_at: null },
-      select: { id: true, employee_code: true },
+    const allMatches = codes.length ? await db.employees.findMany({
+      where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' } },
+      select: { id: true, employee_code: true, deleted_at: true },
     }) : [];
     const byCode = new Map();
-    for (const employee of existing) {
+    const deletedCodes = new Set();
+    for (const employee of allMatches) {
       const key = employee.employee_code.trim().toLowerCase();
+      if (employee.deleted_at) {
+        deletedCodes.add(key);
+        continue;
+      }
       if (byCode.has(key)) throw new Error('WORKBOOK_AMBIGUOUS_EMPLOYEE_CODE');
       byCode.set(key, employee);
     }
     const existingCount = codes.filter((code) => byCode.has(code.toLowerCase())).length;
-    const missingCount = codes.length - existingCount;
+    const missingCount = codes.filter((code) => !byCode.has(code.toLowerCase()) && !deletedCodes.has(code.toLowerCase())).length;
     const errors = rows.flatMap((row, index) => {
       const key = String(row.employeeCode || '').trim().toLowerCase();
+      if (deletedCodes.has(key)) return [{
+        sheet: 'Employees', row: index + 2, field: 'employeeCode', message: 'This Employee Code belongs to a soft-deleted employee. Restore it through the authorized employee recovery workflow first.',
+      }];
       if (mode === 'update-only' && !byCode.has(key)) return [{
         sheet: 'Employees', row: index + 2, field: 'employeeCode', message: 'Employee Code does not match an existing active employee in this company.',
       }];
@@ -1432,9 +1440,11 @@ const employeeService = {
         });
         if (priorApproval) throw new Error('WORKBOOK_APPROVAL_REPLAYED');
       }
-      const existingRows = await tx.employees.findMany({
-        where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' }, deleted_at: null },
+      const allEmployeeMatches = await tx.employees.findMany({
+        where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' } },
       });
+      if (allEmployeeMatches.some((employee) => employee.deleted_at)) throw new Error('WORKBOOK_SOFT_DELETED_EMPLOYEE_CODE');
+      const existingRows = allEmployeeMatches;
       const existingByCode = new Map();
       for (const employee of existingRows) {
         const key = normalizeCode(employee.employee_code);
