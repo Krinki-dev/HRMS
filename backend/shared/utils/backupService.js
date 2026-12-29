@@ -495,8 +495,7 @@ async function cleanOldBackups(config, provider) {
         }
       }
     } else if (provider === 'onedrive') {
-      let fetch = require('node-fetch');
-      if (!fetch) fetch = globalThis.fetch;
+      const fetch = getFetchImplementation();
 
       const clientId     = tryDecrypt(config.onedrive_client_id_enc);
       const tenantId     = config.onedrive_tenant_id || 'common';
