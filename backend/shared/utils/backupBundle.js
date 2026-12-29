@@ -19,13 +19,7 @@ function sha256(value) {
 
 async function hashFile(filePath) {
   const hash = createHash('sha256');
-  await pipeline(fs.createReadStream(filePath), new Transform({
-    transform(chunk, _encoding, callback) {
-      hash.update(chunk);
-      callback(null, chunk);
-    },
-    flush(callback) { callback(); },
-  }));
+  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
   return hash.digest('hex');
 }
 
