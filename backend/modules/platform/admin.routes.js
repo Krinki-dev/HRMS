@@ -490,7 +490,7 @@ router.post('/tenants/:id/domain-verification', async (req, res) => {
         UPDATE public.tenants
            SET custom_domain_dns_status = ${verified ? 'verified' : 'failed'},
                custom_domain_dns_verified_at = ${verified ? new Date() : null},
-               custom_domain_dns_provider = 'customer',
+               custom_domain_dns_provider = COALESCE(custom_domain_dns_provider, 'customer'),
                custom_domain_ssl_status = 'pending',
                custom_domain_ssl_verified_at = NULL,
                custom_domain_last_checked_at = NOW(),
