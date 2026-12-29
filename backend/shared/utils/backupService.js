@@ -11,6 +11,8 @@ const emailService       = require('./emailService');
 const { centralPrisma }  = require('./centralPrisma');
 const { withPlatformAdminRLS } = require('./rlsContext');
 const { resolveTenantStorageTarget } = require('./tenantStorageResolver');
+const { createCentralTenantSnapshot } = require('./centralBackupSnapshot');
+const { createBackupBundle } = require('./backupBundle');
 
 function tryDecrypt(val) {
   if (!val) return val;
@@ -431,45 +433,81 @@ async function cleanOldBackups(config, provider) {
   }
 }
 
+const activeBackupRuns = new Set();
+
+function sanitizeBackupError(error) {
+  const message = String(error?.message || 'BACKUP_FAILED')
+    .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[database-url]')
+    .replace(/(password|passwd|secret|token|authorization)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
+    .replace(/\bPGPASSWORD\b[^\n]*/gi, 'PGPASSWORD=[redacted]')
+    .slice(0, 1000);
+  return message || 'BACKUP_FAILED';
+}
+
 async function runBackup(db, companyId) {
-  const startTime = Date.now();
-
-  const config = await withBackupRLS(db, (tx) => tx.backup_config.findUnique({ where: { company_id: companyId } }));
-  if (!config || !config.enabled || config.provider === 'none') {
-    logger.info(`[Backup] Backup not configured or disabled for company ${companyId}`);
-    return { skipped: true };
+  if (activeBackupRuns.has(companyId)) {
+    return { skipped: true, reason: 'BACKUP_ALREADY_RUNNING_IN_PROCESS' };
   }
-
-  // Never dump an entire multi-tenant database as a tenant-specific backup.
-  // Legacy and shared storage need their own audited backup/restore implementation.
-  const tenant = await withBackupRLS(db, (tx) => tx.tenants.findUnique({
-    where: { id: companyId },
-    select: { id: true, plan: true, db_mode: true, db_url: true, schema_name: true, storage_tier: true, storage_status: true, local_db_type: true, local_db_host: true, local_db_port: true, local_db_name: true, local_db_user: true, local_db_pass: true },
-  }));
-  const { getSafeBackupTarget } = require('./tenantBackupTarget');
-  getSafeBackupTarget(tenant);
-  const storageTarget = resolveTenantStorageTarget(tenant, {
-    cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
-    decryptValue: (value) => decrypt(value) || value,
-  });
-  const dbUrl = storageTarget.databaseUrl;
-
-  const dbType = 'postgres';
-
-  await withBackupRLS(db, (tx) => tx.backup_config.update({
-    where: { company_id: companyId },
-    data:  { last_backup_status: 'running' },
-  }));
-
-  let filePath, filename, sizeBytes, uploadResult;
+  activeBackupRuns.add(companyId);
+  const startTime = Date.now();
+  let dumpPath;
+  let bundlePath;
+  let filePath;
 
   try {
-    
-    logger.debug(`[Backup] Creating dump for company ${companyId}...`);
-    ({ filePath, filename, sizeBytes } = await createDump(dbUrl, companyId, dbType));
-    ({ filePath, filename, sizeBytes } = await encryptBackupFile(filePath, companyId));
+    const config = await withBackupRLS(db, (tx) => tx.backup_config.findUnique({ where: { company_id: companyId } }));
+    if (!config || !config.enabled || config.provider === 'none') {
+      logger.info('[Backup] Backup not configured or disabled', { companyId });
+      return { skipped: true };
+    }
 
-    logger.debug(`[Backup] Uploading encrypted artifact to ${config.provider}...`);
+    await withBackupRLS(db, (tx) => tx.backup_config.update({
+      where: { company_id: companyId },
+      data: { last_backup_status: 'running', last_error: null },
+    }));
+
+    const tenant = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({
+      where: { id: companyId },
+      select: {
+        id: true, plan: true, db_mode: true, db_url: true, schema_name: true,
+        storage_tier: true, storage_status: true, local_db_type: true,
+        local_db_host: true, local_db_port: true, local_db_name: true,
+        local_db_user: true, local_db_pass: true,
+      },
+    }));
+    const { getSafeBackupTarget } = require('./tenantBackupTarget');
+    const schema = getSafeBackupTarget(tenant);
+    const storageTarget = resolveTenantStorageTarget(tenant, {
+      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL
+        || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
+      decryptValue: (value) => decrypt(value) || value,
+    });
+    const dbUrl = storageTarget.databaseUrl;
+    if (!dbUrl) throw new Error('BACKUP_DATABASE_TARGET_UNAVAILABLE');
+
+    const dump = await createDump(dbUrl, companyId, 'postgres');
+    dumpPath = dump.filePath;
+
+    const centralSnapshot = await createCentralTenantSnapshot(companyId, centralPrisma);
+    bundlePath = path.join(
+      require('os').tmpdir(),
+      `backup_${companyId.slice(0, 8)}_${Date.now()}_${crypto.randomBytes(5).toString('hex')}.hrmsbundle`,
+    );
+    const bundle = await createBackupBundle({
+      operationalDumpPath: dumpPath,
+      centralSnapshot,
+      outputPath: bundlePath,
+    });
+    await fs.promises.unlink(dumpPath).catch(() => {});
+    dumpPath = null;
+
+    const encrypted = await encryptBackupFile(bundlePath, companyId);
+    bundlePath = null;
+    filePath = encrypted.filePath;
+    const filename = encrypted.filename;
+    const sizeBytes = encrypted.sizeBytes;
+
+    let uploadResult;
     switch (config.provider) {
       case 'gdrive':
         uploadResult = await uploadToGoogleDrive(config, filePath, filename);
@@ -482,73 +520,88 @@ async function runBackup(db, companyId) {
         await cleanHrmsStorageBackups(config, companyId);
         break;
       default:
-        throw new Error(`Unknown backup provider: ${config.provider}`);
+        throw new Error('BACKUP_PROVIDER_UNSUPPORTED');
     }
 
     await cleanOldBackups(config, config.provider);
-
     const duration = Math.round((Date.now() - startTime) / 1000);
-
     await withBackupRLS(db, (tx) => tx.backup_config.update({
       where: { company_id: companyId },
       data: {
-        last_backup_at:       new Date(),
-        last_backup_status:   'success',
+        last_backup_at: new Date(),
+        last_backup_status: 'success',
         last_backup_size_bytes: BigInt(sizeBytes),
         last_backup_file_url: uploadResult?.fileUrl || uploadResult?.objectKey || null,
-        last_error:           null,
+        last_error: null,
       },
     }));
 
     const company = await withBackupRLS(db, (tx) => tx.companies
       ? tx.companies.findFirst({ where: { id: companyId } })
-      : tx.tenants
-        ? tx.tenants.findUnique({ where: { id: companyId }, select: { admin_email: true } })
-        : null);
+      : tx.tenants?.findUnique({ where: { id: companyId }, select: { admin_email: true } }));
     const companyEmail = company?.email || company?.admin_email;
     if (companyEmail) {
       await emailService.sendBackupNotification(db, companyId, {
-        email:     companyEmail,
-        status:    'success',
-        provider:  config.provider,
+        email: companyEmail,
+        status: 'success',
+        provider: config.provider,
         sizeBytes,
         duration,
-      }).catch(() => {}); 
-    }
-
-    logger.info(`[Backup] ✓ Success for ${companyId} | ${(sizeBytes/1024/1024).toFixed(2)}MB | ${duration}s`);
-    return { success: true, sizeBytes, duration, fileUrl: uploadResult?.fileUrl };
-
-  } catch (err) {
-    logger.error(`[Backup] ✗ Failed for ${companyId}:`, err.message);
-
-    await withBackupRLS(db, (tx) => tx.backup_config.update({
-      where: { company_id: companyId },
-      data: {
-        last_backup_at:     new Date(),
-        last_backup_status: 'failed',
-        last_error:         err.message,
-      },
-    }).catch(() => {}));
-
-    const company = await withBackupRLS(db, (tx) => tx.companies.findFirst({ where: { id: companyId } }).catch(() => null));
-    if (company?.email) {
-      await emailService.sendBackupNotification(db, companyId, {
-        email:    company.email,
-        status:   'failed',
-        provider: config?.provider || 'unknown',
-        error:    err.message,
       }).catch(() => {});
     }
 
-    return { success: false, error: err.message };
+    logger.info('[Backup] Tenant backup completed', {
+      companyId,
+      sizeBytes,
+      duration,
+      provider: config.provider,
+      centralMetadataSha256: centralSnapshot.sha256,
+      manifestSha256: createHashSafe(bundle.manifest),
+    });
+    return {
+      success: true,
+      sizeBytes,
+      duration,
+      fileUrl: uploadResult?.fileUrl || null,
+      bundleVersion: 1,
+      centralMetadataSha256: centralSnapshot.sha256,
+      manifestSha256: createHashSafe(bundle.manifest),
+      schema,
+    };
+  } catch (error) {
+    const safeError = sanitizeBackupError(error);
+    logger.error('[Backup] Tenant backup failed', { companyId, error: safeError });
+    await withBackupRLS(db, (tx) => tx.backup_config.update({
+      where: { company_id: companyId },
+      data: {
+        last_backup_at: new Date(),
+        last_backup_status: 'failed',
+        last_error: safeError,
+      },
+    }).catch(() => {}));
 
+    const company = await withBackupRLS(db, (tx) => tx.companies
+      ? tx.companies.findFirst({ where: { id: companyId } }).catch(() => null)
+      : null);
+    if (company?.email) {
+      await emailService.sendBackupNotification(db, companyId, {
+        email: company.email,
+        status: 'failed',
+        provider: 'configured',
+        error: safeError,
+      }).catch(() => {});
+    }
+    return { success: false, error: safeError };
   } finally {
-    
-    if (filePath && fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
+    activeBackupRuns.delete(companyId);
+    for (const temporaryPath of [dumpPath, bundlePath, filePath]) {
+      if (temporaryPath) await fs.promises.unlink(temporaryPath).catch(() => {});
     }
   }
+}
+
+function createHashSafe(value) {
+  return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
 function shouldRunScheduledBackup(config, now = new Date()) {
