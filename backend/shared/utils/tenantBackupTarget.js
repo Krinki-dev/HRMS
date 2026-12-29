@@ -28,7 +28,19 @@ function getSafeBackupTarget(tenant) {
     }
     return null;
   }
-  throw new Error('Tenant-specific backup is blocked for shared or legacy storage.');
+  if (tenant.storage_tier === STORAGE_TIERS.SHARED) {
+    const error = new Error('Shared-database backup requires the approved row-level tenant export manifest; whole-database dumps are prohibited.');
+    error.code = 'BACKUP_SHARED_DATABASE_EXPORT_NOT_CONFIGURED';
+    throw error;
+  }
+  if (tenant.storage_tier === STORAGE_TIERS.LEGACY) {
+    const error = new Error('Legacy backup is blocked until the tenant storage ownership classification is complete.');
+    error.code = 'BACKUP_LEGACY_STORAGE_UNCLASSIFIED';
+    throw error;
+  }
+  const error = new Error('Tenant-specific backup is blocked for an unsupported storage tier.');
+  error.code = 'BACKUP_STORAGE_TIER_UNSUPPORTED';
+  throw error;
 }
 
 module.exports = { getSafeBackupTarget };
