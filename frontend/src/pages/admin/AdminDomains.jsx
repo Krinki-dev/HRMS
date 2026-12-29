@@ -12,6 +12,8 @@ export default function AdminDomains() {
   const [form, setForm] = useState({ tenantId: '', customDomain: '' });
   const [cursor, setCursor] = useState(null);
   const [history, setHistory] = useState([null]);
+  const [domainChallenges, setDomainChallenges] = useState({});
+  const [domainResults, setDomainResults] = useState({});
 
   const { data: res, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['admin-tenants-domains', cursor],
@@ -52,6 +54,22 @@ export default function AdminDomains() {
     onError:    (e) => toast.error(e.response?.data?.message || 'Failed'),
   });
 
+  const challengeM = useMutation({
+    mutationFn: (id) => adminApi.getTenantDomainVerification(id),
+    onSuccess: (res, id) => setDomainChallenges((items) => ({ ...items, [id]: res?.data ?? res })),
+    onError: (e) => toast.error(e.response?.data?.message || 'Unable to create DNS instructions'),
+  });
+
+  const verifyM = useMutation({
+    mutationFn: (id) => adminApi.verifyTenantDomain(id),
+    onSuccess: (res, id) => {
+      const result = res?.data ?? res;
+      setDomainResults((items) => ({ ...items, [id]: result }));
+      toast.success(result?.dnsOwnershipVerified ? 'DNS ownership verified; SSL remains pending' : 'DNS TXT record not found yet');
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'DNS verification unavailable'),
+  });
+
   return (
     <div>
       <div className="stats-grid-4">
@@ -85,7 +103,7 @@ export default function AdminDomains() {
                     <th>Subdomain</th>
                     <th>Plan</th>
                     <th>SSL</th>
-                    <th>DNS instruction</th>
+                    <th>DNS ownership</th>
                     <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
@@ -98,9 +116,27 @@ export default function AdminDomains() {
                       <td>
                         <span className="admin-pill admin-pill--accent" style={{ textTransform: 'uppercase' }}>{t.plan}</span>
                       </td>
-                      <td><span className="admin-pill admin-pill--warning" style={{ fontSize: 9 }}>Mapped · unverified</span></td>
-                      <td style={{ fontSize: 10, color: 'var(--admin-text-muted)' }}>
-                        DNS target must be confirmed with hosting configuration
+                      <td>
+                        <span className={`admin-pill ${domainResults[t.id]?.dnsOwnershipVerified ? 'admin-pill--success' : 'admin-pill--warning'}`} style={{ fontSize: 9 }}>
+                          {domainResults[t.id]?.dnsOwnershipVerified ? 'DNS verified · SSL pending' : 'DNS unverified'}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: 10, color: 'var(--admin-text-muted)', minWidth: 230 }}>
+                        {domainChallenges[t.id]?.dns ? (
+                          <div style={{ overflowWrap: 'anywhere' }}>
+                            <div><strong>TXT name:</strong> {domainChallenges[t.id].dns.recordName}</div>
+                            <div><strong>TXT value:</strong> {domainChallenges[t.id].dns.recordValue}</div>
+                          </div>
+                        ) : 'Generate a tenant-bound TXT ownership challenge.'}
+                        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                          <button type="button" className="btn-sm" onClick={() => challengeM.mutate(t.id)} disabled={challengeM.isPending}>
+                            DNS instructions
+                          </button>
+                          <button type="button" className="btn-sm" onClick={() => verifyM.mutate(t.id)} disabled={verifyM.isPending}>
+                            Verify DNS
+                          </button>
+                        </div>
+                        <div style={{ marginTop: 4 }}>SSL is not verified and this mapping is not activation-approved.</div>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <button className="btn-sm" style={{ color: 'var(--admin-danger)', borderColor: 'rgba(220,38,38,0.24)' }}
@@ -164,7 +200,7 @@ export default function AdminDomains() {
           <div>Value: <strong>Confirm the target with the deployment / DNS configuration</strong></div>
           <div>TTL: <strong>3600</strong></div>
           <div style={{ marginTop: 8, color: 'var(--admin-text-muted)' }}># Result: hr.yourcompany.com → syntern.in</div>
-          <div style={{ color: 'var(--admin-text-muted)' }}># After DNS points to the configured hosting target, verify routing and SSL before marking the domain live</div>
+          <div style={{ color: 'var(--admin-text-muted)' }}># The TXT ownership check is separate from CNAME routing and SSL. Do not mark the domain live until hosting and certificate readiness are independently verified.</div>
         </div>
       </div>
 
