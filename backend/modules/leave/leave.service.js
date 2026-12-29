@@ -788,10 +788,11 @@ const leaveService = {
       orderBy: { name: 'asc' },
     });
     const today = new Date(`${todayIST()}T00:00:00.000Z`);
-    return Promise.all(types.map(async (type) => {
+    const effectiveTypes = await Promise.all(types.map(async (type) => {
       const version = await findLeavePolicyVersion(db, type.id, today);
       return version ? { ...type, ...version.policy_snapshot, policy_version_id: version.id, policy_version_number: version.version_number, policy_effective_from: version.effective_from } : type;
     }));
+    return effectiveTypes.filter((type) => type.is_active !== false);
   },
 
   createLeaveType: async (db, companyId, data, actor) => {
@@ -845,7 +846,7 @@ const leaveService = {
           skipDuplicates: true,
         });
       }
-      const initialEffectiveFrom = leavePolicyEffectiveDate(data.effectiveFrom || todayIST());
+      const initialEffectiveFrom = leavePolicyEffectiveDate(todayIST());
       await tx.leave_policy_versions.create({ data: {
         leave_type_id: lt.id, version_number: 1, effective_from: initialEffectiveFrom,
         policy_snapshot: buildLeavePolicySnapshot(lt), created_by: actor.userId,
