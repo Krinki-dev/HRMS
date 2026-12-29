@@ -28,7 +28,8 @@ function tmpPath(filename) {
   return path.join(require('os').tmpdir(), filename);
 }
 
-const BACKUP_ENVELOPE_MAGIC = Buffer.from('HRMSBK01', 'ascii');
+const BACKUP_ENVELOPE_MAGIC_V1 = Buffer.from('HRMSBK01', 'ascii');
+const BACKUP_ENVELOPE_MAGIC = Buffer.from('HRMSBK02', 'ascii');
 const BACKUP_ENVELOPE_HEADER_BYTES = 36;
 
 function deriveBackupKey(companyId) {
@@ -43,6 +44,7 @@ async function encryptBackupFile(filePath, companyId) {
   const key = deriveBackupKey(companyId);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(`syntern-backup:v2:${companyId}`, 'utf8'));
   const encryptedPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.enc`;
 
   try {
@@ -83,14 +85,17 @@ async function decryptBackupFile(encryptedPath, companyId, outputPath) {
   } finally {
     await handle.close();
   }
-  if (bytesRead !== BACKUP_ENVELOPE_HEADER_BYTES ||
-      !header.subarray(0, BACKUP_ENVELOPE_MAGIC.length).equals(BACKUP_ENVELOPE_MAGIC)) {
+  const magic = header.subarray(0, BACKUP_ENVELOPE_MAGIC.length);
+  const isV2 = magic.equals(BACKUP_ENVELOPE_MAGIC);
+  const isV1 = magic.equals(BACKUP_ENVELOPE_MAGIC_V1);
+  if (bytesRead !== BACKUP_ENVELOPE_HEADER_BYTES || (!isV1 && !isV2)) {
     throw new Error('BACKUP_ENVELOPE_INVALID');
   }
 
   const iv = header.subarray(8, 20);
   const authTag = header.subarray(20, 36);
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  if (isV2) decipher.setAAD(Buffer.from(`syntern-backup:v2:${companyId}`, 'utf8'));
   decipher.setAuthTag(authTag);
   try {
     await pipeline(
@@ -134,7 +139,7 @@ async function createDump(dbUrl, companyId, dbType = 'postgres') {
   }
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const filename = `backup_${companyId.slice(0, 8)}_${timestamp}.sql.gz`;
+  const filename = `backup_${companyId.slice(0, 8)}_${timestamp}_${crypto.randomBytes(4).toString('hex')}.sql.gz`;
   const filePath = tmpPath(filename);
   const parsed = parseDbUrl(dbUrl);
   const args = [
