@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, buildAnnouncementAudienceReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
+const { classifyTenantTables, buildDependentInventoryQuery, buildCrossTenantReferenceQuery, buildCompoundLogicalReferenceQuery, buildMultiHopLogicalReferenceQuery, buildInterviewActorReferenceQueries, buildAuditLogRecordReferenceQuery, buildAnnouncementAudienceReferenceQuery, inspectCentralTenantReferences, inspectTenantMigration } = require('../modules/platform/tenantMigrationInventory');
 const { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT } = require('../modules/platform/tenantMigrationModelManifest');
 const { OPERATIONAL_COMPOUND_REFERENCES } = require('../modules/platform/tenantMigrationReferenceManifest');
 const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT } = require('../modules/platform/tenantMigrationSchemaReferenceManifest');
@@ -303,6 +303,24 @@ test('Operational and Central inventory manifests include current schema models 
   for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence', 'tenant_migration_job_state']) {
     assert.ok(CENTRAL_MODEL_MANIFEST.some((model) => model.name === name), name + ' must be inventoried');
   }
+});
+
+test('direct company-scoped compound references inspect every child row, including all-foreign parents', () => {
+  const query = buildCompoundLogicalReferenceQuery({
+    sourceSchema: 'tenant_source',
+    reference: {
+      table: 'shift_swap_requests',
+      scopeColumn: 'company_id',
+      scopeAlias: 'requesterEmployee',
+      parents: [
+        { alias: 'requesterEmployee', table: 'employees', childColumns: ['requester_employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+        { alias: 'targetEmployee', table: 'employees', childColumns: ['target_employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      ],
+    },
+  });
+  assert.match(query.sql, /WHERE child\."company_id" = \$1/);
+  assert.match(query.sql, /cross_0/);
+  assert.match(query.sql, /cross_1/);
 });
 
 test('GAP-0073 shift swap and override references are same-company compound checks', () => {
