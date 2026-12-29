@@ -110,15 +110,34 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       await downloadBackupArtifact(args.provider, args['--company-id'], artifactId, encryptedPath);
     }
 
-    const result = await restoreBackupToIsolatedDatabase({
-      encryptedPath,
-      companyId: args['--company-id'],
-      targetDatabaseUrl: env.HRMS_RESTORE_TARGET_DATABASE_URL,
-      expectedTargetDatabaseName: args['--confirm-target'],
-      centralTargetDatabaseUrl: env.HRMS_RESTORE_CENTRAL_TARGET_DATABASE_URL || null,
-      expectedCentralTargetDatabaseName: args['--confirm-central-target'] || null,
-      restoreFilesBucket: args['--confirm-files-bucket'] || null,
-    });
+    let result;
+    try {
+      result = await restoreBackupToIsolatedDatabase({
+        encryptedPath,
+        companyId: args['--company-id'],
+        targetDatabaseUrl: env.HRMS_RESTORE_TARGET_DATABASE_URL,
+        expectedTargetDatabaseName: args['--confirm-target'],
+        centralTargetDatabaseUrl: env.HRMS_RESTORE_CENTRAL_TARGET_DATABASE_URL || null,
+        expectedCentralTargetDatabaseName: args['--confirm-central-target'] || null,
+        restoreFilesBucket: args['--confirm-files-bucket'] || null,
+      });
+    } catch (error) {
+      if (args['--evidence-file']) {
+        const failureEvidence = error.recoveryEvidence || {
+          status: 'failed_before_restore',
+          tenantId: args['--company-id'],
+          stage: 'preflight',
+          failedAt: new Date().toISOString(),
+          errorCode: error.code || error.name || 'RESTORE_FAILED',
+        };
+        const failurePath = path.resolve(args['--evidence-file']);
+        await fs.promises.writeFile(failurePath, `${JSON.stringify(failureEvidence, null, 2)}\\n`, {
+          flag: 'wx',
+          mode: 0o600,
+        }).then(() => { error.evidenceFile = failurePath; }).catch(() => {});
+      }
+      throw error;
+    }
     let evidenceFile = null;
     if (args['--evidence-file']) {
       evidenceFile = path.resolve(args['--evidence-file']);
@@ -138,7 +157,8 @@ async function main(argv = process.argv.slice(2), env = process.env) {
 if (require.main === module) {
   main().then((result) => {
     process.stdout.write(`${JSON.stringify({
-      status: 'restore_completed',
+      status: result.bundleVersion ? 'restore_completed' : 'restore_completed_legacy_operational_only',
+      bundleVersion: result.bundleVersion,
       provider: result.sourceProvider,
       operationalDatabase: result.targetDatabase,
       centralMetadata: result.centralMetadata?.restored ? 'restored' : 'not_present',
@@ -149,7 +169,12 @@ if (require.main === module) {
       evidenceFile: result.evidenceFile,
     })}\n`);
   }).catch((error) => {
-    process.stderr.write(`Restore drill failed: ${error.message}\n`);
+    process.stderr.write(`${JSON.stringify({
+      status: 'restore_failed',
+      errorCode: error.recoveryEvidence?.errorCode || error.code || error.name || 'RESTORE_FAILED',
+      recoveryEvidence: error.recoveryEvidence || null,
+      evidenceFile: error.evidenceFile || null,
+    })}\\n`);
     process.exitCode = 1;
   });
 }
