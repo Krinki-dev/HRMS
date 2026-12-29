@@ -1,25 +1,71 @@
 'use strict';
 
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const { restoreBackupToIsolatedDatabase } = require('../shared/utils/backupRestoreService');
+const { randomUUID } = require('node:crypto');
+const {
+  restoreBackupToIsolatedDatabase,
+} = require('../shared/utils/backupRestoreService');
+const {
+  downloadHrmsBackupToFile,
+} = require('../shared/utils/backupService');
+
+const ALLOWED_ARGUMENTS = new Set([
+  '--file',
+  '--provider',
+  '--object-key',
+  '--company-id',
+  '--confirm-target',
+]);
 
 function readArguments(argv) {
   const values = {};
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
-    if (!['--file', '--company-id', '--confirm-target'].includes(key)) {
+    if (!ALLOWED_ARGUMENTS.has(key)) {
       throw new Error(`Unsupported restore argument: ${key}`);
     }
     const value = argv[index + 1];
-    if (!value || value.startsWith('--')) throw new Error(`A value is required for ${key}`);
-    if (values[key]) throw new Error(`Duplicate restore argument: ${key}`);
+    if (!value || value.startsWith('--')) {
+      throw new Error(`A value is required for ${key}`);
+    }
+    if (Object.prototype.hasOwnProperty.call(values, key)) {
+      throw new Error(`Duplicate restore argument: ${key}`);
+    }
     values[key] = value;
     index += 1;
   }
-  for (const key of ['--file', '--company-id', '--confirm-target']) {
+
+  for (const key of ['--company-id', '--confirm-target']) {
     if (!values[key]) throw new Error(`Missing required argument: ${key}`);
   }
-  return values;
+
+  const provider = String(values['--provider'] || 'local').toLowerCase();
+  if (!['local', 'hrms'].includes(provider)) {
+    throw new Error('Restore provider must be local or hrms.');
+  }
+  if (provider === 'local') {
+    if (!values['--file'] || values['--object-key']) {
+      throw new Error('Local restore requires --file and does not accept --object-key.');
+    }
+  } else if (values['--file'] || !values['--object-key']) {
+    throw new Error('HRMS managed-storage restore requires --object-key and does not accept --file.');
+  }
+
+  return { ...values, provider };
+}
+
+function validateManagedObjectKey(objectKey, companyId) {
+  const prefix = `tenants/${companyId}/`;
+  if (typeof objectKey !== 'string' || !objectKey.startsWith(prefix)) {
+    throw new Error('Backup object key must belong to the supplied company.');
+  }
+  const filename = objectKey.slice(prefix.length);
+  if (!/^backup_[A-Za-z0-9_.-]+\.enc$/.test(filename) || filename.includes('..')) {
+    throw new Error('Managed backup object key has an invalid filename.');
+  }
+  return objectKey;
 }
 
 async function main(argv = process.argv.slice(2), env = process.env) {
@@ -30,22 +76,48 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   if (!env.HRMS_RESTORE_TARGET_DATABASE_URL) {
     throw new Error('HRMS_RESTORE_TARGET_DATABASE_URL must point to a separately created hrms_restore_* database.');
   }
-  const result = await restoreBackupToIsolatedDatabase({
-    encryptedPath: path.resolve(args['--file']),
-    companyId: args['--company-id'],
-    targetDatabaseUrl: env.HRMS_RESTORE_TARGET_DATABASE_URL,
-    expectedTargetDatabaseName: args['--confirm-target'],
-  });
-  return result;
+
+  let encryptedPath;
+  let tempDirectory;
+  try {
+    if (args.provider === 'local') {
+      encryptedPath = path.resolve(args['--file']);
+      const stats = await fs.promises.stat(encryptedPath).catch(() => null);
+      if (!stats?.isFile()) throw new Error('Encrypted backup file does not exist.');
+    } else {
+      const objectKey = validateManagedObjectKey(args['--object-key'], args['--company-id']);
+      tempDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hrms-restore-artifact-'));
+      encryptedPath = path.join(tempDirectory, `${randomUUID()}.enc`);
+      await downloadHrmsBackupToFile(objectKey, encryptedPath, args['--company-id']);
+    }
+
+    const result = await restoreBackupToIsolatedDatabase({
+      encryptedPath,
+      companyId: args['--company-id'],
+      targetDatabaseUrl: env.HRMS_RESTORE_TARGET_DATABASE_URL,
+      expectedTargetDatabaseName: args['--confirm-target'],
+    });
+    return { ...result, sourceProvider: args.provider };
+  } finally {
+    if (tempDirectory) {
+      await fs.promises.rm(tempDirectory, { recursive: true, force: true }).catch(() => {});
+    }
+  }
 }
 
 if (require.main === module) {
   main().then((result) => {
-    process.stdout.write(`Restore drill completed: database=${result.targetDatabase}, tables=${result.tableCount}, sequences=${result.sequenceCount}, views=${result.viewCount}, invalidFKs=${result.unvalidatedForeignKeyCount}.\n`);
+    process.stdout.write(
+      `Restore drill completed: provider=${result.sourceProvider}, database=${result.targetDatabase}, tables=${result.tableCount}, sequences=${result.sequenceCount}, views=${result.viewCount}, invalidFKs=${result.unvalidatedForeignKeyCount}.\\n`,
+    );
   }).catch((error) => {
-    process.stderr.write(`Restore drill failed: ${error.message}\n`);
+    process.stderr.write(`Restore drill failed: ${error.message}\\n`);
     process.exitCode = 1;
   });
 }
 
-module.exports = { readArguments, main };
+module.exports = {
+  readArguments,
+  validateManagedObjectKey,
+  main,
+};
