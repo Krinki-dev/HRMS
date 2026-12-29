@@ -179,7 +179,7 @@ No cloud Secret Manager/KMS API integration or automatic secret provisioning is 
 
 ## 7. Required release evidence still outstanding
 
-- [ ] Complete reviewed per-model backup ownership/dependency/disposition contract for all 88 Operational models.
+- [ ] Complete reviewed per-model backup ownership/dependency/disposition contract for all 91 Operational models.
 - [ ] Implement and wire a row-level shared export/import engine; prove two-tenant isolation and all dependency/reference cases on disposable PostgreSQL before enabling shared tier.
 - [ ] Explicit legacy storage classification and a safe row-level or dedicated-target strategy for each legacy tenant class.
 - [ ] External secret-manager escrow, independent custodians, access logs, historical-key inventory and exercised recovery of each retained key generation.
