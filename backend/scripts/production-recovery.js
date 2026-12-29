@@ -124,6 +124,9 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       restoreFilesBucket: filesBucket,
       evidenceJournal: journal,
     });
+    if (!result.centralMetadata?.restored) {
+      throw new Error('PRODUCTION_RECOVERY_CENTRAL_METADATA_REQUIRED');
+    }
     const finalEvidenceRecord = await journal.append({
       type: 'production_recovery_staged',
       incidentId: payload.incidentId,
