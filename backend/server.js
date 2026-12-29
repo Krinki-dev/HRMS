@@ -140,30 +140,34 @@ app.get('/ready', async (_req, res) => {
         .some((name) => String(process.env[name] || '').includes('REPLACE_WITH'))
     ),
     centralDatabase: false,
+    objectStorage: false,
+  };
+  const timeoutMs = Math.max(500, Math.min(Number(process.env.READINESS_CHECK_TIMEOUT_MS) || 3000, 10000));
+  const withTimeout = async (operation, code) => {
+    let timeout;
+    try {
+      await Promise.race([operation, new Promise((_, reject) => {
+        timeout = setTimeout(() => { const error = new Error(code); error.code = code; reject(error); }, timeoutMs);
+        timeout.unref?.();
+      })]);
+      return true;
+    } finally { if (timeout) clearTimeout(timeout); }
   };
 
   if (checks.environment) {
-    let timeout;
     try {
       const { centralPrisma } = require('./shared/utils/centralPrisma');
-      const timeoutMs = Math.max(500, Math.min(Number(process.env.READINESS_CHECK_TIMEOUT_MS) || 3000, 10000));
-      await Promise.race([
-        centralPrisma.$queryRaw`SELECT 1`,
-        new Promise((_, reject) => {
-          timeout = setTimeout(() => {
-            const error = new Error('READINESS_CHECK_TIMEOUT');
-            error.code = 'READINESS_CHECK_TIMEOUT';
-            reject(error);
-          }, timeoutMs);
-          timeout.unref?.();
-        }),
-      ]);
-      checks.centralDatabase = true;
+      checks.centralDatabase = await withTimeout(centralPrisma.$queryRaw`SELECT 1`, 'READINESS_CENTRAL_DB_TIMEOUT');
     } catch (error) {
       const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'CHECK_FAILED';
       logger.warn('[Readiness] Central database check failed', { code });
-    } finally {
-      if (timeout) clearTimeout(timeout);
+    }
+    try {
+      // Read-only probe: readiness must never create buckets or mutate storage.
+      checks.objectStorage = await withTimeout(minio.minioClient.bucketExists(minio.BUCKET_NAME), 'READINESS_OBJECT_STORAGE_TIMEOUT');
+    } catch (error) {
+      const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'CHECK_FAILED';
+      logger.warn('[Readiness] Object storage check failed', { code });
     }
   }
 
