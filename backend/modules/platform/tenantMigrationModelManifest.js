@@ -175,7 +175,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "automation_tasks",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write). Child log/screenshot inserts lock the parent with `SELECT ... FOR SHARE` and revalidate `id + company_id` inside the same transaction; focused unit tests passed 5/5 and the restricted-role reassignment integration test passed on exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5` (Backend run `50237435809`, 838 passed/0 failed/0 skipped). Other 87-model/query-path inventory remains open"
+    disposition: "Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write). Child log/screenshot inserts lock the parent with `SELECT ... FOR SHARE` and revalidate `id + company_id` inside the same transaction; focused unit tests passed 5/5 and the restricted-role reassignment integration test passed on exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5` (Backend run `50237435809`, 838 passed/0 failed/0 skipped). Other 91-model/query-path inventory remains open"
   },
   {
     name: "automation_credentials",
@@ -247,7 +247,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_onboarding_draft",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 87-model lifecycle remain open"
+    disposition: "Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 91-model lifecycle remain open"
   },
   {
     name: "employee_photo_consents",
