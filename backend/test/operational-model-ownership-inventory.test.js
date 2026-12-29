@@ -10,7 +10,7 @@ const schema = fs.readFileSync(schemaPath, 'utf8');
 const expected = {
   direct: [
     'branches', 'departments', 'designations', 'employees', 'employee_leave_locks',
-    'users', 'roles', 'shifts', 'holidays', 'leave_types', 'salary_structures',
+    'users', 'roles', 'shift_swap_requests', 'shifts', 'holidays', 'leave_types', 'salary_structures',
     'payroll_runs', 'payroll_publication_deliveries', 'compliance_filings', 'compliance_files',
     'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites',
     'candidate_onboarding_consents', 'candidate_documents', 'appraisal_cycles', 'trainings',
@@ -21,7 +21,7 @@ const expected = {
   ],
   inherited: [
     'employee_documents', 'employee_bank_accounts', 'password_resets', 'token_blacklist',
-    'employee_shifts', 'attendance', 'leave_balances', 'leave_applications', 'employee_salaries',
+    'employee_shifts', 'employee_shift_overrides', 'leave_policy_versions', 'attendance', 'leave_balances', 'leave_applications', 'employee_salaries',
     'payslips', 'employee_transfers', 'employee_exits', 'exit_checklist_items',
     'candidate_stage_history', 'interviews', 'interview_feedback', 'offers', 'performance_goals',
     'appraisals', 'training_nominations', 'training_attendance', 'training_feedback',
@@ -59,11 +59,11 @@ test('every Operational Prisma model is classified exactly once for company owne
   for (const category of Object.keys(expected)) {
     assert.deepEqual(actual[category], [...expected[category]].sort(), `Update the Operational ownership manifest for category: ${category}`);
   }
-  assert.equal(models.length, 88, 'A schema model was added or removed; reconcile the P0 ownership inventory.');
+  assert.equal(models.length, 91, 'A schema model was added or removed; reconcile the P0 ownership inventory.');
 });
 
 
-test('the 88-model verification matrix covers every Operational Prisma model exactly once', () => {
+test('the 91-model verification matrix covers every Operational Prisma model exactly once', () => {
   const matrixPath = path.resolve(__dirname, '../../HRMS_Blueprint/cycles/CYCLE-01-87-MODEL-VERIFICATION-MATRIX.md');
   const matrix = fs.readFileSync(matrixPath, 'utf8');
   const rows = matrix.split('\n').map((line) => {
@@ -79,8 +79,8 @@ test('the 88-model verification matrix covers every Operational Prisma model exa
         : 'No direct company_id or Prisma relation',
   ]));
 
-  assert.equal(rows.length, 88, 'The matrix must contain one disposition row for every Operational model.');
-  assert.equal(new Set(rows.map((row) => row.name)).size, 88, 'The matrix must not duplicate an Operational model.');
+  assert.equal(rows.length, 91, 'The matrix must contain one disposition row for every Operational model.');
+  assert.equal(new Set(rows.map((row) => row.name)).size, 91, 'The matrix must not duplicate an Operational model.');
   assert.deepEqual(
     rows.map((row) => row.name).sort(),
     [...schemaOwnership.keys()].sort(),
