@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { restoreBackupToIsolatedDatabase } = require('../shared/utils/backupRestoreService');
 const { downloadBackupArtifact } = require('../shared/utils/backupService');
 const { createEvidenceJournal } = require('../shared/utils/recoveryEvidenceJournal');
@@ -43,6 +43,12 @@ function readArguments(argv) {
     throw new Error('Google Drive and OneDrive restore require --object-id only.');
   }
   return { ...values, provider };
+}
+
+async function sha256File(filePath) {
+  const hash = createHash('sha256');
+  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+  return hash.digest('hex');
 }
 
 function validateManagedObjectKey(objectKey, companyId) {
@@ -102,7 +108,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       type: 'artifact_retrieved',
       provider: args.provider,
       artifactBytes: stats.size,
-      artifactSha256: await require('node:crypto').promises?.subtle ? null : null,
+      artifactSha256: await sha256File(encryptedPath),
     });
 
     const result = await restoreBackupToIsolatedDatabase({
