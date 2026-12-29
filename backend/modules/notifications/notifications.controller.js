@@ -26,6 +26,7 @@ const ctrl = {
       await svc.markRead(req.db, req.params.id, req.user.id, req.user.companyId);
       sendSuccess(res, null, 'Marked as read.');
     } catch (e) {
+      if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Announcement not found.', 404);
       console.error('[Notifications/markRead]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'Failed.', 500);
     }
@@ -47,6 +48,7 @@ const ctrl = {
       if (!title || !body) return sendError(res, ERROR_CODES.VALIDATION, 'Title and body are required.');
       sendSuccess(res, await svc.create(req.db, req.user.companyId, { userIds, type, title, body, link, priority }, req.user.centralTenantId), 'Notification sent.', 201);
     } catch (e) {
+      if (e.message === 'FOREIGN_AUDIENCE') return sendError(res, ERROR_CODES.FORBIDDEN, 'One or more selected recipients are outside this company.', 403);
       console.error('[Notifications/send]', e.message);
       sendError(res, ERROR_CODES.SERVER, 'Failed to send notification.', 500);
     }
