@@ -511,7 +511,7 @@ module.exports = {
       const errors = validation.errors.concat(dbPreview.errors || []);
       const valid = validation.valid && errors.length === 0;
       const commitSupported = valid && employeeCount > 0 && unsupportedRows.length === 0 && !limitExceeded;
-      const previewToken = commitSupported && mode !== 'create-only'
+      const previewToken = commitSupported
         ? createWorkbookApprovalToken({ companyId: req.user.companyId, userId: req.user.id, fileDigest, mode }) : null;
       let commitReason = null;
       if (!commitSupported) {
@@ -519,7 +519,7 @@ module.exports = {
         else if (unsupportedRows.length) commitReason = 'Clear read-only worksheets before committing: ' + unsupportedRows.map(([name]) => name).join(', ') + '.';
         else if (errors.length) commitReason = 'Resolve the validation and employee matching errors before committing.';
         else commitReason = 'Add at least one employee row before committing.';
-      } else if (mode !== 'create-only') commitReason = 'A different user with Employees Edit permission must approve and commit this workbook.';
+      } else commitReason = 'A different user with Employees Edit permission must approve and commit this workbook.';
       sendSuccess(res, {
         valid, mode, rowCount: validation.rowCount,
         sheetCounts: Object.fromEntries(Object.entries(parsed.sheets).map(([name, rows]) => [name, rows.length])),
@@ -550,14 +550,16 @@ module.exports = {
       const unsupportedRows = Object.entries(parsed.sheets).filter(([name, rows]) => !writableSheets.has(name) && rows.length > 0);
       if (unsupportedRows.length) return sendError(res, ERROR_CODES.VALIDATION, 'Read-only worksheets must remain empty: ' + unsupportedRows.map(([name]) => name).join(', ') + '.', 400);
       if (validation.rowCount > 5000 || (parsed.sheets.Employees || []).length > 1000) return sendError(res, ERROR_CODES.VALIDATION, 'A workbook commit is limited to 1,000 employees and 5,000 total data rows.', 400);
-      let result;
-      if (mode === 'create-only') result = await svc.bulkCreateWorkbookEmployees(req.db, req.user.companyId, parsed.sheets, actor(req));
-      else {
-        const approval = verifyWorkbookApprovalToken(req.body?.previewToken);
-        if (approval.companyId !== req.user.companyId || approval.fileDigest !== actualDigest || approval.mode !== mode) return sendError(res, ERROR_CODES.CONFLICT, 'The approval token does not match this company, workbook or import mode. Preview again.', 409);
-        if (!approval.userId || approval.userId === req.user.id) return sendError(res, ERROR_CODES.FORBIDDEN, 'A different authorized user must approve and commit update/upsert imports.', 403);
-        result = await svc.applyWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode, { ...actor(req), approverUserId: req.user.id, importerUserId: approval.userId, fileDigest: actualDigest, approvalNonce: approval.nonce });
-      }
+      const approval = verifyWorkbookApprovalToken(req.body?.previewToken);
+      if (approval.companyId !== req.user.companyId || approval.fileDigest !== actualDigest || approval.mode !== mode) return sendError(res, ERROR_CODES.CONFLICT, 'The approval token does not match this company, workbook or import mode. Preview again.', 409);
+      if (!approval.userId || approval.userId === req.user.id) return sendError(res, ERROR_CODES.FORBIDDEN, 'A different authorized user must approve and commit this workbook.', 403);
+      const approvedActor = {
+        ...actor(req), approverUserId: req.user.id, importerUserId: approval.userId,
+        fileDigest: actualDigest, approvalNonce: approval.nonce,
+      };
+      const result = mode === 'create-only'
+        ? await svc.bulkCreateWorkbookEmployees(req.db, req.user.companyId, parsed.sheets, approvedActor)
+        : await svc.applyWorkbookChanges(req.db, req.user.companyId, parsed.sheets, mode, approvedActor);
       sendSuccess(res, { ...result, fileDigest: actualDigest, mode }, 'Workbook import committed: ' + (result.created || 0) + ' created, ' + (result.updated || 0) + ' updated.', mode === 'create-only' ? 201 : 200);
     } catch (error) {
       const message = error.message || 'Workbook import failed.';

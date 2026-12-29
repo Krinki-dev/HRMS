@@ -116,7 +116,6 @@ function requireSensitiveWorkbookPermission(req, res, next) {
 
 
 function requireWorkbookImportApprover(req, res, next) {
-  if (!['update-only', 'upsert'].includes(String(req.body?.mode || 'create-only'))) return next();
   return checkPermission('employees', 'edit')(req, res, next);
 }
 
@@ -225,7 +224,7 @@ router.post('/bulk-import/xlsx/preview', requireSetupComplete, checkPermission('
   validateAndScanEmployeeWorkbook,
   ctrl.previewWorkbookImport
 );
-router.post('/bulk-import/xlsx/commit', requireSetupComplete, checkPermission('employees', 'create'),
+router.post('/bulk-import/xlsx/commit', requireSetupComplete,
   (req, res, next) => workbookUpload.single('file')(req, res, (err) => {
     if (err) return sendError(res, 'VALIDATION', err.message || 'Workbook upload failed.', 400);
     next();

@@ -1169,6 +1169,17 @@ const employeeService = {
     if (rowsByCode.size !== employees.length || [...rowsByCode.keys()].some((code) => !code)) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
 
     return db.$transaction(async (tx) => {
+      if (actor.approvalNonce) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${actor.approvalNonce}))::text AS lock_acquired`;
+        const priorApproval = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId, module: 'employees', action: 'bulk_import_xlsx',
+            new_values: { contains: actor.approvalNonce },
+          },
+          select: { id: true },
+        });
+        if (priorApproval) throw new Error('WORKBOOK_APPROVAL_REPLAYED');
+      }
       const [departments, designations, branches] = await Promise.all([
         tx.departments.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
         tx.designations.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
@@ -1350,6 +1361,10 @@ const employeeService = {
           record_type: 'employee',
           new_values: JSON.stringify({
             employees: created.length,
+            importedBy: actor.importerUserId || null,
+            approvedBy: actor.approverUserId || null,
+            workbookDigest: actor.fileDigest || null,
+            approvalNonce: actor.approvalNonce || null,
             contactDetails: contacts.length,
             addresses: addresses.length,
             family: family.length,
