@@ -477,7 +477,7 @@ router.post('/tenants/:id/domain-verification', async (req, res) => {
       if (!['ENODATA', 'ENOTFOUND', 'NXDOMAIN'].includes(String(error?.code || '').toUpperCase())) throw error;
     }
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
-      await tx.$executeRaw`
+      const updated = await tx.$executeRaw`
         UPDATE public.tenants
            SET custom_domain_dns_status = ${verified ? 'verified' : 'failed'},
                custom_domain_dns_verified_at = ${verified ? new Date() : null},
@@ -488,13 +488,14 @@ router.post('/tenants/:id/domain-verification', async (req, res) => {
                updated_at = NOW()
          WHERE id = ${tenantId}::uuid AND custom_domain = ${domain} AND deleted_at IS NULL
       `;
+      if (updated !== 1) throw new Error('TENANT_DOMAIN_CHANGED_DURING_VERIFICATION');
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.custom_domain.dns_verification_checked',
+        targetType: 'tenant',
+        targetId: tenantId,
+        metadata: { domain, dnsOwnershipVerified: verified, sslStatus: 'pending', activationAllowed: false },
+      });
     });
-    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
-      action: 'tenant.custom_domain.dns_verification_checked',
-      targetType: 'tenant',
-      targetId: tenantId,
-      metadata: { domain, dnsOwnershipVerified: verified, sslStatus: 'pending', activationAllowed: false },
-    }));
     return sendSuccess(res, {
       domain,
       dnsOwnershipVerified: verified,
@@ -530,7 +531,7 @@ router.post('/tenants/:id/domain-verification/cloudflare', async (req, res) => {
       tenantId, domain, recordName: challenge.recordName, recordValue: challenge.recordValue,
     });
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
-      await tx.$executeRaw`
+      const updated = await tx.$executeRaw`
         UPDATE public.tenants
            SET custom_domain_dns_status = 'pending',
                custom_domain_dns_verified_at = NULL,
@@ -541,13 +542,14 @@ router.post('/tenants/:id/domain-verification/cloudflare', async (req, res) => {
                updated_at = NOW()
          WHERE id = ${tenantId}::uuid AND custom_domain = ${domain} AND deleted_at IS NULL
       `;
+      if (updated !== 1) throw new Error('TENANT_DOMAIN_CHANGED_DURING_CLOUDFLARE_SETUP');
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.custom_domain.cloudflare_txt_provisioned',
+        targetType: 'tenant',
+        targetId: tenantId,
+        metadata: { domain, provider: 'cloudflare', recordName: result.recordName, created: result.created, sslStatus: 'pending' },
+      });
     });
-    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
-      action: 'tenant.custom_domain.cloudflare_txt_provisioned',
-      targetType: 'tenant',
-      targetId: tenantId,
-      metadata: { domain, provider: 'cloudflare', recordName: result.recordName, created: result.created, sslStatus: 'pending' },
-    }));
     return sendSuccess(res, {
       domain,
       provider: result.provider,
