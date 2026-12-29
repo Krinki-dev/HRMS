@@ -25,6 +25,9 @@ const resolveApprovalScope = async (req) => {
 const wrap = (fn) => async (req, res) => {
   try { await fn(req, res); }
   catch (e) {
+    if (e.message === 'INVALID_POLICY_EFFECTIVE_DATE') return sendError(res, ERROR_CODES.VALIDATION, 'Leave policy effective date must be a valid YYYY-MM-DD date.', 400);
+    if (e.message === 'POLICY_EFFECTIVE_DATE_MUST_ADVANCE') return sendError(res, ERROR_CODES.VALIDATION, 'A new Leave policy version must take effect after the latest saved version. The default is tomorrow.', 409);
+    if (e.message === 'LEAVE_POLICY_VERSION_MISSING') return sendError(res, ERROR_CODES.SERVER, 'No Leave policy version covers the requested leave start date. Contact HR.', 409);
     if (e.message === 'LEAVE_POLICY_AUDIT_ACTOR_REQUIRED') return sendError(res, ERROR_CODES.FORBIDDEN, 'An authenticated actor is required for audited Leave policy changes.', 403);
     if (e.message === 'NOT_FOUND') {
       return sendError(res, ERROR_CODES.NOT_FOUND, 'Leave record or employee not found.', 404);
