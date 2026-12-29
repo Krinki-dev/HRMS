@@ -4,6 +4,7 @@ const express     = require('express');
 const { normalizeCustomDomain } = require('../../shared/utils/domainValidation');
 const { buildDomainVerificationChallenge, verifyDomainTxtRecord } = require('../../shared/utils/domainVerification');
 const { ensureCloudflareTxtChallenge } = require('./cloudflareDns.service');
+const { getModuleCapabilities } = require('./moduleCapabilities');
 const router      = express.Router();
 const { PrismaClient } = require('@prisma/client');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
@@ -93,6 +94,14 @@ const ALL_MODULES = [
   'recruitment', 'performance', 'training', 'assets', 'expenses',
   'reports', 'automation', 'notifications', 'settings', 'documents',
 ];
+
+/**
+ * GET /module-capabilities
+ * Source-grounded availability inventory. This is not a completion certificate.
+ */
+router.get('/module-capabilities', (_req, res) => {
+  return sendSuccess(res, getModuleCapabilities());
+});
 
 /**
  * GET /stats
