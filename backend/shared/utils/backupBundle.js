@@ -9,8 +9,9 @@ const { Readable } = require('node:stream');
 
 const BUNDLE_MAGIC = Buffer.from('HRMSBND1', 'ascii');
 const BUNDLE_HEADER_BYTES = 12;
-const MAX_MANIFEST_BYTES = 64 * 1024;
+const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 const MAX_CENTRAL_METADATA_BYTES = 128 * 1024 * 1024;
+const MAX_FILE_OBJECTS = 20000;
 const TENANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function sha256(value) {
@@ -23,19 +24,61 @@ async function hashFile(filePath) {
   return hash.digest('hex');
 }
 
-async function createBackupBundle({ operationalDumpPath, centralSnapshot, outputPath }) {
+function validateTenantObjectKey(objectKey, companyId) {
+  if (typeof objectKey !== 'string' || !objectKey.startsWith(`${companyId}/`)
+      || objectKey.includes('\\\\') || objectKey.includes('..')) {
+    throw new Error('BACKUP_FILE_OBJECT_KEY_INVALID');
+  }
+  const parts = objectKey.split('/');
+  if (parts.length !== 3 || parts[0] !== companyId
+      || !/^[A-Za-z0-9_-]{1,64}$/.test(parts[1])
+      || !/^[A-Za-z0-9_.-]{1,255}$/.test(parts[2])) {
+    throw new Error('BACKUP_FILE_OBJECT_KEY_INVALID');
+  }
+  return objectKey;
+}
+
+async function createBackupBundle({
+  operationalDumpPath,
+  centralSnapshot,
+  outputPath,
+  fileArtifacts = [],
+}) {
   if (!operationalDumpPath || !outputPath || !centralSnapshot?.snapshot || !centralSnapshot?.sha256) {
     throw new Error('BACKUP_BUNDLE_INPUT_INVALID');
   }
+  if (!Array.isArray(fileArtifacts) || fileArtifacts.length > MAX_FILE_OBJECTS) {
+    throw new Error('BACKUP_FILE_OBJECT_COUNT_INVALID');
+  }
+  const companyId = centralSnapshot.snapshot.tenantId;
+  if (!TENANT_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
+
   const dumpStats = await fs.promises.stat(operationalDumpPath);
   if (!dumpStats.isFile() || dumpStats.size <= 0) throw new Error('BACKUP_OPERATIONAL_DUMP_INVALID');
   const metadataBuffer = Buffer.from(JSON.stringify(centralSnapshot.snapshot), 'utf8');
   if (metadataBuffer.length > MAX_CENTRAL_METADATA_BYTES) throw new Error('BACKUP_CENTRAL_METADATA_TOO_LARGE');
 
+  const files = [];
+  const seenKeys = new Set();
+  for (const artifact of fileArtifacts) {
+    const objectKey = validateTenantObjectKey(artifact.objectKey, companyId);
+    if (seenKeys.has(objectKey)) throw new Error('BACKUP_DUPLICATE_FILE_OBJECT');
+    seenKeys.add(objectKey);
+    const stats = await fs.promises.stat(artifact.filePath);
+    if (!stats.isFile() || stats.size < 0) throw new Error('BACKUP_FILE_ARTIFACT_INVALID');
+    files.push({
+      objectKey,
+      sizeBytes: stats.size,
+      sha256: await hashFile(artifact.filePath),
+      contentType: String(artifact.contentType || 'application/octet-stream').slice(0, 255),
+      filePath: artifact.filePath,
+    });
+  }
+
   const manifest = {
     format: 'HRMS_TENANT_BACKUP_BUNDLE',
     version: 1,
-    tenantId: centralSnapshot.snapshot.tenantId,
+    tenantId: companyId,
     createdAt: new Date().toISOString(),
     operational: {
       name: 'operational.sql.gz',
@@ -48,8 +91,10 @@ async function createBackupBundle({ operationalDumpPath, centralSnapshot, output
       sha256: sha256(metadataBuffer),
       snapshotSha256: centralSnapshot.sha256,
     },
+    files: files.map(({ objectKey, sizeBytes, sha256: digest, contentType }) => ({
+      objectKey, sizeBytes, sha256: digest, contentType,
+    })),
   };
-  if (!TENANT_ID_PATTERN.test(String(manifest.tenantId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
 
   const manifestBuffer = Buffer.from(JSON.stringify(manifest), 'utf8');
   if (manifestBuffer.length > MAX_MANIFEST_BYTES) throw new Error('BACKUP_BUNDLE_MANIFEST_TOO_LARGE');
@@ -62,6 +107,9 @@ async function createBackupBundle({ operationalDumpPath, centralSnapshot, output
     yield manifestBuffer;
     for await (const chunk of fs.createReadStream(operationalDumpPath)) yield chunk;
     yield metadataBuffer;
+    for (const file of files) {
+      for await (const chunk of fs.createReadStream(file.filePath)) yield chunk;
+    }
   })());
   await pipeline(input, fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 }));
   const stats = await fs.promises.stat(outputPath);
@@ -98,7 +146,7 @@ async function unpackBackupBundle(payloadPath, outputDirectory, expectedCompanyI
   if (!header.subarray(0, BUNDLE_MAGIC.length).equals(BUNDLE_MAGIC)) {
     const legacyMagic = header.subarray(0, 2);
     if (legacyMagic[0] === 0x1f && legacyMagic[1] === 0x8b) {
-      return { legacy: true, operationalDumpPath: payloadPath, centralSnapshot: null, manifest: null };
+      return { legacy: true, operationalDumpPath: payloadPath, centralSnapshot: null, manifest: null, fileArtifacts: [] };
     }
     throw new Error('BACKUP_PAYLOAD_FORMAT_UNSUPPORTED');
   }
@@ -124,15 +172,30 @@ async function unpackBackupBundle(payloadPath, outputDirectory, expectedCompanyI
       || !Number.isSafeInteger(manifest.operational.sizeBytes) || manifest.operational.sizeBytes <= 0
       || !Number.isSafeInteger(manifest.centralMetadata.sizeBytes)
       || manifest.centralMetadata.sizeBytes <= 0
-      || manifest.centralMetadata.sizeBytes > MAX_CENTRAL_METADATA_BYTES) {
+      || manifest.centralMetadata.sizeBytes > MAX_CENTRAL_METADATA_BYTES
+      || !Array.isArray(manifest.files) || manifest.files.length > MAX_FILE_OBJECTS) {
     throw new Error('BACKUP_BUNDLE_MANIFEST_INVALID');
+  }
+
+  const fileKeys = new Set();
+  for (const file of manifest.files) {
+    validateTenantObjectKey(file.objectKey, expectedCompanyId);
+    if (fileKeys.has(file.objectKey) || !Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 0
+        || typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
+      throw new Error('BACKUP_BUNDLE_FILE_MANIFEST_INVALID');
+    }
+    fileKeys.add(file.objectKey);
   }
 
   const payloadStats = await fs.promises.stat(payloadPath);
   const operationalStart = BUNDLE_HEADER_BYTES + manifestLength;
   const metadataStart = operationalStart + manifest.operational.sizeBytes;
-  const expectedSize = metadataStart + manifest.centralMetadata.sizeBytes;
-  if (payloadStats.size !== expectedSize) throw new Error('BACKUP_BUNDLE_LENGTH_MISMATCH');
+  let nextStart = metadataStart + manifest.centralMetadata.sizeBytes;
+  const totalFileBytes = manifest.files.reduce((sum, file) => sum + file.sizeBytes, 0);
+  const expectedSize = nextStart + totalFileBytes;
+  if (!Number.isSafeInteger(expectedSize) || payloadStats.size !== expectedSize) {
+    throw new Error('BACKUP_BUNDLE_LENGTH_MISMATCH');
+  }
 
   await fs.promises.mkdir(outputDirectory, { recursive: true, mode: 0o700 });
   const operationalDumpPath = path.join(outputDirectory, 'operational.sql.gz');
@@ -148,17 +211,34 @@ async function unpackBackupBundle(payloadPath, outputDirectory, expectedCompanyI
   catch { throw new Error('CENTRAL_BACKUP_SNAPSHOT_INVALID'); }
   if (centralSnapshot.tenantId !== expectedCompanyId) throw new Error('CENTRAL_BACKUP_TENANT_MISMATCH');
 
+  const fileArtifacts = [];
+  for (let index = 0; index < manifest.files.length; index += 1) {
+    const file = manifest.files[index];
+    const filePath = path.join(outputDirectory, `file-${index}.blob`);
+    const digest = await writeHashedSection(payloadPath, nextStart, file.sizeBytes, filePath);
+    if (digest !== file.sha256) throw new Error('BACKUP_BUNDLE_FILE_CHECKSUM_MISMATCH');
+    fileArtifacts.push({
+      objectKey: file.objectKey,
+      filePath,
+      sizeBytes: file.sizeBytes,
+      contentType: file.contentType || 'application/octet-stream',
+    });
+    nextStart += file.sizeBytes;
+  }
+
   return {
     legacy: false,
     operationalDumpPath,
     centralSnapshot,
     manifest,
     manifestSha256: sha256(manifestBuffer),
+    fileArtifacts,
   };
 }
 
 module.exports = {
   createBackupBundle,
   unpackBackupBundle,
+  validateTenantObjectKey,
   BUNDLE_MAGIC,
 };
