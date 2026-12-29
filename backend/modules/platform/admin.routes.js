@@ -1,6 +1,8 @@
 ﻿﻿'use strict';
 
 const express     = require('express');
+const { normalizeCustomDomain } = require('../../shared/utils/domainValidation');
+const { buildDomainVerificationChallenge, verifyDomainTxtRecord } = require('../../shared/utils/domainVerification');
 const router      = express.Router();
 const { PrismaClient } = require('@prisma/client');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
@@ -407,6 +409,80 @@ router.get('/tenants', async (req, res) => {
   } catch (err) {
     logger.error('[Admin/tenants] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to list tenants', 500);
+  }
+});
+
+/**
+ * GET /tenants/:id/domain-verification
+ * Returns a provider-neutral TXT challenge for customer-managed DNS.
+ * This does not activate routing or assert SSL readiness.
+ */
+router.get('/tenants/:id/domain-verification', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!isValidTenantId(tenantId)) return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  try {
+    const rows = await getCentral().$queryRaw`
+      SELECT custom_domain FROM tenants
+      WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const domain = normalizeCustomDomain(rows[0].custom_domain);
+    if (!domain) return sendError(res, ERROR_CODES.CONFLICT, 'Map a valid custom domain before requesting DNS verification.', 409);
+    const challenge = buildDomainVerificationChallenge(tenantId, domain);
+    return sendSuccess(res, {
+      domain,
+      dns: challenge,
+      dnsOwnershipVerified: false,
+      sslStatus: 'pending',
+      activationAllowed: false,
+    });
+  } catch (error) {
+    const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.message || '')) ? error.message : 'DOMAIN_VERIFICATION_UNAVAILABLE';
+    logger.warn('[Admin/domain-verification] Challenge unavailable', { tenantId, code });
+    return sendError(res, ERROR_CODES.SERVER, 'DNS verification instructions are temporarily unavailable.', 503);
+  }
+});
+
+/**
+ * POST /tenants/:id/domain-verification
+ * Performs a read-only TXT lookup and records the verification result.
+ */
+router.post('/tenants/:id/domain-verification', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!isValidTenantId(tenantId)) return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  try {
+    const rows = await getCentral().$queryRaw`
+      SELECT custom_domain FROM tenants
+      WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const domain = normalizeCustomDomain(rows[0].custom_domain);
+    if (!domain) return sendError(res, ERROR_CODES.CONFLICT, 'Map a valid custom domain before checking DNS.', 409);
+    const challenge = buildDomainVerificationChallenge(tenantId, domain);
+    let verified = false;
+    try {
+      verified = await verifyDomainTxtRecord(challenge.recordName, challenge.recordValue);
+    } catch (error) {
+      if (!['ENODATA', 'ENOTFOUND', 'NXDOMAIN'].includes(String(error?.code || '').toUpperCase())) throw error;
+    }
+    await withPlatformAdminRLS(centralPrisma, (tx) => recordPlatformAdminAudit(tx, req, {
+      action: 'tenant.custom_domain.dns_verification_checked',
+      targetType: 'tenant',
+      targetId: tenantId,
+      metadata: { domain, dnsOwnershipVerified: verified, sslStatus: 'pending', activationAllowed: false },
+    }));
+    return sendSuccess(res, {
+      domain,
+      dnsOwnershipVerified: verified,
+      sslStatus: 'pending',
+      activationAllowed: false,
+    }, verified ? 'DNS ownership verified; SSL is still pending.' : 'DNS ownership record not found yet.');
+  } catch (error) {
+    const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'DNS_LOOKUP_FAILED';
+    logger.warn('[Admin/domain-verification] DNS check failed', { tenantId, code });
+    return sendError(res, ERROR_CODES.SERVER, 'DNS verification could not be completed. Try again later.', 503);
   }
 });
 
