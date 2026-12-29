@@ -58,6 +58,7 @@ async function createBackupBundle({
   if (!Array.isArray(fileArtifacts) || fileArtifacts.length > MAX_FILE_OBJECTS) {
     throw new Error('BACKUP_FILE_OBJECT_COUNT_INVALID');
   }
+  if (!filesIncluded && fileArtifacts.length) throw new Error('BACKUP_FILE_INCLUSION_POLICY_MISMATCH');
   const companyId = centralSnapshot.snapshot.tenantId;
   if (!TENANT_ID_PATTERN.test(String(companyId || ''))) throw new Error('BACKUP_COMPANY_ID_INVALID');
 
