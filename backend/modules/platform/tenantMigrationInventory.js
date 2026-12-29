@@ -1261,7 +1261,7 @@ async function inspectTenantMigration({
     };
     const blockers = [];
     if (summary.missingOperationalModelCount) blockers.push('One or more expected Operational Prisma models are absent from the source schema inventory.');
-    if (summary.unlistedSourceTableCount) blockers.push('Source tables exist outside the reviewed 87-model Operational manifest and require explicit classification.');
+    if (summary.unlistedSourceTableCount) blockers.push('Source tables exist outside the current 91-model Operational manifest and require explicit classification.');
     if (summary.modelScopeMismatchCount) blockers.push('One or more Operational models have a runtime ownership classification that differs from the reviewed model ledger.');
     if (summary.operationalModelNotAssessedWithoutOwnershipCount) blockers.push('One or more NOT_ASSESSED Operational models also lack a proven tenant ownership path; explicitly classify them before migration.');
     if (summary.keyedOwnershipViolationCount) blockers.push('Keyed tenant records contain other-company or unscoped identifiers; resolve them before migration.');
