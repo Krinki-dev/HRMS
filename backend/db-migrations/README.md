@@ -378,3 +378,14 @@ with no failures/skips; Frontend Build, Tenant Migration PostgreSQL Integration 
 PostgreSQL Baseline Generation passed. The Finance asset-recovery, employee-photo-consent
 and refresh-token replay SQL migrations each ran twice successfully in disposable PostgreSQL.
 This is not evidence of a production/customer migration or baseline adoption.
+
+
+## GAP-0073 — effective-dated Leave policy and approved one-day Shift Swap
+
+Two additive tenant Operational PostgreSQL migrations are registered in
+`operational/manifest.json`:
+
+- `20261229110000_shift_swap_requests.sql` creates peer-accepted, manager-approved one-day shift swap requests and per-employee/date shift overrides.
+- `20261229113000_leave_policy_versions.sql` snapshots existing Leave policies, links historical leave applications where a matching policy date exists, and adds immutable effective-dated policy versions for new applications.
+
+Both migrations must be applied only through the existing checksum-tracked Operational release process, after the documented baseline adoption and per-tenant migration gates have been satisfied. They have **not** been executed against any database. Attendance calculations now consult an approved shift override before the standing roster; leave-day calculations use the swapped shift's week-off rules. No production data or migration state was changed by this source work.
