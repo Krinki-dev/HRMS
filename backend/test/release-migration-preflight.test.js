@@ -45,3 +45,15 @@ test('release preflight rejects an invalid migration ordering or target', (t) =>
   }));
   assert.throws(() => validateReleaseMigrationManifests(root), /MIGRATION_MANIFEST_TARGET_MISMATCH/);
 });
+
+test('release preflight rejects duplicate manifest file references', (t) => {
+  const root = fixture(t);
+  fs.writeFileSync(path.join(root, 'operational', 'manifest.json'), JSON.stringify({
+    target: 'operational',
+    migrations: [
+      { name: '20261229000000_operational_first.sql', file: '../operational.sql' },
+      { name: '20261229000001_operational_second.sql', file: '../operational.sql' },
+    ],
+  }));
+  assert.throws(() => validateReleaseMigrationManifests(root), /DUPLICATE_MIGRATION_FILE/);
+});
