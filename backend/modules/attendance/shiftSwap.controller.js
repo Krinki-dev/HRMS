@@ -24,6 +24,7 @@ function handle(res, error) {
     SHIFT_SWAP_APPROVAL_FORBIDDEN: ['Only the authorized reporting manager within the same company, branch and department may approve this swap.', 403],
     SHIFT_CHANGED_SINCE_REQUEST: ['An employee shift assignment changed after this request was created. Submit a new request.', 409],
   };
+  if (error.code === 'P2002' || error.code === 'P2034') return sendError(res, ERROR_CODES.DUPLICATE, 'This shift swap has already been processed or conflicts with another approved swap.', 409);
   const mapped = messages[error.message];
   if (mapped) return sendError(res, mapped[0] === 'An employee-linked login is required to request a shift swap.' || mapped[0].startsWith('Only the authorized') || mapped[0].startsWith('Both employees must belong') ? ERROR_CODES.FORBIDDEN : ERROR_CODES.VALIDATION, mapped[0], mapped[1]);
   console.error('[ShiftSwap]', error.message);
