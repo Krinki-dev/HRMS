@@ -556,7 +556,7 @@ router.post('/tenants/:id/domain-verification/cloudflare', async (req, res) => {
         action: 'tenant.custom_domain.cloudflare_txt_provisioned',
         targetType: 'tenant',
         targetId: tenantId,
-        metadata: { domain, provider: 'cloudflare', recordName: result.recordName, created: result.created, sslStatus: 'pending' },
+        metadata: { domain, provider: 'cloudflare', recordName: result.recordName, created: result.created, cnameTarget: result.cname?.target || null, cnameCreated: result.cname?.created ?? false, sslStatus: 'pending' },
       });
     });
     return sendSuccess(res, {
@@ -564,6 +564,7 @@ router.post('/tenants/:id/domain-verification/cloudflare', async (req, res) => {
       provider: result.provider,
       recordName: result.recordName,
       created: result.created,
+      cname: result.cname,
       dnsOwnershipVerified: false,
       sslStatus: 'pending',
       activationAllowed: false,
