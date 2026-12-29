@@ -8,7 +8,8 @@ function parseDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('INVALID_SHIFT_DATE');
   const date = new Date(`${value}T00:00:00.000Z`);
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new Error('INVALID_SHIFT_DATE');
-  if (value < new Date().toISOString().slice(0, 10)) throw new Error('PAST_SHIFT_DATE');
+  const now = new Date(); now.setMinutes(now.getMinutes() + 330);
+  if (value < now.toISOString().slice(0, 10)) throw new Error('PAST_SHIFT_DATE');
   return date;
 }
 
@@ -155,6 +156,7 @@ const service = {
         requester_shift_id: requesterAssignment.shift_id,
         target_shift_id: targetAssignment.shift_id,
         shift_date: date,
+        reason: typeof data.reason === 'string' ? data.reason.trim().slice(0, 500) || null : null,
         status: 'pending_peer',
       }});
       await audit(tx, companyId, actor, 'shift_swap.request', request, null, 'pending_peer');
