@@ -43,6 +43,7 @@ async function createBackupBundle({
   centralSnapshot,
   outputPath,
   fileArtifacts = [],
+  filesIncluded = false,
 }) {
   if (!operationalDumpPath || !outputPath || !centralSnapshot?.snapshot || !centralSnapshot?.sha256) {
     throw new Error('BACKUP_BUNDLE_INPUT_INVALID');
@@ -65,7 +66,7 @@ async function createBackupBundle({
     if (seenKeys.has(objectKey)) throw new Error('BACKUP_DUPLICATE_FILE_OBJECT');
     seenKeys.add(objectKey);
     const stats = await fs.promises.stat(artifact.filePath);
-    if (!stats.isFile() || stats.size < 0) throw new Error('BACKUP_FILE_ARTIFACT_INVALID');
+    if (!stats.isFile() || stats.size <= 0) throw new Error('BACKUP_FILE_ARTIFACT_INVALID');
     files.push({
       objectKey,
       sizeBytes: stats.size,
@@ -91,6 +92,7 @@ async function createBackupBundle({
       sha256: sha256(metadataBuffer),
       snapshotSha256: centralSnapshot.sha256,
     },
+    filesIncluded: Boolean(filesIncluded),
     files: files.map(({ objectKey, sizeBytes, sha256: digest, contentType }) => ({
       objectKey, sizeBytes, sha256: digest, contentType,
     })),
@@ -173,14 +175,16 @@ async function unpackBackupBundle(payloadPath, outputDirectory, expectedCompanyI
       || !Number.isSafeInteger(manifest.centralMetadata.sizeBytes)
       || manifest.centralMetadata.sizeBytes <= 0
       || manifest.centralMetadata.sizeBytes > MAX_CENTRAL_METADATA_BYTES
-      || !Array.isArray(manifest.files) || manifest.files.length > MAX_FILE_OBJECTS) {
+      || typeof manifest.filesIncluded !== 'boolean'
+      || !Array.isArray(manifest.files) || manifest.files.length > MAX_FILE_OBJECTS
+      || (!manifest.filesIncluded && manifest.files.length > 0)) {
     throw new Error('BACKUP_BUNDLE_MANIFEST_INVALID');
   }
 
   const fileKeys = new Set();
   for (const file of manifest.files) {
     validateTenantObjectKey(file.objectKey, expectedCompanyId);
-    if (fileKeys.has(file.objectKey) || !Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 0
+    if (fileKeys.has(file.objectKey) || !Number.isSafeInteger(file.sizeBytes) || file.sizeBytes <= 0
         || typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
       throw new Error('BACKUP_BUNDLE_FILE_MANIFEST_INVALID');
     }
