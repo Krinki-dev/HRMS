@@ -6,8 +6,15 @@ function getSafeBackupTarget(tenant) {
   if (!tenant || !tenant.id) {
     throw new Error('Tenant backup requires a valid tenant record.');
   }
+  if (tenant.storage_tier === STORAGE_TIERS.LEGACY || tenant.storage_status === STORAGE_STATUSES.LEGACY) {
+    const error = new Error('Legacy backup is blocked until the tenant storage ownership classification is complete.');
+    error.code = 'BACKUP_LEGACY_STORAGE_UNCLASSIFIED';
+    throw error;
+  }
   if (tenant.storage_status !== STORAGE_STATUSES.READY) {
-    throw new Error('Tenant-specific backup is blocked while storage is not ready.');
+    const error = new Error('Tenant-specific backup is blocked while storage is not ready.');
+    error.code = 'BACKUP_STORAGE_NOT_READY';
+    throw error;
   }
   if (tenant.storage_tier === STORAGE_TIERS.DEDICATED_SCHEMA) {
     const schema = assertSchemaName(tenant.schema_name);
