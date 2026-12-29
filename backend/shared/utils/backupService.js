@@ -766,7 +766,7 @@ async function runBackup(db, companyId) {
 
   try {
     const config = await withBackupRLS(db, (tx) => tx.backup_config.findUnique({ where: { company_id: companyId } }));
-    if (!config || !config.enabled || config.provider === 'none') {
+    if (!config || !config.enabled) {
       logger.info('[Backup] Backup not configured or disabled', { companyId });
       return { skipped: true };
     }
@@ -836,32 +836,61 @@ async function runBackup(db, companyId) {
     const filename = encrypted.filename;
     const sizeBytes = encrypted.sizeBytes;
 
-    let uploadResult;
-    switch (config.provider) {
-      case 'gdrive':
-        uploadResult = await uploadToGoogleDrive(config, filePath, filename);
-        break;
-      case 'onedrive':
-        uploadResult = await uploadToOneDrive(config, filePath, filename);
-        break;
-      case 'hrms':
-        uploadResult = await uploadToHrmsStorage(config, filePath, filename, companyId);
-        await cleanHrmsStorageBackups(config, companyId);
-        break;
-      default:
-        throw new Error('BACKUP_PROVIDER_UNSUPPORTED');
+    // Syntern-managed storage is the independent baseline destination.
+    // Customer-owned Drive destinations are additional copies, never replacements.
+    const configuredDestinations = [
+      { provider: 'hrms', configured: true },
+      {
+        provider: 'gdrive',
+        configured: Boolean(config.gdrive_client_id_enc || config.gdrive_client_secret_enc || config.gdrive_refresh_token_enc),
+      },
+      {
+        provider: 'onedrive',
+        configured: Boolean(config.onedrive_client_id_enc || config.onedrive_client_secret_enc),
+      },
+    ].filter((destination) => destination.configured);
+
+    const destinationResults = await Promise.all(configuredDestinations.map(async ({ provider }) => {
+      try {
+        let result;
+        if (provider === 'hrms') {
+          result = await uploadToHrmsStorage(config, filePath, filename, companyId);
+          await cleanHrmsStorageBackups(config, companyId);
+        } else if (provider === 'gdrive') {
+          result = await uploadToGoogleDrive(config, filePath, filename);
+          await cleanOldBackups(config, provider);
+        } else if (provider === 'onedrive') {
+          result = await uploadToOneDrive(config, filePath, filename);
+          await cleanOldBackups(config, provider);
+        }
+        return { provider, success: true, fileId: result?.fileId || result?.objectKey || null,
+          fileUrl: result?.fileUrl || result?.objectKey || null };
+      } catch (error) {
+        return { provider, success: false, error: sanitizeBackupError(error) };
+      }
+    }));
+
+    const successfulDestinations = destinationResults.filter((result) => result.success);
+    const failedDestinations = destinationResults.filter((result) => !result.success);
+    if (!successfulDestinations.length) {
+      throw new Error('BACKUP_ALL_DESTINATIONS_FAILED: ' + failedDestinations.map((item) => item.provider + '=' + item.error).join('; '));
     }
 
-    await cleanOldBackups(config, config.provider);
+    const primaryResult = destinationResults.find((result) => result.provider === 'hrms' && result.success)
+      || successfulDestinations[0];
+    const partialFailure = failedDestinations.length > 0;
+    const destinationError = partialFailure
+      ? failedDestinations.map((item) => item.provider + '=' + item.error).join('; ').slice(0, 900)
+      : null;
     const duration = Math.round((Date.now() - startTime) / 1000);
     await withBackupRLS(db, (tx) => tx.backup_config.update({
       where: { company_id: companyId },
       data: {
         last_backup_at: new Date(),
-        last_backup_status: 'success',
+        last_backup_status: partialFailure ? 'partial' : 'success',
         last_backup_size_bytes: BigInt(sizeBytes),
-        last_backup_file_url: uploadResult?.fileUrl || uploadResult?.objectKey || null,
-        last_error: null,
+        last_backup_file_url: primaryResult?.fileUrl || null,
+        last_error: destinationError,
         updated_at: new Date(),
       },
     }));
@@ -873,8 +902,8 @@ async function runBackup(db, companyId) {
     if (companyEmail) {
       await emailService.sendBackupNotification(db, companyId, {
         email: companyEmail,
-        status: 'success',
-        provider: config.provider,
+        status: partialFailure ? 'partial' : 'success',
+        provider: destinationResults.map((item) => item.provider).join(','),
         sizeBytes,
         duration,
       }).catch(() => {});
@@ -884,17 +913,19 @@ async function runBackup(db, companyId) {
       companyId,
       sizeBytes,
       duration,
-      provider: config.provider,
+      providers: destinationResults.map((item) => ({ provider: item.provider, success: item.success })),
       centralMetadataSha256: centralSnapshot.sha256,
       manifestSha256: createHashSafe(bundle.manifest),
       encryptionVersion: encrypted.encryptionVersion,
       encryptionKeyId: encrypted.encryptionKeyId,
     });
     return {
-      success: true,
+      success: !partialFailure,
+      partial: partialFailure,
       sizeBytes,
       duration,
-      fileUrl: uploadResult?.fileUrl || null,
+      fileUrl: primaryResult?.fileUrl || null,
+      destinations: destinationResults,
       bundleVersion: 1,
       encryptionVersion: encrypted.encryptionVersion,
       encryptionKeyId: encrypted.encryptionKeyId,
