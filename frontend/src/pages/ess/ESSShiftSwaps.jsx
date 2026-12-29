@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { useAuthStore } from '../../store/authStore';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const rows = (res) => Array.isArray(res?.data?.data) ? res.data.data : Array.isArray(res?.data) ? res.data : [];
 const statusLabel = (value) => String(value || '').replaceAll('_', ' ');
 
 export default function ESSShiftSwaps() {
+  const { user } = useAuthStore();
   const [shiftDate, setShiftDate] = useState(today());
   const [targetEmployeeId, setTargetEmployeeId] = useState('');
   const [reason, setReason] = useState('');
@@ -72,7 +74,8 @@ export default function ESSShiftSwaps() {
       <h2 style={{ fontSize: 17, margin: '0 0 12px', color: '#0f172a' }}>My requests & approval inbox</h2>
       {isLoading ? <p>Loading shift swap requests…</p> : requests.length === 0 ? <div style={{ padding: 22, textAlign: 'center', border: '1px dashed #cbd5e1', borderRadius: 10, color: '#64748b' }}>No shift swap requests.</div> : <div style={{ display: 'grid', gap: 10 }}>
         {requests.map(item => {
-          const isTarget = item.target_employee_id === listResponse?.config?.employeeId;
+          const isTarget = item.target_employee_id === user?.employeeId;
+          const canApprove = ['manager','supervisor','plant_manager'].includes(String(user?.role || '').toLowerCase());
           const status = item.status;
           return <article key={item.id} style={{ padding: 15, border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
@@ -83,9 +86,9 @@ export default function ESSShiftSwaps() {
               <span style={{ fontSize: 11, padding: '4px 9px', borderRadius: 20, background: status === 'approved' ? '#dcfce7' : status === 'rejected' ? '#fee2e2' : '#fef3c7', color: status === 'approved' ? '#166534' : status === 'rejected' ? '#991b1b' : '#92400e', height: 22 }}>{statusLabel(status)}</span>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-              {status === 'pending_peer' && <button type="button" onClick={() => mutation.mutate({ path: `/attendance/shift-swaps/${item.id}/accept` })} style={{ padding: '7px 12px', border: 0, borderRadius: 7, background: '#15803d', color: '#fff' }}>Accept</button>}
-              {status === 'pending_peer' && <button type="button" onClick={() => mutation.mutate({ path: `/attendance/shift-swaps/${item.id}/decline` })} style={{ padding: '7px 12px', border: '1px solid #fecaca', borderRadius: 7, background: '#fff', color: '#991b1b' }}>Decline</button>}
-              {status === 'pending_approval' && <button type="button" onClick={() => mutation.mutate({ path: `/attendance/shift-swaps/${item.id}/approve` })} style={{ padding: '7px 12px', border: 0, borderRadius: 7, background: '#1d4ed8', color: '#fff' }}>Manager approve</button>}
+              {status === 'pending_peer' && isTarget && <button type="button" onClick={() => mutation.mutate({ path: `/attendance/shift-swaps/${item.id}/accept` })} style={{ padding: '7px 12px', border: 0, borderRadius: 7, background: '#15803d', color: '#fff' }}>Accept</button>}
+              {status === 'pending_peer' && isTarget && <button type="button" onClick={() => mutation.mutate({ path: `/attendance/shift-swaps/${item.id}/decline` })} style={{ padding: '7px 12px', border: '1px solid #fecaca', borderRadius: 7, background: '#fff', color: '#991b1b' }}>Decline</button>}
+              {status === 'pending_approval' && canApprove && <button type="button" onClick={() => mutation.mutate({ path: `/attendance/shift-swaps/${item.id}/approve` })} style={{ padding: '7px 12px', border: 0, borderRadius: 7, background: '#1d4ed8', color: '#fff' }}>Manager approve</button>}
               {status === 'pending_approval' && <button type="button" onClick={() => mutation.mutate({ path: `/attendance/shift-swaps/${item.id}/reject`, body: { reason: 'Rejected by authorized manager.' } })} style={{ padding: '7px 12px', border: '1px solid #fecaca', borderRadius: 7, background: '#fff', color: '#991b1b' }}>Manager reject</button>}
             </div>
           </article>;
