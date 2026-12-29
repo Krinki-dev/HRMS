@@ -41,6 +41,12 @@ export const adminApi = {
   updateTenant: (id, data) =>
     api.put(`/platform/admin/tenants/${id}`, data).then(r => r.data),
 
+  getTenantDomainVerification: (id) =>
+    api.get(`/platform/admin/tenants/${id}/domain-verification`).then(r => r.data),
+
+  verifyTenantDomain: (id) =>
+    api.post(`/platform/admin/tenants/${id}/domain-verification`).then(r => r.data),
+
   suspendTenant: (id, reason = '') =>
     api.post(`/platform/admin/tenants/${id}/suspend`, { reason }).then(r => r.data),
 
