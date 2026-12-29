@@ -1,98 +1,128 @@
-# GAP-0006 — Backup and Restore Recovery Runbook
+# GAP-0006 — Backup, Encryption, Evidence and Recovery Runbook
 
-**Status:** Partial implementation; release gate remains open.
-**Scope:** Existing backup/restore implementation only. This document records its supported boundary and the operational evidence still required. It does not authorize a customer restore, provider change, migration, deployment, or production operation.
+**Status:** Partial / P0. Dedicated-storage backup and staged recovery source paths are implemented. Shared/legacy row-level export remains fail-closed; no production recovery or recovery drill has been executed.
+**Scope:** Source-controlled backup/recovery controls and operator procedure. This document does not authorize a live restore, migration, provider change, cutover, or customer-data operation.
 
-## 1. Supported backup scope
+## 1. Supported backup scope and bundle contract
 
-The automated backup path is supported only when the Central tenant record is classified as `READY` and the Operational storage tier is one of:
+Automated backup is supported only when the Central tenant record is classified \`READY\` and Operational storage is:
 
-- `DEDICATED_SCHEMA`: a tenant UUID-derived schema in the configured PostgreSQL database.
-- `DEDICATED_DATABASE`: a separately provisioned tenant PostgreSQL database, subject to the Enterprise/customer-managed rules enforced by the storage resolver.
+- \`DEDICATED_SCHEMA\`: the UUID-derived tenant schema in the configured PostgreSQL database.
+- \`DEDICATED_DATABASE\`: a separately provisioned tenant PostgreSQL database, subject to the storage resolver's Enterprise/customer-managed rules.
 
-A backup bundle contains:
+The encrypted bundle contains:
 
-1. The Operational PostgreSQL dump, compressed as gzip.
-2. A tenant-scoped Central metadata snapshot from the explicit allowlist in `centralBackupSnapshot.js`.
-3. Tenant-owned MinIO objects only when the Central `backup_config.include_files` flag is enabled.
-4. A manifest with byte lengths and SHA-256 digests for each section and object.
+1. Operational PostgreSQL dump, gzip-compressed.
+2. Tenant-scoped Central metadata from the explicit allowlist in \`centralBackupSnapshot.js\`.
+3. Tenant-owned MinIO objects only when Central \`backup_config.include_files\` is enabled.
+4. Manifest entries with byte lengths and SHA-256 digests.
 
-The bundle is encrypted with tenant-bound AES-256-GCM. The current envelope reader remains compatible with the earlier v1 encrypted envelope; v1 artifacts contain only the older operational payload and do not magically gain Central metadata or file objects.
+Every new encrypted artifact uses the versioned \`HRMSBK03\` envelope: AES-256-GCM, tenant UUID and key ID bound as authenticated additional data, random per-artifact IV, and a key ID stored in the authenticated header. The decryptor retains compatibility with \`HRMSBK01\` and \`HRMSBK02\` artifacts.
 
-Supported artifact providers in the source are local files, HRMS-managed MinIO, Google Drive, and OneDrive. Provider retrieval applies company/folder ownership checks before downloading. Retention is provider-specific; HRMS-managed MinIO retention is tenant-prefix scoped.
+Artifact providers supported by source are HRMS-managed MinIO, Google Drive, and OneDrive. Provider retrieval checks tenant/folder ownership before downloading.
 
-## 2. Explicitly unsupported storage tiers
+## 2. Shared and legacy row-level export — deliberately blocked
 
-### Shared schema / shared database
+**Never use whole-database or whole-schema \`pg_dump\` for a shared \`public\` schema.** It can include rows belonging to other tenants.
 
-**Do not run whole-database or whole-schema `pg_dump` for a shared `public` schema.** That export can contain rows belonging to other tenants.
+The shared-tier gate now requires every Operational model to carry all of the following in the reviewed ownership manifest:
 
-The shared-tier path intentionally fails closed with `BACKUP_SHARED_DATABASE_EXPORT_NOT_CONFIGURED`. It may be enabled only after an approved row-level export/import contract exists for every in-scope Operational model, including:
+- \`backupVerified: true\`
+- An explicit \`backupDisposition\` from the allowlisted dispositions in \`sharedTenantBackupContract.js\`.
+- A reviewed \`backupOwnerPredicate\` that binds the row to the requested tenant.
+- A reviewed \`backupDependencyGroup\` that establishes safe restore ordering.
 
-- A verified owner predicate for every row and every indirect/polymorphic reference.
-- Explicit dispositions for global reference, keyed, retained-shared, dormant, and schema-unlinked models.
-- A deterministic foreign-key dependency order, including cycles and deferred constraints.
-- A tenant-only export query for every model, with proof that no foreign-tenant row can enter the artifact.
-- A restore importer that remaps or preserves identifiers safely, validates every reference, and rejects cross-tenant references.
-- Two-tenant positive and negative restore evidence against a disposable PostgreSQL database.
+Even if that manifest gate is satisfied, a reviewed row-level exporter/importer must still be wired; the current source intentionally returns \`BACKUP_SHARED_DATABASE_EXPORTER_UNAVAILABLE\` rather than falling through to \`pg_dump\`.
 
-The checked-in `tenantMigrationModelManifest.js` is a static inventory, not a verified backup contract. Its model statuses include `NEEDS_RECHECK` and `NOT_ASSESSED`; its scope snapshot also records schema-unlinked models. Migration ownership evidence must not be treated as proof that backup serialization and restore dependency ordering are safe.
+The existing 88-model inventory is not that contract: it records 71 \`NEEDS_RECHECK\` and 17 \`NOT_ASSESSED\` models, and has no backup-specific verified predicates/dispositions. Dependent and polymorphic references, global reference rows, keyed records, retained-shared records, cycles, deferred constraints and cross-database identity links need explicit export/import semantics. A safe row-level implementation cannot be inferred from table names or the migration ownership inventory.
 
-### Legacy / unclassified storage
+Legacy/unclassified storage remains blocked with \`BACKUP_LEGACY_STORAGE_UNCLASSIFIED\`. Do not infer its ownership boundary from database name, schema name, plan or historical convention. No shared or legacy backup is represented as complete by this batch.
 
-Legacy or unclassified storage is blocked with `BACKUP_LEGACY_STORAGE_UNCLASSIFIED`. Do not infer ownership from a database name, schema name, plan, or historical convention. Complete the separate approved storage classification first.
+## 3. Encryption keyring, historical keys and rotation
 
-## 3. Restore target isolation
+### Environment contract
 
-The restore drill requires an explicitly confirmed target named `hrms_restore_*`; Central metadata requires a separate `hrms_restore_central_*` database. The target database must be empty and the Central schema must already exist. The Operational target host must be local or explicitly allowlisted in `HRMS_RESTORE_ALLOWED_HOSTS`.
+New backups require:
 
-If file objects are included, restore requires a separate empty bucket named `hrms_restore_files_*`, an explicitly matching `--confirm-files-bucket` value, and an endpoint in `HRMS_RESTORE_MINIO_ALLOWED_ENDPOINTS`.
+- \`BACKUP_ENCRYPTION_KEYRING_JSON\`: JSON object mapping key IDs (1–16 ASCII letters/digits/dot/underscore/hyphen) to independent random secrets of at least 32 characters.
+- \`BACKUP_ENCRYPTION_CURRENT_KEY_ID\`: exact key ID used for newly written artifacts.
+- \`BACKUP_ENCRYPTION_LEGACY_KEY\`: original pre-keyring secret needed to decrypt v1/v2 artifacts, retained until those artifacts expire or are re-encrypted.
+- \`HRMS_RECOVERY_EVIDENCE_HMAC_KEY\`: separate HMAC secret for evidence journals.
+- \`HRMS_RECOVERY_APPROVER_KEYS_JSON\`: separate per-operator secrets for production dual approval.
 
-Never point these targets at a customer, staging, or production database/bucket. Never reuse a target containing data. The restore CLI in `backend/scripts/restore-backup.js` is deliberately disabled when `NODE_ENV=production`; it is a non-production drill interface, not an approved production recovery console.
+Do not reuse the application's general \`ENCRYPTION_KEY\`, SMTP credentials, database credentials or the evidence HMAC key as a backup encryption key.
 
-## 4. Recovery sequence and consistency boundary
+### Rotation procedure
 
-A complete recovery is a coordinated, staged operation across three independent systems:
+1. Generate a new high-entropy secret in the approved secret manager. Assign a new key ID; never overwrite an existing key ID with different material.
+2. Add the new key to \`BACKUP_ENCRYPTION_KEYRING_JSON\` while retaining every historical key still referenced by retained backups. Keep the original v1/v2 key in \`BACKUP_ENCRYPTION_LEGACY_KEY\`.
+3. Change only \`BACKUP_ENCRYPTION_CURRENT_KEY_ID\` to the new ID. New artifacts then record that ID in their authenticated envelope. Existing artifacts remain decryptable using the retained key IDs.
+4. Confirm key custody, access logging, break-glass custodians and a separate recovery copy before removing any old key. The keyring status can be inspected without printing secret values; never log or export the JSON keyring.
+5. Remove a historical key only after the retention inventory proves no retained backup references it and the owner approves removal. If the key ID is unknown or its secret is missing, restore must fail closed with \`BACKUP_HISTORICAL_ENCRYPTION_KEY_UNAVAILABLE\`.
 
-1. Recover the Operational PostgreSQL database/schema from the bundle.
-2. Recover the tenant's Central metadata into the separately provisioned Central restore database.
-3. Recover optional tenant file objects into the separately provisioned restore bucket.
+The key ID is recorded in backup return metadata and recovery evidence. It is not a substitute for key escrow. The repository does not store encryption secrets and does not pretend to implement a cloud KMS. Production secret-manager replication, custodian identity proof and key recovery remain environment-owner responsibilities.
 
-Each stage has its own transaction or cleanup behavior. There is no distributed transaction across PostgreSQL, Central PostgreSQL, and MinIO. A failure after an earlier stage can leave a partial recovery; preserve the recovery receipt, stop, and reconcile the stage outcomes before any cutover. Do not treat a successful Operational restore alone as a complete tenant recovery.
+## 4. Multi-system recovery evidence
 
-The restore service writes structured stage evidence when invoked through the drill CLI with `--evidence-file`. Keep that evidence with the incident record, restrict file permissions, and do not include credentials or raw secrets in the evidence.
+The restore path records separate stages for:
 
-## 5. Encryption key custody
+- Artifact retrieval and SHA-256.
+- Envelope version, key ID and authenticated decryption.
+- Bundle manifest and section checksum validation.
+- Operational target preflight, SQL commit and post-restore catalog/FK checks.
+- Central target preflight and tenant metadata restoration.
+- Optional file-bucket preflight and MinIO object restoration.
+- Completion or partial failure, including which systems were already restored.
 
-`BACKUP_ENCRYPTION_KEY` is required to decrypt artifacts. The key is not embedded in the backup. A tenant-bound derivation prevents one tenant's key context from decrypting another tenant's v2 artifact, but it does not provide key escrow.
+\`recoveryEvidenceJournal.js\` writes append-only JSONL records with monotonically increasing sequence numbers, previous-record hash, SHA-256 chain hash and HMAC-SHA-256. Files are created exclusively with mode \`0600\`; the HMAC key is separate from the backup encryption key. The verifier is:
 
-Before production use, the operator must establish a separately controlled secret escrow and recovery process for the exact key material used to create each retained backup generation, including:
+\`\`\`powershell
+node backend/scripts/verify-recovery-evidence.js <journal.jsonl>
+\`\`\`
 
-- Access-controlled storage outside the backup provider and outside the backed-up databases.
-- A documented custodian and break-glass approval path.
-- Rotation/version identification and retention of prior decryption keys for the full backup-retention period.
-- A recovery procedure that proves an authorized operator can retrieve the correct key without exposing it in logs, source control, tickets, or evidence files.
+A valid chain detects record modification, reordering and interior deletion when checked against its trusted final hash. It cannot by itself detect deletion of the entire file or truncation of its tail. After each recovery, copy the journal and final hash to an independently controlled, append-only incident/evidence repository; record that external evidence reference in the incident ticket. Never store credentials, database URLs, tokens or raw key material in the journal.
 
-If the required historical key is unavailable, the encrypted artifact is not recoverable. Do not rotate or replace the key on the assumption that old backups will remain decryptable.
+Operational DB, Central DB and MinIO are not one distributed transaction. A failure after one stage may leave a partial restore. Preserve the journal, stop further activity, reconcile each stage and restart only against newly provisioned empty targets. Do not treat Operational-only success as complete tenant recovery.
 
-## 6. Scheduler and provider operations
+## 5. Production recovery authorization and execution
 
-The scheduler reads enabled tenant backup configurations from Central under platform-admin RLS and evaluates daily/weekly/monthly schedules in IST. A conditional Central `backup_config` claim prevents concurrent workers; a stale `running` claim can be reclaimed after 24 hours. Backup status and sanitized errors are written back to Central.
+The ordinary \`restore-backup.js\` command remains a non-production drill tool and is disabled when \`NODE_ENV=production\`.
 
-Before enabling a provider for a customer, an operator still needs to confirm provider credentials, folder/bucket ownership, retention behavior, outbound network policy, monitoring/alert routing, and a tested retrieval path. Source implementation alone is not evidence that a customer's provider is configured or reachable.
+The separate \`backend/scripts/production-recovery.js\` runner is production-only and requires:
 
-## 7. Required release evidence before GAP-0006 can close
+- A signed approval document with an incident ID, tenant UUID, provider/artifact reference, reason, expiry, and exact isolated Operational/Central database names plus optional isolated files bucket.
+- Two distinct HMAC approvals: one \`incident_commander\` and one \`data_owner\`. Each signature is verified using that operator's independent secret from \`HRMS_RECOVERY_APPROVER_KEYS_JSON\`.
+- A short-lived approval (maximum four hours) bound to the exact tenant, artifact and restore target names.
+- Production secret-manager values for the historical backup keyring and \`HRMS_RECOVERY_EVIDENCE_HMAC_KEY\`.
+- Explicit restore target URLs whose database names exactly match the signed approval and whose hosts are in \`HRMS_RESTORE_ALLOWED_HOSTS\`; optional file bucket must exactly match the signed approval and \`HRMS_RESTORE_FILES_BUCKET\`.
 
-- [ ] Approved row-level Operational export/import contract for shared and legacy tenants, or an explicit owner-approved permanent exclusion with product/data-retention consequences.
-- [ ] Automated two-tenant isolation evidence proving shared exports and restores cannot read or write another tenant's rows.
-- [ ] Disposable restore evidence for Operational data, Central metadata, and optional MinIO files, including interrupted/partial-stage recovery.
-- [ ] Key escrow and historical-key recovery procedure exercised by an authorized custodian.
-- [ ] Provider upload, retrieval, retention, and failure-alert evidence for each provider offered to customers.
-- [ ] Production recovery execution path, authorization controls, audit trail, and customer communication/approval runbook.
-- [ ] Owner sign-off on RPO/RTO targets and the evidence package for a customer recovery.
+Invocation:
 
-No RPO, RTO, provider availability, production restore readiness, or customer data recoverability is asserted by this source/runbook update.
+\`\`\`powershell
+node backend/scripts/production-recovery.js --approval-file <signed-approval.json> --evidence-file <incident-recovery.jsonl>
+\`\`\`
 
-## 8. Safety record
+The runner retrieves the approved artifact, verifies tenant binding and encryption, then restores only to separately named empty \`hrms_restore_*\`, \`hrms_restore_central_*\` and optional \`hrms_restore_files_*\` targets. It does **not** overwrite the live customer database, change DNS, update tenant routing, switch traffic or perform cutover. Its successful result is \`staged_for_recovery_acceptance\`, not a declaration that the service is recovered.
 
-This runbook update does not execute tests or CI, connect to a database or provider, perform a restore, run a migration, change deployment settings, or access customer data. GAP-0006 remains **Partial / P0** until the release evidence above is supplied and the shared/legacy storage boundary is explicitly resolved.
+### Mandatory human recovery sequence after staging
+
+1. **Incident declaration:** open the incident, record tenant and impact, freeze risky writes or agree a maintenance window, and obtain the two signed approvals.
+2. **Isolated restore:** run the production recovery command against newly provisioned isolated targets. Do not reuse any target with existing objects or data.
+3. **Acceptance:** verify tenant identity, schema/migration compatibility, row counts and business-critical records, Central tenant/user/module/billing metadata, file-object counts and sampled file hashes, foreign-key validity, login/authorization and application smoke checks. Record RPO/RTO achieved and all exceptions. These checks are a required operational acceptance step; the source runner does not claim to perform business-level parity.
+4. **Cutover decision:** incident commander and data owner approve the exact routing/cutover plan, rollback point and customer communication. Perform the actual routing/cutover only through the separately authorized deployment/operations process. The recovery script never performs this step.
+5. **Post-cutover:** monitor errors, authentication, tenant isolation, background jobs, billing state and file access; preserve the pre-cutover state and evidence for rollback; close the incident only after owner sign-off.
+
+If isolated acceptance fails, do not cut over. Keep the live system unchanged, preserve the partial-recovery journal, discard/re-provision the isolated targets under the approved procedure and investigate.
+
+## 6. Required release evidence still outstanding
+
+- [ ] Complete reviewed per-model backup ownership/dependency/disposition contract for all 88 Operational models.
+- [ ] Implement and wire a row-level shared export/import engine; prove two-tenant isolation and all dependency/reference cases on disposable PostgreSQL before enabling shared tier.
+- [ ] Explicit legacy storage classification and a safe row-level or dedicated-target strategy for each legacy tenant class.
+- [ ] External secret-manager escrow, independent custodians, access logs, historical-key inventory and exercised recovery of each retained key generation.
+- [ ] External immutable evidence storage and trusted final-hash anchoring for every recovery journal.
+- [ ] Two-person production approval signing process and operator identity/key lifecycle established outside source control.
+- [ ] Disposable end-to-end recovery acceptance across Operational DB, Central DB and MinIO, including injected partial failures and replay/rollback handling.
+- [ ] Production customer-specific RPO/RTO, maintenance, write-freeze, customer communication, cutover and rollback approval.
+
+No tests, CI, restore drill, provider connection, production database access, migration, deployment, DNS change or customer-data operation was performed for this batch. GAP-0006 remains **Partial / P0** until the shared/legacy export contract and the independent operational evidence above are completed.
