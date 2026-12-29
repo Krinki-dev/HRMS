@@ -54,6 +54,21 @@ test('customer-managed cloud PostgreSQL rejects Prisma invalid-certificate overr
   }
 });
 
+test('customer-managed cloud PostgreSQL rejects insecure duplicate sslaccept parameters in any order', () => {
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  for (const query of [
+    'sslaccept=strict&sslaccept=accept_invalid_certs',
+    'sslaccept=accept_invalid_hostnames&sslaccept=strict',
+  ]) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({
+      db_mode: 'external_cloud',
+      db_url: `enc:postgresql://client:pw@db.client.test:5432/hrms?${query}`,
+      storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+      schema_name: null,
+    }), { decryptValue, env }), { code: 'CUSTOMER_DATABASE_TLS_INSECURE' }, query);
+  }
+});
+
 test('customer-local PostgreSQL preserves its customer-managed private-network TLS policy', () => {
   const result = resolveTenantStorageTarget(tenant({
     db_mode: 'local', db_url: null, local_db_type: 'postgres',

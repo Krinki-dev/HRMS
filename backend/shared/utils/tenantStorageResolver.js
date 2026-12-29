@@ -155,8 +155,12 @@ function enforceCustomerDatabaseTls(parsedUrl, { dbMode, configuredDatabase } = 
 
   // Customer-managed cloud PostgreSQL must verify both the certificate chain
   // and the hostname. Never permit Prisma's invalid-certificate override.
-  const sslAccept = String(parsedUrl.searchParams.get('sslaccept') || '').toLowerCase();
-  if (sslAccept && sslAccept !== 'strict') {
+  // Inspect every occurrence: get() would only see the first value and could
+  // allow a later duplicate sslaccept parameter to reach Prisma.
+  const sslAcceptValues = parsedUrl.searchParams.getAll('sslaccept')
+    .map((value) => String(value || '').toLowerCase())
+    .filter(Boolean);
+  if (sslAcceptValues.some((value) => value !== 'strict')) {
     const error = new Error('Customer-managed cloud PostgreSQL requires strict TLS certificate verification.');
     error.code = 'CUSTOMER_DATABASE_TLS_INSECURE';
     throw error;

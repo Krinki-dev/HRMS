@@ -68,3 +68,9 @@ External-cloud/configured-cloud database targets are also checked as IPv6 litera
 - Explicit Prisma `sslaccept` values other than `strict` are rejected with `CUSTOMER_DATABASE_TLS_INSECURE`, preventing invalid-certificate or invalid-hostname acceptance overrides. Customer-local mode is not forced to public-cloud TLS because its approved transport boundary is customer-controlled private connectivity/VPN.
 - The customer-managed connection feature gate remains disabled by default. Source-level hostname/IP checks and TLS do not prevent DNS rebinding or prove deployment egress firewall/VPN enforcement. Do not enable `CUSTOMER_DATABASE_CONNECTIONS_ENABLED` until deployment network controls are independently installed and evidenced.
 - No external/customer database connection, DNS lookup, network test, deployment change or production configuration change was performed.
+
+
+### Duplicate TLS query-parameter hardening (2026-12-29)
+
+- The resolver inspects every sslaccept query-parameter occurrence, not only the first. Any non-empty value other than strict is rejected, so a duplicate insecure override cannot be hidden behind an earlier strict value (or vice versa).
+- Added regression cases for both duplicate-parameter orders. These tests were added but not run, as instructed.
