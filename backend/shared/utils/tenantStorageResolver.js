@@ -240,7 +240,7 @@ function resolveTenantStorageTarget(tenant, {
     }
     parsed.searchParams.set('schema', schemaName);
   } else if (tier === STORAGE_TIERS.DEDICATED_DATABASE) {
-    if (tenant.plan !== 'enterprise' && !['external_cloud', 'local'].includes(tenant.db_mode)) {
+    if (tenant.plan !== 'enterprise' && !usesConfiguredDatabaseTarget) {
       throw new Error('Platform-managed dedicated database storage requires an Enterprise plan. Customer-managed PostgreSQL databases are dedicated by design.');
     }
     if (tenant.schema_name) {
