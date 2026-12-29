@@ -51,6 +51,7 @@ model companies {
   users         users[]
   shifts        shifts[]
   holidays      holidays[]
+  shift_swap_requests shift_swap_requests[]
 }
 
 model branches {
@@ -1820,6 +1821,7 @@ model shift_swap_requests {
   created_at            DateTime @default(now())
   updated_at            DateTime @updatedAt
 
+  company            companies @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   requester_employee employees @relation("ShiftSwapRequester", fields: [requester_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   target_employee    employees @relation("ShiftSwapTarget", fields: [target_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   requester_shift    shifts    @relation("ShiftSwapRequesterShift", fields: [requester_shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
