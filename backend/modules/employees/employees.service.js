@@ -35,6 +35,32 @@ async function writeAuditLog(db, { companyId, userId, module = 'employees', acti
   }
 }
 
+async function writeEmployeePhotoAudit(tx, { companyId, userId, employeeId, action, oldValues, newValues, ip }) {
+  if (typeof userId !== 'string' || !userId.trim()) {
+    throw new Error('PHOTO_CONSENT_AUDIT_ACTOR_REQUIRED');
+  }
+  try {
+    await tx.audit_logs.create({
+      data: {
+        company_id: companyId,
+        user_id: userId,
+        module: 'employees',
+        action,
+        record_id: employeeId,
+        record_type: 'employee',
+        old_values: oldValues ? JSON.stringify(oldValues) : null,
+        new_values: newValues ? JSON.stringify(newValues) : null,
+        ip_address: ip || null,
+      },
+    });
+  } catch (error) {
+    logger.error('[Employees/Photo] Failed to write consent/photo audit event:', {
+      message: error.message, employeeId, action,
+    });
+    throw new Error('PHOTO_CONSENT_AUDIT_FAILED');
+  }
+}
+
 async function writeSensitiveAccessAudit(tx, { companyId, userId, employeeId, recordId = employeeId, recordType, newValues, ip }) {
   if (typeof userId !== 'string' || !userId.trim()) throw new Error('INVALID_ACCESS_AUDIT_ACTOR');
   try {
@@ -700,8 +726,7 @@ const employeeService = {
       const active = await tx.employee_photo_consents.findFirst({
         where: { company_id: companyId, employee_id: employeeId, withdrawn_at: null },
       });
-      if (active) return active;
-      return tx.employee_photo_consents.create({
+      const consent = active || await tx.employee_photo_consents.create({
         data: {
           company_id: companyId,
           employee_id: employeeId,
@@ -711,10 +736,13 @@ const employeeService = {
           user_agent: userAgent ? String(userAgent).slice(0, 512) : null,
         },
       });
-    });
-    await writeAuditLog(db, {
-      companyId, userId, ip, action: 'employee_photo_consent_granted',
-      recordId: employeeId, newValues: { noticeVersion, consentedAt: consent.consented_at },
+      await writeEmployeePhotoAudit(tx, {
+        companyId, userId, ip, employeeId,
+        action: 'employee_photo_consent_granted',
+        oldValues: { consented: Boolean(active) },
+        newValues: { consented: true, noticeVersion, consentedAt: consent.consented_at },
+      });
+      return consent;
     });
     return { consented: true, consentedAt: consent.consented_at, noticeVersion: consent.notice_version };
   },
@@ -740,7 +768,18 @@ const employeeService = {
         where: { id: employeeId, company_id: companyId, deleted_at: null },
         data: { photo_url: null },
       });
-      return { previousPhoto: rows[0].photo_url, withdrawn: Boolean(active) };
+      const previousPhoto = rows[0].photo_url || null;
+      await writeEmployeePhotoAudit(tx, {
+        companyId, userId, ip, employeeId,
+        action: 'employee_photo_consent_withdrawn',
+        oldValues: { consented: Boolean(active), photoPresent: Boolean(previousPhoto) },
+        newValues: {
+          consented: false,
+          photoReferenceCleared: true,
+          photoRemovalRequested: Boolean(previousPhoto),
+        },
+      });
+      return { previousPhoto, withdrawn: Boolean(active) };
     });
 
     const previous = result.previousPhoto;
@@ -759,16 +798,15 @@ const employeeService = {
         const filePath = path.resolve(uploadDir, filename);
         if (filePath.startsWith(uploadDir + path.sep)) {
           await fs.promises.unlink(filePath).catch((error) => {
-            if (error.code !== 'ENOENT') throw error;
+            if (error.code === 'ENOENT') return;
+            logger.error('[Employees/Photo] Consent withdrawn but legacy local-file cleanup failed', {
+              companyId, employeeId, error: error.message,
+            });
+            throw new Error('PHOTO_WITHDRAWAL_CLEANUP_FAILED');
           });
         }
       }
     }
-    await writeAuditLog(db, {
-      companyId, userId, ip, action: 'employee_photo_consent_withdrawn',
-      recordId: employeeId,
-      newValues: { photoRemoved: true, consentWithdrawn: result.withdrawn },
-    });
     return { consented: false, photoRemoved: true };
   },
 
@@ -796,15 +834,14 @@ const employeeService = {
         where: { id, company_id: companyId, deleted_at: null },
         data: { photo_url: photoPath },
       });
-      return rows[0].photo_url;
-    });
-
-    await writeAuditLog(db, {
-      companyId, userId, ip,
-      action: 'update',
-      recordId: id,
-      oldValues: { photoStorage: validateEmployeePhotoObjectKey(companyId, previousPhotoPath) ? 'private_minio' : 'legacy_or_empty' },
-      newValues: { photoUpdated: true, photoStorage: 'private_minio' },
+      const previousPhoto = rows[0].photo_url;
+      await writeEmployeePhotoAudit(tx, {
+        companyId, userId, ip, employeeId: id,
+        action: 'update',
+        oldValues: { photoStorage: validateEmployeePhotoObjectKey(companyId, previousPhoto) ? 'private_minio' : 'legacy_or_empty' },
+        newValues: { photoUpdated: true, photoStorage: 'private_minio' },
+      });
+      return previousPhoto;
     });
 
     if (previousPhotoPath !== photoPath && validateEmployeePhotoObjectKey(companyId, previousPhotoPath)) {
