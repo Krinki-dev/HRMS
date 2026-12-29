@@ -571,6 +571,22 @@ async function createTenantFileSnapshot(companyId, destinationDirectory, storage
   return artifacts;
 }
 
+async function prepareIsolatedRestoreBucket(targetBucket, storage = require('./minio')) {
+  if (typeof targetBucket !== 'string' || !/^hrms_restore_files_[a-z0-9_-]{3,48}$/.test(targetBucket)) {
+    throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EXPLICITLY_ISOLATED');
+  }
+  await storage.ensureBucket(targetBucket);
+  const existing = await new Promise((resolve, reject) => {
+    let found = false;
+    const stream = storage.minioClient.listObjectsV2(targetBucket, '', true);
+    stream.on('data', () => { found = true; });
+    stream.on('error', reject);
+    stream.on('end', () => resolve(found));
+  });
+  if (existing) throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EMPTY');
+  return true;
+}
+
 async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targetBucket, storage = require('./minio')) {
   if (!Array.isArray(fileArtifacts) || !fileArtifacts.length) return { restoredFiles: 0, restoredBytes: 0 };
   if (!BACKUP_COMPANY_ID_PATTERN.test(String(companyId || ''))
@@ -579,16 +595,7 @@ async function restoreTenantFilesToIsolatedBucket(fileArtifacts, companyId, targ
     throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EXPLICITLY_ISOLATED');
   }
   const bucket = targetBucket;
-  await storage.ensureBucket(bucket);
-  const existing = await new Promise((resolve, reject) => {
-    let found = false;
-    const stream = storage.minioClient.listObjectsV2(bucket, '', true);
-    stream.on('data', () => { found = true; });
-    stream.on('error', reject);
-    stream.on('end', () => resolve(found));
-  });
-  if (existing) throw new Error('RESTORE_FILES_BUCKET_MUST_BE_EMPTY');
-
+  await prepareIsolatedRestoreBucket(bucket, storage);
   let restoredBytes = 0;
   for (const artifact of fileArtifacts) {
     const objectKey = validateTenantObjectKey(artifact.objectKey, companyId);
@@ -868,4 +875,4 @@ const gdriveOAuth = {
   },
 };
 
-module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
+module.exports = { runBackup, scheduleAll, shouldRunScheduledBackup, encryptBackupFile, decryptBackupFile, uploadToHrmsStorage, cleanHrmsStorageBackups, downloadHrmsBackupToFile, downloadBackupArtifact, createTenantFileSnapshot, prepareIsolatedRestoreBucket, restoreTenantFilesToIsolatedBucket, gdriveOAuth };
