@@ -14,7 +14,9 @@ const todayIST = () => {
 
 const LEAVE_POLICY_FIELDS = ['name','code','is_paid','accrual_type','accrual_days','accrual_from','prorate_first_month','max_balance','carry_forward','max_carry_forward','encashable','min_days_per_app','max_days_per_app','advance_notice_days','allow_past_date','gap_between_apps_days','half_day_allowed','document_required','document_after_days','gender_specific','min_service_months','is_active'];
 function leavePolicyEffectiveDate(value) {
-  const date = value || todayIST();
+  const defaultDate = new Date(`${todayIST()}T00:00:00.000Z`);
+  defaultDate.setUTCDate(defaultDate.getUTCDate() + 1);
+  const date = value || defaultDate.toISOString().slice(0, 10);
   if (typeof date !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error('INVALID_POLICY_EFFECTIVE_DATE');
   const parsed = new Date(`${date}T00:00:00.000Z`);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) throw new Error('INVALID_POLICY_EFFECTIVE_DATE');
@@ -780,10 +782,15 @@ const leaveService = {
   },
 
   getLeaveTypes: async (db, companyId) => {
-    return db.leave_types.findMany({
+    const types = await db.leave_types.findMany({
       where: { company_id: companyId, deleted_at: null, is_active: true },
       orderBy: { name: 'asc' },
     });
+    const today = new Date(`${todayIST()}T00:00:00.000Z`);
+    return Promise.all(types.map(async (type) => {
+      const version = await findLeavePolicyVersion(db, type.id, today);
+      return version ? { ...type, ...version.policy_snapshot, policy_version_id: version.id, policy_version_number: version.version_number, policy_effective_from: version.effective_from } : type;
+    }));
   },
 
   createLeaveType: async (db, companyId, data, actor) => {
@@ -837,7 +844,7 @@ const leaveService = {
           skipDuplicates: true,
         });
       }
-      const initialEffectiveFrom = leavePolicyEffectiveDate(data.effectiveFrom);
+      const initialEffectiveFrom = leavePolicyEffectiveDate(data.effectiveFrom || todayIST());
       await tx.leave_policy_versions.create({ data: {
         leave_type_id: lt.id, version_number: 1, effective_from: initialEffectiveFrom,
         policy_snapshot: buildLeavePolicySnapshot(lt), created_by: actor.userId,
