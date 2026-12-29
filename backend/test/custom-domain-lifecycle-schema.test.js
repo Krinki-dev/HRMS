@@ -34,6 +34,6 @@ test('custom-domain lifecycle migration is registered to the actual SQL file and
   assert.ok(entry);
   const resolved = path.resolve(backendRoot, 'db-migrations/central', entry.file);
   assert.equal(resolved, path.join(backendRoot, 'db-migrations/20261229000200_tenant_custom_domain_lifecycle.sql'));
-  assert.match(migration, /custom_domain_dns_status IN \\('pending', 'verified', 'failed'\\)/);
-  assert.match(migration, /custom_domain_ssl_status IN \\('pending', 'provisioning', 'active', 'failed'\\)/);
+  assert.match(migration, /custom_domain_dns_status IN \('pending', 'verified', 'failed'\)/);
+  assert.match(migration, /custom_domain_ssl_status IN \('pending', 'provisioning', 'active', 'failed'\)/);
 });
