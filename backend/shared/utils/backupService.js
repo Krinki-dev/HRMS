@@ -414,7 +414,8 @@ async function isSafeToDeleteExpiredBackup(companyId, provider, filename, create
   if (!isExpiredGfsBackup(filename, createdAt)) return false;
   const classes = getBackupRetentionClassesFromName(filename);
   if (!classes) return false;
-  if (classes.some((item) => /^y(?:[8-9]|[1-9][0-9]|100)$/.test(item))) return true;
+  // Every deletion path, including an expired annual archive, requires
+  // same-provider evidence written only after a successful remote SHA-256 read-back.
   const created = new Date(createdAt);
   if (!Number.isFinite(created.getTime())) return false;
   const backupYear = new Date(created.getTime() + 330 * 60 * 1000).getUTCFullYear();
