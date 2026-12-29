@@ -541,7 +541,7 @@ async function downloadBackupArtifact(provider, companyId, artifactId, outputPat
 }
 
 async function cleanOldBackups(config, provider) {
-  logger.info('[Backup] Applying tagged GFS retention (daily 30d, weekly 12w, monthly 12m, yearly 7y)');
+  logger.info('[Backup] Applying tagged GFS retention (daily 30d, weekly 12w, monthly 12m, yearly 8y)');
 
   try {
     if (provider === 'gdrive') {
@@ -749,12 +749,12 @@ function getBackupRetentionClasses(now = new Date()) {
   const classes = ['d30'];
   if (weekday === 1) classes.push('w12'); // Monday: previous week close
   if (dayOfMonth === 1) classes.push('m12'); // First day: previous month close
-  if (month === 0 && dayOfMonth === 1) classes.push('y7'); // First day: previous year close
+  if (month === 0 && dayOfMonth === 1) classes.push('y8'); // First day: previous year close
   return classes;
 }
 
 function getBackupRetentionClassesFromName(filename) {
-  const match = String(filename || '').match(/__gfs-(d30(?:-w12)?(?:-m12)?(?:-y7)?)\.hrmsbundle\.enc$/i);
+  const match = String(filename || '').match(/__gfs-(d30(?:-w12)?(?:-m12)?(?:-y8)?)\.hrmsbundle\.enc$/i);
   return match ? match[1].toLowerCase().split('-') : null;
 }
 
@@ -767,7 +767,7 @@ function getBackupRetentionExpiry(createdAt, classes) {
     if (retentionClass === 'd30') expiry.setUTCDate(expiry.getUTCDate() + 30);
     else if (retentionClass === 'w12') expiry.setUTCDate(expiry.getUTCDate() + 84);
     else if (retentionClass === 'm12') expiry.setUTCMonth(expiry.getUTCMonth() + 12);
-    else if (retentionClass === 'y7') expiry.setUTCFullYear(expiry.getUTCFullYear() + 7);
+    else if (retentionClass === 'y8') expiry.setUTCFullYear(expiry.getUTCFullYear() + 8);
     else return null;
     expiries.push(expiry.getTime());
   }
@@ -781,7 +781,7 @@ function isExpiredGfsBackup(filename, createdAt, now = new Date()) {
   if (!classes) return false;
   // Annual legal archives are not auto-deleted until an auditable legal-hold
   // and release workflow exists. This is deliberately fail-closed.
-  if (classes.includes('y7')) return false;
+  if (classes.includes('y8')) return false;
   const expiresAt = getBackupRetentionExpiry(createdAt, classes);
   return expiresAt !== null && expiresAt <= now.getTime();
 }
