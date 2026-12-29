@@ -17,7 +17,7 @@ function leavePolicyEffectiveDate(value) {
   const defaultDate = new Date(`${todayIST()}T00:00:00.000Z`);
   defaultDate.setUTCDate(defaultDate.getUTCDate() + 1);
   const date = value || defaultDate.toISOString().slice(0, 10);
-  if (typeof date !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error('INVALID_POLICY_EFFECTIVE_DATE');
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('INVALID_POLICY_EFFECTIVE_DATE');
   const parsed = new Date(`${date}T00:00:00.000Z`);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) throw new Error('INVALID_POLICY_EFFECTIVE_DATE');
   return parsed;
