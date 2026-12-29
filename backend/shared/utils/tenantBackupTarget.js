@@ -1,6 +1,7 @@
 'use strict';
 
 const { STORAGE_TIERS, STORAGE_STATUSES, deriveTenantSchemaName, assertSchemaName } = require('./tenantStorageConfig');
+const { assertSharedTenantBackupContractReady } = require('./sharedTenantBackupContract');
 
 function getSafeBackupTarget(tenant) {
   if (!tenant || !tenant.id) {
@@ -36,8 +37,15 @@ function getSafeBackupTarget(tenant) {
     return null;
   }
   if (tenant.storage_tier === STORAGE_TIERS.SHARED) {
-    const error = new Error('Shared-database backup requires the approved row-level tenant export manifest; whole-database dumps are prohibited.');
-    error.code = 'BACKUP_SHARED_DATABASE_EXPORT_NOT_CONFIGURED';
+    try {
+      assertSharedTenantBackupContractReady();
+    } catch (error) {
+      error.message = 'Shared-database backup is blocked until every Operational model has an explicitly reviewed tenant-row predicate, dependency group and include/exclude disposition. Whole-database dumps are prohibited.';
+      throw error;
+    }
+    // A verified row-level exporter must be wired before this tier can be enabled.
+    const error = new Error('Shared row-level backup contract is present but no reviewed exporter is registered.');
+    error.code = 'BACKUP_SHARED_DATABASE_EXPORTER_UNAVAILABLE';
     throw error;
   }
   if (tenant.storage_tier === STORAGE_TIERS.LEGACY) {
