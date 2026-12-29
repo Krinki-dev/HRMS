@@ -662,7 +662,7 @@ async function runBackup(db, companyId) {
       return { skipped: true };
     }
 
-    const staleRunBefore = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    const staleRunBefore = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const claim = await withBackupRLS(db, (tx) => tx.backup_config.updateMany({
       where: {
         company_id: companyId,
@@ -673,7 +673,7 @@ async function runBackup(db, companyId) {
           { AND: [{ last_backup_status: 'running' }, { updated_at: { lt: staleRunBefore } }] },
         ],
       },
-      data: { last_backup_status: 'running', last_error: null },
+      data: { last_backup_status: 'running', last_error: null, updated_at: new Date() },
     }));
     if (claim.count !== 1) {
       logger.info('[Backup] Another worker owns the tenant backup lease', { companyId });
@@ -753,6 +753,7 @@ async function runBackup(db, companyId) {
         last_backup_size_bytes: BigInt(sizeBytes),
         last_backup_file_url: uploadResult?.fileUrl || uploadResult?.objectKey || null,
         last_error: null,
+        updated_at: new Date(),
       },
     }));
 
@@ -799,6 +800,7 @@ async function runBackup(db, companyId) {
         last_backup_at: new Date(),
         last_backup_status: 'failed',
         last_error: safeError,
+        updated_at: new Date(),
       },
     }).catch(() => {}));
 
