@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS shift_swap_requests (
   approved_by uuid,
   approved_at timestamptz,
   rejection_reason text,
+  reason text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT shift_swap_distinct_employees CHECK (requester_employee_id <> target_employee_id),
