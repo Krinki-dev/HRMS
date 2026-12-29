@@ -124,7 +124,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       restoreFilesBucket: filesBucket,
       evidenceJournal: journal,
     });
-    await journal.append({
+    const finalEvidenceRecord = await journal.append({
       type: 'production_recovery_staged',
       incidentId: payload.incidentId,
       status: 'restored_to_isolated_targets_not_cut_over',
@@ -144,16 +144,18 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       filesBucket,
       recoveryEvidence: result.recoveryEvidence,
       evidenceFile: evidencePath,
+      evidenceFinalHash: finalEvidenceRecord.hash,
       cutoverPerformed: false,
     };
   } catch (error) {
-    await journal.append({
+    const failureEvidenceRecord = await journal.append({
       type: 'production_recovery_failed',
       errorCode: error.recoveryEvidence?.errorCode || error.code || error.name || 'PRODUCTION_RECOVERY_FAILED',
       stage: error.recoveryEvidence?.stage || 'approval_or_preflight',
       recoveryStatus: error.recoveryEvidence?.status || 'failed_before_restore',
     }).catch(() => {});
     error.evidenceFile = evidencePath;
+    error.evidenceFinalHash = failureEvidenceRecord?.hash || null;
     throw error;
   } finally {
     await journal.close();
@@ -170,6 +172,7 @@ if (require.main === module) {
       errorCode: error.recoveryEvidence?.errorCode || error.code || error.name || 'PRODUCTION_RECOVERY_FAILED',
       recoveryEvidence: error.recoveryEvidence || null,
       evidenceFile: error.evidenceFile || null,
+      evidenceFinalHash: error.evidenceFinalHash || null,
     }) + '\n');
     process.exitCode = 1;
   });
