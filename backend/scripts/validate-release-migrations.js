@@ -1,13 +1,69 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
-const { readMigrationFiles } = require('./migration-runner');
+
+function validateManifestDirectory(directory, expectedTarget) {
+  if (!fs.existsSync(directory) || !fs.statSync(directory).isDirectory()) {
+    throw new Error('MIGRATION_DIRECTORY_MISSING:' + expectedTarget);
+  }
+  const rootDirectory = path.resolve(directory, '..');
+  const manifestPath = path.join(directory, 'manifest.json');
+  let entries;
+  if (fs.existsSync(manifestPath)) {
+    let manifest;
+    try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
+    catch { throw new Error('INVALID_MIGRATION_MANIFEST_JSON:' + expectedTarget); }
+    if (!manifest || !Array.isArray(manifest.migrations)) throw new Error('INVALID_MIGRATION_MANIFEST:' + expectedTarget);
+    if (manifest.target && manifest.target !== expectedTarget) throw new Error('MIGRATION_MANIFEST_TARGET_MISMATCH:' + expectedTarget);
+    entries = manifest.migrations;
+  } else {
+    entries = fs.readdirSync(directory).filter((name) => name.endsWith('.sql')).sort()
+      .map((name) => ({ name, file: name }));
+  }
+  if (!entries.length) throw new Error('NO_VERSIONED_MIGRATIONS:' + expectedTarget);
+
+  const seen = new Set();
+  let previous = null;
+  for (const entry of entries) {
+    const name = entry?.name;
+    const relativeFile = entry?.file;
+    if (typeof name !== 'string' || !/^\\d{14}_[a-z0-9_]+\\.sql$/.test(name)) {
+      throw new Error('INVALID_MIGRATION_FILENAME:' + expectedTarget);
+    }
+    if (seen.has(name) || (previous && previous >= name)) throw new Error('MIGRATION_MANIFEST_ORDER_INVALID:' + name);
+    seen.add(name);
+    previous = name;
+    if (typeof relativeFile !== 'string' || !relativeFile || path.isAbsolute(relativeFile)) {
+      throw new Error('INVALID_MIGRATION_PATH:' + name);
+    }
+    const filePath = path.resolve(directory, relativeFile);
+    const relativeToRoot = path.relative(rootDirectory, filePath);
+    if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot) || path.extname(filePath) !== '.sql') {
+      throw new Error('MIGRATION_PATH_OUTSIDE_ROOT:' + name);
+    }
+    const realRoot = fs.realpathSync(rootDirectory);
+    const realFile = fs.realpathSync(filePath);
+    const realRelative = path.relative(realRoot, realFile);
+    if (realRelative.startsWith('..') || path.isAbsolute(realRelative) || !fs.statSync(realFile).isFile()) {
+      throw new Error('MIGRATION_FILE_OUTSIDE_ROOT:' + name);
+    }
+    const sql = fs.readFileSync(realFile, 'utf8')
+      .replace(/--[^\\r\\n]*/g, '')
+      .replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')
+      .trim();
+    if (!sql) throw new Error('EMPTY_MIGRATION:' + name);
+  }
+  return entries.length;
+}
 
 function validateReleaseMigrationManifests(root = path.resolve(__dirname, '../db-migrations')) {
-  const central = readMigrationFiles(path.join(root, 'central'));
-  const operational = readMigrationFiles(path.join(root, 'operational'));
-  if (!central.length || !operational.length) throw new Error('RELEASE_MIGRATION_MANIFEST_EMPTY');
-  return { centralCount: central.length, operationalCount: operational.length };
+  // This preflight intentionally imports no migration runner, Prisma client or
+  // database driver: both release manifests and every SQL file are checked
+  // before any database connection can be constructed.
+  const centralCount = validateManifestDirectory(path.join(root, 'central'), 'central');
+  const operationalCount = validateManifestDirectory(path.join(root, 'operational'), 'operational');
+  return { centralCount, operationalCount };
 }
 
 if (require.main === module) {
@@ -20,4 +76,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { validateReleaseMigrationManifests };
+module.exports = { validateManifestDirectory, validateReleaseMigrationManifests };
