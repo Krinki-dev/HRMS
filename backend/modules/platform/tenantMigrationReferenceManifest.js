@@ -251,6 +251,29 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     evidence: 'Operational schema; allocated employee, asset and optional allocating user must share company.',
   },
   {
+    id: 'shift_swap_requests.requester_employee+target_employee+requester_shift+target_shift',
+    table: 'shift_swap_requests',
+    scopeAlias: 'requester_employee',
+    parents: [
+      { alias: 'requester_employee', table: 'employees', childColumns: ['requester_employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'target_employee', table: 'employees', childColumns: ['target_employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'requester_shift', table: 'shifts', childColumns: ['requester_shift_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'target_shift', table: 'shifts', childColumns: ['target_shift_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'GAP-0073: requester, target employee, requester shift and target shift must all belong to the same Operational company.',
+  },
+  {
+    id: 'employee_shift_overrides.employee+shift+swap_request',
+    table: 'employee_shift_overrides',
+    scopeAlias: 'employee',
+    parents: [
+      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'shift', table: 'shifts', childColumns: ['shift_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'swap_request', table: 'shift_swap_requests', childColumns: ['shift_swap_request_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+    ],
+    evidence: 'GAP-0073: one-day override employee, shift and originating swap request must all belong to the same Operational company.',
+  },
+  {
     id: 'announcement_reads.user_id+announcement_id',
     table: 'announcement_reads',
     scopeAlias: 'announcement',
