@@ -1,9 +1,9 @@
-# Operational 88-Model Verification Matrix
+# Operational 91-Model Verification Matrix
 
 **Repository:** `Krinki-dev/HRMS`  
-**Branch:** `fix/gap-batch-0094-0112-2026-12-21`  
-**Inventory source:** `backend/test/operational-model-ownership-inventory.test.js`  
-**Current scope:** Operational Prisma schema; 88 models. This matrix is a tracking ledger, not a claim that all 87 models have passed end-to-end verification.
+**Branch:** `audit/generated-prisma-duplicate-disposition-2026-12-24`  
+**Inventory source:** `backend/prisma/schema.prisma`; `backend/modules/platform/tenantMigrationModelManifest.js`; `backend/modules/platform/tenantMigrationSchemaReferenceManifest.js`  
+**Current scope:** Operational Prisma schema; 91 models. This matrix is a tracking ledger, not a claim that all 91 models have passed end-to-end verification.
 
 ## Status definitions
 
@@ -11,16 +11,19 @@
 - **NEEDS_RECHECK** — selected code paths or tests exist, but full path inventory, alternate access paths, or all adversarial cases remain incomplete.
 - **NOT_ASSESSED** — no active Operational consumer/test evidence was established in this pass, or the model appears legacy/global and its owner/disposition is not yet confirmed.
 
-No model is marked **VERIFIED** at this checkpoint. The current schema inventory includes `employee_photo_consents`, increasing the ledger from 87 to 88 models; historical checkpoints below retain their original dated counts. Existing selected tests are retained as evidence and should be reused; they must not be rerun without a code or evidence reason.
+No model is marked **VERIFIED** at this checkpoint. The current schema inventory includes `employee_photo_consents` and the three GAP-0073 models (`shift_swap_requests`, `employee_shift_overrides`, `leave_policy_versions`), bringing the current ledger to 91 models; historical checkpoints below retain their original dated counts. Existing selected tests are retained as evidence and should be reused; they must not be rerun without a code or evidence reason.
 
 ## Inventory totals
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 39 |
-| Inherited via Prisma relation | 34 |
+| Direct `company_id` | 40 |
+| Inherited via Prisma relation | 36 |
 | No direct company ID or Prisma relation | 15 |
-| **Total** | **88** |
+| **Total** | **91** |
+| NEEDS_RECHECK | 74 |
+| NOT_ASSESSED | 17 |
+| VERIFIED | 0 |
 
 ## Model ledger
 
@@ -34,8 +37,10 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 | `users` | Direct company_id | NEEDS_RECHECK | Operational auth membership; live role/permission resolution now comes from the selected Operational DB before route permission checks; role assignment locks and conditionally updates the same-company active user, and its response excludes password hashes, 2FA secrets and token-version state. Password-reset workspace, OTP namespace, blacklist and full auth path inventory remain open |
 | `roles` | Direct company_id | NEEDS_RECHECK | Company-owned role update/delete and destination-role assignment now serialize through row locks; writes remain conditional on company and active state. Global system-role disposition and full auth/role path inventory remain open |
 | `shifts` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths; assignment now locks the same-company active Shift `FOR SHARE`, and deletion locks it `FOR UPDATE` before checking active assignments. Employee soft-delete closes its current assignment; counts exclude soft-deleted Employees. Full reader/writer/catalog proof remains open |
+| `shift_swap_requests` | Direct company_id | NEEDS_RECHECK | GAP-0073 peer-accepted/manager-approved one-day swap. Company, requester/target employees and both shifts are required to share the same Operational company; source compound ownership checks are now inventoried. No database/catalog verification has been run |
 | `holidays` | Direct company_id | NEEDS_RECHECK | Settings company-ownership integration; attendance/leave shift reader paths |
 | `leave_types` | Direct company_id | NEEDS_RECHECK | Leave application now locks the active same-company type `FOR SHARE`; approval/rejection/cancellation lock the same-company type; update/delete serialize under `FOR UPDATE` and repeat company/non-deleted predicates. Prior restricted-role two-company foreign-reference coverage remains historical; create/list/accrual and full CRUD/path inventory remain to be reconciled before model verification |
+| `leave_policy_versions` | Inherited via Prisma relation | NEEDS_RECHECK | GAP-0073 immutable effective-dated policy snapshots inherit ownership through the company-owned Leave Type; Leave Applications retain the linked policy version. Full database/catalog proof remains open |
 | `salary_structures` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
 | `payroll_runs` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
 | `payroll_publication_deliveries` | Direct company_id | NEEDS_RECHECK | Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation |
@@ -70,6 +75,7 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 | `password_resets` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `token_blacklist` | Inherited via Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
 | `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Shift assignment now locks the company-owned Shift `FOR SHARE` and active Employee parents `FOR SHARE`; Shift deletion locks the Shift `FOR UPDATE`; Employee soft-delete closes the current assignment. Attendance check-in/out, bulk marking, edits, Leave working-day and Payroll processing readers constrain related shifts to the authenticated company and exclude soft-deleted assignments. Prior restricted-role two-company corruption evidence remains historical; full route/writer/catalog proof remains open |
+| `employee_shift_overrides` | Inherited via Prisma relation | NEEDS_RECHECK | GAP-0073 date-only override inherits ownership through Employee and is cross-checked against Shift and source Shift Swap request; it never replaces the standing roster. Full database/catalog proof remains open |
 | `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Check-in/out, bulk marking, record edits, regularization decisions and overtime approval now hold a company-scoped Employee `FOR SHARE` lock; overtime rejects foreign/deleted/ambiguous salary assignments and locks comp-off Leave Type before balance accrual. Full route and restricted-role lifecycle proof remains open |
 | `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave mutations lock the same-company Employee parent; comp-off accrual additionally locks the same-company Leave Type before balance changes. Full accrual/adjustment and regularization lifecycle evidence remains |
 | `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Apply/approve/reject/cancel now hold the parent same-company Employee row `FOR SHARE` through child and balance mutations; full leave lifecycle and attendance regularization path evidence remains |
