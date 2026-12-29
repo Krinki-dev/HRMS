@@ -1,6 +1,6 @@
 'use strict';
 
-const DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i;
+const DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 
 function getTenantZoneId(tenantId, env = process.env) {
   const raw = String(env.CLOUDFLARE_TENANT_ZONE_IDS_JSON || '').trim();
