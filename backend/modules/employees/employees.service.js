@@ -1450,6 +1450,7 @@ const employeeService = {
     const assertUniqueChildKeys = (rows, keyFor) => {
       const seen = new Set();
       for (const row of rows) {
+        if (!blank(row.recordId)) continue;
         const key = keyFor(row);
         if (seen.has(key)) throw new Error('WORKBOOK_DUPLICATE_CHILD_KEY');
         seen.add(key);
