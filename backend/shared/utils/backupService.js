@@ -267,7 +267,6 @@ async function uploadToOneDrive(config, filePath, filename) {
   const token = await tokenRes.json();
   if (!token.access_token) throw new Error('OneDrive auth failed: ' + JSON.stringify(token));
 
-  const fileBuffer  = fs.readFileSync(filePath);
   const uploadPath  = `${folderPath}/${filename}`.replace('//', '/');
 
   const uploadRes = await fetch(
@@ -278,7 +277,8 @@ async function uploadToOneDrive(config, filePath, filename) {
         Authorization: `Bearer ${token.access_token}`,
         'Content-Type': 'application/gzip',
       },
-      body: fileBuffer,
+      body: fs.createReadStream(filePath),
+      duplex: 'half',
     }
   );
   const result = await uploadRes.json();
