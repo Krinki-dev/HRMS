@@ -31,6 +31,10 @@ function handle(res, error) {
 }
 
 module.exports = {
+  eligible: async (req, res) => {
+    try { return sendSuccess(res, await service.eligible(req.db, req.user.companyId, actorFrom(req), req.query.shiftDate)); }
+    catch (e) { return handle(res, e); }
+  },
   list: async (req, res) => {
     try { return sendSuccess(res, await service.list(req.db, req.user.companyId, actorFrom(req))); }
     catch (e) { return handle(res, e); }
