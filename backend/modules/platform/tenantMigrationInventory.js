@@ -389,11 +389,17 @@ function buildCompoundLogicalReferenceQuery({ sourceSchema, reference }) {
   const tenantAnchors = reference.parents.map((parent) =>
     `${parent.alias}.${quoteIdentifier(parent.companyColumn)} = $1`
   );
+  if (reference.scopeColumn && !identifierPattern.test(reference.scopeColumn)) {
+    throw new Error('Compound logical-reference scope column is invalid.');
+  }
+  const scopePredicate = reference.scopeColumn
+    ? `child.${quoteIdentifier(reference.scopeColumn)} = $1`
+    : `(${tenantAnchors.join(' OR ')})`;
   return {
-    sql: `SELECT ${selects.join(',\n      ')}
+    sql: `SELECT ${selects.join(',\\n      ')}
       FROM ${quoteIdentifier(sourceSchema)}.${quoteIdentifier(reference.table)} AS child
       ${joins}
-      WHERE (${tenantAnchors.join(' OR ')})`,
+      WHERE ${scopePredicate}`,
   };
 }
 
