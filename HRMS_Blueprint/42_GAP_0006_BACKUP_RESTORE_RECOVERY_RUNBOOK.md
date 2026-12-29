@@ -57,7 +57,7 @@ Do not reuse the application's general `ENCRYPTION_KEY`, SMTP credentials, datab
 1. Generate a new high-entropy secret in the approved secret manager. Assign a new key ID; never overwrite an existing key ID with different material.
 2. Add the new key to `BACKUP_ENCRYPTION_KEYRING_JSON` while retaining every historical key still referenced by retained backups. Keep the original v1/v2 key in `BACKUP_ENCRYPTION_LEGACY_KEY`.
 3. Change only `BACKUP_ENCRYPTION_CURRENT_KEY_ID` to the new ID. New artifacts then record that ID in their authenticated envelope. Existing artifacts remain decryptable using the retained key IDs.
-4. Confirm key custody, access logging, break-glass custodians and a separate recovery copy before removing any old key. The keyring status can be inspected without printing secret values; never log or export the JSON keyring.
+4. Confirm key custody, access logging, break-glass custodians and a separate recovery copy before removing any old key. Never log or export the JSON keyring; operational key inventories must list key IDs and retention dates only, never secret values.
 5. Remove a historical key only after the retention inventory proves no retained backup references it and the owner approves removal. If the key ID is unknown or its secret is missing, restore must fail closed with `BACKUP_HISTORICAL_ENCRYPTION_KEY_UNAVAILABLE`.
 
 The key ID is recorded in backup return metadata and recovery evidence. It is not a substitute for key escrow. The repository does not store encryption secrets and does not pretend to implement a cloud KMS. Production secret-manager replication, custodian identity proof and key recovery remain environment-owner responsibilities.
@@ -97,7 +97,7 @@ The separate `backend/scripts/production-recovery.js` runner is production-only 
 - Production secret-manager values for the historical backup keyring and `HRMS_RECOVERY_EVIDENCE_HMAC_KEY`, plus the approver public keys and durable shared nonce directory.
 - Explicit restore target URLs whose database names exactly match the signed approval and whose hosts are in `HRMS_RESTORE_ALLOWED_HOSTS`; optional file bucket must exactly match the signed approval and `HRMS_RESTORE_FILES_BUCKET`.
 
-The approval draft has a `payload` object (version 1, tenantId, provider, artifactId, nonce as 64 hex characters, incidentId, reason, issuedAt, expiresAt, and targets with operationalDatabase, centralDatabase and optional filesBucket) plus an empty `approvals: []` array. Generate the nonce with a cryptographically secure random generator and keep the signed payload unchanged between signers.
+The approval draft has a `payload` object (version 1, tenantId, provider, artifactId, nonce as 64 hex characters, incidentId, reason, issuedAt, expiresAt, and targets with operationalDatabase, centralDatabase and optional filesBucket) plus an empty `approvals: []` array. Generate the nonce with `node -p "require('node:crypto').randomBytes(32).toString('hex')"` and keep the signed payload unchanged between signers.
 
 Offline signing commands (each private key is held by its owner and never copied to the recovery host):
 
@@ -112,7 +112,7 @@ Invocation:
 node backend/scripts/production-recovery.js --approval-file <signed-approval.json> --evidence-file <incident-recovery.jsonl>
 ```
 
-The runner retrieves the approved artifact, verifies tenant binding and encryption, then restores only to separately named empty `hrms_restore_*`, `hrms_restore_central_*` and optional `hrms_restore_files_*` targets. It does **not** overwrite the live customer database, change DNS, update tenant routing, switch traffic or perform cutover. Its successful result is `staged_for_recovery_acceptance`, not a declaration that the service is recovered.
+The runner rejects legacy operational-only artifacts that lack Central metadata, retrieves the approved artifact, verifies tenant binding and encryption, then restores only to separately named empty `hrms_restore_*`, `hrms_restore_central_*` and optional `hrms_restore_files_*` targets. It does **not** overwrite the live customer database, change DNS, update tenant routing, switch traffic or perform cutover. Its successful result is `staged_for_recovery_acceptance`, not a declaration that the service is recovered.
 
 ### Mandatory human recovery sequence after staging
 
