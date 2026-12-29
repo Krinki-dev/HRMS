@@ -147,6 +147,22 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       });
     }
     return { ...result, sourceProvider: args.provider, evidenceFile };
+  } catch (error) {
+    if (args['--evidence-file'] && !error.evidenceFile) {
+      const failureEvidence = error.recoveryEvidence || {
+        status: 'failed_before_restore',
+        tenantId: args['--company-id'],
+        stage: 'artifact_retrieval_or_preflight',
+        failedAt: new Date().toISOString(),
+        errorCode: error.code || error.name || 'RESTORE_FAILED',
+      };
+      const failurePath = path.resolve(args['--evidence-file']);
+      await fs.promises.writeFile(failurePath, `${JSON.stringify(failureEvidence, null, 2)}\\n`, {
+        flag: 'wx',
+        mode: 0o600,
+      }).then(() => { error.evidenceFile = failurePath; }).catch(() => {});
+    }
+    throw error;
   } finally {
     if (tempDirectory) {
       await fs.promises.rm(tempDirectory, { recursive: true, force: true }).catch(() => {});
