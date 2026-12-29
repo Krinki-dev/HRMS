@@ -131,7 +131,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
           errorCode: error.code || error.name || 'RESTORE_FAILED',
         };
         const failurePath = path.resolve(args['--evidence-file']);
-        await fs.promises.writeFile(failurePath, `${JSON.stringify(failureEvidence, null, 2)}\\n`, {
+        await fs.promises.writeFile(failurePath, `${JSON.stringify(failureEvidence, null, 2)}\n`, {
           flag: 'wx',
           mode: 0o600,
         }).then(() => { error.evidenceFile = failurePath; }).catch(() => {});
@@ -174,7 +174,7 @@ if (require.main === module) {
       errorCode: error.recoveryEvidence?.errorCode || error.code || error.name || 'RESTORE_FAILED',
       recoveryEvidence: error.recoveryEvidence || null,
       evidenceFile: error.evidenceFile || null,
-    })}\\n`);
+    })}\n`);
     process.exitCode = 1;
   });
 }
