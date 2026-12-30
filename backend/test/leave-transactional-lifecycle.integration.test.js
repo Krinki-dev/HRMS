@@ -60,6 +60,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     await db.attendance.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_applications.deleteMany({ where: { employee_id: employee.id } });
     await db.leave_balances.deleteMany({ where: { employee_id: employee.id } });
+    await db.leave_policy_versions.deleteMany({ where: { leave_type: { company_id: company.id } } });
     await db.leave_types.deleteMany({ where: { company_id: company.id } });
     await db.employees.deleteMany({ where: { id: employee.id } });
     await db.companies.deleteMany({ where: { id: company.id } });
