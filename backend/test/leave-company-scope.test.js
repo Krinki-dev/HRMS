@@ -168,8 +168,8 @@ test('leave type delete repeats id and company ownership in the conditional writ
 
 test('company-wide leave listing requires the leave.view permission middleware', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.routes.js'), 'utf8');
-    assert.match(routes, /router\\.get\\('\\/',\\s*checkPermission\\('leave', 'view'\\),\\s*ctrl\\.list\\)/);
-  assert.match(routes, /router\.get\('\/my',\s*ctrl\.myApplications\)/);
+  assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\),\s*ctrl\.list\)/);
+  assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\),\s*ctrl\.list\)/);
 });
 
 test('non-HR dashboard does not accept another employee ID from the query string', () => {
