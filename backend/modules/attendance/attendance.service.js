@@ -833,9 +833,9 @@ const attendanceService = {
 
   getShifts: async (db, companyId) => settingsService.listShifts(db, companyId),
 
-  createShift: async (db, companyId, data) => settingsService.createShift(db, companyId, normalizeShiftPayload(data)),
+  createShift: async (db, companyId, data, actor) => settingsService.createShift(db, companyId, normalizeShiftPayload(data), actor),
 
-  updateShift: async (db, id, companyId, data) => settingsService.updateShift(db, companyId, id, normalizeShiftPayload(data)),
+  updateShift: async (db, id, companyId, data, actor) => settingsService.updateShift(db, companyId, id, normalizeShiftPayload(data), actor),
 
   deleteShift: async (db, id, companyId) => settingsService.deleteShift(db, companyId, id),
 
