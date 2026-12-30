@@ -108,7 +108,7 @@ test('leave type deletion refuses a record owned by another company', async () =
     },
   });
   await assert.rejects(
-    leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A),
+    leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
   assert.deepEqual(mutationWhere, { id: 'foreign-leave-type', company_id: COMPANY_A, deleted_at: null });
@@ -141,7 +141,7 @@ test('leave type update repeats id and company ownership in the conditional writ
   });
 
   await assert.rejects(
-    leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }),
+    leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
   assert.deepEqual(mutationWhere, { id: 'leave-type-a', company_id: COMPANY_A, deleted_at: null });
@@ -159,7 +159,7 @@ test('leave type delete repeats id and company ownership in the conditional writ
   });
 
   await assert.rejects(
-    leaveService.deleteLeaveType(db, 'leave-type-b', COMPANY_A),
+    leaveService.deleteLeaveType(db, 'leave-type-b', COMPANY_A, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
   assert.deepEqual(mutationWhere, { id: 'leave-type-b', company_id: COMPANY_A, deleted_at: null });
