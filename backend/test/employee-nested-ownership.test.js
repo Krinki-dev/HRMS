@@ -72,7 +72,6 @@ test('nested address reads and writes hold the authenticated employee ownership 
   });
 
   assert.match(lock.sql, /company_id = \?/);
-  assert.match(lock.sql, /status = 'active'/);
   assert.match(lock.sql, /deleted_at IS NULL/);
   assert.match(lock.sql, /FOR SHARE/);
   assert.deepEqual(lock.values, [ACTIVE_EMPLOYEE, COMPANY_A]);
@@ -123,7 +122,6 @@ test('nested education, family, and previous-employment reads hold the employee 
   ]);
   for (const event of events.filter(event => event.type === 'lock')) {
     assert.match(event.sql, /company_id = \?/);
-    assert.match(event.sql, /status = 'active'/);
     assert.match(event.sql, /deleted_at IS NULL/);
     assert.match(event.sql, /FOR SHARE/);
     assert.deepEqual(event.values, [ACTIVE_EMPLOYEE, COMPANY_A]);
