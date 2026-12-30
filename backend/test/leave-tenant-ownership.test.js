@@ -53,7 +53,7 @@ test('leave type deletion scopes the conditional mutation to the company', async
       },
     },
   };
-  await assert.rejects(service.deleteLeaveType(db, 'leave-type-b', companyA), /NOT_FOUND/);
+  await assert.rejects(service.deleteLeaveType(db, 'leave-type-b', companyA, { userId: 'leave-tenant-test-actor' }), /NOT_FOUND/);
   assert.equal(mutationWhere, null, 'foreign Leave Type must fail at the locked ownership lookup before mutation');
 });
 
