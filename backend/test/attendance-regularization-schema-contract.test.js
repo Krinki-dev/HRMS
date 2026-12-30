@@ -92,7 +92,7 @@ test('pending regularizations are joined to employees under the authenticated co
   assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
   assert.match(sql, /e\.company_id =/);
   assert.match(sql, /e\.deleted_at IS NULL/);
-  assert.deepEqual(values, [COMPANY_A]);
+  assert.deepEqual(values, [COMPANY_A, true, '']);
   assert.deepEqual(result, expected);
 });
 
@@ -295,7 +295,7 @@ test('shift creation writes the declared grace-period fields', async () => {
     lateGraceMinutes: 20,
     earlyGraceMinutes: 10,
     weekOffs: ['sunday'],
-  });
+  }, { userId: 'manager-a' });
 
   assert.equal(createData.late_grace_mins, 20);
   assert.equal(createData.early_leave_mins, 10);
