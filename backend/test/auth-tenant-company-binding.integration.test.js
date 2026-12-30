@@ -104,6 +104,10 @@ test('GAP-0001: password login, OTP login and refresh preserve distinct Central 
   company = await operationalDb.companies.create({
     data: { name: 'GAP-0001 Operational Company ' + suffix },
   });
+  await centralPrisma.tenants.update({
+    where: { id: centralTenant.id },
+    data: { operational_company_id: company.id },
+  });
   role = await operationalDb.roles.create({
     data: { company_id: company.id, name: 'GAP-0001 Role ' + suffix, permissions: '[]' },
   });
