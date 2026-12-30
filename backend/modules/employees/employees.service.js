@@ -35,6 +35,77 @@ async function writeAuditLog(db, { companyId, userId, module = 'employees', acti
   }
 }
 
+async function writeEmployeePhotoAudit(tx, { companyId, userId, employeeId, action, oldValues, newValues, ip }) {
+  if (typeof userId !== 'string' || !userId.trim()) {
+    throw new Error('PHOTO_CONSENT_AUDIT_ACTOR_REQUIRED');
+  }
+  try {
+    await tx.audit_logs.create({
+      data: {
+        company_id: companyId,
+        user_id: userId,
+        module: 'employees',
+        action,
+        record_id: employeeId,
+        record_type: 'employee',
+        old_values: oldValues ? JSON.stringify(oldValues) : null,
+        new_values: newValues ? JSON.stringify(newValues) : null,
+        ip_address: ip || null,
+      },
+    });
+  } catch (error) {
+    logger.error('[Employees/Photo] Failed to write consent/photo audit event:', {
+      message: error.message, employeeId, action,
+    });
+    throw new Error('PHOTO_CONSENT_AUDIT_FAILED');
+  }
+}
+
+async function writeSensitiveAccessAudit(tx, { companyId, userId, employeeId, recordId = employeeId, recordType, newValues, ip }) {
+  if (typeof userId !== 'string' || !userId.trim()) throw new Error('INVALID_ACCESS_AUDIT_ACTOR');
+  try {
+    await tx.audit_logs.create({
+      data: {
+        company_id: companyId,
+        user_id: userId,
+        module: 'employees',
+        action: 'view_sensitive',
+        record_id: recordId,
+        record_type: recordType,
+        new_values: JSON.stringify({ employee_id: employeeId, ...newValues }),
+        ip_address: ip || null,
+      },
+    });
+  } catch (error) {
+    logger.error('[Employees] Failed to audit sensitive employee data access:', { message: error.message, employeeId, recordType });
+    throw new Error('DOCUMENT_ACCESS_AUDIT_FAILED');
+  }
+}
+
+function parseOptionalEmployeeDate(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) throw new Error('INVALID_EMPLOYMENT_DATE');
+  return parsed;
+}
+
+function validateEmployeeDateInvariants(data, existing = {}) {
+  const dob = data.dateOfBirth !== undefined ? parseOptionalEmployeeDate(data.dateOfBirth) : existing.date_of_birth;
+  const joining = data.dateOfJoining !== undefined ? parseOptionalEmployeeDate(data.dateOfJoining) : existing.date_of_joining;
+  const leaving = data.dateOfLeaving !== undefined ? parseOptionalEmployeeDate(data.dateOfLeaving) : existing.date_of_leaving;
+  const probation = data.probationEndDate !== undefined ? parseOptionalEmployeeDate(data.probationEndDate) : existing.probation_end_date;
+  const confirmation = data.confirmationDate !== undefined ? parseOptionalEmployeeDate(data.confirmationDate) : existing.confirmation_date;
+  const day = (value) => value ? new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime() : null;
+  const today = new Date();
+  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  if (dob && day(dob) >= todayDay) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (dob && joining && day(dob) >= day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (joining && leaving && day(leaving) < day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (joining && probation && day(probation) < day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+  if (joining && confirmation && day(confirmation) < day(joining)) throw new Error('INVALID_EMPLOYMENT_DATE');
+}
+
 async function generateEmployeeCode(db, companyId) {
   logger.debug(`${THEME.ICONS.PROCESS} Generating new unique employee code for company ${companyId}`);
   if (typeof db.$queryRaw === 'function') {
@@ -145,6 +216,8 @@ const formatEmployee = (e) => {
   };
 };
 
+const TERMINAL_EMPLOYMENT_STATUSES = new Set(['terminated', 'resigned', 'retired']);
+
 const employeeInclude = {
   department:    { select: { id: true, name: true, company_id: true } },
   designation:   { select: { id: true, name: true, company_id: true } },
@@ -168,6 +241,73 @@ async function lockCompanyEmployee(tx, companyId, employeeId) {
 async function lockEmployeeBankAccounts(tx, companyId, employeeId) {
   await lockCompanyEmployee(tx, companyId, employeeId);
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${employeeId}))::text AS lock_acquired`;
+}
+
+async function createEmployeeInTransaction(tx, companyId, data, { userId, ip } = {}) {
+    validateEmployeeDateInvariants(data, { date_of_joining: data.dateOfJoining ? new Date(data.dateOfJoining) : new Date() });
+    const employeeCode = data.employeeCode?.trim() || await generateEmployeeCode(tx, companyId);
+    await assertCompanyReferences(tx, companyId, data);
+
+    logger.info(`${THEME.ICONS.USER} Creating employee record`, { employeeCode });
+
+    const existing = await tx.employees.findFirst({
+      where: { company_id: companyId, employee_code: employeeCode, deleted_at: null },
+    });
+    if (existing) throw new Error('DUPLICATE_CODE');
+
+    let emp;
+    try {
+      emp = await tx.employees.create({
+        data: {
+          company_id: companyId,
+          employee_code: employeeCode,
+          first_name: data.firstName?.trim() || '',
+          last_name: data.lastName?.trim() || '',
+          middle_name: data.middleName || null,
+          father_name: data.fatherName || null,
+          mother_name: data.motherName || null,
+          spouse_name: data.spouseName || null,
+          disability_status: data.disabilityStatus || false,
+          date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+          gender: data.gender || null,
+          marital_status: data.maritalStatus || null,
+          blood_group: data.bloodGroup || null,
+          phone: data.phone || null,
+          personal_email: data.personalEmail || null,
+          work_email: data.workEmail || null,
+          emergency_contact_name: data.emergencyContactName || null,
+          emergency_contact_phone: data.emergencyContactPhone || null,
+          emergency_contact_rel: data.emergencyContactRel || null,
+          pan_number: data.panNumber ? encrypt(data.panNumber.toUpperCase()) : null,
+          uan_number: data.uanNumber ? encrypt(String(data.uanNumber).trim()) : null,
+          esi_ip_number: data.esiIpNumber ? encrypt(String(data.esiIpNumber).trim()) : null,
+          date_of_joining: data.dateOfJoining ? new Date(data.dateOfJoining) : new Date(),
+          date_of_leaving: data.dateOfLeaving ? new Date(data.dateOfLeaving) : null,
+          employment_type: data.employmentType || 'full_time',
+          status: data.status || 'active',
+          department_id: data.departmentId || null,
+          designation_id: data.designationId || null,
+          branch_id: data.branchId || null,
+          reporting_to: data.reportingTo || null,
+          probation_end_date: data.probationEndDate ? new Date(data.probationEndDate) : null,
+          aadhaar_verification_requested: data.aadhaarVerificationRequested === true,
+        },
+        include: employeeInclude,
+      });
+    } catch (error) {
+      if (error.code === 'P2002' && String(error.meta?.target || '').includes('employee_code')) {
+        throw new Error('DUPLICATE_CODE');
+      }
+      throw error;
+    }
+
+    await writeAuditLog(tx, {
+      companyId, userId, ip,
+      action: 'create',
+      recordId: emp.id,
+      newValues: { employeeCode: emp.employee_code, name: `${emp.first_name} ${emp.last_name}` },
+    });
+    return formatEmployee(emp);
 }
 
 const employeeService = {
@@ -240,6 +380,41 @@ const employeeService = {
     return employees.map(formatEmployee);
   },
 
+  exportWorkbookData: async (db, companyId, { search, status, type: empType, employeeIds } = {}) => {
+    const where = { company_id: companyId, deleted_at: null };
+    if (Array.isArray(employeeIds)) {
+      if (!employeeIds.length) return [];
+      where.id = { in: employeeIds };
+    }
+    if (status) where.status = status;
+    if (empType) where.employment_type = empType;
+    if (search) {
+      where.OR = [
+        { first_name: { contains: search, mode: 'insensitive' } },
+        { last_name: { contains: search, mode: 'insensitive' } },
+        { work_email: { contains: search, mode: 'insensitive' } },
+        { personal_email: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search } },
+        { employee_code: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+    return db.employees.findMany({
+      where,
+      orderBy: { employee_code: 'asc' },
+      take: 2000,
+      include: {
+        department: { select: { id: true, name: true, company_id: true } },
+        designation: { select: { id: true, name: true, company_id: true } },
+        branch: { select: { id: true, name: true, company_id: true } },
+        manager: { select: { id: true, first_name: true, last_name: true, employee_code: true, company_id: true } },
+        addresses: { where: { deleted_at: null }, orderBy: { address_type: 'asc' } },
+        education: { where: { deleted_at: null }, orderBy: { passing_year: 'desc' } },
+        family_members: { where: { deleted_at: null }, orderBy: { relationship: 'asc' } },
+        prev_employment: { where: { deleted_at: null }, orderBy: { leaving_date: 'desc' } },
+      },
+    });
+  },
+
   getOne: async (db, companyId, id) => {
     const emp = await db.employees.findFirst({
       where:   { id, company_id: companyId, deleted_at: null },
@@ -249,77 +424,25 @@ const employeeService = {
     return formatEmployee(emp);
   },
 
-  create: async (db, companyId, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
-    const employeeCode = data.employeeCode?.trim() || await generateEmployeeCode(tx, companyId);
-    await assertCompanyReferences(tx, companyId, data);
-
-    logger.info(`${THEME.ICONS.USER} Creating employee record`, { employeeCode });
-
-    const existing = await tx.employees.findFirst({
-      where: { company_id: companyId, employee_code: employeeCode, deleted_at: null },
-    });
-    if (existing) throw new Error('DUPLICATE_CODE');
-
-    let emp;
-    try {
-      emp = await tx.employees.create({
-        data: {
-          company_id: companyId,
-          employee_code: employeeCode,
-          first_name: data.firstName?.trim() || '',
-          last_name: data.lastName?.trim() || '',
-          middle_name: data.middleName || null,
-          father_name: data.fatherName || null,
-          mother_name: data.motherName || null,
-          spouse_name: data.spouseName || null,
-          disability_status: data.disabilityStatus || false,
-          date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-          gender: data.gender || null,
-          marital_status: data.maritalStatus || null,
-          blood_group: data.bloodGroup || null,
-          phone: data.phone || null,
-          personal_email: data.personalEmail || null,
-          work_email: data.workEmail || null,
-          emergency_contact_name: data.emergencyContactName || null,
-          emergency_contact_phone: data.emergencyContactPhone || null,
-          emergency_contact_rel: data.emergencyContactRel || null,
-          pan_number: data.panNumber ? encrypt(data.panNumber.toUpperCase()) : null,
-          uan_number: data.uanNumber ? encrypt(String(data.uanNumber).trim()) : null,
-          esi_ip_number: data.esiIpNumber ? encrypt(String(data.esiIpNumber).trim()) : null,
-          date_of_joining: data.dateOfJoining ? new Date(data.dateOfJoining) : new Date(),
-          date_of_leaving: data.dateOfLeaving ? new Date(data.dateOfLeaving) : null,
-          employment_type: data.employmentType || 'full_time',
-          status: data.status || 'active',
-          department_id: data.departmentId || null,
-          designation_id: data.designationId || null,
-          branch_id: data.branchId || null,
-          reporting_to: data.reportingTo || null,
-          probation_end_date: data.probationEndDate ? new Date(data.probationEndDate) : null,
-          aadhaar_verification_requested: data.aadhaarVerificationRequested === true,
-        },
-        include: employeeInclude,
-      });
-    } catch (error) {
-      if (error.code === 'P2002' && String(error.meta?.target || '').includes('employee_code')) {
-        throw new Error('DUPLICATE_CODE');
-      }
-      throw error;
-    }
-
-    await writeAuditLog(tx, {
-      companyId, userId, ip,
-      action: 'create',
-      recordId: emp.id,
-      newValues: { employeeCode: emp.employee_code, name: `${emp.first_name} ${emp.last_name}` },
-    });
-    return formatEmployee(emp);
-  }),
+  create: async (db, companyId, data, actor = {}) => db.$transaction((tx) => createEmployeeInTransaction(tx, companyId, data, actor)),
 
   update: async (db, companyId, id, data, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const lockedEmployee = await tx.$queryRaw`
+      SELECT id FROM employees
+      WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
+      FOR UPDATE
+    `;
+    if (!lockedEmployee.length) throw new Error('NOT_FOUND');
     const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
+    validateEmployeeDateInvariants(data, emp);
+    if (data.status !== undefined
+      && TERMINAL_EMPLOYMENT_STATUSES.has(String(emp.status || '').toLowerCase())
+      && !TERMINAL_EMPLOYMENT_STATUSES.has(String(data.status || '').toLowerCase())) {
+      throw new Error('INVALID_EMPLOYMENT_STATUS_TRANSITION');
+    }
     await assertCompanyReferences(tx, companyId, data, id);
 
     logger.info(`${THEME.ICONS.PROCESS} Updating employee record: ${emp.employee_code}`);
@@ -377,7 +500,7 @@ const employeeService = {
     });
     if (!updatedEmployee) throw new Error('NOT_FOUND');
 
-    if (data.status === 'terminated') {
+    if (TERMINAL_EMPLOYMENT_STATUSES.has(String(data.status ?? emp.status ?? '').toLowerCase())) {
       await tx.users.updateMany({
         where: { employee_id: id, company_id: companyId, deleted_at: null },
         data: { is_active: false },
@@ -432,32 +555,35 @@ const employeeService = {
     return result;
   }),
 
-  restore: async (db, companyId, id, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
+  restore: async (db, companyId, id, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: { not: null } },
     });
     if (!emp) throw new Error('NOT_FOUND_OR_NOT_DELETED');
 
-    logger.info(`${THEME.ICONS.SUCCESS} Restoring employee: ${emp.employee_code}`);
+    const existingExit = await tx.employee_exits.findFirst({
+      where: { employee_id: id, employee: { company_id: companyId } },
+      select: { id: true, status: true, fnf_processed: true },
+    });
+    if (existingExit) throw new Error('EMPLOYEE_EXIT_COMPLETED');
 
-    const employeeUpdate = await db.employees.updateMany({
+    logger.info(`${THEME.ICONS.SUCCESS} Restoring employee: ${emp.employee_code}`);
+    const employeeUpdate = await tx.employees.updateMany({
       where: { id: emp.id, company_id: companyId, deleted_at: { not: null } },
-      data: { deleted_at: null, status: 'active' },
+      data: { deleted_at: null, status: 'active', date_of_leaving: null },
     });
     if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND_OR_NOT_DELETED');
-    const result = await db.employees.findFirst({
+    const result = await tx.employees.findFirst({
       where: { id: emp.id, company_id: companyId, deleted_at: null },
     });
-
-    await writeAuditLog(db, {
+    await writeAuditLog(tx, {
       companyId, userId, ip,
-      action:    'restore',
-      recordId:  id,
+      action: 'restore',
+      recordId: id,
       newValues: { name: `${emp.first_name} ${emp.last_name}`, code: emp.employee_code },
     });
-
     return result;
-  },
+  }),
 
   listDeleted: async (db, companyId, { search } = {}) => {
     const where = { company_id: companyId, deleted_at: { not: null } };
@@ -480,22 +606,19 @@ const employeeService = {
     return rows.map(formatEmployee);
   },
 
-  unmask: async (db, companyId, id, { userId, ip } = {}) => {
-    const emp = await db.employees.findFirst({
+  unmask: async (db, companyId, id, { userId, ip } = {}) => db.$transaction(async (tx) => {
+    const emp = await tx.employees.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
 
     logger.info(`${THEME.ICONS.LOCK} Unmasking sensitive PII for employee: ${emp.employee_code}`);
-
-    const bankAccounts = await db.employee_bank_accounts.findMany({
+    const bankAccounts = await tx.employee_bank_accounts.findMany({
       where: { employee_id: id, deleted_at: null },
       select: { id: true, account_number: true, bank_name: true, ifsc_code: true },
     });
-    await writeAuditLog(db, {
-      companyId, userId, ip,
-      action: 'view_sensitive',
-      recordId: id,
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId: id, recordType: 'employee_sensitive_unmask', ip,
       newValues: { fieldsViewed: ['aadhaar_number', 'pan_number', 'uan_number', 'esi_ip_number', 'bank_account_numbers'] },
     });
 
@@ -511,7 +634,7 @@ const employeeService = {
         accountNumber: decrypt(account.account_number) || account.account_number || null,
       })),
     };
-  },
+  }),
 
   getPhotoSource: async (db, companyId, id) => {
     const employee = await db.employees.findFirst({
@@ -603,8 +726,7 @@ const employeeService = {
       const active = await tx.employee_photo_consents.findFirst({
         where: { company_id: companyId, employee_id: employeeId, withdrawn_at: null },
       });
-      if (active) return active;
-      return tx.employee_photo_consents.create({
+      const consent = active || await tx.employee_photo_consents.create({
         data: {
           company_id: companyId,
           employee_id: employeeId,
@@ -614,10 +736,13 @@ const employeeService = {
           user_agent: userAgent ? String(userAgent).slice(0, 512) : null,
         },
       });
-    });
-    await writeAuditLog(db, {
-      companyId, userId, ip, action: 'employee_photo_consent_granted',
-      recordId: employeeId, newValues: { noticeVersion, consentedAt: consent.consented_at },
+      await writeEmployeePhotoAudit(tx, {
+        companyId, userId, ip, employeeId,
+        action: 'employee_photo_consent_granted',
+        oldValues: { consented: Boolean(active) },
+        newValues: { consented: true, noticeVersion, consentedAt: consent.consented_at },
+      });
+      return consent;
     });
     return { consented: true, consentedAt: consent.consented_at, noticeVersion: consent.notice_version };
   },
@@ -643,7 +768,18 @@ const employeeService = {
         where: { id: employeeId, company_id: companyId, deleted_at: null },
         data: { photo_url: null },
       });
-      return { previousPhoto: rows[0].photo_url, withdrawn: Boolean(active) };
+      const previousPhoto = rows[0].photo_url || null;
+      await writeEmployeePhotoAudit(tx, {
+        companyId, userId, ip, employeeId,
+        action: 'employee_photo_consent_withdrawn',
+        oldValues: { consented: Boolean(active), photoPresent: Boolean(previousPhoto) },
+        newValues: {
+          consented: false,
+          photoReferenceCleared: true,
+          photoRemovalRequested: Boolean(previousPhoto),
+        },
+      });
+      return { previousPhoto, withdrawn: Boolean(active) };
     });
 
     const previous = result.previousPhoto;
@@ -662,16 +798,15 @@ const employeeService = {
         const filePath = path.resolve(uploadDir, filename);
         if (filePath.startsWith(uploadDir + path.sep)) {
           await fs.promises.unlink(filePath).catch((error) => {
-            if (error.code !== 'ENOENT') throw error;
+            if (error.code === 'ENOENT') return;
+            logger.error('[Employees/Photo] Consent withdrawn but legacy local-file cleanup failed', {
+              companyId, employeeId, error: error.message,
+            });
+            throw new Error('PHOTO_WITHDRAWAL_CLEANUP_FAILED');
           });
         }
       }
     }
-    await writeAuditLog(db, {
-      companyId, userId, ip, action: 'employee_photo_consent_withdrawn',
-      recordId: employeeId,
-      newValues: { photoRemoved: true, consentWithdrawn: result.withdrawn },
-    });
     return { consented: false, photoRemoved: true };
   },
 
@@ -699,15 +834,14 @@ const employeeService = {
         where: { id, company_id: companyId, deleted_at: null },
         data: { photo_url: photoPath },
       });
-      return rows[0].photo_url;
-    });
-
-    await writeAuditLog(db, {
-      companyId, userId, ip,
-      action: 'update',
-      recordId: id,
-      oldValues: { photoStorage: validateEmployeePhotoObjectKey(companyId, previousPhotoPath) ? 'private_minio' : 'legacy_or_empty' },
-      newValues: { photoUpdated: true, photoStorage: 'private_minio' },
+      const previousPhoto = rows[0].photo_url;
+      await writeEmployeePhotoAudit(tx, {
+        companyId, userId, ip, employeeId: id,
+        action: 'update',
+        oldValues: { photoStorage: validateEmployeePhotoObjectKey(companyId, previousPhoto) ? 'private_minio' : 'legacy_or_empty' },
+        newValues: { photoUpdated: true, photoStorage: 'private_minio' },
+      });
+      return previousPhoto;
     });
 
     if (previousPhotoPath !== photoPath && validateEmployeePhotoObjectKey(companyId, previousPhotoPath)) {
@@ -723,9 +857,24 @@ const employeeService = {
     return { photoUrl: photoPath };
   },
 
-  getBankAccounts: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+  getBankAccounts: async (db, companyId, employeeId, { userId, ip } = {}) => db.$transaction(async (tx) => {
     await lockCompanyEmployee(tx, companyId, employeeId);
-    return tx.employee_bank_accounts.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    const accounts = await tx.employee_bank_accounts.findMany({
+      where: { employee_id: employeeId, deleted_at: null },
+      select: { id: true, bank_name: true, account_number: true, ifsc_code: true, account_type: true, is_primary: true },
+    });
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId, recordType: 'employee_bank_accounts',
+      newValues: { accountCount: accounts.length }, ip,
+    });
+    return accounts.map((account) => ({
+      id: account.id,
+      bank_name: account.bank_name,
+      accountMasked: account.account_number ? mask(decrypt(account.account_number) || account.account_number) : null,
+      ifsc_code: account.ifsc_code,
+      account_type: account.account_type,
+      is_primary: account.is_primary,
+    }));
   }),
 
   addBankAccount: async (db, companyId, employeeId, data) => {
@@ -817,9 +966,13 @@ const employeeService = {
     return { deleted: true };
   }),
 
-  getDocuments: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
+  getDocuments: async (db, companyId, employeeId, { userId, ip } = {}) => db.$transaction(async (tx) => {
     await lockCompanyEmployee(tx, companyId, employeeId);
     const documents = await tx.employee_documents.findMany({ where: { employee_id: employeeId, deleted_at: null } });
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId, recordType: 'employee_documents',
+      newValues: { documentCount: documents.length }, ip,
+    });
     return documents.map((document) => ({
       ...document,
       file_url: validateEmployeeDocumentObjectKey(companyId, document.file_url) ? document.file_url : null,
@@ -927,12 +1080,16 @@ const employeeService = {
     return { id: document.id, isVerified: true, verifiedBy: actorId || null };
   }),
 
-  getDocumentFile: async (db, companyId, employeeId, docId) => db.$transaction(async (tx) => {
+  getDocumentFile: async (db, companyId, employeeId, docId, { userId, ip } = {}) => db.$transaction(async (tx) => {
     await lockCompanyEmployee(tx, companyId, employeeId);
     const document = await tx.employee_documents.findFirst({
       where: { id: docId, employee_id: employeeId, deleted_at: null },
     });
     if (!document) throw new Error('NOT_FOUND');
+    await writeSensitiveAccessAudit(tx, {
+      companyId, userId, employeeId, recordId: docId, recordType: 'employee_document_download',
+      newValues: { access: 'download' }, ip,
+    });
     return document;
   }),
 
@@ -955,6 +1112,7 @@ const employeeService = {
       where: { id: employeeId, company_id: companyId, deleted_at: null },
     });
     if (!emp) throw new Error('NOT_FOUND');
+    if (TERMINAL_EMPLOYMENT_STATUSES.has(String(emp.status || '').toLowerCase())) throw new Error('EMPLOYMENT_TERMINATED');
 
     const existingLogin = await tx.users.findFirst({
       where: { employee_id: employeeId, company_id: companyId, deleted_at: null },
@@ -974,24 +1132,17 @@ const employeeService = {
     const tempPassword = crypto.randomBytes(18).toString('base64url');
     const passwordHash = await bcrypt.hash(tempPassword, 12);
 
-    let role = await tx.roles.findFirst({
-      where: { company_id: companyId, name: { in: ['Employee', 'employee', 'Staff', 'staff'] }, deleted_at: null },
+    // Never infer an employee's authority from the role with the fewest permissions.
+    // Only the seeded system Employee/Staff role is eligible; missing setup fails closed.
+    const role = await tx.roles.findFirst({
+      where: {
+        company_id: companyId,
+        name: { in: ['Employee', 'employee', 'Staff', 'staff'] },
+        is_system: true,
+        deleted_at: null,
+      },
     });
-    if (!role) {
-      const allRoles = await tx.roles.findMany({
-        where: { company_id: companyId, deleted_at: null },
-      });
-      if (!allRoles.length) throw new Error('NO_ROLE');
-      role = allRoles.sort((a, b) => {
-        const countPerms = (r) => {
-          try {
-            const p = typeof r.permissions === 'string' ? JSON.parse(r.permissions) : r.permissions;
-            return Object.values(p).reduce((sum, module) => sum + Object.values(module).filter(Boolean).length, 0);
-          } catch { return 999; }
-        };
-        return countPerms(a) - countPerms(b);
-      })[0];
-    }
+    if (!role) throw new Error('NO_ROLE');
 
     const user = await tx.users.create({
       data: {
@@ -1022,7 +1173,7 @@ const employeeService = {
 
   toggleLogin: async (db, companyId, employeeId) => db.$transaction(async (tx) => {
     const employee = await tx.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { not: 'terminated' } },
+      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { notIn: [...TERMINAL_EMPLOYMENT_STATUSES] } },
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
@@ -1039,6 +1190,587 @@ const employeeService = {
     if (updated.count !== 1) throw new Error('NO_LOGIN');
     return { isActive: !user.is_active };
   }),
+
+  bulkCreateWorkbookEmployees: async (db, companyId, sheets, actor = {}) => {
+    const employees = Array.isArray(sheets?.Employees) ? sheets.Employees : [];
+    const contacts = Array.isArray(sheets?.ContactDetails) ? sheets.ContactDetails : [];
+    const addresses = Array.isArray(sheets?.Addresses) ? sheets.Addresses : [];
+    const family = Array.isArray(sheets?.Family) ? sheets.Family : [];
+    const education = Array.isArray(sheets?.Education) ? sheets.Education : [];
+    const previousEmployment = Array.isArray(sheets?.PreviousEmployment) ? sheets.PreviousEmployment : [];
+    const totalRows = employees.length + contacts.length + addresses.length + family.length + education.length + previousEmployment.length;
+    if (!employees.length || employees.length > 1000 || totalRows > 5000) throw new Error('INVALID_WORKBOOK_ROWS');
+
+    const normalizeCode = (value) => String(value || '').trim().toLowerCase();
+    const asBoolean = (value) => value === true || ['true', '1', 'yes', 'y'].includes(String(value ?? '').trim().toLowerCase());
+    const asDate = (value) => value ? new Date(value) : null;
+    const asNumber = (value) => value === '' || value === null || value === undefined ? null : Number(value);
+    const contactByCode = new Map(contacts.map((row) => [normalizeCode(row.employeeCode), row]));
+    const rowsByCode = new Map(employees.map((row) => [normalizeCode(row.employeeCode), row]));
+    if (rowsByCode.size !== employees.length || [...rowsByCode.keys()].some((code) => !code)) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
+
+    return db.$transaction(async (tx) => {
+      if (actor.approvalNonce) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${actor.approvalNonce}))::text AS lock_acquired`;
+        const priorApproval = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId, module: 'employees', action: 'bulk_import_xlsx',
+            new_values: { contains: actor.approvalNonce },
+          },
+          select: { id: true },
+        });
+        if (priorApproval) throw new Error('WORKBOOK_APPROVAL_REPLAYED');
+      }
+      const [departments, designations, branches] = await Promise.all([
+        tx.departments.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+        tx.designations.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+        tx.branches.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+      ]);
+      const mapByName = (items) => Object.fromEntries(items.map((item) => [String(item.name).trim().toLowerCase(), item.id]));
+      const referenceMaps = {
+        departments: mapByName(departments),
+        designations: mapByName(designations),
+        branches: mapByName(branches),
+      };
+
+      const ordered = [];
+      const visiting = new Set();
+      const visited = new Set();
+      const visit = (row) => {
+        const code = normalizeCode(row.employeeCode);
+        if (visiting.has(code)) throw new Error('WORKBOOK_MANAGER_CYCLE');
+        if (visited.has(code)) return;
+        visiting.add(code);
+        const managerCode = normalizeCode(row.managerEmployeeCode);
+        if (managerCode && rowsByCode.has(managerCode)) visit(rowsByCode.get(managerCode));
+        visiting.delete(code);
+        visited.add(code);
+        ordered.push(row);
+      };
+      employees.forEach(visit);
+
+      const externalManagerCodes = [...new Set(employees
+        .map((row) => String(row.managerEmployeeCode || '').trim())
+        .filter((code) => code && !rowsByCode.has(normalizeCode(code))))];
+      const externalManagers = externalManagerCodes.length
+        ? await tx.employees.findMany({
+          where: { company_id: companyId, employee_code: { in: externalManagerCodes, mode: 'insensitive' }, deleted_at: null, status: 'active' },
+          select: { id: true, employee_code: true },
+        })
+        : [];
+      const managerIds = new Map(externalManagers.map((row) => [normalizeCode(row.employee_code), row.id]));
+      const employeeIds = new Map();
+      const created = [];
+
+      for (const row of ordered) {
+        const { departmentId, designationId, branchId } = resolveEmployeeImportReferences(row, referenceMaps);
+        const managerCode = normalizeCode(row.managerEmployeeCode);
+        const reportingTo = managerCode ? employeeIds.get(managerCode) || managerIds.get(managerCode) : null;
+        if (managerCode && !reportingTo) throw new Error('WORKBOOK_MANAGER_REFERENCE_INVALID');
+        const contact = contactByCode.get(normalizeCode(row.employeeCode)) || {};
+        const employee = await createEmployeeInTransaction(tx, companyId, {
+          employeeCode: row.employeeCode,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          middleName: row.middleName || null,
+          fatherName: row.fatherName || null,
+          motherName: row.motherName || null,
+          spouseName: row.spouseName || null,
+          dateOfBirth: row.dateOfBirth || null,
+          dateOfJoining: row.dateOfJoining || null,
+          probationEndDate: row.probationEndDate || null,
+          gender: row.gender || null,
+          maritalStatus: row.maritalStatus || null,
+          bloodGroup: row.bloodGroup || null,
+          employmentType: row.employmentType || 'full_time',
+          phone: contact.phone || null,
+          personalEmail: contact.personalEmail || null,
+          workEmail: contact.workEmail || null,
+          emergencyContactName: contact.emergencyContactName || null,
+          emergencyContactPhone: contact.emergencyContactPhone || null,
+          emergencyContactRel: contact.emergencyContactRel || null,
+          departmentId,
+          designationId,
+          branchId,
+          reportingTo,
+        }, actor);
+        employeeIds.set(normalizeCode(row.employeeCode), employee.id);
+        created.push(employee);
+      }
+
+      const idFor = (row) => {
+        const id = employeeIds.get(normalizeCode(row.employeeCode));
+        if (!id) throw new Error('WORKBOOK_PARENT_REFERENCE_INVALID');
+        return id;
+      };
+
+      const addressTypes = new Set();
+      for (const row of addresses) {
+        const employeeId = idFor(row);
+        const key = `${normalizeCode(row.employeeCode)}:${String(row.addressType || '').toLowerCase()}`;
+        if (addressTypes.has(key)) throw new Error('WORKBOOK_DUPLICATE_ADDRESS_TYPE');
+        addressTypes.add(key);
+        await tx.employee_addresses.create({
+          data: {
+            employee_id: employeeId,
+            address_type: row.addressType,
+            house_no: row.houseNo || null,
+            street: row.street || null,
+            village_city: row.villageCity || null,
+            district: row.district || null,
+            state: row.state || null,
+            country: row.country || 'India',
+            pincode: row.pincode || null,
+          },
+        });
+      }
+
+      const nomineeTotals = new Map();
+      for (const row of family) {
+        const employeeId = idFor(row);
+        const isNominee = asBoolean(row.isNominee);
+        const percentage = asNumber(row.nomineePercentage) || 0;
+        if (isNominee) nomineeTotals.set(employeeId, (nomineeTotals.get(employeeId) || 0) + percentage);
+        await tx.employee_family.create({
+          data: {
+            employee_id: employeeId,
+            name: row.name,
+            relationship: row.relationship,
+            date_of_birth: asDate(row.dateOfBirth),
+            age: asNumber(row.age),
+            gender: row.gender || null,
+            is_dependent: asBoolean(row.isDependent),
+            is_nominee: isNominee,
+            nominee_percentage: percentage,
+            nominee_for: row.nomineeFor || null,
+            is_minor: asBoolean(row.isMinor),
+            guardian_name: row.guardianName || null,
+            guardian_relation: row.guardianRelation || null,
+            disability_status: asBoolean(row.disabilityStatus),
+          },
+        });
+      }
+      for (const total of nomineeTotals.values()) {
+        const rounded = Math.round(total * 100) / 100;
+        if (rounded !== 0 && Math.abs(rounded - 100) >= 0.01) throw new Error('WORKBOOK_NOMINEE_PERCENTAGE_INVALID');
+      }
+
+      for (const row of education) {
+        await tx.employee_education.create({
+          data: {
+            employee_id: idFor(row),
+            edu_level: row.eduLevel,
+            course_type: row.courseType || null,
+            stream_subject: row.streamSubject || null,
+            course_name: row.courseName || null,
+            institution_name: row.institutionName || null,
+            board_university: row.boardUniversity || null,
+            passing_year: asNumber(row.passingYear),
+            percentage: asNumber(row.percentage),
+            grade: row.grade || null,
+            roll_number: row.rollNumber || null,
+            is_current: asBoolean(row.isCurrent),
+          },
+        });
+      }
+
+      for (const row of previousEmployment) {
+        const ctc = asNumber(row.lastCtc);
+        await tx.employee_prev_employment.create({
+          data: {
+            employee_id: idFor(row),
+            is_fresher: asBoolean(row.isFresher),
+            organization_name: row.organizationName || null,
+            designation: row.designation || null,
+            department: row.department || null,
+            joining_date: asDate(row.joiningDate),
+            leaving_date: asDate(row.leavingDate),
+            last_ctc: ctc === null ? null : BigInt(Math.round(ctc * 100)),
+            reason_for_leaving: row.reasonForLeaving || null,
+            reference_name: row.referenceName || null,
+            reference_phone: row.referencePhone || null,
+          },
+        });
+      }
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: actor.userId || null,
+          module: 'employees',
+          action: 'bulk_import_xlsx',
+          record_type: 'employee',
+          new_values: JSON.stringify({
+            employees: created.length,
+            importedBy: actor.importerUserId || null,
+            approvedBy: actor.approverUserId || null,
+            workbookDigest: actor.fileDigest || null,
+            approvalNonce: actor.approvalNonce || null,
+            contactDetails: contacts.length,
+            addresses: addresses.length,
+            family: family.length,
+            education: education.length,
+            previousEmployment: previousEmployment.length,
+          }),
+          ip_address: actor.ip || null,
+        },
+      });
+      return {
+        created: created.length,
+        sheetCounts: {
+          Employees: created.length, ContactDetails: contacts.length, Addresses: addresses.length,
+          Family: family.length, Education: education.length, PreviousEmployment: previousEmployment.length,
+        },
+      };
+    }, { isolationLevel: 'Serializable', maxWait: 10000, timeout: 120000 });
+  },
+
+
+  previewWorkbookChanges: async (db, companyId, sheets, mode) => {
+    const rows = Array.isArray(sheets?.Employees) ? sheets.Employees : [];
+    const codes = rows.map((row) => String(row.employeeCode || '').trim()).filter(Boolean);
+    const allMatches = codes.length ? await db.employees.findMany({
+      where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' } },
+      select: { id: true, employee_code: true, deleted_at: true },
+    }) : [];
+    const byCode = new Map();
+    const deletedCodes = new Set();
+    for (const employee of allMatches) {
+      const key = employee.employee_code.trim().toLowerCase();
+      if (employee.deleted_at) {
+        deletedCodes.add(key);
+        continue;
+      }
+      if (byCode.has(key)) throw new Error('WORKBOOK_AMBIGUOUS_EMPLOYEE_CODE');
+      byCode.set(key, employee);
+    }
+    const existingCount = codes.filter((code) => byCode.has(code.toLowerCase())).length;
+    const missingCount = codes.filter((code) => !byCode.has(code.toLowerCase()) && !deletedCodes.has(code.toLowerCase())).length;
+    const errors = rows.flatMap((row, index) => {
+      const key = String(row.employeeCode || '').trim().toLowerCase();
+      if (deletedCodes.has(key)) return [{
+        sheet: 'Employees', row: index + 2, field: 'employeeCode', message: 'This Employee Code belongs to a soft-deleted employee. Restore it through the authorized employee recovery workflow first.',
+      }];
+      if (mode === 'update-only' && !byCode.has(key)) return [{
+        sheet: 'Employees', row: index + 2, field: 'employeeCode', message: 'Employee Code does not match an existing active employee in this company.',
+      }];
+      if (mode === 'upsert' && byCode.has(key) && row.dateOfJoining) return [{
+        sheet: 'Employees', row: index + 2, field: 'dateOfJoining', message: 'Date of Joining cannot be changed for an existing employee through workbook import.',
+      }];
+      if (mode === 'upsert' && !byCode.has(key) && (!String(row.firstName || '').trim() || !String(row.lastName || '').trim())) return [{
+        sheet: 'Employees', row: index + 2, field: 'firstName/lastName', message: 'First Name and Last Name are required when upsert creates a new employee.',
+      }];
+      return [];
+    });
+    return { existingCount, missingCount, errors };
+  },
+
+  applyWorkbookChanges: async (db, companyId, sheets, mode, actor = {}) => {
+    if (!['update-only', 'upsert'].includes(mode)) throw new Error('WORKBOOK_INVALID_MODE');
+    const employees = Array.isArray(sheets?.Employees) ? sheets.Employees : [];
+    const contacts = Array.isArray(sheets?.ContactDetails) ? sheets.ContactDetails : [];
+    const addresses = Array.isArray(sheets?.Addresses) ? sheets.Addresses : [];
+    const family = Array.isArray(sheets?.Family) ? sheets.Family : [];
+    const education = Array.isArray(sheets?.Education) ? sheets.Education : [];
+    const previousEmployment = Array.isArray(sheets?.PreviousEmployment) ? sheets.PreviousEmployment : [];
+    const totalRows = employees.length + contacts.length + addresses.length + family.length + education.length + previousEmployment.length;
+    if (!employees.length || employees.length > 1000 || totalRows > 5000) throw new Error('INVALID_WORKBOOK_ROWS');
+    const normalizeCode = (value) => String(value || '').trim().toLowerCase();
+    const blank = (value) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+    const bool = (value) => value === true || ['true', '1', 'yes', 'y'].includes(String(value ?? '').trim().toLowerCase());
+    const date = (value) => blank(value) ? null : (value instanceof Date ? value : new Date(value));
+    const number = (value) => blank(value) ? null : Number(value);
+    const present = (value, transform = (item) => item) => blank(value) ? undefined : transform(value);
+    const codes = employees.map((row) => String(row.employeeCode || '').trim());
+    const codeKeys = codes.map(normalizeCode);
+    if (codeKeys.some((code) => !code) || new Set(codeKeys).size !== codeKeys.length) throw new Error('WORKBOOK_DUPLICATE_EMPLOYEE_CODE');
+    const assertUniqueChildKeys = (rows, keyFor) => {
+      const seen = new Set();
+      for (const row of rows) {
+        if (!blank(row.recordId)) continue;
+        const key = keyFor(row);
+        if (seen.has(key)) throw new Error('WORKBOOK_DUPLICATE_CHILD_KEY');
+        seen.add(key);
+      }
+    };
+    assertUniqueChildKeys(addresses, (row) => normalizeCode(row.employeeCode) + ':' + String(row.addressType || '').trim().toLowerCase());
+    assertUniqueChildKeys(family, (row) => normalizeCode(row.employeeCode) + ':' + String(row.name || '').trim().toLowerCase() + ':' + String(row.relationship || '').trim().toLowerCase());
+    assertUniqueChildKeys(education, (row) => [
+      normalizeCode(row.employeeCode), String(row.eduLevel || '').trim().toLowerCase(),
+      String(row.institutionName || '').trim().toLowerCase(), String(row.courseName || '').trim().toLowerCase(),
+      String(row.passingYear || '').trim(),
+    ].join(':'));
+    assertUniqueChildKeys(previousEmployment, (row) => [
+      normalizeCode(row.employeeCode), String(row.organizationName || '').trim().toLowerCase(),
+      String(row.joiningDate || '').trim(),
+    ].join(':'));
+
+
+    return db.$transaction(async (tx) => {
+      const approvalAction = mode === 'update-only' ? 'bulk_update_xlsx' : 'bulk_upsert_xlsx';
+      if (actor.approvalNonce) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(1, hashtext(${actor.approvalNonce}))::text AS lock_acquired`;
+        const priorApproval = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId, module: 'employees', action: approvalAction,
+            new_values: { contains: actor.approvalNonce },
+          },
+          select: { id: true },
+        });
+        if (priorApproval) throw new Error('WORKBOOK_APPROVAL_REPLAYED');
+      }
+      const allEmployeeMatches = await tx.employees.findMany({
+        where: { company_id: companyId, employee_code: { in: codes, mode: 'insensitive' } },
+      });
+      if (allEmployeeMatches.some((employee) => employee.deleted_at)) throw new Error('WORKBOOK_SOFT_DELETED_EMPLOYEE_CODE');
+      const existingRows = allEmployeeMatches;
+      const existingByCode = new Map();
+      for (const employee of existingRows) {
+        const key = normalizeCode(employee.employee_code);
+        if (existingByCode.has(key)) throw new Error('WORKBOOK_AMBIGUOUS_EMPLOYEE_CODE');
+        existingByCode.set(key, employee);
+      }
+      if (mode === 'update-only' && codeKeys.some((code) => !existingByCode.has(code))) throw new Error('WORKBOOK_UPDATE_TARGET_MISSING');
+
+      const [departments, designations, branches] = await Promise.all([
+        tx.departments.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+        tx.designations.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+        tx.branches.findMany({ where: { company_id: companyId, deleted_at: null }, select: { id: true, name: true } }),
+      ]);
+      const mapByName = (items) => Object.fromEntries(items.map((item) => [String(item.name).trim().toLowerCase(), item.id]));
+      const referenceMaps = { departments: mapByName(departments), designations: mapByName(designations), branches: mapByName(branches) };
+      const contactByCode = new Map(contacts.map((row) => [normalizeCode(row.employeeCode), row]));
+      const rowsByCode = new Map(employees.map((row) => [normalizeCode(row.employeeCode), row]));
+      const visiting = new Set();
+      const visited = new Set();
+      const ordered = [];
+      const visit = (row) => {
+        const code = normalizeCode(row.employeeCode);
+        if (visiting.has(code)) throw new Error('WORKBOOK_MANAGER_CYCLE');
+        if (visited.has(code)) return;
+        visiting.add(code);
+        const managerCode = normalizeCode(row.managerEmployeeCode);
+        if (managerCode && rowsByCode.has(managerCode)) visit(rowsByCode.get(managerCode));
+        visiting.delete(code);
+        visited.add(code);
+        ordered.push(row);
+      };
+      employees.forEach(visit);
+
+      const employeeIds = new Map(Array.from(existingByCode.entries()).map(([code, row]) => [code, row.id]));
+      const touchedEmployeeIds = new Set();
+      let created = 0;
+      let updated = 0;
+      for (const row of ordered) {
+        const code = normalizeCode(row.employeeCode);
+        const existing = existingByCode.get(code);
+        const contact = contactByCode.get(code) || {};
+        const refs = resolveEmployeeImportReferences(row, referenceMaps);
+        if (!existing) {
+          const employee = await createEmployeeInTransaction(tx, companyId, {
+            employeeCode: row.employeeCode, firstName: row.firstName, lastName: row.lastName,
+            middleName: row.middleName || null, fatherName: row.fatherName || null,
+            motherName: row.motherName || null, spouseName: row.spouseName || null,
+            dateOfBirth: row.dateOfBirth || null, dateOfJoining: row.dateOfJoining || null,
+            probationEndDate: row.probationEndDate || null, gender: row.gender || null,
+            maritalStatus: row.maritalStatus || null, bloodGroup: row.bloodGroup || null,
+            employmentType: row.employmentType || 'full_time',
+            phone: contact.phone || null, personalEmail: contact.personalEmail || null,
+            workEmail: contact.workEmail || null, emergencyContactName: contact.emergencyContactName || null,
+            emergencyContactPhone: contact.emergencyContactPhone || null, emergencyContactRel: contact.emergencyContactRel || null,
+            departmentId: refs.departmentId, designationId: refs.designationId, branchId: refs.branchId,
+          }, actor);
+          employeeIds.set(code, employee.id);
+          touchedEmployeeIds.add(employee.id);
+          created++;
+          continue;
+        }
+        if (!blank(row.dateOfJoining)) throw new Error('WORKBOOK_JOINING_DATE_IMMUTABLE');
+        const patch = {};
+        const assign = (field, column, transform = (value) => value) => {
+          if (!blank(row[column])) patch[field] = transform(row[column]);
+        };
+        assign('first_name', 'firstName');
+        assign('last_name', 'lastName');
+        assign('middle_name', 'middleName');
+        assign('father_name', 'fatherName');
+        assign('mother_name', 'motherName');
+        assign('spouse_name', 'spouseName');
+        assign('date_of_birth', 'dateOfBirth', date);
+        assign('gender', 'gender');
+        assign('marital_status', 'maritalStatus');
+        assign('blood_group', 'bloodGroup');
+        assign('employment_type', 'employmentType');
+        assign('probation_end_date', 'probationEndDate', date);
+        if (!blank(row.departmentName)) patch.department_id = refs.departmentId;
+        if (!blank(row.designationName)) patch.designation_id = refs.designationId;
+        if (!blank(row.branchName)) patch.branch_id = refs.branchId;
+        if (!blank(contact.phone)) patch.phone = contact.phone;
+        if (!blank(contact.personalEmail)) patch.personal_email = contact.personalEmail;
+        if (!blank(contact.workEmail)) patch.work_email = contact.workEmail;
+        if (!blank(contact.emergencyContactName)) patch.emergency_contact_name = contact.emergencyContactName;
+        if (!blank(contact.emergencyContactPhone)) patch.emergency_contact_phone = contact.emergencyContactPhone;
+        if (!blank(contact.emergencyContactRel)) patch.emergency_contact_rel = contact.emergencyContactRel;
+        if (Object.keys(patch).length) {
+          validateEmployeeDateInvariants({
+            dateOfBirth: patch.date_of_birth,
+            probationEndDate: patch.probation_end_date,
+          }, existing);
+          const result = await tx.employees.updateMany({
+            where: { id: existing.id, company_id: companyId, deleted_at: null }, data: patch,
+          });
+          if (result.count !== 1) throw new Error('WORKBOOK_UPDATE_TARGET_MISSING');
+          updated++;
+        }
+        employeeIds.set(code, existing.id);
+        touchedEmployeeIds.add(existing.id);
+      }
+
+      const managerCodes = Array.from(new Set(employees.map((row) => String(row.managerEmployeeCode || '').trim()).filter(Boolean)));
+      const externalManagerCodes = managerCodes.filter((code) => !employeeIds.has(normalizeCode(code)));
+      const externalManagers = externalManagerCodes.length ? await tx.employees.findMany({
+        where: { company_id: companyId, employee_code: { in: externalManagerCodes, mode: 'insensitive' }, deleted_at: null, status: 'active' },
+        select: { id: true, employee_code: true },
+      }) : [];
+      const managerIds = new Map(externalManagers.map((row) => [normalizeCode(row.employee_code), row.id]));
+      for (const row of employees) {
+        if (blank(row.managerEmployeeCode)) continue;
+        const employeeId = employeeIds.get(normalizeCode(row.employeeCode));
+        const managerId = employeeIds.get(normalizeCode(row.managerEmployeeCode)) || managerIds.get(normalizeCode(row.managerEmployeeCode));
+        if (!managerId || managerId === employeeId) throw new Error('WORKBOOK_MANAGER_REFERENCE_INVALID');
+        await assertCompanyReferences(tx, companyId, { reportingTo: managerId }, employeeId);
+        const result = await tx.employees.updateMany({
+          where: { id: employeeId, company_id: companyId, deleted_at: null }, data: { reporting_to: managerId },
+        });
+        if (result.count !== 1) throw new Error('WORKBOOK_UPDATE_TARGET_MISSING');
+      }
+
+      const idFor = (row) => {
+        const id = employeeIds.get(normalizeCode(row.employeeCode));
+        if (!id) throw new Error('WORKBOOK_PARENT_REFERENCE_INVALID');
+        return id;
+      };
+      const writeChildRows = async ({ rows, model, mapData, naturalWhere }) => {
+        let count = 0;
+        for (const row of rows) {
+          const employeeId = idFor(row);
+          if (!blank(row.recordId)) {
+            const existing = await tx[model].findFirst({
+              where: { id: row.recordId, employee_id: employeeId, deleted_at: null }, select: { id: true },
+            });
+            if (!existing) throw new Error('WORKBOOK_CHILD_RECORD_NOT_FOUND');
+            const result = await tx[model].updateMany({
+              where: { id: existing.id, employee_id: employeeId, deleted_at: null }, data: mapData(row),
+            });
+            if (result.count !== 1) throw new Error('WORKBOOK_CHILD_RECORD_NOT_FOUND');
+          } else {
+            if (mode === 'update-only') throw new Error('WORKBOOK_CHILD_RECORD_ID_REQUIRED');
+            let matched = null;
+            if (naturalWhere) {
+              const matches = await tx[model].findMany({
+                where: { employee_id: employeeId, deleted_at: null, ...naturalWhere(row) }, select: { id: true }, take: 2,
+              });
+              if (matches.length > 1) throw new Error('WORKBOOK_CHILD_MATCH_AMBIGUOUS');
+              if (matches.length === 1) matched = matches[0];
+            }
+            if (matched) {
+              const result = await tx[model].updateMany({
+                where: { id: matched.id, employee_id: employeeId, deleted_at: null }, data: mapData(row),
+              });
+              if (result.count !== 1) throw new Error('WORKBOOK_CHILD_RECORD_NOT_FOUND');
+            } else {
+              await tx[model].create({ data: { employee_id: employeeId, ...mapData(row) } });
+            }
+          }
+          touchedEmployeeIds.add(employeeId);
+          count++;
+        }
+        return count;
+      };
+
+      const addressCount = await writeChildRows({
+        rows: addresses, model: 'employee_addresses',
+        naturalWhere: (row) => ({ address_type: row.addressType }),
+        mapData: (row) => ({
+          address_type: row.addressType, house_no: present(row.houseNo), street: present(row.street),
+          village_city: present(row.villageCity), district: present(row.district),
+          state: present(row.state), country: present(row.country), pincode: present(row.pincode),
+        }),
+      });
+      const familyCount = await writeChildRows({
+        rows: family, model: 'employee_family',
+        naturalWhere: (row) => ({ name: row.name, relationship: row.relationship }),
+        mapData: (row) => ({
+          name: row.name, relationship: row.relationship, date_of_birth: present(row.dateOfBirth, date),
+          age: present(row.age, number), gender: present(row.gender), is_dependent: present(row.isDependent, bool),
+          is_nominee: present(row.isNominee, bool), nominee_percentage: present(row.nomineePercentage, number),
+          nominee_for: present(row.nomineeFor), is_minor: present(row.isMinor, bool),
+          guardian_name: present(row.guardianName), guardian_relation: present(row.guardianRelation),
+          disability_status: present(row.disabilityStatus, bool),
+        }),
+      });
+      const educationCount = await writeChildRows({
+        rows: education, model: 'employee_education',
+        naturalWhere: (row) => ({
+          edu_level: row.eduLevel, institution_name: row.institutionName || null,
+          course_name: row.courseName || null, passing_year: number(row.passingYear),
+        }),
+        mapData: (row) => ({
+          edu_level: row.eduLevel, course_type: present(row.courseType), stream_subject: present(row.streamSubject),
+          course_name: present(row.courseName), institution_name: present(row.institutionName),
+          board_university: present(row.boardUniversity), passing_year: present(row.passingYear, number),
+          percentage: present(row.percentage, number), grade: present(row.grade), roll_number: present(row.rollNumber),
+          is_current: present(row.isCurrent, bool),
+        }),
+      });
+      const previousEmploymentCount = await writeChildRows({
+        rows: previousEmployment, model: 'employee_prev_employment',
+        naturalWhere: (row) => ({ organization_name: row.organizationName || null, joining_date: date(row.joiningDate) }),
+        mapData: (row) => {
+          const ctc = number(row.lastCtc);
+          return {
+            is_fresher: present(row.isFresher, bool), organization_name: present(row.organizationName),
+            designation: present(row.designation), department: present(row.department),
+            joining_date: present(row.joiningDate, date), leaving_date: present(row.leavingDate, date),
+            last_ctc: blank(row.lastCtc) ? undefined : BigInt(Math.round(ctc * 100)),
+            reason_for_leaving: present(row.reasonForLeaving), reference_name: present(row.referenceName),
+            reference_phone: present(row.referencePhone),
+          };
+        },
+      });
+
+      for (const employeeId of touchedEmployeeIds) {
+        const nominees = await tx.employee_family.findMany({
+          where: { employee_id: employeeId, is_nominee: true, deleted_at: null },
+          select: { nominee_percentage: true },
+        });
+        const total = Math.round(nominees.reduce((sum, row) => sum + (row.nominee_percentage || 0), 0) * 100) / 100;
+        if (total !== 0 && Math.abs(total - 100) >= 0.01) throw new Error('WORKBOOK_NOMINEE_PERCENTAGE_INVALID');
+      }
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId, user_id: actor.userId || null, module: 'employees',
+          action: mode === 'update-only' ? 'bulk_update_xlsx' : 'bulk_upsert_xlsx',
+          record_type: 'employee',
+          new_values: JSON.stringify({
+            mode, created, updated, contactDetails: contacts.length, addresses: addressCount,
+            family: familyCount, education: educationCount, previousEmployment: previousEmploymentCount,
+            approvedBy: actor.approverUserId || null, importedBy: actor.importerUserId || null,
+            workbookDigest: actor.fileDigest || null, approvalNonce: actor.approvalNonce || null,
+          }),
+          ip_address: actor.ip || null,
+        },
+      });
+      return {
+        created, updated,
+        sheetCounts: {
+          Employees: employees.length, ContactDetails: contacts.length, Addresses: addressCount,
+          Family: familyCount, Education: educationCount, PreviousEmployment: previousEmploymentCount,
+        },
+      };
+    }, { isolationLevel: 'Serializable', maxWait: 10000, timeout: 120000 });
+  },
 
   bulkImport: async (db, companyId, rows, { userId, ip } = {}) => {
     const results = { success: 0, failed: 0, errors: [] };
@@ -1153,5 +1885,7 @@ const employeeService = {
       orderBy: { first_name: 'asc' },
       select:  { id: true, first_name: true, last_name: true, employee_code: true },
     }),
+
+  validateEmployeeDateInvariants,
 };
 module.exports = employeeService;

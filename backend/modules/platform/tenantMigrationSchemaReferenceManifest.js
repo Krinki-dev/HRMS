@@ -755,7 +755,84 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     parentColumns: [
       "id"
     ]
-  }
+  },
+  {
+    table: "shift_swap_requests",
+    field: "company",
+    foreignTable: "companies",
+    childColumns: ["company_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "shift_swap_requests",
+    field: "requester_employee",
+    foreignTable: "employees",
+    childColumns: ["requester_employee_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "shift_swap_requests",
+    field: "target_employee",
+    foreignTable: "employees",
+    childColumns: ["target_employee_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "shift_swap_requests",
+    field: "requester_shift",
+    foreignTable: "shifts",
+    childColumns: ["requester_shift_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "shift_swap_requests",
+    field: "target_shift",
+    foreignTable: "shifts",
+    childColumns: ["target_shift_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "employee_shift_overrides",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["employee_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "employee_shift_overrides",
+    field: "shift",
+    foreignTable: "shifts",
+    childColumns: ["shift_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "employee_shift_overrides",
+    field: "swap_request",
+    foreignTable: "shift_swap_requests",
+    childColumns: ["shift_swap_request_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "leave_policy_versions",
+    field: "leave_type",
+    foreignTable: "leave_types",
+    childColumns: ["leave_type_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "employee_photo_consents",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "policy_version",
+    foreignTable: "leave_policy_versions",
+    childColumns: ["policy_version_id"],
+    parentColumns: ["id"]
+  },
 ]);
 
 const CENTRAL_PRISMA_RELATIONS = Object.freeze([
@@ -868,14 +945,35 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
     parentColumns: [
       "id"
     ]
-  }
+  },
+  {
+    table: "tenant_migration_job_state",
+    field: "job",
+    foreignTable: "tenant_migration_jobs",
+    childColumns: ["job_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "backup_retention_holds",
+    field: "tenant",
+    foreignTable: "tenants",
+    childColumns: ["tenant_id"],
+    parentColumns: ["id"]
+  },
+  {
+    table: "backup_retention_archive_evidence",
+    field: "tenant",
+    foreignTable: "tenants",
+    childColumns: ["tenant_id"],
+    parentColumns: ["id"]
+  },
 ]);
 
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: 'b8e822ecca1947786cf07513f20e67835e2415f9',
-  centralSchemaBlob: '8dfc045665b204abb6952f1567fb2ee2fc7e5ebe',
-  operationalRelationCount: 66,
-  centralRelationCount: 10,
+  operationalSchemaBlob: '4e82793d6857bc43f16342ebae020ab146cd5e44',
+  centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
+  operationalRelationCount: 77,
+  centralRelationCount: 13,
 });
 
 module.exports = { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_SNAPSHOT };

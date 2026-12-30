@@ -21,18 +21,18 @@ router.put ('/pf/uan',                      can('edit'), perm.checkSensitivePerm
 router.get ('/esi',                         can('view'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.esiSummary);
 router.post('/esi/challan',                 can('create'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.generateESIChallan);
 
-router.get ('/pt',                          can('view'),   ctrl.ptSummary);
+router.get ('/pt',                          can('view'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.ptSummary);
 router.get ('/pt/slabs',                    can('view'),   ctrl.ptSlabs);
-router.post('/pt/challan',                  can('create'), ctrl.generatePTChallan);
+router.post('/pt/challan',                  can('create'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.generatePTChallan);
 
-router.get ('/tds',                         can('view'),   ctrl.tdsSummary);
+router.get ('/tds',                         can('view'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.tdsSummary);
 router.get ('/tds/declaration',             auth,          ctrl.getMyDeclaration);     
 router.post('/tds/declaration',             auth,          ctrl.saveDeclaration);
 router.post('/tds/form16',                  can('create'), perm.checkSensitivePermission('employees', 'export_sensitive'), ctrl.generateForm16);
 
-router.get ('/lwf',                         can('view'),   ctrl.lwfSummary);
+router.get ('/lwf',                         can('view'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.lwfSummary);
 router.get ('/lwf/rules',                   can('view'),   ctrl.lwfRules);
-router.post('/lwf/return',                  can('create'), ctrl.generateLWFReturn);
+router.post('/lwf/return',                  can('create'), perm.checkSensitivePermission('employees', 'view_sensitive'), ctrl.generateLWFReturn);
 
 router.get ('/filings',                     can('view'),   ctrl.listFilings);
 router.put ('/filings/:id/mark-filed',      can('edit'),   ctrl.markFiled);

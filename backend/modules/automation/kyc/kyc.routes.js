@@ -22,14 +22,19 @@ const requireCompanyContext = require('../../../shared/middleware/requireCompany
 const { resolveCentralTenantId } = require('../../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../../shared/utils/response');
 const { scanBuffer } = require('../../../shared/utils/clamavScanner');
+const requireVerifiedUidaiPayload = require('./requireVerifiedUidaiPayload');
 
 router.use(auth);
 router.use(requireCompanyContext);
 router.use(requireUidaiPortalRelease);
 
-const HR = ['super_admin', 'admin', 'hr_admin', 'hr', 'Super Admin', 'Admin', 'HR'];
+const { isTrustedSystemRole } = require('../../../shared/utils/isTrustedSystemRole');
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr']);
+function isTrustedHR(req) {
+  return isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES);
+}
 function requireHR(req, res, next) {
-  if (!HR.includes(req.user?.role)) {
+  if (!isTrustedHR(req)) {
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   }
   return next();
@@ -108,7 +113,7 @@ async function audit(db, companyId, userId, action, meta, ip) {
 const safeJson = s => { try { return JSON.parse(s); } catch { return s; } };
 
 router.post('/check-duplicate', async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { aadhaarHash, aadhaarNumber } = req.body;
@@ -142,7 +147,7 @@ router.post('/check-duplicate', async (req, res) => {
 });
 
 router.get('/:kycId', async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
@@ -208,7 +213,7 @@ router.get('/:kycId', async (req, res) => {
 });
 
 router.post('/:kycId/verify-contact', async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { mobile, email } = req.body;
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
@@ -229,7 +234,7 @@ router.post('/:kycId/verify-contact', async (req, res) => {
 });
 
 router.post('/:kycId/link', async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { employeeId } = req.body;
@@ -257,7 +262,7 @@ router.post('/:kycId/link', async (req, res) => {
 });
 
 router.post('/start-otp', async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { aadhaarNumber, mode = 'direct' } = req.body;
@@ -406,25 +411,16 @@ router.post('/upload-xml',
   }
 );
 
-router.post('/save-after-review', async (req, res) => {
-  if (!HR.includes(req.user.role))
+router.post('/save-after-review', requireVerifiedUidaiPayload, async (req, res) => {
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    const { kycData, aadhaarHash, method = 'xml_upload', mode = 'direct', mobile, email } = req.body;
+    const { kycData, aadhaarHash, mode = 'direct' } = req.uidaiVerifiedKyc;
+    const method = 'xml_upload';
     if (!kycData || !aadhaarHash)
       return sendError(res, ERROR_CODES.VALIDATION, 'kycData and aadhaarHash required', 400);
 
     const { encrypt } = require('../../../shared/utils/encryption');
-
-    const contactMobile = typeof mobile === 'string' && mobile.trim()
-      ? mobile.trim()
-      : (typeof kycData.mobile_encrypted === 'string' && /^\d{10}$/.test(kycData.mobile_encrypted)
-         ? kycData.mobile_encrypted : null);
-
-    const contactEmail = typeof email === 'string' && email.trim()
-      ? email.trim()
-      : (typeof kycData.email_encrypted === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kycData.email_encrypted)
-         ? kycData.email_encrypted : null);
 
     const kycRec = await upsertKycRecord(resolveCentralTenantId(req), aadhaarHash, {
       method,
@@ -433,8 +429,8 @@ router.post('/save-after-review', async (req, res) => {
       dob:              kycData.dob              ? encrypt(kycData.dob)     : null,
       gender:           kycData.gender           ? encrypt(kycData.gender)  : null,
       careof:           kycData.careof           ? encrypt(kycData.careof)  : null,
-      mobile_encrypted: contactMobile            ? encrypt(contactMobile)   : null,
-      email_encrypted:  contactEmail             ? encrypt(contactEmail)    : null,
+      mobile_encrypted: kycData.mobile_encrypted ? encrypt(kycData.mobile_encrypted) : null,
+      email_encrypted:  kycData.email_encrypted  ? encrypt(kycData.email_encrypted)  : null,
       house:            kycData.house            ? encrypt(kycData.house)   : null,
       street:           kycData.street           ? encrypt(kycData.street)  : null,
       loc:              kycData.loc              ? encrypt(kycData.loc)     : null,

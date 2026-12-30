@@ -1,20 +1,22 @@
 'use strict';
 
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
-const { calculateSubscription } = require('./subscriptionCalculator');
-const { getMonthlyRenewalPeriod, buildRenewalInvoiceNumber } = require('./billingRenewal');
+const { calculateMonthlyRenewalFromSnapshot, buildRenewalSnapshotFromCheckoutMetadata, getMonthlyRenewalPeriod, buildRenewalInvoiceNumber } = require('./billingRenewal');
 const logger = require('../../shared/utils/logger');
 const { THEME } = require('../../shared/utils/uiConstants');
 const billingEmailer = require('../../shared/utils/billingEmailer');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 
 function getRenewalContext(pricingConfig) {
-  const moduleMeta = pricingConfig?.discount_module_pct && typeof pricingConfig.discount_module_pct === 'object'
+  let moduleMeta = pricingConfig?.discount_module_pct && typeof pricingConfig.discount_module_pct === 'object'
     ? pricingConfig.discount_module_pct
     : {};
+  if (typeof pricingConfig?.discount_module_pct === 'string') {
+    try { moduleMeta = JSON.parse(pricingConfig.discount_module_pct); } catch { moduleMeta = {}; }
+  }
   const renewalMode = moduleMeta.__renewalMode === 'auto' ? 'auto' : 'manual';
   const paymentMethod = moduleMeta.__lastPaymentMethod || moduleMeta.__paymentMethod || null;
-  return { renewalMode, paymentMethod };
+  return { renewalMode, paymentMethod, renewalSnapshot: moduleMeta.__renewalSnapshot || null };
 }
 
 /**
@@ -34,17 +36,12 @@ async function generateMonthlyInvoices(now = new Date()) {
       },
       include: {
         tenant_pricing_configs: true,
-        tenant_modules: { where: { is_active: true } },
       },
     }));
 
     const results = { success: 0, failed: 0, skipped: 0 };
     for (const tenant of tenants) {
       try {
-        if (!tenant.tenant_pricing_configs) {
-          results.skipped++;
-          continue;
-        }
         const period = getMonthlyRenewalPeriod(tenant.plan_expires_at, now);
         if (!period) {
           results.skipped++;
@@ -56,9 +53,37 @@ async function generateMonthlyInvoices(now = new Date()) {
           logger.warn(`[Billing] Ignoring legacy automatic-renewal setting for ${tenant.subdomain}; manual renewal is enforced.`);
         }
 
-        const employeeCount = tenant.max_employees || 0;
-        const activeModules = tenant.tenant_modules.map((module) => module.module_name);
-        const calc = calculateSubscription(tenant.tenant_pricing_configs, activeModules, employeeCount);
+        let renewalSnapshot = legacyRenewal.renewalSnapshot;
+        if (renewalSnapshot) {
+          try {
+            calculateMonthlyRenewalFromSnapshot(renewalSnapshot);
+            if (renewalSnapshot.planSlug !== tenant.plan) renewalSnapshot = null;
+          } catch (snapshotError) {
+            logger.warn(`[Billing] Stored renewal snapshot for ${tenant.subdomain} is invalid; checking the captured checkout ledger.`);
+            renewalSnapshot = null;
+          }
+        }
+        if (!renewalSnapshot) {
+          // Backward-compatible recovery: older successful checkouts stored the
+          // immutable pricing snapshot on the captured payment order before the
+          // tenant_pricing_configs metadata was extended with renewalSnapshot.
+          const latestCapturedOrder = await withPlatformAdminRLS(centralPrisma, (tx) => tx.payment_orders.findFirst({
+            where: { tenant_id: tenant.id, purpose: 'subscription', status: 'captured' },
+            orderBy: [{ created_at: 'desc' }, { updated_at: 'desc' }],
+            select: { metadata: true, amount_paise: true },
+          }));
+          const orderSnapshot = buildRenewalSnapshotFromCheckoutMetadata(
+            latestCapturedOrder?.metadata,
+            latestCapturedOrder?.amount_paise
+          );
+          renewalSnapshot = orderSnapshot?.planSlug === tenant.plan ? orderSnapshot : null;
+        }
+        if (!renewalSnapshot) {
+          logger.warn(`[Billing] Skipping renewal for ${tenant.subdomain}: no valid checkout snapshot for the current plan exists; manual reconciliation is required.`);
+          results.skipped++;
+          continue;
+        }
+        const calc = calculateMonthlyRenewalFromSnapshot(renewalSnapshot);
         if (!Number.isSafeInteger(calc.finalPrice) || calc.finalPrice <= 0) {
           throw new Error('Calculated monthly renewal amount is invalid.');
         }
@@ -72,6 +97,7 @@ async function generateMonthlyInvoices(now = new Date()) {
           renewalStartAt: period.startAt.toISOString(),
           renewalExpiresAt: period.expiresAt.toISOString(),
           monthlyPricing: calc.breakDown,
+          pricingSnapshotVersion: renewalSnapshot.version,
           autoPayment: { attempted: false, success: false, reason: 'Manual renewal is enforced at launch' },
         };
 

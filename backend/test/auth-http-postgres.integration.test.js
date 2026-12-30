@@ -92,6 +92,10 @@ test('HTTP login, OTP verification, refresh rotation and logout work against dis
   await tenantDb.companies.create({
     data: { id: companyId, name: 'Disposable E2E Company', is_active: true },
   });
+  await central.query(
+    'UPDATE public.tenants SET operational_company_id = $2::uuid WHERE id = $1::uuid',
+    [tenantId, companyId]
+  );
   await tenantDb.roles.create({
     data: { id: roleId, company_id: companyId, name: 'HR Admin', permissions: '{}', is_system: true },
   });

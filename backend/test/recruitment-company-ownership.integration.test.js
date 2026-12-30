@@ -22,12 +22,14 @@ test('recruitment requisitions reject foreign-company department, designation an
   const branchA = await db.branches.create({ data: { company_id: companyA.id, name: 'Recruitment Branch A' } });
   const actorRole = await db.roles.create({ data: { company_id: companyA.id, name: 'Recruitment Actor', permissions: '{}' } });
   const actor = await db.users.create({ data: { company_id: companyA.id, role_id: actorRole.id, name: 'Recruitment Actor', email: 'recruitment-actor@example.test', password_hash: 'test-only-hash' } });
+  const approver = await db.users.create({ data: { company_id: companyA.id, role_id: actorRole.id, name: 'Recruitment Approver', email: `recruitment-approver-${Date.now()}@example.test`, password_hash: 'test-only-hash' } });
+  const approver2 = await db.users.create({ data: { company_id: companyA.id, role_id: actorRole.id, name: 'Recruitment Approver Two', email: `recruitment-approver-two-${Date.now()}@example.test`, password_hash: 'test-only-hash' } });
   const branchB = await db.branches.create({ data: { company_id: companyB.id, name: 'Recruitment Branch B' } });
 
   let requisitionA;
   t.after(async () => {
     await db.job_requisitions.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
-    await db.users.deleteMany({ where: { id: actor.id } });
+    await db.users.deleteMany({ where: { id: { in: [actor.id, approver.id, approver2.id] } } });
     await db.roles.deleteMany({ where: { id: actorRole.id } });
     await db.branches.deleteMany({ where: { id: { in: [branchA.id, branchB.id] } } });
     await db.designations.deleteMany({ where: { id: { in: [designationA.id, designationB.id] } } });
@@ -88,6 +90,46 @@ test('recruitment requisitions reject foreign-company department, designation an
     assert.equal(unchanged.length, 2);
     assert.ok(unchanged.every((row) => row.status === 'pending_approval' || row.status === 'approved'));
     assert.equal(await db.job_postings.count({ where: { requisition_id: corruptPosting.id } }), 0);
+  });
+
+  await t.test('requisition approvals enforce creator separation, pending-state CAS and reapproval after edits', async () => {
+    const approvalRequest = await recruitment.createRequisition(db, companyA.id, actor.id, {
+      jobTitle: 'Creator separation approval test',
+      departmentId: departmentA.id,
+      designationId: designationA.id,
+      branchId: branchA.id,
+    });
+    await assert.rejects(
+      () => recruitment.approveRequisition(db, companyA.id, approvalRequest.id, actor.id),
+      { message: 'REQUISITION_CREATOR_CANNOT_APPROVE' },
+    );
+    const approved = await recruitment.approveRequisition(db, companyA.id, approvalRequest.id, approver.id);
+    assert.equal(approved.status, 'approved');
+    assert.equal(approved.approved_by, approver.id);
+
+    const edited = await recruitment.updateRequisition(db, companyA.id, approvalRequest.id, { jobTitle: 'Revised Company A requisition' });
+    assert.equal(edited.status, 'pending_approval');
+    assert.equal(edited.approved_by, null);
+
+    const rejectRequest = await recruitment.createRequisition(db, companyA.id, actor.id, { jobTitle: 'Reject separation test' });
+    await assert.rejects(
+      () => recruitment.rejectRequisition(db, companyA.id, rejectRequest.id, actor.id),
+      { message: 'REQUISITION_CREATOR_CANNOT_APPROVE' },
+    );
+    const rejected = await recruitment.rejectRequisition(db, companyA.id, rejectRequest.id, approver.id);
+    assert.equal(rejected.status, 'rejected');
+  });
+
+  await t.test('concurrent requisition approvals can claim a pending request only once', async () => {
+    const request = await recruitment.createRequisition(db, companyA.id, actor.id, { jobTitle: 'Concurrent approval test' });
+    const outcomes = await Promise.allSettled([
+      recruitment.approveRequisition(db, companyA.id, request.id, approver.id),
+      recruitment.approveRequisition(db, companyA.id, request.id, approver2.id),
+    ]);
+    assert.equal(outcomes.filter((item) => item.status === 'fulfilled').length, 1);
+    const rejected = outcomes.find((item) => item.status === 'rejected');
+    assert.ok(rejected);
+    assert.ok(rejected.reason.message === 'REQUISITION_NOT_PENDING' || rejected.reason.code === 'P2034');
   });
 
   await t.test('same-company references are accepted and foreign updates leave the row unchanged', async () => {

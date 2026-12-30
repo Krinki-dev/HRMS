@@ -14,7 +14,6 @@ test('education bulk replacement clears and recreates rows inside one transactio
     $queryRaw: async (strings, ...values) => {
       const sql = strings.join('?');
       assert.match(sql, /company_id = \\?/);
-      assert.match(sql, /status = 'active'/);
       assert.match(sql, /deleted_at IS NULL/);
       assert.match(sql, /FOR SHARE/);
       assert.deepEqual(values, ['employee-a', 'company-a']);
@@ -40,7 +39,6 @@ test('family bulk replacement clears and recreates rows inside one transaction',
     $queryRaw: async (strings, ...values) => {
       const sql = strings.join('?');
       assert.match(sql, /company_id = \\?/);
-      assert.match(sql, /status = 'active'/);
       assert.match(sql, /deleted_at IS NULL/);
       assert.match(sql, /FOR SHARE/);
       assert.deepEqual(values, ['employee-a', 'company-a']);
@@ -66,7 +64,6 @@ test('previous-employment bulk replacement clears and recreates rows inside one 
     $queryRaw: async (strings, ...values) => {
       const sql = strings.join('?');
       assert.match(sql, /company_id = \\?/);
-      assert.match(sql, /status = 'active'/);
       assert.match(sql, /deleted_at IS NULL/);
       assert.match(sql, /FOR SHARE/);
       assert.deepEqual(values, ['employee-a', 'company-a']);
@@ -96,7 +93,6 @@ test('empty bulk replacement is an atomic clear rather than a silent no-op', asy
     const tx = { $queryRaw: async (strings, ...values) => {
       const sql = strings.join('?');
       assert.match(sql, /company_id = \\?/);
-      assert.match(sql, /status = 'active'/);
       assert.match(sql, /deleted_at IS NULL/);
       assert.match(sql, /FOR SHARE/);
       assert.deepEqual(values, ['employee-a', 'company-a']);
@@ -115,7 +111,6 @@ test('bulk replacement propagates insert failures so the database transaction ca
     $queryRaw: async (strings, ...values) => {
       const sql = strings.join('?');
       assert.match(sql, /company_id = \\?/);
-      assert.match(sql, /status = 'active'/);
       assert.match(sql, /deleted_at IS NULL/);
       assert.match(sql, /FOR SHARE/);
       assert.deepEqual(values, ['employee-a', 'company-a']);

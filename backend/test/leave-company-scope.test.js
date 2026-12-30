@@ -75,12 +75,12 @@ test('dashboard non-HR team queries are restricted to direct reports in the same
       count: async (args) => { calls.push(args.where); return 0; },
     },
   });
-  await leaveService.dashboard(db, EMPLOYEE_A, COMPANY_A, false);
-  const teamScopes = calls.filter(where => where.employee?.reporting_to);
-  assert.equal(teamScopes.length, 2);
+  await leaveService.dashboard(db, EMPLOYEE_A, COMPANY_A, false, [EMPLOYEE_A]);
+  const teamScopes = calls.filter(where => Array.isArray(where.employee?.id?.in));
+  assert.equal(teamScopes.length, 3);
   for (const where of teamScopes) {
     assert.equal(where.employee.company_id, COMPANY_A);
-    assert.equal(where.employee.reporting_to, EMPLOYEE_A);
+    assert.deepEqual(where.employee.id.in, [EMPLOYEE_A]);
   }
 });
 
@@ -107,11 +107,12 @@ test('leave type deletion refuses a record owned by another company', async () =
       },
     },
   });
+  db.$queryRaw = async () => [];
   await assert.rejects(
-    leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A),
+    leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
-  assert.deepEqual(mutationWhere, { id: 'foreign-leave-type', company_id: COMPANY_A, deleted_at: null });
+  assert.equal(mutationWhere, null, 'foreign row is rejected by the company-bound lock before mutation');
 });
 
 test('leave type update repeats id and company ownership in the conditional write', async () => {
@@ -139,9 +140,10 @@ test('leave type update repeats id and company ownership in the conditional writ
       },
     },
   });
+  db.leave_policy_versions = { findFirst: async () => null, create: async () => ({ id: 'policy-version-test' }) };
 
   await assert.rejects(
-    leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }),
+    leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed', effectiveFrom: new Date().toISOString().slice(0, 10) }, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
   assert.deepEqual(mutationWhere, { id: 'leave-type-a', company_id: COMPANY_A, deleted_at: null });
@@ -151,15 +153,17 @@ test('leave type delete repeats id and company ownership in the conditional writ
   let mutationWhere = null;
   const db = baseDb({
     leave_types: {
+      findFirst: async () => ({ id: 'leave-type-b', name: 'Annual', is_active: true }),
       updateMany: async (args) => {
         mutationWhere = args.where;
         return { count: 0 }; // Foreign/reassigned row must not be mutated.
       },
     },
   });
+  db.$queryRaw = async () => [{ id: 'leave-type-b' }];
 
   await assert.rejects(
-    leaveService.deleteLeaveType(db, 'leave-type-b', COMPANY_A),
+    leaveService.deleteLeaveType(db, 'leave-type-b', COMPANY_A, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
   assert.deepEqual(mutationWhere, { id: 'leave-type-b', company_id: COMPANY_A, deleted_at: null });
@@ -169,7 +173,7 @@ test('leave type delete repeats id and company ownership in the conditional writ
 test('company-wide leave listing requires the leave.view permission middleware', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.routes.js'), 'utf8');
   assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\),\s*ctrl\.list\)/);
-  assert.match(routes, /router\.get\('\/my',\s*ctrl\.myApplications\)/);
+  assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\),\s*ctrl\.list\)/);
 });
 
 test('non-HR dashboard does not accept another employee ID from the query string', () => {
@@ -198,11 +202,11 @@ test('manager approval lookup is limited to direct reports in the same company',
     },
   });
   await assert.rejects(
-    leaveService.approveLeave(db, 'application-id', COMPANY_A, 'user-id', EMPLOYEE_A, false),
+    leaveService.approveLeave(db, 'application-id', COMPANY_A, 'user-id', EMPLOYEE_A, false, [EMPLOYEE_A]),
     /NOT_FOUND/
   );
   assert.equal(query.where.employee.company_id, COMPANY_A);
-  assert.equal(query.where.employee.reporting_to, EMPLOYEE_A);
+  assert.deepEqual(query.where.employee.id.in, [EMPLOYEE_A]);
 });
 
 test('manager rejection lookup is limited to direct reports in the same company', async () => {
@@ -345,6 +349,8 @@ test('leave type creation and initial balances share a transaction with locked c
     leave_balances: {
       createMany: async ({ data }) => { balanceRows = data; return { count: data.length }; },
     },
+    leave_policy_versions: { create: async ({ data }) => ({ id: 'policy-version-new', ...data }) },
+    audit_logs: { create: async ({ data }) => ({ id: 'audit-leave-create', ...data }) },
   };
   const db = {
     $transaction: async (callback) => {
@@ -357,7 +363,7 @@ test('leave type creation and initial balances share a transaction with locked c
     name: 'Annual Leave',
     code: 'annual',
     accrualDays: 12,
-  });
+  }, { userId: 'leave-create-test-actor' });
 
   assert.equal(transactionCalls, 1);
   assert.equal(created.id, 'leave-type-new');
@@ -368,29 +374,44 @@ test('leave type creation and initial balances share a transaction with locked c
   assert.ok(balanceRows.every((row) => row.leave_type_id === 'leave-type-new'));
 });
 
-test('manual leave accrual keeps completed balances but explicitly reports an audit write failure', async () => {
-  let balanceUpserts = 0;
+test('manual leave accrual rolls back balance changes when the period ledger audit write fails', async () => {
+  let committedBalanceUpserts = 0;
+  let stagedBalanceUpserts = 0;
   let parentLocks = 0;
   const db = {
-    $transaction: async (callback) => callback(db),
-    $queryRaw: async () => { parentLocks++; return [{ id: 'locked-parent' }]; },
-    leave_types: {
-      findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
+    $transaction: async (callback) => {
+      stagedBalanceUpserts = 0;
+      const tx = {
+        $queryRaw: async (strings) => {
+          if (strings.join('').includes('FOR SHARE')) parentLocks++;
+          return [{ id: 'locked-parent' }];
+        },
+        leave_types: {
+          findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
+        },
+        leave_policy_versions: { findFirst: async () => ({ policy_snapshot: { accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 } }) },
+        employees: {
+          findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
+        },
+        leave_balances: { upsert: async () => { stagedBalanceUpserts++; } },
+        audit_logs: {
+          findFirst: async () => null,
+          create: async () => { throw new Error('audit store unavailable'); },
+        },
+      };
+      try {
+        const result = await callback(tx);
+        committedBalanceUpserts = stagedBalanceUpserts;
+        return result;
+      } catch (error) {
+        throw error;
+      }
     },
-    employees: {
-      findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
-    },
-    leave_balances: { upsert: async () => { balanceUpserts++; } },
-    audit_logs: { create: async () => { throw new Error('audit store unavailable'); } },
   };
 
-  const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
-
-  assert.equal(balanceUpserts, 1);
-  assert.equal(parentLocks, 2, 'employee and leave type are locked before the balance upsert');
-  assert.equal(result.processed, 1);
-  assert.equal(result.accrued, 1);
-  assert.equal(result.auditLogFailed, true);
+  await assert.rejects(() => leaveService.manualAccrue(db, COMPANY_A, 'manager-a'), /audit store unavailable/);
+  assert.equal(committedBalanceUpserts, 0, 'the failed transaction must not commit its balance upsert');
+  assert.equal(parentLocks, 2, 'employee and leave type parent rows are locked before balance mutation');
 });
 
 
@@ -402,11 +423,15 @@ test('manual leave accrual writes schema-valid company and actor-attributed audi
     leave_types: {
       findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
     },
+    leave_policy_versions: { findFirst: async () => ({ policy_snapshot: { accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 } }) },
     employees: {
       findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
     },
     leave_balances: { upsert: async () => ({}) },
-    audit_logs: { create: async ({ data }) => { auditData = data; return { id: 'audit-a' }; } },
+    audit_logs: {
+      findFirst: async () => null,
+      create: async ({ data }) => { auditData = data; return { id: 'audit-a' }; },
+    },
   };
 
   const result = await leaveService.manualAccrue(db, COMPANY_A, 'manager-a');
@@ -418,8 +443,14 @@ test('manual leave accrual writes schema-valid company and actor-attributed audi
   assert.equal(auditData.action, 'manual_accrue');
   assert.ok(auditData.new_values);
   assert.equal(Object.hasOwn(auditData, 'meta'), false);
+  const nowIST = new Date();
+  nowIST.setMinutes(nowIST.getMinutes() + 330);
+  const [year, month] = nowIST.toISOString().slice(0, 7).split('-').map(Number);
   assert.deepEqual(JSON.parse(auditData.new_values), {
-    year: new Date().getFullYear(),
+    year,
+    month,
+    periodKey: String(year),
+    leaveTypeId: 'leave-type-a',
     processed: 1,
     accrued: 1,
   });

@@ -17,9 +17,22 @@ async function requireCompanyCycle(db, companyId, cycleId) {
   return cycle;
 }
 
+async function requireManagerEmployeeScope(db, companyId, employeeId, managerEmployeeId, isHR) {
+  const employee = await requireCompanyEmployee(db, companyId, employeeId);
+  if (!isHR && (!managerEmployeeId || employee.reporting_to !== managerEmployeeId)) throw new Error('NOT_FOUND');
+  return employee;
+}
+
+async function getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR) {
+  const where = { company_id: companyId, deleted_at: null };
+  if (!isHR) where.reporting_to = managerEmployeeId || '__no_employee__';
+  const employees = await db.employees.findMany({ where, select: { id: true } });
+  return employees.map((employee) => employee.id);
+}
+
 const performanceService = {
 
-  dashboard: async (db, companyId) => {
+  dashboard: async (db, companyId, managerEmployeeId = null, isHR = true) => {
     const activeCycle = await db.appraisal_cycles.findFirst({
       where: { company_id: companyId, status: 'active' },
       orderBy: { created_at: 'desc' },
@@ -27,11 +40,7 @@ const performanceService = {
 
     if (!activeCycle) return { activeCycle: null, stats: null };
 
-    const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    const companyEmployeeIds = companyEmployees.map((employee) => employee.id);
+    const companyEmployeeIds = await getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR);
     const [totalGoals, approvedGoals, selfDone, managerDone] = await Promise.all([
       db.performance_goals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds } } }),
       db.performance_goals.count({ where: { cycle_id: activeCycle.id, employee_id: { in: companyEmployeeIds }, status: 'approved' } }),
@@ -134,12 +143,8 @@ const performanceService = {
     });
   },
 
-  listTeamGoals: async (db, companyId, cycleId) => {
-    const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    const employeeIds = companyEmployees.map((employee) => employee.id);
+  listTeamGoals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = true) => {
+    const employeeIds = await getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR);
     const where = { cycle: { company_id: companyId }, employee_id: { in: employeeIds } };
     if (cycleId) where.cycle_id = cycleId;
     const goals = await db.performance_goals.findMany({
@@ -172,7 +177,7 @@ const performanceService = {
       await requireCompanyEmployee(tx, companyId, employeeId);
       const cycle = await requireCompanyCycle(tx, companyId, data.cycleId);
       const lockKey = `performance-goal-weight:${companyId}:${cycle.id}:${employeeId}`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
 
       const existing = await tx.performance_goals.findMany({
         where: { employee_id: employeeId, cycle_id: cycle.id },
@@ -211,7 +216,7 @@ const performanceService = {
         throw new Error('INVALID_WEIGHTAGE');
       }
       const lockKey = `performance-goal-weight:${companyId}:${goal.cycle_id}:${employeeId}`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
       const otherGoals = await tx.performance_goals.findMany({
         where: { employee_id: employeeId, cycle_id: goal.cycle_id, id: { not: goal.id } },
         select: { weightage: true },
@@ -235,7 +240,12 @@ const performanceService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  approveGoal: async (db, companyId, approverId, id) => {
+  approveGoal: async (db, companyId, approverId, approverEmployeeId, isHR, id) => {
+    if (id === undefined) {
+      id = approverEmployeeId;
+      approverEmployeeId = null;
+      isHR = true;
+    }
     return db.$transaction(async (tx) => {
       const approver = await tx.users.findFirst({
         where: { id: approverId, company_id: companyId, is_active: true, deleted_at: null },
@@ -246,7 +256,7 @@ const performanceService = {
         where: { id, cycle: { company_id: companyId } },
       });
       if (!goal) throw new Error('NOT_FOUND');
-      await requireCompanyEmployee(tx, companyId, goal.employee_id);
+      await requireManagerEmployeeScope(tx, companyId, goal.employee_id, approverEmployeeId, isHR);
       const updated = await tx.performance_goals.updateMany({
         where: { id: goal.id, employee_id: goal.employee_id, cycle_id: goal.cycle_id, cycle: { company_id: companyId } },
         data: { status: 'approved', approved_by: approverId },
@@ -297,7 +307,7 @@ const performanceService = {
     };
   },
 
-  getTeamAppraisals: async (db, companyId, cycleId) => {
+  getTeamAppraisals: async (db, companyId, cycleId, managerEmployeeId = null, isHR = true) => {
     const selectedCycle = cycleId
       ? await requireCompanyCycle(db, companyId, cycleId)
       : await db.appraisal_cycles.findFirst({
@@ -307,11 +317,7 @@ const performanceService = {
     const cid = selectedCycle?.id;
     if (!cid) return [];
 
-    const companyEmployees = await db.employees.findMany({
-      where: { company_id: companyId, deleted_at: null },
-      select: { id: true },
-    });
-    const employeeIds = companyEmployees.map((employee) => employee.id);
+    const employeeIds = await getScopedEmployeeIds(db, companyId, managerEmployeeId, isHR);
     const appraisals = await db.appraisals.findMany({
       where: { cycle_id: cid, employee_id: { in: employeeIds }, cycle: { company_id: companyId } },
       orderBy: [{ employee_id: 'asc' }, { type: 'asc' }],
@@ -346,7 +352,7 @@ const performanceService = {
       if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
 
       const lockKey = `appraisal:${companyId}:${cycle.id}:${employeeId}:self`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
       const payload = {
         employee_id: employeeId,
         cycle_id: cycle.id,
@@ -371,14 +377,22 @@ const performanceService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  submitManagerAppraisal: async (db, companyId, managerId, data) => {
+  submitManagerAppraisal: async (db, companyId, managerId, managerEmployeeId, isHR, data) => {
+    if (managerEmployeeId && typeof managerEmployeeId === 'object' && !Array.isArray(managerEmployeeId)) {
+      data = managerEmployeeId;
+      managerEmployeeId = null;
+      isHR = true;
+    } else if (typeof isHR !== 'boolean') {
+      data = isHR || data || {};
+      isHR = true;
+    }
     return db.$transaction(async (tx) => {
       const manager = await tx.users.findFirst({
         where: { id: managerId, company_id: companyId, is_active: true, deleted_at: null },
         select: { id: true },
       });
       if (!manager) throw new Error('NOT_FOUND');
-      await requireCompanyEmployee(tx, companyId, data.employeeId);
+      await requireManagerEmployeeScope(tx, companyId, data.employeeId, managerEmployeeId, isHR);
       const cycle = await tx.appraisal_cycles.findFirst({
         where: { company_id: companyId, status: 'active' },
         orderBy: { created_at: 'desc' },
@@ -386,7 +400,7 @@ const performanceService = {
       if (!cycle) throw new Error('NO_ACTIVE_CYCLE');
 
       const lockKey = `appraisal:${companyId}:${cycle.id}:${data.employeeId}:manager`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
       const payload = {
         employee_id: data.employeeId,
         cycle_id: cycle.id,
@@ -413,32 +427,71 @@ const performanceService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  finalizeAppraisal: async (db, companyId, id, data) => {
+  finalizeAppraisal: async (db, companyId, id, userId, managerEmployeeId, isHR, data = {}) => {
+    if (managerEmployeeId && typeof managerEmployeeId === 'object' && !Array.isArray(managerEmployeeId)) {
+      data = managerEmployeeId;
+      managerEmployeeId = null;
+      isHR = true;
+    } else if (typeof isHR !== 'boolean') {
+      data = isHR || data || {};
+      isHR = true;
+    }
     return db.$transaction(async (tx) => {
-      const appraisal = await tx.appraisals.findFirst({
+      const sourceAppraisal = await tx.appraisals.findFirst({
         where: { id, cycle: { company_id: companyId } },
       });
-      if (!appraisal) throw new Error('NOT_FOUND');
-      await requireCompanyEmployee(tx, companyId, appraisal.employee_id);
-      const updated = await tx.appraisals.updateMany({
-        where: {
-          id: appraisal.id,
-          employee_id: appraisal.employee_id,
-          cycle_id: appraisal.cycle_id,
-          cycle: { company_id: companyId },
-        },
-        data: {
-          overall_rating: parseFloat(data.overallRating) || undefined,
-          status: 'submitted',
-        },
+      if (!sourceAppraisal) throw new Error('NOT_FOUND');
+      await requireManagerEmployeeScope(tx, companyId, sourceAppraisal.employee_id, managerEmployeeId, isHR);
+      if (!['self', 'manager'].includes(sourceAppraisal.type)) throw new Error('INVALID_FINALIZATION_SOURCE');
+
+      const finalizer = await tx.users.findFirst({
+        where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
       });
-      if (updated.count !== 1) throw new Error('NOT_FOUND');
-      return tx.appraisals.findFirst({
-        where: {
-          id: appraisal.id,
-          employee_id: appraisal.employee_id,
-          cycle_id: appraisal.cycle_id,
-          cycle: { company_id: companyId },
+      if (!finalizer) throw new Error('NOT_FOUND');
+
+      const lockKey = `appraisal:${companyId}:${sourceAppraisal.cycle_id}:${sourceAppraisal.employee_id}:final`;
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS performance_lock`;
+
+      const [cycle, selfAppraisal, managerAppraisal, existingFinal] = await Promise.all([
+        tx.appraisal_cycles.findFirst({ where: { id: sourceAppraisal.cycle_id, company_id: companyId } }),
+        tx.appraisals.findFirst({
+          where: { employee_id: sourceAppraisal.employee_id, cycle_id: sourceAppraisal.cycle_id, type: 'self', status: 'submitted' },
+        }),
+        tx.appraisals.findFirst({
+          where: { employee_id: sourceAppraisal.employee_id, cycle_id: sourceAppraisal.cycle_id, type: 'manager', status: 'submitted' },
+        }),
+        tx.appraisals.findFirst({
+          where: { employee_id: sourceAppraisal.employee_id, cycle_id: sourceAppraisal.cycle_id, type: 'final' },
+        }),
+      ]);
+      if (!cycle) throw new Error('NOT_FOUND');
+      if (!selfAppraisal || !managerAppraisal) throw new Error('APPRAISALS_INCOMPLETE');
+      if (existingFinal) throw new Error('ALREADY_FINALIZED');
+
+      const overallRating = Number(data.overallRating);
+      const ratingScale = Number(cycle.rating_scale) || 5;
+      if (!Number.isFinite(overallRating) || overallRating <= 0 || overallRating > ratingScale) {
+        throw new Error('INVALID_OVERALL_RATING');
+      }
+
+      return tx.appraisals.create({
+        data: {
+          employee_id: sourceAppraisal.employee_id,
+          cycle_id: sourceAppraisal.cycle_id,
+          type: 'final',
+          goal_ratings: data.goalRatings
+            ? JSON.stringify(data.goalRatings)
+            : (managerAppraisal.goal_ratings || selfAppraisal.goal_ratings || null),
+          overall_rating: overallRating,
+          comments: typeof data.comments === 'string' && data.comments.trim()
+            ? data.comments.trim()
+            : managerAppraisal.comments,
+          promotion_recommended: managerAppraisal.promotion_recommended,
+          increment_recommended: managerAppraisal.increment_recommended,
+          status: 'submitted',
+          submitted_at: new Date(),
+          submitted_by: userId,
         },
       });
     }, { isolationLevel: 'Serializable' });

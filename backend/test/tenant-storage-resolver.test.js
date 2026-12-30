@@ -22,6 +22,63 @@ function tenant(overrides={}) {
   };
 }
 
+
+test('customer-managed cloud PostgreSQL always uses strict TLS verification', () => {
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  const external = resolveTenantStorageTarget(tenant({
+    db_mode: 'external_cloud',
+    db_url: 'enc:postgresql://client:pw@db.client.test:5432/hrms?sslmode=disable',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  }), { decryptValue, env });
+  assert.equal(new URL(external.databaseUrl).searchParams.get('sslmode'), 'verify-full');
+
+  const configuredCloud = resolveTenantStorageTarget(tenant({
+    db_mode: 'cloud',
+    db_url: 'enc:postgresql://client:pw@db.client.test:5432/hrms?sslmode=require',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  }), { decryptValue, env, cloudDatabaseUrl: cloudUrl });
+  assert.equal(new URL(configuredCloud.databaseUrl).searchParams.get('sslmode'), 'verify-full');
+});
+
+test('customer-managed cloud PostgreSQL rejects Prisma invalid-certificate overrides', () => {
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  for (const sslaccept of ['accept_invalid_certs', 'accept_invalid_hostnames', 'false']) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({
+      db_mode: 'external_cloud',
+      db_url: `enc:postgresql://client:pw@db.client.test:5432/hrms?sslaccept=${sslaccept}`,
+      storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+      schema_name: null,
+    }), { decryptValue, env }), { code: 'CUSTOMER_DATABASE_TLS_INSECURE' }, sslaccept);
+  }
+});
+
+test('customer-managed cloud PostgreSQL rejects insecure duplicate sslaccept parameters in any order', () => {
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  for (const query of [
+    'sslaccept=strict&sslaccept=accept_invalid_certs',
+    'sslaccept=accept_invalid_hostnames&sslaccept=strict',
+  ]) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({
+      db_mode: 'external_cloud',
+      db_url: `enc:postgresql://client:pw@db.client.test:5432/hrms?${query}`,
+      storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+      schema_name: null,
+    }), { decryptValue, env }), { code: 'CUSTOMER_DATABASE_TLS_INSECURE' }, query);
+  }
+});
+
+test('customer-local PostgreSQL preserves its customer-managed private-network TLS policy', () => {
+  const result = resolveTenantStorageTarget(tenant({
+    db_mode: 'local', db_url: null, local_db_type: 'postgres',
+    local_db_host: '192.168.1.20', local_db_port: 5432, local_db_name: 'hrms',
+    local_db_user: 'client', local_db_pass: 'pw',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE, schema_name: null,
+  }), { decryptValue, env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } });
+  assert.equal(new URL(result.databaseUrl).searchParams.has('sslmode'), false);
+});
+
 test('resolves a ready dedicated-schema tenant to its exact PostgreSQL schema',()=>{
   const result=resolveTenantStorageTarget(tenant(),{cloudDatabaseUrl:cloudUrl});
   assert.equal(result.schemaName,tenant().schema_name);
@@ -66,9 +123,77 @@ test('decrypts a configured external PostgreSQL URL using injected decryption',(
   const result=resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',
     db_url:'enc:postgresql://client:pw@db.client.test:5432/hrms',
-  }),{decryptValue,cloudDatabaseUrl:cloudUrl,env:{CUSTOMER_DATABASE_CONNECTIONS_ENABLED:'true'}});
+  }),{decryptValue,cloudDatabaseUrl:cloudUrl,env:{CUSTOMER_DATABASE_CONNECTIONS_ENABLED:'true',CUSTOMER_DATABASE_ALLOWED_HOSTS:'db.client.test'}});
   assert.equal(new URL(result.databaseUrl).hostname,'db.client.test');
 });
+test('external customer database targets require an exact host allowlist and reject private/metadata destinations', () => {
+  const base = {
+    db_mode: 'external_cloud',
+    db_url: 'enc:postgresql://client:pw@db.client.test:5432/hrms',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  };
+  const env = { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true', CUSTOMER_DATABASE_ALLOWED_HOSTS: 'db.client.test' };
+  const allowed = resolveTenantStorageTarget(tenant(base), { decryptValue, env });
+  assert.equal(new URL(allowed.databaseUrl).hostname, 'db.client.test');
+
+  assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: 'enc:postgresql://client:pw@other.client.test:5432/hrms' }), {
+    decryptValue, env,
+  }), { code: 'CUSTOMER_DATABASE_HOST_NOT_ALLOWLISTED' });
+  assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: 'enc:postgresql://client:pw@169.254.169.254:5432/latest' }), {
+    decryptValue, env: { ...env, CUSTOMER_DATABASE_ALLOWED_HOSTS: '169.254.169.254' },
+  }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' });
+  assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: 'enc:postgresql://client:pw@10.20.30.40:5432/hrms' }), {
+    decryptValue, env: { ...env, CUSTOMER_DATABASE_ALLOWED_HOSTS: '10.20.30.40' },
+  }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' });
+});
+
+test('external customer database targets reject IPv4-mapped, private, link-local, multicast and special-purpose IPv6 literals', () => {
+  const base = {
+    db_mode: 'external_cloud',
+    db_url: 'enc:postgresql://client:pw@[2001:4860:4860::8888]:5432/hrms',
+    storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+    schema_name: null,
+  };
+  const env = {
+    CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true',
+    CUSTOMER_DATABASE_ALLOWED_HOSTS: '2001:4860:4860::8888,::ffff:127.0.0.1,fc00::1,fe90::1,ff02::1,2001:db8::1',
+  };
+  const allowed = resolveTenantStorageTarget(tenant(base), { decryptValue, env });
+  assert.equal(new URL(allowed.databaseUrl).hostname, '[2001:4860:4860::8888]');
+
+  for (const host of ['::ffff:127.0.0.1', 'fc00::1', 'fe90::1', 'ff02::1', '2001:db8::1']) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({ ...base, db_url: `enc:postgresql://client:pw/[${host}]:5432/hrms`.replace('/[', '@[') }), {
+      decryptValue, env,
+    }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' }, host);
+  }
+});
+
+test('customer local PostgreSQL URL preserves IPv6 ULA host literals', () => {
+  const url = buildLocalPostgresUrl({
+    local_db_type: 'postgres', local_db_host: 'fd12:3456::10', local_db_port: 5432,
+    local_db_name: 'hrms', local_db_user: 'client', local_db_pass: 'pw',
+  }, (value) => value);
+  assert.equal(new URL(url).hostname, '[fd12:3456::10]');
+});
+
+test('customer local mode blocks AWS IPv6 metadata and the full link-local prefix', () => {
+  for (const host of ['fd00:ec2::254', 'fe90::1']) {
+    assert.throws(() => resolveTenantStorageTarget(tenant({
+      db_mode: 'local',
+      db_url: null,
+      local_db_type: 'postgres',
+      local_db_host: host,
+      local_db_port: 5432,
+      local_db_name: 'hrms',
+      local_db_user: 'client',
+      local_db_pass: 'pw',
+      storage_tier: STORAGE_TIERS.DEDICATED_DATABASE,
+      schema_name: null,
+    }), { decryptValue: (value) => value, env: { CUSTOMER_DATABASE_CONNECTIONS_ENABLED: 'true' } }), { code: 'CUSTOMER_DATABASE_HOST_BLOCKED' }, host);
+  }
+});
+
 test('requires a decryptor for encrypted tenant URLs',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({
     db_mode:'external_cloud',

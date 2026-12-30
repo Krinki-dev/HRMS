@@ -1,3 +1,48 @@
+const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
+
+function normalizeFnFDeductionRequest(deductFromFnF, deductionAmount) {
+  if (deductFromFnF !== true) return { requested: false, amount: null, status: 'not_requested' };
+  const amount = Number(deductionAmount);
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000) throw new Error('INVALID_FNF_DEDUCTION_AMOUNT');
+  return { requested: true, amount, status: 'pending' };
+}
+
+async function reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, decision, reviewNote) {
+  if (!['approved', 'rejected'].includes(decision)) throw new Error('INVALID_FNF_RECOVERY_DECISION');
+  return db.$transaction(async (tx) => {
+    const asset = await tx.assets.findFirst({ where: { id: assetId, company_id: companyId, deleted_at: null }, select: { id: true } });
+    if (!asset) throw new Error('NOT_FOUND');
+    const allocation = await tx.asset_allocations.findFirst({
+      where: { id: allocationId, asset_id: assetId, returned_at: { not: null }, deduct_from_fnf: true,
+        deduction_status: 'pending', asset: { company_id: companyId, deleted_at: null } },
+    });
+    if (!allocation) throw new Error('FNF_RECOVERY_NOT_PENDING');
+    const employee = await tx.employees.findFirst({
+      where: { id: allocation.employee_id, company_id: companyId, deleted_at: null }, select: { id: true },
+    });
+    if (!employee) throw new Error('NOT_FOUND');
+    if (!actorId || allocation.deduction_requested_by === actorId) throw new Error('FNF_RECOVERY_SEPARATION_OF_DUTIES');
+    const exit = await tx.employee_exits.findFirst({
+      where: { employee_id: employee.id, employee: { company_id: companyId, deleted_at: null } },
+      orderBy: { created_at: 'desc' }, select: { id: true },
+    });
+    if (exit) {
+      const settlement = await tx.fnf_settlements.findFirst({
+        where: { exit_id: exit.id, employee_id: employee.id }, select: { id: true },
+      });
+      if (settlement) throw new Error('FNF_DRAFT_ALREADY_CREATED');
+    }
+    const updated = await tx.asset_allocations.updateMany({
+      where: { id: allocation.id, asset_id: assetId, returned_at: { not: null }, deduct_from_fnf: true,
+        deduction_status: 'pending', deduction_requested_by: { not: actorId } },
+      data: { deduction_status: decision, deduction_reviewed_by: actorId, deduction_reviewed_at: new Date(),
+        deduction_review_note: reviewNote == null ? null : String(reviewNote).trim().slice(0, 1000) || null },
+    });
+    if (updated.count !== 1) throw new Error('FNF_RECOVERY_NOT_PENDING');
+    return tx.asset_allocations.findFirst({ where: { id: allocation.id, asset_id: assetId } });
+  }, { isolationLevel: 'Serializable' });
+}
+
 const assetsService = {
 
   dashboard: async (db, companyId) => {
@@ -22,49 +67,43 @@ const assetsService = {
     return { total, available, allocated, underRepair, warrantyExpiring, byCategory };
   },
 
-  list: async (db, companyId, { status, category, search, cursor, limit = 30 } = {}) => {
+  list: async (db, companyId, { status, category, search, cursor, limit = 30 } = {}, actor = {}) => {
+    const scope = await resolveEmployeeDataScope(db, companyId, actor);
     const where = { company_id: companyId, deleted_at: null };
-    if (status)   where.status   = status;
+    if (status) where.status = status;
     if (category) where.category = category;
-    if (search) {
-      where.OR = [
-        { name:          { contains: search } },
-        { serial_number: { contains: search } },
-        { brand:         { contains: search } },
-      ];
-    }
-
+    if (search) where.OR = [
+      { name: { contains: search } },
+      { serial_number: { contains: search } },
+      { brand: { contains: search } },
+    ];
+    const allocationWhere = { returned_at: null, ...(scope.isHR ? {} : { employee_id: { in: scope.employeeIds } }) };
     const items = await db.assets.findMany({
       where,
       include: {
         allocations: {
-          where: { returned_at: null },
-          take:  1,
+          where: allocationWhere,
+          take: 1,
           orderBy: { created_at: 'desc' },
+          select: { id: true, asset_id: true, employee_id: true, created_at: true, returned_at: true },
         },
       },
       orderBy: { created_at: 'desc' },
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
-
-    const empIds = items.flatMap(a => a.allocations.map(al => al.employee_id)).filter(Boolean);
-    const emps   = empIds.length ? await db.employees.findMany({
-      where: { id: { in: empIds }, company_id: companyId },
+    const empIds = items.flatMap((asset) => asset.allocations.map((allocation) => allocation.employee_id)).filter(Boolean);
+    const employees = empIds.length ? await db.employees.findMany({
+      where: { id: { in: empIds }, company_id: companyId, deleted_at: null },
       select: { id: true, first_name: true, last_name: true, employee_code: true },
     }) : [];
-    const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
-
+    const empMap = Object.fromEntries(employees.map((employee) => [employee.id, employee]));
     const hasMore = items.length > limit;
-    const data    = hasMore ? items.slice(0, -1) : items;
+    const data = hasMore ? items.slice(0, -1) : items;
     return {
-      data: data.map(a => {
-        const ownedAllocations = a.allocations.filter(al => empMap[al.employee_id]);
-        return {
-          ...a,
-          allocations: ownedAllocations,
-          currentHolder: ownedAllocations[0] ? empMap[ownedAllocations[0].employee_id] : null,
-        };
+      data: data.map((asset) => {
+        const visibleAllocations = asset.allocations.filter((allocation) => empMap[allocation.employee_id]);
+        return { ...asset, allocations: visibleAllocations, currentHolder: visibleAllocations[0] ? empMap[visibleAllocations[0].employee_id] : null };
       }),
       pagination: { hasMore, cursor: hasMore ? data[data.length - 1].id : null },
     };
@@ -101,29 +140,28 @@ const assetsService = {
     });
   }),
 
-  get: async (db, companyId, id) => {
-    const a = await db.assets.findFirst({
+  get: async (db, companyId, id, actor = {}) => {
+    const scope = await resolveEmployeeDataScope(db, companyId, actor);
+    const allocationQuery = scope.isHR
+      ? { orderBy: { created_at: 'desc' } }
+      : {
+          where: { employee_id: { in: scope.employeeIds } },
+          orderBy: { created_at: 'desc' },
+          select: { id: true, asset_id: true, employee_id: true, created_at: true, returned_at: true },
+        };
+    const asset = await db.assets.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
-      include: {
-        allocations: { orderBy: { created_at: 'desc' } },
-      },
+      include: { allocations: allocationQuery },
     });
-    if (!a) throw new Error('NOT_FOUND');
-
-    const empIds = a.allocations.map(al => al.employee_id);
-    const emps   = empIds.length ? await db.employees.findMany({
-      where: { id: { in: empIds }, company_id: companyId },
+    if (!asset) throw new Error('NOT_FOUND');
+    const empIds = asset.allocations.map((allocation) => allocation.employee_id);
+    const employees = empIds.length ? await db.employees.findMany({
+      where: { id: { in: empIds }, company_id: companyId, deleted_at: null },
       select: { id: true, first_name: true, last_name: true, employee_code: true },
     }) : [];
-    const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
-
-    // Allocation rows contain employee-linked details (including FnF deductions).
-    // The asset FK alone does not prove the scalar employee_id belongs to this company.
-    const ownedAllocations = a.allocations.filter(al => empMap[al.employee_id]);
-    return {
-      ...a,
-      allocations: ownedAllocations.map(al => ({ ...al, employee: empMap[al.employee_id] })),
-    };
+    const empMap = Object.fromEntries(employees.map((employee) => [employee.id, employee]));
+    const visibleAllocations = asset.allocations.filter((allocation) => empMap[allocation.employee_id]);
+    return { ...asset, allocations: visibleAllocations.map((allocation) => ({ ...allocation, employee: empMap[allocation.employee_id] })) };
   },
 
   update: async (db, companyId, id, data) => {
@@ -214,76 +252,101 @@ const assetsService = {
     }, { isolationLevel: 'Serializable' });
   },
 
-  returnAsset: async (db, companyId, assetId, { returnDate, conditionAtReturn, damageNotes, deductFromFnF, deductionAmount }) => {
+  returnAsset: async (db, companyId, assetId, { returnDate, conditionAtReturn, damageNotes, deductFromFnF, deductionAmount, actorId }) => {
+    const recovery = normalizeFnFDeductionRequest(deductFromFnF, deductionAmount);
     return db.$transaction(async (tx) => {
-      const asset = await tx.assets.findFirst({
-        where: { id: assetId, company_id: companyId, deleted_at: null },
-      });
+      const asset = await tx.assets.findFirst({ where: { id: assetId, company_id: companyId, deleted_at: null } });
       if (!asset) throw new Error('NOT_FOUND');
       if (asset.status !== 'allocated') throw new Error('NOT_ALLOCATED');
-
-      const alloc = await tx.asset_allocations.findFirst({
-        where: { asset_id: assetId, returned_at: null },
-      });
+      const alloc = await tx.asset_allocations.findFirst({ where: { asset_id: assetId, returned_at: null } });
       if (!alloc) throw new Error('NOT_ALLOCATED');
-
       const employee = await tx.employees.findFirst({
-        where: { id: alloc.employee_id, company_id: companyId, deleted_at: null },
-        select: { id: true },
+        where: { id: alloc.employee_id, company_id: companyId, deleted_at: null }, select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
-
-      if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) {
-        throw new Error('INVALID_RETURN_CONDITION');
-      }
-
+      if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) throw new Error('INVALID_RETURN_CONDITION');
       const allocationUpdate = await tx.asset_allocations.updateMany({
-        where: {
-          id: alloc.id,
-          asset_id: assetId,
-          employee_id: employee.id,
-          returned_at: null,
-        },
+        where: { id: alloc.id, asset_id: assetId, employee_id: employee.id, returned_at: null },
         data: {
-          returned_at:         returnDate ? new Date(returnDate) : new Date(),
+          returned_at: returnDate ? new Date(returnDate) : new Date(),
           condition_at_return: conditionAtReturn || null,
-          damage_notes:        damageNotes       || null,
-          deduct_from_fnf:     deductFromFnF     || false,
-          deduction_amount:    deductionAmount   ? parseInt(deductionAmount) : null,
+          damage_notes: damageNotes || null,
+          deduct_from_fnf: recovery.requested,
+          deduction_amount: recovery.amount,
+          deduction_status: recovery.status,
+          deduction_requested_by: recovery.requested ? actorId : null,
+          deduction_reviewed_by: null,
+          deduction_reviewed_at: null,
+          deduction_review_note: null,
         },
       });
       if (allocationUpdate.count !== 1) throw new Error('NOT_ALLOCATED');
-
-      const newStatus = conditionAtReturn === 'lost'
-        ? 'lost'
+      const newStatus = conditionAtReturn === 'lost' ? 'lost'
         : (conditionAtReturn === 'damaged' ? 'under_repair' : 'available');
       const assetUpdate = await tx.assets.updateMany({
         where: { id: assetId, company_id: companyId, deleted_at: null, status: 'allocated' },
         data: { status: newStatus },
       });
       if (assetUpdate.count !== 1) throw new Error('ASSET_STATE_CHANGED');
-
-      return { returned: true };
+      return { returned: true, fnfRecovery: recovery.requested
+        ? { status: 'pending_finance_approval', amount: recovery.amount }
+        : { status: 'not_requested', amount: 0 } };
     });
   },
 
-  byEmployee: async (db, companyId, employeeId) => {
+  listPendingFnFRecoveries: async (db, companyId) => {
+    const rows = await db.asset_allocations.findMany({
+      where: { returned_at: { not: null }, deduct_from_fnf: true, deduction_status: 'pending',
+        asset: { company_id: companyId, deleted_at: null } },
+      include: { asset: true },
+      orderBy: { returned_at: 'desc' },
+    });
+    const employeeIds = [...new Set(rows.map((row) => row.employee_id).filter(Boolean))];
+    const employees = employeeIds.length ? await db.employees.findMany({
+      where: { id: { in: employeeIds }, company_id: companyId, deleted_at: null },
+      select: { id: true, first_name: true, last_name: true, employee_code: true },
+    }) : [];
+    const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
+    return rows.filter((row) => row.asset && employeeById.has(row.employee_id)).map((row) => ({
+      ...row,
+      employee: employeeById.get(row.employee_id),
+    }));
+  },
+
+  approveFnFRecovery: (db, companyId, assetId, allocationId, actorId) =>
+    reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 'approved'),
+
+  rejectFnFRecovery: (db, companyId, assetId, allocationId, actorId, reviewNote) =>
+    reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 'rejected', reviewNote),
+
+  byEmployee: async (db, companyId, employeeId, actor = {}) => {
+    const scope = await resolveEmployeeDataScope(db, companyId, actor);
+    if (!scope.isHR && !scope.employeeIds.includes(employeeId)) throw new Error('NOT_FOUND');
     const employee = await db.employees.findFirst({
       where: { id: employeeId, company_id: companyId, deleted_at: null },
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
-    const allocations = await db.asset_allocations.findMany({
-      where: {
-        employee_id: employee.id,
-        returned_at: null,
-        asset: { company_id: companyId, deleted_at: null },
+    if (scope.isHR) {
+      return db.asset_allocations.findMany({
+        where: { employee_id: employee.id, returned_at: null, asset: { company_id: companyId, deleted_at: null } },
+        include: { asset: true },
+      });
+    }
+    return db.asset_allocations.findMany({
+      where: { employee_id: employee.id, returned_at: null, asset: { company_id: companyId, deleted_at: null } },
+      select: {
+        id: true,
+        asset_id: true,
+        employee_id: true,
+        created_at: true,
+        returned_at: true,
+        asset: { select: { id: true, name: true, category: true, brand: true, model: true, serial_number: true, status: true } },
       },
-      include: { asset: true },
     });
-    return allocations;
   },
 };
 
 module.exports = assetsService;
+module.exports._test = { normalizeFnFDeductionRequest, reviewFnFRecovery };
 

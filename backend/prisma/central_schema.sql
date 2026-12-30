@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS tenants (
   legal_name          TEXT,                                            -- as per MCA/GST
   subdomain           TEXT          NOT NULL UNIQUE,                   -- "pcepl" → pcepl.syntern.in
   custom_domain       TEXT          UNIQUE,                            -- "hr.pcepl.com" (optional)
+  custom_domain_dns_status TEXT NOT NULL DEFAULT 'pending',
+  custom_domain_dns_verified_at TIMESTAMPTZ,
+  custom_domain_dns_provider TEXT,
+  custom_domain_ssl_status TEXT NOT NULL DEFAULT 'pending',
+  custom_domain_ssl_verified_at TIMESTAMPTZ,
+  custom_domain_last_checked_at TIMESTAMPTZ,
   logo_url            TEXT,
   primary_color       TEXT          DEFAULT '#2563eb',
   background_color    TEXT          DEFAULT '#f8fafc',
@@ -116,6 +122,18 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tenants_provisioning_attempts_nonnegative' AND conrelid='public.tenants'::regclass) THEN
     ALTER TABLE public.tenants ADD CONSTRAINT tenants_provisioning_attempts_nonnegative
       CHECK (provisioning_attempts >= 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tenants_custom_domain_dns_status_check' AND conrelid='public.tenants'::regclass) THEN
+    ALTER TABLE public.tenants ADD CONSTRAINT tenants_custom_domain_dns_status_check
+      CHECK (custom_domain_dns_status IN ('pending', 'verified', 'failed'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tenants_custom_domain_ssl_status_check' AND conrelid='public.tenants'::regclass) THEN
+    ALTER TABLE public.tenants ADD CONSTRAINT tenants_custom_domain_ssl_status_check
+      CHECK (custom_domain_ssl_status IN ('pending', 'provisioning', 'active', 'failed'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='tenants_custom_domain_dns_provider_check' AND conrelid='public.tenants'::regclass) THEN
+    ALTER TABLE public.tenants ADD CONSTRAINT tenants_custom_domain_dns_provider_check
+      CHECK (custom_domain_dns_provider IS NULL OR custom_domain_dns_provider IN ('customer', 'cloudflare'));
   END IF;
 END $$;
 
@@ -707,6 +725,44 @@ CREATE INDEX IF NOT EXISTS idx_tenant_migration_jobs_tenant_created
 CREATE INDEX IF NOT EXISTS idx_tenant_migration_jobs_status_created
   ON public.tenant_migration_jobs (status, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS public.tenant_migration_job_state (
+  job_id UUID PRIMARY KEY REFERENCES public.tenant_migration_jobs(id) ON DELETE CASCADE,
+  phase VARCHAR(32) NOT NULL DEFAULT 'queued',
+  lease_owner VARCHAR(128),
+  lease_token_hash VARCHAR(64),
+  lease_expires_at TIMESTAMPTZ,
+  attempt_count INTEGER NOT NULL DEFAULT 0,
+  heartbeat_at TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  last_error_code VARCHAR(128),
+  last_error_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT tenant_migration_job_state_phase_check
+    CHECK (phase IN ('queued', 'copying', 'verifying', 'cutover_ready', 'completed', 'failed', 'cancelled')),
+  CONSTRAINT tenant_migration_job_state_attempt_count_check CHECK (attempt_count >= 0),
+  CONSTRAINT tenant_migration_job_state_lease_fields_check
+    CHECK (
+      (lease_owner IS NULL AND lease_token_hash IS NULL AND lease_expires_at IS NULL)
+      OR (lease_owner IS NOT NULL AND lease_token_hash IS NOT NULL AND lease_expires_at IS NOT NULL)
+    ),
+  CONSTRAINT tenant_migration_job_state_active_phase_lease_check
+    CHECK ((phase IN ('copying', 'verifying')) = (lease_owner IS NOT NULL)),
+  CONSTRAINT tenant_migration_job_state_token_hash_check
+    CHECK (lease_token_hash IS NULL OR lease_token_hash ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT tenant_migration_job_state_worker_id_check
+    CHECK (lease_owner IS NULL OR length(btrim(lease_owner)) BETWEEN 1 AND 128),
+  CONSTRAINT tenant_migration_job_state_error_code_check
+    CHECK (last_error_code IS NULL OR length(btrim(last_error_code)) BETWEEN 1 AND 128),
+  CONSTRAINT tenant_migration_job_state_completed_at_check
+    CHECK ((phase = 'completed') = (completed_at IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_migration_job_state_claim
+  ON public.tenant_migration_job_state (phase, lease_expires_at, job_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tenant_migration_job_state_lease_token_hash
+  ON public.tenant_migration_job_state (lease_token_hash)
+  WHERE lease_token_hash IS NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.prevent_tenant_migration_job_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -950,6 +1006,13 @@ CREATE POLICY tenant_migration_jobs_platform_admin ON public.tenant_migration_jo
   USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
   WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
 
+ALTER TABLE public.tenant_migration_job_state ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_migration_job_state_platform_admin ON public.tenant_migration_job_state;
+CREATE POLICY tenant_migration_job_state_platform_admin ON public.tenant_migration_job_state
+  FOR ALL
+  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
+  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
+
 -- Do not FORCE RLS here until the deployed Central application role and
 -- migration-owner behavior have been verified. The app role must not own
 -- these tables or have BYPASSRLS; verify that separately before release.
@@ -966,7 +1029,7 @@ SELECT
    AND table_schema = 'public') AS column_count
 FROM information_schema.tables t
 WHERE table_schema = 'public'
-  AND table_name IN ('tenants','tenant_modules','central_user_index','central_kyc_records','tenant_migration_jobs')
+  AND table_name IN ('tenants','tenant_modules','central_user_index','central_kyc_records','tenant_migration_jobs','tenant_migration_job_state')
 ORDER BY table_name;
 
 -- Expected output:
@@ -1130,4 +1193,3 @@ CREATE POLICY candidate_verification_consent_events_insert ON public.candidate_v
   );
 
 COMMIT;
-

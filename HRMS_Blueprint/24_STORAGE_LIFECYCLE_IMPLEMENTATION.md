@@ -39,3 +39,16 @@ The existing tenant middleware still uses legacy `db_mode`, `db_url`, and `schem
 ## Validation status
 
 Tests are committed but have not been executed in this GitHub-only environment. Prisma schema validation, SQL execution, and live PostgreSQL checks remain pending on a Node.js/PostgreSQL runner.
+
+
+## Backup provider decision — HRMS-managed encrypted storage (2026-12-27)
+
+The backup provider selector supports Google Drive, OneDrive, and HRMS Managed Encrypted
+Storage. The managed provider stores tenant-scoped AES-256-GCM encrypted artifacts in a
+separate private MinIO/S3-compatible bucket (`MINIO_BACKUP_BUCKET`, default
+`hrms-backups`). Object keys are isolated under the tenant UUID prefix. Retention cleanup
+lists/deletes only objects under that same tenant prefix and clamps configured retention to
+7–365 days. The backup key remains a separate operator-managed secret
+(`BACKUP_ENCRYPTION_KEY`); losing it makes encrypted backups unrecoverable. A durable
+MinIO/S3 endpoint, persistent storage, independent key custody, key rotation and restore
+drills remain mandatory before production enablement.

@@ -9,6 +9,7 @@ import { PageHeader, Button, Spinner, Tabs, Modal, Input, Select, Badge } from '
 const TABS = [
   { id: 'list', label: 'All Assets', icon: THEME.ICONS.DOCUMENTS },
   { id: 'dashboard', label: 'Dashboard', icon: THEME.ICONS.DASHBOARD },
+  { id: 'finance', label: 'Finance Review', icon: '💰' },
 ];
 
 const STATUS_COLOR = {
@@ -45,6 +46,12 @@ export default function AssetsPage() {
     queryKey: ['assets', search, statusF],
     queryFn: () => assetsApi.list({ search: search || undefined, status: statusF || undefined }),
     enabled: tab === 'list',
+  });
+
+  const { data: recoveryData, isLoading: recoveryLoading, isError: recoveryError } = useQuery({
+    queryKey: ['assets-fnf-recovery-pending'],
+    queryFn: assetsApi.pendingFnFRecoveries,
+    enabled: tab === 'finance',
   });
 
   const { data: dashData } = useQuery({
@@ -84,13 +91,83 @@ export default function AssetsPage() {
   });
 
   const assets = listData?.data?.data || [];
+  const pendingRecoveries = recoveryData?.data || [];
   const dash = dashData?.data;
+
+  const recoveryReviewMut = useMutation({
+    mutationFn: ({ assetId, allocationId, decision }) => decision === 'approve'
+      ? assetsApi.approveFnFRecovery(assetId, allocationId)
+      : assetsApi.rejectFnFRecovery(assetId, allocationId, 'Rejected by Finance'),
+    onSuccess: (_, variables) => {
+      toast.success(variables.decision === 'approve' ? 'Recovery approved for FnF.' : 'Recovery rejected.');
+      inv('assets-fnf-recovery-pending', 'assets', 'assets-dashboard');
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Finance review failed.'),
+  });
 
   return (
     <div className="p-6 max-w-7xl mx-auto animate-in fade-in duration-500">
       <PageHeader title="Asset Management" subtitle="Manage company hardware, assignments and maintenance"
         actions={<Button onClick={() => setAddModal(true)} className="rounded-2xl">{THEME.ICONS.ADD} Register Asset</Button>} />
       <Tabs tabs={TABS} active={tab} onChange={setTab} className="mb-6" />
+
+      {tab === 'finance' && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">
+            Only users with the dedicated Payroll asset-recovery approval permission can review these requests. The person who requested a recovery cannot approve it.
+          </div>
+          {recoveryLoading ? <div className="flex justify-center py-16"><Spinner size="lg" /></div>
+            : recoveryError ? (
+              <div className="rounded-xl border border-red-100 bg-red-50 p-6 text-sm text-red-700">
+                Finance review access is not available for this account, or the request could not be loaded.
+              </div>
+            ) : pendingRecoveries.length === 0 ? (
+              <div className="rounded-xl border border-gray-100 bg-white p-12 text-center text-sm text-gray-500">
+                No asset recovery requests are waiting for Finance approval.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                      <th className="px-5 py-3">Employee</th>
+                      <th className="px-5 py-3">Asset</th>
+                      <th className="px-5 py-3">Recovery amount</th>
+                      <th className="px-5 py-3">Returned</th>
+                      <th className="px-5 py-3 text-right">Finance decision</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {pendingRecoveries.map((item) => (
+                      <tr key={item.id}>
+                        <td className="px-5 py-4">
+                          <div className="font-semibold text-gray-900">{item.employee.first_name} {item.employee.last_name}</div>
+                          <div className="text-xs text-gray-500">{item.employee.employee_code}</div>
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="font-semibold text-gray-900">{item.asset.name}</div>
+                          <div className="text-xs text-gray-500">{item.asset.brand} {item.asset.model}</div>
+                        </td>
+                        <td className="px-5 py-4 font-bold tabular-nums">₹{Number(item.deduction_amount || 0).toLocaleString('en-IN')}</td>
+                        <td className="px-5 py-4 text-gray-600">{item.returned_at ? new Date(item.returned_at).toLocaleDateString('en-IN') : '—'}</td>
+                        <td className="px-5 py-4">
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" onClick={() => recoveryReviewMut.mutate({ assetId: item.asset_id, allocationId: item.id, decision: 'approve' })} loading={recoveryReviewMut.isPending}>
+                              Approve
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => recoveryReviewMut.mutate({ assetId: item.asset_id, allocationId: item.id, decision: 'reject' })} loading={recoveryReviewMut.isPending}>
+                              Reject
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+        </div>
+      )}
 
       {tab === 'dashboard' && (
         <div className="space-y-6">
@@ -330,8 +407,11 @@ export default function AssetsPage() {
                 <span className="text-xs font-bold text-red-700 uppercase">Deduct recovery cost from F&F</span>
               </label>
               {returnForm.deductFromFnF && (
-                <Input label="Recovery Amount (₹) *" type="number" value={returnForm.deductionAmount}
-                  onChange={e => setReturnForm(p => ({ ...p, deductionAmount: e.target.value }))} />
+                <>
+                  <Input label="Recovery Amount (₹) *" type="number" value={returnForm.deductionAmount}
+                    onChange={e => setReturnForm(p => ({ ...p, deductionAmount: e.target.value }))} />
+                  <p className="text-xs text-amber-700">This amount will be sent to Finance for approval. It will not be deducted from Full & Final unless Finance approves it.</p>
+                </>
               )}
             </div>
           )}

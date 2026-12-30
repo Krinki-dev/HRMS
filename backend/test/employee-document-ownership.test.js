@@ -41,9 +41,11 @@ function assertParentLock(event) {
 
 test('employee document list holds the company ownership lock before reading children', async () => {
   const { db, events } = transactionDb({ documents: { rows: [{ id: 'document-a', file_url: '' }] } });
-  const rows = await employeeService.getDocuments(db, COMPANY, EMPLOYEE);
+  const rows = await employeeService.getDocuments(db, COMPANY, EMPLOYEE, { userId: 'test-actor' });
   assert.equal(rows.length, 1);
-  assert.deepEqual(events.map(event => event.type), ['lock', 'findMany']);
+  assert.deepEqual(events.map(event => event.type), ['lock', 'findMany', 'audit']);
+  assert.equal(events[2].data.action, 'view_sensitive');
+  assert.equal(events[2].data.record_type, 'employee_documents');
   assertParentLock(events[0]);
 });
 
@@ -75,9 +77,10 @@ test('employee document verification locks the parent before child mutation and 
 
 test('employee document file lookup locks the parent before loading the child', async () => {
   const { db, events } = transactionDb();
-  const document = await employeeService.getDocumentFile(db, COMPANY, EMPLOYEE, 'document-a');
+  const document = await employeeService.getDocumentFile(db, COMPANY, EMPLOYEE, 'document-a', { userId: 'test-actor' });
   assert.equal(document.id, 'document-a');
-  assert.deepEqual(events.map(event => event.type), ['lock', 'findFirst']);
+  assert.deepEqual(events.map(event => event.type), ['lock', 'findFirst', 'audit']);
+  assert.equal(events[2].data.record_type, 'employee_document_download');
   assertParentLock(events[0]);
 });
 

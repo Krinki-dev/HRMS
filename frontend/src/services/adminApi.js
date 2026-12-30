@@ -5,6 +5,9 @@ export const adminApi = {
   getStats: () =>
     api.get('/platform/admin/stats').then(r => r.data),
 
+  getModuleCapabilities: () =>
+    api.get('/platform/admin/module-capabilities').then(r => r.data),
+
   listPlatformAuditLogs: (params = {}) =>
     api.get('/platform/admin/audit-logs', { params }).then(r => r.data),
 
@@ -41,6 +44,15 @@ export const adminApi = {
   updateTenant: (id, data) =>
     api.put(`/platform/admin/tenants/${id}`, data).then(r => r.data),
 
+  getTenantDomainVerification: (id) =>
+    api.get(`/platform/admin/tenants/${id}/domain-verification`).then(r => r.data),
+
+  verifyTenantDomain: (id) =>
+    api.post(`/platform/admin/tenants/${id}/domain-verification`).then(r => r.data),
+
+  provisionTenantCloudflareDns: (id) =>
+    api.post(`/platform/admin/tenants/${id}/domain-verification/cloudflare`).then(r => r.data),
+
   suspendTenant: (id, reason = '') =>
     api.post(`/platform/admin/tenants/${id}/suspend`, { reason }).then(r => r.data),
 
@@ -62,14 +74,17 @@ export const adminApi = {
   updateModules: (id, modules) =>
     api.put(`/platform/admin/tenants/${id}/modules`, { modules }).then(r => r.data),
 
-  getNotifications: (id) =>
-    api.get(`/platform/admin/tenants/${id}/notifications`).then(r => r.data),
+  listOperationalCompanies: (id) =>
+    api.get(`/platform/admin/tenants/${id}/operational-companies`).then(r => r.data),
+
+  getNotifications: (id, companyId) =>
+    api.get(`/platform/admin/tenants/${id}/notifications`, { params: { companyId } }).then(r => r.data),
 
   saveNotifications: (id, data) =>
     api.put(`/platform/admin/tenants/${id}/notifications`, data).then(r => r.data),
 
-  testEmail: (id, toEmail) =>
-    api.post(`/platform/admin/tenants/${id}/notifications/test`, { type: 'email', toEmail }).then(r => r.data),
+  testEmail: (id, toEmail, companyId) =>
+    api.post(`/platform/admin/tenants/${id}/notifications/test`, { type: 'email', toEmail, companyId }).then(r => r.data),
 
   getCompanyDocumentReviewQueue: () =>
     api.get('/platform/company-documents/review-queue').then(r => r.data),

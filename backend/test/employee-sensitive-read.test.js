@@ -34,11 +34,12 @@ test('ordinary employee detail response masks UAN and ESI identifiers', async ()
 
 test('sensitive unmask returns UAN and ESI only through the audited path', async () => {
   let auditEntry;
-  const db = {
+  const tx = {
     employees: { findFirst: async () => employee },
     employee_bank_accounts: { findMany: async () => [] },
     audit_logs: { create: async ({ data }) => { auditEntry = data; return { id: 'audit-a' }; } },
   };
+  const db = { $transaction: (callback) => callback(tx) };
   const result = await employeeService.unmask(db, 'company-a', 'employee-a', {
     userId: 'hr-a',
     ip: '127.0.0.1',
@@ -52,4 +53,40 @@ test('sensitive unmask returns UAN and ESI only through the audited path', async
     'esi_ip_number',
     'bank_account_numbers',
   ]);
+});
+
+
+test('sensitive unmask denies disclosure when the audit actor is missing', async () => {
+  const tx = {
+    employees: { findFirst: async () => employee },
+    employee_bank_accounts: { findMany: async () => [] },
+    audit_logs: { create: async () => { throw new Error('audit store unavailable'); } },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  await assert.rejects(
+    employeeService.unmask(db, 'company-a', 'employee-a', { userId: 'hr-a' }),
+    /DOCUMENT_ACCESS_AUDIT_FAILED/
+  );
+});
+
+
+test('sensitive bank-account list returns masked display values, never ciphertext or plaintext', async () => {
+  const { encrypt } = require('../shared/utils/encryption');
+  const tx = {
+    $queryRaw: async () => [{ id: 'employee-a' }],
+    employee_bank_accounts: {
+      findMany: async () => [{
+        id: 'bank-a', bank_name: 'State Bank', account_number: encrypt('987654321012'),
+        ifsc_code: 'SBIN0001234', account_type: 'savings', is_primary: true,
+      }],
+    },
+    audit_logs: { create: async () => ({ id: 'audit-a' }) },
+  };
+  const db = { $transaction: (callback) => callback(tx) };
+  const rows = await employeeService.getBankAccounts(db, 'company-a', 'employee-a', { userId: 'hr-a' });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 'bank-a');
+  assert.notEqual(rows[0].accountMasked, '987654321012');
+  assert.equal(rows[0].accountMasked.endsWith('1012'), true);
+  assert.equal(Object.hasOwn(rows[0], 'account_number'), false);
 });

@@ -16,6 +16,12 @@ model tenants {
   legal_name        String?
   subdomain         String    @unique
   custom_domain     String?   @unique
+  custom_domain_dns_status String @default("pending")
+  custom_domain_dns_verified_at DateTime? @db.Timestamptz
+  custom_domain_dns_provider String?
+  custom_domain_ssl_status String @default("pending")
+  custom_domain_ssl_verified_at DateTime? @db.Timestamptz
+  custom_domain_last_checked_at DateTime? @db.Timestamptz
   logo_url          String?
   primary_color     String?   @default("#2563eb")
   background_color  String?   @default("#f8fafc")
@@ -76,6 +82,8 @@ model tenants {
   company_documents      company_documents[]
   company_document_reviews company_document_reviews[]
   migration_jobs            tenant_migration_jobs[]
+  backup_retention_holds    backup_retention_holds[]
+  backup_retention_archive_evidence backup_retention_archive_evidence[]
 }
 
 model backup_config {
@@ -86,6 +94,7 @@ model backup_config {
   schedule                  String    @default("daily")
   schedule_time             String    @default("02:00")
   retention_days            Int       @default(30)
+  retention_years           Int       @default(8)
   include_files             Boolean   @default(false)
   gdrive_client_id_enc      String?
   gdrive_client_secret_enc  String?
@@ -105,6 +114,36 @@ model backup_config {
   updated_at                DateTime  @default(now()) @db.Timestamptz
 
   @@index([company_id])
+}
+
+model backup_retention_holds {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String    @db.Uuid
+  reason         String
+  placed_by      String
+  placed_at      DateTime  @default(now()) @db.Timestamptz
+  released_by    String?
+  released_at    DateTime? @db.Timestamptz
+  release_reason String?
+
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "backup_retention_holds_tenant_fk")
+
+  @@index([tenant_id, released_at])
+}
+
+model backup_retention_archive_evidence {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String   @db.Uuid
+  backup_year Int
+  provider    String
+  artifact_id String
+  sha256      String
+  verified_at DateTime @default(now()) @db.Timestamptz
+
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "backup_retention_archive_tenant_fk")
+
+  @@unique([tenant_id, backup_year, provider])
+  @@index([tenant_id, backup_year])
 }
 
 model tenant_db_config {
@@ -444,6 +483,7 @@ model tenant_migration_jobs {
   created_at         DateTime @default(now()) @db.Timestamptz
 
   tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  state  tenant_migration_job_state?
 
   @@index([tenant_id, created_at(sort: Desc)])
   @@index([status, created_at(sort: Desc)])
@@ -490,4 +530,24 @@ model candidate_verification_consent_events {
   occurred_at     DateTime @default(now()) @db.Timestamptz
 
   @@index([tenant_id, session_id, occurred_at])
+}
+
+
+model tenant_migration_job_state {
+  job_id           String    @id @db.Uuid
+  phase            String    @default("queued") @db.VarChar(32)
+  lease_owner      String?   @db.VarChar(128)
+  lease_token_hash String?   @db.VarChar(64)
+  lease_expires_at DateTime? @db.Timestamptz
+  attempt_count    Int       @default(0)
+  heartbeat_at     DateTime? @db.Timestamptz
+  started_at       DateTime? @db.Timestamptz
+  completed_at     DateTime? @db.Timestamptz
+  last_error_code  String?   @db.VarChar(128)
+  last_error_at    DateTime? @db.Timestamptz
+  updated_at       DateTime  @default(now()) @db.Timestamptz
+
+  job tenant_migration_jobs @relation(fields: [job_id], references: [id], onDelete: Cascade)
+
+  @@index([phase, lease_expires_at], map: "idx_tenant_migration_job_state_claim")
 }

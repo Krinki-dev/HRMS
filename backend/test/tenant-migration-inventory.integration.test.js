@@ -62,6 +62,24 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.lookup_values (
         id UUID PRIMARY KEY, code TEXT NOT NULL
       );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.otp_store (
+        id UUID PRIMARY KEY, identifier TEXT NOT NULL, otp_hash TEXT NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.pt_slabs (
+        id UUID PRIMARY KEY, state TEXT NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.lwf_rules (
+        id UUID PRIMARY KEY, state TEXT NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.portal_urls (
+        id UUID PRIMARY KEY, portal TEXT NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.system_logs (
+        id UUID PRIMARY KEY, event_type TEXT NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.sync_conflict_logs (
+        id UUID PRIMARY KEY, record_id TEXT NOT NULL
+      );
       CREATE TABLE ${quoteIdentifier(sharedSchema)}.global_codes (
         id UUID PRIMARY KEY
       );
@@ -84,6 +102,40 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.companies (id, gstin, pan)
        VALUES ($1, '29ABCDE1234F1Z5', 'ABCDE1234F'), ($2, '27ABCDE1234F1Z5', 'FGHIJ5678K')`,
       [companyId, otherCompanyId]
+    );
+    await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.otp_store (id, identifier, otp_hash)
+       VALUES
+         ($1, $2, 'tenant-otp'),
+         ($3, $4, 'other-company-otp'),
+         ($5, 'legacy-email:alice@example.test', 'legacy-otp')`,
+      [
+        randomUUID(),
+        `tenant:${tenantId.toLowerCase()}:company:${companyId.toLowerCase()}:email:alice@example.test`,
+        randomUUID(),
+        `tenant:${tenantId.toLowerCase()}:company:${otherCompanyId.toLowerCase()}:email:bob@example.test`,
+        randomUUID(),
+      ]
+    );
+    await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.pt_slabs (id, state) VALUES ($1, 'Haryana')`,
+      [randomUUID()]
+    );
+    await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.lwf_rules (id, state) VALUES ($1, 'Haryana')`,
+      [randomUUID()]
+    );
+    await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.portal_urls (id, portal) VALUES ($1, 'EPFO')`,
+      [randomUUID()]
+    );
+    await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.system_logs (id, event_type) VALUES ($1, 'global.test')`,
+      [randomUUID()]
+    );
+    await setupPool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.sync_conflict_logs (id, record_id) VALUES ($1, 'legacy-record')`,
+      [randomUUID()]
     );
     await setupPool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.employees (id, company_id)
@@ -156,6 +208,25 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
     assert.equal(employeeNotes.unownedRows, 0);
 
     assert.equal(result.tables.find((item) => item.name === 'lookup_values').scope, 'unclassified');
+    const otpStore = result.tables.find((item) => item.name === 'otp_store');
+    assert.equal(otpStore.scope, 'keyed');
+    assert.equal(otpStore.sourceRows, 1);
+    assert.equal(otpStore.otherCompanyRows, 1);
+    assert.equal(otpStore.unownedRows, 1);
+    assert.equal(result.summary.keyedOwnershipViolationCount, 2);
+    assert.ok(result.blockers.some((item) => item.includes('Keyed tenant records')));
+    for (const table of ['pt_slabs', 'lwf_rules', 'portal_urls']) {
+      const reference = result.tables.find((item) => item.name === table);
+      assert.equal(reference.scope, 'global_reference');
+      assert.equal(reference.sourceRows, 1);
+      assert.equal(reference.copyDisposition.copyMode, 'seed_all_rows');
+    }
+    for (const table of ['system_logs', 'sync_conflict_logs']) {
+      const retained = result.tables.find((item) => item.name === table);
+      assert.equal(retained.scope, 'retained_shared');
+      assert.equal(retained.sourceRows, 1);
+      assert.equal(retained.copyDisposition.disposition, 'retain_in_shared_source');
+    }
     assert.ok(result.foreignKeys.some((fk) => fk.constraint === 'unvalidated_employee_fk' && !fk.validated));
     assert.ok(result.crossTenantReferences.some((item) => item.constraint === 'employee_notes_employee_id_fkey' && item.rows === 1));
     assert.ok(result.crossTenantReferences.some((item) => item.constraint === 'employee_onboarding_draft_employee_id_fkey' && item.rows === 1));

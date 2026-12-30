@@ -48,6 +48,7 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
   t.after(async () => {
     await db.leave_applications.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.leave_balances.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
+    await db.leave_policy_versions.deleteMany({ where: { leave_type_id: { in: [leaveTypeA.id, leaveTypeB.id, leaveTypeDeleteA.id] } } });
     await db.employee_leave_locks.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.attendance.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
@@ -147,11 +148,11 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     });
 
     await assert.rejects(
-      () => leave.updateLeaveType(db, leaveTypeB.id, companyA.id, { name: 'Company A takeover' }),
+      () => leave.updateLeaveType(db, leaveTypeB.id, companyA.id, { name: 'Company A takeover' }, { userId: 'leave-owner-actor' }),
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
-      () => leave.deleteLeaveType(db, leaveTypeB.id, companyA.id),
+      () => leave.deleteLeaveType(db, leaveTypeB.id, companyA.id, { userId: 'leave-owner-actor' }),
       { message: 'NOT_FOUND' },
     );
 
@@ -161,10 +162,10 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     });
     assert.deepEqual(afterForeign, beforeForeign);
 
-    const updatedOwn = await leave.updateLeaveType(db, leaveTypeA.id, companyA.id, { name: 'Company A Annual Leave Updated' });
+    const updatedOwn = await leave.updateLeaveType(db, leaveTypeA.id, companyA.id, { name: 'Company A Annual Leave Updated', effectiveFrom: new Date().toISOString().slice(0, 10) }, { userId: 'leave-owner-actor' });
     assert.equal(updatedOwn.name, 'Company A Annual Leave Updated');
 
-    await leave.deleteLeaveType(db, leaveTypeDeleteA.id, companyA.id);
+    await leave.deleteLeaveType(db, leaveTypeDeleteA.id, companyA.id, { userId: 'leave-owner-actor' });
     const deletedOwn = await db.leave_types.findUnique({
       where: { id: leaveTypeDeleteA.id },
       select: { is_active: true, deleted_at: true },

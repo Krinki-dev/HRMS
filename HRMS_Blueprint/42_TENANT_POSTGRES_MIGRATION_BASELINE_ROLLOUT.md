@@ -65,3 +65,95 @@ No production database is accessed by this workflow.
 - **Security limitation:** the Prisma-generated baseline contained zero RLS enable/policy statements, SQL functions, triggers, grants, extensions or custom PostgreSQL types. It validates relational datamodel equivalence only; it is not a complete production bootstrap or tenant-isolation proof.
 - A separate reviewed Operational security/bootstrap layer and restricted-role tenant A/B tests are mandatory. The canonical Operational migration history/lock is not ready for customer deployment; the guarded deploy command must continue to fail closed.
 - No customer/production database was accessed or changed by this validation.
+
+
+## Owner-approved Option A — release migration strategy (2026-12-27)
+
+The owner selected versioned migrations before each application release.
+
+**Implemented in this tranche:** Railway's existing Central schema migration command is moved from ordinary `startCommand` to `preDeployCommand` in both repository-level and backend-level Railway configurations. The Procfile also declares a `release` process. Application `startCommand` / `web` now starts only the server. A regression test checks that migrations cannot silently return to per-instance startup.
+
+**Not yet complete:** the pre-deploy command still invokes the existing single-file Central migration script; it does not yet represent the full Central migration history or tenant Operational migration chain. The Operational Prisma baseline remains a review-only artifact until its RLS, policies, functions, triggers, grants and application-role bootstrap are included and tested. Existing installations also need a verified schema-equivalence and baseline-adoption path. GAP-0003 therefore remains OPEN / partially mitigated.
+
+**Release safety:** a pre-deploy migration failure must abort the release. Do not deploy this configuration until the migration script, migration target, database role, backup/restore evidence and migration contents have been independently reviewed. No production/customer migration or deployment was performed by this tranche.
+
+
+## Batch 178B — versioned migration runner groundwork (2026-12-27)
+
+A source-controlled runner now separates Central and Operational migration histories,
+requires explicit target selection and Operational schema targeting, uses PostgreSQL
+advisory locks, records SHA-256 checksums, executes migration SQL and ledger insertion
+transactionally, skips unchanged applied migrations, and rejects checksum drift.
+
+The release hook now calls the versioned Central runner and the ready-tenant Operational orchestrator. The Central and Operational manifests reference the vetted legacy SQL files without duplicating them. Release remains fail-closed until each database/schema has an independently reviewed baseline fingerprint and baseline version adopted. Operational rollout still requires the complete RLS/security bootstrap and backup/restore evidence. The Finance asset-recovery migration is additive and has not been executed.
+
+
+## Batch 178C — tenant-wide Operational migration orchestration (2026-12-27)
+
+Added a sequential orchestrator that reads ready tenants from Central, resolves storage
+through the existing fail-closed storage resolver, deduplicates shared database/schema
+targets, preserves separate dedicated-schema/database ledgers, and stops on any target
+failure. The migration runner now uses transaction-scoped advisory locks and SET LOCAL
+search_path so each migration is pinned to one transaction and works with transaction
+pooling proxies. Unit tests cover target deduplication, sequential execution and pool cleanup.
+
+The orchestrator is now wired into the Railway release hook after Central migrations. It remains fail-closed on missing baseline adoption, unresolved customer-managed database routing, and any target migration failure.
+
+
+## Batch 178D — migration orchestration and Finance workflow acceptance (2026-12-27)
+
+The ready-tenant orchestrator and Finance-review queue are now present in source. The
+orchestrator groups tenants that share one physical database/schema so the same migration
+is applied once, and keeps dedicated tenant schemas/databases isolated. It does not run
+automatically during application startup and is not yet connected to Railway release.
+
+The Finance workflow now exposes the pending queue, enforces a separate approval permission,
+records the reviewer and prevents a recovery from being reused by a later F&F settlement.
+
+
+## Batch 178E — explicit migration manifests and schema baseline adoption (2026-12-27)
+
+The runner now loads explicit Central and Operational manifests (18 and 13 migrations,
+respectively) without copying legacy SQL files. Read-only inventory/preview scripts and the
+overlapping consolidated Central upgrade are excluded. The loader validates migration
+names/paths and strips only an outer transaction wrapper so the runner can atomically commit
+the SQL and checksum row.
+
+Before any migration runs, the runner requires a baseline-adoption record. An operator can
+print the current catalog fingerprint, compare it with the independently reviewed canonical
+baseline artifact, then adopt it with an expected SHA-256, baseline ID, exact last-applied migration version and reviewer identity. Adoption also records the checksums of all manifest migrations up to that version in the migration ledger; this prevents replaying historical SQL against an already-upgraded database.
+The fingerprint includes table/column structure, constraints, indexes, RLS, triggers,
+routines, grants and enum labels. No baseline has been adopted. The release hook invokes the new runner but will stop safely until the reference baselines and upgrade path are independently verified.
+
+
+## Batch 178F — release hook wired to versioned Central + Operational migrations (2026-12-27)
+
+The root and backend Railway configuration files now use `npm run migrate:release` in
+`preDeployCommand`. The backend Procfile uses the same release process. The package script
+runs the Central versioned migration runner first and then the all-ready-tenant Operational
+orchestrator. The application `startCommand` and Procfile `web` continue to start only the
+server. The release-stage regression test protects this separation and sequence.
+
+This is source configuration only. No Railway project was imported, no service configuration
+was applied, no account was reactivated, and no deployment/migration was run. Until every
+target has a verified baseline adoption and the Operational RLS/security baseline is complete,
+the new release hook will intentionally abort rather than guess.
+
+
+## Batch 178G — schema-relative Operational migration SQL (2026-12-27)
+
+Removed hard-coded `public.` qualifiers from the Operational migrations for refresh-token
+replay protection, Aadhaar verification metadata/cleanup and employee-photo consent. The
+versioned runner sets `SET LOCAL search_path` inside each migration transaction, so these
+files now target the selected shared or dedicated tenant schema. A manifest regression test
+rejects any future Operational SQL containing a hard-coded public schema qualifier.
+
+
+## Batch 178H — exact-head verification (2026-12-27)
+
+At source head `027d8b8474a9ab44a182d4ce29cd8093cd09d1de`, all four automatic PR checks passed:
+Backend Tests #4899 (1,087/1,087; 0 failed/skipped), Frontend Build #1820,
+Tenant Migration PostgreSQL Integration #4240 and Tenant PostgreSQL Baseline Generation
+#996. The Finance recovery, employee-photo-consent and refresh-token replay SQL migrations
+were each applied twice in disposable PostgreSQL CI. This verifies code and disposable
+upgrade behavior only; no customer/production database was migrated.

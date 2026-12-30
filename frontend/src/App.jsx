@@ -24,6 +24,7 @@ import AdminDocuments    from './pages/admin/AdminDocuments';
 import AdminAuditLogs     from './pages/admin/AdminAuditLogs';
 import AdminProvisioningQueue from './pages/admin/AdminProvisioningQueue';
 import AdminIdentityMappingQueue from './pages/admin/AdminIdentityMappingQueue';
+import AdminModuleCapabilities from './pages/admin/AdminModuleCapabilities';
 
 import LandingPage         from './pages/landing/LandingPage';
 import SmartLoginPage      from './pages/auth/SmartLoginPage';
@@ -46,7 +47,8 @@ import HRSettings   from './pages/hr/HRSettings';
 import BillingPage  from './pages/billing/BillingPage';
 
 import ESSLayout   from './pages/ess/ESSLayout';
-import { ESSDashboard, ESSLeaveApply, ESSPayslips } from './pages/ess/ESSPages';
+import { ESSDashboard, ESSLeaveApply, ESSPayslips, ESSProfile } from './pages/ess/ESSPages';
+import ESSShiftSwaps from './pages/ess/ESSShiftSwaps';
 
 import MainLayout               from './components/layout/MainLayout';
 import DashboardPage            from './pages/dashboard/DashboardPage';
@@ -86,6 +88,7 @@ import SettingsPage             from './pages/settings/SettingsPage';
 import RolesPage                from './pages/settings/RolesPage';
 import AuditLogPage             from './pages/settings/AuditLogPage';
 import AutomationPage           from './pages/automation/AutomationPage';
+import NotificationsPage        from './pages/notifications/NotificationsPage';
 import GstPublicPage            from './pages/gst-public/GstPublicPage';
 
 function PlanBanner() {
@@ -217,6 +220,7 @@ export default function App() {
               <Route path="audit-logs"  element={<AdminAuditLogs />} />
               <Route path="provisioning" element={<AdminProvisioningQueue />} />
               <Route path="identity-mapping" element={<AdminIdentityMappingQueue />} />
+              <Route path="module-capabilities" element={<AdminModuleCapabilities />} />
             </Route>
 
             <Route path="/platform"   element={<Navigate to="/admin" replace />} />
@@ -245,6 +249,7 @@ export default function App() {
           <>
             <Route element={<HRAppLayout />}>
               <Route path="/dashboard"          element={<HRDashboard />} />
+              <Route path="/notifications"      element={<NotificationsPage />} />
               <Route path="/employees"          element={<HREmployees />} />
               <Route path="/employees/add"      element={<AddEmployeePage />} />
               <Route path="/employees/import"   element={<EmployeeImportPage />} />
@@ -279,7 +284,9 @@ export default function App() {
               <Route index              element={<ESSDashboard />} />
               <Route path="dashboard"   element={<ESSDashboard />} />
               <Route path="leave-apply"  element={<ESSLeaveApply />} />
+              <Route path="shift-swaps"  element={<ESSShiftSwaps />} />
               <Route path="payslips"     element={<ESSPayslips />} />
+              <Route path="profile"      element={<ESSProfile />} />
             </Route>
           </>
         )}
@@ -288,6 +295,7 @@ export default function App() {
         {IS_PLATFORM_ROOT && (
           <Route element={<AppLayout />}>
             <Route path="/dashboard"                  element={<DashboardPage />} />
+            <Route path="/notifications"              element={<NotificationsPage />} />
             <Route path="/employees"                  element={<EmployeeListPage />} />
             <Route path="/employees/add"              element={<AddEmployeePage />} />
             <Route path="/employees/import"           element={<EmployeeImportPage />} />

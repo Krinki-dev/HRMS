@@ -6,7 +6,7 @@ import { PageHeader, Button, Select, Spinner, SearchInput, Badge } from '../../c
 
 const shiftApi = {
   getShifts:   ()             => api.get('/settings/shifts').then(r => r.data),
-  getEmployees:(p)            => api.get('/employees', { params: p }).then(r => r.data),
+  getEmployees:(p)            => api.get('/settings/shifts/assignable-employees', { params: p }).then(r => r.data),
   assignShift: (d)            => api.post('/settings/shifts/' + d.shiftId + '/assign', { employeeIds: d.employeeIds, effectiveFrom: d.effectiveFrom }).then(r => r.data),
 };
 

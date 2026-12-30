@@ -51,6 +51,7 @@ model companies {
   users         users[]
   shifts        shifts[]
   holidays      holidays[]
+  shift_swap_requests shift_swap_requests[]
 }
 
 model branches {
@@ -186,6 +187,10 @@ model employees {
   prev_employment    employee_prev_employment[]
   onboarding_drafts  employee_onboarding_draft[]
   photo_consents     employee_photo_consents[]
+
+    shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
+  shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
+  employee_shift_overrides employee_shift_overrides[]
 
   @@unique([company_id, employee_code])
   @@unique([company_id, id])
@@ -381,6 +386,10 @@ model shifts {
   company         companies        @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   employee_shifts employee_shifts[]
 
+    requester_shift_swaps shift_swap_requests[] @relation("ShiftSwapRequesterShift")
+  target_shift_swaps shift_swap_requests[] @relation("ShiftSwapTargetShift")
+  employee_shift_overrides employee_shift_overrides[]
+
   @@index([company_id])
 }
 
@@ -514,6 +523,7 @@ model leave_types {
   leave_balances     leave_balances[]
   leave_applications leave_applications[]
 
+  policy_versions leave_policy_versions[]
   @@index([company_id])
 }
 
@@ -541,6 +551,7 @@ model leave_applications {
   id               String    @id @default(uuid())
   employee_id      String
   leave_type_id    String
+  policy_version_id String?
   from_date        DateTime
   to_date          DateTime
   days             Float
@@ -558,6 +569,7 @@ model leave_applications {
 
   employee   employees   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  policy_version leave_policy_versions? @relation(fields: [policy_version_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   attendance attendance[]
 
   @@unique([employee_id, id])
@@ -797,6 +809,7 @@ model fnf_settlements {
   reimbursements     Int       @default(0)
   notice_recovery    Int       @default(0)
   loan_recovery      Int       @default(0)
+  asset_recovery     Int       @default(0)
   total_payable      Int
   payslip_id         String?
   status             String    @default("draft")
@@ -1287,8 +1300,14 @@ model asset_allocations {
   condition_at_return   String?
   damage_notes          String?
   deduct_from_fnf       Boolean   @default(false)
-  deduction_amount      Int?
-  allocated_by          String?
+  deduction_amount       Int?
+  deduction_status       String    @default("not_requested")
+  deduction_requested_by String?
+  deduction_reviewed_by  String?
+  deduction_reviewed_at  DateTime?
+  deduction_review_note  String?
+  deduction_fnf_settlement_id String?
+  allocated_by           String?
   created_at            DateTime  @default(now())
   updated_at            DateTime  @updatedAt
 
@@ -1782,4 +1801,69 @@ model employee_onboarding_draft {
 
   @@index([company_id])
   @@index([aadhaar_hash])
+}
+
+
+model shift_swap_requests {
+  id                    String   @id @default(uuid())
+  company_id            String
+  requester_employee_id String
+  target_employee_id    String
+  requester_shift_id    String
+  target_shift_id       String
+  shift_date            DateTime @db.Date
+  status                String   @default("pending_peer")
+  peer_responded_at     DateTime?
+  approved_by           String?
+  approved_at           DateTime?
+  rejection_reason      String?
+  reason                String?
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  company            companies @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requester_employee employees @relation("ShiftSwapRequester", fields: [requester_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  target_employee    employees @relation("ShiftSwapTarget", fields: [target_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requester_shift    shifts    @relation("ShiftSwapRequesterShift", fields: [requester_shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  target_shift       shifts    @relation("ShiftSwapTargetShift", fields: [target_shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  overrides          employee_shift_overrides[]
+
+  @@index([company_id, status, shift_date])
+  @@index([requester_employee_id, shift_date])
+  @@index([target_employee_id, shift_date])
+}
+
+model employee_shift_overrides {
+  id                    String   @id @default(uuid())
+  employee_id           String
+  shift_id              String
+  shift_date            DateTime @db.Date
+  shift_swap_request_id String
+  created_at            DateTime @default(now())
+
+  employee    employees          @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  shift       shifts             @relation(fields: [shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  swap_request shift_swap_requests @relation(fields: [shift_swap_request_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([employee_id, shift_date])
+  @@unique([shift_swap_request_id, employee_id])
+  @@index([shift_id, shift_date])
+}
+
+
+model leave_policy_versions {
+  id              String   @id @default(uuid())
+  leave_type_id   String
+  version_number  Int
+  effective_from  DateTime @db.Date
+  effective_to    DateTime? @db.Date
+  policy_snapshot Json
+  created_by      String?
+  created_at      DateTime @default(now())
+
+  leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  applications leave_applications[]
+
+  @@unique([leave_type_id, version_number])
+  @@index([leave_type_id, effective_from, effective_to])
 }

@@ -65,7 +65,7 @@ test('migration deploy guard rejects duplicate or conflicting provider declarati
   withTempDir((root) => {
     fs.writeFileSync(
       path.join(root, 'migration_lock.toml'),
-      'provider = "postgresql"\\nprovider = "mssql"\\n'
+      'provider = "postgresql"\nprovider = "mssql"\n'
     );
     const result = validatePostgresMigrationDirectory(root);
     assert.equal(result.ok, false);
@@ -75,9 +75,43 @@ test('migration deploy guard rejects duplicate or conflicting provider declarati
 
 test('migration deploy guard rejects malformed PostgreSQL provider declarations', () => {
   withTempDir((root) => {
-    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = postgresql\\n');
+    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = postgresql\n');
     const result = validatePostgresMigrationDirectory(root);
     assert.equal(result.ok, false);
     assert.match(result.reason, /exactly one PostgreSQL provider/);
+  });
+});
+
+test('migration deploy guard rejects noncanonical timestamped migration directories', () => {
+  withTempDir((root) => {
+    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = "postgresql"\n');
+    const migrationDir = path.join(root, 'migrations     11223');
+    fs.mkdirSync(migrationDir);
+    fs.writeFileSync(path.join(migrationDir, 'migration.sql'), 'CREATE TABLE example (id UUID PRIMARY KEY);\n');
+    const result = validatePostgresMigrationDirectory(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /Invalid Prisma migration directory name/);
+  });
+});
+
+test('migration deploy guard rejects empty canonical migration SQL', () => {
+  withTempDir((root) => {
+    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = "postgresql"\n');
+    const migrationDir = path.join(root, '20261207000000_empty');
+    fs.mkdirSync(migrationDir);
+    fs.writeFileSync(path.join(migrationDir, 'migration.sql'), '   \n');
+    const result = validatePostgresMigrationDirectory(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /Empty PostgreSQL migration is not allowed/);
+  });
+});
+
+test('migration deploy guard rejects an incomplete migration directory', () => {
+  withTempDir((root) => {
+    fs.writeFileSync(path.join(root, 'migration_lock.toml'), 'provider = "postgresql"\n');
+    fs.mkdirSync(path.join(root, '20261207000000_missing_sql'));
+    const result = validatePostgresMigrationDirectory(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /missing migration.sql/);
   });
 });

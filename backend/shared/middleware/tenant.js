@@ -14,6 +14,8 @@ const { decrypt } = require('../utils/encryption');
 const { resolveTenantStorageTarget } = require('../utils/tenantStorageResolver');
 const { withPlatformAdminRLS } = require('../utils/rlsContext');
 const { normalizeHostname, isPlatformRootHost, isPreviewHost } = require('../utils/domainRouting');
+const { normalizeCustomDomain } = require('../utils/domainValidation');
+const { verifyTenantDomainRequest } = require('../utils/domainVerification');
 
 // ── Bounded DB connection pool — one PrismaClient per unique DB URL ──
 const dbPool = new Map();
@@ -142,6 +144,40 @@ function extractTenantSubdomain(req = {}) {
   return null;
 }
 
+function isMappedCustomDomainHost(tenant, hostname) {
+  const domain = normalizeCustomDomain(tenant?.custom_domain);
+  const host = normalizeHostname(hostname || '');
+  if (!domain || !host) return null;
+  const candidates = new Set([
+    host,
+    host.replace(/^www\\./, ''),
+    host.replace(/^hrms\\./, ''),
+    host.replace(/^www\\.hrms\\./, ''),
+  ]);
+  return candidates.has(domain) ? domain : null;
+}
+
+async function enforceCustomDomainReadiness(tenant, hostname, req, res) {
+  const domain = isMappedCustomDomainHost(tenant, hostname);
+  if (!domain) return true;
+  // Persisted ownership state prevents a transient DNS answer or stale process cache
+  // from activating a newly mapped or changed custom domain.
+  if (tenant.custom_domain_dns_status !== 'verified' || !tenant.custom_domain_dns_verified_at) {
+    sendError(res, ERROR_CODES.NOT_FOUND,
+      'Custom domain ownership is not verified for this tenant. Complete the DNS ownership challenge first.', 404);
+    return false;
+  }
+  const verified = await verifyTenantDomainRequest({
+    tenantId: tenant.id,
+    domain,
+    secure: req.secure === true,
+  });
+  if (verified) return true;
+  sendError(res, ERROR_CODES.NOT_FOUND,
+    'Custom domain is not ready. Verify its tenant-specific DNS TXT record and serve it over HTTPS.', 404);
+  return false;
+}
+
 // ================================================================
 // TENANT MIDDLEWARE
 // ================================================================
@@ -242,6 +278,7 @@ const tenantMiddleware = async (req, res, next) => {
         return sendError(res, ERROR_CODES.NOT_FOUND,
           'Company not found. Check the tenant URL or contact your HR admin.', 404);
       }
+      if (!(await enforceCustomDomainReadiness(tenant, host, req, res))) return;
 
       // A known tenant must never be routed to the generic development DB
       // when its own storage record is missing, unclassified or unavailable.
@@ -280,6 +317,8 @@ const tenantMiddleware = async (req, res, next) => {
     const rows = await withPlatformAdminRLS(centralDB, (tx) => tx.$queryRaw`
       SELECT
         t.id, t.name, t.subdomain, t.custom_domain,
+        t.custom_domain_dns_status, t.custom_domain_dns_verified_at,
+        t.custom_domain_dns_provider, t.custom_domain_ssl_status, t.custom_domain_ssl_verified_at,
         t.db_mode, t.db_url, t.is_active, t.is_setup_complete,
         t.schema_name, t.storage_tier, t.storage_status,
         t.local_db_type, t.local_db_host, t.local_db_port,
@@ -314,6 +353,7 @@ const tenantMiddleware = async (req, res, next) => {
       return sendError(res, ERROR_CODES.NOT_FOUND,
         'Company not found. Check your URL or contact your HR admin.', 404);
     }
+    if (!(await enforceCustomDomainReadiness(tenant, normalizedHost, req, res))) return;
 
     // Suspended tenants may reach only authenticated invoice recovery endpoints.
     // Every HRMS data route remains blocked until an overdue renewal is verified.

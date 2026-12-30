@@ -121,41 +121,50 @@ const complianceService = {
     const y = year  || currentYear();
     const types = ['pf_ecr', 'esi_challan', 'pt_challan', 'tds'];
 
-    for (const type of types) {
-      const exists = await db.compliance_filings.findFirst({
-        where: { company_id: companyId, filing_type: type, period_month: m, period_year: y },
-      });
-      if (!exists) {
-        await db.compliance_filings.create({
-          data: {
-            company_id:   companyId,
-            filing_type:  type,
-            period_month: m,
-            period_year:  y,
-            due_date:     getDueDate(type, m, y),
-            status:       'pending',
-          },
+    const lockKey = `compliance-filings:${companyId}:${m}:${y}`;
+
+    return db.$transaction(async (tx) => {
+      // Serialize all ensure requests for this company and filing period. The
+      // transaction-scoped lock makes the subsequent read-then-create checks
+      // safe across API instances without requiring a schema migration.
+      await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS compliance_filing_lock`;
+
+      for (const type of types) {
+        const exists = await tx.compliance_filings.findFirst({
+          where: { company_id: companyId, filing_type: type, period_month: m, period_year: y },
         });
+        if (!exists) {
+          await tx.compliance_filings.create({
+            data: {
+              company_id:   companyId,
+              filing_type:  type,
+              period_month: m,
+              period_year:  y,
+              due_date:     getDueDate(type, m, y),
+              status:       'pending',
+            },
+          });
+        }
       }
-    }
-    
-    if ([6, 12].includes(m)) {
-      const exists = await db.compliance_filings.findFirst({
-        where: { company_id: companyId, filing_type: 'lwf', period_month: m, period_year: y },
-      });
-      if (!exists) {
-        await db.compliance_filings.create({
-          data: {
-            company_id:   companyId,
-            filing_type:  'lwf',
-            period_month: m,
-            period_year:  y,
-            due_date:     getDueDate('lwf', m, y),
-            status:       'pending',
-          },
+
+      if ([6, 12].includes(m)) {
+        const exists = await tx.compliance_filings.findFirst({
+          where: { company_id: companyId, filing_type: 'lwf', period_month: m, period_year: y },
         });
+        if (!exists) {
+          await tx.compliance_filings.create({
+            data: {
+              company_id:   companyId,
+              filing_type:  'lwf',
+              period_month: m,
+              period_year:  y,
+              due_date:     getDueDate('lwf', m, y),
+              status:       'pending',
+            },
+          });
+        }
       }
-    }
+    });
   },
 
   calendar: async (db, companyId, year) => {
@@ -489,7 +498,7 @@ const complianceService = {
 
   getMyDeclaration: async (db, employeeId, companyId, financialYear) => {
     const employee = await db.employees.findFirst({
-      where: { id: employeeId, company_id: companyId, deleted_at: null },
+      where: { id: employeeId, company_id: companyId, deleted_at: null, status: { in: ['active', 'probation', 'notice'] } },
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
@@ -502,7 +511,7 @@ const complianceService = {
   saveDeclaration: async (db, employeeId, companyId, data) => {
     return db.$transaction(async (tx) => {
       const employee = await tx.employees.findFirst({
-        where: { id: employeeId, company_id: companyId, deleted_at: null },
+        where: { id: employeeId, company_id: companyId, deleted_at: null, status: { in: ['active', 'probation', 'notice'] } },
         select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
@@ -545,6 +554,12 @@ const complianceService = {
     const payslips = await db.payslips.findMany({
       where: {
         employee: { company_id: companyId, deleted_at: null },
+        payroll_run: {
+          is: {
+            company_id: companyId,
+            status: { in: ['locked', 'published'] },
+          },
+        },
         OR: [
           { year: startYear, month: { in: [4, 5, 6, 7, 8, 9, 10, 11, 12] } },
           { year: endYear,   month: { in: [1, 2, 3] } },
@@ -632,6 +647,7 @@ const complianceService = {
       totalEmployees:   employees.length,
       totalLWFEmployee: employees.reduce((s, e) => s + e.lwfEmployee, 0),
       totalLWFEmployer: employees.reduce((s, e) => s + e.lwfEmployer, 0),
+      payrollStatus:    run.status,
     };
     summary.grandTotal = summary.totalLWFEmployee + summary.totalLWFEmployer;
 
@@ -641,6 +657,7 @@ const complianceService = {
   generateLWFReturn: async (db, companyId, month, year) => {
     const data = await complianceService.lwfSummary(db, companyId, month, year);
     if (!data.hasPayroll) throw new Error('NO_PAYROLL');
+    if (!data.summary || data.summary.payrollStatus === 'draft') throw new Error('PAYROLL_NOT_LOCKED');
     return data;
   },
 

@@ -22,13 +22,18 @@ const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { scanBuffer } = require('../../shared/utils/clamavScanner');
 const { updateCompanyTask } = require('./taskOwnership');
+const requireVerifiedUidaiPayload = require('./kyc/requireVerifiedUidaiPayload');
 
 router.use(auth);
 router.use(requireCompanyContext);
 
-const HR = ['super_admin','admin','hr_admin','hr','Super Admin','Admin','HR'];
+const { isTrustedSystemRole } = require('../../shared/utils/isTrustedSystemRole');
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr']);
+function isTrustedHR(req) {
+  return isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES);
+}
 function requireHR(req, res, next) {
-  if (!HR.includes(req.user?.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   return next();
 }
 
@@ -129,7 +134,7 @@ async function audit(db, companyId, userId, action, meta, ip) {
 }
 
 router.post('/kyc/check-duplicate', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { aadhaarNumber } = req.body;
@@ -154,7 +159,7 @@ router.post('/kyc/check-duplicate', requireUidaiPortalRelease, async (req, res) 
 });
 
 router.get('/kyc/:kycId', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
@@ -218,7 +223,7 @@ router.get('/kyc/:kycId', requireUidaiPortalRelease, async (req, res) => {
 });
 
 router.post('/kyc/:kycId/verify-contact', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { mobile, email } = req.body;
     const rec = await findKycById(resolveCentralTenantId(req), req.params.kycId);
@@ -236,7 +241,7 @@ router.post('/kyc/:kycId/verify-contact', requireUidaiPortalRelease, async (req,
 });
 
 router.post('/kyc/:kycId/link', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { employeeId } = req.body;
@@ -259,7 +264,7 @@ router.post('/kyc/:kycId/link', requireUidaiPortalRelease, async (req, res) => {
 });
 
 router.post('/kyc/start-otp', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role))
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { aadhaarNumber, mode = 'direct' } = req.body;
@@ -407,11 +412,12 @@ router.post('/kyc/upload-xml',
   }
 );
 
-router.post('/kyc/save-after-review', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role))
+router.post('/kyc/save-after-review', requireUidaiPortalRelease, requireVerifiedUidaiPayload, async (req, res) => {
+  if (!isTrustedHR(req))
     return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
-    const { kycData, aadhaarHash, method = 'xml_upload', mode = 'direct' } = req.body;
+    const { kycData, aadhaarHash, mode = 'direct' } = req.uidaiVerifiedKyc;
+    const method = 'xml_upload';
     if (!kycData || !aadhaarHash)
       return sendError(res, ERROR_CODES.VALIDATION, 'kycData and aadhaarHash required', 400);
     const { encrypt } = require('../../shared/utils/encryption');
@@ -444,7 +450,7 @@ router.post('/kyc/save-after-review', requireUidaiPortalRelease, async (req, res
 });
 
 router.get('/tasks', async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { status } = req.query;
     const where = { company_id: req.user.companyId, task_type: { not: 'aadhaar_kyc' } };
@@ -459,7 +465,7 @@ router.get('/tasks', async (req, res) => {
 
 router.get('/task/:taskId', requireUidaiPortalRelease, async (req, res) => {
   try {
-    if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+    if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
     const task = await req.db.automation_tasks.findFirst({
       where: { id: req.params.taskId, company_id: req.user.companyId, task_type: { not: 'aadhaar_kyc' } },
       include: { logs: { orderBy: { step_number: 'asc' } } },
@@ -470,7 +476,7 @@ router.get('/task/:taskId', requireUidaiPortalRelease, async (req, res) => {
 });
 
 router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { captcha } = req.body;
     if (!captcha?.trim())
@@ -490,7 +496,7 @@ router.post('/task/:taskId/captcha', requireUidaiPortalRelease, async (req, res)
 });
 
 router.post('/task/:taskId/otp', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { otp } = req.body;
     if (!otp?.trim() || !/^\d{6}$/.test(otp.trim()))
@@ -510,7 +516,7 @@ router.post('/task/:taskId/otp', requireUidaiPortalRelease, async (req, res) => 
 });
 
 router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const { confirm, mobile, email } = req.body;
     if (confirm !== 'YES') return sendError(res, ERROR_CODES.VALIDATION, 'confirm must be "YES"', 400);
@@ -535,7 +541,7 @@ router.post('/task/:taskId/confirm', requireUidaiPortalRelease, async (req, res)
 });
 
 router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const task = await req.db.automation_tasks.findFirst({
       where: { id: req.params.taskId, company_id: req.user.companyId },
@@ -552,7 +558,7 @@ router.post('/task/:taskId/refresh-captcha', requireUidaiPortalRelease, async (r
 });
 
 router.post('/task/:taskId/cancel', async (req, res) => {
-  if (!HR.includes(req.user.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
+  if (!isTrustedHR(req)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR only', 403);
   try {
     const cancelled = await req.db.automation_tasks.updateMany({
       where: {

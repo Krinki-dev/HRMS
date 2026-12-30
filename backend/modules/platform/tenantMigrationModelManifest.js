@@ -1,7 +1,7 @@
 'use strict';
 
-// Snapshot sources: Operational 88-model verification matrix and current Central
-// Prisma schema. This is a static completeness ledger, not runtime verification.
+// Snapshot sources: Operational Prisma schema + ownership verification matrix and current Central
+// Prisma schema. New models are added here before they can be considered inventory-ready. This is a static completeness ledger, not runtime verification.
 const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   {
     name: "branches",
@@ -25,7 +25,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employees",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee)"
+    disposition: "Employee nested/company-ownership integration; onboarding and organization-reference checks; restricted-role workbook import/export (foreign reference rejected, same-company positive control, export excludes foreign employee); Additional 2026-12-26 coverage: employee-service-ownership.test.js covers row-lock ordering, date chronology, terminal lifecycle/login/restore; hrms-gap-regression-contracts.test.js covers approved nested profile sections. Model remains NEEDS_RECHECK pending full two-company lifecycle suite."
   },
   {
     name: "employee_leave_locks",
@@ -37,25 +37,43 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "users",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks; Additional 2026-12-26 coverage: auth-company-selection.test.js asserts authenticated Employee must be non-deleted and active/probation/notice across password, OTP and refresh; tenant registration seeds explicit Employee role. Model remains NEEDS_RECHECK pending full user↔employee mutation/worker audit."
   },
   {
     name: "roles",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks; Additional 2026-12-26 coverage: new tenant registration seeds the canonical least-privilege Employee system role; createLogin fails closed without it. Auth/registration contract tests added. Model remains NEEDS_RECHECK pending complete role CRUD and two-company integration."
+  },
+  {
+    name: "shift_swap_requests",
+    expectedScope: "direct",
+    status: "NEEDS_RECHECK",
+    disposition: "GAP-0073 peer-accepted/manager-approved one-day swap requests; direct company_id plus requester/target employee and shift references must all resolve within the same Operational company."
   },
   {
     name: "shifts",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Settings company-ownership integration; attendance/leave shift reader paths"
+    disposition: "Settings company-ownership integration; attendance/leave shift reader paths; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js verifies Attendance update/delete wrappers pass companyId and shiftId in canonical Settings service order. Model remains NEEDS_RECHECK pending full Settings/Attendance role and two-company integration."
+  },
+  {
+    name: "employee_shift_overrides",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "GAP-0073 one-day employee shift override; employee, shift and originating swap request must all resolve to the same company. Never treat this date override as a permanent roster assignment."
   },
   {
     name: "holidays",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Settings company-ownership integration; attendance/leave shift reader paths"
+  },
+  {
+    name: "leave_policy_versions",
+    expectedScope: "dependent",
+    status: "NEEDS_RECHECK",
+    disposition: "GAP-0073 immutable effective-dated policy snapshot; ownership is inherited from the referenced company-owned leave_type. Leave applications retain their linked policy_version_id."
   },
   {
     name: "leave_types",
@@ -157,7 +175,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "automation_tasks",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write). Child log/screenshot inserts lock the parent with `SELECT ... FOR SHARE` and revalidate `id + company_id` inside the same transaction; focused unit tests passed 5/5 and the restricted-role reassignment integration test passed on exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5` (Backend run `50237435809`, 838 passed/0 failed/0 skipped). Other 87-model/query-path inventory remains open"
+    disposition: "Existing restricted-role task/log/screenshot integration and worker ownership checks; root + nested Management writes share `taskOwnership.updateCompanyTask` (`id + company_id` conditional write). Child log/screenshot inserts lock the parent with `SELECT ... FOR SHARE` and revalidate `id + company_id` inside the same transaction; focused unit tests passed 5/5 and the restricted-role reassignment integration test passed on exact PR head `b82e053691c7b8671b2381e05a990f420e07ebf5` (Backend run `50237435809`, 838 passed/0 failed/0 skipped). Other 91-model/query-path inventory remains open"
   },
   {
     name: "automation_credentials",
@@ -229,13 +247,13 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_onboarding_draft",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 87-model lifecycle remain open"
+    disposition: "Draft rows remain directly company-scoped; linked Employee detail/list/save/completion now take a transaction-held parent `FOR SHARE` lock with the existing status policy preserved (save: active/probation/notice; detail/completion: active; list: non-deleted same-company). Foreign linked Employee IDs remain hidden; invalid links fail closed. Unit and restricted-role two-company integration coverage passed at PR #27 head `cbc9841eb58650768bc6a7b9a71978607dd2accf` (Backend #4218: 881/881, 0 failed/skipped; Tenant Migration #3559 passed). Full draft lifecycle, expiry/cleanup workers and 91-model lifecycle remain open"
   },
   {
     name: "employee_photo_consents",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion"
+    disposition: "Company-owned consent grant/withdrawal records gate employee profile-photo upload and reads; employeeDocumentValidation.js strips JPEG APP1/APP13/COM, PNG eXIf/text, WebP EXIF/XMP and GIF comment/XMP metadata before storage; new employee-photo-metadata-stripping.test.js covers all four formats and malformed/oversized rejection. Verify withdrawal cleanup, retention/deletion, consent audit and legacy-photo migration end to end before any status promotion"
   },
   {
     name: "employee_documents",
@@ -247,7 +265,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_bank_accounts",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Read/create/update/delete now hold the same-company non-deleted Employee `FOR SHARE` lock; the advisory transaction lock still serializes primary-account changes. Update/delete use conditional `id + employee_id + deleted_at` writes and fail closed on zero rows. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle remains open"
+    disposition: "Read/create/update/delete now hold the same-company non-deleted Employee `FOR SHARE` lock; the advisory transaction lock still serializes primary-account changes. Update/delete use conditional `id + employee_id + deleted_at` writes and fail closed on zero rows. Unit and restricted-role two-company child-ID/positive-control tests passed at PR #26 head `815320f2162b5abead7cf83d3bfada5c3cfe8d71` (Backend #4213: 881/881, 0 failed/skipped; Tenant Migration #3554 passed). Full model lifecycle remains open; Additional 2026-12-26 coverage: employee-sensitive-read.test.js asserts audited list output is masked and contains no raw/ciphertext account_number; unmask audit failure is fail-closed. Model remains NEEDS_RECHECK pending two-company API integration."
   },
   {
     name: "password_resets",
@@ -271,7 +289,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "attendance",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration; Additional 2026-12-26 coverage: attendance-list-date-range.test.js verifies inclusive from/to filtering and company/employee scoping; hrms-gap-regression-contracts.test.js verifies shift wrapper argument order. Model remains NEEDS_RECHECK pending complete attendance reader/writer and restricted-role integration."
   },
   {
     name: "leave_balances",
@@ -289,7 +307,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_salaries",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
+    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation; Additional 2026-12-26 coverage: ESS /payroll/my-salary uses authenticated active employee, company-owned salary structure and current effective_from/effective_to window; route/component contract and Playwright browser coverage added. Model remains NEEDS_RECHECK pending payroll two-company integration."
   },
   {
     name: "payslips",
@@ -307,7 +325,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_exits",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
+    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup; Additional 2026-12-26 coverage: employee-service-ownership.test.js rejects restore when any exit record exists and prevents terminal-state reactivation; exit service rejects last-working date before joining. Model remains NEEDS_RECHECK pending full F&F lifecycle and asset recovery semantics."
   },
   {
     name: "exit_checklist_items",
@@ -421,25 +439,25 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "employee_addresses",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Address list/upsert/copy-local-to-permanent hold the company/status/deleted-state-filtered Employee `FOR SHARE` lock for the complete transaction; update repeats child `id + employee_id + deleted_at` predicates. Unit and restricted-role two-company integration evidence passed in PR #25 exact head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend run #4204: 873/873, 0 failed/skipped). Other inherited child-resource paths and full model lifecycle remain open"
+    disposition: "Address list/upsert/copy-local-to-permanent hold the company/status/deleted-state-filtered Employee `FOR SHARE` lock for the complete transaction; update repeats child `id + employee_id + deleted_at` predicates. Unit and restricted-role two-company integration evidence passed in PR #25 exact head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend run #4204: 873/873, 0 failed/skipped). Other inherited child-resource paths and full model lifecycle remain open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises address upsert inside approved profile-request transaction. Model remains NEEDS_RECHECK pending two-company child-ID substitution tests for all address endpoints."
   },
   {
     name: "employee_education",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit lock/child-ID tests and restricted-role two-company substitution/positive-control integration passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle and organization-reference inventory remain open"
+    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit lock/child-ID tests and restricted-role two-company substitution/positive-control integration passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle and organization-reference inventory remain open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises education replacement inside approved profile-request transaction. Model remains NEEDS_RECHECK pending two-company child-ID substitution tests for all education endpoints."
   },
   {
     name: "employee_family",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Family/nominee list/create/update/delete/nominee-check/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the operation; child update/delete are conditional and fail closed on zero rows. Unit and restricted-role two-company child-ID substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open"
+    disposition: "Family/nominee list/create/update/delete/nominee-check/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the operation; child update/delete are conditional and fail closed on zero rows. Unit and restricted-role two-company child-ID substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises family replacement while omitting Aadhaar fields from self-service profile requests. Model remains NEEDS_RECHECK pending two-company child-ID substitution and sensitive-field integration tests."
   },
   {
     name: "employee_prev_employment",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit and restricted-role two-company substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open"
+    disposition: "List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit and restricted-role two-company substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open; Additional 2026-12-26 coverage: hrms-gap-regression-contracts.test.js exercises previous-employment replacement inside approved profile-request transaction. Model remains NEEDS_RECHECK pending two-company child-ID substitution tests for all experience endpoints."
   },
   {
     name: "companies",
@@ -449,85 +467,85 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "otp_store",
-    expectedScope: "schema_unlinked",
+    expectedScope: "keyed",
     status: "NEEDS_RECHECK",
     disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
   },
   {
     name: "temp_auth_tokens",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NOT_ASSESSED",
     disposition: "Current Operational auth consumer search found no active use; active token/reset flows use the separately inventoried OTP, password-reset and blacklist models. Treat as legacy until owner/lifecycle is confirmed"
   },
   {
     name: "regularization_requests",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
   },
   {
     name: "compoff_records",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NOT_ASSESSED",
     disposition: "Phase 60 found no mounted Comp-Off route/service in Attendance, Leave or Employee modules; blueprint grant/expiry flows are not implemented lifecycle evidence"
   },
   {
     name: "leave_encashments",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Payroll integration covers foreign employee/leave-type references, payslip linking, reprocessing and cross-company corruption; process/delete preflight now reads identifiers only before ownership validation; full lifecycle and catalog proof remains open"
   },
   {
     name: "payroll_bonuses",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; restricted-role positive/negative bonus create/delete tests pass at the latest CI checkpoint"
   },
   {
     name: "fnf_settlements",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
   },
   {
     name: "tds_declarations",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service)"
+    disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service); Additional 2026-12-26 coverage: compliance-tds-declaration-ownership.test.js verifies GET/POST require active non-deleted employee in authenticated company and perform no child access/write for foreign or terminal employees. Model remains NEEDS_RECHECK pending full compliance integration."
   },
   {
     name: "pt_slabs",
-    expectedScope: "schema_unlinked",
+    expectedScope: "global_reference",
     status: "NEEDS_RECHECK",
     disposition: "Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation"
   },
   {
     name: "lwf_rules",
-    expectedScope: "schema_unlinked",
+    expectedScope: "global_reference",
     status: "NEEDS_RECHECK",
     disposition: "Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation"
   },
   {
     name: "expense_claims",
-    expectedScope: "schema_unlinked",
+    expectedScope: "dependent",
     status: "NEEDS_RECHECK",
     disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
   },
   {
     name: "portal_urls",
-    expectedScope: "schema_unlinked",
+    expectedScope: "global_reference",
     status: "NOT_ASSESSED",
     disposition: "No active module consumer found in current source search; appears to be a global portal catalog candidate. Admin-only mutation and owner confirmation are required before any activation"
   },
   {
     name: "sync_conflict_logs",
-    expectedScope: "schema_unlinked",
+    expectedScope: "retained_shared",
     status: "NOT_ASSESSED",
     disposition: "Phase 87 found no active sync module or backend reader/writer; schema/blueprint references only. No tenant/entity ownership contract exists for its polymorphic record_id"
   },
   {
     name: "system_logs",
-    expectedScope: "schema_unlinked",
+    expectedScope: "retained_shared",
     status: "NOT_ASSESSED",
     disposition: "No active Operational model consumer found in current source search; application logging uses the logger path rather than a proven tenant-scoped system_logs lifecycle. Keep unassessed until a concrete consumer/owner is identified"
   }
@@ -643,6 +661,24 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
     queryableByOperationalInventory: false
   },
   {
+    name: "backup_retention_holds",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant-scoped legal hold/release state; keep in Central and never copy into an Operational tenant schema.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "backup_retention_archive_evidence",
+    expectedScope: "tenant_owned",
+    disposition: "Tenant/year/provider archive verification evidence; keep in Central and preserve with backup recovery metadata.",
+    queryableByOperationalInventory: false
+  },
+  {
+    name: "tenant_migration_job_state",
+    expectedScope: "tenant_owned_job_state",
+    disposition: "Central worker lease and phase state keyed by tenant_migration_jobs.id; retain in Central with its parent job.",
+    queryableByOperationalInventory: false
+  },
+  {
     name: "candidate_verification_sessions",
     expectedScope: "tenant_owned_company_scoped_candidate_or_employee",
     disposition: "Carries Central tenant_id and Operational company_id plus optional cross-database candidate/employee IDs and actor UUID; enforce both identity domains.",
@@ -657,13 +693,13 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: 'ccf3b5c1935693631fe63bcec261e14b4fb8db7a',
-  operationalMatrixBlob: '1fca809d709f01fab79698795c3f8e78628482bd',
-  centralSchemaBlob: '8dfc045665b204abb6952f1567fb2ee2fc7e5ebe',
-  operationalModelCount: 88,
-  centralModelCount: 20,
-  operationalScopeCounts: Object.freeze({ direct: 39, dependent: 34, schema_unlinked: 14, root: 1 }),
-  operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 71, NOT_ASSESSED: 17 }),
+  operationalSchemaBlob: '4e82793d6857bc43f16342ebae020ab146cd5e44',
+  operationalMatrixBlob: '38c685d36731bec157da41aca0efafa899667654',
+  centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
+  operationalModelCount: 91,
+  centralModelCount: 23,
+  operationalScopeCounts: Object.freeze({ direct: 40, dependent: 36, schema_unlinked: 14, root: 1 }),
+  operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
 module.exports = { OPERATIONAL_MODEL_MANIFEST, CENTRAL_MODEL_MANIFEST, MODEL_MANIFEST_SNAPSHOT };

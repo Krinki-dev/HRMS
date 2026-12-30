@@ -2,6 +2,7 @@
 import React,{useState} from "react";
 import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
 import api from "../../services/api";
+import { toast } from "react-hot-toast";
 
 export default function HRLeaves(){
  const qc=useQueryClient();
@@ -9,8 +10,21 @@ export default function HRLeaves(){
  const leaves=useQuery({queryKey:["leaves"],queryFn:()=>api.get("/leave").then(r=>r.data || []),retry:false});
  const all=leaves.data||[];
  const filtered=tab==="all"?all:all.filter(l=>l.status===tab);
- const approve=useMutation({mutationFn:id=>api.put(`/leave/${id}/approve`),onSuccess:()=>qc.invalidateQueries(["leaves"])});
- const reject=useMutation({mutationFn:id=>api.put(`/leave/${id}/reject`),onSuccess:()=>qc.invalidateQueries(["leaves"])});
+ const refreshLeaveViews=()=>{
+  qc.invalidateQueries(["leaves"]);
+  qc.invalidateQueries(["leave-dashboard"]);
+  qc.invalidateQueries(["leave-approvals"]);
+ };
+ const approve=useMutation({
+  mutationFn:id=>api.put(`/leave/${id}/approve`),
+  onSuccess:()=>{toast.success("Leave approved.");refreshLeaveViews();},
+  onError:err=>toast.error(err.response?.data?.message||"Unable to approve leave."),
+ });
+ const reject=useMutation({
+  mutationFn:id=>api.put(`/leave/${id}/reject`),
+  onSuccess:()=>{toast.success("Leave rejected.");refreshLeaveViews();},
+  onError:err=>toast.error(err.response?.data?.message||"Unable to reject leave."),
+ });
  const statusBadge=s=>s==="approved"?"badge-green":s==="rejected"?"badge-red":"badge-yellow";
  return(
  <div>
@@ -27,7 +41,7 @@ export default function HRLeaves(){
  ))}
  </div>
  {leaves.isLoading&&<p style={{textAlign:"center",color:"var(--text-secondary)"}}>Loading...</p>}
- {leaves.isError&&<div className="empty-state"><div className="icon">🔗</div><h3>Backend not connected</h3><p>Connect backend to manage leaves.</p></div>}
+ {leaves.isError&&<div className="empty-state"><div className="icon">⚠️</div><h3>Unable to load leave requests</h3><p>Refresh the page or contact your HR administrator if access should be available.</p></div>}
  {!leaves.isLoading&&!leaves.isError&&(filtered.length===0?(
  <div className="empty-state"><div className="icon">🏖️</div><h3>No {tab} leave requests</h3><p>All clear!</p></div>
  ):(
@@ -44,7 +58,7 @@ export default function HRLeaves(){
  <td>{l.days??1}</td>
  <td style={{maxWidth:150,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.reason||""}</td>
  <td><span className={`badge ${statusBadge(l.status)}`}>{l.status}</span></td>
- <td><div style={{display:"flex",gap:4}}>{l.status==="pending"&&<><button className="btn btn-sm btn-success" onClick={()=>approve.mutate(l.id)}>✔</button><button className="btn btn-sm btn-danger" onClick={()=>reject.mutate(l.id)}>✖</button></>}</div></td>
+ <td><div style={{display:"flex",gap:4}}>{l.status==="pending"&&<><button className="btn btn-sm btn-success" disabled={approve.isPending||reject.isPending} onClick={()=>approve.mutate(l.id)}>✔</button><button className="btn btn-sm btn-danger" disabled={approve.isPending||reject.isPending} onClick={()=>reject.mutate(l.id)}>✖</button></>}</div></td>
  </tr>
  ))}
  </tbody>

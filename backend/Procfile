@@ -1,1 +1,2 @@
+release: npm run migrate:release
 web: node server.js

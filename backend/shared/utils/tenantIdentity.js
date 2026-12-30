@@ -24,9 +24,13 @@ function resolveTenantIdentity({ claims = {}, indexedTenantId = null } = {}) {
   };
 }
 
+function getSignedCentralTenantId(claims = {}) {
+  return claims.centralTenantId || (claims.companyId ? claims.tenantId : null) || null;
+}
+
 function matchesTenantContext(identity, requestTenantId) {
   if (!requestTenantId) return true;
   return Boolean(identity?.centralTenantId) && identity.centralTenantId === requestTenantId;
 }
 
-module.exports = { resolveTenantIdentity, matchesTenantContext };
+module.exports = { resolveTenantIdentity, getSignedCentralTenantId, matchesTenantContext };

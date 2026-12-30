@@ -505,8 +505,8 @@ test('Employee nested bank and document operations cannot cross company boundari
       documentType: 'identity',
       documentName: 'Company A ID',
     });
-    assert.ok((await employees.getDocuments(db, companyA.id, employeeA.id)).some(row => row.id === documentA.id));
-    assert.equal((await employees.getDocumentFile(db, companyA.id, employeeA.id, documentA.id)).id, documentA.id);
+    assert.ok((await employees.getDocuments(db, companyA.id, employeeA.id, { userId: 'test-actor' })).some(row => row.id === documentA.id));
+    assert.equal((await employees.getDocumentFile(db, companyA.id, employeeA.id, documentA.id, { userId: 'test-actor' })).id, documentA.id);
     await employees.deleteDocument(db, companyA.id, employeeA.id, documentA.id);
   });
 

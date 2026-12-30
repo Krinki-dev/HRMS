@@ -7,13 +7,17 @@
     "dev": "nodemon --config nodemon.json server.js",
     "start": "node server.js",
     "migrate": "node scripts/migrate-deploy.js",
+    "restore:backup": "node scripts/restore-backup.js",
     "studio": "npx prisma studio",
     "seed": "node prisma/seed.js",
     "test": "node --test",
     "postinstall": "npx prisma generate --schema=prisma/schema.prisma && npx prisma generate --schema=prisma/central.prisma",
     "install:browsers": "npx playwright install chromium",
     "migrate:employee-photos": "node scripts/migrate-employee-photos.js",
-    "migrate:employee-photo-consent": "node scripts/apply-employee-photo-consent-migration.js"
+    "migrate:employee-photo-consent": "node scripts/apply-employee-photo-consent-migration.js",
+    "migrate:versioned": "node scripts/migration-runner.js",
+    "migrate:all-operational": "node scripts/migrate-all-operational.js",
+    "migrate:release": "node scripts/validate-release-migrations.js && node scripts/migration-runner.js --target=central && node scripts/migrate-all-operational.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

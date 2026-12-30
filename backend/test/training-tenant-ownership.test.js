@@ -32,14 +32,15 @@ test('training nominations reject employees outside the training company', async
   let createCalled = false;
   const db = {
     $transaction: async (callback) => callback({
-      trainings: { findFirst: async () => ({ id: trainingA }) },
+      trainings: { findFirst: async () => ({ id: trainingA, max_participants: 5 }) },
       users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
       employees: { findMany: async ({ where }) => {
         assert.equal(where.company_id, companyA);
         return [];
       } },
+      $queryRaw: async () => [],
       training_nominations: {
-        findFirst: async () => null,
+        findMany: async () => [],
         create: async () => { createCalled = true; },
       },
     }),
@@ -126,7 +127,7 @@ test('training detail excludes feedback authored by employees from another compa
     },
   };
 
-  const result = await service.get(db, companyA, trainingA);
+  const result = await service.get(db, companyA, trainingA, null, true);
   assert.deepEqual(result.feedback.map((row) => row.id), ['feedback-a']);
   assert.equal(result.feedback[0].employee.id, employeeA);
 });
@@ -289,5 +290,58 @@ test('attendance marking uses a transaction and refuses a foreign employee befor
     /NOT_FOUND/,
   );
   assert.equal(attendanceWrite, false);
+});
+
+
+
+test('attendance cannot be marked with an empty list or duplicate employee rows', async () => {
+  const db = { $transaction: async (callback) => callback({}) };
+  await assert.rejects(service.markAttendance(db, companyA, trainingA, []), { message: 'ATTENDANCE_RECORDS_REQUIRED' });
+  await assert.rejects(
+    service.markAttendance(db, companyA, trainingA, [
+      { employeeId: employeeA, attended: true },
+      { employeeId: employeeA, attended: false },
+    ]),
+    { message: 'DUPLICATE_ATTENDANCE_RECORD' },
+  );
+});
+
+test('feedback requires both a nomination and positive attendance', async () => {
+  const base = {
+    trainings: { findFirst: async () => ({ id: trainingA }) },
+    employees: { findFirst: async () => ({ id: employeeA }) },
+    training_nominations: { findFirst: async () => null },
+    training_attendance: { findFirst: async () => null },
+    training_feedback: { findFirst: async () => null, create: async () => { throw new Error('must not create feedback'); } },
+  };
+  const db = { $transaction: async (callback) => callback(base) };
+  await assert.rejects(service.submitFeedback(db, companyA, trainingA, employeeA, {}), { message: 'NOT_NOMINATED' });
+
+  base.training_nominations.findFirst = async () => ({ id: 'nomination-a' });
+  await assert.rejects(service.submitFeedback(db, companyA, trainingA, employeeA, {}), { message: 'ATTENDANCE_REQUIRED' });
+});
+test('manager training nominations are limited to direct reports', async () => {
+  const tx = {
+    trainings: { findFirst: async () => ({ id: trainingA, max_participants: 5 }) },
+    users: { findFirst: async () => ({ id: 'manager-user' }) },
+    employees: {
+      findMany: async ({ where }) => {
+        if (where.id?.in) return [{ id: employeeB }];
+        if (where.reporting_to) return [{ id: employeeA }];
+        return [];
+      },
+      findFirst: async () => ({ id: 'manager-employee', department_id: 'dept-a' }),
+    },
+    $queryRaw: async () => [],
+    training_nominations: { findMany: async () => [], create: async () => { throw new Error('must not create nomination'); } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    service.nominate(db, companyA, trainingA, {
+      employeeIds: [employeeB], nominatedBy: 'manager-user',
+      managerEmployeeId: 'manager-employee', isHR: false,
+    }),
+    /NOT_FOUND/,
+  );
 });
 

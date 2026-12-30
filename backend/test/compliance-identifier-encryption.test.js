@@ -74,3 +74,63 @@ test('compliance PF/ESI views and UAN writes require employee sensitive permissi
   assert.match(routes, /router\.get\s*\('\/esi',\s*can\('view'\),\s*perm\.checkSensitivePermission\('employees', 'view_sensitive'\)/);
   assert.match(routes, /router\.post\('\/esi\/challan',\s*can\('create'\),\s*perm\.checkSensitivePermission\('employees', 'view_sensitive'\)/);
 });
+
+
+test('compliance PT, TDS and LWF employee-level outputs require sensitive-data permission', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/compliance/compliance.routes.js'), 'utf8');
+  const routeLine = (method, pathName) => routes.split(/\r?\n/).find((line) =>
+    line.includes('router.' + method) && line.includes("'" + pathName + "'")
+  );
+  const assertSensitiveRoute = (method, pathName, basePermission, handler) => {
+    const line = routeLine(method, pathName);
+    assert.ok(line, 'missing ' + method.toUpperCase() + ' ' + pathName + ' route');
+    assert.ok(line.includes(basePermission), line);
+    assert.ok(line.includes("perm.checkSensitivePermission('employees', 'view_sensitive')"), line);
+    assert.ok(line.includes(handler), line);
+  };
+
+  assertSensitiveRoute('get', '/pt', "can('view')", 'ctrl.ptSummary');
+  assertSensitiveRoute('post', '/pt/challan', "can('create')", 'ctrl.generatePTChallan');
+  assertSensitiveRoute('get', '/tds', "can('view')", 'ctrl.tdsSummary');
+  assertSensitiveRoute('get', '/lwf', "can('view')", 'ctrl.lwfSummary');
+  assertSensitiveRoute('post', '/lwf/return', "can('create')", 'ctrl.generateLWFReturn');
+});
+
+test('Form 16 includes only locked or published payroll runs', async () => {
+  let query;
+  const db = {
+    payslips: {
+      findMany: async (args) => {
+        query = args;
+        return [];
+      },
+    },
+  };
+
+  const result = await complianceService.generateForm16(db, 'company-a', '2026-2027');
+  assert.deepEqual(query.where.payroll_run, {
+    is: {
+      company_id: 'company-a',
+      status: { in: ['locked', 'published'] },
+    },
+  });
+  assert.deepEqual(result.employees, []);
+});
+
+test('LWF return exposes payroll status and rejects draft payroll', async () => {
+  const db = {
+    payroll_runs: {
+      findFirst: async () => ({ id: 'run-a', status: 'draft' }),
+    },
+    payslips: {
+      findMany: async () => [],
+    },
+  };
+
+  const summary = await complianceService.lwfSummary(db, 'company-a', 5, 2027);
+  assert.equal(summary.summary.payrollStatus, 'draft');
+  await assert.rejects(
+    () => complianceService.generateLWFReturn(db, 'company-a', 5, 2027),
+    { message: 'PAYROLL_NOT_LOCKED' },
+  );
+});

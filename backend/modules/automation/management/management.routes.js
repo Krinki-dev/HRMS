@@ -9,10 +9,13 @@ const { updateCompanyTask } = require('../taskOwnership');
 router.use(auth);
 router.use(requireCompanyContext);
 
-const HR = ['super_admin', 'admin', 'hr_admin', 'hr', 'Super Admin', 'Admin', 'HR'];
+const { isTrustedSystemRole } = require('../../../shared/utils/isTrustedSystemRole');
+const HR_SYSTEM_ROLES = new Set(['super_admin', 'admin', 'hr_admin', 'hr']);
 const UIDAI_PORTAL_AUTOMATION_RELEASED = false;
 function requireHr(req, res, next) {
-  if (!HR.includes(req.user?.role)) return sendError(res, ERROR_CODES.FORBIDDEN, 'HR role required.', 403);
+  if (!isTrustedSystemRole(req.operationalUser, HR_SYSTEM_ROLES)) {
+    return sendError(res, ERROR_CODES.FORBIDDEN, 'HR role required.', 403);
+  }
   return next();
 }
 function requireUidaiPortalRelease(req, res, next) {

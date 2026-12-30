@@ -84,13 +84,13 @@ router.get('/plans', async (req, res) => {
 
 router.post('/plans/calculate', async (req, res) => {
   try {
-    const { planSlug, selectedAddons, billingMonths, employeeCount, promoCode } = req.body;
+    const { planSlug, selectedAddons, billingMonths, employeeCount, promoCode, retentionYears = 8 } = req.body;
     if (!planSlug) return sendError(res, ERROR_CODES.VALIDATION, 'planSlug required', 400);
-    const result = await svc.calculatePrice({ planSlug, selectedAddons, billingMonths, employeeCount, promoCode });
+    const result = await svc.calculatePrice({ planSlug, selectedAddons, billingMonths, employeeCount, promoCode, retentionYears });
     return sendSuccess(res, result);
   } catch (err) {
     const message = String(err?.message || 'Calculation failed');
-    const validation = /^(A valid plan|Billing period|Employee count|Selected add-ons|Duplicate add-ons|Selected plan|Module |Pricing is not configured|Discount configuration|Promo code|Calculated )/.test(message);
+    const validation = /^(A valid plan|Billing period|Employee count|Selected add-ons|Duplicate add-ons|Selected plan|Module |Pricing is not configured|Backup retention|Select the paid backup retention|Discount configuration|Promo code|Calculated )/.test(message);
     return sendError(res, validation ? ERROR_CODES.VALIDATION : ERROR_CODES.SERVER,
       validation ? message : 'Calculation failed', validation ? 400 : 500);
   }
@@ -162,6 +162,8 @@ router.put('/admin/plans/pricing', auth, requirePlatformAdmin, async (req, res) 
     logger.info(`[Admin] Module pricing updated by ${req.user?.email}`);
     return sendSuccess(res, pricing, 'Module pricing saved');
   } catch (err) {
+    if (err.code === 'ERR_PLATFORM_PLAN_CONFIG') return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    logger.error('[Admin/plans/pricing]', err);
     return sendError(res, ERROR_CODES.SERVER, 'Save failed', 500);
   }
 });
@@ -184,6 +186,8 @@ router.put('/admin/plans/discounts', auth, requirePlatformAdmin, async (req, res
     });
     return sendSuccess(res, d, 'Discounts saved');
   } catch (err) {
+    if (err.code === 'ERR_PLATFORM_PLAN_CONFIG') return sendError(res, ERROR_CODES.VALIDATION, err.message, 400);
+    logger.error('[Admin/plans/discounts]', err);
     return sendError(res, ERROR_CODES.SERVER, 'Save failed', 500);
   }
 });
@@ -255,6 +259,67 @@ router.delete('/admin/plans/promos/:code', auth, requirePlatformAdmin, async (re
     return sendSuccess(res, null, 'Deleted');
   } catch (err) {
     return sendError(res, ERROR_CODES.SERVER, 'Failed', 500);
+  }
+});
+
+router.post('/admin/backup-retention/:tenantId/holds', auth, requirePlatformAdmin, async (req, res) => {
+  try {
+    const tenantId = String(req.params.tenantId || '');
+    const reason = String(req.body?.reason || '').trim();
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(tenantId) || reason.length < 10 || reason.length > 1000) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant and a 10–1000 character legal-hold reason are required.', 400);
+    }
+    const hold = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      if (!await tx.tenants.findUnique({ where: { id: tenantId }, select: { id: true } })) return null;
+      const created = await tx.backup_retention_holds.create({
+        data: { tenant_id: tenantId, reason, placed_by: String(req.user?.email || req.user?.id || 'platform-admin') },
+      });
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'backup.retention_hold.placed', targetType: 'tenant', targetId: tenantId,
+        metadata: { holdId: created.id, reason },
+      });
+      return created;
+    });
+    if (!hold) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found.', 404);
+    return sendSuccess(res, hold, 'Backup retention legal hold placed.', 201);
+  } catch (error) {
+    logger.error('[Admin/backup-retention/hold]', error);
+    return sendError(res, ERROR_CODES.SERVER, 'Could not place backup retention hold.', 500);
+  }
+});
+
+router.post('/admin/backup-retention/:tenantId/holds/:holdId/release', auth, requirePlatformAdmin, async (req, res) => {
+  try {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const tenantId = String(req.params.tenantId || '');
+    const holdId = String(req.params.holdId || '');
+    const reason = String(req.body?.reason || '').trim();
+    if (!uuid.test(tenantId) || !uuid.test(holdId) || reason.length < 10 || reason.length > 1000) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant, hold and 10–1000 character release reason are required.', 400);
+    }
+    const released = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const result = await tx.backup_retention_holds.updateMany({
+        where: { id: holdId, tenant_id: tenantId, released_at: null },
+        data: {
+          released_by: String(req.user?.email || req.user?.id || 'platform-admin'),
+          released_at: new Date(),
+          release_reason: reason,
+        },
+      });
+      if (result.count === 1) {
+        await recordPlatformAdminAudit(tx, req, {
+          action: 'backup.retention_hold.released', targetType: 'tenant', targetId: tenantId,
+          metadata: { holdId, reason },
+        });
+      }
+      return result.count === 1;
+    });
+    if (!released) return sendError(res, ERROR_CODES.NOT_FOUND, 'Active retention hold not found.', 404);
+    return sendSuccess(res, { holdId, released: true }, 'Backup retention legal hold released. Expired recovery points may be removed after verified read-back checks.');
+  } catch (error) {
+    logger.error('[Admin/backup-retention/release]', error);
+    return sendError(res, ERROR_CODES.SERVER, 'Could not release backup retention hold.', 500);
   }
 });
 

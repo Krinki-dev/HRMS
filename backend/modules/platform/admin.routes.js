@@ -1,6 +1,10 @@
 ﻿﻿'use strict';
 
 const express     = require('express');
+const { normalizeCustomDomain } = require('../../shared/utils/domainValidation');
+const { buildDomainVerificationChallenge, verifyDomainTxtRecord } = require('../../shared/utils/domainVerification');
+const { ensureCloudflareTxtChallenge } = require('./cloudflareDns.service');
+const { getModuleCapabilities } = require('./moduleCapabilities');
 const router      = express.Router();
 const { PrismaClient } = require('@prisma/client');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
@@ -8,22 +12,7 @@ const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/resp
 const auth        = require('../../shared/middleware/auth');
 const requirePlatformAdmin = require('../../shared/middleware/platformAdmin');
 
-async function resolveOperationalCompanyId(tenantDb, requestedCompanyId) {
-  if (requestedCompanyId) {
-    const company = await tenantDb.companies.findFirst({
-      where: { id: requestedCompanyId },
-      select: { id: true },
-    });
-    if (!company) throw new Error('OPERATIONAL_COMPANY_NOT_FOUND');
-    return company.id;
-  }
-  const companies = await tenantDb.companies.findMany({
-    select: { id: true },
-    take: 2,
-  });
-  if (companies.length !== 1) throw new Error('OPERATIONAL_COMPANY_ID_REQUIRED');
-  return companies[0].id;
-}
+const { resolveOperationalCompanyId } = require('./operationalCompanyResolver');
 
 const nodemailer  = require('nodemailer');
 const { buildSmtpTransportOptions } = require('./smtpTransportOptions');
@@ -107,6 +96,14 @@ const ALL_MODULES = [
 ];
 
 /**
+ * GET /module-capabilities
+ * Source-grounded availability inventory. This is not a completion certificate.
+ */
+router.get('/module-capabilities', (_req, res) => {
+  return sendSuccess(res, getModuleCapabilities());
+});
+
+/**
  * GET /stats
  * Retrieves platform-wide statistics for the super admin dashboard.
  */
@@ -114,23 +111,13 @@ router.get('/stats', async (req, res) => {
   try {
     const c = getCentral();
 
-    const [allTenants, recentTenants, employeeCapacity, kycCount] = await Promise.all([
+    const [allTenants, recentTenants, employeeCapacity, kycCount, planCounts] = await Promise.all([
       c.$queryRaw`
         SELECT
-          COUNT(*) FILTER (WHERE deleted_at IS NULL)                  AS total,
-          COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL)  AS active,
+          COUNT(*) FILTER (WHERE deleted_at IS NULL) AS total,
+          COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL) AS active,
           COUNT(*) FILTER (WHERE is_active = false AND deleted_at IS NULL) AS suspended,
-          COUNT(*) FILTER (WHERE deleted_at IS NOT NULL)              AS deleted,
-          COUNT(*) FILTER (WHERE plan = 'free' AND deleted_at IS NULL)                       AS plan_free,
-          COUNT(*) FILTER (WHERE plan = 'trial' AND deleted_at IS NULL)                      AS plan_trial,
-          COUNT(*) FILTER (WHERE plan = 'starter' AND deleted_at IS NULL)                    AS plan_starter,
-          COUNT(*) FILTER (WHERE plan = 'pro' AND deleted_at IS NULL)                        AS plan_pro,
-          COUNT(*) FILTER (WHERE plan = 'enterprise' AND deleted_at IS NULL)                 AS plan_enterprise,
-          COUNT(*) FILTER (WHERE plan = 'free' AND is_active = true AND deleted_at IS NULL) AS active_plan_free,
-          COUNT(*) FILTER (WHERE plan = 'trial' AND is_active = true AND deleted_at IS NULL) AS active_plan_trial,
-          COUNT(*) FILTER (WHERE plan = 'starter' AND is_active = true AND deleted_at IS NULL) AS active_plan_starter,
-          COUNT(*) FILTER (WHERE plan = 'pro' AND is_active = true AND deleted_at IS NULL) AS active_plan_pro,
-          COUNT(*) FILTER (WHERE plan = 'enterprise' AND is_active = true AND deleted_at IS NULL) AS active_plan_enterprise,
+          COUNT(*) FILTER (WHERE deleted_at IS NOT NULL) AS deleted,
           COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '7 days' AND deleted_at IS NULL) AS new_this_week,
           COUNT(*) FILTER (WHERE plan_expires_at IS NOT NULL AND plan_expires_at < NOW() + INTERVAL '7 days' AND plan_expires_at > NOW() AND deleted_at IS NULL) AS expiring_soon
         FROM tenants
@@ -143,10 +130,20 @@ router.get('/stats', async (req, res) => {
         LIMIT 10
       `,
       getEmployeeCapacity(c.$queryRaw),
-      getCentralKycRecordCount(c.$queryRaw)
+      getCentralKycRecordCount(c.$queryRaw),
+      c.$queryRaw`
+        SELECT plan,
+          COUNT(*) FILTER (WHERE deleted_at IS NULL) AS total,
+          COUNT(*) FILTER (WHERE is_active = true AND deleted_at IS NULL) AS active
+        FROM tenants
+        WHERE deleted_at IS NULL
+        GROUP BY plan
+      `
     ]);
 
     const stats = allTenants[0] || {};
+    const byPlan = Object.fromEntries(planCounts.map((row) => [row.plan, Number(row.total || 0)]));
+    const byPlanActive = Object.fromEntries(planCounts.map((row) => [row.plan, Number(row.active || 0)]));
 
     return sendSuccess(res, {
       totalTenants:  Number(stats.total || 0),
@@ -160,20 +157,8 @@ router.get('/stats', async (req, res) => {
       deleted:       Number(stats.deleted || 0),
       newThisWeek:   Number(stats.new_this_week || 0),
       expiringSoon:  Number(stats.expiring_soon || 0),
-      byPlan: {
-        free:       Number(stats.plan_free || 0),
-        trial:      Number(stats.plan_trial || 0),
-        starter:    Number(stats.plan_starter || 0),
-        pro:        Number(stats.plan_pro || 0),
-        enterprise: Number(stats.plan_enterprise || 0),
-      },
-      byPlanActive: {
-        free:       Number(stats.active_plan_free || 0),
-        trial:      Number(stats.active_plan_trial || 0),
-        starter:    Number(stats.active_plan_starter || 0),
-        pro:        Number(stats.active_plan_pro || 0),
-        enterprise: Number(stats.active_plan_enterprise || 0),
-      },
+      byPlan,
+      byPlanActive,
       recentTenants: recentTenants.map(t => ({
         id:         t.id,
         name:       t.name,
@@ -438,6 +423,160 @@ router.get('/tenants', async (req, res) => {
 });
 
 /**
+ * GET /tenants/:id/domain-verification
+ * Returns a provider-neutral TXT challenge for customer-managed DNS.
+ * This does not activate routing or assert SSL readiness.
+ */
+router.get('/tenants/:id/domain-verification', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!isValidTenantId(tenantId)) return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  try {
+    const rows = await getCentral().$queryRaw`
+      SELECT custom_domain, custom_domain_dns_status, custom_domain_dns_verified_at,
+             custom_domain_dns_provider, custom_domain_ssl_status, custom_domain_ssl_verified_at,
+             custom_domain_last_checked_at
+        FROM tenants
+       WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+       LIMIT 1
+    `;
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const domain = normalizeCustomDomain(rows[0].custom_domain);
+    if (!domain) return sendError(res, ERROR_CODES.CONFLICT, 'Map a valid custom domain before requesting DNS verification.', 409);
+    const challenge = buildDomainVerificationChallenge(tenantId, domain);
+    return sendSuccess(res, {
+      domain,
+      dns: challenge,
+      dnsOwnershipVerified: rows[0].custom_domain_dns_status === 'verified',
+      dnsStatus: rows[0].custom_domain_dns_status || 'pending',
+      dnsVerifiedAt: rows[0].custom_domain_dns_verified_at,
+      dnsProvider: rows[0].custom_domain_dns_provider,
+      sslStatus: rows[0].custom_domain_ssl_status || 'pending',
+      sslVerifiedAt: rows[0].custom_domain_ssl_verified_at,
+      lastCheckedAt: rows[0].custom_domain_last_checked_at,
+      activationAllowed: rows[0].custom_domain_dns_status === 'verified' && rows[0].custom_domain_ssl_status === 'active',
+    });
+  } catch (error) {
+    const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.message || '')) ? error.message : 'DOMAIN_VERIFICATION_UNAVAILABLE';
+    logger.warn('[Admin/domain-verification] Challenge unavailable', { tenantId, code });
+    return sendError(res, ERROR_CODES.SERVER, 'DNS verification instructions are temporarily unavailable.', 503);
+  }
+});
+
+/**
+ * POST /tenants/:id/domain-verification
+ * Performs a read-only TXT lookup and records the verification result.
+ */
+router.post('/tenants/:id/domain-verification', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!isValidTenantId(tenantId)) return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  try {
+    const rows = await getCentral().$queryRaw`
+      SELECT custom_domain FROM tenants
+      WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const domain = normalizeCustomDomain(rows[0].custom_domain);
+    if (!domain) return sendError(res, ERROR_CODES.CONFLICT, 'Map a valid custom domain before checking DNS.', 409);
+    const challenge = buildDomainVerificationChallenge(tenantId, domain);
+    let verified = false;
+    try {
+      verified = await verifyDomainTxtRecord(challenge.recordName, challenge.recordValue);
+    } catch (error) {
+      if (!['ENODATA', 'ENOTFOUND', 'NXDOMAIN'].includes(String(error?.code || '').toUpperCase())) throw error;
+    }
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$executeRaw`
+        UPDATE public.tenants
+           SET custom_domain_dns_status = ${verified ? 'verified' : 'failed'},
+               custom_domain_dns_verified_at = ${verified ? new Date() : null},
+               custom_domain_dns_provider = COALESCE(custom_domain_dns_provider, 'customer'),
+               custom_domain_ssl_status = 'pending',
+               custom_domain_ssl_verified_at = NULL,
+               custom_domain_last_checked_at = NOW(),
+               updated_at = NOW()
+         WHERE id = ${tenantId}::uuid AND custom_domain = ${domain} AND deleted_at IS NULL
+      `;
+      if (updated !== 1) throw new Error('TENANT_DOMAIN_CHANGED_DURING_VERIFICATION');
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.custom_domain.dns_verification_checked',
+        targetType: 'tenant',
+        targetId: tenantId,
+        metadata: { domain, dnsOwnershipVerified: verified, sslStatus: 'pending', activationAllowed: false },
+      });
+    });
+    return sendSuccess(res, {
+      domain,
+      dnsOwnershipVerified: verified,
+      sslStatus: 'pending',
+      activationAllowed: false,
+    }, verified ? 'DNS ownership verified; SSL is still pending.' : 'DNS ownership record not found yet.');
+  } catch (error) {
+    const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'DNS_LOOKUP_FAILED';
+    logger.warn('[Admin/domain-verification] DNS check failed', { tenantId, code });
+    return sendError(res, ERROR_CODES.SERVER, 'DNS verification could not be completed. Try again later.', 503);
+  }
+});
+
+/**
+ * POST /tenants/:id/domain-verification/cloudflare
+ * Creates or reuses the tenant's TXT challenge in its explicitly mapped Cloudflare zone.
+ * Provider mutation occurs only when an authorized Platform Admin invokes this route.
+ */
+router.post('/tenants/:id/domain-verification/cloudflare', async (req, res) => {
+  const tenantId = String(req.params.id || '');
+  if (!isValidTenantId(tenantId)) return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  try {
+    const rows = await getCentral().$queryRaw`
+      SELECT custom_domain FROM tenants
+      WHERE id = ${tenantId}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!rows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const domain = normalizeCustomDomain(rows[0].custom_domain);
+    if (!domain) return sendError(res, ERROR_CODES.CONFLICT, 'Map a valid custom domain before Cloudflare DNS setup.', 409);
+    const challenge = buildDomainVerificationChallenge(tenantId, domain);
+    const result = await ensureCloudflareTxtChallenge({
+      tenantId, domain, recordName: challenge.recordName, recordValue: challenge.recordValue,
+    });
+    await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const updated = await tx.$executeRaw`
+        UPDATE public.tenants
+           SET custom_domain_dns_status = 'pending',
+               custom_domain_dns_verified_at = NULL,
+               custom_domain_dns_provider = 'cloudflare',
+               custom_domain_ssl_status = 'pending',
+               custom_domain_ssl_verified_at = NULL,
+               custom_domain_last_checked_at = NOW(),
+               updated_at = NOW()
+         WHERE id = ${tenantId}::uuid AND custom_domain = ${domain} AND deleted_at IS NULL
+      `;
+      if (updated !== 1) throw new Error('TENANT_DOMAIN_CHANGED_DURING_CLOUDFLARE_SETUP');
+      await recordPlatformAdminAudit(tx, req, {
+        action: 'tenant.custom_domain.cloudflare_txt_provisioned',
+        targetType: 'tenant',
+        targetId: tenantId,
+        metadata: { domain, provider: 'cloudflare', recordName: result.recordName, created: result.created, cnameTarget: result.cname?.target || null, cnameCreated: result.cname?.created ?? false, sslStatus: 'pending' },
+      });
+    });
+    return sendSuccess(res, {
+      domain,
+      provider: result.provider,
+      recordName: result.recordName,
+      created: result.created,
+      cname: result.cname,
+      dnsOwnershipVerified: false,
+      sslStatus: 'pending',
+      activationAllowed: false,
+    }, result.created ? 'Cloudflare TXT challenge created; verify DNS propagation next.' : 'Cloudflare TXT challenge already exists; verify DNS propagation next.');
+  } catch (error) {
+    const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.message || '')) ? error.message : 'CLOUDFLARE_DNS_SETUP_FAILED';
+    logger.warn('[Admin/domain-verification] Cloudflare TXT setup failed', { tenantId, code });
+    return sendError(res, ERROR_CODES.SERVER, 'Cloudflare DNS setup is unavailable. Check the provider configuration.', 503);
+  }
+});
+
+/**
  * GET /tenants/:id
  * Retrieves full details for a specific tenant.
  */
@@ -551,7 +690,18 @@ router.put('/tenants/:id', async (req, res) => {
     set('plan',             normalizedPlan);
     set('plan_expires_at',  normalizedPlanExpiresAt);
     set('max_employees',    normalizedMaxEmployees);
-    set('custom_domain',    normalizedCustomDomain);
+    if (customDomain !== undefined) {
+      const domainParam = `$${idx++}`;
+      setParts.push(`custom_domain = ${domainParam}`);
+      params.push(normalizedCustomDomain);
+      // Any actual domain change invalidates previous ownership and certificate state.
+      setParts.push(`custom_domain_dns_status = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN 'pending' ELSE custom_domain_dns_status END`);
+      setParts.push(`custom_domain_dns_verified_at = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_dns_verified_at END`);
+      setParts.push(`custom_domain_dns_provider = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_dns_provider END`);
+      setParts.push(`custom_domain_ssl_status = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN 'pending' ELSE custom_domain_ssl_status END`);
+      setParts.push(`custom_domain_ssl_verified_at = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_ssl_verified_at END`);
+      setParts.push(`custom_domain_last_checked_at = CASE WHEN custom_domain IS DISTINCT FROM ${domainParam} THEN NULL ELSE custom_domain_last_checked_at END`);
+    }
     set('logo_url',         logoUrl);
     set('primary_color',    primaryColor);
     set('background_color', backgroundColor);
@@ -900,6 +1050,53 @@ router.put('/tenants/:id/modules', async (req, res) => {
   } catch (err) {
     logger.error('[Admin/modules put] Failure:', err);
     return sendError(res, ERROR_CODES.SERVER, 'Failed to update modules', 500);
+  }
+});
+
+/**
+ * GET /tenants/:id/operational-companies
+ * Lists tenant-local companies so Platform Admin can select the SMTP owner explicitly.
+ */
+router.get('/tenants/:id/operational-companies', async (req, res) => {
+  if (!isValidTenantId(req.params.id)) {
+    return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+  }
+  try {
+    const c = getCentral();
+    const tenantRows = await c.$queryRaw`
+      SELECT plan, db_url, db_mode, schema_name, storage_tier, storage_status,
+             local_db_type, local_db_host, local_db_port, local_db_name,
+             local_db_user, local_db_pass
+      FROM tenants
+      WHERE id = ${req.params.id}::uuid AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!tenantRows.length) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found', 404);
+    const dbUrl = resolveAdminTenantDbUrl(tenantRows[0]);
+    if (!dbUrl) return sendSuccess(res, { companies: [] });
+
+    const tenantDb = new PrismaClient({ datasources: { db: { url: dbUrl } } });
+    try {
+      const companies = await tenantDb.companies.findMany({
+        where: { deleted_at: null },
+        select: { id: true, name: true, legal_name: true, is_active: true },
+        orderBy: { name: 'asc' },
+        take: 100,
+      });
+      return sendSuccess(res, {
+        companies: companies.map((company) => ({
+          id: company.id,
+          name: company.name,
+          legalName: company.legal_name,
+          isActive: company.is_active,
+        })),
+      });
+    } finally {
+      await tenantDb.$disconnect();
+    }
+  } catch (err) {
+    logger.error('[Admin/operational companies] Failure:', err);
+    return sendError(res, ERROR_CODES.SERVER, 'Failed to load operational companies', 500);
   }
 });
 
@@ -1423,6 +1620,8 @@ router.get('/tenants/:id/migration-preview', async (req, res) => {
     });
     const inventory = await inspectTenantMigration({
       databaseUrl: source.databaseUrl,
+      centralDatabaseUrl: process.env.CENTRAL_DATABASE_URL,
+      centralSchema: 'public',
       tenantId,
       gstin: tenant.gstin,
       pan: tenant.pan,

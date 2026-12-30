@@ -43,7 +43,7 @@ test('plan catalog mutations can share the caller transaction with audit logging
 test('pricing, discount and promo mutations reuse a supplied transaction', async () => {
   const tx = makeTransaction();
   await plansService.saveModulePricing({ payroll: { price_paise: 5000, type: 'per_employee' } }, tx);
-  await plansService.saveDiscounts({ tenure: [], bundle: {} }, tx);
+  await plansService.saveDiscounts({ tenure: [], bundle: { trigger_count: 3, pct: 0, is_stackable: false } }, tx);
   await plansService.savePromoCode({
     code: 'TXTEST',
     type: 'percent',

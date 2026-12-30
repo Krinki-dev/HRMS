@@ -14,7 +14,7 @@ function appError(code, message, status = 400) {
 
 function normalizeProvider(provider) {
   const p = String(provider || '').trim().toLowerCase();
-  return p === 'gdrive' || p === 'onedrive' ? p : null;
+  return ['gdrive', 'onedrive', 'hrms'].includes(p) ? p : null;
 }
 
 function getRequiredFields(provider) {
@@ -24,6 +24,7 @@ function getRequiredFields(provider) {
   if (provider === 'onedrive') {
     return ['clientId', 'clientSecret'];
   }
+  if (provider === 'hrms') return [];
   return [];
 }
 
@@ -40,6 +41,7 @@ function hasStoredCredentials(cfg, provider) {
   if (provider === 'onedrive') {
     return !!(cfg.onedrive_client_id_enc && cfg.onedrive_client_secret_enc);
   }
+  if (provider === 'hrms') return true;
   return false;
 }
 
@@ -81,7 +83,7 @@ async function getDeletionReadiness(centralDb, tenantId) {
 async function upsertBackupConfigForTenant(centralDb, tenantId, backupConfig) {
   const provider = normalizeProvider(backupConfig?.provider);
   if (!provider) {
-    throw appError('BACKUP_PROVIDER_REQUIRED', 'Backup provider is required (gdrive or onedrive)', 400);
+    throw appError('BACKUP_PROVIDER_REQUIRED', 'Backup provider is required (gdrive, onedrive or hrms)', 400);
   }
 
   const missing = getMissingFields(provider, backupConfig);
@@ -105,17 +107,26 @@ async function upsertBackupConfigForTenant(centralDb, tenantId, backupConfig) {
     data.onedrive_tenant_id = null;
     data.onedrive_client_secret_enc = null;
     data.onedrive_folder_path = null;
-  } else {
+  } else if (provider === 'onedrive') {
     data.onedrive_client_id_enc = encrypt(String(backupConfig.clientId).trim());
     data.onedrive_client_secret_enc = encrypt(String(backupConfig.clientSecret).trim());
     data.onedrive_tenant_id = String(backupConfig.tenantId || 'common').trim() || 'common';
     data.onedrive_folder_path = String(backupConfig.folderPath || '/HRMS_Backups').trim() || '/HRMS_Backups';
-
     data.gdrive_client_id_enc = null;
     data.gdrive_client_secret_enc = null;
     data.gdrive_refresh_token_enc = null;
     data.gdrive_folder_id = null;
     data.gdrive_folder_name = null;
+  } else {
+    data.gdrive_client_id_enc = null;
+    data.gdrive_client_secret_enc = null;
+    data.gdrive_refresh_token_enc = null;
+    data.gdrive_folder_id = null;
+    data.gdrive_folder_name = null;
+    data.onedrive_client_id_enc = null;
+    data.onedrive_tenant_id = null;
+    data.onedrive_client_secret_enc = null;
+    data.onedrive_folder_path = null;
   }
 
   await centralDb.backup_config.upsert({
@@ -135,7 +146,7 @@ async function ensureBackupConfig(centralDb, tenantId, backupConfigInput) {
   if (!cfg || !cfg.enabled || !provider || !hasStoredCredentials(cfg, provider)) {
     throw appError(
       'BACKUP_CREDENTIALS_REQUIRED',
-      'Backup credentials are not configured. Please provide Google Drive or OneDrive credentials first.',
+      'Backup storage is not configured. Select HRMS Managed Storage, Google Drive or OneDrive.',
       400
     );
   }

@@ -4,6 +4,8 @@ const ctrl    = require('./leave.controller');
 const auth    = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
+const requireTrustedHRDataAccess = require('../../shared/middleware/requireTrustedHRDataAccess');
+const requireAttendancePolicyAdminRole = require('../../shared/middleware/requireAttendancePolicyAdminRole');
 const { checkPermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 
 router.use(auth);
@@ -15,11 +17,11 @@ router.get('/calendar',                   checkPermission('leave', 'view'), ctrl
 router.get('/',                           checkPermission('leave', 'view'), ctrl.list);
 router.get('/my',                         ctrl.myApplications);
 router.get('/balances',                   ctrl.getBalances);
-router.get('/balances/all',               checkPermission('leave', 'view'),   ctrl.getAllBalances);
+router.get('/balances/all',               requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.getAllBalances);
 router.get('/types',                      ctrl.getLeaveTypes);
-router.get('/accrual-log',                checkPermission('leave', 'view'),   ctrl.accrualLog);
-router.get('/reports',                    checkPermission('leave', 'view'),   ctrl.report);
-router.get('/approvals/pending',          checkPermission('leave', 'edit'),   ctrl.getPendingApprovals);
+router.get('/accrual-log',                requireTrustedHRDataAccess, checkPermission('leave', 'view'),   ctrl.accrualLog);
+router.get('/reports',                    checkPermission('leave', 'view'), ctrl.report);
+router.get('/approvals/pending',          checkPermission('leave', 'approve'), ctrl.getPendingApprovals);
 
 router.post(
   '/apply',
@@ -39,31 +41,41 @@ router.put(
 router.put(
   '/:id/approve',
   requireSetupComplete,
-  checkPermission('leave', 'edit'),
+  checkPermission('leave', 'approve'),
   ctrl.approveLeave
 );
 router.put(
   '/:id/reject',
   requireSetupComplete,
-  checkPermission('leave', 'edit'),
+  checkPermission('leave', 'approve'),
   ctrl.rejectLeave
+);
+
+router.put(
+  '/:id/correct',
+  requireSetupComplete,
+  checkPermission('leave', 'edit'),
+  ctrl.correctLeave
 );
 
 router.post(
   '/types',
   requireSetupComplete,
+  requireAttendancePolicyAdminRole,
   checkPermission('leave', 'create'),
   ctrl.createLeaveType
 );
 router.put(
   '/types/:id',
   requireSetupComplete,
+  requireAttendancePolicyAdminRole,
   checkPermission('leave', 'edit'),
   ctrl.updateLeaveType
 );
 router.delete(
   '/types/:id',
   requireSetupComplete,
+  requireAttendancePolicyAdminRole,
   checkPermission('leave', 'delete'),
   ctrl.deleteLeaveType
 );

@@ -67,7 +67,8 @@ export default function AttendanceDashboardPage() {
     enabled:  showBulkMark,
   });
 
-  const canManageAttendance = user?.permissions?.attendance?.edit === true;
+  const canManageAttendance = user?.permissions?.attendance?.approve === true;
+  const canMarkAttendance = user?.permissions?.attendance?.create === true;
   const { data: overtimeData, isLoading: overtimeLoading } = useQuery({
     queryKey: ['attendance-overtime-pending'],
     queryFn: attendanceApi.getOTPending,
@@ -97,6 +98,7 @@ export default function AttendanceDashboardPage() {
       toast.success('Attendance regularization approved');
       queryClient.invalidateQueries({ queryKey: ['attendance-regularization-pending'] });
       queryClient.invalidateQueries({ queryKey: ['attendance-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
     },
     onError: (error) => toast.error(error.response?.data?.message || 'Approval failed'),
   });
@@ -106,6 +108,8 @@ export default function AttendanceDashboardPage() {
       toast.success('Attendance regularization rejected');
       setRejectReasons({});
       queryClient.invalidateQueries({ queryKey: ['attendance-regularization-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
     },
     onError: (error) => toast.error(error.response?.data?.message || 'Rejection failed'),
   });
@@ -114,6 +118,8 @@ export default function AttendanceDashboardPage() {
     onSuccess: () => {
       toast.success('Overtime approved');
       queryClient.invalidateQueries({ queryKey: ['attendance-overtime-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
     },
     onError: (error) => toast.error(error.response?.data?.message || 'Overtime approval failed'),
   });
@@ -194,7 +200,7 @@ export default function AttendanceDashboardPage() {
             <input type="date" value={date} onChange={e => setDate(e.target.value)}
               className="px-4 py-2 border border-gray-200 rounded-[16px] text-sm focus:ring-2 focus:ring-blue-400 outline-none bg-white/50 backdrop-blur-sm" />
             <Button variant="outline" className="rounded-[16px]" onClick={() => setDate(new Date().toISOString().slice(0, 10))}>Today</Button>
-            <Button className="rounded-[16px]" onClick={() => setShowBulkMark(true)}>{THEME.ICONS.ADD} Mark Attendance</Button>
+            {canMarkAttendance && <Button className="rounded-[16px]" onClick={() => setShowBulkMark(true)}>{THEME.ICONS.ADD} Mark Attendance</Button>}
           </>
         }
       />
@@ -288,7 +294,7 @@ export default function AttendanceDashboardPage() {
               <div className="text-center py-10 text-gray-400 text-sm">
                 No attendance records yet for {date}
                 <div className="mt-3">
-                  <Button size="sm" onClick={() => setShowBulkMark(true)}>Mark Attendance Now</Button>
+                  {canMarkAttendance && <Button size="sm" onClick={() => setShowBulkMark(true)}>Mark Attendance Now</Button>}
                 </div>
               </div>
             ) : (
@@ -350,7 +356,7 @@ export default function AttendanceDashboardPage() {
             <div className="bg-red-50 border border-red-100 rounded-xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-semibold text-red-800 text-sm">🔴 Not Yet Marked ({notMarked.length})</h3>
-                <Button size="sm" onClick={() => setShowBulkMark(true)}>Mark Now</Button>
+                {canMarkAttendance && <Button size="sm" onClick={() => setShowBulkMark(true)}>Mark Now</Button>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {notMarked.slice(0, 20).map(e => (

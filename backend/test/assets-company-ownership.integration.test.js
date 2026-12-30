@@ -75,3 +75,21 @@ test('asset allocation return rejects a foreign-company employee reference', {
   assert.equal(created.company_id, companyA.id);
   assert.equal(created.branch_id, branchA.id);
 });
+
+
+test('asset FnF recovery requests require a positive whole-rupee amount and start pending Finance review', () => {
+  const { normalizeFnFDeductionRequest } = require('../modules/assets/assets.service')._test;
+  assert.deepEqual(normalizeFnFDeductionRequest(false, 500), { requested: false, amount: null, status: 'not_requested' });
+  assert.deepEqual(normalizeFnFDeductionRequest(true, '1250'), { requested: true, amount: 1250, status: 'pending' });
+  assert.throws(() => normalizeFnFDeductionRequest(true, 0), /INVALID_FNF_DEDUCTION_AMOUNT/);
+  assert.throws(() => normalizeFnFDeductionRequest(true, '12.5'), /INVALID_FNF_DEDUCTION_AMOUNT/);
+  assert.throws(() => normalizeFnFDeductionRequest(true, '1250xyz'), /INVALID_FNF_DEDUCTION_AMOUNT/);
+});
+
+test('asset FnF recovery review routes require the dedicated Payroll Finance permission', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const routes = fs.readFileSync(path.join(__dirname, '../modules/assets/assets.routes.js'), 'utf8');
+  assert.match(routes, /fnf-recovery\/approve.*checkPermission\('payroll', 'approve_asset_recovery'\)/);
+  assert.match(routes, /fnf-recovery\/reject.*checkPermission\('payroll', 'approve_asset_recovery'\)/);
+});

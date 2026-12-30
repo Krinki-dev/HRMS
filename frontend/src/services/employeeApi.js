@@ -5,6 +5,9 @@ export const employeeApi = {
   getEmployees: (params) => api.get('/employees', { params }).then(r => r.data),
   listDeleted: (params) => api.get('/employees/deleted', { params }).then(r => r.data),
   getOne: (id) => api.get(`/employees/${id}`).then(r => r.data),
+  getMyProfile: () => api.get('/employees/me').then(r => r.data),
+  getDocuments: (id) => api.get(`/employees/${id}/documents`).then(r => r.data),
+  getBankAccounts: (id) => api.get(`/employees/${id}/bank`).then(r => r.data),
   createVerificationLink: (id) => api.post(`/employees/${id}/verification-link`).then(r => r.data),
   revokeVerificationLink: (id) => api.post(`/employees/${id}/verification-link/revoke`).then(r => r.data),
   create: (data) => api.post('/employees', data).then(r => r.data),
@@ -93,6 +96,30 @@ export const employeeApi = {
     });
     return res.data?.data || res.data;
   },
+  commitWorkbook: async (file, mode, fileDigest, previewToken) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mode', mode);
+    form.append('fileDigest', fileDigest);
+    if (previewToken) form.append('previewToken', previewToken);
+    const res = await api.post('/employees/bulk-import/xlsx/commit', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data?.data || res.data;
+  },
+  exportWorkbook: async (params) => {
+    const res = await api.get('/employees/export.xlsx', { params, responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'employees_export.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return res.data;
+  },
+
 
   bulkImport: (rows) => api.post('/employees/bulk-import', { rows }).then(r => r.data),
 

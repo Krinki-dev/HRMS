@@ -70,16 +70,18 @@ function validateWorkbookData(schema, sheets, options = {}) {
         }
       }
       for (const [field, rule] of Object.entries(definition.fields)) {
-        const message = validateField(row[field], rule, mode);
+        const effectiveRule = mode !== 'create-only' && definition.name === 'Employees' && ['firstName', 'lastName'].includes(field)
+          ? { ...rule, required: false } : rule;
+        const message = validateField(row[field], effectiveRule, mode);
         if (message) errors.push({ sheet: definition.name, row: rowNumber, field, message });
       }
       if (definition.parent && Object.prototype.hasOwnProperty.call(definition.fields, 'recordId')) {
         const hasRecordId = !isBlank(row.recordId);
-        if (mode === 'create-only' && hasRecordId) {
-          errors.push({ sheet: definition.name, row: rowNumber, field: 'recordId', message: 'Record ID is not allowed in create-only mode' });
-        }
         if (mode === 'update-only' && !hasRecordId) {
           errors.push({ sheet: definition.name, row: rowNumber, field: 'recordId', message: 'Record ID is required in update-only mode' });
+        }
+        if (mode === 'create-only' && hasRecordId) {
+          errors.push({ sheet: definition.name, row: rowNumber, field: 'recordId', message: 'Record ID cannot be supplied in create-only mode' });
         }
       }
       const key = row[definition.key];

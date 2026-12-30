@@ -1,6 +1,5 @@
 ﻿import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { leaveApi } from '../../services/attendanceLeaveApi';
 import { Avatar, Spinner, Button, PageHeader, Modal } from '../../components/ui/Common';
@@ -18,8 +17,12 @@ export function LeaveApprovalsPage() {
 
   const approveMutation = useMutation({
     mutationFn: ({ id, comment }) => leaveApi.approve(id, comment),
-    onSuccess: () => { toast.success('Leave approved!'); queryClient.invalidateQueries(['leave-approvals']); },
-    onError: () => toast.error('Failed.'),
+    onSuccess: () => {
+      toast.success('Leave approved!');
+      queryClient.invalidateQueries(['leave-approvals']);
+      queryClient.invalidateQueries(['leave-dashboard']);
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to approve leave.'),
   });
 
   const rejectMutation = useMutation({
@@ -29,7 +32,9 @@ export function LeaveApprovalsPage() {
       setRejectModal({ open: false, id: null });
       setRejectReason('');
       queryClient.invalidateQueries(['leave-approvals']);
+      queryClient.invalidateQueries(['leave-dashboard']);
     },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to reject leave.'),
   });
 
   const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—';

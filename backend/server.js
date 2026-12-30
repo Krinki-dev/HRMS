@@ -124,6 +124,60 @@ app.use((req, res, next) => {
 });
 
 app.get('/health', (_req, res) => res.json({ success: true, message: `${THEME.ICONS.SUCCESS} HRMS System Online` }));
+
+// Readiness is distinct from liveness: traffic should not be routed until the
+// central control-plane database and required authentication secrets are ready.
+app.get('/ready', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const checks = {
+    environment: Boolean(
+      process.env.JWT_ACCESS_SECRET && process.env.JWT_REFRESH_SECRET && process.env.ENCRYPTION_KEY
+      && (process.env.NODE_ENV !== 'production'
+        || (process.env.JWT_ACCESS_SECRET.length >= 32
+          && process.env.JWT_REFRESH_SECRET.length >= 32
+          && process.env.ENCRYPTION_KEY.length >= 16))
+      && !['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'ENCRYPTION_KEY']
+        .some((name) => String(process.env[name] || '').includes('REPLACE_WITH'))
+    ),
+    centralDatabase: false,
+    objectStorage: false,
+  };
+  const timeoutMs = Math.max(500, Math.min(Number(process.env.READINESS_CHECK_TIMEOUT_MS) || 3000, 10000));
+  const withTimeout = async (operation, code) => {
+    let timeout;
+    try {
+      await Promise.race([operation, new Promise((_, reject) => {
+        timeout = setTimeout(() => { const error = new Error(code); error.code = code; reject(error); }, timeoutMs);
+        timeout.unref?.();
+      })]);
+      return true;
+    } finally { if (timeout) clearTimeout(timeout); }
+  };
+
+  if (checks.environment) {
+    try {
+      const { centralPrisma } = require('./shared/utils/centralPrisma');
+      checks.centralDatabase = await withTimeout(centralPrisma.$queryRaw`SELECT 1`, 'READINESS_CENTRAL_DB_TIMEOUT');
+    } catch (error) {
+      const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'CHECK_FAILED';
+      logger.warn('[Readiness] Central database check failed', { code });
+    }
+    try {
+      // Read-only probe: readiness must never create buckets or mutate storage.
+      checks.objectStorage = await withTimeout(minio.minioClient.bucketExists(minio.BUCKET_NAME), 'READINESS_OBJECT_STORAGE_TIMEOUT');
+    } catch (error) {
+      const code = /^[A-Z0-9_]{1,64}$/.test(String(error?.code || '')) ? error.code : 'CHECK_FAILED';
+      logger.warn('[Readiness] Object storage check failed', { code });
+    }
+  }
+
+  const ready = Object.values(checks).every(Boolean);
+  return res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: ready ? 'ready' : 'not_ready',
+    checks,
+  });
+});
 // Employee photos must be delivered only through the authenticated,
 // company-scoped /employees/:id/photo controller; never expose their disk path.
 app.use('/uploads/employees', (_req, res) => res.status(404).end());

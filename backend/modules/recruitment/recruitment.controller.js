@@ -12,7 +12,10 @@ const wrap = (fn) => async (req, res) => {
     if (e.message === 'NOT_FOUND')              return sendError(res, ERROR_CODES.NOT_FOUND, 'Not found.', 404);
     if (e.code === 'P2034') return sendError(res, ERROR_CODES.CONFLICT, 'This Recruitment record changed concurrently. Refresh and retry.', 409);
     if (e.message === 'CANNOT_EDIT')            return sendError(res, ERROR_CODES.VALIDATION, 'Cannot edit in current status.');
+    if (e.message === 'REQUISITION_CREATOR_CANNOT_APPROVE') return sendError(res, ERROR_CODES.FORBIDDEN, 'The requisition creator cannot approve or reject their own request.', 403);
+    if (e.message === 'REQUISITION_NOT_PENDING' || e.message === 'REQUISITION_STATE_CHANGED') return sendError(res, ERROR_CODES.CONFLICT, 'This requisition is no longer pending approval. Refresh and retry.', 409);
     if (e.message === 'INVALID_STAGE')          return sendError(res, ERROR_CODES.VALIDATION, 'Invalid pipeline stage.');
+    if (['INVALID_STAGE_TRANSITION', 'CANDIDATE_TERMINAL', 'JOINED_REQUIRES_CONVERSION', 'CANDIDATE_STAGE_CHANGED', 'NO_STAGE_CHANGE'].includes(e.message)) return sendError(res, ERROR_CODES.CONFLICT, 'This candidate cannot move to the requested stage. Refresh and retry.', 409);
     if (e.message === 'REQUISITION_NOT_APPROVED') return sendError(res, ERROR_CODES.VALIDATION, 'Requisition must be approved before posting.');
     if (e.message === 'ALREADY_CONVERTED') return sendError(res, ERROR_CODES.VALIDATION, 'This candidate has already been converted to an employee.', 409);
     if (e.message === 'INVALID_CANDIDATE_JOB') return sendError(res, ERROR_CODES.VALIDATION, 'Candidate job does not belong to this tenant.', 400);
@@ -63,7 +66,7 @@ module.exports = {
   }),
   rejectRequisition: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);
-    sendSuccess(res, await svc.rejectRequisition(req.db, tenantId, req.params.id), 'Requisition rejected.');
+    sendSuccess(res, await svc.rejectRequisition(req.db, tenantId, req.params.id, req.user.id), 'Requisition rejected.');
   }),
   deleteRequisition: wrap(async (req, res) => {
     const tenantId = await resolveCompanyId(req);

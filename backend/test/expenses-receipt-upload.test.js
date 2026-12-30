@@ -50,7 +50,7 @@ test('Expense receipt URLs are company- and claim-bound and signed only on autho
   assert.match(routes, /router\.get\('\/claims\/:id\/items\/:itemId\/receipt',\s*can\('view'\),\s*ctrl\.getReceipt\)/);
   assert.match(service, /validateExpenseReceiptObjectKey\(companyId, item\.receiptUrl\)/);
   assert.match(service, /minio\.minioClient\.statObject\(minio\.BUCKET_NAME, item\.receiptUrl\)/);
-  assert.match(service, /getReceiptUrl:\s*async\s*\(db, companyId, claimId, itemId\)/);
+  assert.match(service, /getReceiptUrl:\s*async\s*\(db, companyId, claimId, itemId, actor = \{\}\)/);
   assert.match(service, /getPresignedUrl\(item\.receipt_url, expiresInSeconds\)/);
   assert.match(frontendApi, /fd\.append\('file', file\)/);
   assert.match(frontendApi, /api\.post\('\/expenses\/upload', fd\)/);

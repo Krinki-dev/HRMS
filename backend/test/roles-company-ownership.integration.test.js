@@ -9,6 +9,8 @@ test('roles and user-role assignments cannot cross company boundaries', {
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
   const roles = require('../modules/roles/roles.service');
+  let userC = null;
+  let globalSuperAdmin = null;
   t.after(() => db.$disconnect());
 
   const companyA = await db.companies.create({ data: { name: 'Role Isolation A' } });
@@ -24,8 +26,8 @@ test('roles and user-role assignments cannot cross company boundaries', {
   });
 
   t.after(async () => {
-    await db.users.deleteMany({ where: { id: { in: [userA.id, userB.id] } } });
-    await db.roles.deleteMany({ where: { id: { in: [roleA.id, roleB.id, globalRole.id] } } });
+    await db.users.deleteMany({ where: { id: { in: [userA.id, userB.id, ...(userC ? [userC.id] : [])] } } });
+    await db.roles.deleteMany({ where: { id: { in: [roleA.id, roleB.id, globalRole.id, ...(globalSuperAdmin ? [globalSuperAdmin.id] : [])] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
@@ -44,6 +46,13 @@ test('roles and user-role assignments cannot cross company boundaries', {
   const reassigned = await db.users.findUnique({ where: { id: userA.id }, select: { role_id: true } });
   assert.equal(reassigned.role_id, globalRole.id);
 
+  globalSuperAdmin = await db.roles.create({ data: { company_id: null, name: 'Super Admin', permissions: '{}', is_system: true } });
+  userC = await db.users.create({ data: { company_id: companyA.id, role_id: roleA.id, email: 'role-user-c@example.test', password_hash: 'test-only-hash' } });
+  await assert.rejects(() => roles.assignRole(db, companyA.id, userA.id, roleA.id, { actorUserId: userA.id, actorRole: { name: 'HR Admin', is_system: true } }), { message: 'SELF_ROLE_ASSIGNMENT_FORBIDDEN' });
+  await assert.rejects(() => roles.assignRole(db, companyA.id, userC.id, globalSuperAdmin.id, { actorUserId: userA.id, actorRole: { name: 'HR Admin', is_system: true } }), { message: 'SYSTEM_ROLE_ASSIGNMENT_FORBIDDEN' });
+  await roles.assignRole(db, companyA.id, userC.id, globalSuperAdmin.id, { actorUserId: userA.id, actorRole: { name: 'Super Admin', is_system: true } });
+  await assert.rejects(() => roles.create(db, companyA.id, { name: 'Escalating Role', permissions: { payroll: { delete: true } } }, { settings: { create: true } }), { message: 'ROLE_PERMISSION_ESCALATION' });
+  await assert.rejects(() => roles.update(db, companyA.id, roleA.id, { permissions: { settings: { view: true }, payroll: { delete: true } } }, { settings: { view: true, edit: true } }), { message: 'ROLE_PERMISSION_ESCALATION' });
   await roles.remove(db, companyA.id, roleA.id);
   const removedRole = await db.roles.findUnique({ where: { id: roleA.id }, select: { deleted_at: true } });
   assert.ok(removedRole.deleted_at);

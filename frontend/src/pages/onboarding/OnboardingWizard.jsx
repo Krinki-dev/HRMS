@@ -155,13 +155,13 @@ export default function OnboardingWizard({ onComplete }) {
 
   // PhonePe is a deferred provider. The launch onboarding flow accepts Razorpay only.
 
-  async function handlePlanNext({ planSlug, selectedAddons, billingMonths, renewalMode = 'manual', promoCode, priceResult, startTrial, method }) {
+  async function handlePlanNext({ planSlug, selectedAddons, billingMonths, renewalMode = 'manual', promoCode, priceResult, startTrial, method, retentionYears = 8 }) {
     try {
       if (startTrial) {
         // Free trial path — no payment
         await api.post('/platform/subscribe/trial', {
           planSlug,
-          selectedAddons,
+          selectedAddons: selectedAddons.filter((module) => module !== 'backup_retention_extension'),
           billingMonths: 1,
           renewalMode,
         });
@@ -191,6 +191,7 @@ export default function OnboardingWizard({ onComplete }) {
         planSlug,
         selectedAddons,
         billingMonths,
+        retentionYears,
         renewalMode,
         promoCode,
         employeeCount: 0,
@@ -220,7 +221,7 @@ export default function OnboardingWizard({ onComplete }) {
         handler:     async function (response) {
           try {
             await api.post('/platform/subscribe/verify', {
-              planSlug, billingMonths, renewalMode, selectedAddons, promoCode,
+              planSlug, billingMonths, renewalMode, selectedAddons, retentionYears, promoCode,
               razorpay_payment_id:  response.razorpay_payment_id,
               razorpay_order_id:    response.razorpay_order_id,
               razorpay_signature:   response.razorpay_signature,

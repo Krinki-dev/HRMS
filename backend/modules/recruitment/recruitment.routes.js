@@ -23,8 +23,8 @@ router.get ('/requisitions',             can('view'),   ctrl.listRequisitions);
 router.get ('/requisitions/:id',         can('view'),   ctrl.getRequisition);
 router.post('/requisitions',             can('create'), ctrl.createRequisition);
 router.put ('/requisitions/:id',         can('edit'),   ctrl.updateRequisition);
-router.put ('/requisitions/:id/approve', can('edit'),   ctrl.approveRequisition);
-router.put ('/requisitions/:id/reject',  can('edit'),   ctrl.rejectRequisition);
+router.put ('/requisitions/:id/approve', can('approve'), ctrl.approveRequisition);
+router.put ('/requisitions/:id/reject',  can('approve'), ctrl.rejectRequisition);
 router.delete('/requisitions/:id',       can('delete'), ctrl.deleteRequisition);
 
 router.get ('/jobs',                     can('view'),   ctrl.listJobs);

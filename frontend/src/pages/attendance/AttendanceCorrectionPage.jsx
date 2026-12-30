@@ -39,6 +39,14 @@ const LEAVE_STATUSES = [
   { value: 'cancelled', label: 'Cancelled' },
 ];
 
+const getLeaveCorrectionStatuses = (currentStatus) => {
+  if (currentStatus === 'pending') return LEAVE_STATUSES;
+  if (currentStatus === 'approved') {
+    return LEAVE_STATUSES.filter(({ value }) => ['approved', 'cancelled'].includes(value));
+  }
+  return LEAVE_STATUSES.filter(({ value }) => value === currentStatus);
+};
+
 function AuditTrail({ module, recordId }) {
   const { data, isLoading } = useQuery({
     queryKey: ['audit', module, recordId],
@@ -367,7 +375,7 @@ export default function AttendanceCorrectionPage() {
             <Select
               label="New Status"
               required
-              options={editModal.type === 'attendance' ? ATTENDANCE_STATUSES : LEAVE_STATUSES}
+              options={editModal.type === 'attendance' ? ATTENDANCE_STATUSES : getLeaveCorrectionStatuses(editModal.record.status)}
               value={newStatus}
               onChange={e => setNewStatus(e.target.value)}
             />

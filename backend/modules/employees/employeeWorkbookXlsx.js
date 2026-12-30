@@ -106,13 +106,20 @@ function buildEmployeeWorkbook(schema, suppliedSheets = SAMPLE_ROWS, options = {
         ['Import key', 'Employee Code links all employee detail sheets.'],
         ['Sample row', 'Delete or replace EMP-SAMPLE-001 before importing.'],
         ['Dates', 'Use YYYY-MM-DD format.'],
-        ['Sensitive data', 'Do not enter Aadhaar number, OTP, share phrase, PAN, bank credentials, or document images.'],
+        ['Sensitive data', 'Do not enter Aadhaar number, OTP, share phrase, PAN, bank credentials, disability/medical evidence, or document images.'],
         ['Bank details', 'BankDetails is omitted by default and requires a separate sensitive-data permission.'],
         ['Identity verification', 'Aadhaar verification status is determined by the HRMS server, never by workbook text.'],
         ['Read-only sheets', 'Keep IdentityVerification, EmploymentLifecycle, DocumentsIndex, and ReferenceData empty; these are handled by separate authorized workflows.'],
+        ['Create-only rule', 'Existing employee and child records are never overwritten. Duplicate employee codes or duplicate address types are rejected and the entire import rolls back.'],
+        ['Workbook limits', 'A single commit supports up to 1,000 employees and 5,000 total data rows. XLSX export includes up to 2,000 matching employees.'],
         ['Employment lifecycle', 'Do not import transfers, exits, rehires, status changes, date of leaving, or confirmation dates through this workbook.'],
-        ['Date of joining', 'Date of Joining can be set only for create-only imports; it cannot be changed for existing employees.'],
-        ['Import safety', 'This workbook currently supports non-mutating validation preview only. No employee records are created or updated.'],
+        ['Supported import sheets', 'Employees, ContactDetails, Addresses, Family, Education and PreviousEmployment. Each detail row must reference an Employee Code in this workbook.'],
+        ['Date of joining', 'Date of Joining can be set for create-only imports and newly created upsert rows; it cannot be changed for existing employees.'],
+        ['Update-only', 'Updates existing employees only. Child rows must retain their Record ID from Export XLSX. A different user with Employees Edit permission approves and commits.'],
+        ['Upsert', 'Creates missing employees and updates Employee Code matches. Child rows update by Record ID; rows without Record ID are matched by defined employee-scoped natural keys or created when no match exists. A different user approves and commits.'],
+        ['Record IDs', 'Export XLSX includes Record IDs for Addresses, Family, Education and PreviousEmployment. Keep these IDs when updating existing child rows.'],
+        ['Blank cells', 'Blank optional employee and child-detail values preserve existing values during update/upsert. Use the employee edit screen to clear a value.'],
+        ['Import safety', 'Create-only, update-only and upsert are committed atomically. Every import requires a different user with Employees Edit permission; approval expires after 15 minutes.']
       ],
     });
   }

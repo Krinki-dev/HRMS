@@ -1,6 +1,23 @@
 ﻿const svc = require('./attendance.service');
 const eventNotifier = require('../notifications/event-notifier.service');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
+const { resolveEmployeeDataScope, MANAGER_ROLES } = require('../../shared/utils/employeeDataScope');
+
+const resolveAttendanceScope = async (req) => {
+  const scope = await resolveEmployeeDataScope(req.db, req.user.companyId, {
+    employeeId: req.user.employeeId,
+    operationalUser: req.operationalUser,
+    isPlatformAdmin: req.user.is_platform_admin === true,
+  });
+  return {
+    employeeIds: scope.isHR ? null : scope.employeeIds,
+    approvalEmployeeIds: scope.isHR
+      ? null
+      : (MANAGER_ROLES.has(scope.roleName)
+        ? scope.employeeIds.filter((id) => id !== req.user.employeeId)
+        : []),
+  };
+};
 
 function handleShiftError(res, error) {
   if (error.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Shift not found.', 404);
@@ -13,13 +30,23 @@ function handleShiftError(res, error) {
 
 const ctrl = {
   dashboard: async (req, res) => {
-    try { sendSuccess(res, await svc.dashboard(req.db, req.user.companyId, req.query.date)); }
+    try { sendSuccess(res, await svc.dashboard(req.db, req.user.companyId, req.query.date, {
+        employeeId: req.user.employeeId,
+        operationalUser: req.operationalUser,
+        isPlatformAdmin: req.user.is_platform_admin === true,
+      })); }
     catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed to load dashboard.', 500); }
   },
 
   list: async (req, res) => {
-    try { sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query)); }
-    catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed to fetch records.', 500); }
+    try {
+      const scope = await resolveAttendanceScope(req);
+      sendSuccess(res, await svc.list(req.db, req.user.companyId, req.query, scope.employeeIds));
+    }
+    catch (e) {
+      if (e.message === 'INVALID_DATE_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Provide a valid from/to date range.', 400);
+      sendError(res, ERROR_CODES.SERVER, 'Failed to fetch records.', 500);
+    }
   },
 
   getToday: async (req, res) => {
@@ -54,7 +81,10 @@ const ctrl = {
   },
 
   getUnmarked: async (req, res) => {
-    try { sendSuccess(res, await svc.getUnmarked(req.db, req.user.companyId, req.query.date)); }
+    try {
+      const scope = await resolveAttendanceScope(req);
+      sendSuccess(res, await svc.getUnmarked(req.db, req.user.companyId, req.query.date, scope.employeeIds));
+    }
     catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
   },
 
@@ -62,7 +92,11 @@ const ctrl = {
     try {
       const { date, records } = req.body;
       if (!date || !records?.length) return sendError(res, ERROR_CODES.VALIDATION, 'Date and records are required.');
-      const result = await svc.bulkMark(req.db, req.user.companyId, req.user.id, { date, records });
+      const scope = await resolveAttendanceScope(req);
+      if (Array.isArray(scope.employeeIds) && records.some((record) => !scope.employeeIds.includes(record.employeeId))) {
+        return sendError(res, ERROR_CODES.FORBIDDEN, 'You can only mark attendance for employees in your permitted scope.', 403);
+      }
+      const result = await svc.bulkMark(req.db, req.user.companyId, req.user.id, { date, records }, scope.employeeIds);
       sendSuccess(
         res,
         result,
@@ -80,11 +114,15 @@ const ctrl = {
   },
 
   updateRecord: async (req, res) => {
-    try { sendSuccess(res, await svc.updateRecord(req.db, req.params.id, req.user.companyId, req.body)); }
+    try {
+      const scope = await resolveAttendanceScope(req);
+      sendSuccess(res, await svc.updateRecord(req.db, req.params.id, req.user.companyId, req.user.id, req.body, scope.employeeIds));
+    }
     catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Record not found.', 404);
       if (e.message === 'INVALID_STATUS') return sendError(res, ERROR_CODES.VALIDATION, 'Attendance status is invalid.', 400);
       if (e.message === 'INVALID_TIME_RANGE') return sendError(res, ERROR_CODES.VALIDATION, 'Check-out must be later than check-in; both times must be supplied together.', 400);
+      if (e.message === 'CORRECTION_REASON_REQUIRED') return sendError(res, ERROR_CODES.VALIDATION, 'A correction reason is required.', 400);
       sendError(res, ERROR_CODES.SERVER, 'Update failed.', 500);
     }
   },
@@ -105,13 +143,17 @@ const ctrl = {
   },
 
   getPendingRegularizations: async (req, res) => {
-    try { sendSuccess(res, await svc.getPendingRegularizations(req.db, req.user.companyId, req.user.id)); }
+    try {
+      const scope = await resolveAttendanceScope(req);
+      sendSuccess(res, await svc.getPendingRegularizations(req.db, req.user.companyId, scope.approvalEmployeeIds));
+    }
     catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
   },
 
   approveRegularization: async (req, res) => {
     try {
-      await svc.approveRegularization(req.db, req.params.id, req.user.companyId, req.user.id);
+      const scope = await resolveAttendanceScope(req);
+      await svc.approveRegularization(req.db, req.params.id, req.user.companyId, req.user.id, scope.approvalEmployeeIds);
       eventNotifier.notifyRegularizationDecision({
         db: req.db,
         tenantId: req.user.centralTenantId,
@@ -129,7 +171,8 @@ const ctrl = {
 
   rejectRegularization: async (req, res) => {
     try {
-      await svc.rejectRegularization(req.db, req.params.id, req.user.companyId, req.user.id, req.body.reason);
+      const scope = await resolveAttendanceScope(req);
+      await svc.rejectRegularization(req.db, req.params.id, req.user.companyId, req.user.id, req.body.reason, scope.approvalEmployeeIds);
       eventNotifier.notifyRegularizationDecision({
         db: req.db,
         tenantId: req.user.centralTenantId,
@@ -148,7 +191,10 @@ const ctrl = {
   },
 
   getPendingOvertime: async (req, res) => {
-    try { sendSuccess(res, await svc.getPendingOvertime(req.db, req.user.companyId)); }
+    try {
+      const scope = await resolveAttendanceScope(req);
+      sendSuccess(res, await svc.getPendingOvertime(req.db, req.user.companyId, scope.approvalEmployeeIds));
+    }
     catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
   },
 
@@ -156,7 +202,8 @@ const ctrl = {
     try {
       const { type } = req.body;
       if (!['pay', 'comp_off'].includes(type)) return sendError(res, ERROR_CODES.VALIDATION, 'Type must be pay or comp_off.');
-      await svc.approveOvertime(req.db, req.params.id, req.user.companyId, { type });
+      const scope = await resolveAttendanceScope(req);
+      await svc.approveOvertime(req.db, req.params.id, req.user.companyId, { type }, scope.approvalEmployeeIds);
       sendSuccess(res, null, `Overtime approved as ${type === 'pay' ? 'payment' : 'comp off'}.`);
     } catch (e) {
       if (e.message === 'NOT_FOUND') return sendError(res, ERROR_CODES.NOT_FOUND, 'Overtime record not found.', 404);
@@ -178,17 +225,17 @@ const ctrl = {
     try {
       const { name, startTime, endTime } = req.body;
       if (!name || !startTime || !endTime) return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time, and end time are required.');
-      sendSuccess(res, await svc.createShift(req.db, req.user.companyId, req.body), 'Shift created.', 201);
+      sendSuccess(res, await svc.createShift(req.db, req.user.companyId, req.body, { userId: req.user.id, ipAddress: req.ip }), 'Shift created.', 201);
     } catch (e) { return handleShiftError(res, e); }
   },
 
   updateShift: async (req, res) => {
-    try { sendSuccess(res, await svc.updateShift(req.db, req.params.id, req.user.companyId, req.body)); }
+    try { sendSuccess(res, await svc.updateShift(req.db, req.params.id, req.user.companyId, req.body, { userId: req.user.id, ipAddress: req.ip })); }
     catch (e) { return handleShiftError(res, e); }
   },
 
   deleteShift: async (req, res) => {
-    try { sendSuccess(res, await svc.deleteShift(req.db, req.params.id, req.user.companyId), 'Shift deleted.'); }
+    try { sendSuccess(res, await svc.deleteShift(req.db, req.params.id, req.user.companyId, { userId: req.user.id, ipAddress: req.ip }), 'Shift deleted.'); }
     catch (e) { return handleShiftError(res, e); }
   },
 
@@ -222,7 +269,8 @@ const ctrl = {
     try {
       const { month, year } = req.query;
       if (!month || !year) return sendError(res, ERROR_CODES.VALIDATION, 'Month and year are required.');
-      sendSuccess(res, await svc.monthlyReport(req.db, req.user.companyId, month, year));
+      const scope = await resolveAttendanceScope(req);
+      sendSuccess(res, await svc.monthlyReport(req.db, req.user.companyId, month, year, scope.employeeIds));
     } catch (e) { sendError(res, ERROR_CODES.SERVER, 'Failed.', 500); }
   },
 };

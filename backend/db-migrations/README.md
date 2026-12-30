@@ -246,3 +246,146 @@ Run this utility once per tenant database with the corresponding tenant's local 
 ### Execution boundary
 
 The repository's existing tenant Prisma migration history is a legacy SQL Server baseline and is not a valid PostgreSQL migration baseline. Do not place this operational SQL in the legacy `backend/prisma/migrations     11223` directory and do not use `prisma migrate reset`. This feature migration is maintained under `backend/db-migrations` and is applied only with the guarded tenant-operational command above, after baseline/backup/role review. No database execution, tests, CI, runtime verification, deployment or customer-data movement was performed for this change.
+
+
+## Tenant migration worker lease state (2026-12-24)
+
+`20261224213000_tenant_migration_job_state.sql` adds mutable worker phase/lease state beside the immutable `tenant_migration_jobs` inventory audit row. It is a **Central / Platform PostgreSQL migration only**. The same table and Platform Admin RLS policy are included in `backend/prisma/central_schema.sql` for fresh installs, and the Prisma model is in `backend/prisma/central.prisma`.
+
+- The immutable parent row remains the source inventory/blocker snapshot; retries and heartbeats update only the one-to-one state row.
+- A job can be queued only when the parent inventory explicitly has `copyAllowed=true`, status `inventory_only`, and an empty blocker list. Current previews still report `copyAllowed=false`, so no current job can be enqueued.
+- Worker leases use a random one-time token; only its SHA-256 digest is stored. Claims use `FOR UPDATE SKIP LOCKED`, leases expire, and another worker can reclaim an expired `copying`/`verifying` job.
+- Worker transitions stop at `cutover_ready` and release the lease. This code does not perform copy, cutover, completion or rollback; those require a separately approved engine and owner action.
+- The lease service is not wired to a background worker or public route. No production migration or job execution has been performed.
+
+Before applying the migration to any Central database, verify a restorable backup, the exact Central target, migration role and RLS application role. Do not run it against a tenant operational database.
+
+
+## Owner-approved release migration policy (2026-12-27)
+
+The owner selected **Option A**: database migrations are versioned and run as a release step before the new application version receives traffic. A migration failure must stop the release; application instances must not run DDL as part of ordinary server startup.
+
+### Release-stage separation now in source
+
+- Both Railway configuration files run the existing Central schema migration script through `deploy.preDeployCommand`.
+- Their `startCommand` now starts only `server.js`; it does not execute migrations on every application instance/restart.
+- The backend `Procfile` declares the same script as a one-time `release` process and keeps the `web` process migration-free.
+- `backend/test/migration-release-stage.test.js` protects these configuration boundaries.
+
+### Important implementation boundary
+
+This is the first release-lifecycle correction, **not completion of the full Option A migration system**. The current `apply_canonical_schema_migration.js` still applies one legacy Central SQL file; it is not yet a complete immutable migration ledger for every Central and tenant Operational migration. The Operational Prisma baseline remains review-only because the generated relational schema does not include the complete RLS/policy/function/trigger/grant security bootstrap. Do not treat it as a deployable fresh-install or populated-database upgrade.
+
+The old `backend/db-migrations` directory contains Central, tenant-operational, diagnostic and historical files. It must not be swept into one automatic batch. Each future migration must declare its target (Central or Operational), use an immutable timestamped version, be checksum-tracked, and have disposable PostgreSQL clean-install/upgrade coverage. Operational migrations must be applied to the correct tenant database(s), not to the Central database.
+
+For an existing installation, the release process must first establish schema equivalence and migration history. A baseline may be adopted only after a verified backup and an explicit comparison proves that the database already contains the baseline's effects. Never mark a migration applied merely to bypass a failure. Rollback planning must use a tested forward fix or verified restore; generic down-SQL is not assumed safe.
+
+No database was migrated and no deployment was performed as part of this code change.
+
+
+## Operational Finance-approved asset recovery
+
+`operational/20261227090000_asset_fnf_recovery_finance_approval.sql` adds Finance review
+metadata to returned asset allocations and an approved-recovery snapshot to Full & Final.
+Existing flagged amounts are moved to pending review, never auto-approved. The migration
+targets one Operational PostgreSQL schema only and must not be run against Central.
+It is not automatically executed by the current release hook.
+
+
+## Versioned release migration runner (code groundwork)
+
+`backend/scripts/migration-runner.js` is the checksum-tracked runner for separate
+Central and Operational streams. It requires an explicit target, selects a target-specific
+direct URL, requires an explicit Operational schema, takes a PostgreSQL advisory lock,
+records successful migrations in a target-specific ledger, executes each SQL file and its
+ledger entry in one transaction, skips identical checksums, and aborts on checksum drift.
+
+- Central: `backend/db-migrations/central/` is intentionally empty until historical SQL
+  has been reconciled into an immutable ordered history and baseline adoption is verified.
+  The runner refuses an empty stream.
+- Operational: `backend/db-migrations/operational/` contains the Finance-approved asset
+  recovery migration. It targets one explicit database/schema; it is not an all-tenant
+  orchestrator.
+- Local command: `MIGRATION_SCHEMA=public node scripts/migration-runner.js --target=operational`.
+
+The runner is wired into Railway's pre-deploy/Procfile release command. Central history, complete
+Operational RLS/security bootstrap, populated-installation baseline adoption, and
+per-tenant migration orchestration are still release blockers. No database was accessed
+or modified by adding this code.
+
+
+## Per-tenant Operational release orchestration (code groundwork)
+
+`backend/scripts/migrate-all-operational.js` enumerates Central tenants whose storage
+status is `ready`, resolves each through the existing audited tenant storage resolver,
+removes Prisma-only schema URL parameters for the PostgreSQL driver, and deduplicates
+identical database/schema targets. Shared public-schema tenants are migrated once;
+dedicated schemas/databases receive separate migration histories. The runner is
+sequential and aborts on the first target failure while closing the connection pool.
+
+This is code groundwork only. It is not connected to Railway's release hook, and the
+Central history remains intentionally empty until legacy migrations and baseline adoption
+are reconciled. Customer-managed DB modes remain subject to the existing disabled-by-default
+network policy and allowlist. No live Central or tenant database was accessed.
+
+
+## Migration stream manifests
+
+The `central/manifest.json` and `operational/manifest.json` files are the explicit
+ordered allowlists for executable migrations. They reference the existing root-level SQL
+files by relative path; source SQL is not duplicated. Read-only inventory/preview scripts
+are excluded. The broad consolidated Central upgrade file is retained as legacy reference
+and excluded from the chain because it overlaps granular Central migrations. The loader
+normalizes only an outer BEGIN/COMMIT wrapper so the runner can atomically commit SQL and
+its checksum ledger row together; nested transaction control remains rejected.
+
+
+## Mandatory baseline adoption gate
+
+The runner refuses to execute any migration until the target schema has an explicit
+baseline-adoption record. First run `node scripts/migration-runner.js --target=operational
+--schema=public --print-fingerprint` and compare the fingerprint with the independently
+reviewed canonical baseline artifact. Only after exact equivalence is established may an
+operator run `--adopt-baseline --baseline-id=<approved-id>
+--baseline-version=<last-known-applied-migration-or-baseline>
+--expected-fingerprint=<sha256> --adopted-by=<reviewer>`. The baseline version must be
+`baseline` for a schema before the first manifest migration, or the exact final migration
+name whose post-migration catalog fingerprint was reviewed. The runner records checksums
+for every migration through that version so it will not replay old SQL against an existing schema. The same process applies to
+Central. This records the fingerprint and reviewer; it does not change application tables.
+
+A changed/unknown schema must not be adopted by guessing. The fingerprint covers tables,
+columns, constraints, indexes, RLS policies/flags, triggers, routines, table grants and enum
+labels. Migration ledger/baseline metadata tables are excluded from the fingerprint. No
+baseline has been adopted in this repository or against a live database.
+
+
+Schema fingerprints normalize the target schema identifier to a stable placeholder, so
+equivalent dedicated tenant schemas can be compared against the same reviewed baseline
+without treating their schema names as structural differences.
+
+
+All Operational manifest SQL must be schema-relative: use unqualified table/index/function
+names and let the runner's transaction-local `search_path` select the target tenant schema.
+Explicit `public.` qualifiers are prohibited in Operational migrations because they would
+bypass dedicated tenant schemas. Central migrations remain explicitly Central/public.
+
+
+## Exact-head disposable CI evidence
+
+At source head `027d8b8474a9ab44a182d4ce29cd8093cd09d1de`, Backend Tests passed 1,087/1,087
+with no failures/skips; Frontend Build, Tenant Migration PostgreSQL Integration and Tenant
+PostgreSQL Baseline Generation passed. The Finance asset-recovery, employee-photo-consent
+and refresh-token replay SQL migrations each ran twice successfully in disposable PostgreSQL.
+This is not evidence of a production/customer migration or baseline adoption.
+
+
+## GAP-0073 — effective-dated Leave policy and approved one-day Shift Swap
+
+Two additive tenant Operational PostgreSQL migrations are registered in
+`operational/manifest.json`:
+
+- `20261229110000_shift_swap_requests.sql` creates peer-accepted, manager-approved one-day shift swap requests and per-employee/date shift overrides.
+- `20261229113000_leave_policy_versions.sql` snapshots existing Leave policies, links historical leave applications where a matching policy date exists, and adds immutable effective-dated policy versions for new applications.
+
+Both migrations must be applied only through the existing checksum-tracked Operational release process, after the documented baseline adoption and per-tenant migration gates have been satisfied. They have **not** been executed against any database. Attendance calculations now consult an approved shift override before the standing roster; leave-day calculations use the swapped shift's week-off rules. No production data or migration state was changed by this source work.

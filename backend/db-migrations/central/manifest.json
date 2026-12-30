@@ -1,0 +1,85 @@
+{
+  "target": "central",
+  "migrations": [
+    {
+      "name": "20260606000000_rls_and_function_fix.sql",
+      "file": "../20260606_rls_and_function_fix.sql"
+    },
+    {
+      "name": "20260813000000_gst_canonical_columns_backup_config.sql",
+      "file": "../20260813_gst_canonical_columns_and_backup_config.sql"
+    },
+    {
+      "name": "20261124000100_payment_order_ledger.sql",
+      "file": "../20261124_payment_order_ledger.sql"
+    },
+    {
+      "name": "20261124000200_company_document_workflow.sql",
+      "file": "../20261124_company_document_workflow.sql"
+    },
+    {
+      "name": "20261124000300_tenant_onboarding_progress.sql",
+      "file": "../20261124_tenant_onboarding_progress.sql"
+    },
+    {
+      "name": "20261124000400_tenant_storage_lifecycle.sql",
+      "file": "../20261124_tenant_storage_lifecycle.sql"
+    },
+    {
+      "name": "20261125000100_central_kyc_tenant_isolation.sql",
+      "file": "../20261125_central_kyc_tenant_isolation.sql"
+    },
+    {
+      "name": "20261125000200_central_kyc_employee_link.sql",
+      "file": "../20261125_central_kyc_employee_link.sql"
+    },
+    {
+      "name": "20261125000300_tenant_migration_jobs.sql",
+      "file": "../20261125_tenant_migration_jobs.sql"
+    },
+    {
+      "name": "20261126000000_tenant_provisioning_leases.sql",
+      "file": "../20261126_tenant_provisioning_leases.sql"
+    },
+    {
+      "name": "20261128000000_central_rls_policy_completion.sql",
+      "file": "../20261128_central_rls_policy_completion.sql"
+    },
+    {
+      "name": "20261207000000_platform_admin_audit_logs.sql",
+      "file": "../20261207_platform_admin_audit_logs.sql"
+    },
+    {
+      "name": "20261208000100_platform_admin_bootstrap_tokens.sql",
+      "file": "../20261208_platform_admin_bootstrap_tokens.sql"
+    },
+    {
+      "name": "20261208000200_tenant_operational_company_identity.sql",
+      "file": "../20261208_tenant_operational_company_identity.sql"
+    },
+    {
+      "name": "20261210000000_candidate_verification_sessions.sql",
+      "file": "../20261210_candidate_verification_sessions.sql"
+    },
+    {
+      "name": "20261216000000_candidate_verification_rls_policies.sql",
+      "file": "../20261216_candidate_verification_rls_policies.sql"
+    },
+    {
+      "name": "20261219000000_payment_webhook_processing_claim.sql",
+      "file": "../20261219_payment_webhook_processing_claim.sql"
+    },
+    {
+      "name": "20261224213000_tenant_migration_job_state.sql",
+      "file": "../20261224213000_tenant_migration_job_state.sql"
+    },
+    {
+      "name": "20261229000100_backup_retention_policy.sql",
+      "file": "20261229000100_backup_retention_policy.sql"
+    },
+    {
+      "name": "20261229000200_tenant_custom_domain_lifecycle.sql",
+      "file": "../20261229000200_tenant_custom_domain_lifecycle.sql"
+    }
+  ]
+}

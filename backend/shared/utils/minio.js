@@ -16,24 +16,25 @@ const minioClient = new Minio.Client({
 });
 
 const BUCKET_NAME = process.env.MINIO_BUCKET || 'hrms-files';
+const BACKUP_BUCKET_NAME = process.env.MINIO_BACKUP_BUCKET || 'hrms-backups';
 let storageReady = false;
 
-async function ensureBucket() {
+async function ensureBucket(bucketName = BUCKET_NAME) {
   validateMinioCredentials({
     nodeEnv: process.env.NODE_ENV,
     accessKey: process.env.MINIO_ACCESS_KEY,
     secretKey: process.env.MINIO_SECRET_KEY,
   });
   try {
-    const exists = await minioClient.bucketExists(BUCKET_NAME);
+    const exists = await minioClient.bucketExists(bucketName);
     if (!exists) {
-      await minioClient.makeBucket(BUCKET_NAME, process.env.MINIO_REGION || 'us-east-1');
+      await minioClient.makeBucket(bucketName, process.env.MINIO_REGION || 'us-east-1');
       
-      logger.info(`MinIO bucket '${BUCKET_NAME}' created.`);
+      logger.info(`MinIO bucket '${bucketName}' created.`)
     }
     // No public-read policy is ever granted. An empty policy keeps objects private
     // while allowing authenticated, short-lived presigned URLs to work.
-    await minioClient.setBucketPolicy(BUCKET_NAME, JSON.stringify({
+    await minioClient.setBucketPolicy(bucketName, JSON.stringify({
       Version: '2012-10-17',
       Statement: [],
     }));
@@ -124,5 +125,6 @@ module.exports = {
   deleteFiles,
   listFiles,
   BUCKET_NAME,
+  BACKUP_BUCKET_NAME,
   isStorageReady: () => storageReady,
 };

@@ -21,6 +21,10 @@ function tokenDigest(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+function hasExactlyOneMatch(rows) {
+  return Array.isArray(rows) && rows.length === 1;
+}
+
 // Recovery links must stay on a platform-controlled hostname. Custom domains
 // are only syntax-validated at registration; DNS ownership and TLS readiness
 // are not implemented yet, so they must never receive password-reset tokens.
@@ -81,7 +85,7 @@ async function requestAdminBootstrapRecovery(req, res) {
     const databaseUrl = buildRecoveryDatabaseUrl(tenant);
     tenantDb = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
     await tenantDb.$connect();
-    const admin = await tenantDb.users.findFirst({
+    const adminRows = await tenantDb.users.findMany({
       where: {
         email,
         company_id: tenant.operational_company_id,
@@ -89,8 +93,13 @@ async function requestAdminBootstrapRecovery(req, res) {
         deleted_at: null,
       },
       include: { role: { select: { name: true, company_id: true } } },
+      take: 2,
     });
-    if (!admin || admin.role?.name !== 'Super Admin' || admin.role?.company_id !== tenant.operational_company_id) {
+    if (!hasExactlyOneMatch(adminRows)) {
+      return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
+    }
+    const admin = adminRows[0];
+    if (admin.role?.name !== 'Super Admin' || admin.role?.company_id !== tenant.operational_company_id) {
       return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
     }
     const operationalCompany = await tenantDb.companies.findFirst({
@@ -105,9 +114,9 @@ async function requestAdminBootstrapRecovery(req, res) {
          AND user_id = ${admin.id}::uuid
          AND LOWER(email) = ${email}
          AND is_active = false
-       LIMIT 1
+       LIMIT 2
     `);
-    if (indexRows.length !== 1) {
+    if (!hasExactlyOneMatch(indexRows)) {
       return res.status(200).json({ success: true, message: GENERIC_MESSAGE });
     }
 
@@ -258,6 +267,16 @@ async function completeAdminBootstrapRecovery(req, res) {
       `;
       if (current.length !== 1) throw new Error('TENANT_RECOVERY_STATE_CHANGED');
 
+      const matchingIndexRows = await tx.$queryRaw`
+        SELECT id FROM central_user_index
+         WHERE company_id = ${candidate.tenant_id}::uuid
+           AND user_id = ${admin.id}::uuid
+           AND LOWER(email) = ${admin.email}
+           AND is_active = false
+         LIMIT 2
+      `;
+      if (!hasExactlyOneMatch(matchingIndexRows)) throw new Error('TENANT_ADMIN_INDEX_AMBIGUOUS');
+
       await tenantDb.users.update({
         where: { id: admin.id },
         data: { password_hash: passwordHash, is_first_login: false, token_version: { increment: 1 } },
@@ -306,4 +325,4 @@ async function completeAdminBootstrapRecovery(req, res) {
   }
 }
 
-module.exports = { requestAdminBootstrapRecovery, completeAdminBootstrapRecovery, buildRecoveryPortalUrl };
+module.exports = { requestAdminBootstrapRecovery, completeAdminBootstrapRecovery, buildRecoveryPortalUrl, hasExactlyOneMatch };

@@ -5,6 +5,7 @@ const perm   = require('../../shared/middleware/permission');
 const bcrypt = require('bcryptjs');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const requireSettingsAdminRole = require('../../shared/middleware/requireSettingsAdminRole');
+const requireAttendancePolicyAdminRole = require('../../shared/middleware/requireAttendancePolicyAdminRole');
 const ctrl   = require('./settings.controller');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const { resolveCentralTenantId } = require('../../shared/utils/tenantResolver');
@@ -35,7 +36,7 @@ router.post(
   '/holidays',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
+  requireAttendancePolicyAdminRole,
   canAttendance('create'),
   ctrl.addHoliday
 );
@@ -43,7 +44,7 @@ router.post(
   '/holidays/load-national',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
+  requireAttendancePolicyAdminRole,
   canAttendance('create'),
   ctrl.loadNationalHolidays
 );
@@ -51,7 +52,7 @@ router.put(
   '/holidays/:id',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
+  requireAttendancePolicyAdminRole,
   canAttendance('edit'),
   ctrl.updateHoliday
 );
@@ -59,17 +60,18 @@ router.delete(
   '/holidays/:id',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
+  requireAttendancePolicyAdminRole,
   canAttendance('delete'),
   ctrl.deleteHoliday
 );
 
 router.get('/shifts', attendanceModuleEnabled, canAttendance('view'), ctrl.listShifts);
+router.get('/shifts/assignable-employees', attendanceModuleEnabled, canAttendance('approve'), ctrl.listAssignableShiftEmployees);
 router.post(
   '/shifts',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
+  requireAttendancePolicyAdminRole,
   canAttendance('create'),
   ctrl.createShift
 );
@@ -77,7 +79,7 @@ router.put(
   '/shifts/:id',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
+  requireAttendancePolicyAdminRole,
   canAttendance('edit'),
   ctrl.updateShift
 );
@@ -85,7 +87,7 @@ router.delete(
   '/shifts/:id',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
+  requireAttendancePolicyAdminRole,
   canAttendance('delete'),
   ctrl.deleteShift
 );
@@ -93,8 +95,7 @@ router.post(
   '/shifts/:id/assign',
   attendanceModuleEnabled,
   requireSetupComplete,
-  requireSettingsAdminRole,
-  canAttendance('edit'),
+  canAttendance('approve'),
   ctrl.assignShift
 );
 

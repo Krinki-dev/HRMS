@@ -92,7 +92,7 @@ test('pending regularizations are joined to employees under the authenticated co
   assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
   assert.match(sql, /e\.company_id =/);
   assert.match(sql, /e\.deleted_at IS NULL/);
-  assert.deepEqual(values, [COMPANY_A]);
+  assert.deepEqual(values, [COMPANY_A, true, '']);
   assert.deepEqual(result, expected);
 });
 
@@ -286,7 +286,13 @@ test('check-out selects the effective employee shift using declared fields', asy
 
 test('shift creation writes the declared grace-period fields', async () => {
   let createData;
-  const db = { shifts: { create: async ({ data }) => { createData = data; return data; } } };
+  const db = {
+    shifts: { create: async ({ data }) => { createData = data; return data; } },
+    $transaction: async (callback) => callback({
+      shifts: { create: async ({ data }) => { createData = data; return data; } },
+      audit_logs: { create: async () => ({ id: 'audit-shift-create' }) },
+    }),
+  };
 
   await service.createShift(db, COMPANY_A, {
     name: 'General',
@@ -295,7 +301,7 @@ test('shift creation writes the declared grace-period fields', async () => {
     lateGraceMinutes: 20,
     earlyGraceMinutes: 10,
     weekOffs: ['sunday'],
-  });
+  }, { userId: 'manager-a' });
 
   assert.equal(createData.late_grace_mins, 20);
   assert.equal(createData.early_leave_mins, 10);

@@ -14,6 +14,7 @@ const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const emailService = require('../../shared/utils/emailService');
 const logger = require('../../shared/utils/logger');
 const { normalizeTenantSubdomain, normalizeCustomDomain } = require('../../shared/utils/domainValidation');
+const rolesService = require('../roles/roles.service');
 
 /**
  * Compatibility wrapper for older callers. All tenant DB routing must use the
@@ -361,6 +362,10 @@ const registerTenant = async (req, res) => {
       try {
         const companyId = operationalCompanyId;
         const roleId = uuidv4();
+        const employeeRoleId = uuidv4();
+        const employeeTemplate = rolesService.getTemplates().find((template) => template.name === 'Employee');
+        if (!employeeTemplate) throw new Error('EMPLOYEE_ROLE_TEMPLATE_MISSING');
+        const employeePermissions = JSON.stringify(employeeTemplate.permissions);
         const passwordHash = await bcrypt.hash(admin.password, 12);
         const permissions = JSON.stringify({
           employees:   { view: true, create: true, edit: true, delete: true, export: true, unmask: true },
@@ -396,6 +401,11 @@ const registerTenant = async (req, res) => {
           await tx.$executeRaw`
             INSERT INTO roles (id, company_id, name, description, permissions, is_system, created_at, updated_at)
             VALUES (${roleId}::uuid, ${companyId}::uuid, 'Super Admin', 'Full access', ${permissions}, true, NOW(), NOW())
+          `;
+
+          await tx.$executeRaw`
+            INSERT INTO roles (id, company_id, name, description, permissions, is_system, created_at, updated_at)
+            VALUES (${employeeRoleId}::uuid, ${companyId}::uuid, 'Employee', 'Self-service only — own records', ${employeePermissions}, true, NOW(), NOW())
           `;
 
           await tx.$executeRaw`

@@ -11,6 +11,42 @@ const todayIST = () => {
   return now.toISOString().slice(0, 10);
 };
 
+
+const LEAVE_POLICY_FIELDS = ['name','code','is_paid','accrual_type','accrual_days','accrual_from','prorate_first_month','max_balance','carry_forward','max_carry_forward','encashable','min_days_per_app','max_days_per_app','advance_notice_days','allow_past_date','gap_between_apps_days','half_day_allowed','document_required','document_after_days','gender_specific','min_service_months','is_active'];
+function leavePolicyEffectiveDate(value) {
+  const defaultDate = new Date(`${todayIST()}T00:00:00.000Z`);
+  defaultDate.setUTCDate(defaultDate.getUTCDate() + 1);
+  const date = value || defaultDate.toISOString().slice(0, 10);
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('INVALID_POLICY_EFFECTIVE_DATE');
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) throw new Error('INVALID_POLICY_EFFECTIVE_DATE');
+  return parsed;
+}
+function buildLeavePolicySnapshot(base, data = {}) {
+  const snapshot = {};
+  for (const field of LEAVE_POLICY_FIELDS) snapshot[field] = base[field] ?? null;
+  const map = {
+    name:'name', is_paid:'isPaid', accrual_type:'accrualType', accrual_days:'accrualDays',
+    accrual_from:'accrualFrom', prorate_first_month:'prorateFirstMonth', max_balance:'maxBalance',
+    carry_forward:'carryForward', max_carry_forward:'maxCarryForward', encashable:'encashable',
+    min_days_per_app:'minDaysPerApp', max_days_per_app:'maxDaysPerApp', advance_notice_days:'advanceNoticeDays',
+    allow_past_date:'allowPastDate', gap_between_apps_days:'gapBetweenAppsDays', half_day_allowed:'halfDayAllowed',
+    document_required:'documentRequired', document_after_days:'documentAfterDays', gender_specific:'genderSpecific',
+    min_service_months:'minServiceMonths', is_active:'isActive',
+  };
+  for (const [field, input] of Object.entries(map)) if (data[input] !== undefined) snapshot[field] = data[input];
+  if (data.code !== undefined) snapshot.code = String(data.code).trim().toUpperCase();
+  for (const field of ['accrual_days','min_days_per_app','max_days_per_app','max_balance','max_carry_forward']) if (snapshot[field] !== null && snapshot[field] !== undefined) snapshot[field] = Number(snapshot[field]);
+  for (const field of ['advance_notice_days','document_after_days','min_service_months','gap_between_apps_days']) if (snapshot[field] !== null && snapshot[field] !== undefined) snapshot[field] = Number.parseInt(snapshot[field], 10);
+  return snapshot;
+}
+async function findLeavePolicyVersion(tx, leaveTypeId, date) {
+  return tx.leave_policy_versions.findFirst({
+    where: { leave_type_id: leaveTypeId, effective_from: { lte: date }, OR: [{ effective_to: null }, { effective_to: { gte: date } }] },
+    orderBy: { effective_from: 'desc' },
+  });
+}
+
 async function lockCompanyEmployee(tx, companyId, employeeId) {
   if (!companyId || !employeeId || typeof tx.$queryRaw !== 'function') throw new Error('NOT_FOUND');
   const rows = await tx.$queryRaw`
@@ -48,6 +84,20 @@ async function requireCompanyEmployee(db, companyId, employeeId) {
   return employee;
 }
 
+async function lockEmployeeLeaveMutex(tx, companyId, employeeId) {
+  await tx.employee_leave_locks.upsert({
+    where: { employee_id: employeeId },
+    update: { lock_version: { increment: 0 } },
+    create: { employee_id: employeeId, company_id: companyId, lock_version: 0 },
+  });
+  const rows = await tx.$queryRaw`
+    SELECT employee_id FROM employee_leave_locks
+    WHERE employee_id = ${employeeId} AND company_id = ${companyId}
+    FOR UPDATE
+  `;
+  if (!rows.length) throw new Error('LEAVE_LOCK_OWNERSHIP_MISMATCH');
+}
+
 
 async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
   const employee = await requireCompanyEmployee(db, companyId, employeeId);
@@ -66,6 +116,12 @@ async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
     include: { shift: { select: { week_offs: true } } },
     orderBy: { effective_from: 'desc' },
   });
+  const shiftOverrides = db.employee_shift_overrides?.findMany
+    ? await db.employee_shift_overrides.findMany({
+        where: { employee_id: employeeId, shift_date: { gte: start, lte: end }, shift: { company_id: companyId, deleted_at: null, is_active: true } },
+        include: { shift: { select: { week_offs: true } } },
+      })
+    : [];
   const holidays = await db.holidays.findMany({
     where: { company_id: companyId, deleted_at: null, date: { gte: start, lte: end } },
     select: { date: true, applicable_branches: true },
@@ -96,7 +152,8 @@ async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
       const toKey = row.effective_to ? new Date(row.effective_to).toISOString().slice(0, 10) : null;
       return fromKey <= dateKey && (!toKey || toKey >= dateKey);
     });
-    const weekOffs = assignment ? parseWeekOffs(assignment.shift?.week_offs) : [0, 6];
+    const override = shiftOverrides.find((row) => row.shift_date.toISOString().slice(0, 10) === dateKey);
+    const weekOffs = override ? parseWeekOffs(override.shift?.week_offs) : (assignment ? parseWeekOffs(assignment.shift?.week_offs) : [0, 6]);
     if (!weekOffs.includes(current.getUTCDay()) && !holidayDates.has(dateKey)) dates.push(new Date(current));
     current.setUTCDate(current.getUTCDate() + 1);
   }
@@ -112,9 +169,32 @@ const sanitizeEmployeeDepartment = (employee, companyId) => {
   };
 };
 
+
+function leavePolicySnapshot(leaveType) {
+  if (!leaveType) return null;
+  const fields = [
+    'id', 'name', 'code', 'is_paid', 'accrual_type', 'accrual_days', 'accrual_from', 'prorate_first_month', 'max_balance',
+    'carry_forward', 'max_carry_forward', 'encashable', 'min_days_per_app',
+    'max_days_per_app', 'advance_notice_days', 'allow_past_date', 'gap_between_apps_days', 'half_day_allowed',
+    'document_required', 'document_after_days', 'gender_specific', 'min_service_months',
+    'is_active', 'deleted_at', 'effective_from', 'version_number', 'policy_snapshot',
+  ];
+  return Object.fromEntries(fields.map((field) => [field, leaveType[field] ?? null]));
+}
+async function writeLeavePolicyAudit(tx, companyId, actor, action, leaveTypeId, oldType, newType) {
+  if (!actor?.userId) throw new Error('LEAVE_POLICY_AUDIT_ACTOR_REQUIRED');
+  await tx.audit_logs.create({ data: {
+    company_id: companyId, user_id: actor.userId, module: 'leave', action,
+    record_id: leaveTypeId, record_type: 'leave_type_policy',
+    old_values: oldType ? JSON.stringify(leavePolicySnapshot(oldType)) : null,
+    new_values: newType ? JSON.stringify(leavePolicySnapshot(newType)) : null,
+    ip_address: actor.ipAddress || null,
+  }});
+}
+
 const leaveService = {
 
-  dashboard: async (db, employeeId, companyId, isHR = false) => {
+  dashboard: async (db, employeeId, companyId, isHR = false, teamEmployeeIds = []) => {
     const today = new Date(todayIST());
     const year  = today.getFullYear();
     logger.debug(`${THEME.ICONS.INFO} Fetching leave dashboard for employee ${employeeId}`);
@@ -122,9 +202,12 @@ const leaveService = {
     const employee = employeeId ? await requireCompanyEmployee(db, companyId, employeeId) : null;
     const teamEmployeeScope = isHR
       ? { company_id: companyId }
-      : { company_id: companyId, reporting_to: employee?.id || '__no_employee__' };
+      : { company_id: companyId, id: { in: Array.isArray(teamEmployeeIds) ? teamEmployeeIds : [] } };
+    const approvalEmployeeScope = isHR
+      ? { company_id: companyId, ...(employee?.id ? { id: { not: employee.id } } : {}) }
+      : teamEmployeeScope;
 
-    const [balances, myPending, myUpcoming, pendingCount, teamOnLeave] = await Promise.all([
+    const [balances, myPending, myUpcoming, pendingCount, pendingApprovalItems, teamOnLeave] = await Promise.all([
       
       employee ? db.leave_balances.findMany({
         where: { employee_id: employee.id, year, leave_type: { company_id: companyId, deleted_at: null } },
@@ -146,8 +229,21 @@ const leaveService = {
       db.leave_applications.count({
         where: {
           status: 'pending',
-          employee: teamEmployeeScope,
+          employee: approvalEmployeeScope,
           leave_type: { company_id: companyId, deleted_at: null },
+        },
+      }),
+      db.leave_applications.findMany({
+        where: {
+          status: 'pending',
+          employee: approvalEmployeeScope,
+          leave_type: { company_id: companyId, deleted_at: null },
+        },
+        orderBy: { created_at: 'asc' },
+        take: 5,
+        include: {
+          employee: { select: { id: true, first_name: true, last_name: true, employee_code: true } },
+          leave_type: { select: { name: true, code: true, is_paid: true } },
         },
       }),
       
@@ -172,6 +268,7 @@ const leaveService = {
       myPending,
       myUpcoming,
       pendingApprovals: pendingCount,
+      pendingApprovalItems,
       teamOnLeave: teamOnLeave.map(l => ({
         id:        l.id,
         employee:  { id: l.employee.id, fullName: `${l.employee.first_name} ${l.employee.last_name}`, photoUrl: l.employee.photo_url ? `/employees/${l.employee.id}/photo` : null },
@@ -183,7 +280,7 @@ const leaveService = {
     };
   },
 
-  calendar: async (db, companyId, month, year) => {
+  calendar: async (db, companyId, month, year, scopedEmployeeIds = null) => {
     const m     = parseInt(month) || new Date().getMonth() + 1;
     const y     = parseInt(year)  || new Date().getFullYear();
     const start = new Date(`${y}-${String(m).padStart(2,'0')}-01`);
@@ -195,7 +292,10 @@ const leaveService = {
       db.leave_applications.findMany({
         where: {
           status:   'approved',
-          employee: { company_id: companyId },
+          employee: {
+            company_id: companyId,
+            ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
+          },
           leave_type: { company_id: companyId, deleted_at: null },
           OR: [
             { from_date: { gte: start, lt: end } },
@@ -216,18 +316,24 @@ const leaveService = {
     return { leaves, holidays, month: m, year: y };
   },
 
-  list: async (db, companyId, query = {}) => {
+  list: async (db, companyId, query = {}, scopedEmployeeIds = null) => {
     const { status, employeeId, from, to, limit = 30, cursor } = query;
     logger.debug(`${THEME.ICONS.PROCESS} Listing leave applications for company: ${companyId}`);
 
-    const where = { employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } };
+    const where = {
+      employee: {
+        company_id: companyId,
+        ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
+      },
+      leave_type: { company_id: companyId, deleted_at: null },
+    };
     if (status)     where.status      = status;
     if (employeeId) where.employee_id = employeeId;
     if (from && to) where.from_date   = { gte: new Date(from), lte: new Date(to) };
 
-    return db.leave_applications.findMany({
+    const applications = await db.leave_applications.findMany({
       where,
-      take:    parseInt(limit),
+      take:    Math.min(Math.max(parseInt(limit, 10) || 30, 1), 100),
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: { created_at: 'desc' },
       include: {
@@ -235,6 +341,9 @@ const leaveService = {
         leave_type: { select: { id: true, name: true, code: true } },
       },
     });
+    return Array.isArray(scopedEmployeeIds)
+      ? applications.map(({ reason: _reason, ...application }) => application)
+      : applications;
   },
 
   myApplications: async (db, employeeId, companyId, query = {}) => {
@@ -272,25 +381,60 @@ const leaveService = {
     try {
       return await db.$transaction(async (tx) => {
         await lockCompanyEmployee(tx, companyId, employeeId);
-        // Serialize reservation checks for this employee. The unique mutex row
-        // makes concurrent requests wait before reading overlap and balance.
-        await tx.employee_leave_locks.upsert({
-          where: { employee_id: employeeId },
-          update: { lock_version: { increment: 1 } },
-          create: { employee_id: employeeId, company_id: companyId, lock_version: 1 },
-        });
-        const leaveLockRows = await tx.$queryRaw`
-          SELECT employee_id FROM employee_leave_locks
-          WHERE employee_id = ${employeeId} AND company_id = ${companyId}
-          FOR UPDATE
-        `;
-        if (!leaveLockRows.length) throw new Error('LEAVE_LOCK_OWNERSHIP_MISMATCH');
+        // Serialize all employee leave reservations and state transitions on
+        // one company-bound mutex row. Increment only after validation succeeds.
+        await lockEmployeeLeaveMutex(tx, companyId, employeeId);
 
         logger.info(`${THEME.ICONS.WAIT} Applying for leave: Employee ${employeeId}, Type ${leaveTypeId}`);
+
+        await lockCompanyLeaveType(tx, companyId, leaveTypeId, true);
+        const leaveTypeRow = await tx.leave_types.findFirst({
+          where: { id: leaveTypeId, company_id: companyId, deleted_at: null, is_active: true },
+        });
+        if (!leaveTypeRow) throw new Error('INVALID_LEAVE_TYPE');
+        const policyVersion = await findLeavePolicyVersion(tx, leaveTypeId, new Date(`${from.toISOString().slice(0, 10)}T00:00:00.000Z`));
+        if (!policyVersion) throw new Error('LEAVE_POLICY_VERSION_MISSING');
+        const leaveType = { ...leaveTypeRow, ...policyVersion.policy_snapshot };
+        if (leaveType.is_active === false) throw new Error('INVALID_LEAVE_TYPE');
+
+        const employee = await tx.employees.findFirst({
+          where: { id: employeeId, company_id: companyId, deleted_at: null },
+          select: { id: true, gender: true },
+        });
+        if (!employee) throw new Error('NOT_FOUND');
+
+        const fromKey = from.toISOString().slice(0, 10);
+        const todayKey = todayIST();
+        if (!leaveType.allow_past_date && fromKey < todayKey) throw new Error('PAST_DATE_NOT_ALLOWED');
+        const noticeDays = Math.max(0, Number(leaveType.advance_notice_days) || 0);
+        if (noticeDays > 0 && fromKey >= todayKey) {
+          const earliest = new Date(`${todayKey}T00:00:00.000Z`);
+          earliest.setUTCDate(earliest.getUTCDate() + noticeDays);
+          if (fromKey < earliest.toISOString().slice(0, 10)) throw new Error('ADVANCE_NOTICE_REQUIRED');
+        }
+
+        if (halfDay && !leaveType.half_day_allowed) throw new Error('HALF_DAY_NOT_ALLOWED');
+        const minDays = Number(leaveType.min_days_per_app) || 0;
+        const maxDays = leaveType.max_days_per_app == null ? null : Number(leaveType.max_days_per_app);
+        const genderRule = String(leaveType.gender_specific || 'all').toLowerCase();
+        const employeeGender = String(employee.gender || '').toLowerCase();
+        if (!['all', 'male', 'female'].includes(genderRule)) throw new Error('INVALID_LEAVE_POLICY');
+        if (genderRule !== 'all' && genderRule !== employeeGender) throw new Error('GENDER_NOT_ELIGIBLE');
+
         const { days } = await leaveService.calculateDays(tx, companyId, employeeId, {
           fromDate, toDate: toDate || fromDate, halfDay,
         });
         if (days <= 0) throw new Error('NO_WORKING_DAYS');
+        if (days < minDays) throw new Error('MINIMUM_DAYS_NOT_MET');
+        if (maxDays != null && days > maxDays) throw new Error('MAXIMUM_DAYS_EXCEEDED');
+
+        const documentPolicy = String(leaveType.document_required || 'never').toLowerCase();
+        if (!['never', 'always', 'after_days'].includes(documentPolicy)) throw new Error('INVALID_LEAVE_POLICY');
+        if (documentPolicy === 'after_days' && leaveType.document_after_days == null) throw new Error('INVALID_LEAVE_POLICY');
+        const documentRequired = documentPolicy === 'always'
+          || (documentPolicy === 'after_days' && days > Number(leaveType.document_after_days));
+        const documentUrl = typeof data.documentUrl === 'string' ? data.documentUrl.trim() : '';
+        if (documentRequired && !documentUrl) throw new Error('DOCUMENT_REQUIRED');
 
         const overlap = await tx.leave_applications.findFirst({
           where: {
@@ -305,12 +449,6 @@ const leaveService = {
           },
         });
         if (overlap) throw new Error('OVERLAPPING_LEAVE');
-
-        await lockCompanyLeaveType(tx, companyId, leaveTypeId, true);
-        const leaveType = await tx.leave_types.findFirst({
-          where: { id: leaveTypeId, company_id: companyId, deleted_at: null, is_active: true },
-        });
-        if (!leaveType) throw new Error('INVALID_LEAVE_TYPE');
 
         if (leaveType.code !== 'LWP') {
           const balance = await tx.leave_balances.findFirst({
@@ -327,16 +465,24 @@ const leaveService = {
           if (available < days) throw new Error('INSUFFICIENT_BALANCE');
         }
 
+        const mutexClaim = await tx.employee_leave_locks.updateMany({
+          where: { employee_id: employeeId, company_id: companyId },
+          data: { lock_version: { increment: 1 } },
+        });
+        if (mutexClaim.count !== 1) throw new Error('LEAVE_LOCK_OWNERSHIP_MISMATCH');
+
         const application = await tx.leave_applications.create({
           data: {
             employee_id: employeeId,
             leave_type_id: leaveTypeId,
+            policy_version_id: policyVersion.id,
             from_date: from,
             to_date: to,
             days,
             half_day: halfDay || false,
             half_day_session: halfDaySession || null,
             reason: reason || null,
+            document_url: documentUrl || null,
             status: 'pending',
           },
         });
@@ -354,16 +500,16 @@ const leaveService = {
     }
   },
 
-  getPendingApprovals: async (db, companyId, isHR = false, managerId = null) => {
+  getPendingApprovals: async (db, companyId, isHR = false, managerId = null, scopedEmployeeIds = []) => {
     const where = {
       status:   'pending',
-      employee: { company_id: companyId },
+      employee: { company_id: companyId, ...(managerId ? { id: { not: managerId } } : {}) },
       leave_type: { company_id: companyId, deleted_at: null },
     };
 
     if (!isHR) {
-      if (!managerId) return [];
-      where.employee = { company_id: companyId, reporting_to: managerId };
+      if (!managerId || !Array.isArray(scopedEmployeeIds) || scopedEmployeeIds.length === 0) return [];
+      where.employee = { company_id: companyId, id: { in: scopedEmployeeIds } };
     }
 
     const applications = await db.leave_applications.findMany({
@@ -389,19 +535,23 @@ const leaveService = {
     }));
   },
 
-  approveLeave: async (db, applicationId, companyId, approverId, approverEmployeeId = null, isHR = false) => {
+  approveLeave: async (db, applicationId, companyId, approverId, approverEmployeeId = null, isHR = false, scopedEmployeeIds = []) => {
     return db.$transaction(async (tx) => {
       logger.info(`${THEME.ICONS.SUCCESS} Approving leave: ${applicationId} by ${approverId}`);
-      const ownership = {
-        company_id: companyId,
-        ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}),
-      };
+      const ownership = isHR
+        ? { company_id: companyId, ...(approverEmployeeId ? { id: { not: approverEmployeeId } } : {}) }
+        : { company_id: companyId, id: { in: Array.isArray(scopedEmployeeIds) ? scopedEmployeeIds : [] } };
+      const initialApp = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+      });
+      if (!initialApp) throw new Error('NOT_FOUND');
+      await lockCompanyEmployee(tx, companyId, initialApp.employee_id);
+      await lockEmployeeLeaveMutex(tx, companyId, initialApp.employee_id);
+      await lockCompanyLeaveType(tx, companyId, initialApp.leave_type_id);
       const app = await tx.leave_applications.findFirst({
         where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!app) throw new Error('NOT_FOUND');
-      await lockCompanyEmployee(tx, companyId, app.employee_id);
-      await lockCompanyLeaveType(tx, companyId, app.leave_type_id);
       if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
@@ -419,10 +569,10 @@ const leaveService = {
         tx, companyId, app.employee_id, app.id, app.from_date, app.to_date, app.half_day
       );
       return { approved: true };
-    }, { isolationLevel: 'Serializable' });
+    }, { isolationLevel: 'ReadCommitted' });
   },
 
-  rejectLeave: async (db, applicationId, companyId, approverId, reason, approverEmployeeId = null, isHR = false) => {
+  rejectLeave: async (db, applicationId, companyId, approverId, reason, approverEmployeeId = null, isHR = false, scopedEmployeeIds = []) => {
     if (!reason?.trim()) throw new Error('REASON_REQUIRED');
     return db.$transaction(async (tx) => {
       logger.warn(`${THEME.ICONS.ERROR} Rejecting leave: ${applicationId}`);
@@ -430,12 +580,17 @@ const leaveService = {
         company_id: companyId,
         ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}),
       };
+      const initialApp = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+      });
+      if (!initialApp) throw new Error('NOT_FOUND');
+      await lockCompanyEmployee(tx, companyId, initialApp.employee_id);
+      await lockEmployeeLeaveMutex(tx, companyId, initialApp.employee_id);
+      await lockCompanyLeaveType(tx, companyId, initialApp.leave_type_id);
       const app = await tx.leave_applications.findFirst({
         where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!app) throw new Error('NOT_FOUND');
-      await lockCompanyEmployee(tx, companyId, app.employee_id);
-      await lockCompanyLeaveType(tx, companyId, app.leave_type_id);
       if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
@@ -449,12 +604,13 @@ const leaveService = {
         pendingDelta: -app.days,
       });
       return { rejected: true };
-    }, { isolationLevel: 'Serializable' });
+    }, { isolationLevel: 'ReadCommitted' });
   },
 
   cancelLeave: async (db, applicationId, employeeId, companyId) => {
     return db.$transaction(async (tx) => {
       await lockCompanyEmployee(tx, companyId, employeeId);
+      await lockEmployeeLeaveMutex(tx, companyId, employeeId);
       const app = await tx.leave_applications.findFirst({
         where: { id: applicationId, employee_id: employeeId, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
       });
@@ -486,7 +642,122 @@ const leaveService = {
         await leaveService._restoreAttendanceFromLeave(tx, companyId, employeeId, app.id);
       }
       return { cancelled: true };
-    }, { isolationLevel: 'Serializable' });
+    }, { isolationLevel: 'ReadCommitted' });
+  },
+
+  correctLeave: async (db, applicationId, companyId, actorId, actorEmployeeId = null, isHR = false, data = {}) => {
+    const correctionReason = typeof data.correctionReason === 'string' ? data.correctionReason.trim() : '';
+    if (!correctionReason) throw new Error('CORRECTION_REASON_REQUIRED');
+    if (typeof actorId !== 'string' || !actorId.trim()) throw new Error('INVALID_CORRECTION_ACTOR');
+    const targetStatus = data.status;
+    if (!['pending', 'approved', 'rejected', 'cancelled'].includes(targetStatus)) {
+      throw new Error('INVALID_CORRECTION_STATUS');
+    }
+
+    return db.$transaction(async (tx) => {
+      const ownership = {
+        company_id: companyId,
+        ...(!isHR ? { reporting_to: actorEmployeeId || '__no_employee__' } : {}),
+      };
+      const application = await tx.leave_applications.findFirst({
+        where: {
+          id: applicationId,
+          employee: ownership,
+          leave_type: { company_id: companyId, deleted_at: null },
+        },
+      });
+      if (!application) throw new Error('NOT_FOUND');
+      await lockCompanyEmployee(tx, companyId, application.employee_id);
+      await lockEmployeeLeaveMutex(tx, companyId, application.employee_id);
+      await lockCompanyLeaveType(tx, companyId, application.leave_type_id);
+      const currentApplication = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+      });
+      if (!currentApplication) throw new Error('NOT_FOUND');
+      if (targetStatus === currentApplication.status) throw new Error('NO_CHANGE');
+      application.status = currentApplication.status;
+      application.days = currentApplication.days;
+      application.from_date = currentApplication.from_date;
+      application.to_date = currentApplication.to_date;
+      application.half_day = currentApplication.half_day;
+      application.rejection_reason = currentApplication.rejection_reason;
+
+      let updateData;
+      if (application.status === 'pending' && targetStatus === 'approved') {
+        updateData = { status: 'approved', approved_by: actorId, approved_at: new Date() };
+      } else if (application.status === 'pending' && targetStatus === 'rejected') {
+        updateData = { status: 'rejected', approved_by: actorId, rejection_reason: correctionReason };
+      } else if (application.status === 'pending' && targetStatus === 'cancelled') {
+        updateData = { status: 'cancelled', cancelled_at: new Date() };
+      } else if (application.status === 'approved' && targetStatus === 'cancelled') {
+        if (new Date(application.from_date) < new Date(todayIST())) throw new Error('PAST_LEAVE');
+        updateData = { status: 'cancelled', cancelled_at: new Date() };
+      } else {
+        throw new Error('INVALID_CORRECTION_TRANSITION');
+      }
+
+      const claimed = await tx.leave_applications.updateMany({
+        where: {
+          id: applicationId,
+          status: application.status,
+          employee: ownership,
+          leave_type: { company_id: companyId, deleted_at: null },
+        },
+        data: updateData,
+      });
+      if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
+
+      const year = new Date(application.from_date).getFullYear();
+      if (application.status === 'pending') {
+        await leaveService._updateBalance(
+          tx, application.employee_id, application.leave_type_id, year, companyId,
+          targetStatus === 'approved'
+            ? { pendingDelta: -application.days, usedDelta: application.days }
+            : { pendingDelta: -application.days },
+        );
+        if (targetStatus === 'approved') {
+          await leaveService._markAttendanceOnLeave(
+            tx, companyId, application.employee_id, application.id,
+            application.from_date, application.to_date, application.half_day,
+          );
+        }
+      } else if (application.status === 'approved' && targetStatus === 'cancelled') {
+        await leaveService._updateBalance(tx, application.employee_id, application.leave_type_id, year, companyId, {
+          usedDelta: -application.days,
+        });
+        await leaveService._restoreAttendanceFromLeave(tx, companyId, application.employee_id, application.id);
+      }
+
+      const updatedApplication = await tx.leave_applications.findFirst({
+        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+      });
+      if (!updatedApplication) throw new Error('NOT_FOUND');
+
+      await tx.audit_logs.create({
+        data: {
+          company_id: companyId,
+          user_id: actorId,
+          module: 'leave',
+          action: 'correction',
+          record_type: 'leave_applications',
+          record_id: applicationId,
+          old_values: JSON.stringify({
+            status: application.status,
+            days: application.days,
+            from_date: application.from_date,
+            to_date: application.to_date,
+            rejection_reason: application.rejection_reason,
+          }),
+          new_values: JSON.stringify({
+            status: updatedApplication.status,
+            days: updatedApplication.days,
+            correctionReason,
+          }),
+        },
+      });
+
+      return updatedApplication;
+    }, { isolationLevel: 'ReadCommitted' });
   },
 
   getBalances: async (db, employeeId, companyId, year) => {
@@ -512,14 +783,21 @@ const leaveService = {
   },
 
   getLeaveTypes: async (db, companyId) => {
-    return db.leave_types.findMany({
+    const types = await db.leave_types.findMany({
       where: { company_id: companyId, deleted_at: null, is_active: true },
       orderBy: { name: 'asc' },
     });
+    const today = new Date(`${todayIST()}T00:00:00.000Z`);
+    const effectiveTypes = await Promise.all(types.map(async (type) => {
+      const version = await findLeavePolicyVersion(db, type.id, today);
+      return version ? { ...type, ...version.policy_snapshot, policy_version_id: version.id, policy_version_number: version.version_number, policy_effective_from: version.effective_from } : type;
+    }));
+    return effectiveTypes.filter((type) => type.is_active !== false);
   },
 
-  createLeaveType: async (db, companyId, data) => {
+  createLeaveType: async (db, companyId, data, actor) => {
     return db.$transaction(async (tx) => {
+      if (!actor?.userId) throw new Error('LEAVE_POLICY_AUDIT_ACTOR_REQUIRED');
       const lt = await tx.leave_types.create({
         data: {
           company_id:          companyId,
@@ -568,58 +846,79 @@ const leaveService = {
           skipDuplicates: true,
         });
       }
+      const initialEffectiveFrom = leavePolicyEffectiveDate(todayIST());
+      await tx.leave_policy_versions.create({ data: {
+        leave_type_id: lt.id, version_number: 1, effective_from: initialEffectiveFrom,
+        policy_snapshot: buildLeavePolicySnapshot(lt), created_by: actor.userId,
+      }});
+      await writeLeavePolicyAudit(tx, companyId, actor, 'leave_policy.create', lt.id, null, lt);
       return lt;
     });
   },
 
-  updateLeaveType: async (db, id, companyId, data) => {
+  updateLeaveType: async (db, id, companyId, data, actor) => {
     return db.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw`
-        SELECT id FROM leave_types
-        WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
-        FOR UPDATE
-      `;
+      if (!actor?.userId) throw new Error('LEAVE_POLICY_AUDIT_ACTOR_REQUIRED');
+      const locked = await tx.$queryRaw`SELECT id FROM leave_types WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL FOR UPDATE`;
       if (!locked.length) throw new Error('NOT_FOUND');
       const lt = await tx.leave_types.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!lt) throw new Error('NOT_FOUND');
-
-      const updated = await tx.leave_types.updateMany({
-        where: { id, company_id: companyId, deleted_at: null },
-        data: {
-          name:               data.name              ?? lt.name,
-          is_paid:            data.isPaid             ?? lt.is_paid,
-          accrual_type:       data.accrualType        ?? lt.accrual_type,
-          accrual_days:       data.accrualDays != null ? parseFloat(data.accrualDays) : lt.accrual_days,
-          carry_forward:      data.carryForward        ?? lt.carry_forward,
-          max_carry_forward:  data.maxCarryForward != null ? parseFloat(data.maxCarryForward) : lt.max_carry_forward,
-          encashable:         data.encashable           ?? lt.encashable,
-          half_day_allowed:   data.halfDayAllowed        ?? lt.half_day_allowed,
-          document_required:  data.documentRequired      ?? lt.document_required,
-          gender_specific:    data.genderSpecific         ?? lt.gender_specific,
-          min_service_months: data.minServiceMonths != null ? parseInt(data.minServiceMonths) : lt.min_service_months,
-          is_active:          data.isActive               ?? lt.is_active,
-        },
+      const latest = await tx.leave_policy_versions.findFirst({ where: { leave_type_id: id }, orderBy: { version_number: 'desc' } });
+      let defaultEffectiveFrom = null;
+      if (latest) {
+        defaultEffectiveFrom = new Date(latest.effective_from);
+        defaultEffectiveFrom.setUTCDate(defaultEffectiveFrom.getUTCDate() + 1);
+        defaultEffectiveFrom = defaultEffectiveFrom.toISOString().slice(0, 10);
+      }
+      const effectiveFrom = leavePolicyEffectiveDate(data.effectiveFrom || defaultEffectiveFrom);
+      if (latest && effectiveFrom <= new Date(latest.effective_from)) throw new Error('POLICY_EFFECTIVE_DATE_MUST_ADVANCE');
+      const previous = latest || null;
+      const baseSnapshot = previous?.policy_snapshot || buildLeavePolicySnapshot(lt);
+      const nextSnapshot = buildLeavePolicySnapshot(baseSnapshot, data);
+      if (previous) {
+        const dayBefore = new Date(effectiveFrom.getTime() - 86400000);
+        await tx.leave_policy_versions.updateMany({ where: { id: previous.id, effective_to: null }, data: { effective_to: dayBefore } });
+      }
+      const version = await tx.leave_policy_versions.create({ data: {
+        leave_type_id: id, version_number: (latest?.version_number || 0) + 1,
+        effective_from: effectiveFrom, policy_snapshot: nextSnapshot, created_by: actor.userId,
+      }});
+      const todayKey = todayIST();
+      const effectiveKey = effectiveFrom.toISOString().slice(0, 10);
+      let updatedType = lt;
+      if (effectiveKey <= todayKey) {
+        const updateData = {};
+        for (const field of LEAVE_POLICY_FIELDS) if (nextSnapshot[field] !== undefined) updateData[field] = nextSnapshot[field];
+        const updated = await tx.leave_types.updateMany({ where: { id, company_id: companyId, deleted_at: null }, data: updateData });
+        if (updated.count !== 1) throw new Error('NOT_FOUND');
+        updatedType = await tx.leave_types.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+      }
+      await writeLeavePolicyAudit(tx, companyId, actor, 'leave_policy.version_create', id, lt, {
+        ...updatedType, effective_from: effectiveFrom, version_number: version.version_number, policy_snapshot: nextSnapshot,
       });
-      if (updated.count !== 1) throw new Error('NOT_FOUND');
-      const updatedType = await tx.leave_types.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
-      if (!updatedType) throw new Error('NOT_FOUND');
-      return updatedType;
+      return { ...updatedType, policyVersion: version };
     });
   },
 
-  deleteLeaveType: async (db, id, companyId) => {
+  deleteLeaveType: async (db, id, companyId, actor) => {
     return db.$transaction(async (tx) => {
+      if (!actor?.userId) throw new Error('LEAVE_POLICY_AUDIT_ACTOR_REQUIRED');
       const locked = await tx.$queryRaw`
         SELECT id FROM leave_types
         WHERE id = ${id} AND company_id = ${companyId} AND deleted_at IS NULL
         FOR UPDATE
       `;
       if (!locked.length) throw new Error('NOT_FOUND');
+      const oldType = await tx.leave_types.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+      if (!oldType) throw new Error('NOT_FOUND');
+      const deletedAt = new Date();
       const updated = await tx.leave_types.updateMany({
         where: { id, company_id: companyId, deleted_at: null },
-        data: { deleted_at: new Date(), is_active: false },
+        data: { deleted_at: deletedAt, is_active: false },
       });
       if (updated.count !== 1) throw new Error('NOT_FOUND');
+      const deletedType = { ...oldType, deleted_at: deletedAt, is_active: false };
+      await writeLeavePolicyAudit(tx, companyId, actor, 'leave_policy.delete', id, oldType, deletedType);
       return tx.leave_types.findFirst({ where: { id, company_id: companyId } });
     });
   },
@@ -635,17 +934,70 @@ const leaveService = {
         select: { id: true, date_of_joining: true },
         orderBy: { id: 'asc' },
       });
-      const year = new Date().getFullYear();
+      const [year, month] = todayIST().split('-').map(Number);
       let accrued = 0;
+      let skipped = 0;
 
       for (const lt of leaveTypes) {
-        if (lt.accrual_type === 'one_time') continue;
+        const currentPolicyVersion = await findLeavePolicyVersion(tx, lt.id, new Date(`${todayIST()}T00:00:00.000Z`));
+        const effectivePolicy = currentPolicyVersion?.policy_snapshot || lt;
+        if (effectivePolicy.is_active === false || effectivePolicy.accrual_type === 'one_time') continue;
+        const periodKey = effectivePolicy.accrual_type === 'monthly'
+          ? `${year}-${String(month).padStart(2, '0')}`
+          : String(year);
+        const ledgerRecordId = `${lt.id}:${periodKey}`;
+        const lockKey = `leave-manual-accrual:${companyId}:${ledgerRecordId}`;
+
+        // Serialize the company/type/period claim across all API instances.
+        await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS leave_accrual_lock`;
+        const alreadyAccrued = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId,
+            module: 'leave',
+            action: 'manual_accrue',
+            record_type: 'leave_type_period',
+            record_id: ledgerRecordId,
+          },
+          select: { id: true },
+        });
+        if (alreadyAccrued) {
+          skipped++;
+          continue;
+        }
+
+        // Backward compatibility: the previous writer recorded one company/year
+        // event without type or period. Do not repeat a legacy accrual in the
+        // same month (monthly types) or year (yearly types) after this upgrade.
+        const periodStart = effectivePolicy.accrual_type === 'monthly'
+          ? new Date(Date.UTC(year, month - 1, 1) - 330 * 60000)
+          : new Date(Date.UTC(year, 0, 1) - 330 * 60000);
+        const periodEnd = effectivePolicy.accrual_type === 'monthly'
+          ? new Date(Date.UTC(year, month, 1) - 330 * 60000)
+          : new Date(Date.UTC(year + 1, 0, 1) - 330 * 60000);
+        const legacyAccrual = await tx.audit_logs.findFirst({
+          where: {
+            company_id: companyId,
+            module: 'leave',
+            action: 'manual_accrue',
+            record_type: 'leave_balances',
+            record_id: String(year),
+            created_at: { gte: periodStart, lt: periodEnd },
+          },
+          select: { id: true },
+        });
+        if (legacyAccrual) {
+          skipped++;
+          continue;
+        }
+
+        let accruedForType = 0;
         for (const emp of employees) {
-          const monthsEmployed = Math.floor((new Date() - new Date(emp.date_of_joining)) / (1000 * 60 * 60 * 24 * 30));
-          if (monthsEmployed < (lt.min_service_months || 0)) continue;
+          const monthsEmployed = emp.date_of_joining
+            ? Math.floor((new Date() - new Date(emp.date_of_joining)) / (1000 * 60 * 60 * 24 * 30))
+            : 0;
+          if (monthsEmployed < (effectivePolicy.min_service_months || 0)) continue;
 
           // Hold both company-owned parent rows through the balance mutation.
-          // This closes the gap between the scoped list reads and the ID-only unique-key upsert.
           const employeeLock = await tx.$queryRaw`SELECT id FROM employees WHERE id = ${emp.id} AND company_id = ${companyId} AND status = 'active' AND deleted_at IS NULL FOR SHARE`;
           if (!employeeLock.length) continue;
           const leaveTypeLock = await tx.$queryRaw`SELECT id FROM leave_types WHERE id = ${lt.id} AND company_id = ${companyId} AND deleted_at IS NULL AND is_active = TRUE FOR SHARE`;
@@ -653,47 +1005,40 @@ const leaveService = {
 
           await tx.leave_balances.upsert({
             where: { employee_id_leave_type_id_year: { employee_id: emp.id, leave_type_id: lt.id, year } },
-            update: { accrued: { increment: lt.accrual_days } },
+            update: { accrued: { increment: effectivePolicy.accrual_days } },
             create: {
               employee_id: emp.id,
               leave_type_id: lt.id,
               year,
               opening: 0,
-              accrued: lt.accrual_days,
+              accrued: effectivePolicy.accrual_days,
               used: 0,
               pending: 0,
             },
           });
           accrued++;
+          accruedForType++;
         }
-      }
 
-      let auditLogFailed = false;
-      try {
+        // The ledger claim is in the same transaction as balance changes. If
+        // it cannot be written, the accrual transaction must roll back.
         await tx.audit_logs.create({
           data: {
             company_id: companyId,
             user_id: userId,
             module: 'leave',
             action: 'manual_accrue',
-            record_type: 'leave_balances',
-            record_id: String(year),
-            new_values: JSON.stringify({ year, processed: employees.length, accrued }),
+            record_type: 'leave_type_period',
+            record_id: ledgerRecordId,
+            new_values: JSON.stringify({
+              year, month, periodKey, leaveTypeId: lt.id,
+              processed: employees.length, accrued: accruedForType,
+            }),
           },
-        });
-      } catch (err) {
-        auditLogFailed = true;
-        logger.error('[Leave/manualAccrue] Audit log write failed', {
-          error: err.message,
-          companyId,
-          userId,
-          year,
-          processed: employees.length,
-          accrued,
         });
       }
 
-      return { processed: employees.length, accrued, auditLogFailed };
+      return { processed: employees.length, accrued, skipped, auditLogFailed: false, year, month };
     });
   },
 
@@ -712,10 +1057,14 @@ const leaveService = {
     throw new Error('ENCASHMENT_POLICY_REQUIRED');
   },
 
-  report: async (db, companyId, query) => {
+  report: async (db, companyId, query, scopedEmployeeIds = null) => {
     const { month, year, employeeId, leaveTypeId, status } = query;
+    if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return [];
     const where = {
-      employee: { company_id: companyId },
+      employee: {
+        company_id: companyId,
+        ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
+      },
       leave_type: { company_id: companyId, deleted_at: null },
     };
     if (status)      where.status        = status;
@@ -735,13 +1084,18 @@ const leaveService = {
         leave_type: { select: { name: true, code: true, is_paid: true } },
       },
     });
-    return applications.map((application) => ({
-      ...application,
-      employee: sanitizeEmployeeDepartment(application.employee, companyId) ? {
-        ...sanitizeEmployeeDepartment(application.employee, companyId),
-        photo_url: application.employee.photo_url ? `/employees/${application.employee.id}/photo` : null,
-      } : null,
-    }));
+    return applications.map((application) => {
+      const safeApplication = Array.isArray(scopedEmployeeIds)
+        ? (({ reason: _reason, ...safe }) => safe)(application)
+        : application;
+      return {
+        ...safeApplication,
+        employee: sanitizeEmployeeDepartment(application.employee, companyId) ? {
+          ...sanitizeEmployeeDepartment(application.employee, companyId),
+          photo_url: application.employee.photo_url ? `/employees/${application.employee.id}/photo` : null,
+        } : null,
+      };
+    });
   },
 
   _updateBalance: async (db, employeeId, leaveTypeId, year, companyId, { pendingDelta = 0, usedDelta = 0, accruedDelta = 0 }) => {
@@ -751,6 +1105,13 @@ const leaveService = {
       select: { id: true },
     });
     if (!leaveType) throw new Error('INVALID_LEAVE_TYPE');
+    if (typeof db.$queryRaw === 'function') {
+      await db.$queryRaw`
+        SELECT id FROM leave_balances
+        WHERE employee_id = ${employeeId} AND leave_type_id = ${leaveTypeId} AND year = ${year}
+        FOR UPDATE
+      `;
+    }
     await db.leave_balances.upsert({
       where: { employee_id_leave_type_id_year: { employee_id: employeeId, leave_type_id: leaveTypeId, year } },
       update: {

@@ -3,6 +3,7 @@ const router   = express.Router();
 const auth     = require('../../shared/middleware/auth');
 const requireCompanyContext = require('../../shared/middleware/requireCompanyContext');
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
+const requireTrustedHRDataAccess = require('../../shared/middleware/requireTrustedHRDataAccess');
 const { checkPermission, checkSensitivePermission, checkModuleEnabled }  = require('../../shared/middleware/permission');
 const c        = require('./payroll.controller');
 
@@ -62,6 +63,28 @@ async function requireActiveSessionEmployee(req, res) {
   return employee.id;
 }
 
+router.get('/my-salary', async (req, res) => {
+  try {
+    const empId = await requireActiveSessionEmployee(req, res);
+    if (!empId) return;
+    const salary = await req.db.employee_salaries.findFirst({
+      where: {
+        employee_id: empId,
+        employee: { company_id: req.user.companyId, deleted_at: null },
+        salary_structure: { company_id: req.user.companyId, deleted_at: null },
+        effective_from: { lte: new Date() },
+        effective_to: null,
+      },
+      orderBy: { effective_from: 'desc' },
+      select: { ctc_annual: true },
+    });
+    return res.json({ success: true, data: { ctcAnnual: salary?.ctc_annual ?? null } });
+  } catch (err) {
+    console.error('[my-salary]', err);
+    return res.status(500).json({ success: false, message: 'Failed to fetch employee salary summary' });
+  }
+});
+
 router.get('/my-payslips', async (req, res) => {
   try {
     const empId = await requireActiveSessionEmployee(req, res);
@@ -114,16 +137,16 @@ router.get('/my-payslips/:month/:year', async (req, res) => {
   }
 });
 
-router.get('/dashboard', checkPermission('payroll', 'view'), c.dashboard);
+router.get('/dashboard', requireTrustedHRDataAccess, checkPermission('payroll', 'view'), c.dashboard);
 
-router.get('/runs',                     checkPermission('payroll', 'view'),   c.listRuns);
+router.get('/runs',                     requireTrustedHRDataAccess, checkPermission('payroll', 'view'),   c.listRuns);
 router.post(
   '/runs',
   requireSetupComplete,
   checkPermission('payroll', 'create'),
   c.createRun
 );
-router.get('/runs/:runId',              checkPermission('payroll', 'view'),   c.getRun);
+router.get('/runs/:runId',              requireTrustedHRDataAccess, checkPermission('payroll', 'view'),   c.getRun);
 router.post(
   '/runs/:runId/process',
   requireSetupComplete,
@@ -155,8 +178,8 @@ router.delete(
   c.deleteRun
 );
 
-router.get('/runs/:runId/payslips',          checkPermission('payroll', 'view'),   c.listPayslips);
-router.get('/runs/:runId/payslips/:empId',   checkPermission('payroll', 'view'),   c.getPayslip);
+router.get('/runs/:runId/payslips',          requireTrustedHRDataAccess, checkPermission('payroll', 'view'),   c.listPayslips);
+router.get('/runs/:runId/payslips/:empId',   requireTrustedHRDataAccess, checkPermission('payroll', 'view'),   c.getPayslip);
 router.put(
   '/runs/:runId/payslips/:empId',
   requireSetupComplete,
@@ -197,7 +220,7 @@ router.delete(
   c.deleteSalaryStructure
 );
 
-router.get('/employee-salaries/:empId', checkPermission('payroll', 'view'),   c.getEmployeeSalary);
+router.get('/employee-salaries/:empId', requireTrustedHRDataAccess, checkPermission('payroll', 'view'),   c.getEmployeeSalary);
 router.post(
   '/employee-salaries',
   requireSetupComplete,
@@ -205,7 +228,7 @@ router.post(
   c.setEmployeeSalary
 );
 
-router.get('/reports/monthly',       checkPermission('payroll', 'view'), c.monthlyReport);
+router.get('/reports/monthly',       requireTrustedHRDataAccess, checkPermission('payroll', 'view'), c.monthlyReport);
 router.get('/reports/bank-transfer', checkPermission('payroll', 'view'), checkSensitivePermission('employees', 'view_sensitive'), c.bankTransferReport);
 router.get('/reports/pf-statement',  checkPermission('payroll', 'view'), checkSensitivePermission('employees', 'view_sensitive'), c.pfStatement);
 router.get('/reports/esi-statement', checkPermission('payroll', 'view'), checkSensitivePermission('employees', 'view_sensitive'), c.esiStatement);

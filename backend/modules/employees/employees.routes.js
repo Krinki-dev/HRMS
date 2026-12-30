@@ -13,6 +13,8 @@ const requireCompanyContext = require('../../shared/middleware/requireCompanyCon
 const requireSetupComplete = require('../../shared/middleware/requireSetupComplete');
 const { checkPermission, checkSensitivePermission, checkSensitivePayloadPermission, checkModuleEnabled } = require('../../shared/middleware/permission');
 const { sendError }       = require('../../shared/utils/response');
+const { EMPLOYEE_WORKBOOK_SCHEMA } = require('./employee-workbook.schema');
+const { parseEmployeeWorkbook } = require('./employeeWorkbookXlsx');
 const { scanBuffer } = require('../../shared/utils/clamavScanner');
 
 // Employee photos are held in memory only until validation, malware scanning,
@@ -82,6 +84,39 @@ async function validateAndScanEmployeeDocument(req, res, next) {
     }
     return sendError(res, 'ERR_UPLOAD_SCAN', 'Document upload is unavailable because malware scanning could not be completed.', 503);
   }
+}
+
+async function validateAndScanEmployeeWorkbook(req, res, next) {
+  if (!req.file?.buffer) {
+    return sendError(res, 'VALIDATION', 'An employee workbook file is required.', 400);
+  }
+  try {
+    await scanBuffer(req.file.buffer);
+    return next();
+  } catch (error) {
+    if (error.message === 'MALWARE_DETECTED') {
+      return sendError(res, 'VALIDATION', 'Uploaded workbook failed malware scanning.', 400);
+    }
+    return sendError(res, 'ERR_UPLOAD_SCAN', 'Workbook preview is unavailable because malware scanning could not be completed.', 503);
+  }
+}
+
+function requireSensitiveWorkbookPermission(req, res, next) {
+  try {
+    const parsed = parseEmployeeWorkbook(req.file?.buffer, EMPLOYEE_WORKBOOK_SCHEMA);
+    const hasFamilyDisabilityData = (parsed.sheets.Family || []).some((row) =>
+      row.disabilityStatus !== undefined && row.disabilityStatus !== null && String(row.disabilityStatus).trim() !== ''
+    );
+    if (!hasFamilyDisabilityData) return next();
+    return checkSensitivePermission('employees', 'edit_sensitive')(req, res, next);
+  } catch (error) {
+    return sendError(res, 'VALIDATION', error.message || 'Invalid employee workbook.', 400);
+  }
+}
+
+
+function requireWorkbookImportApprover(req, res, next) {
+  return checkPermission('employees', 'edit')(req, res, next);
 }
 
 function rejectAadhaarDocumentType(req, res, next) {
@@ -186,8 +221,21 @@ router.post('/bulk-import/xlsx/preview', requireSetupComplete, checkPermission('
     if (err) return sendError(res, 'VALIDATION', err.message || 'Workbook upload failed.', 400);
     next();
   }),
+  validateAndScanEmployeeWorkbook,
   ctrl.previewWorkbookImport
 );
+router.post('/bulk-import/xlsx/commit', requireSetupComplete,
+  (req, res, next) => workbookUpload.single('file')(req, res, (err) => {
+    if (err) return sendError(res, 'VALIDATION', err.message || 'Workbook upload failed.', 400);
+    next();
+  }),
+  validateAndScanEmployeeWorkbook,
+  requireWorkbookImportApprover,
+  requireSensitiveWorkbookPermission,
+  ctrl.commitWorkbookImport
+);
+router.get('/export.xlsx', checkPermission('employees', 'export'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.downloadExportWorkbook);
+
 router.get('/bulk-import/template', checkPermission('employees', 'view'), ctrl.downloadTemplate);
 router.get('/export.csv', checkPermission('employees', 'export'), checkSensitivePermission('employees', 'view_sensitive'), ctrl.downloadExportCsv);
 
@@ -227,6 +275,7 @@ router.post('/:id/exit/fnf/payment', requireSetupComplete, checkModuleEnabled('p
 
 router.post('/:id/verification-link', checkPermission('employees', 'edit'), ctrl.createVerificationLink);
 router.post('/:id/verification-link/revoke', checkPermission('employees', 'edit'), ctrl.revokeVerificationLink);
+router.get('/me', ctrl.getSelf);
 router.get('/:id',    checkPermission('employees', 'view'),   ctrl.getOne);
 router.put(
   '/:id',

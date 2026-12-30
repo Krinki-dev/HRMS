@@ -491,10 +491,10 @@ exports.createSubscriptionOrder = async (req, res) => {
   try {
     const tenantId = await resolveTenantId(req);
     if (!tenantId) return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Tenant session required', 401);
-    const { planSlug, selectedAddons = [], billingMonths = 1, promoCode, method = 'razorpay', renewalMode = 'manual' } = req.body || {};
+    const { planSlug, selectedAddons = [], billingMonths = 1, promoCode, method = 'razorpay', renewalMode = 'manual', retentionYears = 8 } = req.body || {};
     if (method !== 'razorpay') return sendError(res, ERROR_CODES.VALIDATION, 'Only Razorpay is available at launch.', 503);
     if (renewalMode !== 'manual') return sendError(res, ERROR_CODES.VALIDATION, 'Only manual renewal is supported.', 400);
-    if (!planSlug || !Array.isArray(selectedAddons) || selectedAddons.length > 20 || ![1, 6, 12, 24].includes(Number(billingMonths))) {
+    if (!planSlug || !Array.isArray(selectedAddons) || selectedAddons.length > 20 || ![1, 3, 6, 12, 24].includes(Number(billingMonths))) {
       return sendError(res, ERROR_CODES.VALIDATION, 'Invalid plan selection.', 400);
     }
     const tenant = await withPlatformAdminRLS(centralPrisma, (tx) => tx.tenants.findUnique({
@@ -513,8 +513,11 @@ exports.createSubscriptionOrder = async (req, res) => {
         'Paid checkout is paused until this company has verified dedicated PostgreSQL storage. No payment order was created.',
         409, { code: 'TENANT_STORAGE_MIGRATION_REQUIRED' });
     }
+    if (!Number.isInteger(Number(retentionYears)) || Number(retentionYears) < 8 || Number(retentionYears) > 100) return sendError(res, ERROR_CODES.VALIDATION, 'Backup retention must be between 8 and 100 years.', 400);
+    const requestedRetentionYears = Number(retentionYears);
     const allowedAddons = new Set(plan.addon_modules || []);
     const addons = [...new Set(selectedAddons.map(String))].sort();
+    if ((requestedRetentionYears > 8) !== addons.includes('backup_retention_extension')) return sendError(res, ERROR_CODES.VALIDATION, 'Retention above 8 years requires the paid backup retention add-on.', 400);
     if (addons.some((item) => !allowedAddons.has(item))) {
       return sendError(res, ERROR_CODES.VALIDATION, 'One or more selected add-ons are not available for this plan.', 400);
     }
@@ -525,7 +528,7 @@ exports.createSubscriptionOrder = async (req, res) => {
     });
     const price = await plansService.calculatePrice({
       planSlug, selectedAddons: addons, billingMonths: Number(billingMonths),
-      employeeCount, promoCode: promoCode ? String(promoCode).trim() : undefined,
+      employeeCount, promoCode: promoCode ? String(promoCode).trim() : undefined, retentionYears: requestedRetentionYears,
     });
     if (price.isCustomQuote || !Number.isSafeInteger(price.total_paise) || price.total_paise <= 0) {
       return sendError(res, ERROR_CODES.VALIDATION, 'This plan requires a custom quote or has an invalid amount.', 400);
@@ -547,7 +550,7 @@ exports.createSubscriptionOrder = async (req, res) => {
     }
     const snapshot = {
       planSlug, selectedAddons: addons, billingMonths: Number(billingMonths),
-      employeeCount, promoCode: promoCode ? String(promoCode).trim() : '',
+      employeeCount, promoCode: promoCode ? String(promoCode).trim() : '', retentionYears: requestedRetentionYears,
       renewalMode: 'manual', price,
     };
     await withBillingRLS(req, tenantId, (tx) => tx.payment_orders.create({
@@ -611,6 +614,11 @@ exports.verifySubscription = async (req, res) => {
         !Number.isInteger(Number(snapshot.billingMonths)) ||
         !Number.isSafeInteger(Number(snapshot.price?.total_paise)) ||
         Number(snapshot.price.total_paise) !== Number(stored.amount_paise) ||
+        !Number.isSafeInteger(Number(snapshot.employeeCount)) || Number(snapshot.employeeCount) < 0 || Number(snapshot.employeeCount) > 1000000 ||
+        ![1, 3, 6, 12, 24].includes(Number(snapshot.billingMonths)) ||
+        !Number.isInteger(Number(snapshot.retentionYears ?? 8)) || Number(snapshot.retentionYears ?? 8) < 8 || Number(snapshot.retentionYears ?? 8) > 100 ||
+        ((Number(snapshot.retentionYears ?? 8) > 8) !== snapshot.selectedAddons.includes('backup_retention_extension')) ||
+        !Array.isArray(snapshot.price?.breakdown?.addons) ||
         snapshot.renewalMode !== 'manual') {
       return sendError(res, ERROR_CODES.UNAUTHORIZED, 'Stored subscription order snapshot is invalid.', 400);
     }
@@ -657,8 +665,25 @@ exports.verifySubscription = async (req, res) => {
         where: { tenant_id: tenantId, module_name: { notIn: modules } },
         data: { is_active: false, disabled_at: new Date() },
       });
+      await tx.backup_config.upsert({ where: { company_id: tenantId }, update: { retention_years: Number(snapshot.retentionYears ?? 8) }, create: { company_id: tenantId, retention_years: Number(snapshot.retentionYears ?? 8) } });
       const breakdown = snapshot.price.breakdown || {};
-      const renewalMeta = { __renewalMode: 'manual', __paymentMethod: 'razorpay' };
+      const renewalMeta = {
+        __renewalMode: 'manual',
+        __paymentMethod: 'razorpay',
+        __renewalSnapshot: {
+          version: 1,
+          planSlug: snapshot.planSlug,
+          employeeCount: Number(snapshot.employeeCount),
+          baseMonthlyPaise: Number(breakdown.base_monthly_paise),
+          bundleDiscountPct: Number(breakdown.bundle_discount_pct || 0),
+          addons: (breakdown.addons || []).map((addon) => ({
+            module: String(addon.module),
+            type: addon.type,
+            unitPaise: Number(addon.unit_paise),
+            monthlyPaise: Number(addon.monthly_paise),
+          })),
+        },
+      };
       await tx.tenant_pricing_configs.upsert({
         where: { tenant_id: tenantId },
         update: {

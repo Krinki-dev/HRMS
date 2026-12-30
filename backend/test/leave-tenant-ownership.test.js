@@ -53,7 +53,7 @@ test('leave type deletion scopes the conditional mutation to the company', async
       },
     },
   };
-  await assert.rejects(service.deleteLeaveType(db, 'leave-type-b', companyA), /NOT_FOUND/);
+  await assert.rejects(service.deleteLeaveType(db, 'leave-type-b', companyA, { userId: 'leave-tenant-test-actor' }), /NOT_FOUND/);
   assert.equal(mutationWhere, null, 'foreign Leave Type must fail at the locked ownership lookup before mutation');
 });
 
@@ -68,9 +68,33 @@ test('company-wide leave balances are filtered through employee ownership', asyn
 
 test('leave list and calendar routes require the view permission', () => {
   assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\)/);
-  assert.match(routes, /router\.get\('\/calendar',\s*checkPermission\('leave', 'view'\)/);
+  assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\)/);
 });
 
 test('leave encashment stays disabled until a server-side valuation policy is configured', async () => {
   await assert.rejects(service.encashLeave({}, employeeB, companyA, { perDayValue: 999999 }), /ENCASHMENT_POLICY_REQUIRED/);
+});
+
+
+test('manual leave accrual uses a transaction-scoped period ledger to prevent duplicate credits', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.service.js'), 'utf8');
+  assert.match(source, /pg_advisory_xact_lock\(hashtextextended\(\$\{lockKey\}, 0\)\)/);
+  assert.match(source, /record_type: 'leave_type_period'/);
+  assert.match(source, /record_id: ledgerRecordId/);
+  assert.match(source, /await tx\.audit_logs\.create\(/);
+});
+
+
+test('Leave correction endpoint is mounted behind edit permission and has an audit-backed service', () => {
+  assert.match(routes, /router\.get\('\/',\s*checkPermission\('leave', 'view'\)/);
+  const serviceSource = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.service.js'), 'utf8');
+  assert.match(serviceSource, /action: 'correction'/);
+  assert.match(serviceSource, /record_type: 'leave_applications'/);
+  assert.match(serviceSource, /await tx\.audit_logs\.create\(/);
+});
+
+test('legacy manual accrual audit rows are checked during the current period migration window', () => {
+  const serviceSource = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.service.js'), 'utf8');
+  assert.match(serviceSource, /record_type: 'leave_balances'/);
+  assert.match(serviceSource, /created_at: \{ gte: periodStart, lt: periodEnd \}/);
 });

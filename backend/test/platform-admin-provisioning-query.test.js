@@ -10,6 +10,9 @@ test('provisioning queue includes failed and expired inactive tenants only', () 
   assert.match(query.sql, /is_active = false/);
   assert.match(query.sql, /storage_status = 'failed'/);
   assert.match(query.sql, /storage_lease_expires_at <= NOW\(\)/);
+  assert.match(query.sql, /storage_status = 'failed' AND storage_lease_token IS NULL/);
+  assert.match(query.sql, /storage_status = 'provisioning' AND storage_lease_token IS NOT NULL AND storage_lease_expires_at IS NOT NULL/);
+  assert.match(query.sql, /provisioning_attempts < 5/);
   assert.match(query.sql, /ORDER BY updated_at DESC, id DESC/);
   assert.equal(query.take, 20);
 });

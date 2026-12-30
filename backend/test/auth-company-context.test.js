@@ -12,7 +12,7 @@ function responseRecorder() {
   };
 }
 
-test('authenticated non-platform users without company identity fail closed', async () => {
+test('authenticated requests fail closed when Central membership authority is unavailable', async () => {
   const oldSecret = process.env.JWT_ACCESS_SECRET;
   const oldCentralUrl = process.env.CENTRAL_DATABASE_URL;
   process.env.JWT_ACCESS_SECRET = 'auth-company-context-test-secret';
@@ -24,8 +24,8 @@ test('authenticated non-platform users without company identity fail closed', as
     let nextCalled = false;
     await auth(req, res, () => { nextCalled = true; });
     assert.equal(nextCalled, false);
-    assert.equal(res.statusCode, 403);
-    assert.match(res.body.message, /company context is required/i);
+    assert.equal(res.statusCode, 503);
+    assert.match(res.body.message, /company membership could not be verified/i);
   } finally {
     if (oldSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
     else process.env.JWT_ACCESS_SECRET = oldSecret;
@@ -34,7 +34,7 @@ test('authenticated non-platform users without company identity fail closed', as
   }
 });
 
-test('signed operational company identity is preserved as the trusted company context', async () => {
+test('signed operational company identity is not trusted without Central membership verification', async () => {
   const oldSecret = process.env.JWT_ACCESS_SECRET;
   const oldCentralUrl = process.env.CENTRAL_DATABASE_URL;
   process.env.JWT_ACCESS_SECRET = 'auth-company-context-test-secret';
@@ -51,8 +51,8 @@ test('signed operational company identity is preserved as the trusted company co
     const res = responseRecorder();
     let nextCalled = false;
     await auth(req, res, () => { nextCalled = true; });
-    assert.equal(nextCalled, true);
-    assert.equal(req.user.companyId, companyId);
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 503);
   } finally {
     if (oldSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
     else process.env.JWT_ACCESS_SECRET = oldSecret;
