@@ -186,6 +186,6 @@ test('current Central and Operational manifests resolve every migration and pres
   const retention = central.find((migration) => migration.name === '20261229000100_backup_retention_policy.sql');
   assert.ok(retention, 'Central retention migration must be loaded from its manifest');
   assert.match(retention.sql, /CHECK \(sha256 ~ '\^\[0-9a-f\]\{64\}\$'\)/);
-  assert.match(retention.sql.trim(), /COMMIT;$/);
+  assert.doesNotMatch(retention.sql.trim(), /COMMIT;$/);
   assert.doesNotMatch(retention.sql, /COMMIT;\s*\),/);
 });
