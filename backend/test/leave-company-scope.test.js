@@ -75,12 +75,12 @@ test('dashboard non-HR team queries are restricted to direct reports in the same
       count: async (args) => { calls.push(args.where); return 0; },
     },
   });
-  await leaveService.dashboard(db, EMPLOYEE_A, COMPANY_A, false);
-  const teamScopes = calls.filter(where => where.employee?.reporting_to);
+  await leaveService.dashboard(db, EMPLOYEE_A, COMPANY_A, false, [EMPLOYEE_A]);
+  const teamScopes = calls.filter(where => Array.isArray(where.employee?.id?.in));
   assert.equal(teamScopes.length, 2);
   for (const where of teamScopes) {
     assert.equal(where.employee.company_id, COMPANY_A);
-    assert.equal(where.employee.reporting_to, EMPLOYEE_A);
+    assert.deepEqual(where.employee.id.in, [EMPLOYEE_A]);
   }
 });
 
@@ -345,6 +345,8 @@ test('leave type creation and initial balances share a transaction with locked c
     leave_balances: {
       createMany: async ({ data }) => { balanceRows = data; return { count: data.length }; },
     },
+    leave_policy_versions: { create: async ({ data }) => ({ id: 'policy-version-new', ...data }) },
+    audit_logs: { create: async ({ data }) => ({ id: 'audit-leave-create', ...data }) },
   };
   const db = {
     $transaction: async (callback) => {
@@ -357,7 +359,7 @@ test('leave type creation and initial balances share a transaction with locked c
     name: 'Annual Leave',
     code: 'annual',
     accrualDays: 12,
-  });
+  }, { userId: 'leave-create-test-actor' });
 
   assert.equal(transactionCalls, 1);
   assert.equal(created.id, 'leave-type-new');
@@ -383,6 +385,7 @@ test('manual leave accrual rolls back balance changes when the period ledger aud
         leave_types: {
           findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
         },
+        leave_policy_versions: { findFirst: async () => ({ policy_snapshot: { accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 } }) },
         employees: {
           findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
         },
@@ -416,6 +419,7 @@ test('manual leave accrual writes schema-valid company and actor-attributed audi
     leave_types: {
       findMany: async () => [{ id: 'leave-type-a', accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 }],
     },
+    leave_policy_versions: { findFirst: async () => ({ policy_snapshot: { accrual_type: 'yearly', min_service_months: 0, accrual_days: 12 } }) },
     employees: {
       findMany: async () => [{ id: 'employee-a', date_of_joining: new Date('2020-01-01') }],
     },
