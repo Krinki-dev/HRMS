@@ -46,7 +46,10 @@ test('restore SQL checks target emptiness inside the same transaction as restore
 test('restore refuses a non-empty target before starting psql', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hrms-restore-test-'));
   const encryptedPath = path.join(root, 'backup.enc');
-  fs.writeFileSync(encryptedPath, 'test');
+  const envelope = Buffer.alloc(52);
+  Buffer.from('HRMSBK03', 'ascii').copy(envelope, 0);
+  Buffer.from('default', 'ascii').copy(envelope, 8);
+  fs.writeFileSync(encryptedPath, envelope);
   let spawnCalled = false;
   let poolEnded = false;
   try {
@@ -78,7 +81,10 @@ test('restore refuses a non-empty target before starting psql', async () => {
 test('restore runs psql only after isolated-target checks and verifies restored tables', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hrms-restore-success-test-'));
   const encryptedPath = path.join(root, 'backup.enc');
-  fs.writeFileSync(encryptedPath, 'test');
+  const envelope = Buffer.alloc(52);
+  Buffer.from('HRMSBK03', 'ascii').copy(envelope, 0);
+  Buffer.from('default', 'ascii').copy(envelope, 8);
+  fs.writeFileSync(encryptedPath, envelope);
   let poolCall = 0;
   let psqlArgs;
   try {
