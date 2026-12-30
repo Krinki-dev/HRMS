@@ -33,7 +33,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
       effective_from: new Date('2026-12-30T00:00:00.000Z'),
       policy_snapshot: {
         name: type.name, code: type.code, is_paid: true,
-        accrual_type: 'yearly', accrual_days: 0,
+        accrual_type: type.accrual_type || 'yearly', accrual_days: Number(type.accrual_days) || 0,
         min_days_per_app: 0.5, max_days_per_app: null,
         advance_notice_days: 0, allow_past_date: true,
         half_day_allowed: true, document_required: 'never',
