@@ -18,7 +18,7 @@ test('company identity resolves only the user indexed to the selected Central te
   assert.match(method, /central_user_index/);
   assert.match(method, /const normalizedEmail = email\.toLowerCase\(\)\.trim\(\)/);
   assert.match(method, /company_id = \$\{tenantId\}/);
-  assert.match(method, /SELECT ui\\.user_id/);
+  assert.match(method, /SELECT ui\.user_id/);
   assert.match(method, /id: memberships\[0\]\.user_id/);
   assert.match(method, /requestedCompanyId && requestedCompanyId !== user\.company_id/);
 });
