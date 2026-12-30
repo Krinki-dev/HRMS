@@ -26,6 +26,23 @@ test('Leave application, approval, rejection and cancellation transitions are at
   const leaveType = await db.leave_types.create({
     data: { company_id: company.id, name: 'Casual Leave', code: `CL${suffix}` },
   });
+  const createEffectivePolicyVersion = (type) => db.leave_policy_versions.create({
+    data: {
+      leave_type_id: type.id,
+      version_number: 1,
+      effective_from: new Date('2026-12-30T00:00:00.000Z'),
+      policy_snapshot: {
+        name: type.name, code: type.code, is_paid: true,
+        accrual_type: 'yearly', accrual_days: 0,
+        min_days_per_app: 0.5, max_days_per_app: null,
+        advance_notice_days: 0, allow_past_date: true,
+        half_day_allowed: true, document_required: 'never',
+        document_after_days: null, gender_specific: 'all',
+        min_service_months: 0, is_active: true,
+      },
+    },
+  });
+  await createEffectivePolicyVersion(leaveType);
   await db.leave_balances.create({
     data: {
       employee_id: employee.id,
@@ -68,6 +85,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
         min_service_months: 0,
       },
     });
+    await createEffectivePolicyVersion(monthlyType);
     const periodNow = new Date();
     periodNow.setMinutes(periodNow.getMinutes() + 330);
     const year = periodNow.getUTCFullYear();
@@ -206,6 +224,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     const limitedType = await db.leave_types.create({
       data: { company_id: company.id, name: 'Limited Leave', code: `LL${suffix}` },
     });
+    await createEffectivePolicyVersion(limitedType);
     await db.leave_balances.create({
       data: {
         employee_id: employee.id,
