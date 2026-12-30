@@ -11,8 +11,8 @@ function source(relativePath) {
 
 test('Attendance shift wrappers preserve the Settings service company/id argument order', () => {
   const attendance = source('modules/attendance/attendance.service.js');
-  assert.match(attendance, /updateShift: async \\(db, id, companyId, data, actor\\) => settingsService\\.updateShift\\(db, companyId, id, normalizeShiftPayload\\(data\\), actor\\)/);
-  assert.match(attendance, /deleteShift: async \\(db, id, companyId, actor\\) => settingsService\\.deleteShift\\(db, companyId, id, actor\\)/);
+  assert.match(attendance, /updateShift: async \(db, id, companyId, data, actor\) => settingsService\.updateShift\(db, companyId, id, normalizeShiftPayload\(data\), actor\)/);
+  assert.match(attendance, /deleteShift: async \(db, id, companyId, actor\) => settingsService\.deleteShift\(db, companyId, id, actor\)/);
 });
 
 test('employee verification session and consent UI use the stored subject-specific purpose', () => {
