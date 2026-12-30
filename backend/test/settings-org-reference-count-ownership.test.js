@@ -40,6 +40,7 @@ test('foreign employee shift assignment cannot block company shift deletion', as
     shifts: { findFirst: async () => ({ id: 'shift-a' }), updateMany: async () => { updateCalled = true; return { count: 1 }; } },
     employees: { findMany: async ({ where }) => { assert.deepEqual(where, { company_id: COMPANY_A, deleted_at: null }); return [{ id: 'employee-a' }]; } },
     employee_shifts: { groupBy: async (args) => { assignmentQuery = args; return []; } },
+    audit_logs: { create: async () => ({ id: 'shift-delete-audit' }) },
   };
   const db = { $transaction: async (callback) => callback(tx) };
 
