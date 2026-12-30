@@ -77,7 +77,7 @@ test('dashboard non-HR team queries are restricted to direct reports in the same
   });
   await leaveService.dashboard(db, EMPLOYEE_A, COMPANY_A, false, [EMPLOYEE_A]);
   const teamScopes = calls.filter(where => Array.isArray(where.employee?.id?.in));
-  assert.equal(teamScopes.length, 2);
+  assert.equal(teamScopes.length, 3);
   for (const where of teamScopes) {
     assert.equal(where.employee.company_id, COMPANY_A);
     assert.deepEqual(where.employee.id.in, [EMPLOYEE_A]);
@@ -107,11 +107,12 @@ test('leave type deletion refuses a record owned by another company', async () =
       },
     },
   });
+  db.$queryRaw = async () => [];
   await assert.rejects(
     leaveService.deleteLeaveType(db, 'foreign-leave-type', COMPANY_A, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
-  assert.deepEqual(mutationWhere, { id: 'foreign-leave-type', company_id: COMPANY_A, deleted_at: null });
+  assert.equal(mutationWhere, null, 'foreign row is rejected by the company-bound lock before mutation');
 });
 
 test('leave type update repeats id and company ownership in the conditional write', async () => {
@@ -139,6 +140,7 @@ test('leave type update repeats id and company ownership in the conditional writ
       },
     },
   });
+  db.leave_policy_versions = { findFirst: async () => null };
 
   await assert.rejects(
     leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }, { userId: 'leave-scope-test-actor' }),
@@ -151,12 +153,14 @@ test('leave type delete repeats id and company ownership in the conditional writ
   let mutationWhere = null;
   const db = baseDb({
     leave_types: {
+      findFirst: async () => ({ id: 'leave-type-b', name: 'Annual', is_active: true }),
       updateMany: async (args) => {
         mutationWhere = args.where;
         return { count: 0 }; // Foreign/reassigned row must not be mutated.
       },
     },
   });
+  db.$queryRaw = async () => [{ id: 'leave-type-b' }];
 
   await assert.rejects(
     leaveService.deleteLeaveType(db, 'leave-type-b', COMPANY_A, { userId: 'leave-scope-test-actor' }),
