@@ -36,7 +36,7 @@ const centralTables = [
 
 test('Central Prisma models include the RLS inventory, platform audit log and candidate consent records', () => {
   const models = [...centralPrisma.matchAll(/model\s+(\w+)\s*\{/g)].map((match) => match[1]);
-  assert.equal(models.length, 21);
+  assert.equal(models.length, 23);
   for (const table of centralTables) assert.ok(models.includes(table), `missing Prisma model ${table}`);
   assert.ok(models.includes('platform_admin_audit_logs'), 'missing Prisma model platform_admin_audit_logs');
   assert.ok(models.includes('candidate_verification_sessions'), 'missing candidate verification session model');
