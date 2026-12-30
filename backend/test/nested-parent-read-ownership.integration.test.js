@@ -97,13 +97,14 @@ test('attendance, leave, performance and reports suppress foreign-company employ
   });
 
   await t.test('Attendance dashboard, unmarked list and monthly report hide the foreign Department', async () => {
-    const dashboard = await attendance.dashboard(db, companyA.id, '2026-12-01');
+    const hrActor = { operationalUser: { role: { name: 'HR Admin', is_system: true, deleted_at: null } } };
+    const dashboard = await attendance.dashboard(db, companyA.id, '2026-12-01', hrActor);
     assert.equal(dashboard.records[0].employee.department, null);
 
-    const unmarked = await attendance.getUnmarked(db, companyA.id, '2026-12-02');
+    const unmarked = await attendance.getUnmarked(db, companyA.id, '2026-12-02', hrActor);
     assert.equal(unmarked[0].department, null);
 
-    const monthly = await attendance.monthlyReport(db, companyA.id, 12, 2026);
+    const monthly = await attendance.monthlyReport(db, companyA.id, 12, 2026, hrActor);
     assert.equal(monthly.employees[0].employee.department, null);
   });
 
@@ -129,7 +130,7 @@ test('attendance, leave, performance and reports suppress foreign-company employ
 
     const attendanceResponse = capture();
     await reports.getMonthlyAttendanceSummary(
-      { db, user: { companyId: companyA.id }, query: { month: '12', year: '2026' } },
+      { db, user: { companyId: companyA.id }, operationalUser: { role: { name: 'HR Admin', is_system: true, deleted_at: null } }, query: { month: '12', year: '2026' } },
       attendanceResponse,
     );
     assert.equal(attendanceResponse.body.data.summary[0].department, null);
