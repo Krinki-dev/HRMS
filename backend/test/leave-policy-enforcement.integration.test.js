@@ -50,7 +50,7 @@ test('Leave application enforces configured Leave Type policies', {
       data: {
         leave_type_id: type.id,
         version_number: 1,
-        effective_from: new Date(`${todayKey}T00:00:00.000Z`),
+        effective_from: new Date(`${addDays(todayKey, -1)}T00:00:00.000Z`),
         policy_snapshot: {
         name: type.name, code: type.code, is_paid: type.is_paid,
         accrual_type: type.accrual_type, accrual_days: type.accrual_days,
