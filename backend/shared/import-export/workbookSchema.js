@@ -10,7 +10,7 @@ function isBlank(value) {
 function validateField(value, rule, mode) {
   if (isBlank(value)) return rule.required ? 'Required value is missing' : null;
   if (rule.readOnly) return 'This column is read-only and cannot be imported';
-  if (rule.createOnly && mode === 'update-only') return 'This column can only be set when creating a new employee';
+  if (rule.createOnly && mode !== 'create-only') return 'This column can only be set when creating a new employee';
   // Excel formula cells are never accepted as authoritative import values.
   if (value && typeof value === 'object' && !(rule.type === 'date' && value instanceof Date)) return 'Formula or non-primitive cell values are not accepted';
   const v = typeof value === 'string' ? value.trim() : value;
@@ -79,6 +79,9 @@ function validateWorkbookData(schema, sheets, options = {}) {
         const hasRecordId = !isBlank(row.recordId);
         if (mode === 'update-only' && !hasRecordId) {
           errors.push({ sheet: definition.name, row: rowNumber, field: 'recordId', message: 'Record ID is required in update-only mode' });
+        }
+        if (mode === 'create-only' && hasRecordId) {
+          errors.push({ sheet: definition.name, row: rowNumber, field: 'recordId', message: 'Record ID cannot be supplied in create-only mode' });
         }
       }
       const key = row[definition.key];
