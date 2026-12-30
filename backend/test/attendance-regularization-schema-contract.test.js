@@ -286,7 +286,13 @@ test('check-out selects the effective employee shift using declared fields', asy
 
 test('shift creation writes the declared grace-period fields', async () => {
   let createData;
-  const db = { shifts: { create: async ({ data }) => { createData = data; return data; } } };
+  const db = {
+    shifts: { create: async ({ data }) => { createData = data; return data; } },
+    $transaction: async (callback) => callback({
+      shifts: { create: async ({ data }) => { createData = data; return data; } },
+      audit_logs: { create: async () => ({ id: 'audit-shift-create' }) },
+    }),
+  };
 
   await service.createShift(db, COMPANY_A, {
     name: 'General',
