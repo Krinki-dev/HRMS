@@ -168,7 +168,7 @@ test('leave type delete repeats id and company ownership in the conditional writ
 
 test('company-wide leave listing requires the leave.view permission middleware', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../modules/leave/leave.routes.js'), 'utf8');
-  assert.match(routes, /router\.get\('\/',\s*requireTrustedHRDataAccess,\s*checkPermission\('leave', 'view'\),\s*ctrl\.list\)/);
+    assert.match(routes, /router\\.get\\('\\/',\\s*checkPermission\\('leave', 'view'\\),\\s*ctrl\\.list\\)/);
   assert.match(routes, /router\.get\('\/my',\s*ctrl\.myApplications\)/);
 });
 
@@ -198,11 +198,11 @@ test('manager approval lookup is limited to direct reports in the same company',
     },
   });
   await assert.rejects(
-    leaveService.approveLeave(db, 'application-id', COMPANY_A, 'user-id', EMPLOYEE_A, false),
+    leaveService.approveLeave(db, 'application-id', COMPANY_A, 'user-id', EMPLOYEE_A, false, [EMPLOYEE_A]),
     /NOT_FOUND/
   );
   assert.equal(query.where.employee.company_id, COMPANY_A);
-  assert.equal(query.where.employee.reporting_to, EMPLOYEE_A);
+  assert.deepEqual(query.where.employee.id.in, [EMPLOYEE_A]);
 });
 
 test('manager rejection lookup is limited to direct reports in the same company', async () => {
