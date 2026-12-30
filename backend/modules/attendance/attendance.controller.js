@@ -225,17 +225,17 @@ const ctrl = {
     try {
       const { name, startTime, endTime } = req.body;
       if (!name || !startTime || !endTime) return sendError(res, ERROR_CODES.VALIDATION, 'Name, start time, and end time are required.');
-      sendSuccess(res, await svc.createShift(req.db, req.user.companyId, req.body), 'Shift created.', 201);
+      sendSuccess(res, await svc.createShift(req.db, req.user.companyId, req.body, { userId: req.user.id, ipAddress: req.ip }), 'Shift created.', 201);
     } catch (e) { return handleShiftError(res, e); }
   },
 
   updateShift: async (req, res) => {
-    try { sendSuccess(res, await svc.updateShift(req.db, req.params.id, req.user.companyId, req.body)); }
+    try { sendSuccess(res, await svc.updateShift(req.db, req.params.id, req.user.companyId, req.body, { userId: req.user.id, ipAddress: req.ip })); }
     catch (e) { return handleShiftError(res, e); }
   },
 
   deleteShift: async (req, res) => {
-    try { sendSuccess(res, await svc.deleteShift(req.db, req.params.id, req.user.companyId), 'Shift deleted.'); }
+    try { sendSuccess(res, await svc.deleteShift(req.db, req.params.id, req.user.companyId, { userId: req.user.id, ipAddress: req.ip }), 'Shift deleted.'); }
     catch (e) { return handleShiftError(res, e); }
   },
 
