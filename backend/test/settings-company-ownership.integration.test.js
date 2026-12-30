@@ -80,7 +80,7 @@ test('settings shift and holiday operations are scoped to the authenticated comp
   const branches = await settings.listBranches(db, companyA.id);
   assert.equal(branches.find((row) => row.id === branchA.id)._count.employees, 0);
   await assert.rejects(
-    () => settings.updateShift(db, companyA.id, shiftB.id, { name: 'Changed by A' }),
+    () => settings.updateShift(db, companyA.id, shiftB.id, { name: 'Changed by A' }, { userId: 'manager-a' }),
     { message: 'NOT_FOUND' },
   );
   await assert.rejects(
@@ -88,7 +88,7 @@ test('settings shift and holiday operations are scoped to the authenticated comp
     { message: 'NOT_FOUND' },
   );
 
-  await settings.deleteShift(db, companyA.id, shiftA.id);
+  await settings.deleteShift(db, companyA.id, shiftA.id, { userId: 'manager-a' });
   await settings.deleteDesignation(db, companyA.id, designationA.id);
   await settings.deleteBranch(db, companyA.id, branchA.id);
   const [deletedShift, deletedDesignation, deletedBranch] = await Promise.all([
