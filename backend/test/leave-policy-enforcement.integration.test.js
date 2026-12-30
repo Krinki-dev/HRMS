@@ -46,6 +46,26 @@ test('Leave application enforces configured Leave Type policies', {
       })),
       skipDuplicates: true,
     });
+    await db.leave_policy_versions.create({
+      data: {
+        leave_type_id: type.id,
+        version_number: 1,
+        effective_from: new Date(`${todayKey}T00:00:00.000Z`),
+        policy_snapshot: {
+        name: type.name, code: type.code, is_paid: type.is_paid,
+        accrual_type: type.accrual_type, accrual_days: type.accrual_days,
+        accrual_from: type.accrual_from, prorate_first_month: type.prorate_first_month,
+        max_balance: type.max_balance, carry_forward: type.carry_forward,
+        max_carry_forward: type.max_carry_forward, encashable: type.encashable,
+        min_days_per_app: type.min_days_per_app, max_days_per_app: type.max_days_per_app,
+        advance_notice_days: type.advance_notice_days, allow_past_date: type.allow_past_date,
+        gap_between_apps_days: type.gap_between_apps_days, half_day_allowed: type.half_day_allowed,
+        document_required: type.document_required, document_after_days: type.document_after_days,
+        gender_specific: type.gender_specific, min_service_months: type.min_service_months,
+        is_active: type.is_active,
+      },
+      },
+    });
     return type;
   };
   const addDays = (key, count) => {
@@ -126,7 +146,7 @@ test('Leave application enforces configured Leave Type policies', {
       advanceNoticeDays: 5,
       allowPastDate: true,
       documentAfterDays: 3,
-    });
+    }, { userId: "leave-policy-test-actor" });
     assert.equal(updated.min_days_per_app, 1);
     assert.equal(updated.max_days_per_app, 4);
     assert.equal(updated.advance_notice_days, 5);
