@@ -140,7 +140,7 @@ test('leave type update repeats id and company ownership in the conditional writ
       },
     },
   });
-  db.leave_policy_versions = { findFirst: async () => null };
+  db.leave_policy_versions = { findFirst: async () => null, create: async () => ({ id: 'policy-version-test' }) };
 
   await assert.rejects(
     leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }, { userId: 'leave-scope-test-actor' }),
