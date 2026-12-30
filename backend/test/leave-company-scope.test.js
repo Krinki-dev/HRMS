@@ -143,7 +143,7 @@ test('leave type update repeats id and company ownership in the conditional writ
   db.leave_policy_versions = { findFirst: async () => null, create: async () => ({ id: 'policy-version-test' }) };
 
   await assert.rejects(
-    leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed' }, { userId: 'leave-scope-test-actor' }),
+    leaveService.updateLeaveType(db, 'leave-type-a', COMPANY_A, { name: 'Changed', effectiveFrom: new Date().toISOString().slice(0, 10) }, { userId: 'leave-scope-test-actor' }),
     /NOT_FOUND/
   );
   assert.deepEqual(mutationWhere, { id: 'leave-type-a', company_id: COMPANY_A, deleted_at: null });
