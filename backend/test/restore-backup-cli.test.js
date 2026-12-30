@@ -15,6 +15,7 @@ test('restore CLI requires the backup, company and explicit target confirmation'
     '--company-id': '2c6b9b7a-8d52-4b2f-9d47-8c1e6b8b1a10',
     '--confirm-target': 'hrms_restore_drill_01',
     '--evidence-file': 'restore-evidence.jsonl',
+    provider: 'local',
   });
   assert.throws(() => readArguments(['--file', 'backup.enc']), /Missing required argument/);
   assert.throws(() => readArguments(['--file', 'a', '--file', 'b', '--company-id', 'x', '--confirm-target', 'hrms_restore_x']), /Duplicate restore argument/);
