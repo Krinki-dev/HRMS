@@ -43,7 +43,7 @@ test('foreign employee shift assignment cannot block company shift deletion', as
   };
   const db = { $transaction: async (callback) => callback(tx) };
 
-  await settings.deleteShift(db, COMPANY_A, 'shift-a');
+  await settings.deleteShift(db, COMPANY_A, 'shift-a', { userId: 'manager-a' });
   assert.deepEqual(assignmentQuery.where.employee_id, { in: ['employee-a'] });
   assert.equal(updateCalled, true);
 });
