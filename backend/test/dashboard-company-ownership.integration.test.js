@@ -140,6 +140,7 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     const req = {
       db,
       user: { companyId: companyA.id },
+      operationalUser: { role: { name: 'HR Admin', is_system: true, deleted_at: null } },
       query: { month: String(today.getMonth() + 1), year: String(today.getFullYear()) },
     };
     await reportsController.getMonthlyAttendanceSummary(req, res);
