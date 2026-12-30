@@ -87,7 +87,7 @@ test('expenses service enforces company ownership on claims and claim items', {
   });
 
   await t.test('company list and claim detail do not return another company claim', async () => {
-    const claims = await expenses.listClaims(db, null, companyA.id);
+    const claims = await expenses.listClaims(db, null, companyA.id, {}, { operationalUser: { role: { name: 'HR Admin', is_system: true, deleted_at: null } } });
     assert.deepEqual(claims.map((claim) => claim.id), [claimA.id]);
     await assert.rejects(
       () => expenses.getClaim(db, claimB.id, employeeA.id, companyA.id),
