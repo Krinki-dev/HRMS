@@ -25,7 +25,7 @@ test('authenticated requests fail closed when Central membership authority is un
     await auth(req, res, () => { nextCalled = true; });
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 503);
-    assert.match(res.body.message, /company context is required/i);
+    assert.match(res.body.message, /company membership could not be verified/i);
   } finally {
     if (oldSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
     else process.env.JWT_ACCESS_SECRET = oldSecret;
