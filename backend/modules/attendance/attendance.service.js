@@ -837,7 +837,7 @@ const attendanceService = {
 
   updateShift: async (db, id, companyId, data, actor) => settingsService.updateShift(db, companyId, id, normalizeShiftPayload(data), actor),
 
-  deleteShift: async (db, id, companyId) => settingsService.deleteShift(db, companyId, id),
+  deleteShift: async (db, id, companyId, actor) => settingsService.deleteShift(db, companyId, id, actor),
 
   getHolidays: async (db, companyId, year) => {
     const y = parseInt(year) || new Date().getFullYear();
