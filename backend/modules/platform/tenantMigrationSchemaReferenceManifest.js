@@ -998,7 +998,7 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
 ]);
 
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: 'fd8dac46472e713a27363ddd62626f51acfe2cd9',
+  operationalSchemaBlob: 'c444b07ae4a92b85660d8e10215474ec9d8d04f9',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalRelationCount: 81,
   centralRelationCount: 13,

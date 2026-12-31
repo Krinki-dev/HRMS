@@ -3297,3 +3297,5 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Batch 222 follow-up: `14295e8162487b3e13b66ddd0d58208e07b40c10` restores the disposable payroll integration test's next-run fixture and updates the ownership inventory to include Batch 221's `regularization_requests` company_id classification. Neither model is promoted to VERIFIED.
 
 - Batch 222 inventory reconciliation commit: `a5bb820c17d84466c6055e08ea958b85efcf8840` updates the executable migration model scope, Prisma relation manifest/snapshot, and compound-reference evidence for the two newly company-bound models. Direct/dependent inventory is reconciled; GAP-0002 remains OPEN/P0.
+
+- Batch 222 clean-baseline FK naming follow-up: `c14b12504ac1e61580b063e6aa6b448d8ceb059f` aligns Prisma `@relation(map: ...)` names with the additive Shift Swap, Regularization and Leave Encashment SQL migration constraint names. Tenant-migration schema blob pins were refreshed. This avoids duplicate equivalent FK creation on clean baseline replay; Prisma validation and migration integration remain pending automatic CI.

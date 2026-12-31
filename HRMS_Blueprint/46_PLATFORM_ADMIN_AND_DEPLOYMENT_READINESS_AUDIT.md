@@ -1282,3 +1282,5 @@ Backend disposable PostgreSQL coverage includes Central/Operational clean bootst
 - Source commit: `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 / Issue #18 remains OPEN / P0; RLS/runtime-role and full access-path proof remain outstanding. No production/customer DB, migration execution, deployment or manual workflow dispatch was performed.
 
 - Batch 222 follow-up commit `a5bb820c17d84466c6055e08ea958b85efcf8840` reconciles the tenant-migration model manifest, physical Prisma relation manifest (81 Operational relations), scope snapshot, and compound-reference evidence. `regularization_requests` and `leave_encashments` are now classified as direct company-scoped models in the executable migration inventory; both remain NEEDS_RECHECK.
+
+- Clean-baseline constraint-name alignment: Prisma relation `map` values now match the custom constraint names used by the Shift Swap, Regularization and Leave Encashment Operational migrations. This keeps clean-install baseline constraints and migration guards consistent and avoids duplicate FKs. Schema blob pins were refreshed; exact-head automated validation is still pending.

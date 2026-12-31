@@ -495,3 +495,8 @@ Continue on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12
 ### Batch 222 follow-up — executable ownership manifests
 
 The Batch 222 follow-up reconciles `tenantMigrationModelManifest.js` and `tenantMigrationSchemaReferenceManifest.js` with the current schema: `regularization_requests` and `leave_encashments` are direct company-scoped models; Operational Prisma relation count is 81. The 91-model ownership inventory remains 42 direct / 36 inherited / 13 unlinked (including the root `companies` model in the test classification). Both corrected models remain NEEDS_RECHECK, not VERIFIED. Do not infer Operational RLS/runtime-role approval.
+
+
+### Batch 222 clean-baseline constraint naming
+
+Prisma `@relation(map: ...)` names are aligned with the additive SQL migration FK names for Shift Swap, Regularization and Leave Encashment. This ensures clean-install baselines and later migration replay recognize the same constraints. Do not treat this source-level alignment as runtime validation; await automatic CI at the exact branch head.

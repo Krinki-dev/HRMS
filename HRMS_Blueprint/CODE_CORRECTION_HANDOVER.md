@@ -120,7 +120,7 @@ Continue GAP-0002 only. Use the existing recorded findings to make the next arch
 
 ## Next correction step
 
-Continue GAP-0002 only. The next bounded architecture-neutral correction should be selected from the already recorded active employee-owned scalar-only findings (for example leave encashments, payroll bonuses, FnF settlements, TDS declarations or expense claims), after checking its existing service and migration paths. Do not implement tenant-specific runtime credentials or Operational RLS context without explicit owner approval of that design. Do not advance to GAP-0102 or any later GAP.
+Continue GAP-0002 only. The next bounded architecture-neutral correction should be selected from the remaining recorded employee-owned scalar-only findings (payroll bonuses, FnF settlements, TDS declarations or expense claims), after checking its existing service and migration paths. Do not implement tenant-specific runtime credentials or Operational RLS context without explicit owner approval of that design. Do not advance to GAP-0102 or any later GAP.
 
 - Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
 
@@ -142,3 +142,9 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - `f80db633e257523d0ee3421b35e66d2ae119fda9`: reconciled the 91-model schema ownership inventory so `regularization_requests` is Direct company_id / NEEDS_RECHECK and `leave_encashments` is Direct company_id / NEEDS_RECHECK.
 - `a5bb820c17d84466c6055e08ea958b85efcf8840`: reconciled the executable tenant-migration scope manifest, the physical Prisma relation manifest/snapshot (81 Operational relations), and the logical cross-reference evidence. Direct company-scoped count is now 42; inherited count 36; schema ownership inventory's unlinked count 13 (including the root `companies` table in that test's classification).
 - No exact-head CI workflow run was available. No local tests, Prisma validation/generation, build, disposable database connection or migration execution was performed in this batch. The PostgreSQL integration cases are updated but remain unexecuted here.
+
+
+### Clean-baseline FK naming follow-up
+
+- Commit `c14b12504ac1e61580b063e6aa6b448d8ceb059f` adds explicit Prisma `map` names to the Batch 220 Shift Swap and Batch 221–222 ownership relations so the generated clean-install baseline uses the same constraint names as their additive Operational migrations. This prevents those migration guards from adding duplicate equivalent FKs on a clean baseline.
+- Updated the schema blob pins in both tenant-migration model/relation manifests to the new Prisma schema blob. No tests or Prisma validation were run locally; exact-head CI remains unavailable.
