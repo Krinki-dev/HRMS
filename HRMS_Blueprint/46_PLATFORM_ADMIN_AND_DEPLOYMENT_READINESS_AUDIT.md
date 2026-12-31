@@ -515,9 +515,9 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ### AUD-DOC-003 — PR #35 description contains stale CI/head claims
 **Severity: P2 — owner review evidence integrity.**
-- The current PR #35 body still includes an earlier “exact code-head CI” claim of 1,145 passing Backend Tests on abbreviated head `bb7f1b5`, while the actual current PR head is `a34d87a6d60d62847d9a7370f1bf669ee8741f1b` and its Backend Tests run is failed.
-- The body also contains older “latest audit commit” and migration-count statements from earlier checkpoints. Historical results may remain as history, but they are not clearly separated from the current exact-head status.
-- Before owner review, the PR body must identify the current head and current run IDs/conclusions, and label all earlier passing runs as historical rather than current certification. This audit document records the discrepancy; the PR body was not changed in this pass.
+- The current PR #35 body still includes an earlier “exact code-head CI” claim of 1,145 passing Backend Tests on abbreviated head `bb7f1b5`, while the audited PR head at the 2026-12-31 checkpoint was `6ffcec03568d250044b0ba130c01724dea22e5e0`. At that exact head, Backend Tests run `52916925483` failed (1,143 passed / 2 failed / 1 skipped); Tenant Migration PostgreSQL Integration run `52916925507` passed; Frontend Build run `52916925480` passed.
+- The two Backend Tests failures are the known fixture RLS failure for `tenant_migration_job_state` at `central-rls-policy-upgrade.integration.test.js:214` and the stale manifest count assertion at `migration-manifests.test.js:13` (expected 20, actual 22). They do not prevent the source-level Platform Admin analysis from continuing, and no tests were weakened or changed in this pass.
+- The body also contains older “latest audit commit” and migration-count statements from earlier checkpoints. Historical results may remain as history, but they are not clearly separated from exact-head status. This audit document records the discrepancy; the PR body was not changed in this pass.
 
 ### Revalidated positive controls and prior findings
 - Core Platform Admin routes use router-level authentication plus the Central Platform Admin guard. Current plan-admin and document-review routes use the Central guard; the old tenant role-name bypass pattern was not found in the inspected current route declarations.
@@ -1167,7 +1167,7 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Inspected backend/modules/platform/smtpTransportOptions.js and backend/test/platform-smtp-transport.test.js / backend/test/smtp-transport-wiring.test.js.
 - No SMTP connection was attempted and no credentials or messages were transmitted. No application source or test was changed.
 
-## 53. Custom-domain plan eligibility UI/API trace — 2026-12-31 (analysis-only)
+## 52. Custom-domain plan eligibility UI/API trace — 2026-12-31 (analysis-only)
 
 ### AUD-DNS-003 — Custom-domain mapping modal offers Free/Trial tenants despite the page's Starter+ eligibility rule
 **Severity: P3 — Platform Admin can create a domain mapping for a plan that the product UI describes as ineligible; source-confirmed eligibility inconsistency.**
@@ -1183,7 +1183,7 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Inspected frontend/src/pages/admin/AdminDomains.jsx mapping modal and eligibility count, backend/modules/platform/admin.routes.js::PUT /tenants/:id and the public feature description in frontend/src/pages/admin/AdminMarketing.jsx.
 - No tenant domain was mapped or changed and no DNS provider was contacted. No application source or test was changed.
 
-## 54. Custom-domain removal and provider-record cleanup trace — 2026-12-31 (analysis-only)
+## 53. Custom-domain removal and provider-record cleanup trace — 2026-12-31 (analysis-only)
 
 ### AUD-DNS-004 — Removing a Cloudflare-managed custom-domain mapping clears Central state but leaves provider DNS records in place
 **Severity: P2 — the platform loses ownership tracking while the external CNAME/TXT records remain active; source-confirmed lifecycle gap.**
@@ -1198,3 +1198,12 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/admin/AdminDomains.jsx::removeM, backend/modules/platform/admin.routes.js::PUT /tenants/:id and backend/modules/platform/cloudflareDns.service.js.
 - No domain mapping was removed, no Cloudflare API was called and no DNS record was created or deleted. No application source or test was changed.
+
+## 54. Platform Admin source-analysis completion checkpoint — 2026-12-31
+
+- **Source-analysis scope reviewed:** Platform Admin React pages and API helpers; Platform/Admin/Brand/Plans/Subscription routes; tenant lifecycle, provisioning recovery, identity mapping, billing/plan, backup retention, DNS/SSL, document review, audit-log, SMTP and platform-settings services; relevant Central schema/migrations, tests and CI workflows.
+- **Additional findings recorded in this continuation:** 23 distinct source-confirmed findings (3 P1, 16 P2, 4 P3), IDs AUD-PA-034 through AUD-PA-050 (excluding unused AUD-PA-046), AUD-DNS-002 through AUD-DNS-004 and AUD-SEC-010 through AUD-SEC-013. Existing findings were cross-checked to avoid duplicate records; AUD-PA-051 was removed as a duplicate of AUD-PA-016.
+- **Analysis boundary:** source-level Platform Admin analysis is complete for the inspected repository scope. This is not a release-readiness approval: browser/API end-to-end acceptance, production bootstrap, actual backup restore, customer-owned database connectivity, live Cloudflare/DNS/TLS lifecycle, external-provider behavior and production deployment evidence remain unverified or blocked as recorded above.
+- **CI checkpoint:** at head `6ffcec03568d250044b0ba130c01724dea22e5e0`, Frontend Build and Tenant Migration PostgreSQL Integration passed; Backend Tests failed with the two existing failures listed under AUD-DOC-003. No test was disabled or weakened.
+- **Change boundary:** this continuation changed only this audit document. No application source, test, schema, migration, workflow, production infrastructure, live database, tenant data, DNS/SSL, payment provider or backup artifact was changed or accessed.
+- No HRMS module audit was started. The next work remains within Platform Admin until the owner reviews the findings and separately authorizes remediation/acceptance steps.
