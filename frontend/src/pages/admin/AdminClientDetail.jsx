@@ -48,6 +48,9 @@ export default function AdminClientDetail() {
   const [identityReason, setIdentityReason] = useState('');
   const [identityConfirmation, setIdentityConfirmation] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const [retentionReason, setRetentionReason] = useState('');
+  const [retentionReleaseReasons, setRetentionReleaseReasons] = useState({});
+
 
   const { data: tenantRes, isLoading, error: tenantError, refetch: refetchTenant } = useQuery({
     queryKey: ['admin-tenant', id],
@@ -81,6 +84,19 @@ export default function AdminClientDetail() {
     retry: false,
   });
   const migrationHistory = migrationHistoryRes?.data?.data || migrationHistoryRes?.data || migrationHistoryRes || [];
+
+  const {
+    data: retentionRes,
+    isLoading: retentionLoading,
+    error: retentionError,
+  } = useQuery({
+    queryKey: ['admin-backup-retention-holds', id],
+    queryFn: () => adminApi.listBackupRetentionHolds(id),
+    enabled: !!id && tab === 'retention',
+    retry: false,
+  });
+  const retentionPayload = retentionRes?.data?.data || retentionRes?.data || retentionRes;
+  const retentionHolds = Array.isArray(retentionPayload?.holds) ? retentionPayload.holds : [];
 
   const {
     data: identityCandidatesRes,
@@ -130,6 +146,28 @@ export default function AdminClientDetail() {
     mutationFn: () => adminApi.activateTenant(id),
     onSuccess:  () => { toast.success('Activated'); qc.invalidateQueries({ queryKey: ['admin-tenant', id] }); qc.invalidateQueries({ queryKey: ['admin-tenants'] }); },
     onError:    (e) => toast.error(e.response?.data?.message || 'Failed'),
+  });
+
+  const placeRetentionHoldM = useMutation({
+    mutationFn: () => adminApi.placeBackupRetentionHold(id, { reason: retentionReason.trim() }),
+    onSuccess: async () => {
+      toast.success('Backup retention hold placed');
+      setRetentionReason('');
+      await qc.invalidateQueries({ queryKey: ['admin-backup-retention-holds', id] });
+      await qc.invalidateQueries({ queryKey: ['platform-audit-logs'] });
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not place retention hold'),
+  });
+
+  const releaseRetentionHoldM = useMutation({
+    mutationFn: ({ holdId, reason }) => adminApi.releaseBackupRetentionHold(id, holdId, { reason }),
+    onSuccess: async (_result, variables) => {
+      toast.success('Backup retention hold released');
+      setRetentionReleaseReasons((current) => ({ ...current, [variables.holdId]: '' }));
+      await qc.invalidateQueries({ queryKey: ['admin-backup-retention-holds', id] });
+      await qc.invalidateQueries({ queryKey: ['platform-audit-logs'] });
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not release retention hold'),
   });
 
   const identityMappingM = useMutation({
@@ -195,6 +233,7 @@ export default function AdminClientDetail() {
     { key: 'modules',  label: 'Modules'  },
     { key: 'billing',  label: 'Billing & Pricing' },
     { key: 'storage',  label: 'Storage migration' },
+    { key: 'retention', label: 'Backup retention' },
     { key: 'identity', label: 'Company identity' },
     { key: 'email',    label: 'Email config' },
   ];
@@ -603,6 +642,114 @@ export default function AdminClientDetail() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {tab === 'retention' && (
+        <div className="card" style={{ padding: '16px 18px' }}>
+          <div className="card-title">Backup retention legal holds</div>
+          <div className="card-sub" style={{ marginTop: 5, lineHeight: 1.6 }}>
+            A legal hold prevents eligible backup recovery points from being removed under normal retention cleanup.
+            Every placement and release requires a reason and is recorded in the Platform Admin audit log.
+          </div>
+
+          <form
+            onSubmit={(event) => { event.preventDefault(); placeRetentionHoldM.mutate(); }}
+            style={{ marginTop: 16, padding: 12, border: '1px solid var(--admin-border)', borderRadius: 8 }}
+          >
+            <label className="form-label" htmlFor="backup-retention-hold-reason">Reason for placing a hold</label>
+            <textarea
+              id="backup-retention-hold-reason"
+              className="form-input"
+              rows={3}
+              maxLength={1000}
+              value={retentionReason}
+              onChange={(event) => setRetentionReason(event.target.value)}
+              placeholder="Enter the legal, regulatory or authorized preservation reason (10–1000 characters)."
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 8 }}>
+              <span className="card-sub">{retentionReason.trim().length}/1000 characters</span>
+              <button
+                type="submit"
+                className="btn-sm"
+                disabled={retentionReason.trim().length < 10 || retentionReason.trim().length > 1000 || placeRetentionHoldM.isPending}
+              >
+                {placeRetentionHoldM.isPending ? 'Saving…' : 'Place legal hold'}
+              </button>
+            </div>
+          </form>
+
+          <div style={{ marginTop: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <div className="card-title" style={{ fontSize: 12 }}>Hold history</div>
+            <button type="button" className="btn-sm" onClick={() => qc.invalidateQueries({ queryKey: ['admin-backup-retention-holds', id] })} disabled={retentionLoading}>
+              Refresh
+            </button>
+          </div>
+          {retentionLoading && <div className="card-sub" style={{ marginTop: 8 }}>Loading retention holds…</div>}
+          {retentionError && (
+            <div style={{ marginTop: 8, color: 'var(--admin-danger)', fontSize: 11 }}>
+              {retentionError.response?.data?.message || 'Unable to load backup retention holds.'}
+            </div>
+          )}
+          {!retentionLoading && !retentionError && retentionHolds.length === 0 && (
+            <div className="card-sub" style={{ marginTop: 8 }}>No backup retention holds are recorded for this tenant.</div>
+          )}
+          {!!retentionHolds.length && (
+            <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+              {retentionHolds.map((hold) => {
+                const active = !hold.released_at;
+                const releaseReason = retentionReleaseReasons[hold.id] || '';
+                return (
+                  <div key={hold.id} style={{ padding: 12, border: '1px solid var(--admin-border)', borderRadius: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 11 }}>{active ? 'Active legal hold' : 'Released legal hold'}</strong>
+                      <span className={active ? 'badge badge-suspended' : 'badge badge-active'}>{active ? 'Active' : 'Released'}</span>
+                    </div>
+                    <div style={{ marginTop: 8, fontSize: 12, whiteSpace: 'pre-wrap' }}>{hold.reason}</div>
+                    <div className="card-sub" style={{ marginTop: 7 }}>
+                      Placed by {hold.placed_by || '—'} · {hold.placed_at ? new Date(hold.placed_at).toLocaleString('en-IN') : '—'}
+                    </div>
+                    {!active && (
+                      <div className="card-sub" style={{ marginTop: 4 }}>
+                        Released by {hold.released_by || '—'} · {hold.released_at ? new Date(hold.released_at).toLocaleString('en-IN') : '—'}
+                        {hold.release_reason ? ` · ${hold.release_reason}` : ''}
+                      </div>
+                    )}
+                    {active && (
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (window.confirm('Release this backup retention hold?')) {
+                            releaseRetentionHoldM.mutate({ holdId: hold.id, reason: releaseReason.trim() });
+                          }
+                        }}
+                        style={{ marginTop: 10 }}
+                      >
+                        <label className="form-label" htmlFor={`backup-retention-release-${hold.id}`}>Release reason</label>
+                        <textarea
+                          id={`backup-retention-release-${hold.id}`}
+                          className="form-input"
+                          rows={2}
+                          maxLength={1000}
+                          value={releaseReason}
+                          onChange={(event) => setRetentionReleaseReasons((current) => ({ ...current, [hold.id]: event.target.value }))}
+                          placeholder="Enter the reason for releasing this hold (10–1000 characters)."
+                        />
+                        <button
+                          type="submit"
+                          className="btn-sm"
+                          style={{ marginTop: 8 }}
+                          disabled={releaseReason.trim().length < 10 || releaseReason.trim().length > 1000 || releaseRetentionHoldM.isPending}
+                        >
+                          {releaseRetentionHoldM.isPending ? 'Saving…' : 'Release hold'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
