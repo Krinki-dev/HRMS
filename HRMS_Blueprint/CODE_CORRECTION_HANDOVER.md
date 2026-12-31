@@ -1,10 +1,10 @@
 # HRMS Code Correction Handover
 
-**Last updated:** 2026-12-31  
+**Last updated:** 2027-01-01  
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **PR:** #35 — open/draft; do not merge without explicit owner approval.  
-**Latest branch HEAD before this handover update:** `25281554342c00b519282392abca0023998f90d8`
+**Latest branch HEAD:** `c02632f50decec04e0c6e30dddf314af543ec3d7`
 
 ## Operating instruction
 
@@ -51,7 +51,7 @@ This is the execution order, not permission to bypass prerequisites. Keep comple
 ## Current position — Batch 221
 
 **Active GAP:** GAP-0002 — Operational tenant isolation / RLS.  
-**Latest source correction commit:** `26c5b8454bbf016a8337a8e03b582878f2ba0f48`  
+**Latest source correction commit:** `029038cc98348b5c78dca61011ff34bf09faf45a`  
 **Latest branch head before documentation refresh:** `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`
 
 ### Completed in Batch 217
