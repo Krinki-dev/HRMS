@@ -2781,3 +2781,65 @@ The owner has superseded the historical PR #34-only instructions above. Current 
 - Tenant registration full catalog preflight does not itself prove migration baseline adoption or every SQL-only security object.
 - Keep PR #35 open/draft while Platform Admin exit criteria and the next HRMS module audits remain incomplete. Do not merge or deploy based only on source changes or partial CI.
 
+
+
+## 53. Expense Management source-audit reconciliation — 2026-12-31
+
+**Audited source:** `0894c9ecf74510ec0166d0c3f35da266ec58db8f`  
+**Current branch head after documentation-only Compliance checkpoint:** `e390fabdeb93ff718b9b2b72e21fe5ee10306942`  
+**Scope:** Expense claim submission, policy enforcement, receipt lifecycle, approval/rejection, hierarchy authorization, Payroll linkage, frontend/API/service/schema/migration/test parity.
+
+### New source-confirmed findings
+
+#### GAP-0201 — Expense claim UI sends rupees into paise storage without conversion (P1)
+
+- `ExpensesPage.jsx` labels the input “Amount (₹)” and sends the raw item amount through `submitClaim` and `expensesApi.createClaim`.
+- The controller forwards the body unchanged. `expenses.service.js::createClaim` stores `parseInt(item.amount)` directly in `expense_items.amount` and sums it into `expense_claims.total_amount`; no rupee-to-paise conversion occurs.
+- The page renders stored claim/item amounts divided by 100. Existing PostgreSQL tests use values such as 12,500 as paise, and policy amounts are also compared directly to stored integers.
+- A user entering ₹100 therefore sends 100, which is later rendered as ₹1. The same mismatch makes max-amount and receipt-threshold comparisons operate on inconsistent units.
+- The server also lacks strict positive-safe-integer validation for submitted claim amounts; `parseInt` accepts prefixes and negative integers.
+- **Required acceptance:** define one explicit wire/storage unit, convert exactly once at the boundary, validate safe positive integer paise server-side, and add UI→API→DB→render and policy-threshold tests for whole and fractional rupee inputs.
+
+#### GAP-0202 — Unvalidated expense categories allow category-policy bypass (P1)
+
+- The UI exposes a fixed category list, but `createClaim` does not validate the submitted category against that list or another server-owned category catalogue.
+- It queries active policies using caller-supplied categories and applies a policy only when `policy.category === item.category`.
+- A direct API caller can submit an unrecognized or differently-cased category and avoid the configured category-specific maximum and receipt threshold because no matching policy is selected.
+- **Required acceptance:** validate/normalize categories against the approved server-side company category catalogue, fail closed for unknown categories, and add tests showing that case/whitespace/unknown-category variants cannot bypass max-amount or receipt-required policy.
+
+#### GAP-0203 — Receipt-required policy null/zero semantics contradict the UI (P2)
+
+- The Policies tab renders a falsy `receipt_required_above` value (including null) as “Always”.
+- `createPolicy` converts a falsy `receiptRequiredAbove` (including zero, the natural representation for “required above ₹0”) to null.
+- `createClaim` enforces receipt presence only when `receipt_required_above != null` and amount is above the threshold. A null threshold therefore means no receipt enforcement, not “Always”.
+- The current API cannot persist the zero threshold needed to represent “always required”, while the UI tells the user that this policy is always enforced.
+- **Required acceptance:** define explicit policy states for always/threshold/never, persist them unambiguously, align UI labels and backend enforcement, and test null/zero/positive thresholds.
+
+### Existing cross-cutting GAPs revalidated — no duplicate IDs
+
+- **GAP-0009 P1 — approval object/actor scope:** `pendingApprovals` applies `resolveEmployeeDataScope`, but `approveClaim` and `rejectClaim` receive only company/claim/approver IDs and do not re-check the acting employee's hierarchy or exclude self-approval. Seeded Manager and Accountant roles both have `expenses.approve`. A manager can therefore submit a direct decision for a same-company claim outside the manager's visible reporting scope; the service also does not enforce the self-claim exclusion applied by the pending list. Extend the existing cross-cutting RBAC/object-ownership acceptance; do not create a duplicate route-permission GAP.
+- **GAP-0028 P1 — receipt lifecycle remains partial:** server-side permission, 5 MiB/one-file limit, PDF/JPEG/PNG signature checks, fail-closed ClamAV scan, company-prefixed UUID object key validation and company/claim/item-bound five-minute signed reads are present. However, the active Expenses page has no receipt upload or receipt-preview caller, so employees cannot attach a receipt through the normal UI even when a configured policy requires one. Claim deletion removes item rows but does not delete associated MinIO objects; abandoned uploads/orphan cleanup and retention remain unverified.
+- **GAP-0056 — route helper fix retained:** `expensesApi.uploadReceipt` now posts to `/expenses/upload` with multipart field `file`, matching the backend. The helper is not called by the active Expenses page; do not treat API helper parity as completed user workflow.
+- **GAP-0083 P1 — source correction retained:** current approval validates the complete supplied item-ID set against the selected claim, rejects duplicate IDs, updates by `id + claim_id`, and performs item/claim state transition in one transaction with a pending-state compare-and-set. Current exact-head CI expense subtests passed. No new finding was added for the historical item-to-claim defect.
+- **GAP-0046 / GAP-0102:** claim creation now validates employee ID + authenticated company + non-deleted state; claim detail/approval/rejection resolve ownership by joining Employee to the authenticated company. The schema still stores `expense_claims.employee_id` and `payslip_id` as scalar references without a declared Employee/Payslip relation or direct company key; retain the existing cross-module reference/ownership workstream and do not duplicate it.
+- **GAP-0014 P1 — module completeness:** the active UI has no receipt upload/preview, no per-item partial approval/rejection UI, no policy create/update interface (only active-policy listing), and no expense reports, department budget-vs-actual, or per-diem workflow. The service/controller also has no manager notification call on claim creation. The backend has a partial-approval API path, but the page's Approve action sends no `approveItems` payload and approves the full claim. Track these as capability gaps under the existing module-completeness umbrella; do not claim them implemented from schema fields or unused API helpers.
+- **Payroll reimbursement remains a candidate, not a new confirmed GAP:** current `payroll.service.js` has no `expense_claims` consumer and does not read approved unreimbursed claims or write `payslip_id/reimbursed_at`. The Blueprint describes reimbursement linkage, but prior Phase 53 left launch/deferred product scope Unknown / Not Verified. Preserve that disposition until the approved scope is clarified.
+
+### Positive controls
+
+- Expense router is mounted and applies authentication, company context, module entitlement and explicit action permissions.
+- Claim creation verifies the authenticated employee belongs to the authenticated company and is not deleted.
+- Claim listing/detail and receipt reads use company/hierarchy scope; company ownership is resolved before sensitive claim/item reads.
+- Approval/rejection are transactional and conditionally transition only pending claims; submitted item IDs are bound to the claim.
+- Receipt upload is bounded, signature-validated, scanned before MinIO storage, and signed reads are short-lived and ownership-bound.
+- Expense policy reads/writes are company-scoped.
+
+### Schema, migration and test evidence
+
+- Prisma contains `expense_claims`, `expense_items` and `expense_policies`. `expense_items.claim_id` has a Prisma relation to its claim; claim employee/payslip and policy company references remain scalar.
+- The current Operational manifest has 15 additive migrations and no Expense-specific migration. The legacy Prisma migration directory is SQL Server/MSSQL and is not a valid PostgreSQL migration history. The migration README still states that a fully verified empty Central + Operational PostgreSQL clean-install/bootstrap sequence is not established; keep the global GAP-0003 baseline/release blocker open.
+- Inspected tests: `expenses-company-ownership.integration.test.js`, `expenses-company-query-ownership.test.js`, and `expenses-receipt-upload.test.js`. They cover company ownership, claim/item binding, approval amount bounds, receipt signatures, object-key ownership, route permission and scan ordering. They do not cover currency conversion, category-policy bypass, null/zero receipt-threshold semantics, manager hierarchy approval, page-level receipt upload, partial approval UI or policy administration UI.
+- Exact source HEAD CI run (Backend Tests run `52934354322`, job `163884688899`): Expense subtests 420–425 and the expense-reference integration subtest 934 passed. Overall Backend Tests: 1,143 passed, 2 failed, 1 skipped; the two failures were Central KYC upgrade RLS and migration-manifest count, outside Expenses. Frontend Build and Tenant Migration PostgreSQL Integration passed. No tests were manually executed in this audit.
+- No source/test/schema/SQL changes, live MinIO/ClamAV operations, production/customer DB access, migration execution, deployment, payment or destructive operation was performed.
+
+**Expense Management source-analysis status:** complete for the bounded source scope above. This is not remediation, runtime-provider acceptance, browser E2E certification or production-readiness approval.
