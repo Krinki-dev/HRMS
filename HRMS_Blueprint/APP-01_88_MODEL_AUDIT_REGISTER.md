@@ -250,3 +250,7 @@ This document's 88-model inventory and PR #33 metadata are a historical 2026-12-
 - Batch 224: `tds_declarations` now has direct `company_id` ownership and a composite Employee FK.
 - Batch 225: `fnf_settlements` now has direct `company_id` ownership and composite Employee, Exit/Employee and optional Payslip/Employee FKs. Current mounted FnF routes are active; the older Phase 72 dormant disposition is superseded.
 - Both models remain NEEDS_RECHECK, not VERIFIED, pending exact-head CI, complete lifecycle/access-path evidence and PostgreSQL catalog/runtime-role proof.
+
+### GAP-0002 update — Batch 226 (2027-01-01)
+
+The historical 88-model checkpoint above is superseded by the current 91-model matrix. `expense_claims` now has direct `company_id` ownership, a composite Employee FK and a composite optional Payslip/Employee FK. It remains NEEDS_RECHECK pending exact-head CI and complete catalog/access-path evidence.
