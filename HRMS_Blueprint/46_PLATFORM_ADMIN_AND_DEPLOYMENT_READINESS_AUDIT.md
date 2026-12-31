@@ -175,6 +175,14 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ## 8. Change log
 
+### 2026-12-31 — Exact-head schema integration failure and correction
+- The first exact-head Backend Tests run on PR #35 failed in `backup-retention-schema.integration.test.js`: Prisma-created `backup_retention_archive_evidence` already had a standalone unique index named `backup_retention_archive_unique`; the SQL migration then attempted to add a second unique constraint/index with the same relation name.
+- Corrected the migration to detect the SQL constraint first, then drop the equivalent Prisma-created standalone index (if present) and create the canonical SQL-owned named unique constraint. The existing unique index already enforces the same key, so this is a representation reconciliation, not a weakening of uniqueness.
+- Re-run of the Central retention migration twice and the full Backend Tests suite on the new exact PR head is pending. Do not close AUD-DB-006 until this passes.
+- Tenant Migration PostgreSQL Integration passed on the prior PR #35 head; Frontend Build was still running when the Backend failure was inspected.
+
+## 9. Change log
+
 ### 2026-12-31 — Initial repository inventory
 - Created this audit record on one branch from current `main` and opened draft PR #35.
 - Corrected Platform Admin logout to the registered `/login` route and added a route-contract regression test.
