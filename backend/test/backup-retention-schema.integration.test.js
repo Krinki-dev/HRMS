@@ -47,6 +47,29 @@ test('Central backup-retention migration adds SQL-owned constraints and RLS to P
       assert.ok(names.has(name), `missing Central retention constraint: ${name}`);
     }
 
+    const columnTypes = await client.query(`
+      SELECT table_name, column_name, data_type, character_maximum_length
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND (
+          (table_name = 'backup_retention_holds' AND column_name IN ('placed_by', 'released_by'))
+          OR
+          (table_name = 'backup_retention_archive_evidence' AND column_name IN ('provider', 'sha256'))
+        )
+    `);
+    const typeByColumn = new Map(columnTypes.rows.map((row) => [`${row.table_name}.${row.column_name}`, row]));
+    for (const [key, dataType, length] of [
+      ['backup_retention_holds.placed_by', 'character varying', 256],
+      ['backup_retention_holds.released_by', 'character varying', 256],
+      ['backup_retention_archive_evidence.provider', 'character varying', 16],
+      ['backup_retention_archive_evidence.sha256', 'character', 64],
+    ]) {
+      const column = typeByColumn.get(key);
+      assert.ok(column, `missing Central retention column: ${key}`);
+      assert.equal(column.data_type, dataType, `wrong SQL type for ${key}`);
+      assert.equal(column.character_maximum_length, length, `wrong SQL length for ${key}`);
+    }
+
     const rls = await client.query(`
       SELECT c.relname, c.relrowsecurity, p.policyname
       FROM pg_class c
