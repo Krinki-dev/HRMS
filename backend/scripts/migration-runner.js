@@ -29,6 +29,13 @@ function quoteIdentifier(value) {
 function resolveTarget(target, env = process.env, schemaOverride) {
   const definition = TARGETS[target];
   if (!definition) throw new Error('MIGRATION_TARGET_REQUIRED');
+  if (env.NODE_ENV === 'production' && target === 'central'
+      && !(env.CENTRAL_DATABASE_DIRECT_URL || env.CENTRAL_DIRECT_URL)) {
+    throw new Error('CENTRAL_MIGRATION_DIRECT_URL_REQUIRED');
+  }
+  if (env.NODE_ENV === 'production' && target === 'operational' && !env.OPERATIONAL_DIRECT_URL) {
+    throw new Error('OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED');
+  }
   const connectionString = definition.urlVariables.map((key) => env[key]).find((value) => typeof value === 'string' && value.trim());
   if (!connectionString) throw new Error('MIGRATION_DATABASE_URL_REQUIRED');
   const configuredSchema = definition.schemaVariables.map((key) => env[key]).find((value) => typeof value === 'string' && value.trim());
