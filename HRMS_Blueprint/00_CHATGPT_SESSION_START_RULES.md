@@ -438,3 +438,19 @@ The owner explicitly directed code correction to begin for these five GAPs, base
 - GAP-0160: tenant-bound TXT DNS ownership challenge and read-only DNS verification; custom-domain routing requires the TXT proof and HTTPS. SSL certificate provisioning/readiness, durable lifecycle state and Cloudflare provider integration remain separate release dependencies.
 
 No tests, builds, manual CI dispatch/reruns, database connections, migrations, provider operations, live DNS/SSL changes, deployments, production actions or merge were performed in this batch. Automatic CI may run as a result of source commits; report only exact-head results if they appear. Keep main untouched and PR #34 open/unmerged.
+
+
+## 52. Latest owner instruction — PR #35 full deployment-readiness audit (2026-12-31)
+
+This section supersedes earlier instructions in this file that restricted work to PR #34 / branch `audit/generated-prisma-duplicate-disposition-2026-12-24`, prohibited a new PR, or prohibited beginning a new application-wide analysis.
+
+- The owner explicitly directed that all historical PRs #1–#34 be closed (PR #34 is merged), and a new consolidated PR #35 be opened on exactly one new branch: `audit/platform-admin-and-deployment-readiness-2026-12-31`, based on `main`. Do not create additional branches or PRs. Do not modify `main`.
+- Audit sequence: Platform Admin first, then HRMS modules sequentially. For every module, verify the frontend, middleware/API, backend/service, Prisma schema, physical PostgreSQL tables/columns/types/nullability/defaults/indexes/relations/constraints/RLS and SQL-owned objects as one end-to-end contract. Include clean install, first-time bootstrap, migrations/baseline adoption, upgrade, rollback and restore paths.
+- Owner authorizes source-level fixes and directly relevant regression tests for evidence-backed issues found by this analysis, all in PR #35. Do not make unrelated refactors or weaken security checks to satisfy stale tests.
+- Keep `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the single canonical issue register. Preserve the 200 historical GAP IDs and aliases; update existing root-cause entries and do not create duplicate GAP IDs. `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md` is supporting technical evidence; the Master GAP Register remains the canonical status/closure record.
+- Do not mark a GAP closed solely because source code changed or aggregate CI passed. Record exact evidence and residual coverage. Issues #18 (Operational tenant isolation) and #17 (Employee Exit/FnF) remain open until their adversarial PostgreSQL and authorization acceptance criteria are met.
+- PR #35 remains open/draft while audit work is incomplete. Do not merge it without a separate explicit owner instruction after all required checks pass.
+- PRs #1–#34 are closed. GitHub currently lists 26 branches: `main`, the PR #35 branch, and 24 legacy branches. Some legacy branches contain unique commits. The connected GitHub integration has no branch-delete operation; do not claim they were deleted, and do not discard/force-move unique history.
+- No production/customer DB access, live migration, deployment, DNS/SSL change, provider/payment operation, destructive action, customer-data operation or manual workflow dispatch/rerun is authorized. Automatic CI triggered by commits is allowed; label it as automatic CI and cite exact head SHA/results.
+- Current PR #35 baseline: branch head at the latest commit; Platform Admin route, seed, backup-retention migration and Central Prisma UUID corrections are in source. Disposable catalog parity passed on code head `fc451ae` (Operational 91 models / 1,150 fields; Central 23 models / 369 fields). Tenant signup full catalog preflight was added after that and is awaiting exact-head CI. Production first Platform Admin bootstrap and clean-install baseline adoption remain blockers requiring an owner-approved design.
+
