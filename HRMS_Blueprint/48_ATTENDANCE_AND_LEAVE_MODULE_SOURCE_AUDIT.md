@@ -327,3 +327,12 @@
 - Both endpoints are reachable to policy admins, so the less-validated route remains an alternate mutation path even if the tenant Settings UI is corrected.
 
 **Evidence:** `backend/modules/attendance/attendance.routes.js::/holidays`, `backend/modules/attendance/attendance.service.js::addHoliday/deleteHoliday`, `backend/modules/settings/settings.service.js::addHoliday/updateHoliday/deleteHoliday`.
+
+### AUD-LEAVE-013 — Minimum service-month eligibility is checked during accrual but not during leave application
+**Severity: P2 — an employee can apply for a leave type before reaching its configured service eligibility threshold if a balance is otherwise available.**
+
+- The Leave blueprint defines “Applicable after X months of joining” as an eligibility rule.
+- `manualAccrue` checks `min_service_months` against `date_of_joining` before granting accrual, but `leave.service.apply` does not select/check the employee's joining date or enforce `min_service_months` from the effective policy snapshot.
+- A balance created through opening data or a later adjustment can therefore be used before the configured service-month threshold. The policy is only partially enforced at accrual time.
+
+**Evidence:** `backend/modules/leave/leave.service.js::manualAccrue/apply`, `backend/prisma/schema.prisma::leave_types.min_service_months`, `HRMS_Blueprint/14_LEAVE_FLOWS.md` Eligibility section.
