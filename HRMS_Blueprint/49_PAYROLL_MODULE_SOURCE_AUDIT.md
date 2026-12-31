@@ -145,3 +145,13 @@
 - TDS is copied from the employee's fixed `tds_monthly` salary value and is not recalculated based on taxable bonus income or the employee's tax declaration. The stored taxable flag therefore has no effect on the payslip calculation.
 
 **Evidence:** `backend/prisma/schema.prisma::payroll_bonuses.taxable`, `backend/modules/payroll/payroll.service.js::addBonus/processRun`, `backend/modules/payroll/payroll.service.js::setEmployeeSalary`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Bonus & Incentive Processing.
+
+### AUD-PAY-014 — Payroll review UI is read-only and does not expose the payslip correction/bonus workflows described in the blueprint
+**Severity: P2 — HR cannot correct LOP/earnings/deductions or manage bonuses through the active payroll review page.**
+
+- Backend routes expose payslip update and bonus add/remove operations for draft/processed runs.
+- `PayrollRunPage` loads payslips and opens a read-only modal; it does not render editable LOP, earnings, deductions, arrears or bonus controls, nor does it call `updatePayslip`, `addBonus` or `removeBonus`.
+- The tenant-domain `HRPayroll` page is also read-only after processing and does not expose those mutations. The Payroll blueprint explicitly describes individual payslip edits, bonus/incentive entry and recalculation before lock.
+- Therefore the backend capabilities cannot be completed through the currently mounted payroll review UI, even if the route mismatch in AUD-PAY-010 is addressed.
+
+**Evidence:** `backend/modules/payroll/payroll.routes.js::PUT /runs/:runId/payslips/:empId/POST|DELETE /runs/:runId/bonuses`, `frontend/src/pages/payroll/PayrollRunPage.jsx`, `frontend/src/pages/hr/HRPayroll.jsx`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Step 4.3.
