@@ -1,7 +1,7 @@
 # Operational 91-Model Verification Matrix
 
 **Repository:** `Krinki-dev/HRMS`  
-**Branch:** `audit/generated-prisma-duplicate-disposition-2026-12-24`  
+**Branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **Inventory source:** `backend/prisma/schema.prisma`; `backend/modules/platform/tenantMigrationModelManifest.js`; `backend/modules/platform/tenantMigrationSchemaReferenceManifest.js`  
 **Current scope:** Operational Prisma schema; 91 models. This matrix is a tracking ledger, not a claim that all 91 models have passed end-to-end verification.
 
@@ -17,9 +17,9 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 40 |
+| Direct `company_id` | 43 |
 | Inherited via Prisma relation | 36 |
-| No direct company ID or Prisma relation | 15 |
+| No direct company ID or Prisma relation | 12 |
 | **Total** | **91** |
 | NEEDS_RECHECK | 74 |
 | NOT_ASSESSED | 17 |
