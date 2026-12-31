@@ -192,6 +192,7 @@ model employees {
   leave_encashments leave_encashments[]
   tds_declarations tds_declarations[]
   fnf_settlements fnf_settlements[]
+  expense_claims expense_claims[]
 
     shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
   shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
@@ -725,6 +726,7 @@ model payslips {
   publication_delivery payroll_publication_deliveries?
   leave_encashments leave_encashments[]
   fnf_settlements fnf_settlements[]
+  expense_claims expense_claims[]
 
   @@unique([payroll_run_id, employee_id])
   @@unique([payroll_run_id, id])
@@ -1366,6 +1368,7 @@ model asset_allocations {
 
 model expense_claims {
   id                   String    @id @default(uuid())
+  company_id           String
   employee_id          String
   claim_date           DateTime  @default(now())
   total_amount         Int
@@ -1380,7 +1383,12 @@ model expense_claims {
   created_at           DateTime  @default(now())
   updated_at           DateTime  @updatedAt
 
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "expense_claims_company_employee_fk")
+  payslip payslips? @relation(fields: [payslip_id, employee_id], references: [id, employee_id], onDelete: Restrict, onUpdate: Cascade, map: "expense_claims_payslip_employee_fk")
   items expense_items[]
+
+  @@index([company_id, employee_id], map: "expense_claims_company_employee_idx")
+  @@index([payslip_id, employee_id], map: "expense_claims_payslip_employee_idx")
 }
 
 model expense_items {
