@@ -3246,3 +3246,19 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Added source regression coverage for Central/Operational schema separation, direct URL precedence and the explicit CLI override; documented the target-specific variables in `backend/.env.example`.
 - This corrects the source-level configuration mismatch recorded as AUD-DB-012. It does not prove the Railway release orchestration, least-privileged migration identity, or disposable PostgreSQL behavior. No test/build/Prisma command or database operation was run in this batch.
 - **GAP-0003 remains Open / P0.** The reviewed Central and Operational clean-install baseline orchestration, complete SQL-owned security-object baseline, first Operational schema bootstrap, safe populated-schema adoption and upgrade/rollback acceptance remain unresolved. No new GAP ID was created and GAP-0002 was not started.
+
+
+## Batch 219 — GAP-0003 baseline/bootstrap correction and disposable acceptance (2026-12-31)
+
+**Verified source head:** `0be9350a7d689587f3859e5d546c02c81b4c0a85`  
+**Disposition:** Source correction complete for canonical Central and shared/dedicated-schema Operational baseline paths; production release remains gated by existing dedicated-database migration-credential and release-governance residuals. No new GAP ID.
+
+- Added an atomic empty-Central bootstrap from `backend/prisma/central_schema.sql` and an Operational PostgreSQL baseline generated from the current Prisma schema under the selected schema search path. Both apply their ordered manifests (22 Central, 15 Operational) through the checksum-protected runner.
+- Added schema fingerprinting for relational and security catalog surfaces, explicit baseline records, populated-schema fingerprint adoption, checksum-ledger validation, migration-order validation and fail-closed behavior when a schema is non-empty but unbaselined.
+- The direct migration runner now refuses a missing baseline before creating any metadata tables. Production release validates separate Central/Operational migration URLs, validates direct/runtime database-name parity, and performs read-only Central target-tier preflight before schema changes.
+- Shared and dedicated-schema managed Operational targets use the direct migration identity. Production release rejects ready dedicated-database targets until per-target migration credentials are implemented; it does not fall back to customer/runtime credentials.
+- `npm run migrate` now delegates to `npm run migrate:release`, which validates manifests, preflights targets, bootstraps Central and Operational, then runs ready-tenant migrations.
+- Disposable PostgreSQL CI on the verified code head passed: Backend Tests 1,165 passed / 0 failed / 1 skipped; Frontend Build passed; Tenant PostgreSQL Baseline Generation passed; Tenant Migration PostgreSQL Integration passed. Backend CI includes fresh bootstrap/repeat-run, injected transaction rollback/replay, populated-schema fingerprint mismatch refusal and successful reviewed adoption.
+- No production/customer database, live infrastructure, deployment or customer data was accessed. No production migration was executed. PR #35 remains unmerged.
+
+**GAP-0003 status:** The code correction and disposable acceptance are complete for the canonical baseline path. Keep production rollout blocked until the dedicated-database migration-credential contract and separate production release approvals are satisfied. GAP-0002 was not started in this batch.
