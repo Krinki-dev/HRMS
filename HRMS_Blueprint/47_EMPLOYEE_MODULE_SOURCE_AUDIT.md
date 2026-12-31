@@ -247,3 +247,13 @@
 - No application source, test, schema, migration, workflow, deployment or production infrastructure was changed.
 - This is an Employee module source-analysis checkpoint, not a release-readiness approval. Browser/API end-to-end acceptance, disposable PostgreSQL concurrency/ownership tests, and current-head CI results remain separate verification items.
 - Next module in the agreed sequence: Attendance + Leave, reviewed together after the Employee module audit is reconciled.
+
+### AUD-EMP-023 — Employee document numbers, including the PAN document number, are stored in plaintext
+**Severity: P2 — sensitive document identifiers are not protected at rest like the corresponding employee identity columns; source-confirmed.**
+
+- The onboarding UI auto-populates the PAN document slot with the employee's PAN number. The upload/add-document API accepts `documentNumber` and the Employee service writes it directly to `employee_documents.document_number` without encryption.
+- The Prisma model defines `document_number` as an ordinary String column. The corresponding `employees.pan_number`, `uan_number` and `esi_ip_number` fields are encrypted before persistence.
+- Document read/download routes require sensitive-view permission and write an access audit event, but that protects access rather than the stored value at rest. A database read of the document metadata can therefore expose a PAN value that is encrypted in the main Employee record.
+- Existing document tests cover permission, private storage, malware scanning and file signatures; the reviewed tests do not assert encryption or redaction of `document_number` values.
+
+**Evidence:** `frontend/src/pages/employees/AddEmployeePage.jsx::p1.panNumber/docs`, `backend/modules/employees/employees.controller.js::addDocument/uploadDocument`, `backend/modules/employees/employees.service.js::addDocument/getDocuments`, `backend/prisma/schema.prisma::employee_documents`, `backend/test/employee-sensitive-permissions.test.js`.
