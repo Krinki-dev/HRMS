@@ -51,3 +51,15 @@ test('read-only Operational preflight blocks dedicated database and unknown tier
     /OPERATIONAL_DEDICATED_DATABASE_MIGRATION_CREDENTIAL_REQUIRED/);
   await assert.rejects(preflightOperationalTargets(poolFor(null)), /OPERATIONAL_STORAGE_TIER_UNCLASSIFIED/);
 });
+
+
+test('production migration URL validation rejects whitespace-only values', () => {
+  assert.throws(() => validateReleaseMigrationEnvironment({
+    NODE_ENV: 'production', CENTRAL_DATABASE_DIRECT_URL: '   ', OPERATIONAL_DIRECT_URL: 'postgres://operational',
+    OPERATIONAL_MIGRATION_SCHEMA: 'public',
+  }), /CENTRAL_MIGRATION_DIRECT_URL_REQUIRED/);
+  assert.throws(() => validateReleaseMigrationEnvironment({
+    NODE_ENV: 'production', CENTRAL_DATABASE_DIRECT_URL: 'postgres://central', OPERATIONAL_DIRECT_URL: '   ',
+    OPERATIONAL_MIGRATION_SCHEMA: 'public',
+  }), /OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED/);
+});
