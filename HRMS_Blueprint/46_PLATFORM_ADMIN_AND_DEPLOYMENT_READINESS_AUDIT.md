@@ -532,3 +532,31 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Issue #18 / GAP-0002 and Issue #17 remain open. No historical GAP was closed, superseded or administratively cleared in this analysis pass.
 - No production runtime role, customer database, Railway environment, object-storage bucket, Redis, ClamAV, backup artifact, payment provider or live DNS/TLS state was accessed.
 - The next phase must complete the remaining Platform Admin API/browser acceptance and the external deployment evidence gates before moving to HRMS module audits. Source correction is intentionally deferred until the owner reviews this consolidated issue record and explicitly authorizes a correction phase.
+
+## 14. Frontend-to-runtime settings and exact-head CI recheck — 2026-12-31 (analysis-only)
+
+### AUD-PA-016 — Platform settings UI persists configuration that is not consumed by the corresponding runtime paths
+**Severity: P2 — frontend/backend/database values are connected, but several settings do not control production behavior; source-confirmed.**
+
+- `frontend/src/pages/admin/AdminSettings.jsx` exposes Platform, Theme, Email/SMTP, SMS gateway, GST settings and Security controls. `backend/modules/platform/platformSettingsValidation.js` accepts the corresponding fields, and `backend/modules/platform/admin.routes.js::PUT /settings` persists them into Central `platform_settings`. This proves the form-to-API-to-Central-storage path for allowed fields; it does not prove runtime application.
+- **Trial duration mismatch:** the UI exposes `trialDays` values 7, 14 and 30. The tenant registration path in `backend/modules/platform/platform.service.js` does not read the stored Platform settings; it hard-codes 90 days for managed-cloud registration and 14 days for local/external-cloud registration. A saved Platform Admin value therefore does not determine the actual trial period.
+- **Security settings are storage-only:** the UI exposes `jwtExpiry`, `maxLoginAttempts` and `rateLimit`. Runtime access-token expiry reads `JWT_ACCESS_EXPIRES` from process environment; login limiting is hard-coded to 5 attempts per 15 minutes in `backend/modules/auth/auth.routes.js`; global limiting is hard-coded to 100 requests per 15 minutes in `backend/server.js`. These runtime paths do not read the Central saved Security section. The UI text does warn that Security values are saved only and runtime enforcement remains deployment-configured, so this is a disclosed non-operative configuration surface rather than evidence of an undisclosed runtime change.
+- **Theme settings are not applied by the active frontend path:** the backend exposes a public `GET /platform/theme` projection and a frontend `applyPlatformThemeSettings` utility exists, but repository reference search found no caller of that utility. `ThemeContext` only manages the local light/dark preference and does not fetch the platform theme endpoint. The Settings page also labels Theme values as saved for a future rollout. The persisted palette is therefore not currently demonstrated to affect the active frontend.
+- Platform identity fields (`platformName`, `primaryDomain`, `supportEmail`) are also accepted and stored, but no active runtime consumer was found in the inspected paths. Treat them as saved metadata until an actual consumer is evidenced.
+- This finding is about existing controls and current behavior only. No new feature or future design is proposed in this analysis pass.
+
+### Exact-head CI recheck — current audit-document commit
+- Current audit-document commit checked: `8964e617df15b17ad9965f9ddf686677db6a77f7`.
+- Backend Tests run #5392 / ID `52905633070`: **completed failure** — 1,143 passed, 2 failed, 1 skipped.
+  1. `backend/test/central-rls-policy-upgrade.integration.test.js:214`: the Central KYC upgrade fixture reports RLS disabled for `tenant_migration_job_state`; the owning migration is not applied to that upgrade fixture before the shared RLS assertion. The separate tenant-migration-worker RLS test passes. This remains a migration-fixture sequence defect, not evidence that the owning migration SQL lacks RLS.
+  2. `backend/test/migration-manifests.test.js:13`: expected 20 Central migrations, actual manifest count is 22.
+- Tenant Migration PostgreSQL Integration run #4732 / ID `52905633044`: **success**.
+- Frontend Build run #2311 / ID `52905633047`: **success**.
+- The previous section's run #5391 evidence belongs to the preceding source/audit head and is historical. The current exact-head Backend Tests result is still failing; no green exact-head Backend Tests certification exists.
+- No source, test, schema, migration, workflow or deployment configuration was changed in this pass. The only repository change in this continuation is this audit-document addition.
+
+### Platform Admin frontend/API trace status
+- Active `frontend/src/App.jsx` route table and `AdminLayout.jsx` navigation were rechecked: the 13 sidebar destinations are registered under the guarded `/admin` route, with the `/admin/clients/new` header action also registered. The inactive duplicate `frontend/src/router/adminRoutes.jsx` is not the active route registry.
+- The inspected Admin API helper paths match declarations in the mounted core admin, plans, brand/document and subscription routers for the traced controls. This is a static path comparison, not browser acceptance or proof that every response shape/error/loading state is correct.
+- The client-list Delete control intentionally opens a message that permanent deletion is disabled; it does not call the unused delete helpers. The backend permanent-delete handler fails closed pending independent restore verification and approval. This is currently a deliberate disabled operation, not an accidental button-to-route mismatch.
+- Remaining Platform Admin verification is still open: complete response-field and error-state comparison for every page/action; browser-level acceptance; database column/default/index/FK/check/trigger/grant/RLS parity beyond the current catalog checks; mutation/audit failure paths; and external deployment evidence. Platform Admin is **not complete**, and HRMS module-by-module analysis has **not yet started**.
