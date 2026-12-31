@@ -97,6 +97,9 @@ async function bootstrapEmptyTarget({
   poolFactory,
   baselineSql,
   migrations,
+  fingerprint = computeSchemaFingerprint,
+  adopt = adoptBaseline,
+  apply = applyMigrations,
 }) {
   const target = config.target;
   const definition = TARGETS[target];
@@ -122,7 +125,7 @@ async function bootstrapEmptyTarget({
       if (!records.rows.length) throw new Error('MIGRATION_BASELINE_RECORD_MISSING');
       client.release();
       client = null;
-      const result = await applyMigrations({
+      const result = await apply({
         pool, target, schema, ledger: definition.ledger, migrations,
       });
       return { target, schema, bootstrapped: false, baselineId: records.rows[0].baseline_id, ...result };
@@ -133,12 +136,12 @@ async function bootstrapEmptyTarget({
     }
 
     await client.query(baselineSql);
-    const actual = await computeSchemaFingerprint(client, schema);
+    const actual = await fingerprint(client, schema);
     const baselineId = buildBaselineId(target, schema, baselineSql, migrations);
     client.release();
     client = null;
 
-    const adopted = await adoptBaseline({
+    const adopted = await adopt({
       pool,
       target,
       schema,
