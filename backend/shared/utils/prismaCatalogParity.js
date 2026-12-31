@@ -90,8 +90,8 @@ async function assertPrismaCatalogParity(client, models, schema = 'public') {
     SELECT con.conname AS constraint_name,
            local_rel.relname AS local_table,
            foreign_rel.relname AS foreign_table,
-           array_agg(local_att.attname::text ORDER BY key_columns.ordinality) AS local_columns,
-           array_agg(foreign_att.attname::text ORDER BY key_columns.ordinality) AS foreign_columns
+           json_agg(local_att.attname::text ORDER BY key_columns.ordinality) AS local_columns,
+           json_agg(foreign_att.attname::text ORDER BY key_columns.ordinality) AS foreign_columns
     FROM pg_constraint con
     JOIN pg_class local_rel ON local_rel.oid = con.conrelid
     JOIN pg_namespace local_ns ON local_ns.oid = local_rel.relnamespace
