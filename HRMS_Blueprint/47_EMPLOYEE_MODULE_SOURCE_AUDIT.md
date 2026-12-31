@@ -306,3 +306,12 @@
 - Existing Employee tests verify successful audit behavior and sensitive-read fail-closed behavior, but no reviewed test injects a core audit insert failure and asserts the Employee mutation is rolled back/rejected.
 
 **Evidence:** `backend/modules/employees/employees.service.js::writeAuditLog/writeSensitiveAccessAudit/writeEmployeePhotoAudit` and their create/update/softDelete/restore/createLogin callers; `backend/test/employee-sensitive-read.test.js`.
+
+### AUD-EMP-029 — Employee API accepts unsupported employment-type values that the XLSX schema rejects
+**Severity: P2 — direct Employee create/update can persist employment types outside the product's supported set; source-confirmed validation inconsistency.**
+
+- The Add/Edit Employee UI and workbook schema define a finite employment-type set, but `createEmployeeInTransaction` writes `data.employmentType` directly and the Employee update service assigns `data.employmentType` without a server-side allowlist.
+- The XLSX schema validates employment type against its declared enum, while direct create/update and the legacy CSV path do not enforce the same enum before persistence.
+- An API caller with Employee create/edit permission can therefore persist an arbitrary employment-type string that the controlled workbook path would reject. Downstream reporting and any rules keyed to the supported employment-type values may then misclassify the record.
+
+**Evidence:** `backend/modules/employees/employees.service.js::createEmployeeInTransaction/update`, `backend/modules/employees/employee-workbook.schema.js`, `frontend/src/pages/employees/AddEmployeePage.jsx`, `frontend/src/pages/employees/EditEmployeePage.jsx`.
