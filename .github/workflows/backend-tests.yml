@@ -135,6 +135,16 @@ jobs:
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_tenant_operational_company_identity.sql
       - name: Apply administrator bootstrap recovery token migration
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261208_platform_admin_bootstrap_tokens.sql
+      - name: Apply and grant Central bootstrap-token RLS in upgrade and fresh fixtures
+        run: |
+          npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/central/20261208000300_platform_admin_bootstrap_tokens_rls.sql
+          npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/central/20261208000300_platform_admin_bootstrap_tokens_rls.sql
+          CENTRAL_DATABASE_URL=postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/central/20261208000300_platform_admin_bootstrap_tokens_rls.sql
+          CENTRAL_DATABASE_URL=postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/central/20261208000300_platform_admin_bootstrap_tokens_rls.sql
+          CENTRAL_PSQL_URL="${CENTRAL_DATABASE_URL%%\?*}"
+          FRESH_CENTRAL_PSQL_URL="postgresql://postgres:test@localhost:5432/hrms_central_fresh_test"
+          psql "$CENTRAL_PSQL_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.platform_admin_bootstrap_tokens TO hrms_app"
+          psql "$FRESH_CENTRAL_PSQL_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.platform_admin_bootstrap_tokens TO hrms_app"
       - name: Apply user refresh-token version migration twice (idempotency)
         run: |
           TENANT_PSQL_URL="${DEV_TENANT_DATABASE_URL%%\?*}"
