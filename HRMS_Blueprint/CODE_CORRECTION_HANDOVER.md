@@ -4,7 +4,7 @@
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **PR:** #35 — open/draft; do not merge without explicit owner approval.  
-**Latest known commit at handover creation:** `46ccad75bc781f7dd23bfaa25fe83c8934bc02e2`
+**Handover creation commit / latest verified HEAD:** `725aff65383c49fcd2b5f171e2250d73b1da13a1`
 
 ## Operating instruction
 
@@ -68,7 +68,8 @@ This is the execution order, not permission to bypass prerequisites. Keep comple
 - No application runtime, SQL, migration or production/customer database was changed or accessed.
 - GAP-0003 remains **Open / P0**. The clean-install baseline bootstrap/adoption path, reviewed Operational PostgreSQL baseline and SQL-owned security objects, safe adoption of populated schemas, and upgrade/rollback acceptance remain unresolved. Do not claim closure from the assertion correction.
 - Do not generate or adopt an unreviewed baseline, auto-adopt a populated/unknown schema, bypass fingerprint checks, or execute a migration.
-- Continue only with the already recorded GAP-0003 source findings. If the next correction requires an unapproved architecture/product decision or a live database/migration action, record the exact blocker and ask the owner only for that decision/authorization. Do not advance to GAP-0002 until GAP-0003 is safely corrected as far as authorized or explicitly blocked.
+- **Current safe-code boundary:** the remaining clean-install baseline work requires a reviewed PostgreSQL baseline artifact and a complete Operational security/bootstrap layer; the existing audit explicitly records that the Prisma-generated relational baseline alone omits RLS, functions, triggers, grants and extensions. The source also has no approved populated-schema adoption/rollback acceptance path. Creating or applying these artifacts without review would bypass the existing fail-closed safeguards. No additional GAP-0003 runtime correction is safe to author from the current approved evidence alone.
+- Keep GAP-0003 visibly blocked/open for those recorded baseline/security/adoption dependencies. Do not advance to GAP-0002 until the owner supplies/approves the missing baseline/security design or explicitly authorizes the necessary disposable-environment review/verification phase.
 
 ## Next chat resume instruction
 
