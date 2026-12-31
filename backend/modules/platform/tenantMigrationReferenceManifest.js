@@ -184,10 +184,10 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'payroll_bonuses',
     scopeAlias: 'payrollRun',
     parents: [
-      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['payroll_run_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['company_id', 'payroll_run_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational reference ledger; bonus employee and payroll run must share the same company.',
+    evidence: 'Batch 223 composite Prisma/PostgreSQL FKs bind bonus company_id to the same-company payroll run and employee.',
   },
   {
     id: 'leave_encashments.employee_id+leave_type_id',
