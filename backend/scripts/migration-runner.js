@@ -15,7 +15,7 @@ const TARGETS = Object.freeze({
   operational: {
     ledger: 'hrms_operational_schema_migrations',
     baseline: 'hrms_operational_schema_baselines',
-    urlVariables: ['OPERATIONAL_DIRECT_URL', 'DEV_TENANT_DIRECT_URL', 'DEV_TENANT_DATABASE_URL'],
+    urlVariables: ['OPERATIONAL_DIRECT_URL', 'DEV_TENANT_DIRECT_URL', 'CLOUD_TENANT_DATABASE_URL', 'DEV_TENANT_DATABASE_URL'],
     schemaVariables: ['OPERATIONAL_MIGRATION_SCHEMA'],
     schemaRequired: true,
   },
