@@ -211,7 +211,6 @@ export default function App() {
               <Route path="clients/new" element={<CompanyRegisterPage />} />
               <Route path="clients/:id" element={<AdminClientDetail />} />
               <Route path="plans"       element={<AdminPlans />} />
-              <Route path="pricing"     element={<PricingManager />} />
               <Route path="pricing"     element={<PricingManager />} /> 
               <Route path="domains"     element={<AdminDomains />} />
               <Route path="analytics"   element={<AdminAnalytics />} />
