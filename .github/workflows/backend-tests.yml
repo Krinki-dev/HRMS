@@ -128,6 +128,12 @@ jobs:
         run: npx prisma db execute --schema=prisma/central.prisma --file=test/ci/central-rls-seed.sql
       - name: Apply canonical Central schema migration twice (transaction and idempotency)
         run: node scripts/apply_canonical_schema_migration.js && node scripts/apply_canonical_schema_migration.js
+      - name: Apply Central tenant migration worker-state RLS migration twice (upgrade and fresh bootstrap parity)
+        run: |
+          npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261224213000_tenant_migration_job_state.sql
+          npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261224213000_tenant_migration_job_state.sql
+          CENTRAL_DATABASE_URL=postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261224213000_tenant_migration_job_state.sql
+          CENTRAL_DATABASE_URL=postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261224213000_tenant_migration_job_state.sql
 
       - name: Apply Central platform audit migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261207_platform_admin_audit_logs.sql && npx prisma db execute --schema=prisma/central.prisma --file=db-migrations/20261207_platform_admin_audit_logs.sql
