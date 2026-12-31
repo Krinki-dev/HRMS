@@ -144,4 +144,13 @@ test('existing baseline requires a matching complete checksum ledger', async () 
   await assert.rejects(validateExistingBaseline({ query: async () => ({ rows: [] }) }, 'public', {
     ledger: 'hrms_central_schema_migrations',
   }, migrations, { ...record, fingerprint: 'not-a-fingerprint' }), /MIGRATION_BASELINE_RECORD_INVALID/);
+  const twoMigrations = [migrations[0], { name: '20261231000100_next.sql', checksum: 'c'.repeat(64) }];
+  const outOfOrderClient = { query: async (sql) => {
+    if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: 'public.hrms_central_schema_migrations' }] };
+    if (sql.startsWith('SELECT migration_name')) return { rows: [{ migration_name: twoMigrations[1].name, checksum: twoMigrations[1].checksum }] };
+    return { rows: [] };
+  } };
+  await assert.rejects(validateExistingBaseline(outOfOrderClient, 'public', {
+    ledger: 'hrms_central_schema_migrations',
+  }, twoMigrations, { ...record, baseline_version: 'baseline' }), /MIGRATION_BASELINE_LEDGER_ORDER_INVALID/);
 });
