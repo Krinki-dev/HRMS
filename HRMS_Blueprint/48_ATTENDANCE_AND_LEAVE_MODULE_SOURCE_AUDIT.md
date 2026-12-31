@@ -345,3 +345,12 @@
 - This is separate from the missing carry-forward/lapse processing in AUD-LEAVE-002: even if that processing is later added, the current period key cannot represent a non-calendar leave year.
 
 **Evidence:** `backend/modules/leave/leave.service.js::manualAccrue/apply/getBalances`, `backend/prisma/schema.prisma::leave_balances`, `HRMS_Blueprint/14_LEAVE_FLOWS.md` year-end policy section.
+
+### AUD-ATT-022 — Pending overtime has no reject/decline API or workflow
+**Severity: P2 — HR can approve overtime or leave it pending, but cannot formally reject a submitted overtime request.**
+
+- Attendance routes expose `GET /overtime/pending` and `PUT /overtime/:id/approve`; there is no reject/decline route or service method.
+- The overtime approval path supports pay or comp-off, but there is no terminal rejected state, approver reason or rejection audit record for overtime requests.
+- The Attendance blueprint explicitly includes both Approve and Reject actions for pending overtime.
+
+**Evidence:** `backend/modules/attendance/attendance.routes.js`, `backend/modules/attendance/attendance.controller.js`, `backend/modules/attendance/attendance.service.js::approveOvertime`, `HRMS_Blueprint/13_ATTENDANCE_FLOWS.md`.
