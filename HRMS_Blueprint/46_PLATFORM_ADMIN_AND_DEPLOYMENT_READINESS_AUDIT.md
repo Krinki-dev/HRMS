@@ -848,3 +848,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/billing.cron.js, backend/modules/platform/billing.service.js::checkOverdueInvoices, backend/modules/platform/admin.routes.js::POST /tenants/:id/suspend and backend/test/billing-renewal.test.js.
 - No billing cron was executed, no invoice was changed and no tenant was suspended. No application source or test was changed.
+
+## 33. Plan-catalog identity stability and existing tenant reference trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-036 — Editing a plan slug changes the catalog key without reconciling existing tenant references
+**Severity: P2 — plan identity drift can strand existing tenant subscriptions from catalog-based workflows; source-confirmed.**
+
+- The Platform Admin Pricing Manager exposes the plan slug as an editable field for both new and existing plans. Its edit request sends the complete plan object to PUT /admin/plans/:id.
+- backend/modules/platform/plans.service.js::savePlan merges the submitted slug into the existing plan record, validates uniqueness and writes the replacement plan catalog. It does not detect that the slug changed, retain an alias, or reconcile existing public.tenants.plan references.
+- Tenant subscription state stores the plan slug as a string (registration initializes plan values, and successful subscription settlement writes snapshot.planSlug to tenants.plan). The catalog and tenant reference therefore form a cross-record identity relationship without a foreign key or coordinated rename operation.
+- After a slug rename, existing tenants continue to hold the old slug while the active catalog exposes only the new slug. Catalog lookups and plan-selection flows using the old tenant value can no longer resolve the original plan; reporting and plan-name rendering may also fall back to raw legacy slugs. The persisted renewal snapshot can preserve some existing manual renewal calculations, so this finding does not claim every renewal immediately fails.
+- Required later action: make slugs immutable after creation, or implement an explicit transactional rename workflow that updates all dependent tenant references and any plan-keyed snapshots/records, retains an auditable old-to-new alias and verifies billing/entitlement behavior. Add tests for existing paid tenants, trial selection, renewal snapshots and catalog lookup after rename.
+- Existing backend/test/platform-plan-transaction.test.js verifies transaction reuse for plan mutations but does not assert slug immutability or dependent tenant-reference reconciliation.
+- This finding is distinct from AUD-PA-018 (trial duration mismatch), AUD-PA-019 (module entitlement controls) and AUD-PLAN-001 (concurrent plan-catalog lost updates).
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/admin/PricingManager.jsx::PlanModal, backend/modules/platform/plans.service.js::savePlan, backend/modules/platform/plans.routes.js::PUT /admin/plans/:id, backend/modules/platform/platform.service.js tenant initialization and backend/modules/platform/payment.controller.js subscription settlement.
+- No plan was edited or renamed and no tenant subscription was changed. No application source or test was changed.
