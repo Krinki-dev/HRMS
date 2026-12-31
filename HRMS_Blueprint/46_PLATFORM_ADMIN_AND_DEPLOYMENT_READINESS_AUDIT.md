@@ -775,3 +775,21 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - **Tenant Migration PostgreSQL Integration #4751 / run ID `52909531589`: success.** Its completed steps include the Platform Admin audit RLS integration and Platform Admin provisioning-queue PostgreSQL integration.
 - **Frontend Build #2330 / run ID `52909531530`: success.** Its completed steps include the Playwright frontend/Platform Admin browser test and production frontend build. The browser test coverage boundary is recorded in `AUD-UI-002`; this pass does not certify every Admin screen/action.
 - These results do not change the release disposition: Backend Tests is not green on the latest CI-triggering audit head, and the current browser smoke test is not full UI/API/database acceptance. No workflow was manually dispatched or rerun; no source or test was changed.
+
+## 29. Platform Admin audit-log privacy and field-level access trace — 2026-12-31
+
+### AUD-SEC-009 — Platform audit-log API exposes unmasked administrator identifiers and network metadata
+**Severity: P1 — sensitive audit-data confidentiality; source-confirmed policy mismatch.**
+
+- The core Platform Admin router applies the authenticated Platform Admin guard at router scope. This limits the endpoint to Platform Admin identities but does not implement field-level masking or exceptional sensitive-context access controls.
+- `backend/modules/platform/platformAdminAuditQuery.js::buildPlatformAuditQuery` selects `actor_user_id`, `actor_email`, `ip_address`, `reason` and the complete `metadata` JSON object for every returned event. The paginated `GET /audit-logs` handler returns these rows without a projection/masking layer.
+- `frontend/src/pages/admin/AdminAuditLogs.jsx` renders `actor_email`, `actor_user_id` and `ip_address` directly in the audit table. There is no default redaction, per-field authorization, re-authentication step, access reason capture, time-limited reveal state, or audit event for viewing sensitive audit context in the inspected page/API path.
+- `backend/modules/platform/platformAdminAudit.js::recordPlatformAdminAudit` records the administrator email, IP address and user-agent, and accepts event metadata as a generic object. The query then exposes the entire metadata object. A complete caller-by-caller metadata sensitivity review remains necessary; this finding does not assert that every current metadata value is secret.
+- This conflicts with the owner-approved GAP-0147 / sensitive-log policy: logs must be masked by default, raw secrets and unnecessary sensitive identifiers must not be stored, and exceptional access to separately protected sensitive audit context must require re-authentication, appropriate authorization, a stated reason, time-limited access and a complete access audit trail.
+- **Required later action:** define a minimal default audit projection (for example, masked actor identifier and masked/network-coarsened IP where operationally sufficient); classify metadata fields and prevent secrets or unnecessary PII at write time; separate protected sensitive context from ordinary event rows; implement an authorized, re-authenticated, reason-bound, time-limited reveal flow with immutable access auditing. Add API and browser tests proving default masking, denial without re-auth/permission, expiry and access-event recording.
+- This is an analysis finding only. No application code, test, schema, migration, live data or infrastructure was changed for it. It is distinct from AUD-SEC-004's missing document-download access events and AUD-SEC-002's PostgreSQL RLS/runtime-role concern.
+
+### Evidence and verification boundary
+- Source files inspected on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`: `backend/modules/platform/platformAdminAuditQuery.js`, `backend/modules/platform/admin.routes.js`, `backend/modules/platform/platformAdminAudit.js`, `frontend/src/pages/admin/AdminAuditLogs.jsx`, and `frontend/src/services/adminApi.js`.
+- The route's Platform Admin guard is a positive endpoint-level control; it does not satisfy the separately approved field-level sensitive-log policy.
+- No production audit records were accessed. No test was run in this pass; the finding is based on direct source-path tracing.
