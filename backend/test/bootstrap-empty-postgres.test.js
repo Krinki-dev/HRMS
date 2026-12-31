@@ -107,7 +107,8 @@ test('bootstrap reuses an existing baseline and never reapplies the baseline SQL
   const pool = mockPool(async (sql) => {
     if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
     if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: 'hrms_central_schema_baselines' }] };
-    if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-v1', baseline_version: 'baseline' }] };
+    if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-v1', baseline_version: 'baseline', fingerprint: 'b'.repeat(64) }] };
+    if (sql.startsWith('SELECT migration_name')) return { rows: [] };
     if (sql === 'BASELINE SQL') baselineApplied = true;
     return { rows: [] };
   });
