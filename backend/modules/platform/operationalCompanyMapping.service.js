@@ -167,7 +167,7 @@ async function mapTenantOperationalCompany(deps) {
     const adminRows = await tenantDb.users.findMany({
       where: {
         company_id: company.id,
-        email: String(tenant.admin_email || '').trim().toLowerCase(),
+        email: { equals: String(tenant.admin_email || '').trim().toLowerCase(), mode: 'insensitive' },
         is_active: true,
         deleted_at: null,
       },
