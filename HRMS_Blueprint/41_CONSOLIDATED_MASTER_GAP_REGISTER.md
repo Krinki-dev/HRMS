@@ -3220,3 +3220,16 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - No new GAP ID was assigned. GAP-0003, GAP-0004 and GAP-0006 remain blockers; GAP-0005 remains partial; GAP-0079 and GAP-0080 were revalidated against current source without changing their existing source dispositions.
 
 **SaaS Platform Layer source-analysis status:** complete for the bounded active surfaces above. This is not tenant migration acceptance, payment-provider certification, restore-drill acceptance, network-policy deployment verification, DNS/SSL rollout or production-readiness approval.
+
+
+## Batch 217 — GAP-0003 code-correction start (2026-12-31)
+
+**Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
+**Starting code head:** `7f651ed40c303e0b1809328583533db2a2a3dc3e`  
+**Correction commit:** `526376e6831803b78ff60e0e78e7dc319e36f7f3`
+
+- Corrected the stale Central migration-manifest regression assertion in `backend/test/migration-manifests.test.js`: expected manifest count changed from 20 to 22, matching the current canonical Central manifest. No migration SQL or runtime behavior was changed.
+- This is a narrow source-test correction under existing GAP-0003 release-manifest evidence; no new GAP ID was created.
+- **GAP-0003 remains Open / P0.** The clean-install baseline bootstrap/adoption path, reviewed PostgreSQL Operational baseline including SQL-owned security objects, safe populated-schema adoption, and upgrade/rollback acceptance remain unresolved. Do not claim the release baseline complete from this assertion correction.
+- No test, build, Prisma command, CI workflow, database connection, SQL/DDL, migration, deployment, provider action or production/customer operation was executed. Any CI triggered automatically by the commit is separate evidence and has not been asserted here.
+- Next code-correction step remains GAP-0003 only. Continue from existing audit evidence; do not start GAP-0002 until GAP-0003 is corrected as far as safely possible or its exact remaining owner/runtime dependency is recorded.
