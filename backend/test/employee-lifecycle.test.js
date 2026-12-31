@@ -240,7 +240,7 @@ test('FnF settlement records reviewed amounts and calculates net payable', async
     reimbursements: 500, noticeRecovery: 1000, loanRecovery: 500,
   }, { userId: 'u1' });
   assert.equal(result.total_payable, 11000);
-  assert.equal(db.calls.fnfCreates[0].company_id, 'company-1');
+  assert.equal(db.calls.fnfCreates[0].company_id, 'c1');
   assert.equal(db.calls.fnfCreates[0].employee_id, 'e1');
   assert.equal(db.calls.fnfCreates[0].exit_id, 'exit-1');
   assert.equal(db.calls.audits[0].action, 'employee_fnf_settlement_recorded');
