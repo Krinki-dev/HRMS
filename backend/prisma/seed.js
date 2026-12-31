@@ -21,7 +21,8 @@ if (!TENANT_URL || TENANT_URL.includes('USER:PASSWORD')
 
 const TEMPLATE_SCHEMA = 'public';
 const SEED_SCHEMA     = 'tenant_hrms';
-const adminUserId     = '550e8400-e29b-41d4-a716-446655440000'; // fixed UUID for admin user
+const adminUserId     = '550e8400-e29b-41d4-a716-446655440000'; // fixed UUID for development admin user
+const operationalCompanyId = '550e8400-e29b-41d4-a716-446655440001'; // UUID-compatible development company identity
 
 // basePrisma uses the default URL only for the initial connection check
 const basePrisma = new PrismaClient();
@@ -252,10 +253,10 @@ async function main() {
 
   // ── 4. Company ────────────────────────────────────────────────
   const company = await prisma.companies.upsert({
-    where:  { id: 'company-001' },
+    where:  { id: operationalCompanyId },
     update: { updated_at: new Date() },
     create: {
-      id:                   'company-001',
+      id:                   operationalCompanyId,
       name:                 'Syntern India Pvt Ltd',
       legal_name:           'Syntern India Private Limited',
       city:                 'Delhi',
@@ -268,6 +269,28 @@ async function main() {
     },
   });
   console.log('\\u2705 Company:', company.name);
+
+  // Keep the Central tenant-to-Operational company binding consistent with
+  // the identity lookup used by the live authentication middleware.
+  const centralIdentityDb = new PrismaClient({ datasources: { db: { url: CENTRAL_URL } } });
+  try {
+    const mapped = await centralIdentityDb.$queryRaw`
+      UPDATE public.tenants
+      SET operational_company_id = ${company.id}::uuid,
+          storage_tier = 'dedicated_schema',
+          storage_status = 'ready',
+          storage_provisioned_at = COALESCE(storage_provisioned_at, NOW()),
+          storage_verified_at = NOW(),
+          is_setup_complete = true,
+          updated_at = NOW()
+      WHERE subdomain = 'hrms'
+        AND deleted_at IS NULL
+      RETURNING id
+    `;
+    if (mapped.length !== 1) throw new Error('Central development tenant mapping could not be verified.');
+  } finally {
+    await centralIdentityDb.$disconnect();
+  }
 
   // ── 5. Departments ────────────────────────────────────────────
   const deptNames = ['HR', 'Finance', 'Operations', 'IT', 'Admin', 'Sales', 'Management'];
