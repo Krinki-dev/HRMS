@@ -649,3 +649,13 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - `backend/modules/platform/subscription.controller.js::activateTrial` persists that fixed module set to `tenant_modules`. Consequently, toggling any of the standard add-ons in the onboarding UI changes validation input but not the actual trial entitlement set. The only add-on excluded from the trial selector is `backup_retention_extension`, which is intentionally unavailable during trial.
 - This is a present no-op UI/API contract, even if the full-featured trial behavior was intentional. The current selection controls do not represent an actual entitlement choice.
 - Evidence paths: `frontend/src/pages/onboarding/PlanSelectionStep.jsx`; `backend/modules/platform/subscriptionEntitlements.js`; `backend/modules/platform/subscription.controller.js`.
+## 19. Platform Admin analytics response-to-visualization trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-026 — Plan distribution widgets mix total and active counts and omit custom-plan tenants
+**Severity: P2 — dashboard/analytics values do not consistently represent the displayed population; source-confirmed.**
+
+- `backend/modules/platform/admin.routes.js::GET /stats` returns both `byPlan` (all non-deleted tenants) and `byPlanActive` (active tenants only), plus a separate `active` total. The distinction is explicit in the SQL response.
+- `frontend/src/pages/admin/AdminDashboard.jsx` builds its doughnut and plan rows from `stats.byPlan` (all non-deleted tenants), but places `stats.active` in the chart centre with the label “active”. Suspended tenants are therefore included in the slices while the centre displays only active companies.
+- `frontend/src/pages/admin/AdminAnalytics.jsx` computes active paid share using only `starter + pro + enterprise` from `byPlanActive`; the plan catalog supports a `custom` plan, but active custom-plan tenants are omitted from the paid numerator. The fixed plan-distribution chart also only renders Trial/Starter/Pro/Enterprise (and the dashboard chart only Free/Trial/Starter/Pro/Enterprise), so custom or other valid plan slugs are not represented.
+- Result: the backend provides distinct and more complete counts, but the UI mixes populations and drops valid plan categories. Dashboard and analytics figures can disagree with the actual active tenant population and plan catalog.
+- Evidence paths: `backend/modules/platform/admin.routes.js` (`GET /stats`); `frontend/src/pages/admin/AdminDashboard.jsx`; `frontend/src/pages/admin/AdminAnalytics.jsx`; `backend/modules/platform/plans.service.js` (custom plan catalog entry).
