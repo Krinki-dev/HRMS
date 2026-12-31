@@ -336,3 +336,12 @@
 - A balance created through opening data or a later adjustment can therefore be used before the configured service-month threshold. The policy is only partially enforced at accrual time.
 
 **Evidence:** `backend/modules/leave/leave.service.js::manualAccrue/apply`, `backend/prisma/schema.prisma::leave_types.min_service_months`, `HRMS_Blueprint/14_LEAVE_FLOWS.md` Eligibility section.
+
+### AUD-LEAVE-014 — Leave balances and accrual periods are hard-wired to calendar year rather than a company leave-year boundary
+**Severity: P2 — companies using an April–March or other leave year can receive incorrect accrual/availability periods and year-end treatment.**
+
+- `leave_balances` is keyed by an integer `year`; `manualAccrue` derives the year from the current calendar date, and `apply` selects the balance using `fromDate.getFullYear()`.
+- No company/branch leave-year start setting is read in these paths. The Leave blueprint calls for configurable year-end lapse/carry-forward timing (for example, 31 December or 31 March per company), but the active balance/accrual model has no period boundary beyond calendar year.
+- This is separate from the missing carry-forward/lapse processing in AUD-LEAVE-002: even if that processing is later added, the current period key cannot represent a non-calendar leave year.
+
+**Evidence:** `backend/modules/leave/leave.service.js::manualAccrue/apply/getBalances`, `backend/prisma/schema.prisma::leave_balances`, `HRMS_Blueprint/14_LEAVE_FLOWS.md` year-end policy section.
