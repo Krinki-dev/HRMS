@@ -8,7 +8,6 @@ test('tenant admin update accepts bounded seat limits and contact fields', () =>
   const result = validateTenantAdminUpdate({
     maxEmployees: 250,
     adminName: 'Platform Customer Admin',
-    adminEmail: 'admin@example.test',
     adminPhone: '+91 98765 43210',
     primaryColor: '#2563eb',
     backgroundColor: '#fff',
@@ -31,6 +30,12 @@ test('tenant admin update rejects non-integer and excessive employee limits', ()
   }
 });
 
+test('tenant admin update blocks primary admin email changes until identity rebind is verified', () => {
+  const result = validateTenantAdminUpdate({ adminEmail: 'new-admin@example.test' });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some((message) => message.includes('verified identity-management workflow')));
+});
+
 test('tenant admin update rejects invalid email, phone, and color values', () => {
   const result = validateTenantAdminUpdate({
     adminEmail: 'not-an-email',
@@ -43,7 +48,6 @@ test('tenant admin update rejects invalid email, phone, and color values', () =>
 
 test('tenant admin update permits blank optional contact values and nullable branding fields', () => {
   const result = validateTenantAdminUpdate({
-    adminEmail: '',
     adminPhone: '',
     primaryColor: null,
     backgroundColor: '',
