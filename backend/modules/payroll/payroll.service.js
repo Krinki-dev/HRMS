@@ -201,7 +201,7 @@ const payrollService = {
         if (claimed.count !== 1) throw new Error('RUN_ALREADY_PROCESSING');
 
         const previousPayslips = await tx.payslips.findMany({
-          where: { payroll_run_id: runId, employee: { company_id: companyId } },
+          where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId } },
           select: { id: true },
         });
         if (previousPayslips.length > 0) {
@@ -476,6 +476,7 @@ const payrollService = {
           const netSalary       = Math.max(0, gross + otherEarnings - totalDeduct);
 
           payslips.push({
+            company_id:        companyId,
             payroll_run_id:    runId,
             employee_id:       emp.id,
             month,
@@ -510,7 +511,7 @@ const payrollService = {
           totalNet        += netSalary;
         }
 
-        await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
+        await tx.payslips.deleteMany({ where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
         const createdPayslips = [];
         for (const payslip of payslips) {
           createdPayslips.push(await tx.payslips.create({
@@ -602,11 +603,11 @@ const payrollService = {
           }
 
           const payslips = await tx.payslips.findMany({
-            where: { payroll_run_id: runId, employee: { company_id: companyId } },
+            where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId } },
             include: { employee: { select: { id: true, first_name: true, last_name: true, work_email: true, personal_email: true } } },
           });
           await tx.payslips.updateMany({
-            where: { payroll_run_id: runId, employee: { company_id: companyId }, is_published: false },
+            where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId }, is_published: false },
             data: { is_published: true },
           });
           if (payslips.length) {
@@ -743,7 +744,7 @@ const payrollService = {
     if (['locked', 'published'].includes(run.status)) throw new Error('CANNOT_DELETE_LOCKED');
 
     const payslips = await tx.payslips.findMany({
-      where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
       select: { id: true },
     });
     if (payslips.length > 0) {
@@ -757,7 +758,7 @@ const payrollService = {
         data: { status: 'approved', payslip_id: null },
       });
     }
-    await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
+    await tx.payslips.deleteMany({ where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
     const runBonuses = await tx.payroll_bonuses.findMany({
       where: { payroll_run_id: runId },
       select: { id: true, company_id: true, employee_id: true },
@@ -779,7 +780,7 @@ const payrollService = {
 
     const limit = Math.min(parseInt(query.limit) || 50, 200);
     const payslips = await db.payslips.findMany({
-      where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
@@ -820,7 +821,7 @@ const payrollService = {
     const run = await db.payroll_runs.findFirst({ where: { id: runId, company_id: companyId } });
     if (!run) throw new Error('NOT_FOUND');
     const payslip = await db.payslips.findFirst({
-      where: { payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId, deleted_at: null } },
       include: {
         payroll_run: true,
         employee: {
@@ -857,7 +858,7 @@ const payrollService = {
     if (run.status !== 'processed') throw new Error('RUN_LOCKED');
 
     const payslip = await tx.payslips.findFirst({
-      where: { payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, payroll_run_id: runId, employee_id: empId, employee: { company_id: companyId, deleted_at: null } },
     });
     if (!payslip) throw new Error('NOT_FOUND');
 
@@ -936,6 +937,7 @@ const payrollService = {
     const payslipUpdate = await tx.payslips.updateMany({
       where: {
         id: payslip.id,
+        company_id: companyId,
         payroll_run_id: runId,
         employee_id: empId,
         employee: { company_id: companyId, deleted_at: null },
@@ -946,6 +948,7 @@ const payrollService = {
     const updated = await tx.payslips.findFirst({
       where: {
         id: payslip.id,
+        company_id: companyId,
         payroll_run_id: runId,
         employee_id: empId,
         employee: { company_id: companyId, deleted_at: null },
@@ -953,7 +956,7 @@ const payrollService = {
     });
 
     const totals = await tx.payslips.aggregate({
-      where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } },
       _sum: { gross: true, other_earnings: true, total_deductions: true, net_salary: true },
       _count: { _all: true },
     });
