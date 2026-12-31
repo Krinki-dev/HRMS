@@ -1269,3 +1269,5 @@ Backend disposable PostgreSQL coverage includes Central/Operational clean bootst
 - GAP-0002 / Issue #18 remains OPEN / P0. This is a bounded relational-integrity fix only; the full 91-model access-path matrix, Operational RLS, restricted runtime role and adversarial two-company database proof remain outstanding. No production/customer database, live migration or deployment was used.
 
 - Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
+
+- Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.

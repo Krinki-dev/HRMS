@@ -121,3 +121,5 @@ Continue GAP-0002 only. Use the existing recorded findings to make the next arch
 ## Next correction step
 
 Continue GAP-0002 only. The next bounded architecture-neutral correction should be selected from the already recorded active employee-owned scalar-only findings (for example leave encashments, payroll bonuses, FnF settlements, TDS declarations or expense claims), after checking its existing service and migration paths. Do not implement tenant-specific runtime credentials or Operational RLS context without explicit owner approval of that design. Do not advance to GAP-0102 or any later GAP.
+
+- Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.

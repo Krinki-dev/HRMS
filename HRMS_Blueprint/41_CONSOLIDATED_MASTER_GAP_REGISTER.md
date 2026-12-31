@@ -3282,3 +3282,5 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - GAP-0002 / Issue #18 remains OPEN / P0. This closes one explicit child-to-parent ownership reference only; it does not verify the 91-model matrix, implement Operational RLS, or establish restricted runtime-role guarantees. No production/customer database was accessed and no migration was executed.
 
 - Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
+
+- Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
