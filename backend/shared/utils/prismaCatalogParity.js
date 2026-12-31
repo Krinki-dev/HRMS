@@ -87,23 +87,24 @@ async function assertPrismaCatalogParity(client, models, schema = 'public') {
   }
 
   const foreignKeyResult = await client.query(`
-    SELECT tc.constraint_name, tc.table_name AS local_table,
-           ccu.table_name AS foreign_table,
-           array_agg(kcu.column_name ORDER BY kcu.ordinal_position) AS local_columns,
-           array_agg(ccu.column_name ORDER BY kcu.ordinal_position) AS foreign_columns
-    FROM information_schema.table_constraints tc
-    JOIN information_schema.key_column_usage kcu
-      ON tc.constraint_catalog = kcu.constraint_catalog
-     AND tc.constraint_schema = kcu.constraint_schema
-     AND tc.constraint_name = kcu.constraint_name
-     AND tc.table_name = kcu.table_name
-    JOIN information_schema.constraint_column_usage ccu
-      ON ccu.constraint_catalog = tc.constraint_catalog
-     AND ccu.constraint_schema = tc.constraint_schema
-     AND ccu.constraint_name = tc.constraint_name
-    WHERE tc.constraint_type = 'FOREIGN KEY'
-      AND tc.constraint_schema = $1
-    GROUP BY tc.constraint_name, tc.table_name, ccu.table_name
+    SELECT con.conname AS constraint_name,
+           local_rel.relname AS local_table,
+           foreign_rel.relname AS foreign_table,
+           array_agg(local_att.attname ORDER BY key_columns.ordinality) AS local_columns,
+           array_agg(foreign_att.attname ORDER BY key_columns.ordinality) AS foreign_columns
+    FROM pg_constraint con
+    JOIN pg_class local_rel ON local_rel.oid = con.conrelid
+    JOIN pg_namespace local_ns ON local_ns.oid = local_rel.relnamespace
+    JOIN pg_class foreign_rel ON foreign_rel.oid = con.confrelid
+    JOIN LATERAL unnest(con.conkey, con.confkey) WITH ORDINALITY
+      AS key_columns(local_attnum, foreign_attnum, ordinality) ON TRUE
+    JOIN pg_attribute local_att
+      ON local_att.attrelid = local_rel.oid AND local_att.attnum = key_columns.local_attnum
+    JOIN pg_attribute foreign_att
+      ON foreign_att.attrelid = foreign_rel.oid AND foreign_att.attnum = key_columns.foreign_attnum
+    WHERE con.contype = 'f'
+      AND local_ns.nspname = $1
+    GROUP BY con.conname, local_rel.relname, foreign_rel.relname
   `, [schema]);
   const actualForeignKeys = new Set(foreignKeyResult.rows.map((row) =>
     [row.local_table, row.local_columns.join(','), row.foreign_table, row.foreign_columns.join(',')].join('|')
