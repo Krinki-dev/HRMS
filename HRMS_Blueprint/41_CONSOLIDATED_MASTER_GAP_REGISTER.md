@@ -5,7 +5,7 @@
 - **Current audit overlay:** 2026-12-31 (Asia/Kolkata), PR #35
 - **Repository:** `Krinki-dev/HRMS`
 - **Current working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`
-- **Coverage:** GAP-0001 through GAP-0200 (200 historical IDs; GAP-0155–GAP-0200 were appended after the original 154-ID reconciliation)
+- **Coverage:** GAP-0001 through GAP-0209 (209 IDs; GAP-0155–GAP-0209 were appended after the original 154-ID reconciliation)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
 ## Mandatory ChatGPT session-start rules
@@ -210,6 +210,8 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0198 | P2 | **Verified Closed —** LWF summary exposes payroll status and LWF return generation rejects draft payroll instead of using provisional figures. | Self | Backend Tests #4862, exact source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f`: LWF draft-run rejection subtest 217 passed; 1,061/1,061, 0 failed. |
 | GAP-0199 | P2 | **Verified Closed —** Compliance filing creation is serialized by company and period so concurrent `ensureFilings` calls do not create duplicate statutory filing rows. | Self | Backend Tests #4862, exact source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f`: concurrent `ensureFilings` disposable PostgreSQL subtest passed; 1,061/1,061, 0 failed. |
 | GAP-0200 | P2 | **Verified Closed —** ESS Payslips uses the authenticated employee identity and employee-only CTC endpoint; normalized API responses render correctly in the Employee browser journey. | Self | Backend Tests #4862 subtest 400 passed; Frontend Build #1783 passed 12/12 tests, 0 skipped, and production build on exact source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f`. |
+| GAP-0208 | P1 | **Open —** Employee Full & Final calculation/processing does not block settlement when one or more company-owned assets remain actively allocated to the exiting employee. | Self | Current source: `employees.exit.service.js::calculateFnF/processSettlement` reads only returned asset allocations for approved/pending recovery amounts; neither method checks active allocations. Blueprint Section D says all assets must be returned before FnF. |
+| GAP-0209 | P2 | **Open —** Asset purchase-price and condition/category inputs are not domain-validated at the service boundary; malformed purchase-price strings are silently truncated by `parseInt`, and negative values can persist. | Self | Current source: `assets.service.js::create/update/allocate`; UI option lists are not server-side validation. No focused regression coverage was found in inspected Asset tests. |
 
 | GAP-0120 | P1 | Verified Closed (source + disposable PostgreSQL CI): fresh bootstrap and upgrade use the same tenant-scoped KYC RLS policy; legacy NULL-tenant rows are platform-admin-only; same Aadhaar hash can coexist across tenants; non-owner/non-BYPASSRLS app-role CRUD/isolation tests pass. | Self | Exact-head commit 104fed94052ac9384acdcd636dc1c093c999b020; Backend Tests run 2096 passed (300/300); Tenant Migration PostgreSQL Integration run 1444 passed; upgrade + fresh-bootstrap KYC behavior tests passed. No production DB/catalog was accessed. |
 | GAP-0121 | P1 | **Complete (code changed)** — candidate creation validates the active job posting and its requisition against the authenticated company inside the candidate-create transaction before inserting. | Self | Current branch source reviewed in backend/modules/recruitment/recruitment.service.js; two-company API verification deferred. |
@@ -2944,3 +2946,45 @@ The owner has superseded the historical PR #34-only instructions above. Current 
 - No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No training, nomination, attendance or feedback records were created or modified; no production/customer database, live migration, deployment or provider operation was accessed.
 
 **Training & Development source-analysis status:** complete for the bounded source scope above. This is not remediation, authenticated API/browser E2E certification, certificate lifecycle acceptance, clean-install certification or production-readiness approval.
+
+
+## 56. Assets Management source-audit reconciliation — 2026-12-31
+
+**Audited branch HEAD:** `b1e1a0c64264732035cf639001c7ee676c4b1289`.  
+**Scope:** Assets routes/controller/service, active Assets page and API client, asset and allocation Prisma models, Operational migration manifest, Blueprint asset lifecycle, Employee Exit/Full & Final integration, existing Asset tests and prior GAP history.
+
+### New source-confirmed findings
+
+#### GAP-0208 — Full & Final can proceed while assets remain allocated to the exiting employee (P1)
+
+- Blueprint Section D states that all company assets must be returned before Full & Final.
+- `employees.exit.service.js::calculateFnF` reads returned asset allocations only when calculating approved and pending recovery amounts. It does not query active allocations (`returned_at: null`).
+- `employees.exit.service.js::processSettlement` checks exit completion state, checklist completion and prior settlement; it then collects approved returned-asset recoveries. It does not verify that the employee has returned all allocated assets.
+- No other consumer in the inspected Employee Exit service adds an active-allocation blocker. Therefore, if the exit checklist is marked complete, a draft F&F settlement can be created while an asset remains assigned to the employee.
+- This is distinct from GAP-0193: that GAP covers approval and one-time accounting of returned-asset recovery amounts. GAP-0208 concerns the missing outstanding-asset clearance gate.
+- **Acceptance evidence required:** tests for one/multiple active allocations, fully returned assets, soft-deleted assets, foreign-company/corrupt allocations, concurrent return vs settlement, and unchanged settlement state when clearance fails.
+
+#### GAP-0209 — Asset purchase price and condition/category values lack server-side domain validation (P2)
+
+- `assets.service.js::create` stores `purchasePrice` using `parseInt` without validating a positive safe integer or rejecting malformed suffixes; values such as a numeric prefix followed by non-numeric text are silently truncated, and negative values are accepted by this path.
+- The service also accepts caller-supplied category and condition strings without checking the active UI's supported values. `update` accepts arbitrary condition values, and `allocate` accepts arbitrary `conditionAtAlloc` values.
+- The frontend's fixed dropdown options are not a server-side boundary; direct API callers can persist inconsistent inventory classifications and invalid purchase-price values.
+- **Acceptance evidence required:** service/API tests for missing, malformed, negative, fractional, unsafe, and valid purchase prices; category and condition allowlists; and no-write assertions for rejected values.
+
+### Existing GAP reconciliation
+
+- **GAP-0027 P1 — asset return ownership:** current branch source includes the company-owned asset and company-owned allocated Employee checks before mutation. The restricted-role PostgreSQL corruption test covers rejection without changing the foreign Employee allocation. The historical CI evidence in the existing row is for code head `908b659a...`; no exact-current-head CI was run during this audit. Do not duplicate.
+- **GAP-0084 P2 — branch ownership:** source validates supplied branch ID against authenticated company, active state and non-deleted state before asset creation. Existing test covers foreign-branch rejection and same-company success. Existing source disposition remains complete; no new branch ownership defect was found in asset creation.
+- **GAP-0193 P2 — FnF asset recovery:** current source includes Finance permission-gated pending recovery queue, requester/reviewer separation, approved-only F&F calculation, and one-time settlement linkage. Keep open only for controlled live-tenant migration/acceptance as recorded; do not reopen the old missing-consumer finding.
+- **GAP-0166 P1 — employee hierarchy scope:** current `list`, `get` and `byEmployee` paths call `resolveEmployeeDataScope`; non-HR allocation reads are limited to scoped employee IDs and projections omit recovery fields. No duplicate same-company actor-scope finding was confirmed in these inspected paths.
+- **GAP-0046 / GAP-0002:** `asset_allocations.asset_id` has a Prisma relation to `assets`; `employee_id` and `assets.company_id/branch_id` remain scalar references without a composite same-company database constraint. Keep this in the broader relational/RLS workstreams; do not create an Asset-only duplicate.
+- **GAP-0014 — module completeness:** the Blueprint calls for an `asset_maintenance` history model and workflow, allocation-letter PDF generation and employee digital acknowledgement. Current Prisma schema has no `asset_maintenance` model; no mounted maintenance route/service or active maintenance UI exists. Damaged returns can set status to `under_repair`, but the mounted service has no repair-completion or retirement transition, and generic update explicitly rejects status changes. The allocation schema has `allocation_letter_url`, but no active generation/signature workflow was found. Retain these capability gaps under GAP-0014 rather than splitting them into standalone IDs.
+
+### Schema, migration and test evidence
+
+- Prisma declares `assets` and `asset_allocations`. The allocation model relates to the parent Asset; Employee, allocator/reviewer identities and branch references remain scalar fields. No maintenance-history model is present.
+- Operational migration manifest contains 15 additive migrations, including `20261227090000_asset_fnf_recovery_finance_approval.sql`; no separate Asset maintenance or allocation-letter lifecycle migration exists. The global GAP-0003 clean-install/bootstrap boundary remains open. No migration was created or executed.
+- Inspected tests: `backend/test/assets-tenant-ownership.test.js`, `backend/test/assets-company-ownership.integration.test.js` and `backend/test/asset-fnf-recovery.test.js`. They cover foreign-company Employee/Branch references, return atomicity and rollback, allocation/return ownership, FnF amount validation, dedicated Finance permission and requester/reviewer separation. They do not cover active-asset F&F blocking, asset purchase-price/category/condition domain validation, maintenance lifecycle, repair completion, retirement or allocation-letter acknowledgement.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No assets were created, allocated, returned, repaired or retired; no F&F settlement or finance decision was created; no production/customer database, live migration, deployment or provider operation was accessed.
+
+**Assets Management source-analysis status:** complete for the bounded source scope above. This is not remediation, authenticated API/browser E2E certification, live-tenant rollout acceptance, clean-install certification or production-readiness approval.
