@@ -187,6 +187,7 @@ model employees {
   prev_employment    employee_prev_employment[]
   onboarding_drafts  employee_onboarding_draft[]
   photo_consents     employee_photo_consents[]
+  regularization_requests regularization_requests[]
 
     shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
   shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
@@ -459,6 +460,7 @@ model attendance {
 
 model regularization_requests {
   id                 String    @id @default(uuid())
+  company_id         String
   employee_id        String
   date               DateTime
   requested_checkin  DateTime?
@@ -472,6 +474,9 @@ model regularization_requests {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, employee_id])
   @@index([employee_id])
 }
 

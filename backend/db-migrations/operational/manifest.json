@@ -64,6 +64,10 @@
     {
       "name": "20270101000000_shift_swap_company_integrity.sql",
       "file": "20270101000000_shift_swap_company_integrity.sql"
+    },
+    {
+      "name": "20270101003000_regularization_company_integrity.sql",
+      "file": "20270101003000_regularization_company_integrity.sql"
     }
   ]
 }
