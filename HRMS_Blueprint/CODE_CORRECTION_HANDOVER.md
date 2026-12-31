@@ -4,13 +4,13 @@
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **PR:** #35 — open/draft; do not merge without explicit owner approval.  
-**Handover creation commit / latest verified HEAD:** `725aff65383c49fcd2b5f171e2250d73b1da13a1`
+**Latest branch HEAD before this handover update:** `25281554342c00b519282392abca0023998f90d8`
 
 ## Operating instruction
 
 This is a code-correction phase, not an analysis phase. Use only the already completed audit evidence and the established sequence. Do not rediscover defects, create new GAP IDs, redesign features or start unrelated work. Process one GAP at a time. Update this handover and the Master GAP Register after each meaningful batch.
 
-No tests, builds, Prisma commands, runtime checks, manual CI dispatch/reruns, production/customer database access, live migrations, deployment, DNS/SSL/provider/payment actions, destructive operations or customer-data actions are authorized. Directly related regression-test source may be corrected; do not execute it. Automatic CI is separate evidence and must be reported only if observed at the exact commit.
+Owner authorization (2026-12-31): tests, builds, Prisma commands and runtime/database trials are authorized only in disposable PostgreSQL environments with dummy data, including automatic CI. Do not manually dispatch/rerun workflows unless separately requested. Production/customer database access, live migrations, deployment, DNS/SSL/provider/payment actions, destructive operations and customer-data actions remain unauthorized. Report CI only when observed at the exact code head.
 
 Never modify `main`, merge PR #35, create another branch or PR, or discard legacy history.
 
@@ -48,37 +48,47 @@ Proceed serially, one GAP at a time:
 
 This is the execution order, not permission to bypass prerequisites. Keep completed/superseded/held/blocked GAPs visible in the ledger; do not re-edit source-corrected items without recorded residual evidence.
 
-## Current position — Batch 218
+## Current position — Batch 219
 
-**Active GAP:** GAP-0003  
-**Starting head:** `5bbc1d95ab218e8237c792b27d6fd9ff21685c1b`  
-**Batch 217 correction:** `526376e6831803b78ff60e0e78e7dc319e36f7f3`  
-**Batch 218 source commits:** `77bf7e0f3345b934d8640f32ed4c6f5458886692`, `5e3314cd726e27c090fa931d7460bdd0cf25f27e`, `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`
+**Active GAP:** GAP-0003 — source correction complete for the canonical Central and shared/dedicated-schema Operational baseline path.  
+**Verified code head:** `0be9350a7d689587f3859e5d546c02c81b4c0a85`  
+**Latest branch head before this handover update:** `25281554342c00b519282392abca0023998f90d8`
 
 ### Completed in Batch 217
-
-- Corrected the stale Central manifest count assertion in `backend/test/migration-manifests.test.js` from 20 to 22, matching the current canonical Central manifest.
-- Updated Batch 217 in the Master GAP Register.
-- Added this handover document and recorded the owner’s code-only/no-new-analysis workflow in the session rules.
+- Corrected the stale Central manifest count assertion in `backend/test/migration-manifests.test.js` from 20 to 22.
+- Created this handover and recorded the owner's sequential code-only workflow.
 
 ### Completed in Batch 218
+- Corrected the Central direct migration URL variable contract.
+- Split Central and Operational schema configuration and added regression coverage.
 
-- `backend/scripts/migration-runner.js` now prefers `CENTRAL_DATABASE_DIRECT_URL`, retaining the existing Central URL fallbacks.
-- Central and Operational schema configuration are now isolated as `CENTRAL_MIGRATION_SCHEMA` and `OPERATIONAL_MIGRATION_SCHEMA`; Central defaults to `public`, Operational still requires an explicit schema, and `--schema` is a per-command override.
-- Added regression-test source assertions in `backend/test/migration-runner.test.js` and documented the variables in `backend/.env.example`.
-- Updated the Master GAP Register and this handover. No new GAP ID was created.
+### Completed in Batch 219
+- Added atomic empty-Central bootstrap from `backend/prisma/central_schema.sql`.
+- Added empty-Operational bootstrap from a PostgreSQL baseline generated from the current Prisma schema, applied under the target schema's transaction-scoped `search_path`.
+- Both targets apply their ordered versioned manifests (22 Central, 15 Operational) through checksum-protected migration history.
+- Expanded schema fingerprinting to include RLS/policies, triggers, routines, grants/default privileges, extensions, sequences, views/materialized views, partitions and custom types.
+- Added explicit populated-schema adoption with exact fingerprint, migration-version and ledger validation. Unknown/non-empty schemas are not auto-adopted. Direct migration runner now rejects an unbaselined schema before creating metadata tables.
+- Added fail-closed ledger checks for known migration names, checksum equality, complete baseline prefix and no out-of-order history.
+- Added release environment validation, direct/runtime database-name parity checks and read-only Central target-tier preflight before schema writes.
+- Shared/dedicated-schema managed targets use `OPERATIONAL_DIRECT_URL`; production ready dedicated-database targets are blocked until a separate per-target migration credential contract exists.
+- Routed legacy `npm run migrate` to the canonical guarded `npm run migrate:release`.
+- Updated the migration README, baseline rollout plan, Master GAP Register, platform audit and session rules. No new GAP ID was created.
 
-### Not done / remaining GAP-0003 scope
+### Exact-head disposable CI evidence
+All four workflows passed on code head `0be9350a7d689587f3859e5d546c02c81b4c0a85`:
 
-- No tests/build/CI/Prisma/runtime checks were run. This environment has no local `psql` or Docker executable and no disposable PostgreSQL connection was configured, so the newly added regression assertions and baseline drills remain unexecuted.
-- No application runtime, SQL, migration, environment values, production/customer database or live infrastructure was changed or accessed.
-- AUD-DB-012's source configuration mismatch is corrected, but exact-head test execution and disposable PostgreSQL/Railway release-path verification remain pending.
-- GAP-0003 remains **Open / P0**. The clean-install Central + Operational orchestration, complete SQL-owned security-object baseline, first Operational schema bootstrap, safe adoption of populated schemas, and upgrade/rollback acceptance remain unresolved. Do not claim closure from the source configuration correction.
-- Do not generate or adopt an unreviewed baseline, auto-adopt a populated/unknown schema, bypass fingerprint checks, or execute a migration against any configured environment.
-- Owner has explicitly authorized trials using dummy data. Continue with disposable-only baseline generation, bootstrap/adoption, failure-injection and rollback verification when a disposable PostgreSQL runtime/connection can be established. Keep any generated baseline review-only until catalog parity and SQL-owned security objects are independently verified.
-- The Prisma-generated relational baseline alone omits RLS, functions, triggers, grants and extensions. The source also has no accepted populated-schema adoption/rollback proof. Do not infer those requirements are satisfied by the Batch 218 configuration fix.
-- Keep GAP-0003 open until clean-install and adoption/rollback acceptance evidence is obtained. Do not advance to GAP-0002.
+- Backend Tests — run `53003234059`: **1,165 passed, 0 failed, 1 skipped**.
+- Frontend Build — run `53003234053`: **Passed**.
+- Tenant PostgreSQL Baseline Generation — run `53003234063`: **Passed**.
+- Tenant Migration PostgreSQL Integration — run `53003234071`: **Passed**.
+
+Backend disposable PostgreSQL coverage includes clean Central/Operational bootstrap and repeat-run safety, injected migration-failure rollback/replay, populated-schema fingerprint mismatch refusal, successful reviewed adoption of a fixture containing RLS, trigger/function, grants, sequence, view and custom type, plus existing migration idempotency and Central RLS upgrade/fresh-install fixtures.
+
+### Remaining release boundary
+- **AUD-DEPLOY-002 remains separate/open:** per-target migration credentials for dedicated/customer-managed databases are not implemented. Production preflight rejects these targets rather than falling back to runtime credentials. Cross-target release atomicity/recovery and production migration-role review remain separate release-governance work.
+- No production/customer database, live infrastructure or customer data was accessed. No production migration, deployment, DNS/SSL or provider operation was performed. PR #35 remains open/draft and unmerged.
+- GAP-0003 code correction and disposable acceptance are complete for the canonical baseline path. Do not claim production readiness. GAP-0002 is the next sequence item; do not mix it into this completed GAP-0003 batch.
 
 ## Next chat resume instruction
 
-Read this file, then read the current Master GAP Register and the latest Session Rules section. Refresh the PR #35 branch HEAD and current blob SHAs before any write. Resume GAP-0003 from the existing audit evidence and the exact next recorded source correction. Do not repeat analysis and do not ask the owner to restate these instructions.
+Read this file, then read the current Master GAP Register and the latest Session Rules section. Refresh the PR #35 branch HEAD and current blob SHAs before any write. Treat GAP-0003 source correction as complete for the tested baseline path; preserve its separate production release blockers. When continuing, start GAP-0002 as the next serial item and do not reopen GAP-0003 absent new recorded evidence or owner instruction. Do not repeat analysis or ask the owner to restate these instructions.
