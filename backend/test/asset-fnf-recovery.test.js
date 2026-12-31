@@ -24,7 +24,10 @@ function setup({ requestedBy = 'hr-requester', existingSettlement = null } = {})
     },
     employees: { findFirst: async () => ({ id: 'employee-1' }) },
     employee_exits: { findFirst: async () => existingSettlement ? ({ id: 'exit-1' }) : null },
-    fnf_settlements: { findFirst: async () => existingSettlement },
+    fnf_settlements: { findFirst: async ({ where }) => {
+      if (existingSettlement) assert.deepEqual(where, { company_id: 'company-1', exit_id: 'exit-1', employee_id: 'employee-1' });
+      return existingSettlement;
+    } },
   };
   return {
     state,
