@@ -315,6 +315,6 @@
 - `createLeaveType` and `updateLeaveType` feed request values into `buildLeavePolicySnapshot`, which performs numeric coercion but no finite/range validation and no enum validation.
 - Negative `accrual_days` is accepted and later applied as a negative increment to accrued balances. Negative `advance_notice_days` can effectively disable notice checks; negative/invalid duration limits can break application validation.
 - Unsupported `document_required` values fall through the application logic as “no document required”; unsupported `gender_specific` values fall through as unrestricted; unsupported `accrual_type` values are treated as yearly by the accrual service.
-- The Leave Type routes enforce HR policy-admin role and audit the mutation, but do not validate these policy contracts before versioning/persisting them.
+- The Leave Type routes enforce HR policy-admin role and audit the mutation, but do not validate these policy contracts before versioning/persisting them. The inspected Prisma model and initial Leave Type table definition contain no corresponding CHECK constraints to reject negative numeric values.
 
 **Evidence:** `backend/modules/leave/leave.service.js::buildLeavePolicySnapshot/createLeaveType/updateLeaveType/apply/manualAccrue`, `backend/modules/leave/leave.routes.js::/types`, `backend/prisma/schema.prisma::leave_types`.
