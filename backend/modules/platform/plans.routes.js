@@ -262,6 +262,35 @@ router.delete('/admin/plans/promos/:code', auth, requirePlatformAdmin, async (re
   }
 });
 
+router.get('/admin/backup-retention/:tenantId/holds', auth, requirePlatformAdmin, async (req, res) => {
+  try {
+    const tenantId = String(req.params.tenantId || '');
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(tenantId)) {
+      return sendError(res, ERROR_CODES.VALIDATION, 'A valid tenant ID is required.', 400);
+    }
+    const result = await withPlatformAdminRLS(centralPrisma, async (tx) => {
+      const tenant = await tx.tenants.findUnique({ where: { id: tenantId }, select: { id: true } });
+      if (!tenant) return null;
+      const holds = await tx.backup_retention_holds.findMany({
+        where: { tenant_id: tenantId },
+        orderBy: [{ placed_at: 'desc' }, { id: 'desc' }],
+        take: 100,
+        select: {
+          id: true, reason: true, placed_by: true, placed_at: true,
+          released_by: true, released_at: true, release_reason: true,
+        },
+      });
+      return holds;
+    });
+    if (!result) return sendError(res, ERROR_CODES.NOT_FOUND, 'Tenant not found.', 404);
+    return sendSuccess(res, { holds: result }, 'Backup retention holds loaded.');
+  } catch (error) {
+    logger.error('[Admin/backup-retention/list]', error);
+    return sendError(res, ERROR_CODES.SERVER, 'Could not load backup retention holds.', 500);
+  }
+});
+
 router.post('/admin/backup-retention/:tenantId/holds', auth, requirePlatformAdmin, async (req, res) => {
   try {
     const tenantId = String(req.params.tenantId || '');
