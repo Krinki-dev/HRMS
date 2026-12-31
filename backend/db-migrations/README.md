@@ -11,12 +11,13 @@ The release command is now:
 
 It performs the following in order:
 
-1. Validate both ordered migration manifests and every referenced SQL file.
-2. Run `scripts/bootstrap-empty-postgres.js --target=central`. An empty Central schema is initialized from `prisma/central_schema.sql`; an empty Operational schema is initialized from a PostgreSQL baseline generated from `prisma/schema.prisma`.
-3. Before bootstrap, inspect the target schema catalog. If there is no baseline ledger and user-owned relations, routines or custom types already exist, stop with `MIGRATION_BOOTSTRAP_REFUSES_NON_EMPTY_SCHEMA`. Extension-owned objects are excluded from this empty-schema check. The script never drops or resets a schema.
-4. Compute a SHA-256 catalog fingerprint and create a baseline adoption record with baseline version `baseline`. The fingerprint covers tables/columns/defaults, constraints, indexes, views/materialized views, partition relationships, RLS flags/policies, triggers, routines, table/column/sequence/routine grants, schema ACLs, default privileges, extensions, sequences and custom types.
-5. Apply every manifest migration through the checksum-protected transactional migration runner. Re-running the bootstrap command verifies existing migration checksums and skips already-applied entries.
-6. Run the Operational target migration stage for ready tenants. Shared and dedicated-schema managed targets use `OPERATIONAL_DIRECT_URL` (or the development-only `DEV_TENANT_DIRECT_URL`) when configured; the direct URL must point to the same database as the resolved runtime URL. Dedicated-database/customer-managed targets retain their own resolved URL and still require a separately approved migration-credential contract.
+1. Validate both ordered migration manifests and every referenced SQL file, and require the dedicated Central/Operational migration URLs in production.
+2. Run the read-only `scripts/preflight-operational-targets.js` against Central. It blocks unknown storage tiers and any ready dedicated-database tenant before schema changes begin.
+3. Run `scripts/bootstrap-empty-postgres.js --target=central`. An empty Central schema is initialized from `prisma/central_schema.sql`; an empty Operational schema is initialized from a PostgreSQL baseline generated from `prisma/schema.prisma`.
+4. Before bootstrap, inspect the target schema catalog. If there is no baseline ledger and user-owned relations, routines or custom types already exist, stop with `MIGRATION_BOOTSTRAP_REFUSES_NON_EMPTY_SCHEMA`. Extension-owned objects are excluded from this empty-schema check. The script never drops or resets a schema.
+5. Compute a SHA-256 catalog fingerprint and create a baseline adoption record with baseline version `baseline`. The fingerprint covers tables/columns/defaults, constraints, indexes, views/materialized views, partition relationships, RLS flags/policies, triggers, routines, table/column/sequence/routine grants, schema ACLs, default privileges, extensions, sequences and custom types.
+6. Apply every manifest migration through the checksum-protected transactional migration runner. Re-running the bootstrap command verifies existing migration checksums and skips already-applied entries.
+7. Run the Operational target migration stage for ready tenants. Shared and dedicated-schema managed targets use `OPERATIONAL_DIRECT_URL` (or the development-only `DEV_TENANT_DIRECT_URL`); the direct URL must point to the same database as the resolved runtime URL. Production release preflight rejects ready `dedicated_database` targets until a separate per-target migration-credential contract is implemented. The orchestrator also fails closed if called directly with a dedicated-database target in production; it does not fall back to customer/runtime credentials.
 
 ### Existing populated schema adoption
 
