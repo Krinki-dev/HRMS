@@ -13,7 +13,7 @@ if (process.env.NODE_ENV !== 'development' || process.env.HRMS_ENABLE_DEVELOPMEN
 }
 if (!TENANT_URL || TENANT_URL.includes('USER:PASSWORD')
     || !CENTRAL_URL || CENTRAL_URL.includes('USER:PASSWORD')
-    || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(ADMIN_EMAIL)
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ADMIN_EMAIL)
     || ADMIN_PASSWORD.length < 16) {
   console.error('Development seed requires DEV_TENANT_DATABASE_URL, CENTRAL_DATABASE_URL, DEV_PLATFORM_ADMIN_EMAIL, and a DEV_PLATFORM_ADMIN_PASSWORD of at least 16 characters.');
   process.exit(1);
