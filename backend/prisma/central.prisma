@@ -142,8 +142,8 @@ model backup_retention_archive_evidence {
 
   tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "backup_retention_archive_tenant_fk")
 
-  @@unique([tenant_id, backup_year, provider])
-  @@index([tenant_id, backup_year])
+  @@unique([tenant_id, backup_year, provider], map: "backup_retention_archive_unique")
+  // The unique tenant/year/provider index also supports tenant/year prefix lookups.
 }
 
 model tenant_db_config {
