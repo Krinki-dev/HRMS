@@ -319,18 +319,23 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   await t.test('createRun + processRun computes gross/PF/ESI/net for Company A only', async () => {
     run = await payrollService.createRun(db, companyA.id, MONTH, YEAR);
 
-    // Deliberately seed corrupt cross-company scalar references. A Company B
-    // bonus attached to Company A's run must fail closed; an unlinked Company B
-    // encashment must remain untouched and outside Company A's payroll.
-    const foreignBonus = await db.payroll_bonuses.create({
-      data: {
-        payroll_run_id: run.id,
-        employee_id: empB.id,
-        bonus_type: 'cross-company-probe',
-        amount: 999999,
-        taxable: true,
-      },
-    });
+    // Composite ownership constraints reject a Company B employee attached
+    // to Company A's payroll run before any payroll amount can be read.
+    await assert.rejects(
+      () => db.payroll_bonuses.create({
+        data: {
+          company_id: companyA.id,
+          payroll_run_id: run.id,
+          employee_id: empB.id,
+          bonus_type: 'cross-company-probe',
+          amount: 999999,
+          taxable: true,
+        },
+      }),
+      (error) => error.code === 'P2003',
+    );
+
+    // A Company B encashment remains untouched and outside Company A payroll.
     const foreignEmployeeEncashment = await db.leave_encashments.create({
       data: {
         company_id: companyB.id,
@@ -343,12 +348,6 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
         add_to_payroll: true,
       },
     });
-
-    await assert.rejects(
-      () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
-      { message: 'INVALID_PAYROLL_BONUS_OWNERSHIP' },
-    );
-    await db.payroll_bonuses.delete({ where: { id: foreignBonus.id } });
 
     await assert.rejects(
       () => payrollService.processRun(db, run.id, companyA.id, 'tester'),
@@ -433,27 +432,19 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(ownBonus.employee_id, emp1.id);
     assert.equal(ownBonus.amount, 12345);
 
-    const foreignBonus = await db.payroll_bonuses.create({
-      data: {
-        payroll_run_id: run.id,
-        employee_id: empB.id,
-        bonus_type: 'foreign-company-delete-probe',
-        amount: 987654,
-        taxable: true,
-      },
-    });
     await assert.rejects(
-      () => payrollService.removeBonus(db, foreignBonus.id, run.id, companyA.id),
-      { message: 'NOT_FOUND' },
+      () => db.payroll_bonuses.create({
+        data: {
+          company_id: companyA.id,
+          payroll_run_id: run.id,
+          employee_id: empB.id,
+          bonus_type: 'foreign-company-delete-probe',
+          amount: 987654,
+          taxable: true,
+        },
+      }),
+      (error) => error.code === 'P2003',
     );
-    const unchangedForeignBonus = await db.payroll_bonuses.findUnique({
-      where: { id: foreignBonus.id },
-      select: { employee_id: true, amount: true },
-    });
-    assert.deepEqual(unchangedForeignBonus, { employee_id: empB.id, amount: 987654 });
-    // Keep the deliberately corrupt fixture isolated to this subtest so later
-    // payroll reprocessing assertions exercise only their own test data.
-    await db.payroll_bonuses.delete({ where: { id: foreignBonus.id } });
 
     const removedOwnBonus = await payrollService.removeBonus(db, ownBonus.id, run.id, companyA.id);
     assert.deepEqual(removedOwnBonus, { deleted: true });
@@ -569,27 +560,24 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       },
     }));
 
-    const nextRun = await payrollService.createRun(db, companyA.id, MONTH + 1, YEAR);
-    const foreignBonus = await db.payroll_bonuses.create({
-      data: {
-        payroll_run_id: nextRun.id,
-        employee_id: empB.id,
-        bonus_type: 'cross-company-delete-probe',
-        amount: 888888,
-        taxable: true,
-      },
+    const foreignRun = await payrollService.createRun(db, companyB.id, MONTH + 1, YEAR);
+    const foreignBonus = await payrollService.addBonus(db, foreignRun.id, companyB.id, {
+      employee_id: empB.id,
+      amount: 888888,
+      bonus_type: 'company-b-positive-control',
     });
     await assert.rejects(
-      () => payrollService.deleteRun(db, nextRun.id, companyA.id),
-      { message: 'INVALID_PAYROLL_BONUS_OWNERSHIP' },
+      () => payrollService.deleteRun(db, foreignRun.id, companyA.id),
+      { message: 'NOT_FOUND' },
     );
     const [unchangedBonus, stillDraft] = await Promise.all([
       db.payroll_bonuses.findUnique({ where: { id: foreignBonus.id }, select: { employee_id: true, amount: true } }),
-      db.payroll_runs.findUnique({ where: { id: nextRun.id }, select: { status: true } }),
+      db.payroll_runs.findUnique({ where: { id: foreignRun.id }, select: { status: true } }),
     ]);
     assert.equal(unchangedBonus.employee_id, empB.id);
     assert.equal(unchangedBonus.amount, 888888);
     assert.equal(stillDraft.status, 'draft');
+    await payrollService.deleteRun(db, foreignRun.id, companyB.id);
   });
 
   await t.test('employee working days honor assigned shift week-offs', async () => {
