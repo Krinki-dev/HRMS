@@ -70,6 +70,12 @@
 - Added both action names to the allowlist, added them to the audit catalog test, added a GET hold-history route, and wired the tenant-detail Backup Retention tab to list/place/release with required reasons and audit invalidation.
 - Added Platform Admin route-guard and frontend UI/API wiring tests. Exact-head CI and PostgreSQL evidence remain pending.
 
+### AUD-DB-011 — Tenant registration previously accepted a 12-table partial schema (corrected; CI pending)
+- The signup path previously checked only 12 named tables via `to_regclass('public...')`, and the hard-coded `public` lookup could validate the wrong schema for a dedicated-schema tenant.
+- Replaced the minimum-table smoke check with the shared Prisma catalog verifier. Registration now checks every scalar/enum field in all 91 Operational Prisma models against the selected target schema, including physical column presence, nullability and supported native PostgreSQL type parity. The schema name is taken from the resolved storage descriptor; the `schema` URL parameter is removed only for the catalog connection, and catalog queries are explicitly schema-scoped.
+- Registration fails closed before creating/activating the tenant if the full catalog check fails. Connection failures and schema mismatches retain distinct redacted error codes.
+- The shared verifier already passed in disposable fresh-install CI for 91 models / 1,150 fields. Exact-head registration HTTP/PostgreSQL tests and full Backend Tests after this wiring are pending. This still does not verify all FK/index/check/RLS/SQL-only objects or prove the release baseline has been adopted.
+
 ### AUD-DB-010 — Clean-install baseline adoption is not wired into the release entry point
 - `backend/package.json` defines `migrate:release` as manifest preflight, Central `migration-runner.js --target=central`, then `migrate-all-operational.js`.
 - `applyMigrations()` explicitly throws `MIGRATION_BASELINE_NOT_ADOPTED` when the target schema has no recorded baseline. This is correct fail-closed behavior for an existing database whose schema provenance is unknown.
