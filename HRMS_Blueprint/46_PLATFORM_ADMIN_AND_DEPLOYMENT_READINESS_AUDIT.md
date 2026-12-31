@@ -49,7 +49,7 @@
 - The active `frontend/src/App.jsx` route table and `frontend/src/components/admin/AdminLayout.jsx` both expose `/admin/provisioning`; `AdminProvisioningQueue.jsx` calls the real list/retry methods in `frontend/src/services/adminApi.js`.
 - The backend mounts `/api/v1/platform/admin` and applies `auth` then `requirePlatformAdmin` at router scope. The queue and retry endpoints are present.
 - The page and backend currently enable guarded manual recovery. The service uses a short lease, verifies the existing Operational company/admin/Super Admin role and inactive Central identity, and records success/failure audit entries. It intentionally does not create users or reset passwords.
-- Existing Platform Admin plan text and one test title still describe the queue as read-only. Reconcile those records and extend exact-head tests to cover the retry route and recovery state transitions; do not disable the current guarded recovery path merely to match stale documentation.
+- Corrected the Platform Admin plan's stale read-only/no-retry statements and changed the stale backend test title. Added an explicit POST retry-route registration/guard regression test. Full PostgreSQL retry/lease-race and browser acceptance remain pending; do not count the workflow as fully verified yet.
 
 ### AUD-PA-005 — Duplicate unused Platform Admin route registry removed
 - `frontend/src/App.jsx` is the active React Router source and registers the complete current Platform Admin route group.
