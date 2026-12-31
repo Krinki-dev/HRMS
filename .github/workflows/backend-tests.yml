@@ -62,6 +62,17 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Create disposable test databases
         run: node scripts/ci/create-test-databases.js
+      - name: Verify versioned clean-install bootstrap and repeat-run safety
+        env:
+          CENTRAL_DATABASE_DIRECT_URL: postgresql://postgres:test@localhost:5432/hrms_central_bootstrap_test
+          CENTRAL_MIGRATION_SCHEMA: public
+          OPERATIONAL_DIRECT_URL: postgresql://postgres:test@localhost:5432/hrms_operational_bootstrap_test
+          OPERATIONAL_MIGRATION_SCHEMA: public
+        run: |
+          node scripts/bootstrap-empty-postgres.js --target=central
+          node scripts/bootstrap-empty-postgres.js --target=central
+          node scripts/bootstrap-empty-postgres.js --target=operational
+          node scripts/bootstrap-empty-postgres.js --target=operational
       - name: Generate Prisma clients
         run: |
           npx prisma generate --schema=prisma/schema.prisma
