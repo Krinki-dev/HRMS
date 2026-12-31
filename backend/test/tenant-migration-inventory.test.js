@@ -310,6 +310,12 @@ test('Operational and Central inventory manifests include current schema models 
   assert.equal(MODEL_MANIFEST_SNAPSHOT.centralModelCount, CENTRAL_MODEL_MANIFEST.length);
   assert.equal(OPERATIONAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.operationalRelationCount);
   assert.ok(OPERATIONAL_PRISMA_RELATIONS.some((relation) => relation.table === 'shift_swap_requests' && relation.field === 'company'), 'shift swap company_id must have an explicit Prisma relation');
+  for (const expected of [
+    ['regularization_requests', 'employee'],
+    ['leave_encashments', 'employee'],
+    ['leave_encashments', 'leave_type'],
+    ['leave_encashments', 'payslip'],
+  ]) assert.ok(OPERATIONAL_PRISMA_RELATIONS.some((relation) => relation.table === expected[0] && relation.field === expected[1]), expected.join('.') + ' must have an explicit Prisma relation');
   assert.equal(CENTRAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.centralRelationCount);
   for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
     assert.ok(CENTRAL_PRISMA_RELATIONS.some((relation) => relation.table === name && relation.field === 'tenant'), name + ' must bind to Central tenant identity');

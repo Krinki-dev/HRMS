@@ -490,3 +490,8 @@ Continue only on PR #35 branch `audit/platform-admin-and-deployment-readiness-20
 ### Batch 222 — GAP-0002 Leave Encashment ownership correction (2027-01-01)
 
 Continue on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`. Batch 222 adds `company_id` to `leave_encashments`, composite FKs to the same-company employee and leave type, and a composite employee-bound payslip FK. Migration `20270101010000_leave_encashment_company_integrity.sql` is Operational manifest entry 18. Payroll process/reprocess/delete predicates and disposable PostgreSQL integration tests were updated; ownership inventory and matrix now classify this model as Direct company_id / NEEDS_RECHECK. Source commit `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 remains OPEN/P0; do not claim the model verified or implement unapproved RLS/runtime-role design. No production/customer DB, migration execution, deployment or manual CI dispatch.
+
+
+### Batch 222 follow-up — executable ownership manifests
+
+The Batch 222 follow-up reconciles `tenantMigrationModelManifest.js` and `tenantMigrationSchemaReferenceManifest.js` with the current schema: `regularization_requests` and `leave_encashments` are direct company-scoped models; Operational Prisma relation count is 81. The 91-model ownership inventory remains 42 direct / 36 inherited / 13 unlinked (including the root `companies` model in the test classification). Both corrected models remain NEEDS_RECHECK, not VERIFIED. Do not infer Operational RLS/runtime-role approval.

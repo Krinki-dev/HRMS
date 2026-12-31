@@ -48,10 +48,10 @@ Proceed serially, one GAP at a time:
 
 This is the execution order, not permission to bypass prerequisites. Keep completed/superseded/held/blocked GAPs visible in the ledger; do not re-edit source-corrected items without recorded residual evidence.
 
-## Current position — Batch 221
+## Current position — Batch 222
 
 **Active GAP:** GAP-0002 — Operational tenant isolation / RLS.  
-**Latest source correction commit:** `029038cc98348b5c78dca61011ff34bf09faf45a`  
+**Latest source correction commit:** `89442bb149ed34ac820546c37347ce9881979c63`  
 **Latest branch head before documentation refresh:** `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`
 
 ### Completed in Batch 217
@@ -134,3 +134,11 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 
 
 - Batch 222 follow-up commit `14295e8162487b3e13b66ddd0d58208e07b40c10` restores the payroll delete-run fixture's next-run setup after converting invalid encashment inserts into database-constraint rejection assertions. The ownership inventory now also classifies the Batch 221 `regularization_requests` correction as Direct company_id; both models remain NEEDS_RECHECK.
+
+
+### Batch 222 verification-ledger follow-ups
+
+- `14295e8162487b3e13b66ddd0d58208e07b40c10`: restored the next-run setup in the Payroll integration fixture after invalid encashment writes were changed to database-constraint rejection tests.
+- `f80db633e257523d0ee3421b35e66d2ae119fda9`: reconciled the 91-model schema ownership inventory so `regularization_requests` is Direct company_id / NEEDS_RECHECK and `leave_encashments` is Direct company_id / NEEDS_RECHECK.
+- `a5bb820c17d84466c6055e08ea958b85efcf8840`: reconciled the executable tenant-migration scope manifest, the physical Prisma relation manifest/snapshot (81 Operational relations), and the logical cross-reference evidence. Direct company-scoped count is now 42; inherited count 36; schema ownership inventory's unlinked count 13 (including the root `companies` table in that test's classification).
+- No exact-head CI workflow run was available. No local tests, Prisma validation/generation, build, disposable database connection or migration execution was performed in this batch. The PostgreSQL integration cases are updated but remain unexecuted here.
