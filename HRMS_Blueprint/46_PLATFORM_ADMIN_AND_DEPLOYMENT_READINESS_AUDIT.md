@@ -15,7 +15,7 @@
 - Open GitHub issues at audit start:
   - #18 — P0 shared Operational PostgreSQL tenant isolation proof. Still a release blocker; its acceptance requires adversarial two-company PostgreSQL evidence under the actual restricted non-owner runtime role.
   - #17 — Employee exit/FnF authorization and lifecycle. Still open; separate permissions/separation of duties, immutable audit, concurrency-safe transitions and restricted-role PostgreSQL tests are required.
-- There are multiple legacy branches besides `main`. Some closed/unmerged PR branches contain unique history (notably `feature/employee-lifecycle-exit-fnf`, explicitly described by issue #17 as 17 commits ahead and 228 behind main). Do not delete or discard a branch until its unique commits have been reconciled and preserved. Branch deletion is not exposed by the currently connected GitHub actions; no branch has been deleted by this audit.
+- GitHub currently reports 26 branch refs: `main`, the current PR #35 branch, and 24 legacy branches. Some closed/unmerged PR branches contain unique history (notably `feature/employee-lifecycle-exit-fnf`, explicitly described by issue #17 as 17 commits ahead and 228 behind main). Do not delete or discard a branch until its unique commits have been reconciled and preserved. Branch deletion is not exposed by the currently connected GitHub actions; no branch has been deleted by this audit.
 
 ## 2. First-pass schema and migration inventory
 
@@ -23,7 +23,7 @@
 - Central versioned migration manifest: 20 entries.
 - Operational versioned migration manifest: 15 entries.
 - The current migration manifests are distinct from the historical directory `backend/prisma/migrations     11223`; the deployment guide says that directory contains legacy SQL Server history and must not enter the active PostgreSQL migration path.
-- The master GAP register text contains a stale statement that current manifests contain 19 Central and 15 Operational migrations. The checked-in Central manifest currently has 20. Correct the register only after confirming the corresponding migration inventory and evidence.
+- The master GAP register had a stale statement that current manifests contained 19 Central and 15 Operational migrations. The checked-in manifests were verified at 20 Central and 15 Operational migrations, and the register's current instruction/count was corrected on this branch.
 - Static model/migration counts do not prove schema parity. Each migration file, checksum, Prisma model/field/index/relation, raw SQL object, RLS policy, grant, trigger and bootstrap path must be compared and exercised.
 
 ## 3. Initial verified findings / candidates
@@ -33,11 +33,13 @@
 - The same file currently exposes a provisioning queue, sets `recoveryActionsEnabled: true`, and registers a retry endpoint.
 - The Platform Admin vertical-slice plan still describes this queue as read-only and says no recovery worker/retry action exists. This is a documentation/evidence drift candidate; verify the retry service's lease, idempotency, Central/Operational identity reconciliation, audit and failure compensation before accepting the code as complete.
 - Platform Admin sidebar and frontend route coverage must be enumerated against every mounted route and backing data model; current UI presence is not acceptance evidence.
+- Completed first-pass route inventory: 13 sidebar destinations; 30 core admin routes, 17 plan routes and 15 brand/document routes. Added the missing guarded `/admin/pricing` route. Frontend route regression coverage and the exact backend route inventory are now in tests; remaining request/response, transaction, audit and lifecycle verification is tracked below.
 
 ### AUD-DB-001 — First-install / seed path needs a strict release boundary
 - `backend/package.json` exposes both `seed` and the versioned `migrate:release` command; postinstall generates both Prisma clients.
-- `backend/prisma/seed.js` is development-oriented: it requires `DEV_TENANT_DATABASE_URL`, contains a fixed bootstrap user UUID, clones `public` to `tenant_hrms`, and prints instructions to run `prisma db push`. It also optionally writes the Central tenant and platform-admin index and catches Central seed errors as warnings.
+- `backend/prisma/seed.js` is development-oriented and has been hardened on this branch: it requires `NODE_ENV=development`, an explicit `HRMS_ENABLE_DEVELOPMENT_SEED=true` opt-in, Central and Operational development URLs, externally supplied admin email/password (minimum 16 characters), and no longer prints a default credential or instructs `prisma db push`. Central seed failures abort. The Central tenant is initially inactive and only marked ready/active after the Operational company, roles and admin are seeded and the UUID company mapping is verified.
 - This is not proof that production installation uses this script. Trace all deployment entry points (Railway/Procfile/scripts/CI/install docs) and prove that a clean install cannot accidentally invoke development seed/db-push behavior or mark a partially bootstrapped installation ready.
+- The development seed is now guarded and its partial-ready ordering corrected, but there is still no production-safe first Platform Admin bootstrap ceremony or complete schema-only fresh-install baseline adoption path. Those remain explicit installation blockers; the development seed must not be reused for production.
 - The installation guide itself says it is a historical snapshot and not a production installation certification. Its clean-install, standalone bootstrap, baseline adoption, least-privilege role, storage/scanner, backup/restore and upgrade requirements remain acceptance gates.
 
 ### AUD-DOC-001 — Historical GAP status is not a closure certificate
