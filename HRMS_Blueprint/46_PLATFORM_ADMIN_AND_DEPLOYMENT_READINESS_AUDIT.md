@@ -1051,3 +1051,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/subscription.controller.js::getTenantPricing / updateTenantPricing and frontend/src/pages/platform/BillingConfigTab.jsx query, error and save states; compared with the owner-approved GAP-0079 reconciliation requirement.
 - No tenant pricing row was queried or changed in a live environment. No reconciliation or invoice was performed. No application source or test was changed.
+
+## 45. Tenant module override persistence across subscription settlement trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-045 — Platform Admin tenant-module overrides are overwritten by the next subscription settlement
+**Severity: P2 — manually approved tenant entitlements can silently revert during renewal/payment settlement; source-confirmed state-transition mismatch.**
+
+- BillingConfigTab exposes per-tenant module enable/disable and custom-price controls. backend/modules/platform/subscription.controller.js::updateTenantPricing persists these changes to tenant_modules and records tenant.modules.updated in the Platform Admin audit log.
+- backend/modules/platform/payment.controller.js::verifySubscription does not reconcile the persisted tenant-specific module overrides. It rebuilds the module list from the current plan.included_modules plus the order snapshot.selectedAddons, upserts those modules as active, then sets every other tenant_modules row inactive.
+- A module manually enabled for a tenant but not included in the plan/add-ons is therefore disabled after successful subscription settlement. Conversely, a module manually disabled by Platform Admin but included in the plan is re-enabled. The saved Platform Admin state is not preserved through the next successful checkout/renewal.
+- This creates a mismatch between the explicit tenant-level module management UI and the subscription settlement behavior. It can revoke an intended custom entitlement or reactivate a module an administrator intentionally disabled, without a corresponding Platform Admin action or warning.
+- Required later action: define precedence between plan entitlements and tenant-specific overrides. Persist overrides as explicit allow/deny records with a versioned effective-entitlement snapshot, and apply that policy during settlement rather than replacing all tenant_modules from catalog defaults. Add integration tests for manually enabled add-ons, manually disabled included modules and renewal settlement.
+- Existing payment tests verify gateway settlement and the inspected module capability tests verify catalog capabilities; no test was found proving that tenant-specific module overrides survive payment settlement.
+- This finding is distinct from AUD-PA-019 (always-on/free-plan modules can be disabled through current controls) and AUD-PA-043 (tenant pricing edits do not update the renewal pricing snapshot). AUD-PA-045 concerns the subsequent settlement overwriting the module state itself.
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/platform/BillingConfigTab.jsx, backend/modules/platform/subscription.controller.js::updateTenantPricing, backend/modules/platform/payment.controller.js::verifySubscription and the tenant_modules updateMany settlement logic.
+- No module entitlement was changed, no subscription was settled and no tenant access was modified. No application source or test was changed.
