@@ -125,6 +125,13 @@ async function validateExistingBaseline(client, schema, definition, migrations, 
       }
     }
   }
+  let missingEarlierMigration = false;
+  for (const migration of migrations) {
+    if (recorded.has(migration.name) && missingEarlierMigration) {
+      throw new Error('MIGRATION_BASELINE_LEDGER_ORDER_INVALID: ' + migration.name);
+    }
+    if (!recorded.has(migration.name)) missingEarlierMigration = true;
+  }
   return record;
 }
 
