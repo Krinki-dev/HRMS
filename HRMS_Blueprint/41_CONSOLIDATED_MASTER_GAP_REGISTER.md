@@ -3233,3 +3233,16 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - **GAP-0003 remains Open / P0.** The clean-install baseline bootstrap/adoption path, reviewed PostgreSQL Operational baseline including SQL-owned security objects, safe populated-schema adoption, and upgrade/rollback acceptance remain unresolved. Do not claim the release baseline complete from this assertion correction.
 - No test, build, Prisma command, CI workflow, database connection, SQL/DDL, migration, deployment, provider action or production/customer operation was executed. Any CI triggered automatically by the commit is separate evidence and has not been asserted here.
 - Next code-correction step remains GAP-0003 only. Continue from existing audit evidence; do not start GAP-0002 until GAP-0003 is corrected as far as safely possible or its exact remaining owner/runtime dependency is recorded.
+
+
+## Batch 218 — GAP-0003 migration target configuration correction (2026-12-31)
+
+**Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
+**Starting head:** `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`  
+**Source correction commits:** `77bf7e0f3345b934d8640f32ed4c6f5458886692`, `5e3314cd726e27c090fa931d7460bdd0cf25f27e`, `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`
+
+- Updated `backend/scripts/migration-runner.js` to consume the documented `CENTRAL_DATABASE_DIRECT_URL` first, with the existing `CENTRAL_DIRECT_URL` and `CENTRAL_DATABASE_URL` compatibility fallbacks retained.
+- Removed the shared `MIGRATION_SCHEMA` selection from target resolution. Central now uses `CENTRAL_MIGRATION_SCHEMA` (default `public`); Operational uses `OPERATIONAL_MIGRATION_SCHEMA` and still requires an explicit schema. The CLI `--schema` argument remains a per-invocation override and no longer mutates a shared environment variable.
+- Added source regression coverage for Central/Operational schema separation, direct URL precedence and the explicit CLI override; documented the target-specific variables in `backend/.env.example`.
+- This corrects the source-level configuration mismatch recorded as AUD-DB-012. It does not prove the Railway release orchestration, least-privileged migration identity, or disposable PostgreSQL behavior. No test/build/Prisma command or database operation was run in this batch.
+- **GAP-0003 remains Open / P0.** The reviewed Central and Operational clean-install baseline orchestration, complete SQL-owned security-object baseline, first Operational schema bootstrap, safe populated-schema adoption and upgrade/rollback acceptance remain unresolved. No new GAP ID was created and GAP-0002 was not started.
