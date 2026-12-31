@@ -386,3 +386,9 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Added explicit recovery-token policy and behavior checks: the non-owner app role can create/read/delete a token only when the transaction-scoped Platform Admin GUC is true; no-context and tenant-context reads must return no token.
 - Updated Backend Tests workflow to apply the token RLS migration twice to both Central RLS fixtures and grant the disposable `hrms_app` role only the DML needed for this test.
 - The separate backup-retention integration already verifies RLS and denied tenant writes for the two migration-created retention tables. Production runtime role verification remains unproven.
+
+
+### AUD-SEC-003 follow-up — SQL-only token catalog contract
+- Extended the Central fresh-install integration to validate the SQL-only `platform_admin_bootstrap_tokens` contract directly, since it has no Prisma model: UUID identity columns and nullability, `CHAR(64)` token digest, expiry/consumption timestamps, and the partial unique index enforcing one unconsumed token per tenant.
+- This complements the table-existence, RLS flag and policy checks; the test also exercises the pre-identity upgrade sequence twice.
+- Latest source test commit: `9632a07d6f4b502da48e8eb076a73f315a507b6b`. At the last status check, no workflow run/status was yet associated with this exact head. On the immediately preceding code head, Frontend Build and Tenant Migration PostgreSQL Integration had passed; Backend Tests was still running. Do not treat those earlier results as proof for the latest head.
