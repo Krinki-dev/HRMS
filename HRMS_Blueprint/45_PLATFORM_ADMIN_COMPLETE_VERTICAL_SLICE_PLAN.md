@@ -1,7 +1,8 @@
 # Platform Admin — Complete Vertical-Slice Plan
 
-**Status:** Active P0 delivery priority  
-**Canonical branch:** `main`  
+**Status:** Historical scope/acceptance plan; current implementation verification is in progress under PR #35  
+**Current audit branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
+**Current audit record:** `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md`  
 **Sequence decision:** Platform Admin must reach verified end-to-end completion before Talent / Employee work resumes. Employee CSV Import remains in the backlog and is not the active delivery slice.
 
 ## 1. Release sequence
