@@ -507,7 +507,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
   await t.test('leave encashment is linked to its payslip and remains correct after reprocessing', async () => {
     const firstRunPayslip = await db.payslips.findFirst({
-      where: { payroll_run_id: run.id, employee_id: emp1.id },
+      where: { company_id: companyA.id, payroll_run_id: run.id, employee_id: emp1.id },
     });
     const expectedOtherEarnings = 50000 + Math.round((salary1.gross_monthly / (firstRunPayslip.working_days * 8)) * 2 * 1.5);
     const firstLink = await db.leave_encashments.findUnique({ where: { id: encashment1.id } });
@@ -529,7 +529,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
   await t.test('database rejects a Company B encashment linked to a Company A payslip', async () => {
     const companyAPayslip = await db.payslips.findFirst({
-      where: { payroll_run_id: run.id, employee_id: emp1.id },
+      where: { company_id: companyA.id, payroll_run_id: run.id, employee_id: emp1.id },
     });
     await assert.rejects(() => db.leave_encashments.create({
       data: {
@@ -581,7 +581,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   await t.test('employee working days honor assigned shift week-offs', async () => {
-    const slip = await db.payslips.findFirst({ where: { payroll_run_id: run.id, employee_id: emp3.id } });
+    const slip = await db.payslips.findFirst({ where: { company_id: companyA.id, payroll_run_id: run.id, employee_id: emp3.id } });
     const expected = Array.from({ length: new Date(YEAR, MONTH, 0).getDate() }, (_, index) => new Date(Date.UTC(YEAR, MONTH - 1, index + 1)))
       .filter((date) => date.getUTCDay() !== 0)
       .length;
