@@ -77,7 +77,8 @@ function validateReleaseMigrationEnvironment(env = process.env) {
       catch { throw new Error(code); }
       if (direct.pathname !== runtime.pathname) throw new Error(code);
     };
-    assertSameDatabase('CENTRAL_DATABASE_DIRECT_URL', 'CENTRAL_DATABASE_URL', 'CENTRAL_MIGRATION_DIRECT_URL_DATABASE_MISMATCH');
+    const centralDirectKey = hasValue('CENTRAL_DATABASE_DIRECT_URL') ? 'CENTRAL_DATABASE_DIRECT_URL' : 'CENTRAL_DIRECT_URL';
+    assertSameDatabase(centralDirectKey, 'CENTRAL_DATABASE_URL', 'CENTRAL_MIGRATION_DIRECT_URL_DATABASE_MISMATCH');
     assertSameDatabase('OPERATIONAL_DIRECT_URL', 'CLOUD_TENANT_DATABASE_URL', 'OPERATIONAL_DIRECT_URL_DATABASE_MISMATCH');
   }
   return true;
