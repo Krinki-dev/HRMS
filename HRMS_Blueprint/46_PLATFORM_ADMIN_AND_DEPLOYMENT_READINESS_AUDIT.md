@@ -102,10 +102,10 @@
 - Customer-managed PostgreSQL registration already fails closed if the required schema is not present, but the check is not yet a complete schema-equivalence proof.
 
 ### AUD-DB-005 — CI does not exercise the complete fresh-install sequence
-- `.github/workflows/backend-tests.yml` uses `prisma db push` to prepare the main Central and Operational test databases, then applies selected migration files individually.
-- It separately runs `apply-central-bootstrap.js` against a fresh Central database, then applies selected Central migrations/fixtures. It does not execute the complete 20-entry Central manifest and 15-entry Operational manifest through the actual release hook from empty databases.
-- `postgres-baseline.yml` validates only the Operational Prisma baseline; it does not create and verify the complete Operational SQL-security layer or exercise Central Prisma/bootstrap parity as one release sequence.
-- Existing tests are valuable unit/integration coverage but do not establish that a brand-new installation can run the exact production `migrate:release` command successfully and end with both schemas matching their canonical catalog.
+- `.github/workflows/backend-tests.yml` previously used `prisma db push` for the main Central/Operational test databases and applied selected migration files individually; the separate fresh Central fixture also received only selected migrations.
+- Added `scripts/ci/central-fresh-install.integration.js` and a dedicated disposable Central install database. It applies `central_schema.sql`, then all 20 Central manifest migrations in order, and queries every Central Prisma model's scalar fields through the generated Central client. It also verifies the SQL-owned platform bootstrap token table. This new check is pending exact-head CI.
+- The Operational PostgreSQL baseline workflow still validates only the Prisma-generated baseline; the complete 15-entry Operational manifest is not yet exercised from an empty database, and the full Operational RLS/security bootstrap is not present/proven.
+- Even after the new Central check passes, the CI suite does not yet establish that a brand-new installation can run the exact production `migrate:release` command (which requires explicit baseline adoption) and end with both Central and Operational schemas matching their canonical catalog.
 
 ### AUD-PA-004 — First Platform Admin bootstrap is not a documented production-safe install step
 - The only checked-in script that seeds a Platform Admin index is `backend/prisma/seed.js`. It requires a development tenant URL, uses a fixed development user UUID and fixed `hello@syntern.in` identity, clones a development schema, and catches Central seed failures as warnings.
