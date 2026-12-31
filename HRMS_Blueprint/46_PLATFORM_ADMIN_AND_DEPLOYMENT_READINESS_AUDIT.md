@@ -293,3 +293,39 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - AUD-UI-001 source/test commit: `67b9330507a4aa731c9274c2137181d7927d1bdf`; the audit-note follow-up commit is `eb5db79a16a0e8832c39416cddfe590716ac43a3` (current branch head at this checkpoint).
 - The change is committed to the existing PR #35 branch; no additional branch or PR was created.
 - No exact-head CI status was available at the time of this note. No manual workflow dispatch/rerun, database connection, live migration, deployment or production operation was performed.
+
+
+### AUD-INSTALL-002 — Railway clean-install path does not install the Central baseline before additive migrations
+
+**Severity: P0 — fresh-install release blocker; source-confirmed**
+
+- The active root `railway.json` build command installs dependencies and generates the Operational Prisma client. Its `preDeployCommand` is exactly `cd backend && npm run migrate:release`; it does not execute `backend/prisma/central_schema.sql`, a Central baseline installer, or a baseline-adoption command.
+- `backend/package.json` defines `migrate:release` as: release-manifest validation → Central versioned migration runner → migration of Operational targets already discoverable as Central tenants with `storage_status='ready'`.
+- The first Central manifest entry is `20260606000000_rls_and_function_fix.sql`. Its first statements execute `ALTER TABLE public.tenant_modules ENABLE ROW LEVEL SECURITY` and then alter/policy-create several other pre-existing Central tables. It is additive SQL, not a create-all baseline.
+- `backend/prisma/central_schema.sql` explicitly documents itself as the one-time canonical Central baseline for a new database and says existing installations should use additive migrations. The Railway pre-deploy path does not invoke that baseline.
+- Therefore, on an actually empty Central PostgreSQL database, the current Railway pre-deploy command reaches the first additive migration without the required base tables and fails (the first `ALTER TABLE` references a missing `public.tenant_modules`). The disposable Central integration test avoids this exact path by creating its database from `central_schema.sql` before applying the manifest; it does not certify Railway's clean-install path.
+- This is a distinct issue from Operational target discovery: even after Central baseline creation is solved, the Operational migration stage still sees only ready tenant rows and does not itself provision the first Operational schema.
+- **Required correction before release:** define one supported, automated and auditable fresh-install orchestration that creates/adopts the Central baseline, validates its full fingerprint and migration history, initializes the first Operational schema/baseline, then performs secure first Platform Admin enrollment. It must be safe to rerun and must fail closed without marking a tenant ready. Keep baseline adoption explicit and fingerprint-verified; do not blindly run the full baseline SQL against an existing production database.
+- No production DB was connected and no migration was executed during this finding.
+
+### AUD-INSTALL-003 — Legacy `npm run migrate` command is not deployable as currently checked in
+
+- `backend/package.json` still exposes `"migrate": "node scripts/migrate-deploy.js"`.
+- `backend/scripts/migrate-deploy.js` refuses to proceed unless `backend/prisma/migrations/migration_lock.toml` exists and declares exactly one PostgreSQL provider. That exact path is absent on the audited branch (GitHub repository contents lookup returned 404); the script therefore returns a blocked result before invoking Prisma.
+- The current root and backend Railway configurations do not call this legacy command; both call `migrate:release`. So this is not the immediate Railway pre-deploy failure above, but it is a misleading/broken operator command that can cause manual deployment paths to fail.
+- **Required correction:** either remove/deprecate the stale script with a clear message, or restore a fully supported PostgreSQL migration directory and test it against the canonical migration policy. Do not silently redirect it to a broad release command, because the latter may migrate multiple tenants/databases.
+- No command was executed against a database.
+
+### AUD-BOOT-001 — No production first Platform Admin enrollment ceremony is evidenced
+
+- The only inspected seed path that creates a platform-admin identity is `backend/prisma/seed.js`; it explicitly exits unless `NODE_ENV=development` and `HRMS_ENABLE_DEVELOPMENT_SEED=true`, and requires externally supplied development credentials. This is correctly not a production bootstrap.
+- `backend/modules/platform/adminBootstrapRecovery.js` is a recovery flow for an already-existing tenant Super Admin after a specific failed tenant-seed state (`storage_status='failed'`, `storage_error_code='TENANT_SEED_FAILED'`). It verifies existing tenant company/user/role records and resets that tenant user's password; it does not create the first Platform Admin or enroll a platform owner.
+- `backend/modules/platform/provisioningRecovery.service.js` likewise explicitly does not create tenant tables, companies, roles, users, or passwords; it reconciles an existing partially committed tenant bootstrap.
+- The Central schema contains the platform-admin identity index and audit records, but the inspected production release path does not define an owner-authorized, one-time first Platform Admin enrollment with secret delivery, anti-replay, expiry, audit and recovery controls.
+- **Required correction:** implement and test a separate production owner-authorized first Platform Admin enrollment ceremony after Central baseline and required security policies exist. It must not be reachable through public tenant signup, must not use hard-coded/default credentials, must be one-time and auditable, and must not grant access until enrollment is verified. Keep the development seed and tenant Super Admin recovery paths separate.
+
+### Evidence and disposition for this batch
+- Confirmed from branch source: `railway.json`, `backend/railway.json`, `backend/package.json`, Central and Operational migration manifests, first Central migration SQL, Central baseline SQL, `migrate-all-operational.js`, `migrate-deploy.js`, development seed, and the two tenant recovery modules.
+- Findings are recorded; no speculative code change was made because the missing clean-install orchestration requires an explicit supported production bootstrap design, not a one-line command substitution.
+- Platform Admin and fresh-install audit remains **BLOCKED** on AUD-INSTALL-001/002 and AUD-BOOT-001. Continue with Central bootstrap and tenant provisioning vertical-slice evidence before moving to other HRMS modules.
+- No CI result is claimed for the latest PR head. No production deployment, live migration, DNS/SSL action, customer DB access or destructive operation was performed.
