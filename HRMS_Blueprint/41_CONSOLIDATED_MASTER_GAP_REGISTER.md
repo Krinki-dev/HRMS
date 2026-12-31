@@ -3048,3 +3048,53 @@ Inspected `notifications-company-ownership.integration.test.js`, `notifications-
 No tests, builds, CI workflows, Prisma commands, runtime/browser operations or database operations were executed. No source, test, schema or SQL was changed. No migration was created or executed; no production/customer database, provider, payment, deployment or destructive action was touched.
 
 **Communication module source-analysis status:** complete for the bounded current source scope above. Feature completeness remains partial; no release/runtime acceptance is implied.
+
+
+## Batch 213 — Browser Automation module source audit (2026-12-31)
+
+**Audited source HEAD:** `fca2a7d11bdba28b1a3b4ba4ebf0581f569a3f4c`  
+**Status:** Static source analysis complete for the mounted Automation/GST and canonical KYC task paths; no application source/test/schema/SQL changes.
+
+### Active route and capability inventory
+
+- `backend/server.js` mounts GST directly at `/api/v1/gst` and mounts the shared Automation router through `safeUse('/api/v1/automation', './modules/automation/index')`.
+- `backend/modules/automation/index.js` mounts the canonical root Automation router, Management router and GST router. The legacy nested KYC router is deliberately not mounted; `uidai-automation-release-gate.test.js` asserts this topology.
+- `frontend/src/pages/automation/AutomationPage.jsx` exposes GST central lookup, live lookup trigger and status polling. Aadhaar OTP/CAPTCHA portal controls are absent; the page presents candidate-led identity guidance.
+- GST lookup uses Playwright against the official GST portal, with an assisted CAPTCHA browser-session path. No active EPFO/ESIC/LWF portal automation, generic portal credential CRUD/consumer, or scheduled automation reader/writer was found. `automation_credentials` and `automation_schedules` remain schema/blueprint-only in the active route/service inventory; their model-manifest entries remain NOT_ASSESSED. Do not report the blueprint's EPFO/ESIC scheduled flows as implemented.
+- UIDAI portal automation is independently hard-disabled in the root routes, Management routes and worker. The UI does not expose HR-operated OTP/CAPTCHA submission. XML upload/save routes are also blocked by the release gate while signature-verification capability remains unavailable.
+
+### GAP-0150 residual — GST task boundary and lifecycle (P1; partially implemented)
+
+- The previous unauthenticated-route claim is stale. GST router now applies router-wide `auth`, `requireCompanyContext` and `checkModuleEnabled('compliance')`; action routes apply compliance view/create permission checks.
+- Lookup and status routes apply express-rate-limit middleware (30 reads/minute and 10 lookups/hour per default limiter key). These limiters use the default in-process store; no shared Redis/distributed limiter or explicit tenant/GSTIN composite key was found.
+- GST task cache is capped at 500 entries and pruned after 24 hours; assisted-session owner metadata is capped at 100 entries and expires after 10 minutes. This resolves the former unbounded-retention claim at the single-process source level.
+- Triggered task metadata stores both `companyId` and `userId`, but `GET /automation/status/:taskId` checks only `task.companyId === req.user.companyId`; it does not compare the stored userId with the authenticated user. The current API therefore provides company-level visibility to users with compliance.view, not creator-only task ownership. The intended audience policy is not established by a source contract.
+- GST task and assisted-session stores, and the underlying Playwright assisted-session map, are process-local. Status/session continuity is not shared across replicas and is lost on process restart. The active UI's “Cancel” action only clears the task ID/polling state; it does not cancel the background scrape. No cancellation endpoint exists for a triggered scrape task (assisted CAPTCHA session cancellation is a separate endpoint).
+- Audit attribution no longer accepts request-body tenantId in the active GST route calls; metadata is derived from the authenticated tenant/user context. No caller-controlled tenant attribution was found in the inspected active trigger/assisted/lookup paths.
+- **Disposition:** retain GAP-0150 as partially implemented rather than complete. Residual acceptance: decide company-wide versus creator-only task visibility; test foreign company and unauthorized actor reads; establish shared/distributed rate limits and concurrency/resource bounds; define restart/multi-replica behavior; and make the UI cancellation action cancel the actual scrape or label it accurately as “stop monitoring”. No duplicate GAP ID created.
+
+### GAP-0061 — KYC queue durability
+
+- Current `automation.queue.js` uses BullMQ with Redis; no in-memory fallback exists. It configures three attempts, exponential backoff, bounded completed/failed job retention and worker concurrency. Job payload stores Aadhaar encrypted; worker resolves the tenant DB by Central tenant ID and revalidates tenant, active company, active originating user and task/company/triggered_by binding.
+- Worker task updates use task ID + company ID. Log/screenshot writes revalidate and lock the parent task with `SELECT ... FOR SHARE` inside a transaction. Focused source tests cover missing context, worker DB binding, child-write ownership and reassignment. Historical CI evidence exists at PR head `b82e053691c7b8671b2381e05a990f420e07ebf5`, not at the current audit HEAD.
+- Server starts the worker and has graceful shutdown handling. However, worker startup occurs after HTTP listen and a missing Redis URL is caught as a warning; the application continues serving. The `/ready` probe does not include Redis/Automation worker health. KYC enqueue then fails closed when the queue is unavailable, but readiness can still report the application ready. Redis restart/stalled-job recovery, dead-letter/retry behavior and multi-replica runtime coordination remain unverified.
+- **Disposition:** keep GAP-0061 as “Complete (code changed)” with runtime/recovery/readiness acceptance outstanding; do not claim durable queue runtime verification.
+
+### Existing GAP reconciliation
+
+- **GAP-0088:** source revalidated. Root task list requires trusted HR and excludes `aadhaar_kyc`; root task detail requires trusted HR and is blocked by the UIDAI release gate. Management routes are router-wide HR-only. Generic task result exposure is therefore restricted at current source; restricted-role HTTP verification at current HEAD remains unexecuted.
+- **GAP-0089:** source revalidated. Root and Management cancellation both require trusted HR and update by task ID + authenticated company + active task statuses; affected-row count rejects completed/replayed cancellation. Existing tests cover company-scoped helper behavior; no current-HEAD concurrent HTTP cancellation test was executed.
+- **GAP-0148:** source revalidated. Both active XML/ZIP upload handlers authorize HR before Multer persistence, use bounded upload limits and finally cleanup. UIDAI route release gates remain closed.
+- **GAP-0149:** source revalidated. Root upload handler checks entry count, aggregate expansion, per-XML expansion and compression ratio. Shared worker ZIP reader additionally checks compressed file size before parsing, entry count, total expansion, exactly one XML entry, per-entry size/ratio and returned buffer length. Dedicated ZIP fixture/runtime tests were not executed in this audit.
+- **GAP-0151:** remains Open / release-blocked. `requireVerifiedUidaiPayload` requires a server-created attestation but explicitly does not verify XMLDSig; no authoritative UIDAI signature verifier/trust-anchor verification is wired. Keep UIDAI automation disabled.
+- **GAP-0152:** source revalidated; canonical root router is mounted and duplicate nested KYC router is not mounted.
+- **GAP-0014:** retain umbrella residual for absent EPFO/ESIC/LWF portal automation, portal credential lifecycle, scheduled automation and owner-approved module completeness. Do not create duplicate feature IDs from schema-only tables.
+
+### Verification boundary
+
+- Inspected current route mounts, frontend Automation page, GST routes/service, BullMQ queue/worker wiring, KYC route gates, ZIP safety helper, task ownership helper, Prisma/model inventory excerpts and focused tests.
+- Tests inspected: `automation-worker-company-context.test.js`, `automation-task-child-write-ownership.test.js`, `automation-task-update-ownership.test.js`, `automation-task-company-ownership.integration.test.js`, `automation-role-authorization.test.js`, `uidai-automation-release-gate.test.js` and `operational-route-company-context.test.js`.
+- No tests, CI workflows, builds, browser/runtime requests, Prisma commands, SQL/DDL or migrations were executed. No GST scrape, CAPTCHA session, UIDAI workflow, KYC task, provider call, customer data or production database was accessed.
+- No new GAP ID was assigned. GAP-0150 was reclassified from “Complete (code changed)” to **Partially implemented** because creator-level task visibility, distributed resource controls, process-local state and truthful cancellation remain unresolved.
+
+**Browser Automation source-analysis status:** complete for the bounded current mounted source scope above. This is not runtime acceptance, legal approval to enable UIDAI automation, EPFO/ESIC portal implementation, migration certification or production-readiness approval.
