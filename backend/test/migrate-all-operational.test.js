@@ -85,3 +85,12 @@ test('shared migration URL must identify the same database as the resolved runti
     schemaName: 'public', storageTier: 'shared',
   }), { sharedDirectUrl: 'postgresql://migrator@direct.example/another_db' }), /OPERATIONAL_DIRECT_URL_DATABASE_MISMATCH/);
 });
+
+
+test('production release refuses dedicated database migrations without a dedicated migration credential', () => {
+  assert.throws(() => resolveOperationalTargets([{ id: 'enterprise' }], () => ({
+    databaseUrl: 'postgresql://runtime@enterprise-db.example/enterprise',
+    schemaName: null,
+    storageTier: 'dedicated_database',
+  }), { requireDedicatedDatabaseDirectUrl: true }), /OPERATIONAL_DEDICATED_DATABASE_MIGRATION_CREDENTIAL_REQUIRED/);
+});
