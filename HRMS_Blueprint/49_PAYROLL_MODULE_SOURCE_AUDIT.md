@@ -1,0 +1,111 @@
+# Payroll Module Source Audit
+
+**Audit checkpoint:** 2026-12-31  
+**Repository:** `Krinki-dev/HRMS`  
+**Review branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
+**Scope:** Payroll run lifecycle, salary structures/assignments, payroll calculations, payslips, bonus, publication delivery, bank/PF/ESI reports, tenant-domain and platform-root UI integration.  
+**Mode:** Analysis-only. No application, test, schema, migration, workflow, tenant data or infrastructure changes.
+
+## 1. Audit boundary and positive controls
+
+- Reviewed Payroll routes/controllers/service, salary structure and salary assignment UI, payroll dashboard/run/reports UI, tenant-domain legacy Payroll page, Payroll API helper, Payroll blueprint, Prisma models and relevant tests.
+- Positive controls confirmed: payroll run creation uses a unique company/month/year key and serializable transaction; processing uses a compare-and-set state claim and serializable retry; company ownership checks protect employee-linked bonuses and leave encashments; payroll run lock is conditional; payslip edits serialize against lock/publication; publication delivery uses per-payslip claim tokens and expiring leases; bank/PF/ESI reports require separate sensitive-data permission and set no-store headers; self-service payslip reads are bound to the active session employee and published payslips only.
+- No runtime tests were executed in this pass. Test observations below are source inspection only.
+
+## 2. Findings
+
+### AUD-PAY-001 — Payroll processing silently skips employees without an effective salary and has no pre-payroll blocker check
+**Severity: P1 — payroll can be marked processed with an incomplete employee population and no visible exception list.**
+
+- The Payroll blueprint specifies a pre-payroll checklist with blockers for missing salary/bank details, incomplete attendance and pending leave applications; it expects processing to return processed/error details.
+- No `/pre-check` route or equivalent service is present in the active Payroll routes. `processRun` selects active, probation and notice employees, then executes `if (!salary) continue` when the employee has no overlapping salary row.
+- The run is still marked `processed` and `total_employees` is set to the number of payslips created. The skipped employees are not returned as errors or blockers.
+- `getDashboard` counts missing salary only for `status='active'`, while `processRun` also includes probation and notice. Therefore the dashboard can under-report the missing-salary population that the processing loop will silently skip.
+- The payroll process also has no server-side precheck that all leave applications are finalized or that required bank details exist before lock/publication.
+
+**Evidence:** `backend/modules/payroll/payroll.routes.js`, `backend/modules/payroll/payroll.service.js::getDashboard/processRun`, `backend/modules/payroll/payroll.controller.js`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Step 4.1.
+
+### AUD-PAY-002 — PF and ESI amounts saved at full monthly salary are reused as fixed overrides after LOP/partial-month proration
+**Severity: P1 — employee/employer statutory contributions can remain at the unprorated amount when gross/basic wages are reduced.**
+
+- `setEmployeeSalary` calculates and persists `pf_employee`, `pf_employer`, `esi_employee` and `esi_employer` on the full monthly salary assignment. The Salary Setup UI does not expose PF/ESI override inputs, so these saved values are normally the service-generated full-month amounts.
+- During payroll processing, basic/gross are prorated by `paidDays / workingDays`, but `_calcPF(basic, salary.pf_employee)` and `_calcESI(gross, salary.esi_employee)` return the stored override unchanged whenever it is non-null. Employer PF/ESI follow the same path.
+- The LOP-edit recalculation path repeats this behavior. A payslip can therefore show reduced gross/basic with the original full-month PF/ESI amounts. If full-month gross was above the ESI threshold and stored ESI as zero, a prorated wage below the threshold can still retain zero.
+- Existing `payroll-lop-recalculation.test.js` uses a salary fixture with null PF/ESI overrides; it does not exercise the normal persisted values created by `setEmployeeSalary`.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::setEmployeeSalary/processRun/updatePayslip/_calcPF/_calcESI`, `frontend/src/pages/payroll/SalarySetupPage.jsx`, `backend/test/payroll-lop-recalculation.test.js`.
+
+### AUD-PAY-003 — A salary change effective part-way through a month is applied to the entire payroll month
+**Severity: P1 — the run can overpay or underpay an employee when a salary revision starts mid-period.**
+
+- `setEmployeeSalary` accepts an arbitrary effective date and closes the previous salary row at the new row's effective date.
+- `processRun` fetches all salary rows overlapping the payroll month, orders by `effective_from desc`, and takes only one row. It then applies that selected row's monthly components to all eligible working days in the month.
+- The payroll calculation prorates only for joining date and LOP; it does not split the month into the previous-salary and revised-salary date segments or prorate each segment separately.
+- A revision effective on (for example) the 15th is therefore applied as if it were effective from the first day of the month.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::processRun/setEmployeeSalary`, `backend/prisma/schema.prisma::employee_salaries.effective_from/effective_to`, `frontend/src/pages/payroll/SalarySetupPage.jsx`.
+
+### AUD-PAY-004 — Payroll working-day calculation ignores date-specific employee shift overrides
+**Severity: P2 — a shift swap can change the employee's effective workday/week-off pattern without changing the payroll denominator or scheduled hours.**
+
+- Attendance's effective-shift resolver and shift-swap workflow use `employee_shift_overrides` for date-specific shifts.
+- `processRun` loads only `employee_shifts` base assignments and derives working dates, weekly offs and scheduled hours from those base rows. It never reads `employee_shift_overrides`.
+- The resulting payroll working-day count and overtime hourly rate can therefore disagree with the employee's actual date-specific shift after an approved swap. In particular, an override that changes a week-off can make payroll count a different number of scheduled working days.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::processRun`, `backend/modules/attendance/attendance.service.js::getEffectiveShift`, `backend/modules/attendance/shiftSwap.service.js`, `backend/prisma/schema.prisma::employee_shift_overrides`.
+
+### AUD-PAY-005 — Tenant-domain Payroll UI cannot complete the Payroll lifecycle or assign salaries
+**Severity: P1 — tenant HR users lack supported UI access to essential payroll setup, review, lock, publish and reporting actions.**
+
+- In the tenant-domain route tree, `/payroll` mounts only legacy `HRPayroll`. That page can create/process a run and display up to 200 payslips, but exposes no salary structure/employee salary setup, detailed payslip review/edit, lock, publish, retry-delivery or report actions.
+- `SalarySetupPage`, `PayrollRunPage` and `PayrollReportsPage` are registered only in the platform-root route tree. No tenant-domain route mounts them.
+- The backend APIs exist, but the ordinary tenant HR application does not expose the complete operational workflow through its route tree. This is a UI availability gap, not a claim that the backend endpoints are absent.
+
+**Evidence:** `frontend/src/App.jsx` tenant-domain and platform-root route branches, `frontend/src/pages/hr/HRPayroll.jsx`, `frontend/src/pages/payroll/SalarySetupPage.jsx`, `frontend/src/pages/payroll/PayrollRunPage.jsx`, `frontend/src/pages/payroll/PayrollReportsPage.jsx`.
+
+### AUD-PAY-006 — Payslip search is applied after pagination and the run UI cannot load more than 200 records
+**Severity: P2 — employees beyond the first 200 payslips are invisible in the run review UI, and search can miss matches on later pages.**
+
+- `listPayslips` caps the requested limit at 200 and fetches a single cursor page. It applies the `search` filter in memory after the database `take`, so matching employees outside the fetched page are not returned by a search request.
+- `PayrollRunPage` requests `limit: 500`, but the service silently caps this to 200. The page does not use the returned cursor/hasMore fields or expose a next-page control.
+- The tenant legacy `HRPayroll` page also requests only 200 records and has no pagination.
+- For tenants with more than 200 payslips, review/reporting UI can omit records and totals calculated from the loaded page can be incomplete.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::listPayslips`, `frontend/src/pages/payroll/PayrollRunPage.jsx`, `frontend/src/pages/hr/HRPayroll.jsx`.
+
+### AUD-PAY-007 — Payroll financial mutations have no consistent durable audit trail and publication does not record its actor
+**Severity: P2 — salary, bonus, payslip and publication changes cannot be reconstructed reliably by actor from the Payroll audit surface.**
+
+- The Payroll service does not write `audit_logs` for salary structure create/update/delete, employee salary assignment/revision, payslip edits, bonus add/remove, payroll processing, locking, publication or deletion.
+- `payroll_runs` stores `processed_by` and `locked_by`, but has no `published_by` field. The publication controller does not pass `req.user.id` to `publishRun`, and the service records no actor in the publication delivery ledger.
+- `payroll_bonuses` has `created_by`, but no corresponding decision/removal audit history. `employee_salaries` has no actor/change reason fields.
+- The Payroll blueprint explicitly calls for audit logging at salary assignment and payroll lock. Existing tests verify transaction/state and delivery controls, not actor-attributed audit events for these financial mutations.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js`, `backend/modules/payroll/payroll.controller.js::processRun/lockRun/publishRun/setEmployeeSalary/addBonus/removeBonus/updatePayslip`, `backend/prisma/schema.prisma::payroll_runs/employee_salaries/payroll_bonuses/payroll_publication_deliveries`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md`.
+
+### AUD-PAY-008 — Payroll engine does not calculate or populate several statutory deductions defined in the Payroll blueprint
+**Severity: P1 — payslips can omit statutory components or use manually entered flat values instead of configured statutory rules.**
+
+- `processRun` sets `lwf_employee` and `lwf_employer` to zero for every payslip.
+- Professional Tax and TDS are copied from fixed `employee_salaries.pt_monthly` and `tds_monthly` values. The Payroll calculation path does not look up state PT slabs or employee tax declarations to calculate the period amount.
+- The Payroll blueprint describes PT state-slab lookup, TDS based on declarations and LWF based on state rules as calculation inputs. Those calculation sources are not consumed by `processRun`.
+- Compliance reports may summarize amounts already present on payslips, but that does not itself calculate the underlying statutory deductions.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::processRun/setEmployeeSalary`, `backend/prisma/schema.prisma::payslips/employee_salaries`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Step 4.2.
+
+### AUD-PAY-009 — Payroll bank-transfer report does not validate missing bank details or generate a bank-specific transfer file
+**Severity: P2 — the report can silently contain blank bank destinations and the documented bank-file workflow is not available.**
+
+- `bankTransferReport` selects only primary, non-deleted bank accounts and returns the decrypted account number; it does not check that every payable employee has a primary account or return a blocker list.
+- The tenant/platform report UI displays blank values when an employee has no bank account. No backend route/service for bank-specific file generation, file storage or download was found in the active Payroll routes.
+- The Payroll blueprint requires missing-bank-detail blockers and describes bank-specific transfer file generation. The current endpoint is a report, not a validated bank-file generation workflow.
+- The route does require the separate sensitive employee-data permission and the controller sets private no-store headers; those controls are retained as positive safeguards.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::bankTransferReport`, `backend/modules/payroll/payroll.routes.js`, `backend/modules/payroll/payroll.controller.js::bankTransferReport`, `frontend/src/pages/payroll/PayrollReportsPage.jsx`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Section 7.
+
+## 3. Verification notes and remaining audit passes
+
+- Existing tests inspected include payroll LOP recalculation, processing compare-and-set, serializable retry and publication delivery integration. They provide useful coverage for transaction/state and email-delivery controls, but the LOP fixture uses null PF/ESI overrides and does not prove correct statutory contribution recalculation with persisted salary values.
+- No tests were executed in this pass. Source observations are not a claim of runtime reproduction.
+- No employee salary, payslip, bank account, tax, payroll run or payment data was accessed or modified. No application source, test, schema, migration, workflow or production infrastructure was changed.
+- This is an in-progress source audit. Additional checks for payroll report authorization, salary setup response contracts, employee self-service payslip visibility and compliance integration remain before Payroll can be declared complete.
