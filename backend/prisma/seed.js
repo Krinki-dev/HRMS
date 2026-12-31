@@ -3,16 +3,19 @@ const { PrismaClient } = require('@prisma/client');
 const bcrypt           = require('bcryptjs');
 const { cloneSchema, appendSchemaToUrl } = require('../shared/utils/dbSchema');
 
-// ── Env guard ─────────────────────────────────────────────────────
+// ── Explicit development-only seed guard ──────────────────────────
 const TENANT_URL = process.env.DEV_TENANT_DATABASE_URL;
-if (!TENANT_URL || TENANT_URL.includes('USER:PASSWORD')) {
-  console.error('\\n❌  Setup required:');
-  console.error('    DEV_TENANT_DATABASE_URL is not set or still has placeholder values.');
-  console.error('    1. Copy .env.example → .env');
-  console.error('    2. Set DEV_TENANT_DATABASE_URL to your PostgreSQL connection string');
-  console.error('    3. Run: npx prisma generate');
-  console.error('    4. Run: npx prisma db push');
-  console.error('    5. Run: npm run seed\\n');
+const CENTRAL_URL = process.env.CENTRAL_DATABASE_URL;
+const ADMIN_EMAIL = String(process.env.DEV_PLATFORM_ADMIN_EMAIL || '').trim().toLowerCase();
+const ADMIN_PASSWORD = String(process.env.DEV_PLATFORM_ADMIN_PASSWORD || '');
+if (process.env.NODE_ENV !== 'development' || process.env.HRMS_ENABLE_DEVELOPMENT_SEED !== 'true') {
+  throw new Error('Development seed is disabled. Set NODE_ENV=development and HRMS_ENABLE_DEVELOPMENT_SEED=true only for an isolated local environment.');
+}
+if (!TENANT_URL || TENANT_URL.includes('USER:PASSWORD')
+    || !CENTRAL_URL || CENTRAL_URL.includes('USER:PASSWORD')
+    || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(ADMIN_EMAIL)
+    || ADMIN_PASSWORD.length < 16) {
+  console.error('Development seed requires DEV_TENANT_DATABASE_URL, CENTRAL_DATABASE_URL, DEV_PLATFORM_ADMIN_EMAIL, and a DEV_PLATFORM_ADMIN_PASSWORD of at least 16 characters.');
   process.exit(1);
 }
 
@@ -169,8 +172,8 @@ async function main() {
   // is_platform_admin lives ONLY in central_user_index.
   // The auth middleware fetches it live from here on every request —
   // it is never stored in the tenant users table or embedded in JWTs.
-  const centralUrl = process.env.CENTRAL_DATABASE_URL;
-  if (centralUrl) {
+  const centralUrl = CENTRAL_URL;
+  {
     const centralDb = new PrismaClient({ datasources: { db: { url: centralUrl } } });
     try {
       // 2a. Upsert the Syntern platform tenant row
@@ -188,7 +191,7 @@ async function main() {
              db_mode, admin_email, admin_name, schema_name)
           VALUES
             ('Syntern India Pvt Ltd.', 'hrms', 'enterprise', 999999, true,
-             'cloud', 'hello@syntern.in', 'Super Admin', ${SEED_SCHEMA})
+             'cloud', ${ADMIN_EMAIL}, 'Super Admin', ${SEED_SCHEMA})
           RETURNING id
         `;
         hrmsTenantId = rows[0].id;
@@ -209,7 +212,7 @@ async function main() {
         INSERT INTO central_user_index
           (id, email, subdomain, company_id, user_id, is_active, is_platform_admin)
         VALUES
-          (gen_random_uuid(), 'hello@syntern.in', 'hrms',
+          (gen_random_uuid(), ${ADMIN_EMAIL}, 'hrms',
            ${hrmsTenantId}::uuid, ${adminUserId}::uuid, true, true)
         ON CONFLICT (email, company_id)
           DO UPDATE SET
@@ -220,12 +223,10 @@ async function main() {
       console.log('\\u2705 Central: platform admin index upserted (is_platform_admin = true)');
 
     } catch (err) {
-      console.warn('\\u26A0\\uFE0F  Central DB seed skipped:', err.message);
+      throw err;
     } finally {
       await centralDb.$disconnect();
     }
-  } else {
-    console.warn('\\u26A0\\uFE0F  CENTRAL_DATABASE_URL not set — skipping central DB seed');
   }
 
   // ── 3. Clone _template → tenant_hrms ───────────────────────
@@ -244,7 +245,7 @@ async function main() {
   } catch (err) {
     if (err.message?.includes('does not exist') || err.code === 'P2021') {
       console.error('\\n\\u274C  Tables not found in tenant schema.');
-      console.error('    Run: npx prisma db push  then retry.\\n');
+      console.error('    Provision the schema through the approved development migration workflow, then retry.\\n');
       process.exit(1);
     }
   }
@@ -260,7 +261,7 @@ async function main() {
       city:                 'Delhi',
       state:                'Delhi',
       country:              'India',
-      email:                'hello@syntern.in',
+      email:                ADMIN_EMAIL,
       financial_year_start: 4,
       working_days_month:   26,
       overtime_threshold:   8,
@@ -409,7 +410,7 @@ async function main() {
   // It is stored exclusively in central_user_index (step 2b above) and is
   // fetched live by the auth middleware on every authenticated request.
   // Duplicating it here would create a stale, spoofable second source of truth.
-  const passwordHash = await bcrypt.hash('Admin@1234', 12);
+  const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
   await prisma.users.upsert({
     where:  { id: adminUserId },
     update: { password_hash: passwordHash },
@@ -417,13 +418,13 @@ async function main() {
       id:             adminUserId,
       company_id:     company.id,
       role_id:        'role-superadmin-001',
-      email:          'hello@syntern.in',
+      email:          ADMIN_EMAIL,
       password_hash:  passwordHash,
       is_active:      true,
       is_first_login: false,
     },
   });
-  console.log('\\u2705 Admin user: hello@syntern.in / Admin@1234');
+  console.log('\\u2705 Development admin user seeded:', ADMIN_EMAIL);
 
   // ── Done ──────────────────────────────────────────────────────
   console.log('\\n' + '='.repeat(40));
@@ -431,8 +432,8 @@ async function main() {
   console.log('   \\u250C\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2510');
   console.log('   \\u2502  Login Credentials              \\u2502');
   console.log('   \\u2502  URL:      http://www.syntern.in \\u2502');
-  console.log('   \\u2502  Email:    hello@syntern.in      \\u2502');
-  console.log('   \\u2502  Password: Admin@1234            \\u2502');
+  console.log('   \\u2502  Email:    ' + ADMIN_EMAIL + '   \\u2502');
+  console.log('   \\u2502  Password: supplied via env      \\u2502');
   console.log('   \\u2514\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2518');
   console.log('\\n   Next: npm run dev\\n');
 }
@@ -441,7 +442,7 @@ main()
   .catch((e) => {
     console.error('\\n\\u274C Seed failed:', e.message);
     if (e.code === 'P2021') {
-      console.error('\\n   Tables do not exist. Run: npx prisma db push  then retry.\\n');
+      console.error('\\n   Tables do not exist. Provision the schema through the approved migration workflow, then retry.\\n');
     }
     process.exit(1);
   })
