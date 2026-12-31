@@ -366,7 +366,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
 
     assert.equal(result.payslipCount, 4, 'all active Company A employees should be included');
 
-    const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id }, orderBy: { employee: { employee_code: 'asc' } } });
+    const payslips = await db.payslips.findMany({ where: { company_id: companyA.id, payroll_run_id: run.id }, orderBy: { employee: { employee_code: 'asc' } } });
     assert.equal(payslips.length, 4);
 
     const [p1, p2] = payslips;
@@ -478,7 +478,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
 
   await t.test('manual LOP edits preserve mid-month joining proration', async () => {
-    const before = await db.payslips.findFirst({ where: { payroll_run_id: run.id, employee_id: emp4.id } });
+    const before = await db.payslips.findFirst({ where: { company_id: companyA.id, payroll_run_id: run.id, employee_id: emp4.id } });
     const eligibleDays = before.paid_days + before.lop_days;
     const edited = await payrollService.updatePayslip(db, run.id, emp4.id, { lop_days: 1 }, companyA.id);
     assert.equal(edited.paid_days, eligibleDays - 1);
