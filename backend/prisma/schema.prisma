@@ -191,6 +191,7 @@ model employees {
   regularization_requests regularization_requests[]
   leave_encashments leave_encashments[]
   tds_declarations tds_declarations[]
+  fnf_settlements fnf_settlements[]
 
     shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
   shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
@@ -723,6 +724,7 @@ model payslips {
   employee    employees    @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   publication_delivery payroll_publication_deliveries?
   leave_encashments leave_encashments[]
+  fnf_settlements fnf_settlements[]
 
   @@unique([payroll_run_id, employee_id])
   @@unique([payroll_run_id, id])
@@ -812,7 +814,9 @@ model employee_exits {
 
   employee        employees             @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   checklist_items exit_checklist_items[]
+  settlement fnf_settlements?
 
+  @@unique([id, employee_id], map: "employee_exits_id_employee_id_key")
   @@index([employee_id])
 }
 
@@ -830,8 +834,9 @@ model exit_checklist_items {
 
 model fnf_settlements {
   id                String    @id @default(uuid())
+  company_id        String
   employee_id       String
-  exit_id            String    @unique
+  exit_id            String    @unique(map: "fnf_settlements_exit_id_key")
   salary_days        Int       @default(0)
   salary_amount      Int       @default(0)
   leave_encashment   Int       @default(0)
@@ -854,6 +859,13 @@ model fnf_settlements {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "fnf_settlements_company_employee_fk")
+  exit employee_exits @relation(fields: [exit_id, employee_id], references: [id, employee_id], onDelete: Restrict, onUpdate: Cascade, map: "fnf_settlements_exit_employee_fk")
+  payslip payslips? @relation(fields: [payslip_id, employee_id], references: [id, employee_id], onDelete: Restrict, onUpdate: Cascade, map: "fnf_settlements_payslip_employee_fk")
+
+  @@unique([exit_id, employee_id], map: "fnf_settlements_exit_employee_key")
+  @@index([company_id, employee_id], map: "fnf_settlements_company_employee_idx")
+  @@index([payslip_id, employee_id], map: "fnf_settlements_payslip_employee_idx")
   @@index([employee_id])
   @@index([status])
 }
