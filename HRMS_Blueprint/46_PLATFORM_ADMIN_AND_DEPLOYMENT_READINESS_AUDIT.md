@@ -57,6 +57,17 @@
 - Initially, repository code search found no matching frontend API client or Platform Admin page/control. Added a tenant-detail Backup Retention tab, a scoped GET history endpoint, API client methods, place/release controls with 10–1000 character reasons, and Platform Admin audit action allowlist entries. Added UI/API wiring and route-guard regression tests.
 - Exact-head CI and PostgreSQL proof remain pending. Verify hold placement/release transaction rollback and audit rows under the real restricted Central application role before closing this finding.
 
+### AUD-PA-008 — Backup-retention hold mutations previously rolled back at audit validation (corrected)
+- Both existing POST endpoints called `recordPlatformAdminAudit` with `backup.retention_hold.placed` / `backup.retention_hold.released`, but those action names were missing from the audit allowlist. The audit writer threw inside the Central transaction, so the hold placement/release transaction rolled back.
+- Added both action names to the allowlist, added them to the audit catalog test, added a GET hold-history route, and wired the tenant-detail Backup Retention tab to list/place/release with required reasons and audit invalidation.
+- Added Platform Admin route-guard and frontend UI/API wiring tests. Exact-head CI and PostgreSQL evidence remain pending.
+
+### AUD-DB-006 — Backup-retention Prisma/index/SQL parity corrected; integration proof added
+- Central Prisma declared a general index on `backup_retention_holds(tenant_id, released_at)`, while the SQL migration created a different active-row partial index on `(tenant_id, placed_at DESC) WHERE released_at IS NULL`. Removed the misleading Prisma index declaration and documented the SQL-managed partial index.
+- Central Prisma declared a two-column archive evidence index not present in SQL, while the SQL migration created a redundant three-column lookup index alongside the unique constraint. Removed the redundant lookup index and the misleading Prisma declaration; mapped the Prisma unique constraint to the SQL name `backup_retention_archive_unique`.
+- The migration previously placed check constraints only inside `CREATE TABLE IF NOT EXISTS`. If Prisma had already created the table, those checks were skipped. Added idempotent catalog-guarded constraint creation for existing tables, preserving checks for reason length, release-state consistency, archive year/provider/hash and unique archive identity.
+- Added a disposable Central PostgreSQL integration test and CI step that run the migration twice against Prisma-created tables and verify constraints, RLS and the partial index. This is a test addition, not evidence of a production migration.
+
 ### AUD-PA-007 — Tenant migration worker state is not connected to the Platform Admin workflow
 - `tenant_migration_job_state` is represented in Central Prisma and has a service/test surface, but repository code search found no production import/wiring of the job-state service and no worker/claim/heartbeat/transition route.
 - Platform Admin currently offers a read-only inventory preview and migration-history view; the preview writes an audit inventory row. It does not perform schema creation, copy, reconciliation, cutover or rollback.
