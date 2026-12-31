@@ -124,6 +124,14 @@ function createOperationalBaselineSql() {
   return sql;
 }
 
+function stripTransactionStatements(sql) {
+  const stripped = String(sql || '').replace(/^\\s*(?:BEGIN(?:\\s+TRANSACTION)?|COMMIT)\\s*;\\s*$/gim, '');
+  if (/^\\s*(?:BEGIN|COMMIT|ROLLBACK)\\s*;/im.test(stripped)) {
+    throw new Error('MIGRATION_BOOTSTRAP_TRANSACTION_CONTROL_UNSUPPORTED');
+  }
+  return stripped;
+}
+
 function loadBaselineSql(target) {
   if (target === 'central') {
     return fs.readFileSync(path.resolve(__dirname, '../prisma/central_schema.sql'), 'utf8');
@@ -224,18 +232,16 @@ async function bootstrapEmptyTarget({
       throw new Error('MIGRATION_BOOTSTRAP_REFUSES_NON_EMPTY_SCHEMA');
     }
 
-    if (target === 'operational') {
-      await client.query('BEGIN');
-      try {
+    await client.query('BEGIN');
+    try {
+      if (target === 'operational') {
         await client.query('SET LOCAL search_path TO ' + schemaSql + ', public');
-        await client.query(baselineSql);
-        await client.query('COMMIT');
-      } catch (error) {
-        await client.query('ROLLBACK').catch(() => {});
-        throw error;
       }
-    } else {
-      await client.query(baselineSql);
+      await client.query(target === 'central' ? stripTransactionStatements(baselineSql) : baselineSql);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
     }
     const actual = await fingerprint(client, schema);
     const baselineId = buildBaselineId(target, schema, baselineSql, migrations);
@@ -300,6 +306,7 @@ module.exports = {
   schemaHasUserObjects,
   createOperationalBaselineSql,
   loadBaselineSql,
+  stripTransactionStatements,
   buildBaselineId,
   validateExistingBaseline,
   bootstrapEmptyTarget,
