@@ -1034,3 +1034,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/platform/BillingConfigTab.jsx, backend/modules/platform/subscription.controller.js::updateTenantPricing, backend/modules/platform/plans.service.js::saveSelectionToTenantConfig and backend/modules/platform/billing.service.js::generateMonthlyInvoices.
 - No tenant pricing was changed, no renewal cron was run and no invoice was generated. No application source or test was changed.
+
+## 44. Legacy tenant billing-config initialization trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-044 — BillingConfigTab cannot initialize pricing for a tenant with no tenant_pricing_configs row
+**Severity: P2 — the Platform Admin reconciliation UI is blocked for legacy/incomplete tenant billing records; source-confirmed conditional gap.**
+
+- backend/modules/platform/subscription.controller.js::getTenantPricing returns HTTP 404 when tenant_pricing_configs.findUnique returns null; it does not provide a safe default draft or an explicit “unconfigured” response.
+- frontend/src/pages/platform/BillingConfigTab.jsx waits for billingData.config before rendering the editor. If billingQuery errors, it renders only an error message and Retry control; there is no UI path to submit an initial configuration.
+- The mutation endpoint updateTenantPricing can upsert/create tenant_pricing_configs, but the UI cannot reach that mutation for a tenant whose GET request returned 404 because localConfig is never initialized and the Save button is not rendered.
+- This leaves a dead end for a tenant that predates pricing snapshot creation or has an incomplete billing configuration. The owner-approved GAP-0079 workflow explicitly requires evidence-based manual reconciliation of historical plan/pricing/add-on/employee-count records and a verified pricing snapshot; such a tenant cannot be reconciled through the current Platform Admin screen unless a pricing row already exists.
+- Required later action: return an explicit unconfigured state with tenant identity and safe defaults that require Finance/authorized approval, or add a dedicated initialize/reconcile flow that creates a versioned verified snapshot with supporting evidence. Do not silently apply generic defaults to an existing paid customer. Add UI/API tests for no row, legacy row, initialized row and approval/evidence capture.
+- Existing tenant-pricing validation tests cover payload shape and numeric bounds, but no reviewed UI test proves the BillingConfigTab can initialize a tenant without an existing config row.
+- This finding is distinct from AUD-PA-043 (saved edits do not update the renewal snapshot used by invoice generation) and AUD-PA-042 (zero custom price is misinterpreted in preview calculation).
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/subscription.controller.js::getTenantPricing / updateTenantPricing and frontend/src/pages/platform/BillingConfigTab.jsx query, error and save states; compared with the owner-approved GAP-0079 reconciliation requirement.
+- No tenant pricing row was queried or changed in a live environment. No reconciliation or invoice was performed. No application source or test was changed.
