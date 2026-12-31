@@ -735,3 +735,17 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ### Scope checkpoint
 - The server-side fail-closed activation policy remains intact. This finding records the UI/API precondition mismatch only; no tenant activation or recovery action was invoked.
+
+
+## 26. Operational-company identity lookup eligibility trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-032 — Identity-candidate lookup button remains enabled while tenant storage is ineligible
+**Severity: P2 — Platform Admin offers a lookup action whose backend preconditions are not met; source-confirmed.**
+
+- In `AdminClientDetail.jsx`, the Identity tab shows “Inspect operational companies” whenever no mapping exists and the lookup has not yet been requested. The control is not disabled based on the already-loaded `storageTier`, `storageStatus`, or provisioning lease state.
+- The UI text itself states that lookup is available only when storage is classified, ready and has no active provisioning lease. The backend service `operationalCompanyMapping.service.js::loadEligibleTenant` enforces those conditions and returns `TENANT_STORAGE_NOT_READY` when they are not satisfied.
+- Thus an unmapped tenant whose storage is failed, unclassified, or under an active provisioning lease still receives an enabled lookup button; invoking it results in a backend rejection rather than an eligibility state reflected by the UI.
+- Evidence paths: `frontend/src/pages/admin/AdminClientDetail.jsx` (Identity tab lookup control); `backend/modules/platform/operationalCompanyMapping.service.js::loadEligibleTenant`; `backend/modules/platform/admin.routes.js::GET /tenants/:id/operational-company-candidates`.
+
+### Scope checkpoint
+- This finding records the existing UI/backend precondition mismatch. No operational tenant database was opened and no identity mapping was attempted.
