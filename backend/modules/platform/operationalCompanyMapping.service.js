@@ -164,6 +164,23 @@ async function mapTenantOperationalCompany(deps) {
     });
     if (!company) throw fail('COMPANY_NOT_FOUND', 'The selected active company no longer exists in the tenant database.');
     const evidence = getTaxIdentityEvidence(tenant, company);
+    const adminRows = await tenantDb.users.findMany({
+      where: {
+        company_id: company.id,
+        email: String(tenant.admin_email || '').trim().toLowerCase(),
+        is_active: true,
+        deleted_at: null,
+      },
+      include: { role: { select: { name: true, company_id: true } } },
+      take: 2,
+    });
+    const matchingAdmins = adminRows.filter((user) =>
+      user.role?.name === 'Super Admin' && user.role?.company_id === company.id
+    );
+    if (matchingAdmins.length !== 1) {
+      throw fail('OPERATIONAL_ADMIN_IDENTITY_NOT_VERIFIED', 'The selected company must contain exactly one active primary Super Admin matching the registered administrator identity.');
+    }
+    const primaryAdmin = matchingAdmins[0];
 
     const mapped = await withPlatformAdminRLS(centralPrisma, async (tx) => {
       const locked = await tx.$queryRaw`
@@ -193,6 +210,17 @@ async function mapTenantOperationalCompany(deps) {
       if (routingFields.some((field) => String(locked[0][field] ?? '') !== String(tenant[field] ?? ''))) {
         throw fail('OPERATIONAL_COMPANY_MAPPING_CONFLICT', 'Tenant storage or tax identity changed during review. Inspect the tenant again before mapping.');
       }
+      const indexRows = await tx.$queryRaw`
+        SELECT id FROM public.central_user_index
+         WHERE company_id = ${tenantId}::uuid
+           AND user_id = ${primaryAdmin.id}::uuid
+           AND LOWER(email) = ${String(tenant.admin_email || '').trim().toLowerCase()}
+           AND is_active = true
+         LIMIT 2
+      `;
+      if (indexRows.length !== 1) {
+        throw fail('CENTRAL_ADMIN_IDENTITY_NOT_VERIFIED', 'The matching active Central administrator identity could not be verified.');
+      }
       const updated = await tx.$queryRaw`
         UPDATE public.tenants
            SET operational_company_id = ${company.id}::uuid,
@@ -210,6 +238,7 @@ async function mapTenantOperationalCompany(deps) {
         reason: normalizedReason,
         metadata: {
           operationalCompanyId: company.id,
+          primaryAdminUserId: primaryAdmin.id,
           companyName: company.name,
           gstinMatched: evidence.gstinMatched,
           panMatched: evidence.panMatched,
