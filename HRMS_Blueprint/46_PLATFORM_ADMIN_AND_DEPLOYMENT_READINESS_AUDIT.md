@@ -631,3 +631,13 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - The same route is also used to create a new config, where the defaults are reasonable; the defect is the update path treating an email-only partial payload as a full replacement for all channels.
 - Result: the visible Email config action does not preserve unrelated notification channels. This is a live request-contract mismatch between the frontend payload and backend update semantics.
 - Evidence paths: `frontend/src/pages/admin/AdminClientDetail.jsx` (`saveSmtp`); `frontend/src/services/adminApi.js` (`saveNotifications`); `backend/modules/platform/admin.routes.js` (`PUT /tenants/:id/notifications`); Operational `notification_config` model in `backend/prisma/schema.prisma`.
+## 18. Tenant self-service billing authorization trace — 2026-12-31 (analysis-only)
+
+### AUD-SEC-008 — Tenant subscription and invoice actions are authenticated but not restricted to an authorized billing role
+**Severity: P1 pending owner policy confirmation — high-impact tenant billing operations have no server-side role/permission gate.**
+
+- `backend/modules/platform/subscription.routes.js` applies `authMiddleware` to tenant self-service `/preview`, `/trial`, `/free`, `/order`, `/verify`, `/my-subscription`, `/my-invoices`, `/invoices/:invoiceId/pay` and `/invoices/:invoiceId/verify`. Unlike Platform Admin routes, these handlers do not apply `restrictTo`, `checkPermission`, or a billing-authority middleware.
+- `backend/shared/middleware/auth.js` verifies the token and active Central membership and populates `req.user.role`/`permissions`, but does not itself restrict the request to Super Admin or a billing role. `backend/shared/utils/tenantResolver.js::resolveCentralTenantId` binds ordinary users to their own tenant; it does not authorize the billing operation by role.
+- The affected actions include viewing tenant invoice/subscription details, activating the Free plan, applying a trial plan, creating a paid subscription order and initiating invoice payment. Tenant binding is present, but role-level billing authorization is not.
+- The UI may hide these actions from non-admin roles, but that does not enforce the boundary against direct API calls. Whether all authenticated tenant members are intentionally allowed to manage billing is not established by an owner decision in the inspected project policy. Until that policy is explicit and backed by server-side enforcement, this remains an open access-control blocker.
+- Evidence paths: `backend/modules/platform/subscription.routes.js`; `backend/shared/middleware/auth.js`; `backend/shared/utils/tenantResolver.js`; `backend/modules/platform/subscription.controller.js`; `backend/modules/platform/payment.controller.js`.
