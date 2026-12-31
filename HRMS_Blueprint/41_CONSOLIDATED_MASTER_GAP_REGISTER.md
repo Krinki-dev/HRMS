@@ -3293,3 +3293,5 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Updated Payroll processing/reprocessing/delete predicates to include `company_id`; retained parent-row locking and ownership checks as defense in depth. Updated disposable PostgreSQL integration cases to assert invalid cross-company references are rejected by database constraints.
 - Updated the 91-model ownership inventory and model verification matrix: `leave_encashments` now has direct `company_id`, but remains NEEDS_RECHECK (not VERIFIED).
 - Source commit: `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 / Issue #18 remains OPEN / P0. This does not complete the 91-model access-path review, Operational RLS or restricted runtime-role proof. No production/customer DB, migration or deployment was accessed or executed.
+
+- Batch 222 follow-up: `14295e8162487b3e13b66ddd0d58208e07b40c10` restores the disposable payroll integration test's next-run fixture and updates the ownership inventory to include Batch 221's `regularization_requests` company_id classification. Neither model is promoted to VERIFIED.

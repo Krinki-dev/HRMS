@@ -4,7 +4,7 @@
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **PR:** #35 — open/draft; do not merge without explicit owner approval.  
-**Latest branch HEAD before Batch 222 documentation:** `89442bb149ed34ac820546c37347ce9881979c63`
+**Latest source/test head before ownership-inventory follow-up:** `14295e8162487b3e13b66ddd0d58208e07b40c10`
 
 ## Operating instruction
 
@@ -131,3 +131,6 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Added and registered `20270101010000_leave_encashment_company_integrity.sql` (Operational manifest count 18); invalid existing data fails closed.
 - Updated Payroll service predicates, PostgreSQL integration tests, model ownership inventory and verification matrix. `leave_encashments` is Direct company_id / NEEDS_RECHECK, not VERIFIED.
 - Source commit: `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 remains OPEN / P0. Do not implement RLS/runtime roles without explicit approval. Continue only from existing employee-owned scalar findings; do not move to GAP-0102.
+
+
+- Batch 222 follow-up commit `14295e8162487b3e13b66ddd0d58208e07b40c10` restores the payroll delete-run fixture's next-run setup after converting invalid encashment inserts into database-constraint rejection assertions. The ownership inventory now also classifies the Batch 221 `regularization_requests` correction as Direct company_id; both models remain NEEDS_RECHECK.
