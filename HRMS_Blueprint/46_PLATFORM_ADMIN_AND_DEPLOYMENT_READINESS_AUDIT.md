@@ -145,7 +145,11 @@
 | Identity Mapping | list mapping queue | `admin.routes.js`, `operationalCompanyMapping.service.js` | Central tenant-to-operational-company identity mapping |
 | Module Capabilities | static capability inventory | `moduleCapabilities.js` | Source-derived metadata; not a database-backed completion certificate |
 
-Initial route coverage: 13 sidebar destinations are registered in the active `App.jsx` guarded route group. The unused duplicate `frontend/src/router/adminRoutes.jsx` was removed. The active API router uses router-level `auth` + `requirePlatformAdmin`; separate plans/subscription/document routes use explicit Platform Admin middleware. Mutating core admin routes use the Central audit writer, while webhook/payment and remaining provisioning lifecycle audit coverage still need deeper verification.
+Initial route coverage: 13 sidebar destinations are present in the active `App.jsx` guarded route group after correction of the missing `/admin/pricing` child route. The Pricing Manager page was already imported and linked in the sidebar but its child route was absent; the existing sidebar-to-route regression test exposed this mismatch. The unused duplicate `frontend/src/router/adminRoutes.jsx` was removed.
+
+The first-pass backend inventory now covers 30 route declarations in `admin.routes.js`, 17 in `plans.routes.js`, and 15 in `brand.routes.js`. Server mounts are `/api/v1/platform/admin` for core admin, `/api/v1/platform` for plans and brand/document routes. The core admin router applies `auth` then live Central `requirePlatformAdmin` at router scope; plans and privileged document routes use explicit Platform Admin middleware. Frontend API/page mapping has been traced for Dashboard, Clients/Detail, Plans, Pricing, Domains, Analytics, Marketing, Settings, Documents, Audit Logs, Provisioning, Identity Mapping and Module Capabilities. This is route-level parity only; request/response field-by-field validation and all transaction/audit proofs remain in progress.
+
+Mutating core admin routes use the Central audit writer. Remaining deeper checks include tenant deletion's multi-stage compensation, domain-provider side effects, payment/webhook audit coverage, backup-retention hold rollback under the real runtime role, provisioning lease race/retry exhaustion, and full route-to-permission negative tests.
 
 ## 4. Platform Admin verification matrix (in progress)
 
