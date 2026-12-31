@@ -23,6 +23,7 @@ function migration(name, sql) {
 async function main() {
   const pool = new Pool({ connectionString: databaseUrl, max: 1 });
   const client = await pool.connect();
+  let clientReleased = false;
   try {
     const schema = await client.query(
       "SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'public'"
@@ -38,6 +39,7 @@ async function main() {
     );
     const initial = await computeSchemaFingerprint(client, 'public');
     client.release();
+    clientReleased = true;
 
     await adoptBaseline({
       pool,
@@ -81,9 +83,7 @@ async function main() {
     assert.equal(successState.rows[0].row_count, 1);
     process.stdout.write('[Migration runner rollback] Failed DDL rolled back; successful migration committed once and replay skipped.\\n');
   } finally {
-    // The first client is released above before adoption; release is safe only
-    // when the setup check did not throw before that point.
-    if (!client.released) client.release();
+    if (!clientReleased) client.release();
     await pool.end();
   }
 }
