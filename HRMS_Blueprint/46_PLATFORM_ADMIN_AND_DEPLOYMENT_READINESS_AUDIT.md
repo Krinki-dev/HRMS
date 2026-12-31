@@ -831,3 +831,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/plans.service.js::deletePromoCode, backend/modules/platform/plans.routes.js::DELETE /admin/plans/promos/:code, backend/test/platform-plan-transaction.test.js and backend/test/platform-admin-authorization.test.js.
 - No promo code was created, updated or deleted. No application source or test was changed.
+
+## 32. Automatic billing suspension and Platform Admin audit trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-035 — Overdue-invoice cron suspends tenants without a durable Platform Admin audit event
+**Severity: P2 — an access-affecting tenant lifecycle transition is absent from the central audit history; source-confirmed.**
+
+- backend/modules/platform/billing.cron.js schedules checkOverdueInvoices daily. backend/modules/platform/billing.service.js queries unpaid invoices whose due date has passed, then changes an active tenant to inactive and writes suspended_at plus a suspension_reason naming the invoice.
+- The Central update is executed through withPlatformAdminRLS, but the transaction does not call recordPlatformAdminAudit and does not create a system-actor event in platform_admin_audit_logs. The only evidence is the mutable tenant suspension fields and application log output.
+- The manual POST /tenants/:id/suspend path in backend/modules/platform/admin.routes.js does write tenant.suspended in the same Central transaction. Thus manual and automated suspension have different audit completeness even though both block tenant access.
+- This makes the central audit timeline incomplete for a consequential access-control event and prevents consistent audit-history queries from explaining why/when a tenant was suspended. The invoice reference in suspension_reason is useful supporting state, but it is not a substitute for an immutable event.
+- Required later action: record a system-originated tenant.suspended event in the same transaction as the conditional active-to-inactive update, with a stable actor type (system/billing-cron), invoice ID/number and reason. Only write the event when the conditional update actually changes one tenant row. Add disposable PostgreSQL tests for exactly-once event creation, concurrent cron runs and already-suspended tenants.
+- Existing backend/test/billing-renewal.test.js covers renewal-period calculations and snapshot validation only; it does not exercise checkOverdueInvoices or verify suspension/audit atomicity. The inspected billing service currently has no dedicated integration test for this transition.
+- This finding is distinct from AUD-PA-015, which records distributed side-effect reconciliation gaps. AUD-PA-035 concerns a missing immutable Central audit event for a database-native lifecycle transition.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/billing.cron.js, backend/modules/platform/billing.service.js::checkOverdueInvoices, backend/modules/platform/admin.routes.js::POST /tenants/:id/suspend and backend/test/billing-renewal.test.js.
+- No billing cron was executed, no invoice was changed and no tenant was suspended. No application source or test was changed.
