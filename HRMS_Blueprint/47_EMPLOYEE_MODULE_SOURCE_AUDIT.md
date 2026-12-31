@@ -315,3 +315,13 @@
 - An API caller with Employee create/edit permission can therefore persist an arbitrary employment-type string that the controlled workbook path would reject. Downstream reporting and any rules keyed to the supported employment-type values may then misclassify the record.
 
 **Evidence:** `backend/modules/employees/employees.service.js::createEmployeeInTransaction/update`, `backend/modules/employees/employee-workbook.schema.js`, `frontend/src/pages/employees/AddEmployeePage.jsx`, `frontend/src/pages/employees/EditEmployeePage.jsx`.
+
+### AUD-EMP-030 — Employee lifecycle tests exercise an unmounted exit implementation rather than the route-wired exit service
+**Severity: P3 — some passing lifecycle tests do not validate the Employee exit/FnF behavior exposed by the API; source-confirmed test-to-route mismatch.**
+
+- `employees.routes.js` wires probation confirmation and transfer routes through `employees.lifecycle.controller.js`, but wires Employee exit/FnF routes through the separate `employees.exit.controller.js` and `employees.exit.service.js`.
+- `employees.lifecycle.service.js` contains a second set of `initiateExit`, `recordFnFSettlement`, `getExit` and checklist methods. Those exit methods are not the ones mounted by the Employee routes.
+- `backend/test/employee-lifecycle.test.js` imports `lifecycleService` and tests its exit initiation, FNF and checklist behavior. The active route-wired `employees.exit.service.js` has a different checklist definition and settlement implementation. Those lifecycle exit tests therefore cannot be treated as HTTP-path acceptance evidence for the live Employee exit workflow.
+- A separate `employee-exit-fnf.test.js` exists for the active service, but the duplicate unmounted implementation leaves two sources of truth and makes test coverage/maintenance easy to misread.
+
+**Evidence:** `backend/modules/employees/employees.routes.js`, `backend/modules/employees/employees.lifecycle.controller.js`, `backend/modules/employees/employees.lifecycle.service.js`, `backend/modules/employees/employees.exit.controller.js`, `backend/modules/employees/employees.exit.service.js`, `backend/test/employee-lifecycle.test.js`, `backend/test/employee-exit-fnf.test.js`.
