@@ -149,7 +149,7 @@
 **Severity: P1 — an Employee marked absconding can retain or regain portal login access; source-confirmed lifecycle/security inconsistency.**
 
 - The Employee List status options include `absconding`.
-- `employees.service.js` defines terminal statuses as only `terminated`, `resigned` and `retired`. Generic update, login creation and login toggle use this set.
+- `employees.service.js` defines terminal statuses as only `terminated`, `resigned` and `retired`. Generic update, login creation and login toggle use this set. Direct create/update also do not enforce a server-side status allowlist, unlike the controlled workbook schema.
 - Updating an active Employee to `absconding` therefore does not trigger login deactivation; `createLogin` and `toggleLogin` also do not reject that status.
 - The exit workflow accepts `absconding` as a separation type and maps it to `terminated` on settlement completion, demonstrating that it is intended to be a terminal separation outcome. The generic status path does not follow that same rule.
 - Existing GAP-0167 protects the three listed terminal statuses but does not include the UI-supported `absconding` status.
