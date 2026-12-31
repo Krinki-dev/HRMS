@@ -197,3 +197,13 @@
 - **Audit status:** still in progress. Additional Payroll/compliance integration and self-service checks remain before the module can be declared complete.
 - **Verification boundary:** no tests were run manually by this analysis pass. On earlier documentation-only checkpoint `136985016d2b34a8b5fd7443b1f352b75ab082a4`, Frontend Build passed and Tenant Migration PostgreSQL Integration passed. Backend Tests completed with 1,143 passed / 2 failed / 1 skipped; both failures were outside Payroll: (1) `central-rls-policy-upgrade.integration.test.js` reports RLS disabled on `tenant_migration_job_state`; (2) `migration-manifests.test.js` expected 20 Central migrations but found 22. The Payroll publication delivery integration test passed in that run. No workflow result has been confirmed for the latest documentation-only head; do not describe this as exact-latest-head CI.
 - **Code/data boundary:** no Payroll application source, tests, schema, migrations, workflows, employee salary, payslip, bank, tax or payroll-run data was changed or accessed. No production infrastructure or live tenant action was performed.
+
+### AUD-PAY-018 — ESS payslip list/detail queries filter on a non-existent `payslips.deleted_at` Prisma field
+**Severity: P1 — both authenticated Employee self-service payslip endpoints are expected to fail Prisma query validation and return HTTP 500.**
+
+- `GET /my-payslips` and `GET /my-payslips/:month/:year` both include a top-level `deleted_at: null` predicate in `req.db.payslips.findMany/findFirst`.
+- The current `payslips` model in `backend/prisma/schema.prisma` has no `deleted_at` field; its declared fields end with `created_at` and `updated_at`. The related `employees` relation does have a `deleted_at` predicate, but that does not make the top-level payslip predicate valid.
+- Both route handlers catch all errors and return a generic HTTP 500. The ESS Payslips page calls the list endpoint, so it cannot load published payslips through this path when using the generated Prisma client matching the checked-in schema.
+- Existing `payroll-bank-transfer.test.js` checks that the helper binds the authenticated Employee/company and that the serializer omits internal fields, but does not execute these Prisma queries against the generated schema. This is a residual runtime-contract gap despite the existing GAP-0200 source disposition.
+
+**Evidence:** `backend/modules/payroll/payroll.routes.js::GET /my-payslips and GET /my-payslips/:month/:year`, `backend/prisma/schema.prisma::model payslips`, `frontend/src/pages/ess/ESSPages.jsx::ESSPayslips`, `backend/test/payroll-bank-transfer.test.js`.
