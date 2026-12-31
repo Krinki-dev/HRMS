@@ -2988,3 +2988,20 @@ The owner has superseded the historical PR #34-only instructions above. Current 
 - No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No assets were created, allocated, returned, repaired or retired; no F&F settlement or finance decision was created; no production/customer database, live migration, deployment or provider operation was accessed.
 
 **Assets Management source-analysis status:** complete for the bounded source scope above. This is not remediation, authenticated API/browser E2E certification, live-tenant rollout acceptance, clean-install certification or production-readiness approval.
+
+
+## Batch 211 — Document Management source audit (2026-12-31)
+
+**Audited source HEAD:** `31379e77dba8778fdee9386ac4333fe396da0b74`  
+**Audit report:** `HRMS_Blueprint/57_DOCUMENT_MANAGEMENT_MODULE_SOURCE_AUDIT.md`  
+**Status:** Static source audit complete; no application code changed.
+
+- **GAP-0210 P2 — Employee document object retention/cleanup lifecycle:** `employees.service.js::deleteDocument` performs a conditional soft-delete of the `employee_documents` row only. It does not delete or enqueue cleanup of the associated MinIO object. The upload controller's object deletion is only failure compensation after a metadata insert failure. No employee-document retention/purge worker was found. Define legal-minimum/customer retention and legal-hold behavior, then implement audited, idempotent, retryable cleanup; do not equate soft-delete with immediate irreversible deletion.
+- **GAP-0211 P2 — Employee document expiry alerts missing:** `expiry_date` is persisted and displayed, but no employee-document expiry worker/scheduler or deduplicated HR/employee notification path was found. `HRMS_Blueprint/12_EMPLOYEE_FLOWS.md` specifies a daily BullMQ expiry-alert job. Add configurable horizon, date/timezone semantics, deduplication, retry and company-scoped notification audit.
+- **GAP-0014 residual:** no complete document template/versioning, HR letter generation/bulk generation, digital-signature/acknowledgement, bulk vault download or employee self-service document view/download workflow was found. Keep these capability omissions under GAP-0014 rather than creating duplicate narrow IDs.
+- **GAP-0033 revalidated:** superseded at source level. `brand.routes.js` now implements tenant company-document upload/list/download and Platform Admin review queue/download/history/review routes matching the frontend paths. Runtime/storage/browser verification remains pending.
+- Revalidated positive controls and existing findings: GAP-0011 (fail-closed upload scanning), GAP-0136 (sensitive document read permission), GAP-0137 (dedicated verification permission), GAP-0176 (actor-attributed sensitive-read audit) and GAP-0177 (sensitive permission configuration). No duplicate root-cause IDs were created.
+- Inspected tests: employee-document ownership/security, candidate-onboarding document access and company-document storage ownership. Existing tests do not cover GAP-0210/0211 or the GAP-0014 lifecycle capabilities.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed. No source/test/schema/SQL file was changed. No production/customer DB, live document, object storage, migration or deployment was accessed.
+
+**Document Management source-analysis status:** complete for the bounded source scope above. This is not remediation, runtime/browser acceptance, clean-install certification or production-readiness approval.
