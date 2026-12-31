@@ -2,7 +2,7 @@
 
 > **Current disposition — Batch 219 (2026-12-31):** Canonical clean-install/bootstrap and controlled populated-schema adoption code paths are implemented and passed disposable PostgreSQL CI. Production rollout remains gated: ready dedicated-database tenants are blocked until a separate per-target migration credential contract exists; production roles, backup/recovery and an explicitly approved rollout are not certified.
 
-**Status:** Baseline generation and schema validation gate only. Not approved for production deployment.
+**Status:** Canonical clean-install baseline and controlled adoption implemented; disposable PostgreSQL CI passed. Not approved for production deployment.
 **Canonical schema:** `backend/prisma/schema.prisma`
 **Database provider:** PostgreSQL
 **Owner gate:** Production adoption requires an independently reviewed schema diff, verified backup, and explicit release approval.
