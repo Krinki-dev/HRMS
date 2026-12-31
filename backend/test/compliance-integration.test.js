@@ -77,7 +77,7 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
 
   await db.payslips.create({
     data: {
-      payroll_run_id: runA.id, employee_id: empA.id, month: MONTH, year: YEAR,
+      company_id: companyA.id, payroll_run_id: runA.id, employee_id: empA.id, month: MONTH, year: YEAR,
       working_days: 22, present_days: 22, paid_days: 22,
       gross: 500000, basic: 300000, hra: 200000,
       pf_employee: 36000, pf_employer: 36000, esi_employee: 3750, esi_employer: 16250,
@@ -86,7 +86,7 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
   });
   await db.payslips.create({
     data: {
-      payroll_run_id: runB.id, employee_id: empB.id, month: MONTH, year: YEAR,
+      company_id: companyB.id, payroll_run_id: runB.id, employee_id: empB.id, month: MONTH, year: YEAR,
       working_days: 22, present_days: 22, paid_days: 22,
       gross: 900000, basic: 600000, hra: 300000,
       pf_employee: 72000, pf_employer: 72000, esi_employee: 0, esi_employer: 0,
@@ -94,18 +94,21 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
     },
   });
 
-  // Deliberately inconsistent child reference: a Company B employee attached
-  // to a Company A payroll run. Company-scoped readers must still reject it.
-  await db.payslips.create({
-    data: {
-      payroll_run_id: runA.id, employee_id: empB.id, month: MONTH, year: YEAR,
-      working_days: 22, present_days: 22, paid_days: 22,
-      gross: 900000, basic: 600000, hra: 300000,
-      pf_employee: 72000, pf_employer: 72000, esi_employee: 10000, esi_employer: 20000,
-      pt: 2500, tds: 15000, lwf_employee: 5000, lwf_employer: 5000,
-      total_deductions: 89500, net_salary: 810500,
-    },
-  });
+  // A Company B employee cannot be attached to a Company A payroll run.
+  await assert.rejects(
+    () => db.payslips.create({
+      data: {
+        company_id: companyA.id,
+        payroll_run_id: runA.id, employee_id: empB.id, month: MONTH, year: YEAR,
+        working_days: 22, present_days: 22, paid_days: 22,
+        gross: 900000, basic: 600000, hra: 300000,
+        pf_employee: 72000, pf_employer: 72000, esi_employee: 10000, esi_employer: 20000,
+        pt: 2500, tds: 15000, lwf_employee: 5000, lwf_employer: 5000,
+        total_deductions: 89500, net_salary: 810500,
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
 
   await db.tds_declarations.create({
     data: { company_id: companyB.id, employee_id: empB.id, financial_year: '2026-2027' },
