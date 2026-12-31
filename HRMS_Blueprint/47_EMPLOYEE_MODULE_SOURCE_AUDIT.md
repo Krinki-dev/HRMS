@@ -276,3 +276,13 @@
 - The Add/Edit Employee pages consume this metadata list directly. No reviewed test checks that every returned manager is accepted by the same-company manager validator.
 
 **Evidence:** `backend/modules/employees/employees.service.js::getManagers/assertCompanyReferences`, `frontend/src/pages/employees/AddEmployeePage.jsx`, `frontend/src/pages/employees/EditEmployeePage.jsx`, `backend/modules/employees/employees.controller.js::getManagers`.
+
+### AUD-EMP-026 — Self-service update requests persist arbitrary sensitive fields directly in the audit log payload
+**Severity: P1 — a self-service request can place raw statutory/bank identifiers into plaintext audit JSON even though the approval handler ignores those fields; source-confirmed data-minimization gap.**
+
+- `POST /:id/update-request` applies an Aadhaar/KYC-key rejection middleware and binds the request to the authenticated employee's own record, but it does not apply a sensitive-payload allowlist or reject PAN/UAN/ESI/bank-account/document-number fields.
+- `employees.update-request.js::submit` serializes the complete `req.body` into `audit_logs.new_values` without field projection, encryption or sensitive-key redaction.
+- The approval handler later applies only an explicit allowlist of employee profile fields and nested profile collections. Extra fields such as `panNumber`, `uanNumber`, `esiIpNumber`, `accountNumber` or `documentNumber` are not applied to the employee record, but remain stored in the audit row and are returned in the pending-request `changes` object.
+- The normal Employee create/update and bank-account routes use sensitive-payload permission checks and encrypted columns. This self-service request path can bypass those protections for the audit payload itself. Existing update-request tests cover employee binding and decision concurrency, not sensitive-field projection/redaction.
+
+**Evidence:** `backend/modules/employees/employees.routes.js::POST /:id/update-request`, `backend/modules/employees/employees.update-request.js::submit/listPending/approve`, `backend/test/employee-update-request-security.test.js`, `backend/modules/employees/employees.service.js` encrypted identifier persistence.
