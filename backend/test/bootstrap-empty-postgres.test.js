@@ -43,7 +43,7 @@ test('empty-schema detector excludes extension-owned objects and checks relation
 test('schemaHasUserObjects returns the catalog result without treating unknown as empty', async () => {
   assert.equal(await schemaHasUserObjects({ query: async () => ({ rows: [{ has_user_objects: true }] }) }, 'public'), true);
   assert.equal(await schemaHasUserObjects({ query: async () => ({ rows: [{ has_user_objects: false }] }) }, 'public'), false);
-  assert.equal(await schemaHasUserObjects({ query: async () => ({ rows: [] }) }, 'public'), false);
+  await assert.rejects(schemaHasUserObjects({ query: async () => ({ rows: [] }) }, 'public'), /MIGRATION_BOOTSTRAP_SCHEMA_PREFLIGHT_FAILED/);
 });
 
 test('clean-install baseline identity is deterministic and changes with schema or migration content', () => {
