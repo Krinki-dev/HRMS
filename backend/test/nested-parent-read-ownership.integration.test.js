@@ -55,6 +55,7 @@ test('attendance, leave, performance and reports suppress foreign-company employ
   });
   const payslip = await db.payslips.create({
     data: {
+      company_id: companyA.id,
       payroll_run_id: payrollRun.id,
       employee_id: employeeA.id,
       month: 12,
