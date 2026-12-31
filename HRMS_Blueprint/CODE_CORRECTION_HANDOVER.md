@@ -4,7 +4,7 @@
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **PR:** #35 — open/draft; do not merge without explicit owner approval.  
-**Latest source/test head:** `a4a84624787bd97be3bb22e6b7551dc476f9a27a`
+**Latest source/test head:** `7d168ebfd5e30663c9a149e767dac6613d8789e3`
 
 ## Operating instruction
 
@@ -156,6 +156,6 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Payroll process, add/remove bonus and delete-run paths now carry company ownership through reads and writes; integration fixtures now assert that invalid cross-company bonus inserts are rejected by PostgreSQL.
 - Reconciled tenant scope/relation manifests, the 91-model inventory and verification matrix. `payroll_bonuses` is now Direct company_id / NEEDS_RECHECK. Inventory is 43 direct / 36 inherited / 12 unlinked; Operational Prisma relation count is 83. The 91-model inventory includes root `companies` in the unlinked bucket.
 - Corrected two Prisma FK map assignments: `employee_photo_consents` now maps to `employee_photo_consents_employee_fk`, and `regularization_requests` maps to `regularization_requests_company_employee_fk`. Updated schema blob pins.
-- Source commits include schema `347a2bae98944217c0d91db7cc6084cc9fb17987`, migration/manifest `c59523f40e05d0dab4ed607162f462b4bdf7daf2` / `8f134a437474b67731281cf4cd4ba49a6651c1fb`, Payroll service `3dce213d46d5d54d3630f4e2757e8ce5a64f10d9`, integration tests `2591064b348552207a2aad3e5f4595313af7ed2d`, and manifest/test/docs follow-ups through `a4a84624787bd97be3bb22e6b7551dc476f9a27a`.
+- Source commits include schema `347a2bae98944217c0d91db7cc6084cc9fb17987`, migration/manifest `c59523f40e05d0dab4ed607162f462b4bdf7daf2` / `8f134a437474b67731281cf4cd4ba49a6651c1fb`, Payroll service `3dce213d46d5d54d3630f4e2757e8ce5a64f10d9`, integration tests `2591064b348552207a2aad3e5f4595313af7ed2d`, and manifest/test/docs follow-ups through `a4a84624787bd97be3bb22e6b7551dc476f9a27a`; final session handover and Payroll comment cleanup commits are `0bdc8f5c37c043225a21dd4e89d37ade3e10dc3a` and `7d168ebfd5e30663c9a149e767dac6613d8789e3`.
 - A prior exact-head CI failure exposed the Shift Swap migration's unique-index guard: clean Prisma baselines create `shifts_company_id_id_key` as an index, while the migration checked only `pg_constraint`. Commit `9e2a9f7045a27ef5a186ae3c7a4f8e235b85064a` changed it to `CREATE UNIQUE INDEX IF NOT EXISTS`. Automatic CI on that intermediate commit was observed in progress; it is not evidence for the later Batch 223 head.
 - Exact-head CI for the current Batch 223 source is not yet verified. Do not claim tests passed until the four automatic workflows complete on the exact final HEAD. GAP-0002 remains OPEN/P0; RLS/runtime-role design is still not approved. No production/customer DB, manual migration, deployment or infrastructure action was performed.
