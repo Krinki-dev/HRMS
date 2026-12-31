@@ -17,9 +17,9 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 45 |
+| Direct `company_id` | 46 |
 | Inherited via Prisma relation | 36 |
-| No direct company ID or Prisma relation | 10 |
+| No direct company ID or Prisma relation | 9 |
 | **Total** | **91** |
 | NEEDS_RECHECK | 74 |
 | NOT_ASSESSED | 17 |
@@ -116,7 +116,7 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 | `tds_declarations` | Direct company_id | NEEDS_RECHECK | Batch 224 adds company ownership and a composite Employee FK; TDS self-service reads/writes bind to authenticated company. Full compliance lifecycle and catalog/RLS proof remain open |
 | `pt_slabs` | No direct company_id or Prisma relation | NEEDS_RECHECK | Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation |
 | `lwf_rules` | No direct company_id or Prisma relation | NEEDS_RECHECK | Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation |
-| `expense_claims` | No direct company_id or Prisma relation | NEEDS_RECHECK | Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test |
+| `expense_claims` | Direct company_id | NEEDS_RECHECK | Batch 226 adds composite Employee and optional same-employee Payslip FKs; mounted list/detail/create/approve/reject/delete/receipt paths bind to company. Full lifecycle and catalog proof remain open |
 | `portal_urls` | No direct company_id or Prisma relation | NOT_ASSESSED | No active module consumer found in current source search; appears to be a global portal catalog candidate. Admin-only mutation and owner confirmation are required before any activation |
 | `sync_conflict_logs` | No direct company_id or Prisma relation | NOT_ASSESSED | Phase 87 found no active sync module or backend reader/writer; schema/blueprint references only. No tenant/entity ownership contract exists for its polymorphic record_id |
 | `system_logs` | No direct company_id or Prisma relation | NOT_ASSESSED | No active Operational model consumer found in current source search; application logging uses the logger path rather than a proven tenant-scoped system_logs lifecycle. Keep unassessed until a concrete consumer/owner is identified |
