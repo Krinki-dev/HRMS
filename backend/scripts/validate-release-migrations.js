@@ -69,6 +69,16 @@ function validateReleaseMigrationEnvironment(env = process.env) {
     }
     if (!hasValue('OPERATIONAL_DIRECT_URL')) throw new Error('OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED');
     if (!hasValue('OPERATIONAL_MIGRATION_SCHEMA')) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
+    const assertSameDatabase = (directValue, runtimeValue, code) => {
+      if (!hasValue(runtimeValue)) return;
+      let direct;
+      let runtime;
+      try { direct = new URL(env[directValue]); runtime = new URL(env[runtimeValue]); }
+      catch { throw new Error(code); }
+      if (direct.pathname !== runtime.pathname) throw new Error(code);
+    };
+    assertSameDatabase('CENTRAL_DATABASE_DIRECT_URL', 'CENTRAL_DATABASE_URL', 'CENTRAL_MIGRATION_DIRECT_URL_DATABASE_MISMATCH');
+    assertSameDatabase('OPERATIONAL_DIRECT_URL', 'CLOUD_TENANT_DATABASE_URL', 'OPERATIONAL_DIRECT_URL_DATABASE_MISMATCH');
   }
   return true;
 }
