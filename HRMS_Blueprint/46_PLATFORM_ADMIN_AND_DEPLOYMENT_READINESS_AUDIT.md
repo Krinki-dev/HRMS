@@ -51,6 +51,16 @@
 - The page and backend currently enable guarded manual recovery. The service uses a short lease, verifies the existing Operational company/admin/Super Admin role and inactive Central identity, and records success/failure audit entries. It intentionally does not create users or reset passwords.
 - Corrected the Platform Admin plan's stale read-only/no-retry statements and changed the stale backend test title. Added an explicit POST retry-route registration/guard regression test. Full PostgreSQL retry/lease-race and browser acceptance remain pending; do not count the workflow as fully verified yet.
 
+### AUD-PA-006 — Backup-retention hold API has no Platform Admin UI/API client
+- `backend/modules/platform/plans.routes.js` exposes authenticated Platform Admin POST routes to place and release backup-retention holds.
+- Repository code search found no matching frontend API client or Platform Admin page/control for either endpoint. The routes are therefore backend-only, not a completed UI-to-API-to-Central vertical slice.
+- Add an owner-reviewed Platform Admin control or explicitly classify these endpoints as internal-only and remove any product-facing completion claim. The hold/release actions must show immutable reason/actor/time evidence and respect the approved retention floor.
+
+### AUD-PA-007 — Tenant migration worker state is not connected to the Platform Admin workflow
+- `tenant_migration_job_state` is represented in Central Prisma and has a service/test surface, but repository code search found no production import/wiring of the job-state service and no worker/claim/heartbeat/transition route.
+- Platform Admin currently offers a read-only inventory preview and migration-history view; the preview writes an audit inventory row. It does not perform schema creation, copy, reconciliation, cutover or rollback.
+- This is intentionally not a completed tenant migration workflow. Keep production migration/cutover disabled until the worker is wired, UI/API permissions and lease handling are verified, and adversarial PostgreSQL copy/reconciliation/cutover/rollback tests exist.
+
 ### AUD-PA-005 — Duplicate unused Platform Admin route registry removed
 - `frontend/src/App.jsx` is the active React Router source and registers the complete current Platform Admin route group.
 - `frontend/src/router/adminRoutes.jsx` was an older duplicate route registry that omitted the newer documents, audit, provisioning, identity-mapping and module-capability destinations. Repository code search found no imports of this registry.
