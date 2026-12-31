@@ -171,7 +171,7 @@ upgrade behavior only; no customer/production database was migrated.
 - A populated schema without an approved baseline is refused. Existing baseline records require a matching checksum ledger with known migrations, no checksum drift, and a contiguous migration prefix. The direct runner refuses an unbaselined target before creating migration metadata tables.
 - Populated-schema adoption remains an explicit reviewed operation: obtain a catalog fingerprint, compare it with the approved snapshot, and adopt only with the exact expected fingerprint and reviewed migration version. Disposable CI verifies both fingerprint mismatch refusal and successful adoption of a fixture containing RLS, a trigger/function, grants, sequence, view and custom type.
 - Release sequence is manifest validation and production credential validation, read-only Central target-tier preflight, Central bootstrap, Operational bootstrap, then ready-tenant Operational migrations. Shared and dedicated-schema targets use a separate direct migration URL. Production release fails closed before schema changes if a ready dedicated-database target exists, because per-target migration credentials are not yet implemented.
-- `npm run migrate` delegates to the canonical guarded `npm run migrate:release`; it no longer points to the legacy Prisma migration deploy script.
+- `npm run migrate` is intentionally deprecated and exits without connecting to a database; it warns that the canonical `npm run migrate:release` can affect multiple Central/Operational targets and must be used only through an explicitly approved release process.
 
 ### Disposable CI evidence
 
