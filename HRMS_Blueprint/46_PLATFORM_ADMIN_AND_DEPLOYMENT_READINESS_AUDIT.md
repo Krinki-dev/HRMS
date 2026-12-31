@@ -119,7 +119,7 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ## 7. Legacy branch cleanup checkpoint
 
 - GitHub reports no open historical PRs; PR #35 is the only open PR.
-- At the time of this checkpoint, 23 legacy non-main branches were still present in addition to the new PR #35 branch.
+- At the time of this checkpoint, 24 legacy non-main branches were still present in addition to the new PR #35 branch.
 - Branch comparison against current `main` shows several legacy branches contain commits not reachable from `main`, including `feature/employee-lifecycle-exit-fnf` (17 commits ahead, 1,540 behind), `feature/employee-joining-onboarding` (462 ahead, 1,540 behind), `gpt-edited/hrms-consolidated` (203 ahead, 1,540 behind), and `fix/role-tenant-isolation-ci` (717 ahead, 1,197 behind). These counts mean blanket deletion would discard branch references to unmerged/unique commit history.
 - Some branches are only behind current `main`; others are diverged. Each must be classified and any unique commits preserved/reconciled before deletion. The connected GitHub action set exposes branch creation and ref updates but no branch-delete operation; no destructive ref rewrite was attempted.
 - Branch-cleanup target remains exactly `main` plus PR #35's one working branch, but deletion is not complete. Preserve the outstanding unique history (especially FnF issue #17) until the corresponding code is reconciled.
