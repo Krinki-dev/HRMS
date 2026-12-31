@@ -69,8 +69,8 @@ async function assertCompanyPayrollBonuses(tx, companyId, bonuses) {
   if (bonuses.some((row) => row.company_id !== companyId)) throw new Error('INVALID_PAYROLL_BONUS_OWNERSHIP');
   const employeeIds = [...new Set(bonuses.map((row) => row.employee_id))].sort();
 
-  // payroll_bonuses also stores employee_id without a declared Prisma relation.
-  // Lock the company-owned employees through the amount read and payroll writes.
+  // Keep employee ownership stable through the amount read and payroll writes;
+  // composite FKs independently enforce the same-company employee and run.
   for (const employeeId of employeeIds) {
     await tx.$queryRaw`SELECT id FROM employees
       WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
@@ -1009,9 +1009,8 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
     if (!['draft', 'processed'].includes(run.status)) throw new Error('RUN_LOCKED');
 
-    // payroll_bonuses has no declared Employee relation. Read only the
-    // ownership identifiers first, then validate the Employee before loading
-    // or deleting any payroll-sensitive bonus fields.
+    // Read ownership identifiers first, then validate the Employee before
+    // loading or deleting any payroll-sensitive bonus fields.
     const bonus = await tx.payroll_bonuses.findFirst({
       where: { id: bonusId, payroll_run_id: runId },
       select: { id: true, company_id: true, employee_id: true },
