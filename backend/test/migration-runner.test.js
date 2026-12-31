@@ -21,6 +21,8 @@ test('versioned migration target requires an explicit target and target-specific
   assert.throws(() => resolveTarget('central', { CENTRAL_DIRECT_URL: 'postgres://central', CENTRAL_MIGRATION_SCHEMA: 'central_custom', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }), /CENTRAL_MIGRATION_SCHEMA_MUST_BE_PUBLIC/);
   assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }).schema, 'tenant_a');
   assert.throws(() => resolveTarget('central', { CENTRAL_DATABASE_URL: 'postgres://central', CENTRAL_MIGRATION_SCHEMA: 'central_custom' }), /CENTRAL_MIGRATION_SCHEMA_MUST_BE_PUBLIC/);
+  assert.throws(() => resolveTarget('central', { NODE_ENV: 'production', CENTRAL_DATABASE_URL: 'postgres://runtime' }), /CENTRAL_MIGRATION_DIRECT_URL_REQUIRED/);
+  assert.throws(() => resolveTarget('operational', { NODE_ENV: 'production', DEV_TENANT_DIRECT_URL: 'postgres://runtime', OPERATIONAL_MIGRATION_SCHEMA: 'public' }), /OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED/);
   assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }, 'tenant_override').schema, 'tenant_override');
 });
 
