@@ -400,9 +400,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'expense_claims',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Expense claims inherit tenant ownership from the employee; payslip pairing remains separately deferred.',
+    evidence: 'Batch 226 composite Prisma/PostgreSQL FK binds expense claim company_id and employee_id to the same company employee; optional payslip/employee pairing is enforced by a separate composite FK.',
   },
   {
     id: 'appraisals.employee_id+cycle_id',
@@ -473,7 +473,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: true,
-    evidence: 'Operational schema: optional expense-claim payslip must belong to the claim employee.',
+    evidence: 'Batch 226 composite Prisma/PostgreSQL FK enforces optional expense-claim payslip_id and employee_id against payslips(id, employee_id).',
   },
 ]);
 
