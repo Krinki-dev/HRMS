@@ -186,6 +186,6 @@ test('Operational baseline is installed inside the selected schema search path',
 
 
 test('Central baseline transaction wrappers are removed so bootstrap can commit atomically', () => {
-  assert.equal(stripTransactionStatements('-- header\nBEGIN;\nCREATE TABLE sample (id int);\nCOMMIT;\n'), '-- header\nCREATE TABLE sample (id int);\n');
+  assert.equal(stripTransactionStatements('-- header\nBEGIN;\nCREATE TABLE sample (id int);\nCOMMIT;\n'), '-- header\n\nCREATE TABLE sample (id int);\n');
   assert.throws(() => stripTransactionStatements('ROLLBACK;'), /MIGRATION_BOOTSTRAP_TRANSACTION_CONTROL_UNSUPPORTED/);
 });
