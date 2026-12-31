@@ -1166,3 +1166,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/smtpTransportOptions.js and backend/test/platform-smtp-transport.test.js / backend/test/smtp-transport-wiring.test.js.
 - No SMTP connection was attempted and no credentials or messages were transmitted. No application source or test was changed.
+
+## 52. Platform SMS fallback settings runtime-consumption trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-051 — Platform Admin SMS fallback credentials are saved but notification dispatch only reads tenant-level SMS configuration
+**Severity: P2 — the advertised platform fallback cannot deliver SMS when a tenant has no SMS configuration; source-confirmed runtime wiring gap.**
+
+- AdminSettings exposes SMS provider, platform fallback API key and sender ID, and the UI describes these values as the “Platform fallback SMS provider” used when individual clients do not configure their own settings.
+- backend/modules/platform/platformSettingsValidation.js accepts smsProvider, smsApiKey and smsSenderId under the SMS gateway section, and the Platform Admin settings route persists them in central platform_settings.
+- backend/modules/notifications/event-notifier.service.js::sendSmsFromConfig sends only when the supplied tenant notification_config has a non-none sms_provider and sms_api_key_enc. The dispatch path does not query or fall back to the Central Platform Settings SMS provider/key/sender ID. The inspected notification config service likewise manages only company-scoped notification_config records.
+- Therefore, when a tenant has no SMS key/provider configured, the event notifier returns sms_not_configured even if the Platform Admin has saved a valid global fallback. The UI's stated fallback behavior is not implemented in the runtime path.
+- Required later action: either wire a secure, decrypted platform fallback into the notification dispatch precedence (tenant-specific config first, platform fallback second) with clear audit and tenant isolation, or relabel/remove the unused platform fallback fields. Add tests for tenant override, platform fallback, disabled provider and unavailable/invalid key.
+- Existing notification tests reviewed cover company ownership and audience scoping; no test verifies platform-level SMS fallback consumption.
+- This finding is distinct from AUD-PA-020 (GST API key settings are not consumed by the runtime GST lookup path) and AUD-PA-023 (tenant notification form saves can reset SMS/WhatsApp settings). AUD-PA-051 concerns the global fallback path itself.
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/admin/AdminSettings.jsx, backend/modules/platform/platformSettingsValidation.js, backend/modules/notifications/event-notifier.service.js and backend/modules/notifications/notification.config.service.js.
+- No SMS was sent, no provider API was called and no platform or tenant credentials were changed. No application source or test was changed.
