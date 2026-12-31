@@ -967,3 +967,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/admin/PricingManager.jsx::PlanModal, backend/modules/platform/plans.service.js::savePlan, backend/modules/platform/subscriptionEntitlements.js::buildTrialPlanEntitlements and backend/modules/platform/subscription.controller.js::activateTrial.
 - No plan configuration was saved and no trial was activated. No application source or test was changed.
+
+## 40. Plan deactivation versus in-flight paid checkout trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-040 — Deactivating a plan can block settlement of an already-created, subsequently captured subscription payment
+**Severity: P1 — a customer can be charged by the gateway while plan activation is rejected; source-confirmed lifecycle race.**
+
+- PricingManager's plan-card confirmation says deactivation hides a plan from new signups while retaining it for existing subscription records. The Platform Admin deactivation route calls plansService.deletePlan, which only sets is_active=false in the plan catalog.
+- backend/modules/platform/payment.controller.js::createSubscriptionOrder validates that a plan is active, calculates price and persists an immutable payment_orders metadata snapshot containing planSlug and the selected pricing/entitlement inputs.
+- If the Platform Admin deactivates that plan after the order is created but before the tenant's payment is captured/verified, backend/modules/platform/payment.controller.js::verifySubscription reloads only active plans via plansService.getPlans() and rejects the captured order when the snapshot plan is no longer present/active. This check occurs after gateway payment verification confirms the payment is captured.
+- The Razorpay webhook delegates settlement to verifySubscription. The captured payment can therefore remain unsettled at the application layer while the plan is inactive; the webhook records failure/retry rather than activating the tenant from the already validated immutable order snapshot. Reactivating the plan may allow a later retry, but that is not guaranteed to happen and does not honor the stated deactivation behavior.
+- Required later action: separate “available for new checkout” from “valid for settlement of an already-created order.” Keep the active-plan check at order creation, but settle an existing order from its validated immutable snapshot and captured payment ledger, with current storage/entitlement safety checks. Alternatively, prevent deactivation while any created payment order references the plan. Add an integration test that creates an order, deactivates the plan, captures payment, and proves either safe settlement or an explicit pre-deactivation block.
+- Existing payment verification unit tests cover signature and gateway payload matching; the inspected Platform plan transaction tests cover catalog transaction reuse. No test found for plan deactivation racing with a pending subscription order or webhook settlement.
+- This finding is distinct from AUD-PA-036 (plan slug identity drift) and AUD-PA-038 (Free baseline plan invariants). It concerns a pending payment-order snapshot becoming un-settleable after a catalog deactivation.
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/admin/PricingManager.jsx::PlansTab, backend/modules/platform/plans.service.js::deletePlan, backend/modules/platform/plans.routes.js plan deactivation route and backend/modules/platform/payment.controller.js::createSubscriptionOrder / verifySubscription.
+- No plan was deactivated, no payment order was created, no gateway was contacted and no payment was captured. No application source or test was changed.
