@@ -1199,3 +1199,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/admin/AdminDomains.jsx mapping modal and eligibility count, backend/modules/platform/admin.routes.js::PUT /tenants/:id and the public feature description in frontend/src/pages/admin/AdminMarketing.jsx.
 - No tenant domain was mapped or changed and no DNS provider was contacted. No application source or test was changed.
+
+## 54. Custom-domain removal and provider-record cleanup trace — 2026-12-31 (analysis-only)
+
+### AUD-DNS-004 — Removing a Cloudflare-managed custom-domain mapping clears Central state but leaves provider DNS records in place
+**Severity: P2 — the platform loses ownership tracking while the external CNAME/TXT records remain active; source-confirmed lifecycle gap.**
+
+- AdminDomains removes a custom domain by calling adminApi.updateTenant(id, { customDomain: null }). The backend PUT /tenants/:id clears custom_domain and resets Central DNS/SSL status fields.
+- The removal path does not call Cloudflare, does not delete the TXT ownership challenge or CNAME record, and does not persist a cleanup-pending state. cloudflareDns.service exposes provisioning/upsert behavior but no corresponding record-deletion workflow.
+- For domains provisioned through the HRMS-managed Cloudflare integration, the external records therefore remain after the Central mapping is removed. The platform no longer has the mapped domain/provider state needed to show the customer what records remain or safely reconcile a later remap.
+- This can leave the customer's hostname pointing to HRMS after the tenant mapping is removed, resulting in a stale route/404 and confusing DNS ownership state. If the domain is later remapped, old records must be reconciled rather than assumed absent. Customer-managed DNS is different: HRMS cannot delete customer-owned records and must provide explicit instructions instead.
+- Required later action: add a provider-aware unmap workflow. For HRMS-managed Cloudflare, delete only the exact records previously created and verified as owned by the tenant, then clear Central mapping after confirmed cleanup or retain a visible cleanup-pending state. For customer-managed DNS, show precise customer cleanup instructions and preserve an auditable acknowledgement. Add tests for successful delete, provider failure, stale records and remap.
+- This finding is distinct from AUD-PA-015 (provider side effects can diverge from Central state during provisioning) and AUD-DNS-001 (certificate/SSL lifecycle is incomplete). AUD-DNS-004 concerns the reverse/unmap lifecycle specifically.
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/admin/AdminDomains.jsx::removeM, backend/modules/platform/admin.routes.js::PUT /tenants/:id and backend/modules/platform/cloudflareDns.service.js.
+- No domain mapping was removed, no Cloudflare API was called and no DNS record was created or deleted. No application source or test was changed.
