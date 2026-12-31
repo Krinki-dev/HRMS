@@ -128,7 +128,7 @@ model backup_retention_holds {
 
   tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "backup_retention_holds_tenant_fk")
 
-  @@index([tenant_id, released_at])
+  // Active-hold partial index is SQL-managed in the Central retention migration; Prisma cannot express its WHERE predicate.
 }
 
 model backup_retention_archive_evidence {
