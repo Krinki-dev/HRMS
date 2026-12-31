@@ -85,12 +85,13 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
       pending: 0,
     });
 
+    const currentISTYear = Number(new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 4));
     const ownBalance = await db.leave_balances.findUnique({
       where: {
         employee_id_leave_type_id_year: {
           employee_id: employeeA.id,
           leave_type_id: leaveTypeA.id,
-          year: new Date().getFullYear(),
+          year: currentISTYear,
         },
       },
       select: { employee_id: true, leave_type_id: true },
