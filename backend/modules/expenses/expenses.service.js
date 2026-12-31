@@ -224,7 +224,7 @@ const expensesService = {
         },
       });
       if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
-      return tx.expense_claims.findFirst({ where: { id: claimId, employee_id: ownership.employee_id } });
+      return tx.expense_claims.findFirst({ where: { id: claimId, company_id: companyId, employee_id: ownership.employee_id } });
     });
   },
 
