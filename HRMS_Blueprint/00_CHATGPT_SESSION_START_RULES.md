@@ -549,3 +549,13 @@ An intermediate exact-head CI failure showed the Shift Swap migration incorrectl
 - The prior Batch 225 exact-head CI had Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration pass; Backend Tests failed because the synthetic multi-hop fixture omitted new direct `company_id` columns on `fnf_settlements` and `expense_claims`. The fixture now supplies both columns and the correct company ID in commit `a7426714a23fd2857105ca36e5386ed0d9de3409`. A fresh exact-head CI result is not yet available; do not claim Backend Tests passed.
 - GAP-0002 remains OPEN / P0; these models remain NEEDS_RECHECK, not VERIFIED. RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
 - Next candidate is not selected yet: inspect the remaining unlinked employee-related models and prove their mounted call paths before changing them. Continue GAP-0002 only; do not switch to GAP-0102.
+
+### Batch 226 verification checkpoint — exact code head passed
+
+- Exact code commit `a7426714a23fd2857105ca36e5386ed0d9de3409` passed all four automatic workflows:
+  - Backend Tests — run #5685, success.
+  - Frontend Build — run #2604, success.
+  - Tenant PostgreSQL Baseline Generation — run #1510, success.
+  - Tenant Migration PostgreSQL Integration — run #5026, success.
+- Backend Tests included the full Operational clean-install baseline/manifest verification, idempotency replay of the TDS, FnF and Expense Claim migrations, and the backend test suite. Tenant Migration PostgreSQL Integration passed with the direct company columns in the synthetic multi-hop fixtures.
+- Documentation-only commits after `a7426714...` do not change the tested code. Do not treat this as production migration or deployment approval.
