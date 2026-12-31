@@ -150,7 +150,7 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     const result = await payrollService.publishRun(db, run.id, company.id);
     assert.equal(result.published, true);
 
-    const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
+    const payslips = await db.payslips.findMany({ where: { company_id: company.id, payroll_run_id: run.id } });
     const ledger = await db.payroll_publication_deliveries.findMany({
       where: { company_id: company.id, payroll_run_id: run.id },
     });
