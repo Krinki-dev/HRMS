@@ -11,7 +11,7 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
   assert.equal(central.length, 22);
-  assert.equal(operational.length, 20);
+  assert.equal(operational.length, 21);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
   assert.ok(central.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
@@ -45,5 +45,11 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   assert.ok(tdsIntegrity, 'TDS declaration company ownership migration must be registered');
   assert.ok(tdsIntegrity.sql.includes('tds_declarations_company_employee_fk'));
   assert.ok(tdsIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
+  const fnfIntegrity = operational.find((item) => item.name === '20270101023000_fnf_settlement_company_integrity.sql');
+  assert.ok(fnfIntegrity, 'FnF settlement company ownership migration must be registered');
+  for (const constraint of ['fnf_settlements_company_employee_fk', 'fnf_settlements_exit_employee_fk', 'fnf_settlements_payslip_employee_fk']) assert.ok(fnfIntegrity.sql.includes(constraint), `missing FnF constraint: ${constraint}`);
+  assert.ok(fnfIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
+  assert.ok(fnfIntegrity.sql.includes('REFERENCES employee_exits (id, employee_id)'));
+  assert.ok(fnfIntegrity.sql.includes('REFERENCES payslips (id, employee_id)'));
   assert.ok(operational.every((item) => !/\bpublic\./i.test(item.sql)), 'Operational migrations must honor the target schema search_path');
 });
