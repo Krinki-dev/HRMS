@@ -57,6 +57,11 @@
 - Initially, repository code search found no matching frontend API client or Platform Admin page/control. Added a tenant-detail Backup Retention tab, a scoped GET history endpoint, API client methods, place/release controls with 10–1000 character reasons, and Platform Admin audit action allowlist entries. Added UI/API wiring and route-guard regression tests.
 - Exact-head CI and PostgreSQL proof remain pending. Verify hold placement/release transaction rollback and audit rows under the real restricted Central application role before closing this finding.
 
+### AUD-PA-009 — Pricing sidebar route was not registered (corrected)
+- The active Platform Admin sidebar exposed `/admin/pricing`, and `PricingManager` was imported in `App.jsx`, but the guarded `/admin` route group did not register a `pricing` child route.
+- The existing `frontend/test/platformAdminRoutes.test.js` enumerates sidebar destinations and asserts each one is registered under the Platform Admin guard. Added the missing `pricing` route using the existing `PricingManager` page.
+- Exact-head Frontend Build is pending; keep this finding open until the test and build pass.
+
 ### AUD-PA-008 — Backup-retention hold mutations previously rolled back at audit validation (corrected)
 - Both existing POST endpoints called `recordPlatformAdminAudit` with `backup.retention_hold.placed` / `backup.retention_hold.released`, but those action names were missing from the audit allowlist. The audit writer threw inside the Central transaction, so the hold placement/release transaction rolled back.
 - Added both action names to the allowlist, added them to the audit catalog test, added a GET hold-history route, and wired the tenant-detail Backup Retention tab to list/place/release with required reasons and audit invalidation.
