@@ -861,6 +861,20 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     childColumns: ["payslip_id", "employee_id"],
     parentColumns: ["id", "employee_id"]
   },
+  {
+    table: "payroll_bonuses",
+    field: "payroll_run",
+    foreignTable: "payroll_runs",
+    childColumns: ["company_id", "payroll_run_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "payroll_bonuses",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
 ]);
 
 const CENTRAL_PRISMA_RELATIONS = Object.freeze([
@@ -1000,7 +1014,7 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
   operationalSchemaBlob: 'c444b07ae4a92b85660d8e10215474ec9d8d04f9',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
-  operationalRelationCount: 81,
+  operationalRelationCount: 83,
   centralRelationCount: 13,
 });
 
