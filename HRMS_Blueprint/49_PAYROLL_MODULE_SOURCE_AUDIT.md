@@ -182,3 +182,18 @@
 - The module therefore has no consistent policy for whether processed payroll records remain visible/retained after an employee is soft-deleted.
 
 **Evidence:** `backend/modules/payroll/payroll.service.js::publishRun/listPayslips/getPayslip/monthlyReport/bankTransferReport/deleteRun`, `backend/prisma/schema.prisma::payslips.payroll_run`, `backend/test/payroll-publication-delivery.integration.test.js` subtest for soft-deleted employees.
+
+## 4. Cross-reference and non-duplication notes
+
+- **GAP-0138:** AUD-PAY-002 is recorded as a residual, not a duplicate of the existing manual-LOP recalculation correction. The service does recalculate PF/ESI when salary override fields are null; the residual is that normal Salary Setup persists non-null full-month values and the calculation helper then returns those values unchanged after proration. The existing LOP unit fixture uses null statutory overrides.
+- **GAP-0189:** AUD-PAY-003 is distinct from the verified joining-date proration rule. Joining-date proration is present; mid-month salary revision proration across two effective salary rows is not.
+- **GAP-0015:** AUD-PAY-005 does not dispute that the legacy tenant Payroll page calls the mounted Payroll APIs. It records that the tenant route tree exposes only a limited legacy page and does not mount the full salary setup/review/lock/publish/report workflow.
+- **GAP-0196 / GAP-0198:** AUD-PAY-008 is about the payroll calculation inputs and zero/fixed deduction values, not the separate sensitive-report route guards or the LWF draft-run filing-state check.
+- **GAP-0200:** AUD-PAY-015 is a YTD calculation defect in the ESS payslip summary, not an identity-binding or response-envelope defect.
+
+## 5. Current Payroll source-analysis checkpoint — 2026-12-31
+
+- **Findings recorded so far:** 17 distinct source-confirmed findings — P1: 6, P2: 10, P3: 1. (The exact finding list is AUD-PAY-001 through AUD-PAY-017.)
+- **Audit status:** still in progress. Additional Payroll/compliance integration and self-service checks remain before the module can be declared complete.
+- **Verification boundary:** no runtime tests were run by this analysis pass. The Frontend Build workflow completed successfully on earlier documentation-only checkpoint `136985016d2b34a8b5fd7443b1f352b75ab082a4`; Backend Tests was still in progress at last check for that checkpoint. No workflow result has been confirmed for the latest documentation-only head. Do not interpret the earlier frontend result as exact-latest-head CI.
+- **Code/data boundary:** no Payroll application source, tests, schema, migrations, workflows, employee salary, payslip, bank, tax or payroll-run data was changed or accessed. No production infrastructure or live tenant action was performed.
