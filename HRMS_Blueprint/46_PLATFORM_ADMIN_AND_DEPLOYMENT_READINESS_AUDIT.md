@@ -720,3 +720,18 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ### Scope checkpoint
 - This is a frontend action-eligibility versus backend precondition mismatch only. No migration inventory was run against a tenant database, and no source or test was changed.
+
+
+## 25. Tenant activation UI-to-policy precondition trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-031 — Tenant list exposes Activate for suspended tenants that the backend policy will reject
+**Severity: P2 — Platform Admin action availability does not reflect the server's activation preconditions; source-confirmed.**
+
+- `frontend/src/pages/admin/AdminClients.jsx` renders an enabled Activate button for every tenant where `isActive === false`. The button is disabled only while the activation mutation is pending; the list response does not include the storage tier/status or provisioning lease fields needed to evaluate activation eligibility.
+- The backend `POST /tenants/:id/activate` calls `assertManualTenantActivationAllowed`, which requires an allowed database mode and classified storage tier, `storage_status = 'ready'`, completed setup, and no active provisioning lease. Failed/unclassified tenants must use the separate guarded recovery workflow.
+- The detail page has a partial `canManuallyActivate` check for database mode, storage tier, ready status and setup completion, but its tenant-detail response does not expose the lease token/expiry fields that the backend policy also checks. The list page has no equivalent check at all.
+- Consequently, suspended tenants that are not eligible for manual activation still receive an enabled Activate control and return a server conflict when clicked; the visible control does not distinguish manual-activation-eligible tenants from cases that must remain in the provisioning recovery path.
+- Evidence paths: `frontend/src/pages/admin/AdminClients.jsx`; `frontend/src/pages/admin/AdminClientDetail.jsx`; `backend/modules/platform/tenantActivationPolicy.js`; `backend/modules/platform/admin.routes.js::POST /tenants/:id/activate`; `backend/modules/platform/adminTenantQuery.js`.
+
+### Scope checkpoint
+- The server-side fail-closed activation policy remains intact. This finding records the UI/API precondition mismatch only; no tenant activation or recovery action was invoked.
