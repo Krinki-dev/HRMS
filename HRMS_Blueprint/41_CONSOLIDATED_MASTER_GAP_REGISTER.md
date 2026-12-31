@@ -2843,3 +2843,55 @@ The owner has superseded the historical PR #34-only instructions above. Current 
 - No source/test/schema/SQL changes, live MinIO/ClamAV operations, production/customer DB access, migration execution, deployment, payment or destructive operation was performed.
 
 **Expense Management source-analysis status:** complete for the bounded source scope above. This is not remediation, runtime-provider acceptance, browser E2E certification or production-readiness approval.
+
+
+## 54. Performance Management source-audit reconciliation — 2026-12-31
+
+**Audited branch HEAD:** `2513d64aadcc41b5242121f5add90e3ffa207364` (Performance application source is unchanged from `0894c9ecf74510ec0166d0c3f35da266ec58db8f`; intervening commits update audit documentation only).  
+**Scope:** appraisal cycle setup/activation/closure, goal creation/update/approval, self and manager appraisal submission, finalization, dashboard/team visibility, frontend/API wiring, Prisma schema, Operational migration manifest, and existing Performance tests.
+
+### New source-confirmed findings
+
+#### GAP-0204 — Appraisal cycle workflow deadlines are stored but not enforced (P1)
+
+- `appraisal_cycles` stores `goal_setting_end`, `self_appraisal_start`, `self_appraisal_end` and `manager_review_end`; the cycle-creation UI collects these dates.
+- `createGoal` / `updateGoal` validate company/cycle ownership and goal weightage but do not enforce the goal-setting deadline or cycle status.
+- `submitSelfAppraisal` selects the active cycle but does not enforce `self_appraisal_start` or `self_appraisal_end`.
+- `submitManagerAppraisal` selects the active cycle but does not enforce the manager-review deadline.
+- Consequently, direct API requests can create or modify goals outside the configured goal window and submit self/manager appraisals before or after their configured review windows. UI-side state does not provide server-side enforcement.
+- **Acceptance evidence required:** endpoint-level tests for before/inside/after each configured window, boundary timestamps, absent optional deadlines, and attempts against upcoming/closed cycles; verify rejected requests leave existing rows unchanged.
+
+#### GAP-0205 — Configurable appraisal rating scale is not applied consistently (P2)
+
+- Cycle creation persists caller-supplied `ratingScale` using `parseInt(...) || 5`, without validating a positive supported scale.
+- The self-appraisal UI computes `overallRating` as average achievement divided by 20, which hardcodes a 5-point scale regardless of `appr.cycle.rating_scale`.
+- `submitSelfAppraisal` and `submitManagerAppraisal` persist `parseFloat(data.overallRating)` without checking it against the cycle's rating scale; goal-rating payloads are serialized without validating their values or goal membership.
+- `finalizeAppraisal` does validate its final overall rating against the cycle scale, so the same appraisal lifecycle currently applies different validation rules at submission and finalization.
+- **Impact:** a cycle configured with a non-5 scale can receive self-ratings calculated on a 5-point basis, while direct API self/manager submissions can persist out-of-scale or malformed rating data. The final record may then be normalized from inconsistent source inputs.
+- **Acceptance evidence required:** validate cycle scale at creation/update, enforce the same scale and valid goal-ID set on self/manager/final submissions, and add UI→API→DB tests for each supported scale and malformed/out-of-range values.
+
+### Existing GAPs revalidated — no duplicate root-cause IDs
+
+- **GAP-0166 P1 — actor hierarchy scope:** current Performance dashboard, team-goal/appraisal reads, manager appraisal submission, goal approval and finalization use authenticated manager employee identity and direct-report scope; trusted HR retains company-wide scope. This is the Phase 133 source correction. It remains subject to the broader GAP-0166 role/hierarchy acceptance and is not re-opened as a new finding here.
+- **GAP-0169 P1 — approval action permission:** current goal-approval and appraisal-finalization routes require `performance.approve`; the role-template/seed parity correction is recorded in Batch 184. No new route-permission finding.
+- **GAP-0191 P2 — finalization lifecycle:** current finalization creates a separate `type='final'` record, requires submitted self and manager records, validates the final rating against the cycle scale, serializes finalization and rejects a second final record. Existing two-company integration coverage verifies preservation of the source records and dashboard final count. Keep the existing verified-closed disposition; the new GAP-0205 concerns upstream rating validation, not the finalization root cause.
+- **GAP-0133 — appraisal submission concurrency:** self/manager submission paths use transaction-scoped advisory locks. Existing concurrency evidence/remaining acceptance stays with GAP-0133.
+- **GAP-0134 — goal weightage concurrency:** goal create/update use transaction-scoped advisory locks and enforce a 100% ceiling. Existing concurrency evidence/remaining acceptance stays with GAP-0134.
+- **GAP-0046 / GAP-0002 — relational and database tenant isolation:** `performance_goals` and `appraisals` store scalar `employee_id` references and rely on company-owned cycle relations plus service predicates; there is no declared composite same-company Employee↔Cycle constraint. The current company-ownership integration covers corrupted foreign employee references at service level. Retain the broader existing ownership/RLS workstreams; do not add duplicate Performance-specific ownership IDs.
+
+### Module-completeness residual under GAP-0014
+
+- Blueprint Section B and `06_MODULES.md` describe manager appraisal, HR rating normalization/bell-curve distribution and salary increment linked to rating. The current `PerformancePage.jsx` provides Overview, My Goals, My Appraisal, Team (read-only status/rating table) and Cycles; it has no manager-rating submission form or HR finalization/normalization interface.
+- `performanceApi.submitManagerAppraisal` and `performanceApi.finalizeAppraisal` exist, and backend routes/services are mounted, but the active Performance page does not call either method.
+- The Blueprint's `pip_plans` table is not present in the current Prisma schema; no mounted PIP route/service/UI was found.
+- No Performance service consumer or salary-revision write path was found for `increment_recommended`; the field is carried from manager appraisal to the final appraisal record only. No evidence of an approved increment-to-`employee_salaries` workflow was found.
+- Keep these capability/lifecycle omissions under the existing cross-cutting **GAP-0014** product-completeness workstream. Do not count them as extra standalone GAPs until product scope and dependency handoff are reconciled.
+
+### Schema, migration and test evidence
+
+- Prisma models `appraisal_cycles`, `performance_goals` and `appraisals` exist. The child models have a relation to `appraisal_cycles`; employee references remain scalar fields. No `pip_plans` model is present.
+- The current Operational migration manifest contains 15 additive migrations and no Performance-specific migration. The legacy Prisma initial migration is SQL Server/MSSQL and is not a valid PostgreSQL clean-install history. Performance schema availability therefore remains inside the global GAP-0003 baseline/clean-install acceptance boundary; no Performance migration was created or executed.
+- Inspected tests: `backend/test/performance-tenant-ownership.test.js` and `backend/test/performance-company-ownership.integration.test.js`. They cover company/cycle ownership, manager direct-report scope, foreign employee rejection, dedicated approval-route guards, final-record creation/preservation and duplicate finalization. They do not cover configured workflow deadlines, configurable rating-scale consistency, manager/HR page journeys, bell-curve normalization, PIP lifecycle or salary-increment handoff.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No appraisal/goal records were created or modified; no production/customer database, live migration, deployment or provider operation was accessed.
+
+**Performance Management source-analysis status:** complete for the bounded source scope above. This is not remediation, browser/API E2E certification, clean-install certification or production-readiness approval.
