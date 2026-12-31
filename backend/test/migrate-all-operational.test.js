@@ -76,7 +76,7 @@ test('shared and dedicated-schema targets use the separate Operational migration
   }), { sharedDirectUrl: 'postgresql://migrator@direct.example/hrms' });
   assert.equal(targets.find((target) => target.schema === 'public').connectionString, 'postgresql://migrator@direct.example/hrms');
   assert.equal(targets.find((target) => target.schema === 'tenant_b').connectionString, 'postgresql://migrator@direct.example/hrms');
-  assert.equal(targets.find((target) => target.storageTier === 'dedicated_database').connectionString, 'postgres://runtime@enterprise-db.example/enterprise');
+  assert.equal(targets.find((target) => target.storageTier === 'dedicated_database').connectionString, 'postgresql://runtime@enterprise-db.example/enterprise');
 });
 
 test('shared migration URL must identify the same database as the resolved runtime target', () => {
