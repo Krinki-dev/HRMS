@@ -11,7 +11,7 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
   assert.equal(central.length, 22);
-  assert.equal(operational.length, 21);
+  assert.equal(operational.length, 22);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
   assert.ok(central.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
@@ -51,5 +51,10 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   assert.ok(fnfIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
   assert.ok(fnfIntegrity.sql.includes('REFERENCES employee_exits (id, employee_id)'));
   assert.ok(fnfIntegrity.sql.includes('REFERENCES payslips (id, employee_id)'));
+  const expenseIntegrity = operational.find((item) => item.name === '20270101030000_expense_claim_company_integrity.sql');
+  assert.ok(expenseIntegrity, 'expense claim company ownership migration must be registered');
+  for (const constraint of ['expense_claims_company_employee_fk', 'expense_claims_payslip_employee_fk']) assert.ok(expenseIntegrity.sql.includes(constraint), `missing expense claim constraint: ${constraint}`);
+  assert.ok(expenseIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
+  assert.ok(expenseIntegrity.sql.includes('REFERENCES payslips (id, employee_id)'));
   assert.ok(operational.every((item) => !/\bpublic\./i.test(item.sql)), 'Operational migrations must honor the target schema search_path');
 });
