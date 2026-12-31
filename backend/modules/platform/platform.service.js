@@ -2,7 +2,9 @@
  * @file platform.service.js
  * @description Handles tenant lifecycle operations, database resolution, and multi-tenancy setup.
  */
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient, Prisma } = require('@prisma/client');
+const { Pool } = require('pg');
+const { assertPrismaCatalogParity } = require('../../shared/utils/prismaCatalogParity');
 const { v4: uuidv4 }   = require('uuid');
 const bcrypt           = require('bcryptjs');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
@@ -234,8 +236,22 @@ const registerTenant = async (req, res) => {
     const schemaName = storageDescriptor.schemaName;
 
     const testClient = new PrismaClient({ datasources: { db: { url: tenantDbUrl } } });
+    let catalogPool;
     try {
       await testClient.$connect();
+      const catalogUrl = new URL(tenantDbUrl);
+      catalogUrl.searchParams.delete('schema');
+      catalogPool = new Pool({ connectionString: catalogUrl.toString(), max: 1 });
+      const catalogParity = await assertPrismaCatalogParity(
+        catalogPool,
+        Prisma.dmmf.datamodel.models,
+        schemaName
+      );
+      logger.info('[registerTenant] Full Prisma catalog preflight passed', {
+        schema: schemaName,
+        modelCount: catalogParity.modelCount,
+        checkedFields: catalogParity.checkedFields,
+      });
       const requiredTables = await testClient.$queryRaw`
         SELECT
           to_regclass('public.companies')::text AS companies,
@@ -270,6 +286,7 @@ const registerTenant = async (req, res) => {
         { code: 'TENANT_DATABASE_PREFLIGHT_FAILED' }
       );
     } finally {
+      if (catalogPool) await catalogPool.end();
       await testClient.$disconnect();
     }
 
