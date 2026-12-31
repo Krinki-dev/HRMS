@@ -116,7 +116,7 @@ test('payroll bonus deletion loads identifiers only and validates employee compa
     payroll_bonuses: {
       findFirst: async ({ where, select }) => {
         bonusQuery = { where, select };
-        return { id: 'bonus-b', employee_id: EMPLOYEE_B };
+        return { id: 'bonus-b', company_id: COMPANY_A, employee_id: EMPLOYEE_B };
       },
       deleteMany: async () => { deleteCalled = true; return { count: 1 }; },
     },
@@ -127,7 +127,7 @@ test('payroll bonus deletion loads identifiers only and validates employee compa
   await assert.rejects(payroll.removeBonus(db, 'bonus-b', RUN_A, COMPANY_A), /NOT_FOUND/);
   assert.deepEqual(bonusQuery, {
     where: { id: 'bonus-b', payroll_run_id: RUN_A },
-    select: { id: true, employee_id: true },
+    select: { id: true, company_id: true, employee_id: true },
   });
   assert.equal(employeeQuery, undefined, 'the failed row lock must stop before the Employee lookup');
   assert.deepEqual(rawLockValues, [EMPLOYEE_B, COMPANY_A]);
