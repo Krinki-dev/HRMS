@@ -497,9 +497,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "payroll_bonuses",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; restricted-role positive/negative bonus create/delete tests pass at the latest CI checkpoint"
+    disposition: "Batch 223: direct company_id plus composite same-company payroll-run and employee FKs; payroll process/add/remove/delete paths bind to the company. Full lifecycle, restricted-role and catalog/runtime-role proof remain open"
   },
   {
     name: "fnf_settlements",
@@ -698,7 +698,7 @@ const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 42, dependent: 42, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 43, dependent: 41, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
