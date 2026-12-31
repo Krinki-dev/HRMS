@@ -1118,3 +1118,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/paidStorageGuard.js and backend/test/paid-subscription-storage-gate.test.js; compared the accepted branches with the owner-approved GAP-0004 storage-isolation matrix.
 - No checkout was created, no payment gateway was contacted and no tenant storage tier was changed. No application source or test was changed.
+
+## 49. Manual reactivation versus unpaid-invoice suspension trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-050 — Platform Admin can manually reactivate a tenant suspended for unpaid invoices without clearing the debt
+**Severity: P2 — manual activation can bypass the automated billing-suspension control; source-confirmed financial-control gap.**
+
+- backend/modules/platform/billing.service.js::checkOverdueInvoices suspends active tenants when an unpaid invoice is past due and stores a suspension_reason beginning “Automatic suspension due to unpaid invoice”.
+- backend/modules/platform/admin.routes.js::POST /tenants/:id/activate calls assertManualTenantActivationAllowed, which checks tenant lifecycle/storage readiness but does not inspect suspension_reason or unpaid invoices. It then sets is_active=true and clears suspended_at/suspension_reason unconditionally.
+- frontend/src/pages/admin/AdminClients.jsx exposes Activate as a direct mutation with no confirmation dialog, reason field or Finance approval step. This means a Platform Admin can reverse an automatic non-payment suspension without verifying payment or reconciling the outstanding invoice.
+- The normal invoice payment path already has a deliberate reactivation rule in payment.controller.js::verifyPayment: it reactivates only when a paid renewal invoice corresponds to a billing-originated suspension. The manual activation route bypasses that payment-based condition.
+- Required later action: distinguish billing-originated suspensions from operational/security suspensions. For billing-originated suspensions, require a verified paid invoice or an explicit Finance-authorized override with evidence, reason and immutable audit event; do not clear the suspension marker before the control is satisfied. Add tests for unpaid, paid, non-billing and approved-override cases.
+- Existing tenant-activation-policy tests cover storage readiness and provisioning leases only. They do not cover unpaid invoices or suspension-reason policy.
+- This finding is distinct from AUD-PA-035 (automatic suspension/reactivation events missing from the central audit timeline) and AUD-PA-048 (plan/storage-tier compatibility missing from manual activation). AUD-PA-050 concerns bypass of the billing hold itself.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/billing.service.js::checkOverdueInvoices, backend/modules/platform/admin.routes.js::POST /tenants/:id/activate, backend/modules/platform/tenantActivationPolicy.js, backend/modules/platform/payment.controller.js::verifyPayment and frontend/src/pages/admin/AdminClients.jsx.
+- No tenant was activated or suspended, no invoice was paid and no billing state was changed. No application source or test was changed.
