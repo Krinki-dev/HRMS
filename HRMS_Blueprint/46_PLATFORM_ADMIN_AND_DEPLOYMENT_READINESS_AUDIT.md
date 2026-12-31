@@ -1183,3 +1183,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/admin/AdminSettings.jsx, backend/modules/platform/platformSettingsValidation.js, backend/modules/notifications/event-notifier.service.js and backend/modules/notifications/notification.config.service.js.
 - No SMS was sent, no provider API was called and no platform or tenant credentials were changed. No application source or test was changed.
+
+## 53. Custom-domain plan eligibility UI/API trace — 2026-12-31 (analysis-only)
+
+### AUD-DNS-003 — Custom-domain mapping modal offers Free/Trial tenants despite the page's Starter+ eligibility rule
+**Severity: P3 — Platform Admin can create a domain mapping for a plan that the product UI describes as ineligible; source-confirmed eligibility inconsistency.**
+
+- frontend/src/pages/admin/AdminDomains.jsx labels the “Eligible” population as Starter+ and excludes plan='free' and plan='trial' from the withoutDomain count.
+- The same page's “Map custom domain” modal populates its company selector from allTenants.filter(t => !t.customDomain), without excluding Free/Trial tenants. A Platform Admin can therefore select a Free or Trial tenant and submit a custom-domain mapping.
+- backend/modules/platform/admin.routes.js::PUT /tenants/:id accepts a valid customDomain without checking the tenant plan, so there is no server-side guard to reject the mapping.
+- The public marketing feature inventory also describes custom domains as Starter plan+; the UI's summary/eligibility copy and actual modal/API behavior are inconsistent.
+- Required later action: centralize custom-domain entitlement eligibility in a server-side plan capability check and use it both for the modal options and the mapping endpoint. Add tests for Free, Trial, Starter, Pro and Enterprise plans, including plan downgrade behavior for an already verified custom domain.
+- This finding is distinct from AUD-DNS-001 (SSL lifecycle gap) and AUD-DNS-002 (custom-domain alias readiness bypass); it concerns plan eligibility only.
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/admin/AdminDomains.jsx mapping modal and eligibility count, backend/modules/platform/admin.routes.js::PUT /tenants/:id and the public feature description in frontend/src/pages/admin/AdminMarketing.jsx.
+- No tenant domain was mapped or changed and no DNS provider was contacted. No application source or test was changed.
