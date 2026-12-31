@@ -249,12 +249,14 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
       { table_name: 'regularization_requests', column_name: 'company_id' },
       { table_name: 'leave_encashments', column_name: 'company_id' },
       { table_name: 'payroll_bonuses', column_name: 'company_id' },
+      { table_name: 'tds_declarations', column_name: 'company_id' },
     ],
     foreignKeys: [
       { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
       { table_name: 'leave_applications', foreign_table_name: 'leave_types', child_columns: ['leave_type_id'], parent_columns: ['id'] },
       { table_name: 'payroll_bonuses', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
       { table_name: 'payroll_bonuses', foreign_table_name: 'payroll_runs', child_columns: ['company_id', 'payroll_run_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'tds_declarations', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
     ],
   });
 
@@ -264,8 +266,7 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
   assert.equal(result.leave_encashments.scope, 'direct');
   assert.equal(result.compoff_records.scope, 'dependent');
   assert.deepEqual(result.compoff_records.via, ['employees']);
-  assert.equal(result.tds_declarations.scope, 'dependent');
-  assert.deepEqual(result.tds_declarations.via, ['employees']);
+  assert.equal(result.tds_declarations.scope, 'direct');
   assert.equal(result.temp_auth_tokens.scope, 'dependent');
   assert.deepEqual(result.temp_auth_tokens.via, ['users']);
   assert.equal(result.payroll_bonuses.scope, 'direct');
@@ -317,6 +318,7 @@ test('Operational and Central inventory manifests include current schema models 
     ['leave_encashments', 'payslip'],
     ['payroll_bonuses', 'payroll_run'],
     ['payroll_bonuses', 'employee'],
+    ['tds_declarations', 'employee'],
   ]) assert.ok(OPERATIONAL_PRISMA_RELATIONS.some((relation) => relation.table === expected[0] && relation.field === expected[1]), expected.join('.') + ' must have an explicit Prisma relation');
   assert.equal(CENTRAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.centralRelationCount);
   for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
