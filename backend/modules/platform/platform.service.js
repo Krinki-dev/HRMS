@@ -248,6 +248,7 @@ const registerTenant = async (req, res) => {
         schema: schemaName,
         modelCount: catalogParity.modelCount,
         checkedFields: catalogParity.checkedFields,
+        checkedRelations: catalogParity.checkedRelations,
       });
     } catch (e) {
       logger.error(`[registerTenant] PostgreSQL schema preflight failed for ${cleanSubdomain}:`, { error: e.message });
