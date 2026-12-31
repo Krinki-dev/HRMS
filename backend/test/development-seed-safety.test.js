@@ -22,10 +22,10 @@ test('development seed is explicitly opt-in, requires externally supplied creden
   assert.match(source, /storage_status = 'ready'/);
   assert.match(source, /999999, false, false,/,
     'Central tenant must remain inactive and incomplete during bootstrap');
-  assert.match(source, /is_active = true,\\s*updated_at = NOW\\(\\)/,
+  assert.match(source, /is_active = true,\s*updated_at = NOW\(\)/,
     'Central tenant is activated only after the Operational administrator is seeded');
   assert.ok(
-    source.indexOf('await prisma.users.upsert') < source.indexOf('is_active = true,\\n          updated_at'),
+    source.indexOf('await prisma.users.upsert') < source.indexOf('is_active = true,\n          updated_at'),
     'Operational admin creation must precede Central tenant activation'
   );
   assert.doesNotMatch(source, /password:\s*['"][^'"]+['"]/i);
