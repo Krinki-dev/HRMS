@@ -42,6 +42,7 @@ test('backup retention legal-hold UI is wired to the Platform Admin API client',
   assert.match(clientDetailSource, /adminApi\.listBackupRetentionHolds\(id\)/);
   assert.match(clientDetailSource, /adminApi\.placeBackupRetentionHold\(id/);
   assert.match(clientDetailSource, /adminApi\.releaseBackupRetentionHold\(id/);
+  assert.match(clientDetailSource, /Place a tenant-wide backup retention hold\?/);
   assert.match(adminApiSource, /listBackupRetentionHolds:/);
   assert.match(adminApiSource, /placeBackupRetentionHold:/);
   assert.match(adminApiSource, /releaseBackupRetentionHold:/);
