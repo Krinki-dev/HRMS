@@ -93,6 +93,7 @@ router.get('/my-payslips', async (req, res) => {
 
     const payslips = await req.db.payslips.findMany({
       where: {
+        company_id: req.user.companyId,
         employee_id: empId,
         employee: { company_id: req.user.companyId, deleted_at: null },
         is_published: true,
@@ -122,6 +123,7 @@ router.get('/my-payslips/:month/:year', async (req, res) => {
 
     const payslip = await req.db.payslips.findFirst({
       where: {
+        company_id: req.user.companyId,
         employee_id: empId,
         employee: { company_id: req.user.companyId, deleted_at: null },
         month,
