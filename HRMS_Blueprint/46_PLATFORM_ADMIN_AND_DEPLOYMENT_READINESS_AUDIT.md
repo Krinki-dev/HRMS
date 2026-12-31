@@ -1151,3 +1151,18 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/smtpTransportOptions.js, backend/modules/platform/admin.routes.js SMTP test wiring, backend/shared/utils/emailService.js transport wiring and backend/test/platform-smtp-transport.test.js / backend/test/smtp-transport-wiring.test.js.
 - No SMTP connection was attempted, no internal host was contacted and no email was sent. No application source or test was changed.
+
+## 51. SMTP STARTTLS downgrade/fallback trace — 2026-12-31 (analysis-only)
+
+### AUD-SEC-013 — SMTP STARTTLS is opportunistic rather than required when implicit TLS is disabled
+**Severity: P2 — SMTP credentials and message content may be sent without transport encryption to a server that does not offer STARTTLS; source-confirmed configuration gap.**
+
+- backend/modules/platform/smtpTransportOptions.js::buildSmtpTransportOptions sets secure from the admin's boolean setting and sets tls.rejectUnauthorized=true, but it does not set Nodemailer's requireTLS option.
+- For the supported STARTTLS mode (secure=false, commonly port 587), certificate verification applies only if TLS is negotiated. Without requireTLS=true, a server that does not advertise STARTTLS can be used without an encrypted SMTP session, allowing SMTP authentication and message content to travel in cleartext.
+- backend/test/platform-smtp-transport.test.js explicitly accepts secure=false but asserts only certificate verification defaults; it does not assert that STARTTLS is mandatory. The shared transport wiring test likewise checks only that rejectUnauthorized is not disabled.
+- Required later action: enforce TLS for all non-private SMTP transports by requiring STARTTLS when secure=false, while retaining implicit TLS for secure=true. If a deliberately private plaintext relay is required, make it a separately named, explicit deployment exception rather than an ordinary customer SMTP setting. Add tests proving a server without STARTTLS fails closed.
+- This finding is distinct from AUD-SEC-012 (literal private IP bypass of DNS SSRF checks); it concerns transport confidentiality after destination validation.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/smtpTransportOptions.js and backend/test/platform-smtp-transport.test.js / backend/test/smtp-transport-wiring.test.js.
+- No SMTP connection was attempted and no credentials or messages were transmitted. No application source or test was changed.
