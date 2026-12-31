@@ -122,6 +122,8 @@
 - This is not a production-safe first-admin bootstrap workflow and is not invoked by the Railway/Procfile release hooks.
 - The existing `/admin-bootstrap/request` and `/admin-bootstrap/complete` routes implement tenant Super Admin recovery, not a first Platform Admin creation ceremony.
 - A clean-install runbook needs an owner-authorized, one-time, credential-safe first Platform Admin bootstrap with Central identity verification, secret delivery/rotation and immutable audit. Do not reuse the development seed or permit support staff to create an unrestricted platform administrator unilaterally.
+- Hardened the existing development seed: it now requires an explicit development-only opt-in, both development and Central database URLs, an externally supplied administrator email, and a password of at least 16 characters. Central seed errors now abort rather than warning and continuing; hard-coded default credentials and `prisma db push` instructions were removed. Added a source-contract regression test.
+- This only prevents accidental use of the legacy development seed outside its intended environment. It does **not** implement the production first-Platform-Admin bootstrap ceremony; that remains an installation blocker and must be solved separately with owner authorization and secret-safe enrollment.
 
 ### AUD-DOC-002 — Migration README is materially stale
 - `backend/db-migrations/README.md` still says the Central manifest is intentionally empty and Operational manifest contains only the Finance asset-recovery migration. Current manifests contain 20 Central and 15 Operational entries.
