@@ -80,6 +80,10 @@
     {
       "name": "20270101020000_tds_declaration_company_integrity.sql",
       "file": "20270101020000_tds_declaration_company_integrity.sql"
+    },
+    {
+      "name": "20270101023000_fnf_settlement_company_integrity.sql",
+      "file": "20270101023000_fnf_settlement_company_integrity.sql"
     }
   ]
 }
