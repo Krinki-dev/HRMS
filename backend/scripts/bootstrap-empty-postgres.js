@@ -43,6 +43,51 @@ function hasUserSchemaObjectsSql() {
            )
       )
       OR EXISTS (
+        SELECT 1 FROM pg_operator o JOIN pg_namespace n ON n.oid = o.oprnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_operator'::regclass AND d.objid = o.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_collation c JOIN pg_namespace n ON n.oid = c.collnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_collation'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_conversion c JOIN pg_namespace n ON n.oid = c.connamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_conversion'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_opclass c JOIN pg_namespace n ON n.oid = c.opcnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_opclass'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_opfamily f JOIN pg_namespace n ON n.oid = f.opfnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_opfamily'::regclass AND d.objid = f.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_ts_config c JOIN pg_namespace n ON n.oid = c.cfgnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_ts_config'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_ts_dict dct JOIN pg_namespace n ON n.oid = dct.dictnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_ts_dict'::regclass AND d.objid = dct.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_ts_parser p JOIN pg_namespace n ON n.oid = p.prsnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_ts_parser'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
+        SELECT 1 FROM pg_ts_template t JOIN pg_namespace n ON n.oid = t.tmplnamespace
+         WHERE n.nspname = $1
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_ts_template'::regclass AND d.objid = t.oid AND d.deptype = 'e')
+      )
+      OR EXISTS (
         SELECT 1
           FROM pg_type t
           JOIN pg_namespace n ON n.oid = t.typnamespace
