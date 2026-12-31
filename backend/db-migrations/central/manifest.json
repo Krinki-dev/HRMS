@@ -62,6 +62,10 @@
       "file": "../20261208_tenant_operational_company_identity.sql"
     },
     {
+      "name": "20261208000300_platform_admin_bootstrap_tokens_rls.sql",
+      "file": "20261208000300_platform_admin_bootstrap_tokens_rls.sql"
+    },
+    {
       "name": "20261210000000_candidate_verification_sessions.sql",
       "file": "../20261210_candidate_verification_sessions.sql"
     },
