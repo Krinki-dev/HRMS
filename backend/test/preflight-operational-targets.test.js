@@ -63,3 +63,17 @@ test('production migration URL validation rejects whitespace-only values', () =>
     OPERATIONAL_MIGRATION_SCHEMA: 'public',
   }), /OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED/);
 });
+
+
+test('production release rejects direct/runtime URLs that point to different databases', () => {
+  assert.throws(() => validateReleaseMigrationEnvironment({
+    NODE_ENV: 'production', CENTRAL_DATABASE_DIRECT_URL: 'postgres://migrator/central',
+    CENTRAL_DATABASE_URL: 'postgres://runtime/other_central', OPERATIONAL_DIRECT_URL: 'postgres://migrator/tenant',
+    OPERATIONAL_MIGRATION_SCHEMA: 'public', CLOUD_TENANT_DATABASE_URL: 'postgres://runtime/tenant',
+  }), /CENTRAL_MIGRATION_DIRECT_URL_DATABASE_MISMATCH/);
+  assert.throws(() => validateReleaseMigrationEnvironment({
+    NODE_ENV: 'production', CENTRAL_DATABASE_DIRECT_URL: 'postgres://migrator/central',
+    CENTRAL_DATABASE_URL: 'postgres://runtime/central', OPERATIONAL_DIRECT_URL: 'postgres://migrator/tenant',
+    OPERATIONAL_MIGRATION_SCHEMA: 'public', CLOUD_TENANT_DATABASE_URL: 'postgres://runtime/other_tenant',
+  }), /OPERATIONAL_DIRECT_URL_DATABASE_MISMATCH/);
+});
