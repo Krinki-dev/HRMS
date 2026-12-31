@@ -50,6 +50,10 @@
       "file": "../20261207_platform_admin_audit_logs.sql"
     },
     {
+      "name": "20261208000000_tenant_operational_company_id_prerequisite.sql",
+      "file": "20261208000000_tenant_operational_company_id_prerequisite.sql"
+    },
+    {
       "name": "20261208000100_platform_admin_bootstrap_tokens.sql",
       "file": "../20261208_platform_admin_bootstrap_tokens.sql"
     },
