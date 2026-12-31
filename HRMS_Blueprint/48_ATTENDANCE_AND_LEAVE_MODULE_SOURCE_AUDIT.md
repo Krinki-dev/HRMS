@@ -299,3 +299,12 @@
 - This creates inconsistent attendance coverage and can omit employed staff from manual attendance completion/reporting. The policy needs an explicit eligible-employment-status set shared by self-service and HR workflows.
 
 **Evidence:** `backend/modules/attendance/attendance.service.js::getUnmarked/bulkMark/checkIn`, `backend/modules/employees/employees.service.js::TERMINAL_EMPLOYMENT_STATUSES`, `backend/prisma/schema.prisma::employees.status`.
+
+### AUD-LEAVE-011 — Quarterly Leave accrual types are processed as yearly accruals
+**Severity: P2 — a configured quarterly Leave Type receives only one annual accrual claim instead of four quarterly claims.**
+
+- `manualAccrue` builds a monthly period key only when `accrual_type === 'monthly'`; every other non-one-time value uses a year-only key and yearly legacy-period window.
+- The accrual loop then increments `accrued` by `accrual_days` once for that period. A Leave Type configured as `quarterly` is therefore treated as yearly and cannot accrue once per quarter.
+- The Leave policy model/blueprint supports monthly, quarterly, yearly and one-time frequencies, but the active service has no quarterly period calculation or quarter idempotency key.
+
+**Evidence:** `backend/modules/leave/leave.service.js::manualAccrue`, `backend/prisma/schema.prisma::leave_types.accrual_type`, `HRMS_Blueprint/14_LEAVE_FLOWS.md`.
