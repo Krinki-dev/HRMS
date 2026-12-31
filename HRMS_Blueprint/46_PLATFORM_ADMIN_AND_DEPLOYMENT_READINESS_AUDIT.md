@@ -1068,3 +1068,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/platform/BillingConfigTab.jsx, backend/modules/platform/subscription.controller.js::updateTenantPricing, backend/modules/platform/payment.controller.js::verifySubscription and the tenant_modules updateMany settlement logic.
 - No module entitlement was changed, no subscription was settled and no tenant access was modified. No application source or test was changed.
+
+## 46. Tenant billing-preview workforce basis trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-047 — Platform Admin billing preview uses max_employees as live workforce for per-employee add-ons
+**Severity: P2 — estimated monthly pricing can materially diverge from checkout pricing; source-confirmed data-basis mismatch.**
+
+- backend/modules/platform/subscription.controller.js::getTenantPricing sets employeeCount = tenant.max_employees || 0 and passes that value to calculateSubscription for the currentBillingPreview returned to BillingConfigTab.
+- The tenant max_employees field is a capacity/legacy limit, not a live workforce count. Registration and Free/Trial entitlement paths can set it to a large unlimited sentinel (999999), while the Platform Admin BillingConfigTab itself labels the preview basis as the Central employee seat limit.
+- Per-employee module pricing is real: backend/modules/platform/modulePricing.js defines payroll, compliance and fieldforce as per_employee. By contrast, backend/modules/platform/payment.controller.js::createSubscriptionOrder explicitly counts active, non-deleted employees from the Operational employees table and passes that live headcount to plansService.calculatePrice.
+- The Platform Admin “Estimated Monthly Invoice” can therefore use 0, a stale cap, or an unlimited sentinel rather than the same active workforce count used for checkout. For a per-employee add-on, this can produce a materially misleading estimate and make an administrator approve pricing on the wrong basis.
+- Required later action: use a verified live active-employee count for the preview, or show separate explicit quantities and calculate with the same pricing basis as checkout. Never substitute max_employees for headcount. Add tests with unlimited sentinel, stale cap and live headcount values and assert parity between Platform Admin preview and checkout calculation.
+- Existing pricing preview tests validate arithmetic and input bounds; the inspected route does not query the Operational employee count, and no test proves preview/checkout workforce-basis parity.
+- This finding is distinct from AUD-PA-026 (dashboard analytics population mismatch), AUD-PA-042 (zero custom price fallback) and AUD-PA-043 (tenant pricing edits do not update the renewal snapshot).
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/subscription.controller.js::getTenantPricing, backend/modules/platform/payment.controller.js::createSubscriptionOrder, backend/modules/platform/modulePricing.js, frontend/src/pages/platform/BillingConfigTab.jsx and the tenant registration/trial capacity writes.
+- No tenant employee data was queried, no billing preview was generated and no checkout was created. No application source or test was changed.
