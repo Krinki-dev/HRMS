@@ -169,7 +169,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "expense_policies",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
+    disposition: "Batch 226: direct company_id plus composite Employee and optional same-employee Payslip FKs; mounted list/detail/create/approve/reject/delete/receipt paths bind to company. Full lifecycle and catalog proof remain open"
   },
   {
     name: "automation_tasks",
@@ -527,7 +527,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "expense_claims",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
   },
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '912f16040b549bb3d69118264035c35f50fc89e0',
+  operationalSchemaBlob: 'd0aa23314b7dcb0f3795ea6defa113429e2768af',
   operationalMatrixBlob: 'c79ab10de861fa892e88768f571a51d5f861ac2d',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 45, dependent: 39, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 46, dependent: 38, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
