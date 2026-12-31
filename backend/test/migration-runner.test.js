@@ -47,7 +47,9 @@ test('versioned runner serializes a release, records successful SQL and skips id
     async query(sql, params = []) {
       statements.push(sql);
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
-      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1', baseline_version: '20261227090000_example.sql' }] };
+      if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: 'public.hrms_operational_schema_baselines' }] };
+      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1', baseline_version: 'baseline', fingerprint: 'c'.repeat(64) }] };
+      if (sql.startsWith('SELECT migration_name, checksum')) return { rows: [...ledger.entries()].map(([migration_name, checksum]) => ({ migration_name, checksum })) };
       if (sql.startsWith('SELECT checksum')) {
         const migrationName = params[0];
         return { rows: ledger.has(migrationName) ? [{ checksum: ledger.get(migrationName) }] : [] };
@@ -73,7 +75,9 @@ test('versioned runner refuses checksum drift for an already applied migration',
   const client = {
     async query(sql) {
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
-      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1' }] };
+      if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: 'public.hrms_central_schema_baselines' }] };
+      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1', baseline_version: 'baseline', fingerprint: 'c'.repeat(64) }] };
+      if (sql.startsWith('SELECT migration_name, checksum')) return { rows: [{ migration_name: migration.name, checksum: 'a'.repeat(64) }] };
       if (sql.startsWith('SELECT checksum')) return { rows: [{ checksum: 'a'.repeat(64) }] };
       return { rows: [] };
     },
@@ -205,4 +209,23 @@ test('current Central and Operational manifests resolve every migration and pres
   assert.match(retention.sql, /CHECK \(sha256 ~ '\^\[0-9a-f\]\{64\}\$'\)/);
   assert.doesNotMatch(retention.sql.trim(), /COMMIT;$/);
   assert.doesNotMatch(retention.sql, /COMMIT;\s*\),/);
+});
+
+
+test('versioned runner refuses a missing baseline without creating metadata tables', async () => {
+  const statements = [];
+  const client = {
+    async query(sql) {
+      statements.push(sql);
+      if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: null }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  await assert.rejects(applyMigrations({
+    pool: { connect: async () => client }, target: 'central', schema: 'public',
+    migrations: [{ name: '20261227090000_example.sql', checksum: 'a'.repeat(64), sql: 'SELECT 1;' }],
+  }), /MIGRATION_BASELINE_NOT_ADOPTED/);
+  assert.equal(statements.some((sql) => sql.startsWith('CREATE TABLE')), false);
 });
