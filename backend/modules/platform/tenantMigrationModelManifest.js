@@ -509,7 +509,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "tds_declarations",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service); Additional 2026-12-26 coverage: compliance-tds-declaration-ownership.test.js verifies GET/POST require active non-deleted employee in authenticated company and perform no child access/write for foreign or terminal employees. Model remains NEEDS_RECHECK pending full compliance integration."
   },
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '1701dba34c4c72ddd2bdb64d3a23cd9a223ca73c',
-  operationalMatrixBlob: 'c5060c55216c76d5c956792e1d9958a89f6ddd90',
+  operationalSchemaBlob: 'cd6107596dc55948e55ae9fdd67f0af04fe88ff7',
+  operationalMatrixBlob: 'e65655bbd19f9ae46fbb5f70059092514772bbe7',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 43, dependent: 41, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 44, dependent: 40, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
