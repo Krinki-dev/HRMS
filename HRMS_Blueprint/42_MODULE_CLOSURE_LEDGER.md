@@ -1,5 +1,8 @@
 # HRMS Module Closure Ledger — PR #24
 
+> **Historical record:** This ledger documents the PR #24 execution cycle and its 87-model baseline. It is retained for historical evidence and prior owner-approved workflow rules; it is not the active branch/PR tracker for the 2026-12-31 audit. Current audit work is tracked in [PR #35](https://github.com/Krinki-dev/HRMS/pull/35) on `audit/platform-admin-and-deployment-readiness-2026-12-31`, with 91 Operational Prisma models and 23 Central Prisma models. Preserve this ledger; do not infer current module closure from its old statuses.
+
+
 **Purpose:** Single source of truth for completing PR #24 without duplicate audits, duplicate gap IDs, repeated fixes, or scattered phase reports.
 
 **Repository:** `Krinki-dev/HRMS`  
