@@ -69,6 +69,7 @@ jobs:
           OPERATIONAL_DIRECT_URL: postgresql://postgres:test@localhost:5432/hrms_operational_bootstrap_test
           OPERATIONAL_MIGRATION_SCHEMA: public
         run: |
+          node scripts/preflight-operational-targets.js
           node scripts/bootstrap-empty-postgres.js --target=central
           node scripts/bootstrap-empty-postgres.js --target=central
           node scripts/bootstrap-empty-postgres.js --target=operational
