@@ -984,3 +984,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/admin/PricingManager.jsx::PlansTab, backend/modules/platform/plans.service.js::deletePlan, backend/modules/platform/plans.routes.js plan deactivation route and backend/modules/platform/payment.controller.js::createSubscriptionOrder / verifySubscription.
 - No plan was deactivated, no payment order was created, no gateway was contacted and no payment was captured. No application source or test was changed.
+
+## 41. Subscription order entitlement snapshot consistency trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-041 — Pending subscription orders do not snapshot included modules, so later plan edits change paid entitlements at settlement
+**Severity: P2 — a catalog edit between order creation and payment settlement can change the modules granted for the captured price; source-confirmed.**
+
+- createSubscriptionOrder persists an immutable order metadata snapshot with planSlug, selectedAddons, billing term, employee count, retention selection and calculated price. It does not persist the plan's included_modules or a complete entitlement snapshot.
+- verifySubscription reloads the current active plan from plansService.getPlans() and constructs the tenant module set from the current plan.included_modules plus the order's earlier selectedAddons. It does not compare the current included_modules/addon_modules to the configuration that was used when the order was priced.
+- If Platform Admin edits a plan's included_modules while a payment order is pending, a later captured payment can activate a different module set than the customer saw when the order was created. Removing an included module can withhold an expected entitlement; adding one can grant an unpriced entitlement. A removed add-on can still be included from the persisted selectedAddons list because settlement does not revalidate it against the current catalog.
+- This is separate from AUD-PA-040: even if the plan remains active and settlement succeeds, the entitlements may drift from the immutable price/selection the customer accepted.
+- Required later action: snapshot the complete entitlement contract at order creation (included modules, selected add-ons, entitlement version and any relevant capability flags) and settle exclusively from that validated snapshot; or block plan entitlement edits while pending orders exist. Add tests that mutate included/add-on module lists between order creation and captured-payment settlement and assert deterministic snapshot-consistent entitlements.
+- The inspected payment verification tests focus on gateway signature/order identity; no test was found for a plan catalog entitlement edit between createSubscriptionOrder and verifySubscription.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/payment.controller.js::createSubscriptionOrder and verifySubscription, frontend/src/pages/admin/PricingManager.jsx::PlanModal and backend/modules/platform/plans.service.js::savePlan.
+- No plan was edited, no order was created and no payment was settled. No application source or test was changed.
