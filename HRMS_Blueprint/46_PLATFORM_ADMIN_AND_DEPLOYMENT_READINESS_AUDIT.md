@@ -392,3 +392,13 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Extended the Central fresh-install integration to validate the SQL-only `platform_admin_bootstrap_tokens` contract directly, since it has no Prisma model: UUID identity columns and nullability, `CHAR(64)` token digest, expiry/consumption timestamps, and the partial unique index enforcing one unconsumed token per tenant.
 - This complements the table-existence, RLS flag and policy checks; the test also exercises the pre-identity upgrade sequence twice.
 - Latest source test commit: `9632a07d6f4b502da48e8eb076a73f315a507b6b`. At the last status check, no workflow run/status was yet associated with this exact head. On the immediately preceding code head, Frontend Build and Tenant Migration PostgreSQL Integration had passed; Backend Tests was still running. Do not treat those earlier results as proof for the latest head.
+
+
+## 12. Platform Admin Central route/data-access trace — 2026-12-31
+
+- Current source route declarations by router: core `admin.routes.js` 30; `plans.routes.js` 18; `brand.routes.js` 13. These are current source counts, superseding earlier route inventory counts.
+- Core admin router applies `auth` and `requirePlatformAdmin` at router scope before route handlers. Its Central raw-query façade wraps each query/execute operation in `withPlatformAdminRLS`.
+- Plan administration routes apply `auth` plus `requirePlatformAdmin` explicitly to administrative endpoints. Public plan listing/calculation/promo validation are separate from admin mutations. Plan service Central access is routed through `withPlatformAdminRLS`; route files do not call Central Prisma delegates/raw methods directly.
+- Brand/document routes distinguish public read-only theme/marketing/brand lookups, authenticated tenant onboarding/document operations, and Platform Admin-only document review/download actions. The public theme/marketing handlers project only allowlisted fields; tenant onboarding resolves the Central tenant ID from the authenticated identity through `resolveCentralTenantId`, not an arbitrary request-supplied tenant ID.
+- The inspected core admin, plans and brand route/service files contained no direct `centralPrisma.$queryRaw`, `$executeRaw` or model-delegate calls outside the scoped helper pattern. This is a static trace, not proof that every asynchronous worker or all other modules obey the same pattern.
+- Remaining Platform Admin work: full per-route request/response schema and error-state mapping; mutation-by-mutation audit atomicity; negative auth/tenant-context tests; document object-store side-effect compensation; tenant deletion and provisioning race/retry paths; and cross-check of every route's exact Central/Operational data contract.
