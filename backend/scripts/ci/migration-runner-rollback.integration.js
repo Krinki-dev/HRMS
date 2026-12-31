@@ -81,7 +81,70 @@ async function main() {
       'SELECT COUNT(*)::int AS row_count FROM public.ci_success_migration_probe'
     );
     assert.equal(successState.rows[0].row_count, 1);
-    process.stdout.write('[Migration runner rollback] Failed DDL rolled back; successful migration committed once and replay skipped.\\n');
+
+    await pool.query(`
+      CREATE SCHEMA hrms_adoption_probe;
+      CREATE TYPE hrms_adoption_probe.employee_state AS ENUM ('active', 'inactive');
+      CREATE SEQUENCE hrms_adoption_probe.employee_id_seq;
+      CREATE TABLE hrms_adoption_probe.employees (
+        id INTEGER PRIMARY KEY DEFAULT nextval('hrms_adoption_probe.employee_id_seq'),
+        state hrms_adoption_probe.employee_state NOT NULL DEFAULT 'active',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE FUNCTION hrms_adoption_probe.touch_updated_at()
+      RETURNS trigger LANGUAGE plpgsql AS $function$
+      BEGIN
+        NEW.updated_at := now();
+        RETURN NEW;
+      END;
+      $function$;
+      CREATE TRIGGER employees_touch_updated_at
+        BEFORE UPDATE ON hrms_adoption_probe.employees
+        FOR EACH ROW EXECUTE FUNCTION hrms_adoption_probe.touch_updated_at();
+      ALTER TABLE hrms_adoption_probe.employees ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY employees_read ON hrms_adoption_probe.employees
+        FOR SELECT USING (true);
+      CREATE VIEW hrms_adoption_probe.active_employees AS
+        SELECT id, state FROM hrms_adoption_probe.employees WHERE state = 'active';
+      GRANT SELECT ON hrms_adoption_probe.employees TO PUBLIC;
+      GRANT USAGE, SELECT ON SEQUENCE hrms_adoption_probe.employee_id_seq TO PUBLIC;
+    `);
+    const adoptionMigrations = [
+      migration('20261231000200_adoption_first.sql', 'SELECT 1;'),
+      migration('20261231000300_adoption_second.sql', 'SELECT 2;'),
+    ];
+    const adoptionClient = await pool.connect();
+    const adoptionFingerprint = await computeSchemaFingerprint(adoptionClient, 'hrms_adoption_probe');
+    adoptionClient.release();
+    const adoptionArgs = {
+      pool,
+      target: 'operational',
+      schema: 'hrms_adoption_probe',
+      baselineId: 'ci-adoption-probe-v1',
+      baselineVersion: adoptionMigrations[1].name,
+      adoptedBy: 'github-actions-disposable-adoption-test',
+      migrations: adoptionMigrations,
+    };
+    await assert.rejects(
+      adoptBaseline({ ...adoptionArgs, expectedFingerprint: 'a'.repeat(64) }),
+      /MIGRATION_BASELINE_FINGERPRINT_MISMATCH/
+    );
+    const refused = await pool.query(
+      "SELECT to_regclass('hrms_adoption_probe.hrms_operational_schema_baselines') AS baseline_table"
+    );
+    assert.equal(refused.rows[0].baseline_table, null);
+
+    await adoptBaseline({ ...adoptionArgs, expectedFingerprint: adoptionFingerprint.fingerprint });
+    const adoptionClientAfter = await pool.connect();
+    const fingerprintAfterAdoption = await computeSchemaFingerprint(adoptionClientAfter, 'hrms_adoption_probe');
+    adoptionClientAfter.release();
+    assert.equal(fingerprintAfterAdoption.fingerprint, adoptionFingerprint.fingerprint);
+    const adoptedReplay = await applyMigrations({
+      pool, target: 'operational', schema: 'hrms_adoption_probe', migrations: adoptionMigrations,
+    });
+    assert.deepEqual(adoptedReplay.applied, []);
+    assert.equal(adoptedReplay.skipped, 2);
+    process.stdout.write('[Migration runner rollback] Failed DDL rolled back; successful migration committed once; fingerprint-verified populated-schema adoption and replay passed.\\n');
   } finally {
     if (!clientReleased) client.release();
     await pool.end();
