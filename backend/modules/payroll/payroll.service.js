@@ -1288,7 +1288,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id, employee: { company_id: companyId, deleted_at: null } },
+      where:   { company_id: companyId, payroll_run_id: run.id, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: { select: { first_name: true, last_name: true, employee_code: true, department: { select: { name: true, company_id: true } } } },
       },
@@ -1311,7 +1311,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id, employee: { company_id: companyId, deleted_at: null } },
+      where:   { company_id: companyId, payroll_run_id: run.id, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: {
@@ -1342,7 +1342,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id, pf_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
+      where:   { company_id: companyId, payroll_run_id: run.id, pf_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { first_name: true, last_name: true, employee_code: true, uan_number: true },
@@ -1374,7 +1374,7 @@ const payrollService = {
     if (!run) throw new Error('NOT_FOUND');
 
     const payslips = await db.payslips.findMany({
-      where:   { payroll_run_id: run.id, esi_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
+      where:   { company_id: companyId, payroll_run_id: run.id, esi_employee: { gt: 0 }, employee: { company_id: companyId, deleted_at: null } },
       include: {
         employee: {
           select: { first_name: true, last_name: true, employee_code: true, esi_ip_number: true },
