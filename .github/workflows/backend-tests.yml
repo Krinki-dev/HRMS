@@ -133,5 +133,9 @@ jobs:
           psql "$TENANT_PSQL_URL" -v ON_ERROR_STOP=1 -f db-migrations/20261219_user_token_version.sql
           psql "$TENANT_PSQL_URL" -v ON_ERROR_STOP=1 -f db-migrations/20261219_user_token_version.sql
 
+      - name: Verify Central backup retention constraints and RLS after Prisma schema creation
+        env:
+          RUN_CENTRAL_RETENTION_SCHEMA_INTEGRATION: 'true'
+        run: node --test test/backup-retention-schema.integration.test.js
       - name: Run backend tests
         run: npm test
