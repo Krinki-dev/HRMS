@@ -20,6 +20,7 @@
 - Leave approval writes `attendance.leave_application_id` and `pre_leave_status`; cancellation uses those fields to restore the old row or delete a leave-created row.
 - Attendance `checkIn`, `updateRecord`, `bulkMark` and `approveRegularization` do not reject records linked to an approved leave and do not clear/reconcile the leave provenance. They can change `on_leave` to `present` or another status while the leave application remains approved and the leave balance remains used.
 - `bulkMark` also accepts `on_leave` as a status without requiring a leave application or writing `leave_application_id`, allowing an attendance-only leave mark with no corresponding leave balance/application.
+- The reverse direction is also unsafe: `_markAttendanceOnLeave` overwrites an existing attendance status with `on_leave`/ `half_day` even when check-in/out times are already present; it preserves those times but does not reject or reconcile the worked attendance before consuming leave balance.
 - If the approved leave is later cancelled, `_restoreAttendanceFromLeave` can restore the pre-leave status or delete the leave-created row, discarding the later attendance change.
 
 **Evidence:** `backend/modules/attendance/attendance.service.js::checkIn/updateRecord/bulkMark/approveRegularization`, `backend/modules/leave/leave.service.js::_markAttendanceOnLeave/_restoreAttendanceFromLeave/cancelLeave`, `backend/prisma/schema.prisma::attendance`, `backend/test/leave-transactional-lifecycle.integration.test.js`.
