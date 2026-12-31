@@ -188,7 +188,7 @@
 **Severity: P1 — balances can exceed configured maximums and eligible carry-forward balances are not carried into the next year.**
 
 - `max_balance`, `carry_forward` and `max_carry_forward` are included in the Leave policy snapshot but are not consumed by the accrual or year-transition logic in `leave.service.js`.
-- `manualAccrue` increments accrued balance without capping it at `max_balance`. No year-end path moves eligible unused balance into the next year's opening balance or applies `max_carry_forward`.
+- `manualAccrue` increments accrued balance without capping it at `max_balance`. No year-end path moves eligible unused balance into the next year's opening balance, applies `max_carry_forward` or performs the blueprint's configured year-end lapse. The Leave Type schema has no `lapse_remaining` policy field.
 - The Leave blueprint explicitly requires max-balance caps, carry-forward and year-end lapse processing.
 
 **Evidence:** `backend/modules/leave/leave.service.js::LEAVE_POLICY_FIELDS/buildLeavePolicySnapshot/manualAccrue`, `backend/prisma/schema.prisma::leave_types/leave_balances`, `HRMS_Blueprint/14_LEAVE_FLOWS.md`.
