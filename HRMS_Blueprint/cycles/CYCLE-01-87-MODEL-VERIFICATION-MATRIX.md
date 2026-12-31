@@ -17,8 +17,8 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 46 |
-| Inherited via Prisma relation | 36 |
+| Direct `company_id` | 47 |
+| Inherited via Prisma relation | 35 |
 | No direct company ID or Prisma relation | 9 |
 | **Total** | **91** |
 | NEEDS_RECHECK | 74 |
