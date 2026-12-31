@@ -1207,3 +1207,11 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - **CI checkpoint:** at head `6ffcec03568d250044b0ba130c01724dea22e5e0`, Frontend Build and Tenant Migration PostgreSQL Integration passed; Backend Tests failed with the two existing failures listed under AUD-DOC-003. No test was disabled or weakened.
 - **Change boundary:** this continuation changed only this audit document. No application source, test, schema, migration, workflow, production infrastructure, live database, tenant data, DNS/SSL, payment provider or backup artifact was changed or accessed.
 - No HRMS module audit was started. The next work remains within Platform Admin until the owner reviews the findings and separately authorizes remediation/acceptance steps.
+
+
+### AUD-DB-012 — source correction recorded (Batch 218)
+
+- Corrected the migration runner to prefer the documented `CENTRAL_DATABASE_DIRECT_URL`; the legacy `CENTRAL_DIRECT_URL` and `CENTRAL_DATABASE_URL` fallbacks remain for compatibility.
+- Replaced the shared `MIGRATION_SCHEMA` setting with `CENTRAL_MIGRATION_SCHEMA` (Central defaults to `public`) and `OPERATIONAL_MIGRATION_SCHEMA` (required for Operational). The command-line `--schema` is now a target-invocation override.
+- Added regression-test source assertions and documented both variables in `backend/.env.example`. Source correction commits: `77bf7e0f3345b934d8640f32ed4c6f5458886692`, `5e3314cd726e27c090fa931d7460bdd0cf25f27e`, `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`.
+- **Verification pending:** tests were not executed; no disposable PostgreSQL endpoint/credentials or local PostgreSQL/Docker runtime are available in this execution environment. The source-level regression assertions are present, but runtime and Railway release-path acceptance remain open. No environment values were read or changed.
