@@ -296,3 +296,13 @@
 - Existing update-request tests cover same-request approve/reject concurrency and employee binding; no reviewed test covers multiple pending requests for one employee or stale snapshot ordering.
 
 **Evidence:** `backend/modules/employees/employees.update-request.js::submit/listPending/approve`, `frontend/src/pages/employees/EditEmployeePage.jsx::submitRequest`, `backend/test/employee-update-request-security.test.js`.
+
+### AUD-EMP-028 — Core Employee audit-write helper suppresses audit failures instead of requiring an auditable mutation
+**Severity: P2 — Employee mutations do not explicitly fail closed when their audit insert fails; source-confirmed audit durability gap.**
+
+- `employees.service.js::writeAuditLog` catches every audit insert error, logs a warning and returns `null` instead of rethrowing.
+- Core Employee create/update, soft-delete/restore and login-creation callers invoke this helper inside their transaction but do not check its return value. The application therefore has no explicit invariant that the audit row must be written for the mutation to be accepted; whether a particular database failure also aborts the transaction depends on the failure mode.
+- In the same service, `writeSensitiveAccessAudit` and `writeEmployeePhotoAudit` deliberately rethrow audit failures, showing that fail-closed audit behavior is already used for some Employee operations but not the core mutation helper.
+- Existing Employee tests verify successful audit behavior and sensitive-read fail-closed behavior, but no reviewed test injects a core audit insert failure and asserts the Employee mutation is rolled back/rejected.
+
+**Evidence:** `backend/modules/employees/employees.service.js::writeAuditLog/writeSensitiveAccessAudit/writeEmployeePhotoAudit` and their create/update/softDelete/restore/createLogin callers; `backend/test/employee-sensitive-read.test.js`.
