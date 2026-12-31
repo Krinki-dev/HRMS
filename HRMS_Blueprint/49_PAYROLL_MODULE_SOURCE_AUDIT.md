@@ -218,3 +218,16 @@
 
 **Evidence:** `backend/modules/compliance/compliance.service.js::generateForm16`, `backend/modules/compliance/compliance.routes.js::POST /tds/form16`, `frontend/src/pages/compliance/TDSPage.jsx::form16Mutation`, `backend/prisma/schema.prisma::model compliance_filings`.
 
+
+
+### AUD-PAY-019 — Scheduling a future salary revision makes the current salary disappear from ESS and appear prematurely in HR salary setup
+**Severity: P2 — current compensation can be shown as blank to the employee and the not-yet-effective revision can be shown as current to HR.**
+
+- The Salary Setup UI accepts an editable `effectiveFrom` date and submits it without restricting future dates.
+- When an employee already has an open-ended salary row, `setEmployeeSalary` closes that row by setting `effective_to` to the new `effectiveFrom` date, then creates the new salary row with `effective_to: null`. This is valid interval history for a future revision, but the read paths do not consistently resolve the row effective on today's date.
+- `getEmployeeSalary` defines `current` only as the latest row with `effective_to: null`; it does not require `effective_from <= now`. As soon as a future revision is saved, HR Salary Setup treats that future row as the current salary and uses it to populate the current salary-dependent fields.
+- Conversely, `GET /payroll/my-salary` requires both `effective_from <= now` and `effective_to: null`. Because the previous row has already been closed at the future date and the new row has not started, this query returns no salary and the ESS Annual CTC card becomes blank until the future effective date.
+- This is distinct from AUD-PAY-003: that finding concerns how payroll calculates a month spanning a mid-month revision; this finding concerns the current-salary read contract immediately after scheduling a future revision.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::setEmployeeSalary/getEmployeeSalary`, `backend/modules/payroll/payroll.routes.js::GET /my-salary`, `frontend/src/pages/payroll/SalarySetupPage.jsx::effectiveFrom/submitSalary`, `frontend/src/pages/ess/ESSPages.jsx::ESSPayslips`.
+
