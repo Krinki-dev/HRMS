@@ -82,6 +82,12 @@
 - The CI fresh-install tests bypass the production release entry point: Central applies `central_schema.sql` and then the migration set; Operational generates a Prisma from-empty baseline and applies its migration set. They prove these paths work in disposable PostgreSQL, but no installer command currently creates/adopts the matching Central and Operational baseline records for a genuinely empty installation before `migrate:release` runs.
 - Required resolution: add an explicit, owner/operator-authorized fresh-install bootstrap that checks both target databases are truly empty, initializes the Central bootstrap SQL and Operational Prisma baseline, computes catalog fingerprints, adopts baseline records with an auditable installer identity, applies/records the versioned migrations, and stops safely on any ambiguity. Existing populated/unbaselined databases must never be auto-adopted. Do not run this against production/customer databases in this audit.
 
+### AUD-PA-011 — Platform Admin tenant profile update could desynchronize the primary admin identity (corrected)
+- `PUT /admin/tenants/:id` accepted `adminEmail` and updated only `tenants.admin_email`. It did not update the Operational `users.email` or Central `central_user_index.email`.
+- The existing tenant Super Admin bootstrap-recovery flow requires those three identity references to match exactly. A Platform Admin email edit could therefore leave a login/recovery identity split across Central and Operational.
+- Direct primary admin email edits are now rejected by `validateTenantAdminUpdate` with a requirement to use a future verified identity-management workflow. Other validated contact/capacity fields remain available. Added a regression test.
+- This is intentionally fail-closed; do not add an email-sync write to the existing route without a verified multi-database identity-rebind transaction/compensation design. Exact-head CI is pending.
+
 ### AUD-PA-010 — Production first Platform Admin bootstrap ceremony is not implemented
 - The existing `backend/prisma/seed.js` is now explicitly development-only and must not be used to create the production Platform Admin.
 - No verified production path was found that creates the first Central-indexed `is_platform_admin=true` principal with one-time enrollment, owner authorization, proof of identity, secret-safe credential delivery/rotation, MFA/re-authentication and immutable audit evidence.
