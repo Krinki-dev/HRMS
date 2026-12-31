@@ -7,10 +7,27 @@ const {
   computeSchemaFingerprint,
   adoptBaseline,
   applyMigrations,
+  quoteIdentifier,
 } = require('../migration-runner');
 
 const databaseUrl = process.env.MIGRATION_RUNNER_TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error('MIGRATION_RUNNER_TEST_DATABASE_URL is required.');
+
+async function fingerprintForSchema(pool, schema) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL search_path TO ' + quoteIdentifier(schema) + ', public');
+    const result = await computeSchemaFingerprint(client, schema);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 function migration(name, sql) {
   return {
@@ -37,9 +54,9 @@ async function main() {
       '20261231000100_ci_success_probe.sql',
       'CREATE TABLE public.ci_success_migration_probe (id INTEGER PRIMARY KEY); INSERT INTO public.ci_success_migration_probe (id) VALUES (1);'
     );
-    const initial = await computeSchemaFingerprint(client, 'public');
     client.release();
     clientReleased = true;
+    const initial = await fingerprintForSchema(pool, 'public');
 
     await adoptBaseline({
       pool,
@@ -113,12 +130,7 @@ async function main() {
       migration('20261231000200_adoption_first.sql', 'SELECT 1;'),
       migration('20261231000300_adoption_second.sql', 'SELECT 2;'),
     ];
-    const adoptionClient = await pool.connect();
-    await adoptionClient.query('BEGIN');
-    await adoptionClient.query('SET LOCAL search_path TO "hrms_adoption_probe", public');
-    const adoptionFingerprint = await computeSchemaFingerprint(adoptionClient, 'hrms_adoption_probe');
-    await adoptionClient.query('COMMIT');
-    adoptionClient.release();
+    const adoptionFingerprint = await fingerprintForSchema(pool, 'hrms_adoption_probe');
     const adoptionArgs = {
       pool,
       target: 'operational',
@@ -138,12 +150,7 @@ async function main() {
     assert.equal(refused.rows[0].baseline_table, null);
 
     await adoptBaseline({ ...adoptionArgs, expectedFingerprint: adoptionFingerprint.fingerprint });
-    const adoptionClientAfter = await pool.connect();
-    await adoptionClientAfter.query('BEGIN');
-    await adoptionClientAfter.query('SET LOCAL search_path TO "hrms_adoption_probe", public');
-    const fingerprintAfterAdoption = await computeSchemaFingerprint(adoptionClientAfter, 'hrms_adoption_probe');
-    await adoptionClientAfter.query('COMMIT');
-    adoptionClientAfter.release();
+    const fingerprintAfterAdoption = await fingerprintForSchema(pool, 'hrms_adoption_probe');
     assert.equal(fingerprintAfterAdoption.fingerprint, adoptionFingerprint.fingerprint);
     const adoptedReplay = await applyMigrations({
       pool, target: 'operational', schema: 'hrms_adoption_probe', migrations: adoptionMigrations,
