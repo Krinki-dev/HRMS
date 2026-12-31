@@ -39,6 +39,23 @@ function expectedUdtName(field) {
   return SCALAR_TYPE_MAP[field.type] || null;
 }
 
+function normalizeColumnList(value) {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.map(String);
+    } catch (_) {
+      // PostgreSQL drivers may expose a native array literal; identifiers here
+      // are simple catalog names, so a conservative fallback is sufficient.
+      if (value.startsWith('{') && value.endsWith('}')) {
+        return value.slice(1, -1).split(',').map((item) => item.replace(/^"|"$/g, ''));
+      }
+    }
+  }
+  return [];
+}
+
 async function assertPrismaCatalogParity(client, models, schema = 'public') {
   if (!client?.query || !Array.isArray(models)) {
     throw new TypeError('A PostgreSQL client and Prisma model metadata are required.');
@@ -107,7 +124,12 @@ async function assertPrismaCatalogParity(client, models, schema = 'public') {
     GROUP BY con.conname, local_rel.relname, foreign_rel.relname
   `, [schema]);
   const actualForeignKeys = new Set(foreignKeyResult.rows.map((row) =>
-    [row.local_table, row.local_columns.join(','), row.foreign_table, row.foreign_columns.join(',')].join('|')
+    [
+      row.local_table,
+      normalizeColumnList(row.local_columns).join(','),
+      row.foreign_table,
+      normalizeColumnList(row.foreign_columns).join(','),
+    ].join('|')
   ));
 
   let checkedRelations = 0;
