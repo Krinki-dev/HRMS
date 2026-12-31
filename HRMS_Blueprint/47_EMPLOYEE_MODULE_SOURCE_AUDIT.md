@@ -176,13 +176,14 @@
 
 **Evidence:** `frontend/src/pages/employees/AddEmployeePage.jsx::emptyPrev/goNext`, `backend/modules/employees/employees.extended.service.js::prevEmploymentService.bulkReplace/previousEmploymentPayload`.
 
-### AUD-EMP-017 — Direct nested Employee profile mutations do not create an audit event
+### AUD-EMP-017 — Employee child-record and sensitive bank/document mutations lack durable audit events
 **Severity: P2 — address, education, family and previous-employment changes are not represented in the Employee audit timeline; source-confirmed audit coverage gap.**
 
 - The nested service methods for address upsert/copy, education create/update/delete/bulk-replace, family create/update/delete/bulk-replace and previous-employment create/update/delete/bulk-replace perform database mutations but do not write to `audit_logs`.
-- The parent Employee create/update/delete service does write audit events, so a direct profile edit can show an Employee-level update while its nested record changes have no corresponding field/record history.
+- The same gap exists for Employee bank-account add/update/delete and document add/delete. Their corresponding sensitive read paths write access-audit events, and document verification writes a mutation event, but the write/delete operations themselves do not create an audit record.
+- The parent Employee create/update/delete service does write audit events, so a direct profile edit can show an Employee-level update while its nested record changes have no corresponding field/record history; bank-account destination changes and document changes likewise lack durable mutation history.
 - The self-service profile update-request approval path is separately transactional, but the direct HR nested endpoints used by the profile UI do not create equivalent audit entries.
-- Existing nested ownership tests prove company/parent locking and atomic replacement; they do not assert audit-event creation for nested mutations.
+- Existing nested ownership and sensitive-read tests prove company/parent locking, access auditing and atomic replacement; they do not assert audit-event creation for these child-record mutations.
 
 **Evidence:** `backend/modules/employees/employees.extended.service.js`, `backend/modules/employees/employees.extended.controller.js`, `frontend/src/pages/employees/EditEmployeePage.jsx`, `backend/test/employee-nested-ownership.test.js`.
 
