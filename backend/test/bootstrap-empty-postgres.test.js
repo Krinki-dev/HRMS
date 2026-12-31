@@ -6,6 +6,7 @@ const {
   hasUserSchemaObjectsSql,
   schemaHasUserObjects,
   buildBaselineId,
+  stripTransactionStatements,
   validateExistingBaseline,
   bootstrapEmptyTarget,
 } = require('../scripts/bootstrap-empty-postgres');
@@ -181,4 +182,10 @@ test('Operational baseline is installed inside the selected schema search path',
   assert.ok(statements.indexOf('BASELINE SQL') < statements.indexOf('COMMIT'));
   assert.equal(adoptedArgs.schema, 'tenant_a');
   assert.equal(result.bootstrapped, true);
+});
+
+
+test('Central baseline transaction wrappers are removed so bootstrap can commit atomically', () => {
+  assert.equal(stripTransactionStatements('-- header\\nBEGIN;\\nCREATE TABLE sample (id int);\\nCOMMIT;\\n'), '-- header\\nCREATE TABLE sample (id int);\\n');
+  assert.throws(() => stripTransactionStatements('ROLLBACK;'), /MIGRATION_BOOTSTRAP_TRANSACTION_CONTROL_UNSUPPORTED/);
 });
