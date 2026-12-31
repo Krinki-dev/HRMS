@@ -35,6 +35,8 @@ async function verifyKycRlsDatabase(t, databaseUrl) {
     'central_gst_records', 'platform_settings', 'tenant_pricing_configs',
     'invoices', 'payment_orders', 'payment_webhook_events', 'billing_events',
     'company_documents', 'company_document_reviews', 'tenant_migration_jobs',
+    'platform_admin_audit_logs', 'tenant_migration_job_state',
+    'candidate_verification_sessions', 'candidate_verification_consent_events',
     'platform_admin_bootstrap_tokens',
   ];
   const tableSecurity = await client.query(
