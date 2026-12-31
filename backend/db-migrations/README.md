@@ -27,7 +27,7 @@ A populated schema without a baseline record is deliberately not bootstrapped or
 - Only then invoke `--adopt-baseline` with a unique `--baseline-id`, the reviewed `--baseline-version` (or `baseline`), the exact `--expected-fingerprint`, and `--adopted-by`.
 - Never infer that a schema is compatible merely because Prisma models can query it. Never bypass fingerprint checks or adopt an unknown/populated schema automatically.
 
-If a migration fails after baseline adoption, completed migration entries remain transactionally recorded and a subsequent release attempt can safely resume after the cause is corrected. If the initial canonical baseline itself fails partway through, no baseline record is written and the now-non-empty schema is intentionally blocked for manual review rather than automatically dropped.
+If a migration fails after baseline adoption, completed migration entries remain transactionally recorded and a subsequent release attempt can safely resume after the cause is corrected. The canonical baseline is applied inside one transaction. If any baseline statement fails, the whole baseline transaction is rolled back and no baseline record is written; the schema is not dropped or reset.
 
 ### Migration connection variables
 
@@ -35,7 +35,7 @@ If a migration fails after baseline adoption, completed migration entries remain
 - Operational: `OPERATIONAL_DIRECT_URL` and `OPERATIONAL_MIGRATION_SCHEMA` are the deployed migration identity/schema. `DEV_TENANT_DIRECT_URL` and `DEV_TENANT_DATABASE_URL` remain development fallbacks only.
 - Do not reuse a superuser credential as an application runtime identity. Configure separate migration and runtime roles, with only the DDL privileges needed by the release process.
 
-The clean-install and repeat-run path is exercised by Backend Tests against separate disposable PostgreSQL databases. Passing that CI test is not authorization to run migrations against a production or customer database.
+The clean-install and repeat-run path is exercised by Backend Tests against separate disposable PostgreSQL databases. A separate PostgreSQL integration step injects a migration failure and verifies that DDL and ledger writes roll back together, then confirms successful migration commit and checksum-based replay skipping. Passing CI is not authorization to run migrations against a production or customer database.
 
 
 The project has **two database roles**. Never point a migration at the wrong one:
