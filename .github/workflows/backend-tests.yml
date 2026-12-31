@@ -73,6 +73,10 @@ jobs:
           node scripts/bootstrap-empty-postgres.js --target=central
           node scripts/bootstrap-empty-postgres.js --target=operational
           node scripts/bootstrap-empty-postgres.js --target=operational
+      - name: Verify versioned migration transaction rollback and replay safety
+        env:
+          MIGRATION_RUNNER_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_migration_runner_rollback_test
+        run: node scripts/ci/migration-runner-rollback.integration.js
       - name: Generate Prisma clients
         run: |
           npx prisma generate --schema=prisma/schema.prisma
