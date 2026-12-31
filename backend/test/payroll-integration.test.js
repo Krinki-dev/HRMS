@@ -569,6 +569,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
       },
     }));
 
+    const nextRun = await payrollService.createRun(db, companyA.id, MONTH + 1, YEAR);
     const foreignBonus = await db.payroll_bonuses.create({
       data: {
         payroll_run_id: nextRun.id,
