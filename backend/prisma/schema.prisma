@@ -690,6 +690,7 @@ model payroll_runs {
 
 model payslips {
   id                String    @id @default(uuid())
+  company_id        String
   payroll_run_id    String
   employee_id       String
   month             Int
@@ -721,8 +722,8 @@ model payslips {
   created_at        DateTime  @default(now())
   updated_at        DateTime  @updatedAt
 
-  payroll_run payroll_runs @relation(fields: [payroll_run_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  employee    employees    @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  payroll_run payroll_runs @relation(fields: [company_id, payroll_run_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "payslips_company_run_fk")
+  employee    employees    @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "payslips_company_employee_fk")
   publication_delivery payroll_publication_deliveries?
   leave_encashments leave_encashments[]
   fnf_settlements fnf_settlements[]
@@ -731,6 +732,8 @@ model payslips {
   @@unique([payroll_run_id, employee_id])
   @@unique([payroll_run_id, id])
   @@unique([id, employee_id])
+  @@index([company_id, payroll_run_id], map: "payslips_company_run_idx")
+  @@index([company_id, employee_id], map: "payslips_company_employee_idx")
   @@index([employee_id])
 }
 
