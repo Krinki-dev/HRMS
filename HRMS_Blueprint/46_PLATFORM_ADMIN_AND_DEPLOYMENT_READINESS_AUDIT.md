@@ -402,3 +402,133 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Brand/document routes distinguish public read-only theme/marketing/brand lookups, authenticated tenant onboarding/document operations, and Platform Admin-only document review/download actions. The public theme/marketing handlers project only allowlisted fields; tenant onboarding resolves the Central tenant ID from the authenticated identity through `resolveCentralTenantId`, not an arbitrary request-supplied tenant ID.
 - The inspected core admin, plans and brand route/service files contained no direct `centralPrisma.$queryRaw`, `$executeRaw` or model-delegate calls outside the scoped helper pattern. This is a static trace, not proof that every asynchronous worker or all other modules obey the same pattern.
 - Remaining Platform Admin work: full per-route request/response schema and error-state mapping; mutation-by-mutation audit atomicity; negative auth/tenant-context tests; document object-store side-effect compensation; tenant deletion and provisioning race/retry paths; and cross-check of every route's exact Central/Operational data contract.
+
+
+## 13. Deployment-level audit continuation — 2026-12-31 (analysis-only)
+
+### Audit boundary and current evidence
+- Read-only review was performed against PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`, source head `a34d87a6d60d62847d9a7370f1bf669ee8741f1b`, including Platform Admin routes/services, tenant registration/recovery, subscription/payment, Central and Operational migration orchestration, backup/restore, domain lifecycle, application startup/readiness, Railway configuration and exact-head GitHub Actions results.
+- No application source, test, Prisma schema, SQL migration, workflow, deployment configuration, environment variable, production/customer database, provider, DNS/SSL or infrastructure was changed or operated. This section records findings for a later owner-authorized correction phase.
+- Repository source cannot establish the actual Railway service root, dashboard health-check setting, deployed environment values, live PostgreSQL role attributes/grants, provider state, DNS/TLS certificate state, MinIO policy, Redis/ClamAV availability or persistence mounts. Those remain external deployment-verification gates.
+
+### Complete Platform API surface inventory
+- The previously recorded counts cover core admin (30), plans (18) and brand/document (13) routers.
+- Additional mounted routers contain 13 subscription/payment routes and 5 general platform routes (registration, tenant Super Admin bootstrap recovery, branch-link request and GST lookup). The complete inspected platform router surface is therefore 79 route declarations across five routers. This is a static route inventory; request/response and browser acceptance mapping remains incomplete.
+
+### AUD-CI-001 — Exact-head Backend Tests are failing; two CI assertions/fixtures are stale
+**Severity: P1 — PR/release gate; exact-head result confirmed.**
+- Exact PR #35 head `a34d87a6d60d62847d9a7370f1bf669ee8741f1b`: Backend Tests run #5391 / ID `52897223548` completed with **failure**. Frontend Build run #2310 / ID `52897223619` passed. Tenant Migration PostgreSQL Integration run #4731 / ID `52897223527` passed.
+- Failure 1: `backend/test/migration-manifests.test.js` still asserts 20 Central migrations, while the current Central manifest contains 22.
+- Failure 2: `central-rls-policy-upgrade.integration.test.js` expects RLS on `tenant_migration_job_state`, but the upgrade fixture is created through Prisma schema push and the Backend Tests workflow does not apply the owning `20261224213000_tenant_migration_job_state.sql` migration to that fixture before the RLS assertion. That migration itself contains the RLS enablement/policy. This is currently a test-fixture/migration-sequence mismatch, not proof that the migration SQL lacks RLS.
+- The Central fresh-install script applies the full manifest, but it does not substitute for the separate upgrade-fixture test. Both failing tests must be reconciled and re-run on the exact new head before any source correction is considered verified. No test was run or modified in this audit-only pass.
+
+### AUD-SEC-004 — Tenant onboarding and company-document APIs lack company-role authorization
+**Severity: P1 — tenant confidentiality and configuration authority; source-confirmed.**
+- In `brand.routes.js`, onboarding progress/save-step/complete and company-document upload/list/download routes use shared authentication but do not apply a company-admin/HR-admin role or permission guard.
+- An authenticated tenant user can submit onboarding step data, explicitly mark steps skipped, update the tenant's Central backup configuration through the backup step, and invoke onboarding completion. Tenant identity is resolved from the authenticated session, so this is not an arbitrary cross-tenant-ID finding; the missing boundary is authorization within the same tenant.
+- Company-document upload/list/download is likewise tenant-bound but not role-bound. The supported document categories include sensitive company identity and financial evidence. Short-lived presigned URLs and tenant-prefixed object-key validation are positive controls, but they do not replace role authorization.
+- Platform Admin review-download is protected by the Central Platform Admin guard, but the download itself is not recorded as a document-access audit event. Tenant document downloads also lack a dedicated access event. Existing review decisions are audited.
+- Required later action: define the permitted company roles/permissions for onboarding, backup settings and document upload/read/download; enforce the policy in middleware/API, and add negative tests for an ordinary Employee plus access-audit coverage. Do not infer the intended role matrix from frontend visibility.
+
+### AUD-SEC-005 — Razorpay webhook is mounted behind the global CSRF gate
+**Severity: P1 — payment settlement reliability; source-confirmed middleware-order defect.**
+- The application-wide unsafe-method CSRF middleware runs before the platform subscription router. It accepts browser XHR requests or requests carrying the CSRF cookie/token, but there is no exemption for `/api/v1/platform/subscribe/razorpay-webhook`.
+- The public Razorpay webhook handler expects provider headers and the raw request body for HMAC verification; provider-to-server webhook delivery does not carry the browser XHR marker or the application's CSRF cookie. The request is therefore rejected before the signature-verifying handler can execute.
+- The existing subscription-router test proves route registration and handler presence only; it does not mount the complete server middleware chain and therefore misses this failure.
+- Required later action: add a narrowly scoped webhook CSRF bypass while retaining mandatory Razorpay signature/event-ID validation, and add an end-to-end HTTP test through the real middleware order. Do not weaken CSRF protection for other routes.
+
+### AUD-SEC-006 — Tenant Super Admin bootstrap recovery does not meet the approved owner-approval/audit contract
+**Severity: P1 — account recovery governance; source-confirmed policy mismatch.**
+- `adminBootstrapRecovery.js` is limited to a failed tenant-seed state and correctly sends a one-time token to the registered admin email, hashes the token, checks tenant/company/user/role bindings and consumes the token under a Central transaction.
+- However, request and completion do not require approval by the company's authorized owner/alternate authority, and successful password reset/tenant activation does not create a recovery audit event with approver, reason and actor context. The token row records its digest/expiry/consumption but is not a substitute for the approved owner-approval record.
+- This flow is not the production first Platform Admin enrollment ceremony and must not be treated as completion of GAP-0005. Keep it separate from normal tenant recovery and the Platform Admin bootstrap requirement.
+
+### AUD-REC-001 — Emergency backup-key recovery policy is not implemented by the production restore runner
+**Severity: P1 — disaster-recovery/key-continuity gate.**
+- The production recovery runner requires the existing versioned backup encryption keyring to decrypt artifacts. No source path was found for recovering a lost encryption key, restoring an escrowed key or re-enrolling a replacement key under the previously approved emergency key-recovery policy.
+- Production recovery approval currently requires two distinct Ed25519 approvers with roles `incident_commander` and `data_owner`. The approved owner policy calls for a previously designated alternate authority (or verified legal representative/legal order in the exceptional case) and dual security-custodian approval. These are not equivalent role/authority contracts; owner confirmation is required before claiming policy compliance.
+- The production runner restores to separately named isolated targets and explicitly reports `cutoverPerformed: false`. This is a positive safety boundary, not a completed disaster-recovery cutover. Application-level parity, login, tenant isolation, backup completeness and controlled cutover remain separate recovery-acceptance steps.
+
+### AUD-BACKUP-001 — Shared-schema Free/Trial tenants cannot produce tenant-specific backups
+**Severity: P1 — approved backup policy not met for shared tenants; source-confirmed.**
+- New Free/Trial managed-cloud tenants use the shared Operational schema under the approved tenant-isolation model.
+- `tenantBackupTarget.js` rejects the shared tier even when the shared-tenant backup contract passes, because no reviewed row-level exporter is registered. Whole-database dumps are explicitly prohibited.
+- `backupService.runBackup` invokes this guard before producing the artifact, so configuring HRMS, Google Drive or OneDrive as the destination does not make the shared tenant backup run. The daily/weekly/monthly/annual retention tags and 8-year baseline cannot be fulfilled for these tenants until a safe row-level exporter or separately authorized backup architecture exists.
+- Keep this fail-closed behavior; do not bypass it with a whole shared-database dump.
+
+### AUD-PA-007 follow-up — Paid storage migration still has no executable worker/cutover path
+**Severity: P1 — paid-upgrade lifecycle blocker; existing finding strengthened, no duplicate ID.**
+- Current paid checkout and payment verification both reject shared storage until dedicated storage is ready.
+- The tenant migration inventory remains inventory-only with `copyAllowed: false`. The job-state service provides enqueue/claim/heartbeat/phase primitives, but repository reference search found its functions used only by its unit and PostgreSQL integration tests; no production worker or Platform Admin route invokes them.
+- The state service intentionally does not complete or cut over a migration. No verified row copy, target reconciliation, atomic routing cutover or automated rollback path is connected to the product lifecycle.
+- Consequently, a Free/Trial tenant on shared storage cannot complete the approved automated upgrade to a paid dedicated-schema tier through the current application path. Keep AUD-PA-007 and the relevant tenant-migration acceptance gates open.
+
+### AUD-DEPLOY-001 — Readiness probe does not cover critical runtime dependencies or RLS posture
+**Severity: P1 — deployment readiness can be overstated.**
+- `/ready` checks required JWT/encryption secret presence, a Central `SELECT 1`, and existence of the primary MinIO bucket. It does not check the actual Central runtime role's owner/superuser/BYPASSRLS attributes, Operational tenant connectivity/catalog readiness, Redis/automation worker health, ClamAV, backup bucket/keyring readiness, migration baseline state or other feature-critical dependencies.
+- Automation module mounting is wrapped in `safeUse`; a load error logs a warning and skips the module while the readiness response has no module-mount check. Worker startup errors are also logged without a worker-readiness signal.
+- Neither checked-in Railway JSON file declares a `healthcheckPath`. A dashboard-level health check may exist, but it is not evidenced by the repository.
+- Required later action: define critical versus optional dependencies, expose dependency-specific readiness, fail closed for required modules/roles, and verify the actual Railway health-check configuration. Do not make a database-owner role check by connecting as a superuser; verify the configured runtime role with a separate least-privileged probe.
+
+### AUD-INFRA-001 — Application startup automatically creates/changes MinIO bucket configuration
+**Severity: P1 — production infrastructure authorization boundary.**
+- Standard server startup calls `minio.ensureBucket()`. That helper creates the bucket when absent and sets its bucket policy. The backup upload path can also create the backup bucket on first use.
+- This means a production application deployment can mutate object-storage infrastructure automatically, without a separate owner-approved provisioning step. The readiness probe itself is read-only, but startup is not.
+- Required later action: pre-provision buckets and reviewed policies through an explicitly authorized infrastructure step; make normal production startup verify-only, or define an explicit owner-approved bootstrap mode. No bucket was created or changed in this audit.
+
+### AUD-DB-012 — Migration connection-variable contract is inconsistent and Central schema selection is shared
+**Severity: P1 — release migration configuration safety.**
+- The checked-in environment example documents `CENTRAL_DATABASE_DIRECT_URL` as the direct migration URL. The migration runner instead looks for `CENTRAL_DIRECT_URL`, then falls back to `CENTRAL_DATABASE_URL`; the documented direct variable is not consumed.
+- The same `MIGRATION_SCHEMA` variable is used for both Central and Operational targets. If an operator sets it for an Operational schema, the Central migration runner also uses it instead of defaulting to `public`.
+- Required later action: define separate unambiguous Central and Operational migration URL/schema variables, align the example and runner, and test the release command with least-privileged runtime credentials plus a separate migration identity. No environment values were read or changed.
+
+### AUD-DEPLOY-002 — Railway release migrations use tenant runtime database credentials and mutate all ready targets
+**Severity: P1 — deployment governance, least privilege and multi-target recovery.**
+- The root Railway pre-deploy command invokes `migrate:release` on deployment. The Operational stage discovers every non-deleted Central tenant already marked ready and resolves its database URL through the normal tenant storage resolver, using the tenant's stored/runtime connection credentials or the shared cloud runtime URL. No distinct per-tenant migration credential contract is present in this path.
+- Every ready target is migrated serially. Each migration is individually transactional, but the overall Central-plus-many-Operational-target sequence is not atomic: if a later tenant fails, earlier targets and Central migrations remain committed while the new application deployment is blocked. No global rollback or durable Central per-target release result is produced by this orchestration.
+- This automatic production DDL behavior requires an explicit owner-approved release window and backward-compatibility/forward-recovery plan. It must not be treated as authorization to change live databases merely because a deployment is initiated.
+
+### AUD-PA-014 — Provisioning recovery does not repeat the full Operational catalog preflight
+**Severity: P1 — tenant activation safety; source-confirmed recovery gap.**
+- Initial tenant registration runs the full Prisma catalog preflight before inserting the Central tenant record.
+- The later provisioning-recovery path checks only the presence of the three bootstrap tables (`companies`, `users`, `roles`) plus the existing company, active Super Admin and Central identity relationships. It does not repeat full Prisma catalog parity or verify the target's current Operational migration ledger before marking the tenant ready/active.
+- A schema that drifted or became incomplete between initial preflight and delayed recovery could therefore pass the bootstrap-table check and be reactivated without the full registration acceptance contract. Recovery should re-run the full read-only catalog/migration preflight before activation.
+
+### AUD-DNS-001 — Custom-domain SSL lifecycle remains permanently pending in the Platform Admin contract
+**Severity: P2 — custom-domain readiness and UI/state consistency.**
+- Both customer-DNS verification and Cloudflare TXT provisioning explicitly write `custom_domain_ssl_status = 'pending'` and return `activationAllowed: false`. The inspected route set has no transition that marks SSL as provisioning/active/failed or records `custom_domain_ssl_verified_at`.
+- The tenant middleware independently requires verified DNS ownership and an HTTPS request, but does not consume the stored SSL status. The Platform Admin response, however, requires DNS verified plus SSL status active before reporting activation allowed.
+- The current code therefore has no in-product SSL readiness evidence path and can show activation disallowed even when an external certificate might already serve HTTPS. The Cloudflare integration currently proves DNS record creation/ownership, not certificate provisioning. Verify the intended ingress/certificate owner and add a durable SSL readiness transition before claiming GAP-0160 complete.
+
+### AUD-PA-015 — External side effects are not consistently reconciled with Central audit/state
+**Severity: P2 — cross-system consistency and audit completeness.**
+- Tenant notification settings are written to the Operational database before a separate Central Platform Admin audit insert. If the audit insert fails, the Operational mutation remains committed while the API can return an error; no durable outbox/reconciliation record was found.
+- Cloudflare DNS records are created externally before Central state/audit is committed. A later Central failure can leave provider state without matching Central state.
+- Company-document upload writes the object before Central metadata; it attempts object deletion on failure, but there is no durable orphan-object reconciliation queue if compensation also fails.
+- These are distributed side-effect boundaries, not single-database transaction defects. Add durable operation IDs/outbox or explicit reconciliation and test failures between provider/object-store and Central commits. Preserve idempotency and do not assume a database transaction can roll back external state.
+
+### AUD-PLAN-001 — Concurrent Platform plan-catalog writes can overwrite each other
+**Severity: P2 — configuration integrity under concurrent Platform Admin edits.**
+- Plan, module-pricing, discount and promo mutations use a read-modify-write JSON value in Central platform_settings. The read path does not lock the row (`SELECT ... FOR UPDATE`) or check a version, and the write replaces the whole JSON payload.
+- Two concurrent admin updates can read the same prior value and the later write can overwrite the earlier independent change. The individual mutation/audit transaction does not prevent this lost-update race.
+- Required later action: serialize per-setting writes with a row lock or optimistic version check and add a two-transaction PostgreSQL concurrency test.
+
+### AUD-DOC-003 — PR #35 description contains stale CI/head claims
+**Severity: P2 — owner review evidence integrity.**
+- The current PR #35 body still includes an earlier “exact code-head CI” claim of 1,145 passing Backend Tests on abbreviated head `bb7f1b5`, while the actual current PR head is `a34d87a6d60d62847d9a7370f1bf669ee8741f1b` and its Backend Tests run is failed.
+- The body also contains older “latest audit commit” and migration-count statements from earlier checkpoints. Historical results may remain as history, but they are not clearly separated from the current exact-head status.
+- Before owner review, the PR body must identify the current head and current run IDs/conclusions, and label all earlier passing runs as historical rather than current certification. This audit document records the discrepancy; the PR body was not changed in this pass.
+
+### Revalidated positive controls and prior findings
+- Core Platform Admin routes use router-level authentication plus the Central Platform Admin guard. Current plan-admin and document-review routes use the Central guard; the old tenant role-name bypass pattern was not found in the inspected current route declarations.
+- Tenant onboarding resolves the Central tenant ID from authenticated identity rather than accepting an arbitrary tenant ID. The historical subscription target-binding risk is not reproduced in the current self-service handlers; admin-targeted subscription routes use the Central Platform Admin guard.
+- Company-document object keys are checked against the tenant prefix before presigning; upload malware scanning fails closed; document review decisions are audited.
+- Central Platform Admin audit records have append-only UPDATE/DELETE and TRUNCATE protection in the canonical bootstrap/migration. Transaction-scoped RLS helpers are used for the inspected Central access paths.
+- Backup scheduling is invoked by standard server startup and ticks each minute, fixing the previously recorded source-level scheduler activation/non-zero-minute defects. The separate shared-schema exporter blocker above still prevents tenant-specific backups for shared tenants.
+- Backup retention schema/configuration uses an 8-year annual baseline and daily/weekly/monthly retention classes in the inspected current source. This is source alignment only, not proof that shared-tenant backups or production restore are operational.
+
+### Existing release blockers retained; no historical issue closed
+- AUD-INSTALL-001/002, AUD-BOOT-001, AUD-SEC-002, AUD-PA-007, AUD-DB-007 and AUD-SEC-003 remain open pending their exact acceptance evidence.
+- Issue #18 / GAP-0002 and Issue #17 remain open. No historical GAP was closed, superseded or administratively cleared in this analysis pass.
+- No production runtime role, customer database, Railway environment, object-storage bucket, Redis, ClamAV, backup artifact, payment provider or live DNS/TLS state was accessed.
+- The next phase must complete the remaining Platform Admin API/browser acceptance and the external deployment evidence gates before moving to HRMS module audits. Source correction is intentionally deferred until the owner reviews this consolidated issue record and explicitly authorizes a correction phase.
