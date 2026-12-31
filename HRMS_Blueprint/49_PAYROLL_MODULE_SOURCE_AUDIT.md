@@ -172,3 +172,13 @@
 - The Payroll blueprint specifies PDF/Excel/CSV report generation. The separate ESS CSV download is a limited employee payslip export and does not provide these HR report formats.
 
 **Evidence:** `frontend/src/pages/payroll/PayrollReportsPage.jsx`, `backend/modules/payroll/payroll.routes.js`, `backend/modules/payroll/payroll.controller.js`, `backend/modules/payroll/payroll.service.js`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Section 8.
+
+### AUD-PAY-017 — Soft-deleted employees' payslips are included in publication but excluded from review/reports and run deletion
+**Severity: P2 — payroll records for employees deleted after processing become inconsistently visible and can block deletion of an otherwise deletable run.**
+
+- `publishRun` deliberately selects payslips for employees in the company without filtering `employee.deleted_at`; the publication integration test explicitly asserts that payslips for employees soft-deleted after processing still receive delivery-ledger rows.
+- In contrast, `listPayslips`, `getPayslip`, `monthlyReport` and `bankTransferReport` filter employees to `deleted_at: null`, so those same payslips disappear from HR review and financial reports after employee soft deletion.
+- `deleteRun` also selects/deletes only payslips whose employee is not soft-deleted. Because the payslip-to-run relation uses `onDelete: Restrict`, an otherwise deletable draft/processed run with a retained soft-deleted employee payslip can fail when the run delete is attempted.
+- The module therefore has no consistent policy for whether processed payroll records remain visible/retained after an employee is soft-deleted.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::publishRun/listPayslips/getPayslip/monthlyReport/bankTransferReport/deleteRun`, `backend/prisma/schema.prisma::payslips.payroll_run`, `backend/test/payroll-publication-delivery.integration.test.js` subtest for soft-deleted employees.
