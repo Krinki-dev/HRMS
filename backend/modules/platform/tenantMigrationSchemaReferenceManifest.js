@@ -875,6 +875,13 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     childColumns: ["company_id", "employee_id"],
     parentColumns: ["company_id", "id"]
   },
+  {
+    table: "tds_declarations",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
 ]);
 
 const CENTRAL_PRISMA_RELATIONS = Object.freeze([
@@ -1012,9 +1019,9 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
 ]);
 
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '1701dba34c4c72ddd2bdb64d3a23cd9a223ca73c',
+  operationalSchemaBlob: 'cd6107596dc55948e55ae9fdd67f0af04fe88ff7',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
-  operationalRelationCount: 83,
+  operationalRelationCount: 84,
   centralRelationCount: 13,
 });
 
