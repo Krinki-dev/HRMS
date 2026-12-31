@@ -59,7 +59,7 @@ async function assertPrismaCatalogParity(client, models, schema = 'public') {
   for (const model of models) {
     const tableName = model.dbName || model.name;
     for (const field of model.fields) {
-      if (field.kind !== 'scalar' || field.type === 'Unsupported' || field.isList) continue;
+      if (!['scalar', 'enum'].includes(field.kind) || field.type === 'Unsupported' || field.isList) continue;
       const columnName = field.dbName || field.name;
       const key = tableName + '.' + columnName;
       const column = columns.get(key);
