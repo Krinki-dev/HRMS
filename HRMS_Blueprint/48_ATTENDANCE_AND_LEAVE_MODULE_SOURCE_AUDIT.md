@@ -318,3 +318,12 @@
 - The Leave Type routes enforce HR policy-admin role and audit the mutation, but do not validate these policy contracts before versioning/persisting them. The inspected Prisma model and initial Leave Type table definition contain no corresponding CHECK constraints to reject negative numeric values.
 
 **Evidence:** `backend/modules/leave/leave.service.js::buildLeavePolicySnapshot/createLeaveType/updateLeaveType/apply/manualAccrue`, `backend/modules/leave/leave.routes.js::/types`, `backend/prisma/schema.prisma::leave_types`.
+
+### AUD-ATT-021 — Duplicate Attendance holiday endpoints bypass the validated/audited Settings holiday service
+**Severity: P2 — a second policy-admin API can create duplicate/invalid holiday rows and delete holidays without a mutation audit event.**
+
+- `POST /attendance/holidays` and `DELETE /attendance/holidays/:id` call `attendance.service.addHoliday/deleteHoliday`, not the more complete `settings.service.addHoliday/updateHoliday/deleteHoliday` implementation.
+- The Attendance service writes branch IDs directly without checking that they belong to the company, does not validate holiday type/date/duplicate date, and writes no audit event for create/delete. The Settings service validates branch ownership and holiday type, checks duplicate dates and writes before/after audit events.
+- Both endpoints are reachable to policy admins, so the less-validated route remains an alternate mutation path even if the tenant Settings UI is corrected.
+
+**Evidence:** `backend/modules/attendance/attendance.routes.js::/holidays`, `backend/modules/attendance/attendance.service.js::addHoliday/deleteHoliday`, `backend/modules/settings/settings.service.js::addHoliday/updateHoliday/deleteHoliday`.
