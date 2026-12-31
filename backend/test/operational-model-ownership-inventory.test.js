@@ -11,7 +11,7 @@ const expected = {
   direct: [
     'branches', 'departments', 'designations', 'employees', 'employee_leave_locks',
     'users', 'roles', 'shift_swap_requests', 'shifts', 'holidays', 'leave_types', 'salary_structures',
-    'payroll_runs', 'payroll_publication_deliveries', 'compliance_filings', 'compliance_files',
+    'payroll_runs', 'payroll_publication_deliveries', 'leave_encashments', 'compliance_filings', 'compliance_files',
     'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites',
     'candidate_onboarding_consents', 'candidate_documents', 'appraisal_cycles', 'trainings',
     'assets', 'expense_policies', 'automation_tasks', 'automation_credentials',
@@ -31,7 +31,7 @@ const expected = {
   ],
   unlinked: [
     'companies', 'otp_store', 'temp_auth_tokens', 'regularization_requests', 'compoff_records',
-    'leave_encashments', 'payroll_bonuses', 'fnf_settlements', 'tds_declarations', 'pt_slabs',
+    'payroll_bonuses', 'fnf_settlements', 'tds_declarations', 'pt_slabs',
     'lwf_rules', 'expense_claims', 'portal_urls', 'sync_conflict_logs', 'system_logs',
   ],
 };

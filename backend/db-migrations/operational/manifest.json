@@ -68,6 +68,10 @@
     {
       "name": "20270101003000_regularization_company_integrity.sql",
       "file": "20270101003000_regularization_company_integrity.sql"
+    },
+    {
+      "name": "20270101010000_leave_encashment_company_integrity.sql",
+      "file": "20270101010000_leave_encashment_company_integrity.sql"
     }
   ]
 }

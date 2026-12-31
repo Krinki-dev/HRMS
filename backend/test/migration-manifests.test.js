@@ -11,7 +11,7 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
   assert.equal(central.length, 22);
-  assert.equal(operational.length, 17);
+  assert.equal(operational.length, 18);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
   assert.ok(central.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
@@ -33,5 +33,8 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   assert.ok(regularizationIntegrity, 'regularization company ownership migration must be registered');
   assert.ok(regularizationIntegrity.sql.includes('regularization_requests_company_employee_fk'));
   assert.ok(regularizationIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
+  const leaveEncashmentIntegrity = operational.find((item) => item.name === '20270101010000_leave_encashment_company_integrity.sql');
+  assert.ok(leaveEncashmentIntegrity, 'leave encashment company ownership migration must be registered');
+  for (const constraint of ['leave_encashments_company_employee_fk', 'leave_encashments_company_leave_type_fk', 'leave_encashments_payslip_employee_fk']) assert.ok(leaveEncashmentIntegrity.sql.includes(constraint), `missing leave encashment constraint: ${constraint}`);
   assert.ok(operational.every((item) => !/\bpublic\./i.test(item.sql)), 'Operational migrations must honor the target schema search_path');
 });

@@ -32,12 +32,12 @@ function validateSalaryComponents(components) {
 
 async function assertCompanyLeaveEncashments(tx, companyId, encashments) {
   if (!encashments.length) return;
+  if (encashments.some((row) => row.company_id !== companyId)) throw new Error('INVALID_LEAVE_ENCASHMENT_OWNERSHIP');
   const employeeIds = [...new Set(encashments.map((row) => row.employee_id))].sort();
   const leaveTypeIds = [...new Set(encashments.map((row) => row.leave_type_id))].sort();
 
-  // These legacy rows have scalar IDs but no Prisma relations/company columns.
-  // Hold their parent rows stable so company reassignment cannot race the
-  // ownership preflight and the subsequent encashment/payslip mutations.
+  // Keep parent rows stable through payroll processing even though composite
+  // foreign keys now enforce same-company employee and leave-type ownership.
   for (const employeeId of employeeIds) {
     await tx.$queryRaw`SELECT id FROM employees
       WHERE id = ${employeeId} AND company_id = ${companyId} AND deleted_at IS NULL
@@ -205,14 +205,14 @@ const payrollService = {
         });
         if (previousPayslips.length > 0) {
           const previousEncashments = await tx.leave_encashments.findMany({
-            where: { payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
+            where: { company_id: companyId, payslip_id: { in: previousPayslips.map((payslip) => payslip.id) }, status: 'paid' },
             // Ownership validation needs identifiers only. Do not load foreign
             // encashment amounts or notes before the company check.
-            select: { id: true, employee_id: true, leave_type_id: true },
+            select: { id: true, company_id: true, employee_id: true, leave_type_id: true },
           });
           await assertCompanyLeaveEncashments(tx, companyId, previousEncashments);
           await tx.leave_encashments.updateMany({
-            where: { id: { in: previousEncashments.map((row) => row.id) }, status: 'paid' },
+            where: { company_id: companyId, id: { in: previousEncashments.map((row) => row.id) }, status: 'paid' },
             data: { status: 'approved', payslip_id: null },
           });
         }
@@ -373,6 +373,7 @@ const payrollService = {
         const encashments = companyEmpIds.length > 0
           ? await tx.leave_encashments.findMany({
               where: {
+                company_id:     companyId,
                 employee_id:    { in: companyEmpIds },
                 status:         'approved',
                 add_to_payroll: true,
@@ -522,6 +523,7 @@ const payrollService = {
           if (!payslipId) continue;
           await tx.leave_encashments.updateMany({
             where: {
+              company_id: companyId,
               id: encashment.id,
               employee_id: encashment.employee_id,
               leave_type_id: encashment.leave_type_id,
@@ -744,12 +746,12 @@ const payrollService = {
     });
     if (payslips.length > 0) {
       const linkedEncashments = await tx.leave_encashments.findMany({
-        where: { payslip_id: { in: payslips.map((payslip) => payslip.id) }, status: 'paid' },
-        select: { id: true, employee_id: true, leave_type_id: true },
+        where: { company_id: companyId, payslip_id: { in: payslips.map((payslip) => payslip.id) }, status: 'paid' },
+        select: { id: true, company_id: true, employee_id: true, leave_type_id: true },
       });
       await assertCompanyLeaveEncashments(tx, companyId, linkedEncashments);
       await tx.leave_encashments.updateMany({
-        where: { id: { in: linkedEncashments.map((row) => row.id) }, status: 'paid' },
+        where: { company_id: companyId, id: { in: linkedEncashments.map((row) => row.id) }, status: 'paid' },
         data: { status: 'approved', payslip_id: null },
       });
     }

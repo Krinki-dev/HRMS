@@ -188,6 +188,7 @@ model employees {
   onboarding_drafts  employee_onboarding_draft[]
   photo_consents     employee_photo_consents[]
   regularization_requests regularization_requests[]
+  leave_encashments leave_encashments[]
 
     shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
   shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
@@ -529,7 +530,9 @@ model leave_types {
   leave_balances     leave_balances[]
   leave_applications leave_applications[]
 
+  leave_encashments leave_encashments[]
   policy_versions leave_policy_versions[]
+  @@unique([company_id, id])
   @@index([company_id])
 }
 
@@ -585,6 +588,7 @@ model leave_applications {
 
 model leave_encashments {
   id            String    @id @default(uuid())
+  company_id    String
   employee_id   String
   leave_type_id String
   days          Float
@@ -596,6 +600,14 @@ model leave_encashments {
   approved_by   String?
   approved_at   DateTime?
   created_at    DateTime  @default(now())
+
+  employee   employees   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  leave_type leave_types @relation(fields: [company_id, leave_type_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  payslip    payslips?   @relation(fields: [payslip_id, employee_id], references: [id, employee_id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([company_id, employee_id])
+  @@index([company_id, leave_type_id])
+  @@index([payslip_id, employee_id])
 }
 
 
@@ -707,9 +719,11 @@ model payslips {
   payroll_run payroll_runs @relation(fields: [payroll_run_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   employee    employees    @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   publication_delivery payroll_publication_deliveries?
+  leave_encashments leave_encashments[]
 
   @@unique([payroll_run_id, employee_id])
   @@unique([payroll_run_id, id])
+  @@unique([id, employee_id])
   @@index([employee_id])
 }
 
