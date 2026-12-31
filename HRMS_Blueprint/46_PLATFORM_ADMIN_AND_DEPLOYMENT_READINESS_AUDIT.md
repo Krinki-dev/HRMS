@@ -764,3 +764,14 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ### Scope checkpoint
 - This is a test-coverage/evidence classification. No tests were edited or executed manually in this analysis pass; the existing CI run is being observed separately.
+
+
+## 28. Exact-head CI recheck after current Platform Admin analysis continuation — 2026-12-31
+
+- CI was observed on the code-identical audit-document commit `e8a2ca0e6ffa2023cf269cb459346df09d474318`. The later audit-only commit adding `AUD-UI-002` did not have a separate workflow run at the time of this note; no application source changed between these documentation commits.
+- **Backend Tests #5411 / run ID `52909531500`: failure** — 1,143 passed, 2 failed, 1 skipped. The two failures are the same existing blockers:
+  1. `backend/test/central-rls-policy-upgrade.integration.test.js:214`: the Central KYC upgrade fixture sees RLS disabled on `tenant_migration_job_state` because the owning migration is not applied to that fixture before the shared RLS assertion. The separate tenant-migration-worker RLS test passes.
+  2. `backend/test/migration-manifests.test.js:13`: expected 20 Central migrations; actual manifest count is 22.
+- **Tenant Migration PostgreSQL Integration #4751 / run ID `52909531589`: success.** Its completed steps include the Platform Admin audit RLS integration and Platform Admin provisioning-queue PostgreSQL integration.
+- **Frontend Build #2330 / run ID `52909531530`: success.** Its completed steps include the Playwright frontend/Platform Admin browser test and production frontend build. The browser test coverage boundary is recorded in `AUD-UI-002`; this pass does not certify every Admin screen/action.
+- These results do not change the release disposition: Backend Tests is not green on the latest CI-triggering audit head, and the current browser smoke test is not full UI/API/database acceptance. No workflow was manually dispatched or rerun; no source or test was changed.
