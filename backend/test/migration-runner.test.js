@@ -20,6 +20,7 @@ test('versioned migration target requires an explicit target and target-specific
     { target: 'central', connectionString: 'postgres://central', schema: 'public', ledger: 'hrms_central_schema_migrations' });
   assert.equal(resolveTarget('central', { CENTRAL_DIRECT_URL: 'postgres://central', CENTRAL_MIGRATION_SCHEMA: 'central_custom', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }).schema, 'central_custom');
   assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }).schema, 'tenant_a');
+  assert.throws(() => resolveTarget('central', { CENTRAL_DATABASE_URL: 'postgres://central', CENTRAL_MIGRATION_SCHEMA: 'central_custom' }), /CENTRAL_MIGRATION_SCHEMA_MUST_BE_PUBLIC/);
   assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }, 'tenant_override').schema, 'tenant_override');
 });
 
