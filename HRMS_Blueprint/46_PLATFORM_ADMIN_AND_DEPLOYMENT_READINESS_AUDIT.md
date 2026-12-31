@@ -295,26 +295,23 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - No exact-head CI status was available at the time of this note. No manual workflow dispatch/rerun, database connection, live migration, deployment or production operation was performed.
 
 
-### AUD-INSTALL-002 — Railway clean-install path does not install the Central baseline before additive migrations
+### AUD-INSTALL-002 — Railway clean-install baseline ordering
 
-**Severity: P0 — fresh-install release blocker; source-confirmed**
+**Severity: P0 — source correction implemented in Batch 219; disposable CI verified. Production rollout remains separately gated.**
 
-- The active root `railway.json` build command installs dependencies and generates the Operational Prisma client. Its `preDeployCommand` is exactly `cd backend && npm run migrate:release`; it does not execute `backend/prisma/central_schema.sql`, a Central baseline installer, or a baseline-adoption command.
-- `backend/package.json` defines `migrate:release` as: release-manifest validation → Central versioned migration runner → migration of Operational targets already discoverable as Central tenants with `storage_status='ready'`.
-- The first Central manifest entry is `20260606000000_rls_and_function_fix.sql`. Its first statements execute `ALTER TABLE public.tenant_modules ENABLE ROW LEVEL SECURITY` and then alter/policy-create several other pre-existing Central tables. It is additive SQL, not a create-all baseline.
-- `backend/prisma/central_schema.sql` explicitly documents itself as the one-time canonical Central baseline for a new database and says existing installations should use additive migrations. The Railway pre-deploy path does not invoke that baseline.
-- Therefore, on an actually empty Central PostgreSQL database, the current Railway pre-deploy command reaches the first additive migration without the required base tables and fails (the first `ALTER TABLE` references a missing `public.tenant_modules`). The disposable Central integration test avoids this exact path by creating its database from `central_schema.sql` before applying the manifest; it does not certify Railway's clean-install path.
-- This is a distinct issue from Operational target discovery: even after Central baseline creation is solved, the Operational migration stage still sees only ready tenant rows and does not itself provision the first Operational schema.
-- **Required correction before release:** define one supported, automated and auditable fresh-install orchestration that creates/adopts the Central baseline, validates its full fingerprint and migration history, initializes the first Operational schema/baseline, then performs secure first Platform Admin enrollment. It must be safe to rerun and must fail closed without marking a tenant ready. Keep baseline adoption explicit and fingerprint-verified; do not blindly run the full baseline SQL against an existing production database.
-- No production DB was connected and no migration was executed during this finding.
+- `migrate:release` now runs manifest/environment validation, read-only Central target-tier preflight, atomic Central bootstrap from `backend/prisma/central_schema.sql`, Operational bootstrap from a generated PostgreSQL Prisma baseline under the selected schema search path, and then ready-tenant Operational migrations.
+- Both baseline targets apply the complete ordered versioned manifest (22 Central / 15 Operational), record a SHA-256 catalog fingerprint and baseline version, and use the transactional checksum ledger.
+- Populated schemas without an approved baseline are refused. Explicit adoption requires the exact reviewed fingerprint and migration version. Existing ledgers are checked for unknown entries, checksum drift, missing prefix entries and out-of-order history.
+- Backend disposable PostgreSQL CI proves empty Central/Operational bootstrap and repeat-run safety, injected migration-failure rollback, and fingerprint-verified populated-schema adoption. Exact code head `0be9350a7d689587f3859e5d546c02c81b4c0a85`: Backend Tests run `53003234059`, Tenant PostgreSQL Baseline Generation run `53003234063`, Tenant Migration PostgreSQL Integration run `53003234071`, and Frontend Build run `53003234053` all passed.
+- No production/customer database was connected and no production migration/deployment was executed. The canonical release command is source-implemented and disposable-CI verified; production use remains gated by the dedicated-database migration credential and release-governance residuals below.
 
-### AUD-INSTALL-003 — Legacy `npm run migrate` command is not deployable as currently checked in
+### AUD-INSTALL-003 — Legacy `npm run migrate` command was not a safe operator entry point
 
-- `backend/package.json` still exposes `"migrate": "node scripts/migrate-deploy.js"`.
-- `backend/scripts/migrate-deploy.js` refuses to proceed unless `backend/prisma/migrations/migration_lock.toml` exists and declares exactly one PostgreSQL provider. That exact path is absent on the audited branch (GitHub repository contents lookup returned 404); the script therefore returns a blocked result before invoking Prisma.
-- The current root and backend Railway configurations do not call this legacy command; both call `migrate:release`. So this is not the immediate Railway pre-deploy failure above, but it is a misleading/broken operator command that can cause manual deployment paths to fail.
-- **Required correction:** either remove/deprecate the stale script with a clear message, or restore a fully supported PostgreSQL migration directory and test it against the canonical migration policy. Do not silently redirect it to a broad release command, because the latter may migrate multiple tenants/databases.
-- No command was executed against a database.
+**Disposition: Fixed in source — deprecated as a fail-closed no-op.**
+
+- `backend/package.json` now routes `npm run migrate` to `scripts/deprecated-migrate-command.js`. It prints a warning and exits non-zero without opening a database connection.
+- The explicit `npm run migrate:release` command remains separate because it can affect the Central database and multiple ready Operational targets; it must be used only in an explicitly approved release process.
+- A regression test asserts that the legacy command is a no-op and points operators to the explicit release command.
 
 ### AUD-BOOT-001 — No production first Platform Admin enrollment ceremony is evidenced
 
@@ -476,17 +473,21 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - This means a production application deployment can mutate object-storage infrastructure automatically, without a separate owner-approved provisioning step. The readiness probe itself is read-only, but startup is not.
 - Required later action: pre-provision buckets and reviewed policies through an explicitly authorized infrastructure step; make normal production startup verify-only, or define an explicit owner-approved bootstrap mode. No bucket was created or changed in this audit.
 
-### AUD-DB-012 — Migration connection-variable contract is inconsistent and Central schema selection is shared
-**Severity: P1 — release migration configuration safety.**
-- The checked-in environment example documents `CENTRAL_DATABASE_DIRECT_URL` as the direct migration URL. The migration runner instead looks for `CENTRAL_DIRECT_URL`, then falls back to `CENTRAL_DATABASE_URL`; the documented direct variable is not consumed.
-- The same `MIGRATION_SCHEMA` variable is used for both Central and Operational targets. If an operator sets it for an Operational schema, the Central migration runner also uses it instead of defaulting to `public`.
-- Required later action: define separate unambiguous Central and Operational migration URL/schema variables, align the example and runner, and test the release command with least-privileged runtime credentials plus a separate migration identity. No environment values were read or changed.
+### AUD-DB-012 — Migration connection-variable contract was inconsistent and Central schema selection was shared
+
+**Severity: P1 — source correction implemented in Batch 218/219; disposable CI verified.**
+
+- The runner now prefers `CENTRAL_DATABASE_DIRECT_URL`, retaining `CENTRAL_DIRECT_URL` only as a compatibility fallback. Operational uses `OPERATIONAL_DIRECT_URL`.
+- Central and Operational schema variables are separate. Central baseline is fixed to `public`; Operational requires an explicit schema. The command-line `--schema` is scoped to that invocation.
+- Production release requires nonblank direct migration URLs and verifies direct/runtime database-name parity before database changes. The disposable CI suite passed.
+- No environment values or deployed credentials were read or changed. Per-customer dedicated-database migration credentials remain separately gated under AUD-DEPLOY-002.
 
 ### AUD-DEPLOY-002 — Railway release migrations use tenant runtime database credentials and mutate all ready targets
 **Severity: P1 — deployment governance, least privilege and multi-target recovery.**
 - The root Railway pre-deploy command invokes `migrate:release` on deployment. The Operational stage discovers every non-deleted Central tenant already marked ready and resolves its database URL through the normal tenant storage resolver, using the tenant's stored/runtime connection credentials or the shared cloud runtime URL. No distinct per-tenant migration credential contract is present in this path.
 - Every ready target is migrated serially. Each migration is individually transactional, but the overall Central-plus-many-Operational-target sequence is not atomic: if a later tenant fails, earlier targets and Central migrations remain committed while the new application deployment is blocked. No global rollback or durable Central per-target release result is produced by this orchestration.
 - This automatic production DDL behavior requires an explicit owner-approved release window and backward-compatibility/forward-recovery plan. It must not be treated as authorization to change live databases merely because a deployment is initiated.
+- Batch 219 adds a read-only preflight before baseline/migration writes: production release rejects ready dedicated-database tenants until a per-target migration credential contract is implemented. Shared/dedicated-schema managed targets use a separate direct migration identity. Cross-target atomicity/recovery remains unresolved; no production database was contacted.
 
 ### AUD-PA-014 — Provisioning recovery does not repeat the full Operational catalog preflight
 **Severity: P1 — tenant activation safety; source-confirmed recovery gap.**
