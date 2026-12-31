@@ -919,7 +919,9 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     childColumns: ["payslip_id", "employee_id"],
     parentColumns: ["id", "employee_id"]
   },
-]);\n\nconst CENTRAL_PRISMA_RELATIONS = Object.freeze([
+]);
+
+const CENTRAL_PRISMA_RELATIONS = Object.freeze([
   {
     table: "tenant_modules",
     field: "tenant",
