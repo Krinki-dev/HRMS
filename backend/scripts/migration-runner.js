@@ -210,6 +210,40 @@ async function adoptBaseline({ pool, target, schema, baseline, ledger, baselineI
 }
 
 
+async function validateMigrationLedger(client, { schema, ledger, baselineVersion, migrations }) {
+  if (baselineVersion !== 'baseline' && !migrations.some((migration) => migration.name === baselineVersion)) {
+    throw new Error('MIGRATION_BASELINE_VERSION_UNKNOWN');
+  }
+  const ledgerSql = quoteIdentifier(schema) + '.' + quoteIdentifier(ledger);
+  const exists = await client.query('SELECT to_regclass($1) AS table_name', [schema + '.' + ledger]);
+  if (!exists.rows[0]?.table_name) throw new Error('MIGRATION_BASELINE_LEDGER_MISSING');
+  const rows = await client.query('SELECT migration_name, checksum FROM ' + ledgerSql);
+  const known = new Map(migrations.map((migration) => [migration.name, migration.checksum]));
+  const recorded = new Map();
+  for (const row of rows.rows) {
+    if (!known.has(row.migration_name)) throw new Error('MIGRATION_BASELINE_LEDGER_UNKNOWN: ' + row.migration_name);
+    if (String(row.checksum).trim() !== known.get(row.migration_name)) {
+      throw new Error('MIGRATION_CHECKSUM_MISMATCH: ' + row.migration_name);
+    }
+    recorded.set(row.migration_name, String(row.checksum).trim());
+  }
+  if (baselineVersion !== 'baseline') {
+    for (const migration of migrations.filter((entry) => entry.name <= baselineVersion)) {
+      if (recorded.get(migration.name) !== migration.checksum) {
+        throw new Error('MIGRATION_BASELINE_LEDGER_INCOMPLETE: ' + migration.name);
+      }
+    }
+  }
+  let missingEarlierMigration = false;
+  for (const migration of migrations) {
+    if (recorded.has(migration.name) && missingEarlierMigration) {
+      throw new Error('MIGRATION_BASELINE_LEDGER_ORDER_INVALID: ' + migration.name);
+    }
+    if (!recorded.has(migration.name)) missingEarlierMigration = true;
+  }
+  return { recordedCount: recorded.size };
+}
+
 async function applyMigrations({ pool, target, schema, ledger, migrations }) {
   const schemaSql = quoteIdentifier(schema);
   const ledgerSql = schemaSql + '.' + quoteIdentifier(ledger || TARGETS[target]?.ledger || '');
@@ -220,18 +254,18 @@ async function applyMigrations({ pool, target, schema, ledger, migrations }) {
   try {
     const schemaExists = await client.query('SELECT schema_name FROM information_schema.schemata WHERE schema_name = $1', [schema]);
     if (!schemaExists.rows.length) throw new Error('MIGRATION_SCHEMA_NOT_FOUND');
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS ' + ledgerSql + ' (' +
-      'migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now(), execution_ms INTEGER NOT NULL)'
-    );
     const baselineSql = schemaSql + '.' + quoteIdentifier(TARGETS[target]?.baseline || '');
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS ' + baselineSql + ' (' +
-      'baseline_id TEXT PRIMARY KEY, baseline_version TEXT NOT NULL, fingerprint CHAR(64) NOT NULL, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now(), adopted_by VARCHAR(128) NOT NULL)'
+    const baselineExists = await client.query(
+      'SELECT to_regclass($1) AS table_name',
+      [schema + '.' + (TARGETS[target]?.baseline || '')]
     );
-    await client.query('ALTER TABLE ' + baselineSql + " ADD COLUMN IF NOT EXISTS baseline_version TEXT NOT NULL DEFAULT 'baseline'");
+    if (!baselineExists.rows[0]?.table_name) throw new Error('MIGRATION_BASELINE_NOT_ADOPTED');
     const baseline = await client.query('SELECT baseline_id, baseline_version FROM ' + baselineSql + ' ORDER BY adopted_at DESC LIMIT 1');
     if (!baseline.rows.length) throw new Error('MIGRATION_BASELINE_NOT_ADOPTED');
+    await validateMigrationLedger(client, {
+      schema, ledger: ledger || TARGETS[target]?.ledger || '',
+      baselineVersion: baseline.rows[0].baseline_version, migrations,
+    });
 
     // Transaction-scoped advisory locks work with both direct PostgreSQL and
     // transaction-pooling proxies. Every migration and its ledger row commit together.
@@ -327,4 +361,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { TARGETS, quoteIdentifier, resolveTarget, normalizeMigrationSql, readMigrationFiles, computeSchemaFingerprint, adoptBaseline, applyMigrations, main };
+module.exports = { TARGETS, quoteIdentifier, resolveTarget, normalizeMigrationSql, readMigrationFiles, computeSchemaFingerprint, adoptBaseline, validateMigrationLedger, applyMigrations, main };
