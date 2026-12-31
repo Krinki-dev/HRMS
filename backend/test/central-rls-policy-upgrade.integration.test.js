@@ -35,6 +35,7 @@ async function verifyKycRlsDatabase(t, databaseUrl) {
     'central_gst_records', 'platform_settings', 'tenant_pricing_configs',
     'invoices', 'payment_orders', 'payment_webhook_events', 'billing_events',
     'company_documents', 'company_document_reviews', 'tenant_migration_jobs',
+    'platform_admin_bootstrap_tokens',
   ];
   const tableSecurity = await client.query(
     `SELECT c.relname, c.relrowsecurity,
@@ -137,6 +138,73 @@ async function verifyKycRlsDatabase(t, databaseUrl) {
     assert.equal(platformAdmin.rowCount, 3, 'platform-admin context should read both tenant fixtures and the legacy NULL-tenant row');
   } finally {
     await client.query('ROLLBACK');
+  }
+
+  const bootstrapPolicy = await client.query(
+    `SELECT policyname, cmd FROM pg_policies
+      WHERE schemaname = 'public' AND tablename = 'platform_admin_bootstrap_tokens'`
+  );
+  assert.deepEqual(
+    bootstrapPolicy.rows,
+    [{ policyname: 'platform_admin_bootstrap_tokens_platform_admin', cmd: 'ALL' }],
+    'recovery-token table must have exactly one Platform Admin-only RLS policy'
+  );
+
+  const tokenHash = 'a'.repeat(64);
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
+    await client.query(
+      `INSERT INTO public.platform_admin_bootstrap_tokens
+        (tenant_id, operational_company_id, user_id, token_hash, expires_at)
+       VALUES ($1::uuid, $1::uuid, $2::uuid, $3, NOW() + INTERVAL '20 minutes')`,
+      [TENANT_A, '44444444-4444-4444-4444-444444444444', tokenHash]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+
+  await client.query('BEGIN');
+  try {
+    const anonymousRows = await client.query(
+      'SELECT id FROM public.platform_admin_bootstrap_tokens WHERE token_hash = $1',
+      [tokenHash]
+    );
+    assert.equal(anonymousRows.rowCount, 0, 'missing Platform Admin context must not read recovery tokens');
+  } finally {
+    await client.query('ROLLBACK');
+  }
+
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.current_tenant', $1, true)", [TENANT_A]);
+    const tenantRows = await client.query(
+      'SELECT id FROM public.platform_admin_bootstrap_tokens WHERE token_hash = $1',
+      [tokenHash]
+    );
+    assert.equal(tenantRows.rowCount, 0, 'tenant context must not read Platform Admin recovery tokens');
+  } finally {
+    await client.query('ROLLBACK');
+  }
+
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
+    const adminRows = await client.query(
+      'SELECT id FROM public.platform_admin_bootstrap_tokens WHERE token_hash = $1',
+      [tokenHash]
+    );
+    assert.equal(adminRows.rowCount, 1, 'Platform Admin context must read recovery tokens');
+    await client.query(
+      'DELETE FROM public.platform_admin_bootstrap_tokens WHERE token_hash = $1',
+      [tokenHash]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
   }
 }
 
