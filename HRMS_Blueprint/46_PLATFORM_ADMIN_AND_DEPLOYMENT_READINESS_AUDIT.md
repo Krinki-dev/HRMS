@@ -1135,3 +1135,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/billing.service.js::checkOverdueInvoices, backend/modules/platform/admin.routes.js::POST /tenants/:id/activate, backend/modules/platform/tenantActivationPolicy.js, backend/modules/platform/payment.controller.js::verifyPayment and frontend/src/pages/admin/AdminClients.jsx.
 - No tenant was activated or suspended, no invoice was paid and no billing state was changed. No application source or test was changed.
+
+## 50. Platform SMTP SSRF literal-IP validation trace — 2026-12-31 (analysis-only)
+
+### AUD-SEC-012 — SMTP destination guard can be bypassed with a literal private/reserved IP address
+**Severity: P2 — Platform Admin SMTP test/notification transport can be directed at internal IPs despite the DNS lookup guard; source-confirmed validation gap.**
+
+- backend/modules/platform/smtpTransportOptions.js::validateSmtpDestination validates host syntax and port allowlist but does not call net.isIP/isBlockedAddress for a literal IP supplied as the host.
+- The shared transport passes createGuardedLookup as Nodemailer's lookup callback. That callback blocks private/reserved addresses only when DNS lookup is invoked. Node's TCP connection path connects directly to an IP literal and does not need to invoke DNS lookup, so a configured destination such as 127.0.0.1, ::1 or a private address can bypass the DNS-level address filter on an allowed SMTP port.
+- Platform Admin SMTP test and configured email transports use buildSmtpTransportOptions. The test suite verifies hostname validation, port allowlisting and DNS-level blocking behavior, but does not test literal private/reserved IPv4/IPv6 hosts.
+- This weakens the stated deployment-level SSRF protection. A compromised or malicious Platform Admin configuration can cause the server to attempt connections to internal addresses on allowed SMTP ports, even though SMTP_ALLOW_PRIVATE_NETWORKS is not enabled.
+- Required later action: reject literal IPs in validateSmtpDestination unless an explicit, separately controlled private-network policy allows them; when allowed, apply isBlockedAddress directly to the literal before constructing the transport. Add tests for loopback, link-local, RFC1918, CGNAT, IPv6 loopback/ULA, public IPv4 and explicitly approved private SMTP endpoints.
+- This finding is distinct from the DNS rebinding protection already present in createGuardedLookup; it concerns the path where a literal IP bypasses that lookup entirely.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/smtpTransportOptions.js, backend/modules/platform/admin.routes.js SMTP test wiring, backend/shared/utils/emailService.js transport wiring and backend/test/platform-smtp-transport.test.js / backend/test/smtp-transport-wiring.test.js.
+- No SMTP connection was attempted, no internal host was contacted and no email was sent. No application source or test was changed.
