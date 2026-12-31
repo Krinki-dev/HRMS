@@ -69,6 +69,7 @@ router.get('/my-salary', async (req, res) => {
     if (!empId) return;
     const salary = await req.db.employee_salaries.findFirst({
       where: {
+        company_id: req.user.companyId,
         employee_id: empId,
         employee: { company_id: req.user.companyId, deleted_at: null },
         salary_structure: { company_id: req.user.companyId, deleted_at: null },
