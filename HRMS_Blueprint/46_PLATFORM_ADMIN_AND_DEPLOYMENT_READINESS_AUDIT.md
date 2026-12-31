@@ -68,6 +68,24 @@
 - `central_schema.sql` also creates `platform_admin_bootstrap_tokens`, which is used by raw SQL recovery code and migration SQL but is not represented as a Central Prisma model. This may be an intentional raw-SQL-only table; it must be recorded in an explicit SQL-owned object inventory and checked for migration/bootstrap parity.
 - Do not treat raw SQL-only objects as missing by default. The audit must account for every table, column, index, constraint, policy, trigger and function in the combined clean-install sequence and distinguish Prisma-managed from SQL-managed objects.
 
+### AUD-DB-004 — Tenant registration verifies only a minimum table subset
+- `backend/modules/platform/platform.service.js` checks connectivity and only 12 named Operational tables (`companies`, `roles`, `users`, `employees`, `departments`, `designations`, `attendance`, Leave core tables, `otp_store`, `audit_logs`) before accepting registration.
+- It then sets `schemaProvisioned = true` after that minimum preflight. It does not compare the complete database catalog with the Operational Prisma schema, the full 15-entry migration stream, SQL-managed objects, or an approved schema fingerprint.
+- This can accept a partially installed/drifted schema that has the minimum tables but is missing other module tables, fields, indexes, constraints or SQL-managed security objects. A full release preflight is required before new tenants can be activated; tenant-level preflight must also verify the correct schema fingerprint/migration level for the selected topology.
+- Customer-managed PostgreSQL registration already fails closed if the required schema is not present, but the check is not yet a complete schema-equivalence proof.
+
+### AUD-DB-005 — CI does not exercise the complete fresh-install sequence
+- `.github/workflows/backend-tests.yml` uses `prisma db push` to prepare the main Central and Operational test databases, then applies selected migration files individually.
+- It separately runs `apply-central-bootstrap.js` against a fresh Central database, then applies selected Central migrations/fixtures. It does not execute the complete 20-entry Central manifest and 15-entry Operational manifest through the actual release hook from empty databases.
+- `postgres-baseline.yml` validates only the Operational Prisma baseline; it does not create and verify the complete Operational SQL-security layer or exercise Central Prisma/bootstrap parity as one release sequence.
+- Existing tests are valuable unit/integration coverage but do not establish that a brand-new installation can run the exact production `migrate:release` command successfully and end with both schemas matching their canonical catalog.
+
+### AUD-PA-004 — First Platform Admin bootstrap is not a documented production-safe install step
+- The only checked-in script that seeds a Platform Admin index is `backend/prisma/seed.js`. It requires a development tenant URL, uses a fixed development user UUID and fixed `hello@syntern.in` identity, clones a development schema, and catches Central seed failures as warnings.
+- This is not a production-safe first-admin bootstrap workflow and is not invoked by the Railway/Procfile release hooks.
+- The existing `/admin-bootstrap/request` and `/admin-bootstrap/complete` routes implement tenant Super Admin recovery, not a first Platform Admin creation ceremony.
+- A clean-install runbook needs an owner-authorized, one-time, credential-safe first Platform Admin bootstrap with Central identity verification, secret delivery/rotation and immutable audit. Do not reuse the development seed or permit support staff to create an unrestricted platform administrator unilaterally.
+
 ### AUD-DOC-002 — Migration README is materially stale
 - `backend/db-migrations/README.md` still says the Central manifest is intentionally empty and Operational manifest contains only the Finance asset-recovery migration. Current manifests contain 20 Central and 15 Operational entries.
 - The README also describes earlier migration wiring as incomplete/not connected to Railway, while current `Procfile` and Railway pre-deploy configuration invoke `migrate:release`.
