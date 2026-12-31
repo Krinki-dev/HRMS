@@ -500,3 +500,10 @@ The Batch 222 follow-up reconciles `tenantMigrationModelManifest.js` and `tenant
 ### Batch 222 clean-baseline constraint naming
 
 Prisma `@relation(map: ...)` names are aligned with the additive SQL migration FK names for Shift Swap, Regularization and Leave Encashment. This ensures clean-install baselines and later migration replay recognize the same constraints. Do not treat this source-level alignment as runtime validation; await automatic CI at the exact branch head.
+
+
+### Batch 223 — GAP-0002 Payroll Bonus company ownership correction (2027-01-01)
+
+Continue only on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`. Batch 223 adds mandatory `company_id` to `payroll_bonuses`, composite same-company FKs to payroll run and employee, and Operational migration `20270101013000_payroll_bonus_company_integrity.sql` (manifest count 19). Payroll process/add/remove/delete paths and PostgreSQL integration tests were updated. The 91-model inventory now records 43 direct / 36 inherited / 12 unlinked; Operational Prisma relation count is 83. `payroll_bonuses` remains NEEDS_RECHECK, not VERIFIED. Schema map names for employee photo consent and regularization were corrected to match their SQL migration constraints.
+
+An intermediate exact-head CI failure showed the Shift Swap migration incorrectly checked only `pg_constraint` for a unique index already created by the clean Prisma baseline. The migration now uses `CREATE UNIQUE INDEX IF NOT EXISTS`. CI on that intermediate fix was in progress at last observation; do not treat it as proof for the final Batch 223 head. Await all four automatic workflows on the exact current HEAD. GAP-0002 remains OPEN/P0. Do not implement RLS/runtime-role architecture without owner approval. No production/customer DB, manual migration, deployment, infrastructure action or manual CI dispatch.
