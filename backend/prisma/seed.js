@@ -188,10 +188,10 @@ async function main() {
       if (existing.length === 0) {
         const rows = await centralDb.$queryRaw`
           INSERT INTO tenants
-            (name, subdomain, plan, max_employees, is_setup_complete,
+            (name, subdomain, plan, max_employees, is_setup_complete, is_active,
              db_mode, admin_email, admin_name, schema_name)
           VALUES
-            ('Syntern India Pvt Ltd.', 'hrms', 'enterprise', 999999, true,
+            ('Syntern India Pvt Ltd.', 'hrms', 'enterprise', 999999, false, false,
              'cloud', ${ADMIN_EMAIL}, 'Super Admin', ${SEED_SCHEMA})
           RETURNING id
         `;
@@ -270,27 +270,6 @@ async function main() {
   });
   console.log('\\u2705 Company:', company.name);
 
-  // Keep the Central tenant-to-Operational company binding consistent with
-  // the identity lookup used by the live authentication middleware.
-  const centralIdentityDb = new PrismaClient({ datasources: { db: { url: CENTRAL_URL } } });
-  try {
-    const mapped = await centralIdentityDb.$queryRaw`
-      UPDATE public.tenants
-      SET operational_company_id = ${company.id}::uuid,
-          storage_tier = 'dedicated_schema',
-          storage_status = 'ready',
-          storage_provisioned_at = COALESCE(storage_provisioned_at, NOW()),
-          storage_verified_at = NOW(),
-          is_setup_complete = true,
-          updated_at = NOW()
-      WHERE subdomain = 'hrms'
-        AND deleted_at IS NULL
-      RETURNING id
-    `;
-    if (mapped.length !== 1) throw new Error('Central development tenant mapping could not be verified.');
-  } finally {
-    await centralIdentityDb.$disconnect();
-  }
 
   // ── 5. Departments ────────────────────────────────────────────
   const deptNames = ['HR', 'Finance', 'Operations', 'IT', 'Admin', 'Sales', 'Management'];
@@ -448,6 +427,29 @@ async function main() {
     },
   });
   console.log('\\u2705 Development admin user seeded:', ADMIN_EMAIL);
+
+  // Activate the Central tenant only after the Operational company, roles and
+  // administrator are present and the identity mapping can be verified.
+  const centralIdentityDb = new PrismaClient({ datasources: { db: { url: CENTRAL_URL } } });
+  try {
+    const mapped = await centralIdentityDb.$queryRaw`
+      UPDATE public.tenants
+      SET operational_company_id = ${company.id}::uuid,
+          storage_tier = 'dedicated_schema',
+          storage_status = 'ready',
+          storage_provisioned_at = COALESCE(storage_provisioned_at, NOW()),
+          storage_verified_at = NOW(),
+          is_setup_complete = true,
+          is_active = true,
+          updated_at = NOW()
+      WHERE subdomain = 'hrms'
+        AND deleted_at IS NULL
+      RETURNING id
+    `;
+    if (mapped.length !== 1) throw new Error('Central development tenant mapping could not be verified.');
+  } finally {
+    await centralIdentityDb.$disconnect();
+  }
 
   // ── Done ──────────────────────────────────────────────────────
   console.log('\\n' + '='.repeat(40));
