@@ -331,7 +331,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "exit_checklist_items",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
+    disposition: "Batch 225: direct company_id plus composite Employee, Exit/Employee and optional Payslip/Employee FKs; mounted Employee Exit preview/finalize/approve/payment routes and asset FnF lookup bind to company. Full lifecycle, catalog and runtime-role proof remain open"
   },
   {
     name: "candidate_stage_history",
@@ -503,7 +503,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "fnf_settlements",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
   },
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '173b759a10c9630a16d21174b2571f19b3b5a9fd',
+  operationalSchemaBlob: '912f16040b549bb3d69118264035c35f50fc89e0',
   operationalMatrixBlob: 'e7e3e264f599fcfb5b1948f74dc978bdb40a2455',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 44, dependent: 40, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 45, dependent: 39, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
