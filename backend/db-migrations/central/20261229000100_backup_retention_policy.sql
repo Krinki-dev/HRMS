@@ -83,9 +83,6 @@ CREATE TABLE IF NOT EXISTS public.backup_retention_archive_evidence (
     UNIQUE (tenant_id, backup_year, provider)
 );
 
-CREATE INDEX IF NOT EXISTS idx_backup_retention_archive_lookup
-  ON public.backup_retention_archive_evidence (tenant_id, backup_year, provider);
-
 DO $$
 BEGIN
   IF NOT EXISTS (
