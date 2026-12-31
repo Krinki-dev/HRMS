@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const requirePlatformAdmin = require('../shared/middleware/platformAdmin');
+const auth = require('../shared/middleware/auth');
 
 function responseRecorder() {
   return {
@@ -122,9 +123,9 @@ test('backup retention hold routes are protected by the Platform Admin guard', (
   assert.equal(place.length, 1);
   assert.equal(release.length, 1);
   for (const layer of [...list, ...place, ...release]) {
-    const handlers = layer.route.stack.map((item) => item.name);
-    assert.ok(handlers.includes('auth'));
-    assert.ok(handlers.includes('requirePlatformAdmin'));
+    const handlers = layer.route.stack.map((item) => item.handle);
+    assert.ok(handlers.includes(auth), 'route must include shared authentication middleware');
+    assert.ok(handlers.includes(requirePlatformAdmin), 'route must include the Central Platform Admin guard');
   }
 });
 
