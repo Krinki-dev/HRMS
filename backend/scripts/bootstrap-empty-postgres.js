@@ -224,7 +224,19 @@ async function bootstrapEmptyTarget({
       throw new Error('MIGRATION_BOOTSTRAP_REFUSES_NON_EMPTY_SCHEMA');
     }
 
-    await client.query(baselineSql);
+    if (target === 'operational') {
+      await client.query('BEGIN');
+      try {
+        await client.query('SET LOCAL search_path TO ' + schemaSql + ', public');
+        await client.query(baselineSql);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      }
+    } else {
+      await client.query(baselineSql);
+    }
     const actual = await fingerprint(client, schema);
     const baselineId = buildBaselineId(target, schema, baselineSql, migrations);
     client.release();
