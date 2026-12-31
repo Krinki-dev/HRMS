@@ -52,7 +52,7 @@ This is the execution order, not permission to bypass prerequisites. Keep comple
 
 **Active GAP:** GAP-0003 — source correction complete for the canonical Central and shared/dedicated-schema Operational baseline path.  
 **Verified code head:** `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`  
-**Latest branch head before this handover update:** `25281554342c00b519282392abca0023998f90d8`
+**Latest branch head before final handover refresh:** `ea68bbfb6ee05b3f20afd9a548b1f68f6c0ec636`
 
 ### Completed in Batch 217
 - Corrected the stale Central manifest count assertion in `backend/test/migration-manifests.test.js` from 20 to 22.
