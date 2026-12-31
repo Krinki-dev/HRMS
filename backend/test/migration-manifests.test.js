@@ -11,7 +11,7 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
   assert.equal(central.length, 22);
-  assert.equal(operational.length, 19);
+  assert.equal(operational.length, 20);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
   assert.ok(central.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
@@ -41,5 +41,9 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   for (const constraint of ['payroll_bonuses_company_run_fk', 'payroll_bonuses_company_employee_fk']) assert.ok(payrollBonusIntegrity.sql.includes(constraint), `missing payroll bonus constraint: ${constraint}`);
   assert.ok(payrollBonusIntegrity.sql.includes('REFERENCES payroll_runs (company_id, id)'));
   assert.ok(payrollBonusIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
+  const tdsIntegrity = operational.find((item) => item.name === '20270101020000_tds_declaration_company_integrity.sql');
+  assert.ok(tdsIntegrity, 'TDS declaration company ownership migration must be registered');
+  assert.ok(tdsIntegrity.sql.includes('tds_declarations_company_employee_fk'));
+  assert.ok(tdsIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
   assert.ok(operational.every((item) => !/\bpublic\./i.test(item.sql)), 'Operational migrations must honor the target schema search_path');
 });
