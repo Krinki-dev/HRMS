@@ -327,7 +327,7 @@ const lifecycleService = {
         amounts[field] = value;
       }
       const existing = await tx.fnf_settlements.findFirst({
-        where: { employee_id: employeeId, exit_id: exitId },
+        where: { company_id: companyId, employee_id: employeeId, exit_id: exitId },
         select: { id: true },
       });
       if (existing) throw new Error('FNF_SETTLEMENT_ALREADY_EXISTS');
@@ -335,6 +335,7 @@ const lifecycleService = {
       if (!Number.isSafeInteger(totalPayable) || totalPayable < -2147483648 || totalPayable > 2147483647) throw new Error('INVALID_FNF_AMOUNT');
       const settlement = await tx.fnf_settlements.create({
         data: {
+          company_id: companyId,
           employee_id: employeeId,
           exit_id: exitId,
           salary_days: amounts.salaryDays,
@@ -368,7 +369,7 @@ const lifecycleService = {
       });
       if (!exit) return null;
       const fnfSettlement = await tx.fnf_settlements.findFirst({
-        where: { employee_id: employeeId, exit_id: exit.id },
+        where: { company_id: companyId, employee_id: employeeId, exit_id: exit.id },
       });
       return { ...exit, fnfSettlement };
     });
@@ -389,7 +390,7 @@ const lifecycleService = {
       const completed = Boolean(input.completed);
       if (completed && item.item_name === 'Full & Final Settlement') {
         const settlement = await tx.fnf_settlements.findFirst({
-          where: { employee_id: employeeId, exit_id: exitId },
+          where: { company_id: companyId, employee_id: employeeId, exit_id: exitId },
           select: { id: true },
         });
         if (!settlement) throw new Error('FNF_SETTLEMENT_REQUIRED');
