@@ -181,15 +181,19 @@ test('current Central and Operational manifests resolve every migration and pres
   const operational = readMigrationFiles(path.join(root, 'operational'));
   const central = readMigrationFiles(path.join(root, 'central'));
   assert.equal(operational.length, 15);
-  assert.equal(central.length, 21);
+  assert.equal(central.length, 22);
 
   const identityPrerequisiteIndex = central.findIndex((migration) => migration.name === '20261208000000_tenant_operational_company_id_prerequisite.sql');
   const bootstrapTokensIndex = central.findIndex((migration) => migration.name === '20261208000100_platform_admin_bootstrap_tokens.sql');
   const identityEnforcementIndex = central.findIndex((migration) => migration.name === '20261208000200_tenant_operational_company_identity.sql');
+  const bootstrapTokensRlsIndex = central.findIndex((migration) => migration.name === '20261208000300_platform_admin_bootstrap_tokens_rls.sql');
   assert.ok(identityPrerequisiteIndex >= 0, 'Central operational-company identity prerequisite must be registered');
   assert.ok(identityPrerequisiteIndex < bootstrapTokensIndex, 'operational_company_id must exist before bootstrap-token migration');
   assert.ok(bootstrapTokensIndex < identityEnforcementIndex, 'identity uniqueness and immutability migration must follow the prerequisite and token table');
+  assert.ok(identityEnforcementIndex < bootstrapTokensRlsIndex, 'bootstrap-token RLS must follow token table creation');
   assert.match(central[identityPrerequisiteIndex].sql, /ADD COLUMN IF NOT EXISTS operational_company_id UUID/i);
+  assert.match(central[bootstrapTokensRlsIndex].sql, /ENABLE ROW LEVEL SECURITY/i);
+  assert.match(central[bootstrapTokensRlsIndex].sql, /CREATE POLICY platform_admin_bootstrap_tokens_platform_admin/i);
 
   const retention = central.find((migration) => migration.name === '20261229000100_backup_retention_policy.sql');
   assert.ok(retention, 'Central retention migration must be loaded from its manifest');
