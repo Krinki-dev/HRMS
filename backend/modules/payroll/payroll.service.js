@@ -66,6 +66,7 @@ async function assertCompanyLeaveEncashments(tx, companyId, encashments) {
 
 async function assertCompanyPayrollBonuses(tx, companyId, bonuses) {
   if (!bonuses.length) return;
+  if (bonuses.some((row) => row.company_id !== companyId)) throw new Error('INVALID_PAYROLL_BONUS_OWNERSHIP');
   const employeeIds = [...new Set(bonuses.map((row) => row.employee_id))].sort();
 
   // payroll_bonuses also stores employee_id without a declared Prisma relation.
@@ -391,7 +392,7 @@ const payrollService = {
         const bonusOwnershipRows = await tx.payroll_bonuses.findMany({
           where: { payroll_run_id: runId },
           // Resolve ownership using identifiers only before loading payroll amounts.
-          select: { id: true, employee_id: true },
+          select: { id: true, company_id: true, employee_id: true },
         });
         await assertCompanyPayrollBonuses(tx, companyId, bonusOwnershipRows);
         const bonuses = bonusOwnershipRows.length
@@ -399,6 +400,7 @@ const payrollService = {
               where: {
                 id: { in: bonusOwnershipRows.map((bonus) => bonus.id) },
                 payroll_run_id: runId,
+                company_id: companyId,
                 employee_id: { in: companyEmpIds },
               },
               select: { id: true, employee_id: true, amount: true },
@@ -758,11 +760,11 @@ const payrollService = {
     await tx.payslips.deleteMany({ where: { payroll_run_id: runId, employee: { company_id: companyId, deleted_at: null } } });
     const runBonuses = await tx.payroll_bonuses.findMany({
       where: { payroll_run_id: runId },
-      select: { id: true, employee_id: true },
+      select: { id: true, company_id: true, employee_id: true },
     });
     await assertCompanyPayrollBonuses(tx, companyId, runBonuses);
     await tx.payroll_bonuses.deleteMany({
-      where: { id: { in: runBonuses.map((bonus) => bonus.id) }, payroll_run_id: runId },
+      where: { id: { in: runBonuses.map((bonus) => bonus.id) }, payroll_run_id: runId, company_id: companyId },
     });
     const deletedRun = await tx.payroll_runs.deleteMany({
       where: { id: run.id, company_id: companyId },
@@ -990,6 +992,7 @@ const payrollService = {
 
     return tx.payroll_bonuses.create({
       data: {
+        company_id: companyId,
         payroll_run_id: runId,
         employee_id: data.employee_id,
         bonus_type: data.bonus_type || 'adhoc',
@@ -1011,9 +1014,9 @@ const payrollService = {
     // or deleting any payroll-sensitive bonus fields.
     const bonus = await tx.payroll_bonuses.findFirst({
       where: { id: bonusId, payroll_run_id: runId },
-      select: { id: true, employee_id: true },
+      select: { id: true, company_id: true, employee_id: true },
     });
-    if (!bonus) throw new Error('NOT_FOUND');
+    if (!bonus || bonus.company_id !== companyId) throw new Error('NOT_FOUND');
     const employeeLock = await tx.$queryRaw`SELECT id FROM employees
       WHERE id = ${bonus.employee_id} AND company_id = ${companyId} AND deleted_at IS NULL
       FOR SHARE`;
@@ -1024,7 +1027,7 @@ const payrollService = {
     });
     if (!employee) throw new Error('NOT_FOUND');
     const deleted = await tx.payroll_bonuses.deleteMany({
-      where: { id: bonus.id, payroll_run_id: runId, employee_id: employee.id },
+      where: { id: bonus.id, payroll_run_id: runId, company_id: companyId, employee_id: employee.id },
     });
     if (deleted.count !== 1) throw new Error('NOT_FOUND');
     return { deleted: true };
