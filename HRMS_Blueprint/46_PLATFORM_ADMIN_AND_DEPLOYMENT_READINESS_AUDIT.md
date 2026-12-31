@@ -699,3 +699,10 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ### Scope checkpoint
 - This finding is based on static comparison of the active queue UI, API projection and recovery-service retry predicate. No source or test was changed, and no provisioning action or tenant database was accessed.
+
+
+## 23. External deployment evidence access checkpoint — 2026-12-31 (read-only)
+
+- The connected Railway identity is authenticated, but its visible personal workspace reports **0 accessible projects**. No HRMS Railway project, environment, service, deployment, service root, dashboard health-check setting, shared variables or volume configuration could therefore be inspected through the current connection.
+- This is an access/evidence limitation only. It does **not** prove that HRMS has no Railway project or is not deployed under another Railway workspace/account. The actual deployment configuration remains unverified until the owner provides access to the correct workspace/project or an equivalent read-only export.
+- No Railway project/service was created, updated, restarted, deployed, or otherwise changed. No environment variables, secrets, database credentials, or customer data were read.
