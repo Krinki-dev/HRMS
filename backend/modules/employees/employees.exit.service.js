@@ -303,7 +303,7 @@ const employeeExitService = {
     return db.$transaction(async (tx) => {
       const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
       const exit = await findCompanyExit(tx, companyId, employeeId, tx);
-      const settlement = await findCompanySettlement(tx, exit.id, employeeId);
+      const settlement = await findCompanySettlement(tx, companyId, exit.id, employeeId);
       if (!settlement) throw new Error('SETTLEMENT_NOT_FOUND');
       if (settlement.status !== 'approved') throw new Error('SETTLEMENT_NOT_APPROVED');
       assertSeparationOfDuties(settlement, actorId, 'pay');
