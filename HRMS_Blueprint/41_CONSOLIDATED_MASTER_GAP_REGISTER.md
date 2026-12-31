@@ -3098,3 +3098,37 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - No new GAP ID was assigned. GAP-0150 was reclassified from “Complete (code changed)” to **Partially implemented** because creator-level task visibility, distributed resource controls, process-local state and truthful cancellation remain unresolved.
 
 **Browser Automation source-analysis status:** complete for the bounded current mounted source scope above. This is not runtime acceptance, legal approval to enable UIDAI automation, EPFO/ESIC portal implementation, migration certification or production-readiness approval.
+
+
+## Batch 214 — Reports & Analytics module source audit (2026-12-31)
+
+**Audited source HEAD:** `df3fff4d04777b59c48be3636c92864c88a765f7`  
+**Status:** Static source analysis complete for the active Reports, Dashboard and Payroll report paths. No application source/test/schema/SQL changes.
+
+### Active route and capability inventory
+
+- `backend/server.js` mounts `/api/v1/reports` and `/api/v1/dashboard`. The Reports router applies authentication, company context and Reports module entitlement. Its only mounted handlers are `GET /attendance/monthly` and `GET /payroll/summary`.
+- The active Reports controller implements only those two summary queries. Attendance summary applies `resolveEmployeeDataScope`; payroll summary filters employee rows by authenticated company and optional department, but does not apply `resolveEmployeeDataScope` or a trusted-HR role gate. The route requires `reports.view` and explicit `employees.view_sensitive`.
+- Payroll has a separate Reports UI at `/payroll/reports` with Monthly Summary, Bank Transfer, PF Statement and ESI Statement. These call four payroll endpoints, not the Reports module API. Monthly report requires `requireTrustedHRDataAccess`; bank-transfer, PF and ESI routes require `payroll.view` plus `employees.view_sensitive`, but do not apply `requireTrustedHRDataAccess` or an employee hierarchy scope. Their service queries are company-wide. Bank Transfer decrypts and returns primary bank account numbers; PF/ESI statements decrypt and return UAN/IP identifiers. This is a sensitive-data authorization/scope residual under GAP-0166, not a new report-specific GAP.
+- The general Reports Center, report categories/history/favorites, employee master report, statutory report catalogue, custom report builder, generic preview/export routes, PDF/XLSX/CSV file generation, scheduled reports and recurring email delivery described in `17_REPORTS_FLOWS.md` were not found as active mounted routes or UI journeys. The main application has a payroll reports route, but no corresponding general `/reports` page was found in the active route declarations inspected.
+- Dashboard routes are mounted separately. They require `requireSettingsAdminRole` and `reports.view`; stats/activity queries are company-scoped. Dashboard currently exposes employee count, present/leave/pending counts, open positions, upcoming birthdays and recent audit activity; it does not implement the Blueprint's full analytics set (attrition, payroll cost trend, leave trend, department strength and date-range chart suite).
+- Prisma contains `temp_exports` with company_id, file_url, file_name, format, expires_at, created_by and created_at only. No active writer, signed-download reader, expiry/cleanup lifecycle or report-export route was found. `custom_reports`, `scheduled_reports` and `report_history` were not found as Prisma models or active persistence consumers. No scheduled-report queue/worker path was found.
+- Platform capability inventory already reports Reports as limited, with summary queries only and import/export unavailable. Its Reports entry has no related GAP IDs; reconcile the module-level omissions under existing GAP-0014 rather than creating duplicate IDs.
+
+### Existing GAP reconciliation
+
+- **GAP-0014 P1 — module completeness:** retain the Reports Center, general report catalogue, custom builder, generic previews, PDF/XLSX/CSV exports, scheduled reports/email, report history/favorites and missing dashboard analytics as module-completeness residuals. Do not treat the `temp_exports` schema row or payroll-specific report UI as evidence that the general export/scheduling lifecycle exists.
+- **GAP-0166 P1 — employee-data access:** Reports payroll summary and Payroll bank-transfer/PF/ESI endpoints use explicit sensitive permission but do not enforce the trusted-HR system-role gate or hierarchy-scoped employee data access in their route/controller/service paths. A custom role granted the sensitive permission can reach company-wide records unless another upstream control prevents it; no source contract here narrows those queries by manager/supervisor scope. Bank account numbers and statutory identifiers are returned decrypted. Keep this within GAP-0166's existing role + hierarchy + permission workstream; no duplicate GAP ID.
+- **GAP-0009 — RBAC:** existing report routes have permission middleware, but the above scope issue is not merely a missing action permission. Keep it with GAP-0166's employee-data scope contract rather than duplicate RBAC findings.
+- **GAP-0010 / GAP-0011:** no new Excel import/export or upload-scanning finding from this module audit. General Reports export is absent, not a partially wired upload path; existing controlled employee workbook import/export remains separately scoped under GAP-0010.
+- **GAP-0046 / GAP-0102:** payroll/report employee references are scalar-linked in places and rely on company predicates. No new relational-integrity ID is assigned; retain broader cross-module same-company reference work under the existing ownership/RLS ledgers.
+
+### Tests and verification boundary
+
+- Inspected `backend/test/reports-sensitive-access.test.js`, `backend/test/dashboard-company-ownership.integration.test.js`, `backend/test/payroll-bank-transfer.test.js` and `backend/test/payroll-integration.test.js`.
+- Existing Reports sensitive-access test asserts the payroll-summary sensitive permission middleware but does not exercise manager/supervisor hierarchy scope. Dashboard integration source covers company isolation for dashboard stats/activity and attendance summary. Payroll bank-transfer tests assert explicit sensitive permission and decryption behavior; PF/ESI tests assert sensitive permission and decryption, but do not test trusted-HR role or hierarchy restrictions.
+- Payroll integration source includes company-isolation and monthly-report relation-sanitization cases. No test was executed during this audit; historical CI was not treated as current-head evidence.
+- No tests, CI workflows, builds, browser/runtime requests, Prisma commands, SQL/DDL or migrations were executed. No customer data, production database, export artifact, signed URL, email delivery or provider was accessed.
+- No new GAP ID was assigned. No existing GAP was closed or reclassified in this batch.
+
+**Reports & Analytics source-analysis status:** complete for the bounded active Reports, Dashboard and Payroll report paths above. This is not runtime acceptance, export/scheduling delivery acceptance, dashboard analytics completeness, or production-readiness approval.
