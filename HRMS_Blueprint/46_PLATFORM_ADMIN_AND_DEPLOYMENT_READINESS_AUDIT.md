@@ -1102,3 +1102,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/tenantActivationPolicy.js, backend/modules/platform/admin.routes.js::POST /tenants/:id/activate, backend/modules/platform/paidStorageGuard.js and backend/test/tenant-activation-policy.test.js; compared the behavior with the owner-approved GAP-0004 storage matrix.
 - No tenant was activated, no storage target was connected and no production data was changed. No application source or test was changed.
+
+## 48. Paid checkout plan/storage-tier matrix trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-049 — Paid storage guard allows the Enterprise plan on dedicated-schema storage
+**Severity: P2 — the checkout guard does not fully enforce the owner-approved tenant isolation tier for Enterprise; source-confirmed policy mismatch.**
+
+- Owner-approved GAP-0004 requires Standard Paid tenants to use separate schemas and Enterprise/Premium tenants to use dedicated databases.
+- backend/modules/platform/paidStorageGuard.js::isPaidStorageReady checks dedicated_schema first and returns true for any planSlug when db_mode is cloud and schema_name matches the derived tenant schema. The function does not exclude planSlug='enterprise' from this branch.
+- The dedicated_database branch checks planSlug === 'enterprise' for managed cloud, but that condition is reached only when storage_tier is dedicated_database. An Enterprise tenant on a valid dedicated_schema therefore passes the paid checkout and settlement storage guard instead of being rejected/migrated to dedicated_database.
+- The existing backend/test/paid-subscription-storage-gate.test.js is a source-order assertion that the guard runs before gateway order creation and before activation. It does not test the plan-by-tier matrix, so it cannot catch Enterprise/dedicated_schema acceptance.
+- Required later action: encode the plan-to-storage-tier matrix explicitly before the generic tier branches: Free/Trial shared; Standard Paid dedicated_schema; Enterprise/Premium dedicated_database; retain approved customer-owned PostgreSQL exceptions. Add unit tests for every plan/tier combination, including Enterprise on dedicated_schema and Standard on dedicated_database.
+- This finding is distinct from AUD-PA-048, which concerns the manual activation endpoint bypassing the plan-aware storage matrix entirely. AUD-PA-049 is a defect in the paid checkout/settlement guard itself.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/paidStorageGuard.js and backend/test/paid-subscription-storage-gate.test.js; compared the accepted branches with the owner-approved GAP-0004 storage-isolation matrix.
+- No checkout was created, no payment gateway was contacted and no tenant storage tier was changed. No application source or test was changed.
