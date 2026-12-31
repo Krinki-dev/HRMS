@@ -20,6 +20,8 @@ const ACTIONS = new Set([
   'tenant.operational_company.mapped',
   'tenant.notifications.updated',
   'tenant.notifications.smtp_test_sent',
+  'backup.retention_hold.placed',
+  'backup.retention_hold.released',
   'platform.smtp_test_sent',
 ]);
 
