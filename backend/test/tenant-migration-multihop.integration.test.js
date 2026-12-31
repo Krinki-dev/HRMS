@@ -129,7 +129,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
         id UUID PRIMARY KEY, employee_id UUID NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.payslips (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.fnf_settlements (
         id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, exit_id UUID NOT NULL, payslip_id UUID
@@ -216,8 +216,8 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       [exitId, otherEmployeeId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.payslips (id, employee_id) VALUES ($1, $2)`,
-      [payslipId, otherEmployeeId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.payslips (id, company_id, employee_id) VALUES ($1, $2, $3)`,
+      [payslipId, otherCompanyId, otherEmployeeId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.fnf_settlements (id, company_id, employee_id, exit_id, payslip_id)
