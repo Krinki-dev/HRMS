@@ -359,3 +359,22 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Full comparison of SQL-only objects, defaults, indexes, FK actions/deferrability, CHECK constraints, RLS policy expressions, grants, trigger/function definitions and real runtime role behavior remains pending.
 - The two SQL-only recovery/bootstrap concerns and production first Platform Admin enrollment remain separate from the tenant Super Admin recovery token table.
 - No production/customer database, live migration, deployment, DNS/SSL, payment/provider action or destructive operation was performed.
+
+
+### AUD-DB-007 follow-up — PostgreSQL upgrade-path coverage added
+- The existing Backend Tests workflow separately executed the tenant identity migration before the bootstrap-token migration. That manual step order did not follow the manifest's original token-before-identity order and therefore masked the release-runner defect.
+- Extended `backend/scripts/ci/central-fresh-install.integration.js` to create a pre-identity upgrade fixture on its disposable Central install database: it removes the recovery-token table and identity column/index/trigger, applies the four ordered identity/token migrations twice, and verifies the column, token table, unique index, immutable trigger and token-table RLS policy.
+- The new integration path is limited to the disposable CI database. It does not touch a production or customer database.
+
+### AUD-SEC-003 — Tenant Super Admin recovery-token table was missing Central RLS
+- `platform_admin_bootstrap_tokens` stores SHA-256 token digests, tenant/company/user bindings, expiry and consumption state. It was created by the Central baseline and token migration but was absent from the Central RLS policy-completion migration and had no table RLS policy.
+- Every inspected read/write of this table in `adminBootstrapRecovery.js` is executed inside `withPlatformAdminRLS`, including the public email-request and token-completion handlers. That gives a compatible, narrow database policy boundary without changing the public recovery contract.
+- **Correction committed:** added `20261208000300_platform_admin_bootstrap_tokens_rls.sql`, enabling RLS and adding a single `FOR ALL` policy requiring `jwt.claims.is_platform_admin = 'true'`. The migration is additive and does not rewrite previously applied migration SQL/checksums.
+- Added manifest-order assertions and extended the Central fresh-install/upgrade integration to apply this migration twice and verify RLS is enabled with the expected policy.
+- **Verification state:** source and integration assertions are committed; wait for exact-head Backend Tests and disposable PostgreSQL integration. RLS protection still depends on the runtime role not owning the table and not having BYPASSRLS; see AUD-SEC-002.
+
+### Latest Central source correction checkpoint
+- Central manifest now has 22 strictly ordered migrations.
+- The relevant migration sequence is: `20261208000000_tenant_operational_company_id_prerequisite.sql` → `20261208000100_platform_admin_bootstrap_tokens.sql` → `20261208000200_tenant_operational_company_identity.sql` → `20261208000300_platform_admin_bootstrap_tokens_rls.sql`.
+- Regression coverage checks the sequence and RLS policy definition. The disposable Central integration also simulates a pre-identity database and replays this sequence twice.
+- Exact-head CI is pending; no migration has been run against production or customer data.
