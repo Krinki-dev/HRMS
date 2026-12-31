@@ -82,6 +82,7 @@ test('payroll payslip retrieval filters the employee through the same company', 
   };
   await assert.rejects(payroll.getPayslip(db, RUN_A, EMPLOYEE_A, COMPANY_A), /NOT_FOUND/);
   assert.deepEqual(payslipWhere, {
+    company_id: COMPANY_A,
     payroll_run_id: RUN_A,
     employee_id: EMPLOYEE_A,
     employee: { company_id: COMPANY_A, deleted_at: null },
