@@ -62,6 +62,11 @@
 - Added both action names to the allowlist, added them to the audit catalog test, added a GET hold-history route, and wired the tenant-detail Backup Retention tab to list/place/release with required reasons and audit invalidation.
 - Added Platform Admin route-guard and frontend UI/API wiring tests. Exact-head CI and PostgreSQL evidence remain pending.
 
+### AUD-DB-008 — Fresh Central bootstrap exposed duplicate KYC policy creation (corrected)
+- The new clean-install integration test applied `central_schema.sql` and then the full Central manifest. It failed at `20261125_central_kyc_tenant_isolation.sql` because the bootstrap SQL already creates `central_kyc_records_tenant_policy`, while the migration only dropped the older `central_kyc_records_policy` name before creating the same current policy.
+- Updated the migration to drop both the legacy and current policy names before recreating the policy. This preserves the intended final policy and makes the bootstrap-plus-migration sequence rerunnable.
+- The clean-install test must be rerun on the new PR head; further duplicate policy/table/constraint conflicts may be exposed by the full manifest.
+
 ### AUD-DB-006 — Backup-retention Prisma/index/SQL parity corrected; integration proof added
 - Central Prisma declared a general index on `backup_retention_holds(tenant_id, released_at)`, while the SQL migration created a different active-row partial index on `(tenant_id, placed_at DESC) WHERE released_at IS NULL`. Removed the misleading Prisma index declaration and documented the SQL-managed partial index.
 - Central Prisma declared a two-column archive evidence index not present in SQL, while the SQL migration created a redundant three-column lookup index alongside the unique constraint. Removed the redundant lookup index and the misleading Prisma declaration; mapped the Prisma unique constraint to the SQL name `backup_retention_archive_unique`.
