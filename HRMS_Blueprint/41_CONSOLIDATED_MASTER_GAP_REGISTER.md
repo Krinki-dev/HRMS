@@ -3299,3 +3299,13 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Batch 222 inventory reconciliation commit: `a5bb820c17d84466c6055e08ea958b85efcf8840` updates the executable migration model scope, Prisma relation manifest/snapshot, and compound-reference evidence for the two newly company-bound models. Direct/dependent inventory is reconciled; GAP-0002 remains OPEN/P0.
 
 - Batch 222 clean-baseline FK naming follow-up: `c14b12504ac1e61580b063e6aa6b448d8ceb059f` aligns Prisma `@relation(map: ...)` names with the additive Shift Swap, Regularization and Leave Encashment SQL migration constraint names. Tenant-migration schema blob pins were refreshed. This avoids duplicate equivalent FK creation on clean baseline replay; Prisma validation and migration integration remain pending automatic CI.
+
+
+### Batch 223 — GAP-0002 Payroll Bonus company ownership (2027-01-01)
+
+- Added mandatory `company_id` to `payroll_bonuses` with composite same-company foreign keys to `payroll_runs(company_id, id)` and `employees(company_id, id)`. The additive migration `20270101013000_payroll_bonus_company_integrity.sql` backfills company_id from the referenced payroll run and fails closed for orphaned or cross-company run/employee references. Operational migration manifest count is 19.
+- Updated Payroll process, add/remove bonus and delete-run reads/writes to include company ownership; added PostgreSQL integration assertions that invalid cross-company bonus inserts fail at the database boundary.
+- Reconciled executable scope/relation/reference manifests and the 91-model ownership inventory. `payroll_bonuses` is Direct company_id / NEEDS_RECHECK, not VERIFIED. Inventory: 43 direct / 36 inherited / 12 unlinked; Operational Prisma relation count: 83.
+- Corrected the Prisma relation map names for employee photo consent and regularization so they match the existing SQL migration constraint names.
+- A prior exact-head Backend CI failure exposed a clean-baseline Shift Swap unique-index guard defect. It now uses `CREATE UNIQUE INDEX IF NOT EXISTS` so the Prisma baseline's pre-existing index is recognized.
+- Batch 223 source/test work is committed on PR #35. Automatic CI on the current source/test head was observed running; no results are claimed until all workflows complete. GAP-0002 / Issue #18 remains OPEN / P0. No production/customer database, manual migration, deployment or infrastructure action was performed.
