@@ -60,3 +60,37 @@
 ## 6. Completion criteria
 
 Recruitment may be marked source-analysis complete only after all remaining surfaces above are inspected, all historical leads are adjudicated, every finding has exact source evidence and severity, and a final count/checkpoint is recorded. Completion is not release approval and does not imply any defect has been fixed.
+
+
+## 7. Further source-confirmed findings
+
+### AUD-REC-002 — Offer creation can move a terminal candidate back into the active pipeline
+
+- **Severity:** P2
+- **Affected surface:** Candidate detail → create offer → recruitment service → candidate stage history.
+- **Evidence:**
+  - `frontend/src/pages/recruitment/CandidateDetailPage.jsx`: the normal UI exposes Generate Offer only while the candidate stage is `interview` and no current offer is present.
+  - `backend/modules/recruitment/recruitment.routes.js`: `POST /offers` is available to an authenticated company user with Recruitment create permission.
+  - `backend/modules/recruitment/recruitment.controller.js`: the controller validates only that `candidateId` is present before calling `svc.createOffer`.
+  - `backend/modules/recruitment/recruitment.service.js`: `createOffer` checks candidate company ownership but does not reject candidate stages `joined` or `rejected`. It creates a generated offer and, whenever the current stage is not `offer`, updates the candidate stage to `offer`.
+  - In contrast, `moveStage` explicitly treats `joined` and `rejected` as terminal, and `declineOffer` explicitly rejects terminal candidates.
+- **Observed behavior:** A caller with the route permission can create an offer directly for a joined or rejected candidate; the service then moves that candidate back to `offer`. This bypasses the terminal-stage invariant enforced by the regular stage-transition path. The UI currently hides the action, but the API does not enforce the same invariant.
+- **Test coverage:** Inspected conversion and offer-related test surface does not establish a negative assertion that offer creation rejects joined/rejected candidates.
+- **Cross-layer disposition:** Independent state-transition deficiency; not a duplicate of AUD-REC-001.
+- **Status:** Open — audit finding only; no remediation performed.
+
+## 8. Schema, migration and conversion reconciliation
+
+- Current Prisma schema contains `employees.employee_code`, `candidate_documents.employee_id`, the composite company-scoped candidate/job/requisition/document relations, and `employee_onboarding_draft` with `company_id`, `created_by`, `employee_id`, `current_step`, `completed_steps`, `step1_data`, and `expires_at`.
+- Current `convertToEmployee` writes Employee fields that exist in the current Prisma Employee model and creates the onboarding draft using fields present in the current draft model. The previously noted GAP-0132 missing-Employee-field lead is therefore **not reproduced in the current Prisma schema/source mapping**.
+- `backend/db-migrations/20261210_candidate_employee_conversion.sql` adds the conversion link and onboarding/document tables, and creates company-scoped composite foreign keys. The inspected CI migration integration script applies this migration twice in an isolated schema and asserts same-company links succeed while cross-company links fail. This supports migration idempotence and tenant-reference enforcement for the tested migration path.
+- Candidate verification central schema is created by `20261210_candidate_verification_sessions.sql`; `20261216_candidate_verification_rls_policies.sql` applies tenant-scoped RLS and keeps consent events insert/select only. The service uses `withTenantRLS` for session operations.
+- **Parity limitation:** This audit inspected the canonical Prisma model definitions and the relevant operational/central SQL migrations plus the migration integration script. It did not execute a clean-install or upgrade migration against a live database (and no test was run, per analysis-only scope). Do not interpret source inspection as a runtime migration pass.
+
+## 9. Updated finding count and remaining closure work
+
+- Confirmed findings: **2** (P2: 2; P1: 0; P3: 0).
+- AUD-REC-001 — Upcoming-interview list lacks its 30-day upper bound.
+- AUD-REC-002 — Offer creation can reopen a terminal candidate stage.
+- Historical GAP-0132: not reproduced in current Prisma/source field mapping; migration/runtime parity is covered only to the extent described in Section 8.
+- Remaining closure work: finish detailed candidate pipeline and dashboard UI/API contract review; inspect all Recruitment-specific tests and relevant offer/interview concurrency cases; complete document-storage ownership/access and cleanup-path review; inspect central migration manifest/release inclusion for both candidate verification migrations and operational migration ordering; reconcile any overlap with existing privacy/identity and employee audit entries. Recruitment remains **in progress** until these checks and final evidence reconciliation are complete.
