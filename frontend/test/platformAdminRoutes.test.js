@@ -29,3 +29,8 @@ test('Platform Admin layout is nested behind the Platform Admin route guard', ()
     'Platform Admin layout must remain protected by RequirePlatformAdmin'
   );
 });
+
+test('Platform Admin logout redirects to the registered login route', () => {
+  assert.match(layoutSource, /logout\(\);\s*navigate\('\/login'\);/);
+  assert.doesNotMatch(layoutSource, /navigate\('\/admin\/login'\)/);
+});
