@@ -260,8 +260,13 @@ async function applyMigrations({ pool, target, schema, ledger, migrations }) {
       [schema + '.' + (TARGETS[target]?.baseline || '')]
     );
     if (!baselineExists.rows[0]?.table_name) throw new Error('MIGRATION_BASELINE_NOT_ADOPTED');
-    const baseline = await client.query('SELECT baseline_id, baseline_version FROM ' + baselineSql + ' ORDER BY adopted_at DESC LIMIT 1');
+    const baseline = await client.query('SELECT baseline_id, baseline_version, fingerprint FROM ' + baselineSql + ' ORDER BY adopted_at DESC LIMIT 1');
     if (!baseline.rows.length) throw new Error('MIGRATION_BASELINE_NOT_ADOPTED');
+    if (typeof baseline.rows[0].baseline_id !== 'string'
+        || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(baseline.rows[0].baseline_id)
+        || typeof baseline.rows[0].fingerprint !== 'string' || !/^[a-f0-9]{64}$/i.test(baseline.rows[0].fingerprint)) {
+      throw new Error('MIGRATION_BASELINE_RECORD_INVALID');
+    }
     await validateMigrationLedger(client, {
       schema, ledger: ledger || TARGETS[target]?.ledger || '',
       baselineVersion: baseline.rows[0].baseline_version, migrations,
