@@ -899,3 +899,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/shared/middleware/tenant.js::isMappedCustomDomainHost, enforceCustomDomainReadiness and the production tenant lookup, plus backend/test/tenant-domain-routing.test.js.
 - No DNS records, tenant mappings, production domains or tenant data were changed. No live routing request was sent. No application source or test was changed.
+
+## 36. Tenant Super Admin bootstrap-recovery approval and audit trace — 2026-12-31 (analysis-only)
+
+### AUD-SEC-010 — Public bootstrap recovery resets a tenant Super Admin using email possession alone, without the approved owner-authority approval or immutable audit event
+**Severity: P2 — recovery authority and accountability do not match the owner-approved GAP-0005 policy; source-confirmed.**
+
+- backend/modules/platform/platform.routes.js exposes public, rate-limited POST /admin-bootstrap/request and /admin-bootstrap/complete endpoints. backend/modules/platform/adminBootstrapRecovery.js issues a 20-minute single-use token to the registered admin email after checking a narrow failed-seed state, exact operational company mapping, active Super Admin user/role and inactive Central identity index.
+- The completion endpoint accepts the emailed token and a new password, updates the existing Operational Super Admin password, reactivates the tenant and Central identity index, and consumes the token. It does not require a recovery request approved by the company owner/authorized authority, a second authorized approver, or any recorded approval artifact.
+- Neither request issuance nor successful completion writes a platform_admin_audit_logs event. The recovery token table records token lifecycle but not the approval authority, approval evidence, stated reason or immutable actor/outcome history.
+- The narrow failed-provisioning preconditions, generic response, rate limiting, exact identity checks, 20-minute expiry, one-time token, email delivery and session token-version increment are positive safeguards. They do not replace the explicit owner-authority approval and full audit requirements already approved for GAP-0005 Super Admin recovery.
+- Required later action: align this special failed-seed recovery path with the approved GAP-0005 authority model. Require a registered-email proof plus owner/authorized-authority approval before password reset/reactivation, with dual-control or equivalent owner-defined approval evidence, reason, actor, timestamps and immutable audit events for request, approval, issuance, completion and failure. If this bootstrap-only path is intentionally exempt, obtain and record an explicit owner policy exception rather than assuming one.
+- Existing backend/test/admin-bootstrap-recovery-postgres.integration.test.js positively tests successful recovery with a short-lived email token, lease blocking, SMTP-failure token revocation, expiry, single-pending-token behavior and one-time completion. It does not test owner-authority approval or Platform Admin audit-event creation. The cardinality/domain tests likewise do not cover the approved recovery authority.
+- This finding is distinct from AUD-BOOT-001 (first production Platform Admin enrollment) and AUD-PA-033 (provisioning retry lease-start audit gap). It concerns recovery of an existing tenant Super Admin account through the public failed-seed bootstrap route.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/adminBootstrapRecovery.js, backend/modules/platform/platform.routes.js, backend/test/admin-bootstrap-recovery-postgres.integration.test.js and HRMS_Blueprint/44_SECURE_ADMIN_BOOTSTRAP_RECOVERY.md; compared behavior against the owner-approved GAP-0005 recovery policy.
+- No recovery request was submitted, no token was issued, no password was changed and no tenant was reactivated. No application source or test was changed.
