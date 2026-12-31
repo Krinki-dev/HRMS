@@ -48,10 +48,10 @@ Proceed serially, one GAP at a time:
 
 This is the execution order, not permission to bypass prerequisites. Keep completed/superseded/held/blocked GAPs visible in the ledger; do not re-edit source-corrected items without recorded residual evidence.
 
-## Current position — Batch 219
+## Current position — Batch 220
 
-**Active GAP:** GAP-0003 — source correction complete for the canonical Central and shared/dedicated-schema Operational baseline path.  
-**Verified code head:** `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`  
+**Active GAP:** GAP-0002 — Operational tenant isolation / RLS.  
+**Latest source correction commit:** `2db2f71b25be0fbb5339a6a438e433b566bb0497`  
 **Latest branch head before final handover refresh:** `ea68bbfb6ee05b3f20afd9a548b1f68f6c0ec636`
 
 ### Completed in Batch 217
@@ -92,3 +92,18 @@ Backend disposable PostgreSQL coverage includes clean Central/Operational bootst
 ## Next chat resume instruction
 
 Read this file, then read the current Master GAP Register and the latest Session Rules section. Refresh the PR #35 branch HEAD and current blob SHAs before any write. Treat GAP-0003 source correction as complete for the tested baseline path; preserve its separate production release blockers. When continuing, start GAP-0002 as the next serial item and do not reopen GAP-0003 absent new recorded evidence or owner instruction. Do not repeat analysis or ask the owner to restate these instructions.
+
+
+### Completed in Batch 220 — GAP-0002
+
+- Added same-company composite foreign keys from Shift Swap requests to requester/target employees and requester/target shifts.
+- Added the corresponding Prisma compound relations and the (company_id, id) unique key for shifts.
+- Added Operational migration 20270101000000_shift_swap_company_integrity.sql and registered it as migration 16. The migration is guarded for clean-install baseline compatibility and fails closed if existing rows violate company ownership.
+- Added regression assertions to backend/test/migration-manifests.test.js.
+- Changed paths: backend/prisma/schema.prisma, backend/db-migrations/operational/manifest.json, backend/db-migrations/operational/20270101000000_shift_swap_company_integrity.sql, backend/test/migration-manifests.test.js.
+- No tests, Prisma validation/generation, build, CI, database connection or migration were run manually. Automatic CI status must be checked at the exact updated head.
+- GAP-0002 remains OPEN / P0. This is one referential-integrity correction only; it does not close the 91-model matrix or implement Operational RLS.
+
+## Next correction step
+
+Continue GAP-0002 only. Use the existing recorded findings to make the next architecture-neutral source correction; do not implement tenant-specific runtime credentials or Operational RLS context until the owner-approved runtime-role design is explicitly confirmed. Do not advance to GAP-0102 or any later GAP.

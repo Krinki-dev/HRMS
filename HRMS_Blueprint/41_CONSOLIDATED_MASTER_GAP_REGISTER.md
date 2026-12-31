@@ -3262,3 +3262,12 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - No production/customer database, live infrastructure, deployment or customer data was accessed. No production migration was executed. PR #35 remains unmerged.
 
 **GAP-0003 status:** The code correction and disposable acceptance are complete for the canonical baseline path. Keep production rollout blocked until the dedicated-database migration-credential contract and separate production release approvals are satisfied. GAP-0002 was not started in this batch.
+
+
+## Batch 220 — GAP-0002 same-company Shift Swap referential integrity (2027-01-01)
+
+- Added composite PostgreSQL foreign keys so a Shift Swap request's company must match both employee references and both shift references. This closes a concrete cross-company reference gap without changing the approved tenant topology or relying on a session GUC.
+- Added the matching Prisma compound relations and the (company_id, id) unique key for shifts.
+- Registered the additive Operational migration 20270101000000_shift_swap_company_integrity.sql; catalog guards make it compatible with clean-install baselines generated from the current Prisma schema. Existing cross-company data causes the migration to fail closed rather than being silently rewritten.
+- Added manifest regression assertions and advanced the Operational manifest count from 15 to 16.
+- GAP-0002 / Issue #18 remains OPEN / P0. This correction covers Shift Swap references only; it does not prove the 91-model matrix, implement Operational RLS, or verify runtime-role isolation. No tests/Prisma generation/build/CI result is claimed in this batch. No database was connected or migrated.

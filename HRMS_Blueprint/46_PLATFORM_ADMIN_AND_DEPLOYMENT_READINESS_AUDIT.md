@@ -1247,3 +1247,13 @@ Backend disposable PostgreSQL coverage includes Central/Operational clean bootst
 - **AUD-DEPLOY-002 remains open:** dedicated-database/customer-managed targets do not yet have a separate per-target migration-credential contract; production preflight blocks those targets rather than using runtime credentials. Cross-target release atomicity/recovery and a production migration identity/role review remain separate release-governance work.
 - Disposable CI is not production acceptance. No production/customer database, live infrastructure, deployment, DNS/SSL, provider, payment, customer-data or destructive operation was accessed or performed. PR #35 remains unmerged.
 - No new GAP ID was created. GAP-0003 code correction is complete for the canonical Central and shared/dedicated-schema Operational baseline path; production rollout remains gated as above. GAP-0002 was not started in this batch.
+
+
+## 31. Batch 220 — GAP-0002 Shift Swap same-company database integrity (2027-01-01)
+
+- Corrected the source-confirmed Shift Swap cross-company reference weakness: shift_swap_requests.company_id is now part of the foreign keys to requester employee, target employee, requester shift and target shift.
+- Added shifts @@unique([company_id, id]) and corresponding compound Prisma relations.
+- Added the idempotent, fail-closed Operational migration 20270101000000_shift_swap_company_integrity.sql. It only adds missing named constraints; existing mismatched references prevent migration completion.
+- Registered the migration and added static manifest assertions. The Operational manifest now contains 16 ordered migrations.
+- This is a bounded referential-integrity correction, not an RLS/runtime-role implementation. GAP-0002 / Issue #18 remains P0/open until the 91-model ownership matrix, all data paths, Operational RLS, restricted runtime-role behavior and adversarial disposable PostgreSQL evidence are complete.
+- Tests, Prisma validation/generation, build and CI were not run manually in this batch. No database, production/customer environment or live infrastructure was accessed.

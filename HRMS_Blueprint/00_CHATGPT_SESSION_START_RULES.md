@@ -469,3 +469,10 @@ This section supersedes earlier instructions in this file that restricted work t
 ### Batch 219 owner authorization clarification
 
 - The owner explicitly authorized disposable/dummy-data trials for GAP-0003. This supersedes the earlier no-test-execution restriction in this section, but does not authorize production/customer database access, live migrations, deployment or any production infrastructure mutation.
+
+
+### Batch 220 — GAP-0002 source correction (2027-01-01)
+
+- Added same-company compound database references for Shift Swap employee and shift IDs, plus matching Prisma relations and a versioned Operational migration.
+- Updated the Operational manifest count to 16 and added static migration-manifest regression assertions.
+- This correction does not close GAP-0002 or establish RLS/runtime-role isolation. No manual tests, Prisma generation, build, CI dispatch/rerun, database access or migration execution were performed. Continue GAP-0002 serially on PR #35 only.
