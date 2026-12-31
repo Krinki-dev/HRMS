@@ -127,3 +127,12 @@
 - The page labels this action “Create & Process Payroll”; a second click after the draft is loaded is needed to reach the processing branch.
 
 **Evidence:** `frontend/src/pages/hr/HRPayroll.jsx::process mutation`, `backend/modules/payroll/payroll.controller.js::createRun`, `backend/shared/utils/response.js::sendSuccess`.
+
+### AUD-PAY-012 — Bonus add/remove is allowed on processed runs but does not update existing payslips or run totals
+**Severity: P2 — a bonus can be recorded or removed after processing while the payslip and net payout remain stale until a separate full reprocess.**
+
+- `addBonus` and `removeBonus` both allow run status `processed` as well as `draft`.
+- Bonus amounts are only incorporated into payslips when `processRun` builds its bonus map. The add/remove methods only insert/delete the `payroll_bonuses` row; they do not update the affected payslip's `other_earnings`, `net_salary` or the payroll run totals.
+- The modern `PayrollRunPage` has no bonus add/remove UI and, for a processed run, exposes Lock rather than a reprocess action. A direct API mutation can therefore succeed while the payroll review screen continues to show the old amount and the run can subsequently be locked with stale payslip totals.
+
+**Evidence:** `backend/modules/payroll/payroll.service.js::addBonus/removeBonus/processRun`, `backend/modules/payroll/payroll.routes.js::/runs/:runId/bonuses`, `frontend/src/pages/payroll/PayrollRunPage.jsx`.
