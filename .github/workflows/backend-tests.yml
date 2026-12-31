@@ -70,6 +70,10 @@ jobs:
         run: npx prisma db push --schema=prisma/central.prisma --skip-generate --accept-data-loss
       - name: Push tenant test schema
         run: npx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
+      - name: Verify full Operational clean-install baseline and migration manifest
+        env:
+          OPERATIONAL_FRESH_INSTALL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_operational_install_test?schema=public
+        run: node scripts/ci/operational-fresh-install.integration.js
       - name: Create restricted Operational application role
         run: node test/ci/grant-operational-test-role.js
       - name: Apply Aadhaar verification request flag migration twice (idempotency)
