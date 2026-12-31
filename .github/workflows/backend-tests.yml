@@ -116,6 +116,8 @@ jobs:
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20261227090000_asset_fnf_recovery_finance_approval.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20261227090000_asset_fnf_recovery_finance_approval.sql
       - name: Apply TDS declaration company ownership migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101020000_tds_declaration_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101020000_tds_declaration_company_integrity.sql
+      - name: Apply FnF settlement company ownership migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101023000_fnf_settlement_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101023000_fnf_settlement_company_integrity.sql
       - name: Apply employee photo-consent migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261222_employee_photo_consent.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261222_employee_photo_consent.sql
       - name: Apply tenant refresh-token replay guard twice (idempotency)
