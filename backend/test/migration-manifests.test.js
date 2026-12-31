@@ -36,5 +36,10 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const leaveEncashmentIntegrity = operational.find((item) => item.name === '20270101010000_leave_encashment_company_integrity.sql');
   assert.ok(leaveEncashmentIntegrity, 'leave encashment company ownership migration must be registered');
   for (const constraint of ['leave_encashments_company_employee_fk', 'leave_encashments_company_leave_type_fk', 'leave_encashments_payslip_employee_fk']) assert.ok(leaveEncashmentIntegrity.sql.includes(constraint), `missing leave encashment constraint: ${constraint}`);
+  const payrollBonusIntegrity = operational.find((item) => item.name === '20270101013000_payroll_bonus_company_integrity.sql');
+  assert.ok(payrollBonusIntegrity, 'payroll bonus company ownership migration must be registered');
+  for (const constraint of ['payroll_bonuses_company_run_fk', 'payroll_bonuses_company_employee_fk']) assert.ok(payrollBonusIntegrity.sql.includes(constraint), `missing payroll bonus constraint: ${constraint}`);
+  assert.ok(payrollBonusIntegrity.sql.includes('REFERENCES payroll_runs (company_id, id)'));
+  assert.ok(payrollBonusIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
   assert.ok(operational.every((item) => !/\bpublic\./i.test(item.sql)), 'Operational migrations must honor the target schema search_path');
 });
