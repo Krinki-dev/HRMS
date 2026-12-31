@@ -238,7 +238,7 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
   const result = classifyTenantTables({
     tables: [
       'employees', 'leave_types', 'users', 'payroll_runs',
-      'leave_applications', 'regularization_requests', 'compoff_records',
+      'leave_applications', 'regularization_requests', 'leave_encashments', 'compoff_records',
       'tds_declarations', 'temp_auth_tokens', 'payroll_bonuses',
     ],
     columns: [
@@ -246,6 +246,8 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
       { table_name: 'leave_types', column_name: 'company_id' },
       { table_name: 'users', column_name: 'company_id' },
       { table_name: 'payroll_runs', column_name: 'company_id' },
+      { table_name: 'regularization_requests', column_name: 'company_id' },
+      { table_name: 'leave_encashments', column_name: 'company_id' },
     ],
     foreignKeys: [
       { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
@@ -257,8 +259,8 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
 
   assert.equal(result.leave_applications.scope, 'dependent');
   assert.deepEqual(result.leave_applications.via, ['employees']);
-  assert.equal(result.regularization_requests.scope, 'dependent');
-  assert.deepEqual(result.regularization_requests.via, ['employees']);
+  assert.equal(result.regularization_requests.scope, 'direct');
+  assert.equal(result.leave_encashments.scope, 'direct');
   assert.equal(result.compoff_records.scope, 'dependent');
   assert.deepEqual(result.compoff_records.via, ['employees']);
   assert.equal(result.tds_declarations.scope, 'dependent');

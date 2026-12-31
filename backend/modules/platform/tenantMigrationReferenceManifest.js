@@ -194,10 +194,10 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'leave_encashments',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['company_id', 'leave_type_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational reference ledger; employee and leave type must share the same company. Payslip pairing remains deferred.',
+    evidence: 'Batch 222 composite Prisma/PostgreSQL FKs bind encashment company_id to both the same-company employee and leave type; retained as a migration inventory cross-reference check.',
   },
   {
     id: 'training_nominations.employee_id+training_id',
@@ -355,9 +355,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'regularization_requests',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Active Attendance request lifecycle; the request inherits tenant ownership from its employee.',
+    evidence: 'Batch 221 composite Prisma/PostgreSQL FK binds request company_id and employee_id to the same company employee; retained as a migration inventory cross-reference check.',
   },
   {
     id: 'compoff_records.employee_id',
@@ -462,7 +462,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: true,
-    evidence: 'Operational schema: optional leave-encashment payslip must belong to the encashment employee.',
+    evidence: 'Batch 222 composite Prisma/PostgreSQL FK enforces that an optional leave-encashment payslip belongs to the same employee.'
   },
   {
     id: 'expense_claims.payslip_id->payslips.employee_id',

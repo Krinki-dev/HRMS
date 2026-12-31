@@ -479,9 +479,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "regularization_requests",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Batch 221: direct company_id plus composite Employee FK; Attendance/notification lifecycle and restricted-role verification remain open"
   },
   {
     name: "compoff_records",
@@ -491,9 +491,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "leave_encashments",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration covers foreign employee/leave-type references, payslip linking, reprocessing and cross-company corruption; process/delete preflight now reads identifiers only before ownership validation; full lifecycle and catalog proof remains open"
+    disposition: "Batch 222: direct company_id plus composite same-company Employee and Leave Type FKs and employee-bound Payslip FK; full payroll lifecycle, RLS and catalog proof remain open"
   },
   {
     name: "payroll_bonuses",
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '4e82793d6857bc43f16342ebae020ab146cd5e44',
-  operationalMatrixBlob: '38c685d36731bec157da41aca0efafa899667654',
+  operationalSchemaBlob: 'fd8dac46472e713a27363ddd62626f51acfe2cd9',
+  operationalMatrixBlob: 'c5060c55216c76d5c956792e1d9958a89f6ddd90',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 40, dependent: 36, schema_unlinked: 14, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 42, dependent: 42, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
