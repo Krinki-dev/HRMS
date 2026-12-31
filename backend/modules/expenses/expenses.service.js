@@ -210,12 +210,12 @@ const expensesService = {
       const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
       if (!ownership) throw new Error('NOT_FOUND');
       const claim = await tx.expense_claims.findFirst({
-        where: { id: claimId, employee_id: ownership.employee_id },
+        where: { id: claimId, company_id: companyId, employee_id: ownership.employee_id },
       });
       if (!claim) throw new Error('NOT_FOUND');
 
       const claimed = await tx.expense_claims.updateMany({
-        where: { id: claimId, employee_id: ownership.employee_id, status: 'pending' },
+        where: { id: claimId, company_id: companyId, employee_id: ownership.employee_id, status: 'pending' },
         data: {
           status: 'rejected',
           approved_by: approverId,
