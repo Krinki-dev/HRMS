@@ -181,7 +181,7 @@ test('current Central and Operational manifests resolve every migration and pres
   const operational = readMigrationFiles(path.join(root, 'operational'));
   const central = readMigrationFiles(path.join(root, 'central'));
   assert.equal(operational.length, 15);
-  assert.equal(central.length, 20);
+  assert.equal(central.length, 21);
 
   const identityPrerequisiteIndex = central.findIndex((migration) => migration.name === '20261208000000_tenant_operational_company_id_prerequisite.sql');
   const bootstrapTokensIndex = central.findIndex((migration) => migration.name === '20261208000100_platform_admin_bootstrap_tokens.sql');
