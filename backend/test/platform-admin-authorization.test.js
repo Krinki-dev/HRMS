@@ -112,6 +112,19 @@ test('guarded manual provisioning retry is registered behind the admin router gu
   assert.ok(guardIndex >= 0 && guardIndex < routeIndex, 'Platform Admin guard must precede provisioning recovery');
 });
 
+test('backup retention hold routes are protected by the Platform Admin guard', () => {
+  const router = require('../modules/platform/plans.routes');
+  const place = router.stack.filter((layer) => layer.route?.path === '/admin/backup-retention/:tenantId/holds');
+  const release = router.stack.filter((layer) => layer.route?.path === '/admin/backup-retention/:tenantId/holds/:holdId/release');
+  assert.equal(place.length, 1);
+  assert.equal(release.length, 1);
+  for (const layer of [...place, ...release]) {
+    const handlers = layer.route.stack.map((item) => item.name);
+    assert.ok(handlers.includes('auth'));
+    assert.ok(handlers.includes('requirePlatformAdmin'));
+  }
+});
+
 test('plan administration routes use the shared Central identity guard', () => {
   const router = require('../modules/platform/plans.routes');
   const guard = requirePlatformAdmin;
