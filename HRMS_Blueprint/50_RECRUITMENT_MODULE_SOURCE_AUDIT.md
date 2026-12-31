@@ -6,7 +6,7 @@
 - **Branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`
 - **Baseline commit:** `863615f768d704d326fcd2295fa256ed65003e78`
 - **Mode:** Source-deficiency analysis only.
-- **Status:** In progress — initial cross-layer pass.
+- **Status:** Source analysis complete — findings checkpointed; no remediation or runtime test execution performed.
 - **Scope:** Requisitions and approvals; job postings; candidate records and pipeline; interviews and interviewer feedback; offers; candidate onboarding invitations, consent, document upload and secure document access; candidate identity-verification links; Candidate-to-Employee conversion; frontend/API/service/schema/migration/test parity.
 - **Execution boundary:** No code correction, feature implementation, test execution, schema/migration edit, database write, deployment, or production operation is authorized or performed by this audit.
 
@@ -87,10 +87,20 @@ Recruitment may be marked source-analysis complete only after all remaining surf
 - Candidate verification central schema is created by `20261210_candidate_verification_sessions.sql`; `20261216_candidate_verification_rls_policies.sql` applies tenant-scoped RLS and keeps consent events insert/select only. The service uses `withTenantRLS` for session operations.
 - **Parity limitation:** This audit inspected the canonical Prisma model definitions and the relevant operational/central SQL migrations plus the migration integration script. It did not execute a clean-install or upgrade migration against a live database (and no test was run, per analysis-only scope). Do not interpret source inspection as a runtime migration pass.
 
-## 9. Updated finding count and remaining closure work
+## 9. Final test and cross-layer review
+
+- Reviewed Recruitment frontend pages: `RecruitmentDashboard.jsx`, `RequisitionsPage.jsx`, `JobsInterviewsPages.jsx`, `CandidatePipelinePage.jsx`, `CandidateDetailPage.jsx`, `CandidateOnboardingPage.jsx`, and `CandidateVerificationPage.jsx`, together with `recruitmentApi.js`.
+- Reviewed the Recruitment route/controller/service surfaces, Prisma models, operational and central migration manifests, candidate conversion and verification SQL migrations, and the candidate-onboarding migration integration script.
+- Reviewed Recruitment tests: `recruitment-candidate-conversion.test.js`, `recruitment-ownership.test.js`, `recruitment-company-ownership.integration.test.js`, `recruitment-interview-company-ownership.integration.test.js`, `recruitment-interviewer-company-ownership.integration.test.js`, `candidate-onboarding-service.test.js`, `candidate-onboarding-routes.test.js`, `candidate-verification-link.test.js`, and `recruitment-onboarding-invite-revocation.test.js`.
+- Confirmed both candidate-verification central migrations are present in the central manifest in dependency order, and candidate conversion migration is present in the operational manifest.
+- Test coverage gap for AUD-REC-002: the inspected test set covers offer acceptance/decline and cross-company isolation, but does not assert that `createOffer` rejects candidates in terminal `joined` or `rejected` stages.
+- Positive controls retained: requisition creator/approver separation and pending-state compare-and-set; revalidation of organization references at approval/posting; company-scoped candidate/job ownership; candidate-stage transition guards; interviewer ownership and assignment checks; offer decision compare-and-set; conversion transaction/idempotency; onboarding token hashing, consent gating, malware scanning, archive/path/size checks, row-locked quota and finalization; private company object-prefix validation and fail-closed sensitive-document access audit; verification session tenant RLS and append-only consent events.
+- No tests were executed. No live database, production service, deployment or customer data was accessed or changed. Migration parity is source-reviewed, not runtime-certified.
+
+## 10. Updated finding count and closure
 
 - Confirmed findings: **2** (P2: 2; P1: 0; P3: 0).
 - AUD-REC-001 — Upcoming-interview list lacks its 30-day upper bound.
 - AUD-REC-002 — Offer creation can reopen a terminal candidate stage.
 - Historical GAP-0132: not reproduced in current Prisma/source field mapping; migration/runtime parity is covered only to the extent described in Section 8.
-- Remaining closure work: finish detailed candidate pipeline and dashboard UI/API contract review; inspect all Recruitment-specific tests and relevant offer/interview concurrency cases; complete document-storage ownership/access and cleanup-path review; inspect central migration manifest/release inclusion for both candidate verification migrations and operational migration ordering; reconcile any overlap with existing privacy/identity and employee audit entries. Recruitment remains **in progress** until these checks and final evidence reconciliation are complete.
+- Source-analysis closure: **complete** for the bounded Recruitment surface listed in this document. Two source-confirmed findings remain open for a future separately authorized correction batch. This completion means analysis/checkpointing only; it is not defect remediation, test-pass certification, production-readiness approval, or release authorization.
