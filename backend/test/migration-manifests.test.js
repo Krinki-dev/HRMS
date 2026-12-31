@@ -11,7 +11,7 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
   assert.equal(central.length, 22);
-  assert.equal(operational.length, 15);
+  assert.equal(operational.length, 16)
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
   assert.ok(central.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
@@ -19,5 +19,15 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   assert.ok(!central.some((item) => item.name.includes('inventory')));
   assert.ok(!central.some((item) => item.name.includes('classification_preview')));
   assert.ok(operational.some((item) => item.name.includes('asset_fnf_recovery_finance_approval')));
+  const shiftSwapIntegrity = operational.find((item) => item.name === '20270101000000_shift_swap_company_integrity.sql');
+  assert.ok(shiftSwapIntegrity, 'same-company Shift Swap integrity migration must be registered');
+  for (const constraint of [
+    'shift_swap_requester_employee_company_fk',
+    'shift_swap_target_employee_company_fk',
+    'shift_swap_requester_shift_company_fk',
+    'shift_swap_target_shift_company_fk',
+  ]) assert.ok(shiftSwapIntegrity.sql.includes(constraint), `missing same-company constraint: ${constraint}`);
+  assert.ok(shiftSwapIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
+  assert.ok(shiftSwapIntegrity.sql.includes('REFERENCES shifts (company_id, id)'));
   assert.ok(operational.every((item) => !/\bpublic\./i.test(item.sql)), 'Operational migrations must honor the target schema search_path');
 });

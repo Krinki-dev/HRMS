@@ -390,6 +390,7 @@ model shifts {
   target_shift_swaps shift_swap_requests[] @relation("ShiftSwapTargetShift")
   employee_shift_overrides employee_shift_overrides[]
 
+  @@unique([company_id, id])
   @@index([company_id])
 }
 
@@ -1822,10 +1823,10 @@ model shift_swap_requests {
   updated_at            DateTime @updatedAt
 
   company            companies @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  requester_employee employees @relation("ShiftSwapRequester", fields: [requester_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  target_employee    employees @relation("ShiftSwapTarget", fields: [target_employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  requester_shift    shifts    @relation("ShiftSwapRequesterShift", fields: [requester_shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  target_shift       shifts    @relation("ShiftSwapTargetShift", fields: [target_shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requester_employee employees @relation("ShiftSwapRequester", fields: [company_id, requester_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  target_employee    employees @relation("ShiftSwapTarget", fields: [company_id, target_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  requester_shift    shifts    @relation("ShiftSwapRequesterShift", fields: [company_id, requester_shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  target_shift       shifts    @relation("ShiftSwapTargetShift", fields: [company_id, target_shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
   overrides          employee_shift_overrides[]
 
   @@index([company_id, status, shift_date])

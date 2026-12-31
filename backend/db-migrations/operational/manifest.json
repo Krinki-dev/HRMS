@@ -60,6 +60,10 @@
     {
       "name": "20261229113000_leave_policy_versions.sql",
       "file": "20261229113000_leave_policy_versions.sql"
+    },
+    {
+      "name": "20270101000000_shift_swap_company_integrity.sql",
+      "file": "20270101000000_shift_swap_company_integrity.sql"
     }
   ]
 }
