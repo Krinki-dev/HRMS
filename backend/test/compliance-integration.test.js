@@ -108,7 +108,7 @@ test('compliance.service — company-scoped payroll lookups (no cross-company/cr
   });
 
   await db.tds_declarations.create({
-    data: { employee_id: empB.id, financial_year: '2026-2027' },
+    data: { company_id: companyB.id, employee_id: empB.id, financial_year: '2026-2027' },
   });
 
   t.after(async () => {
