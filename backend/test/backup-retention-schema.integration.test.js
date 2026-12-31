@@ -86,6 +86,54 @@ test('Central backup-retention migration adds SQL-owned constraints and RLS to P
       assert.ok(rows[0].policyname, `RLS policy must exist for ${table}`);
     }
 
+    await client.query(`
+      DO $role$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hrms_backup_retention_test') THEN
+          CREATE ROLE hrms_backup_retention_test NOLOGIN;
+        END IF;
+      END;
+      $role$;
+    `);
+    await client.query('GRANT USAGE ON SCHEMA public TO hrms_backup_retention_test');
+    await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON public.backup_retention_holds TO hrms_backup_retention_test');
+    await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON public.backup_retention_archive_evidence TO hrms_backup_retention_test');
+    const tenantRows = await client.query('SELECT id FROM public.tenants ORDER BY created_at LIMIT 1');
+    assert.ok(tenantRows.rows.length, 'Central test database must contain a tenant fixture');
+    const tenantId = tenantRows.rows[0].id;
+
+    await client.query('BEGIN');
+    try {
+      await client.query('SET LOCAL ROLE hrms_backup_retention_test');
+      await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'false', true)");
+      await client.query('SAVEPOINT denied_retention_write');
+      await assert.rejects(
+        client.query(`
+          INSERT INTO public.backup_retention_holds (tenant_id, reason, placed_by)
+          VALUES ($1::uuid, 'Authorized legal preservation hold', 'audit-test')
+        `, [tenantId]),
+        /row-level security policy/i
+      );
+      await client.query('ROLLBACK TO SAVEPOINT denied_retention_write');
+
+      await client.query("SELECT set_config('jwt.claims.is_platform_admin', 'true', true)");
+      const hold = await client.query(`
+        INSERT INTO public.backup_retention_holds (tenant_id, reason, placed_by)
+        VALUES ($1::uuid, 'Authorized legal preservation hold', 'audit-test')
+        RETURNING id
+      `, [tenantId]);
+      const archive = await client.query(`
+        INSERT INTO public.backup_retention_archive_evidence
+          (tenant_id, backup_year, provider, artifact_id, sha256)
+        VALUES ($1::uuid, 2026, 'hrms', 'retention-test-artifact', repeat('a', 64))
+        RETURNING id
+      `, [tenantId]);
+      assert.equal(hold.rowCount, 1);
+      assert.equal(archive.rowCount, 1);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+
     const activeIndex = await client.query(`
       SELECT indexdef
       FROM pg_indexes
