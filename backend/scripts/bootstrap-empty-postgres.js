@@ -95,6 +95,39 @@ function buildBaselineId(target, schema, baselineSql, migrations) {
   return 'clean-' + digest.slice(0, 48);
 }
 
+async function validateExistingBaseline(client, schema, definition, migrations, record) {
+  if (!record || typeof record.baseline_id !== 'string'
+      || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(record.baseline_id)
+      || typeof record.fingerprint !== 'string' || !/^[a-f0-9]{64}$/i.test(record.fingerprint)) {
+    throw new Error('MIGRATION_BASELINE_RECORD_INVALID');
+  }
+  if (record.baseline_version !== 'baseline'
+      && !migrations.some((migration) => migration.name === record.baseline_version)) {
+    throw new Error('MIGRATION_BASELINE_VERSION_UNKNOWN');
+  }
+  const ledgerTable = await client.query('SELECT to_regclass($1) AS table_name', [schema + '.' + definition.ledger]);
+  if (!ledgerTable.rows[0]?.table_name) throw new Error('MIGRATION_BASELINE_LEDGER_MISSING');
+  const ledger = await client.query(
+    'SELECT migration_name, checksum FROM ' + quoteIdentifier(schema) + '.' + quoteIdentifier(definition.ledger)
+  );
+  const known = new Map(migrations.map((migration) => [migration.name, migration.checksum]));
+  const recorded = new Map();
+  for (const row of ledger.rows) {
+    if (!known.has(row.migration_name) || String(row.checksum).trim() !== known.get(row.migration_name)) {
+      throw new Error('MIGRATION_BASELINE_LEDGER_DRIFT: ' + row.migration_name);
+    }
+    recorded.set(row.migration_name, String(row.checksum).trim());
+  }
+  if (record.baseline_version !== 'baseline') {
+    for (const migration of migrations.filter((entry) => entry.name <= record.baseline_version)) {
+      if (recorded.get(migration.name) !== migration.checksum) {
+        throw new Error('MIGRATION_BASELINE_LEDGER_INCOMPLETE: ' + migration.name);
+      }
+    }
+  }
+  return record;
+}
+
 async function bootstrapEmptyTarget({
   config,
   poolFactory,
@@ -123,15 +156,16 @@ async function bootstrapEmptyTarget({
     const baselineTable = await client.query('SELECT to_regclass($1) AS table_name', [schema + '.' + definition.baseline]);
     if (baselineTable.rows[0]?.table_name) {
       const records = await client.query(
-        'SELECT baseline_id, baseline_version FROM ' + baselineSqlName + ' ORDER BY adopted_at DESC LIMIT 1'
+        'SELECT baseline_id, baseline_version, fingerprint FROM ' + baselineSqlName + ' ORDER BY adopted_at DESC LIMIT 1'
       );
       if (!records.rows.length) throw new Error('MIGRATION_BASELINE_RECORD_MISSING');
+      const existingBaseline = await validateExistingBaseline(client, schema, definition, migrations, records.rows[0]);
       client.release();
       client = null;
       const result = await apply({
         pool, target, schema, ledger: definition.ledger, migrations,
       });
-      return { target, schema, bootstrapped: false, baselineId: records.rows[0].baseline_id, ...result };
+      return { target, schema, bootstrapped: false, baselineId: existingBaseline.baseline_id, ...result };
     }
 
     if (await schemaHasUserObjects(client, schema)) {
@@ -203,6 +237,7 @@ module.exports = {
   createOperationalBaselineSql,
   loadBaselineSql,
   buildBaselineId,
+  validateExistingBaseline,
   bootstrapEmptyTarget,
   main,
 };
