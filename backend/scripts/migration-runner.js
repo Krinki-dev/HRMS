@@ -8,13 +8,15 @@ const TARGETS = Object.freeze({
   central: {
     ledger: 'hrms_central_schema_migrations',
     baseline: 'hrms_central_schema_baselines',
-    urlVariables: ['CENTRAL_DIRECT_URL', 'CENTRAL_DATABASE_URL'],
+    urlVariables: ['CENTRAL_DATABASE_DIRECT_URL', 'CENTRAL_DIRECT_URL', 'CENTRAL_DATABASE_URL'],
+    schemaVariables: ['CENTRAL_MIGRATION_SCHEMA'],
     schemaRequired: false,
   },
   operational: {
     ledger: 'hrms_operational_schema_migrations',
     baseline: 'hrms_operational_schema_baselines',
     urlVariables: ['OPERATIONAL_DIRECT_URL', 'DEV_TENANT_DIRECT_URL', 'DEV_TENANT_DATABASE_URL'],
+    schemaVariables: ['OPERATIONAL_MIGRATION_SCHEMA'],
     schemaRequired: true,
   },
 });
@@ -24,12 +26,13 @@ function quoteIdentifier(value) {
   return '"' + value.replace(/"/g, '""') + '"';
 }
 
-function resolveTarget(target, env = process.env) {
+function resolveTarget(target, env = process.env, schemaOverride) {
   const definition = TARGETS[target];
   if (!definition) throw new Error('MIGRATION_TARGET_REQUIRED');
   const connectionString = definition.urlVariables.map((key) => env[key]).find((value) => typeof value === 'string' && value.trim());
   if (!connectionString) throw new Error('MIGRATION_DATABASE_URL_REQUIRED');
-  const schema = target === 'central' ? (env.MIGRATION_SCHEMA || 'public') : env.MIGRATION_SCHEMA;
+  const configuredSchema = definition.schemaVariables.map((key) => env[key]).find((value) => typeof value === 'string' && value.trim());
+  const schema = schemaOverride || configuredSchema || (target === 'central' ? 'public' : undefined);
   if (definition.schemaRequired && !schema) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
   quoteIdentifier(schema);
   return { target, connectionString, schema, ledger: definition.ledger };
@@ -256,8 +259,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     return [key, value.length ? value.join('=') : true];
   }));
   const target = args.target || env.MIGRATION_TARGET;
-  if (args.schema) env.MIGRATION_SCHEMA = args.schema;
-  const config = resolveTarget(target, env);
+  const config = resolveTarget(target, env, args.schema);
   const directory = path.resolve(__dirname, '../db-migrations', config.target);
   const { Pool } = require('pg');
   const pool = new Pool({ connectionString: config.connectionString, max: 1 });
