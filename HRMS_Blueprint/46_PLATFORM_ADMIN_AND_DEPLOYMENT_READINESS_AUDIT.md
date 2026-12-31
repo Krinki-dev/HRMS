@@ -882,3 +882,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/shared/utils/backupService.js::hasActiveBackupRetentionHold, cleanHrmsStorageBackups, cleanOldBackups; backend/modules/platform/plans.routes.js hold placement; backend/test/backup-managed-storage.test.js and backend/test/backup-retention-schema.integration.test.js.
 - No cleanup job was run, no backup artifact was deleted, no legal hold was placed or released, and no external backup provider was contacted. No application source or test was changed.
+
+## 35. Custom-domain alias normalization and ownership-gate trace — 2026-12-31 (analysis-only)
+
+### AUD-DNS-002 — Double-escaped alias regex can bypass custom-domain readiness for the hrms-prefixed host
+**Severity: P2 — custom-domain DNS/HTTPS readiness is not consistently enforced for an alias route; source-confirmed.**
+
+- backend/shared/middleware/tenant.js::isMappedCustomDomainHost attempts to normalize www., hrms. and www.hrms. aliases with regex literals whose source contains a doubled backslash before the dot (for example /^www\\./ and /^hrms\\./). Those expressions match a literal backslash followed by any character rather than the intended literal dot. A direct runtime check confirms the doubled-escaped www pattern does not match www.example.com and leaves the host unchanged.
+- In the production Central tenant lookup, the SQL predicate separately supports an hrms-prefixed alias by stripping the leading hrms. from the request hostname and comparing the remainder to tenants.custom_domain. Thus a request to hrms.example.com can retrieve the tenant mapped to example.com.
+- After retrieval, enforceCustomDomainReadiness calls isMappedCustomDomainHost. Because the hrms. regex does not strip the prefix, the helper returns null for this alias and the readiness function immediately returns true without checking persisted DNS verification or calling verifyTenantDomainRequest. This creates a route around the custom-domain ownership/HTTPS readiness gate for the hrms-prefixed alias.
+- The same double-escaped www. pattern also prevents the intended www.example.com alias normalization, so that alias may fail tenant resolution instead of mapping to example.com. The behavior is asymmetric: the hrms. alias can resolve but skip readiness; www. alias generally fails to resolve.
+- Required later action: correct the regex literals to match literal dots, centralize host-alias normalization so the SQL lookup and readiness gate use the same canonical result, and fail closed whenever a request was resolved through a custom-domain alias but cannot be proven to map to the verified canonical domain. Add integration tests for canonical, www., hrms. and www.hrms. hosts with DNS unverified, verified, and HTTPS not ready states.
+- backend/test/tenant-domain-routing.test.js currently tests managed subdomain extraction and exclusion of arbitrary custom hosts; it does not exercise custom-domain alias resolution or the readiness gate.
+- This finding is distinct from AUD-DNS-001 (missing SSL lifecycle/readiness provisioning path). AUD-DNS-002 concerns a concrete alias-normalization defect that can bypass the existing DNS/HTTPS gate.
+
+### Evidence and verification boundary
+- Inspected backend/shared/middleware/tenant.js::isMappedCustomDomainHost, enforceCustomDomainReadiness and the production tenant lookup, plus backend/test/tenant-domain-routing.test.js.
+- No DNS records, tenant mappings, production domains or tenant data were changed. No live routing request was sent. No application source or test was changed.
