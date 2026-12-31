@@ -96,10 +96,20 @@ test('platform audit log endpoint is registered behind the admin router guard', 
   assert.equal(routes.length, 1, 'platform audit log endpoint must be registered exactly once');
 });
 
-test('read-only provisioning recovery queue is registered behind the admin router guard', () => {
+test('provisioning recovery queue is registered behind the admin router guard', () => {
   const router = require('../modules/platform/admin.routes');
   const routes = router.stack.filter((layer) => layer.route?.path === '/provisioning-queue');
   assert.equal(routes.length, 1, 'provisioning recovery queue endpoint must be registered exactly once');
+});
+
+test('guarded manual provisioning retry is registered behind the admin router guard', () => {
+  const router = require('../modules/platform/admin.routes');
+  const routes = router.stack.filter((layer) => layer.route?.path === '/provisioning-queue/:id/retry');
+  assert.equal(routes.length, 1, 'manual provisioning recovery endpoint must be registered exactly once');
+  assert.equal(Boolean(routes[0].route.methods?.post), true, 'manual provisioning recovery must use POST');
+  const guardIndex = router.stack.findIndex((layer) => layer.name === 'requirePlatformAdmin');
+  const routeIndex = router.stack.indexOf(routes[0]);
+  assert.ok(guardIndex >= 0 && guardIndex < routeIndex, 'Platform Admin guard must precede provisioning recovery');
 });
 
 test('plan administration routes use the shared Central identity guard', () => {
