@@ -1085,3 +1085,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/subscription.controller.js::getTenantPricing, backend/modules/platform/payment.controller.js::createSubscriptionOrder, backend/modules/platform/modulePricing.js, frontend/src/pages/platform/BillingConfigTab.jsx and the tenant registration/trial capacity writes.
 - No tenant employee data was queried, no billing preview was generated and no checkout was created. No application source or test was changed.
+
+## 47. Manual activation storage-tier versus plan-policy trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-048 — Manual tenant activation accepts shared storage for a paid plan, bypassing the paid storage gate
+**Severity: P2 — Platform Admin can reactivate a paid tenant on a storage tier that the paid checkout guard rejects; source-confirmed policy inconsistency.**
+
+- Owner-approved GAP-0004 requires Free/Trial tenants to use shared database/schema, Standard Paid tenants to use separate schemas in the PostgreSQL cluster, and Enterprise/Premium tenants to use dedicated databases.
+- backend/modules/platform/tenantActivationPolicy.js::assertManualTenantActivationAllowed validates storage readiness and membership in the broad ALLOWED_STORAGE_TIERS set, which includes shared, dedicated_schema and dedicated_database. It does not inspect tenant.plan or enforce a plan-to-storage-tier mapping.
+- backend/modules/platform/admin.routes.js::POST /tenants/:id/activate selects the tenant plan and storage tier, calls assertManualTenantActivationAllowed, then resolves the storage target and activates the tenant. It does not call paidStorageGuard.isPaidStorageReady for paid tenants.
+- The paid checkout path does enforce isPaidStorageReady, which rejects shared storage for paid plans. The manual activation policy therefore permits a state that the paid subscription path explicitly refuses. A suspended tenant with plan set to a paid slug, storage_tier='shared', storage_status='ready' and setup complete passes the current activation policy and can be reactivated on shared storage.
+- Existing backend/test/tenant-activation-policy.test.js uses a shared-storage fixture and asserts that it is activatable without supplying or testing the tenant plan. This test encodes the broad tier allowance but does not cover the owner-approved plan/tier matrix.
+- Required later action: make activation policy plan-aware and reuse the same plan/storage-tier compatibility function as paid checkout. Free/Trial may use shared; Standard Paid must use dedicated_schema; Enterprise/Premium must use dedicated_database (with the approved customer-owned database exceptions). Add tests for every plan/tier pair and ensure the UI disables activation when the tier is incompatible.
+- This finding is distinct from AUD-PA-031 (activation control visibility for otherwise ineligible suspended tenants) and AUD-PA-007 (automated paid-tier migration/cutover remains incomplete). AUD-PA-048 is a server-side policy bypass if an incompatible paid/shared state is present.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/tenantActivationPolicy.js, backend/modules/platform/admin.routes.js::POST /tenants/:id/activate, backend/modules/platform/paidStorageGuard.js and backend/test/tenant-activation-policy.test.js; compared the behavior with the owner-approved GAP-0004 storage matrix.
+- No tenant was activated, no storage target was connected and no production data was changed. No application source or test was changed.
