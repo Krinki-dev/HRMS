@@ -308,3 +308,13 @@
 - The Leave policy model/blueprint supports monthly, quarterly, yearly and one-time frequencies, but the active service has no quarterly period calculation or quarter idempotency key.
 
 **Evidence:** `backend/modules/leave/leave.service.js::manualAccrue`, `backend/prisma/schema.prisma::leave_types.accrual_type`, `HRMS_Blueprint/14_LEAVE_FLOWS.md`.
+
+### AUD-LEAVE-012 — Leave Type create/update accepts invalid numeric and enum policy values without server-side validation
+**Severity: P1 — malformed policy values can disable eligibility/document checks or corrupt leave accrual balances.**
+
+- `createLeaveType` and `updateLeaveType` feed request values into `buildLeavePolicySnapshot`, which performs numeric coercion but no finite/range validation and no enum validation.
+- Negative `accrual_days` is accepted and later applied as a negative increment to accrued balances. Negative `advance_notice_days` can effectively disable notice checks; negative/invalid duration limits can break application validation.
+- Unsupported `document_required` values fall through the application logic as “no document required”; unsupported `gender_specific` values fall through as unrestricted; unsupported `accrual_type` values are treated as yearly by the accrual service.
+- The Leave Type routes enforce HR policy-admin role and audit the mutation, but do not validate these policy contracts before versioning/persisting them.
+
+**Evidence:** `backend/modules/leave/leave.service.js::buildLeavePolicySnapshot/createLeaveType/updateLeaveType/apply/manualAccrue`, `backend/modules/leave/leave.routes.js::/types`, `backend/prisma/schema.prisma::leave_types`.
