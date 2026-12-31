@@ -950,3 +950,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/admin/PricingManager.jsx::PlanModal, backend/modules/platform/plans.service.js::savePlan, backend/modules/platform/subscription.controller.js::activateFreePlan and backend/modules/platform/subscriptionEntitlements.js::buildFreePlanEntitlements.
 - No plan catalog was changed and no Free-plan activation was attempted. No application source or test was changed.
+
+## 39. Trial-plan catalog validation and onboarding activation trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-039 — Plan catalog accepts trial-eligible configurations that the trial activation endpoint rejects
+**Severity: P2 — Platform Admin can publish a plan that appears trial-eligible but cannot be activated for a tenant; source-confirmed.**
+
+- PricingManager allows an administrator to set Trial eligible=true while leaving Trial days at 0, and also permits a blank base price (stored as null) with Trial eligible still enabled.
+- backend/modules/platform/plans.service.js::savePlan accepts trial_days from 0 through 365 and accepts nullable base_price_paise without cross-field validation against is_trial_eligible.
+- backend/modules/platform/subscriptionEntitlements.js::buildTrialPlanEntitlements rejects a plan with is_trial_eligible=true if base_price_paise is null or trial_days is less than 1. backend/modules/platform/subscription.controller.js::activateTrial returns a validation error when this builder rejects the selected catalog plan.
+- The catalog can therefore advertise an active plan as trial eligible while the same plan cannot pass the server's trial activation rules. This is a configuration-integrity gap distinct from the registration trial duration mismatch already recorded as AUD-PA-018.
+- Required later action: enforce cross-field invariants at save time: trial-eligible plans must have a non-null valid base price and trial_days in the supported positive range; alternatively, disable trial eligibility automatically when those fields are absent. Add savePlan and activateTrial contract tests for zero days, null price, valid eligible plan and non-eligible plan.
+- Existing entitlement tests verify that malformed plans are rejected at activation time, but do not prove the Platform Admin save path prevents publishing those invalid combinations.
+- This finding is distinct from AUD-PA-018 (catalog trial_days does not control the registration trial expiry) and AUD-PA-038 (Free baseline plan invariants).
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/admin/PricingManager.jsx::PlanModal, backend/modules/platform/plans.service.js::savePlan, backend/modules/platform/subscriptionEntitlements.js::buildTrialPlanEntitlements and backend/modules/platform/subscription.controller.js::activateTrial.
+- No plan configuration was saved and no trial was activated. No application source or test was changed.
