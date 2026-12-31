@@ -156,3 +156,29 @@ test('existing baseline requires a matching complete checksum ledger', async () 
     ledger: 'hrms_central_schema_migrations',
   }, twoMigrations, { ...record, baseline_version: 'baseline' }), /MIGRATION_BASELINE_LEDGER_ORDER_INVALID/);
 });
+
+
+test('Operational baseline is installed inside the selected schema search path', async () => {
+  const statements = [];
+  let adoptedArgs;
+  const client = { query: async (sql) => {
+    statements.push(sql);
+    if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'tenant_a' }] };
+    if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: null }] };
+    if (sql.includes('has_user_objects')) return { rows: [{ has_user_objects: false }] };
+    return { rows: [] };
+  }, release() {} };
+  const pool = { connect: async () => client, end: async () => {} };
+  const operationalConfig = { ...config, target: 'operational', schema: 'tenant_a' };
+  const result = await bootstrapEmptyTarget({
+    config: operationalConfig, poolFactory: () => pool, baselineSql: 'BASELINE SQL', migrations,
+    fingerprint: async () => ({ fingerprint: 'c'.repeat(64) }),
+    adopt: async (args) => { adoptedArgs = args; return { fingerprint: args.expectedFingerprint }; },
+    apply: async () => ({ applied: [], skipped: 0 }),
+  });
+  assert.ok(statements.includes('SET LOCAL search_path TO "tenant_a", public'));
+  assert.ok(statements.indexOf('BEGIN') < statements.indexOf('BASELINE SQL'));
+  assert.ok(statements.indexOf('BASELINE SQL') < statements.indexOf('COMMIT'));
+  assert.equal(adoptedArgs.schema, 'tenant_a');
+  assert.equal(result.bootstrapped, true);
+});
