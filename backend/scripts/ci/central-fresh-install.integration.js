@@ -55,6 +55,57 @@ async function main() {
       throw new Error('SQL-owned platform_admin_bootstrap_tokens table is missing after fresh install.');
     }
 
+    // Recreate the pre-identity upgrade state on this disposable database.
+    // The original baseline may not yet contain operational_company_id, while
+    // the following migration adds it before the recovery-token table requires it.
+    await client.query(`
+      DROP TABLE IF EXISTS public.platform_admin_bootstrap_tokens;
+      DROP TRIGGER IF EXISTS tenants_operational_company_id_immutable ON public.tenants;
+      DROP INDEX IF EXISTS public.uq_tenants_operational_company_id;
+      ALTER TABLE public.tenants DROP COLUMN IF EXISTS operational_company_id;
+    `);
+
+    const dependencyNames = [
+      '20261208000000_tenant_operational_company_id_prerequisite.sql',
+      '20261208000100_platform_admin_bootstrap_tokens.sql',
+      '20261208000200_tenant_operational_company_identity.sql',
+    ];
+    const dependencyMigrations = dependencyNames.map((name) => {
+      const entry = manifest.migrations.find((migration) => migration.name === name);
+      if (!entry) throw new Error(`Central migration manifest is missing dependency test entry ${name}`);
+      return entry;
+    });
+    for (const migration of dependencyMigrations) {
+      const migrationPath = path.resolve(__dirname, '../../db-migrations/central', migration.file);
+      await client.query(await fs.readFile(migrationPath, 'utf8'));
+    }
+    for (const migration of dependencyMigrations) {
+      const migrationPath = path.resolve(__dirname, '../../db-migrations/central', migration.file);
+      await client.query(await fs.readFile(migrationPath, 'utf8'));
+    }
+
+    const dependencyState = await client.query(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = 'tenants'
+             AND column_name = 'operational_company_id' AND udt_name = 'uuid'
+        ) AS has_company_identity,
+        to_regclass('public.platform_admin_bootstrap_tokens') IS NOT NULL AS has_bootstrap_tokens,
+        to_regclass('public.uq_tenants_operational_company_id') IS NOT NULL AS has_company_identity_unique_index,
+        EXISTS (
+          SELECT 1 FROM pg_trigger
+           WHERE tgrelid = 'public.tenants'::regclass
+             AND tgname = 'tenants_operational_company_id_immutable'
+             AND NOT tgisinternal
+        ) AS has_company_identity_immutable_trigger
+    `);
+    const dependency = dependencyState.rows[0];
+    if (!dependency?.has_company_identity || !dependency?.has_bootstrap_tokens
+        || !dependency?.has_company_identity_unique_index || !dependency?.has_company_identity_immutable_trigger) {
+      throw new Error('Central pre-identity upgrade dependency integration failed.');
+    }
+
     const migrationCount = manifest.migrations.length;
     console.log(`[Central fresh install] bootstrap + ${migrationCount} migrations applied; ${Prisma.dmmf.datamodel.models.length} Prisma models queried successfully.`);
   } finally {
