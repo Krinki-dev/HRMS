@@ -114,6 +114,36 @@ async function main() {
       throw new Error('Central pre-identity upgrade dependency integration failed.');
     }
 
+    const tokenColumns = await client.query(`
+      SELECT column_name, data_type, is_nullable, character_maximum_length
+        FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'platform_admin_bootstrap_tokens'
+    `);
+    const tokenColumnByName = new Map(tokenColumns.rows.map((column) => [column.column_name, column]));
+    for (const [name, dataType, nullable, length] of [
+      ['tenant_id', 'uuid', 'NO', null],
+      ['operational_company_id', 'uuid', 'NO', null],
+      ['user_id', 'uuid', 'NO', null],
+      ['token_hash', 'character', 'NO', 64],
+      ['expires_at', 'timestamp with time zone', 'NO', null],
+      ['consumed_at', 'timestamp with time zone', 'YES', null],
+    ]) {
+      const column = tokenColumnByName.get(name);
+      if (!column || column.data_type !== dataType || column.is_nullable !== nullable
+          || (length !== null && column.character_maximum_length !== length)) {
+        throw new Error(`SQL-owned bootstrap-token column contract mismatch: ${name}`);
+      }
+    }
+    const tokenIndexes = await client.query(`
+      SELECT indexdef FROM pg_indexes
+       WHERE schemaname = 'public'
+         AND indexname = 'uq_platform_admin_bootstrap_tokens_one_pending_per_tenant'
+    `);
+    if (tokenIndexes.rowCount !== 1 || !/WHERE \(consumed_at IS NULL\)/i.test(tokenIndexes.rows[0].indexdef)) {
+      throw new Error('SQL-owned bootstrap-token one-pending-per-tenant index is missing or malformed.');
+    }
+
     const migrationCount = manifest.migrations.length;
     console.log(`[Central fresh install] bootstrap + ${migrationCount} migrations applied; ${Prisma.dmmf.datamodel.models.length} Prisma models queried successfully.`);
   } finally {
