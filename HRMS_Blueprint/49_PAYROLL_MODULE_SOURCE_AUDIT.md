@@ -207,3 +207,14 @@
 - Existing `payroll-bank-transfer.test.js` checks that the helper binds the authenticated Employee/company and that the serializer omits internal fields, but does not execute these Prisma queries against the generated schema. This is a residual runtime-contract gap despite the existing GAP-0200 source disposition.
 
 **Evidence:** `backend/modules/payroll/payroll.routes.js::GET /my-payslips and GET /my-payslips/:month/:year`, `backend/prisma/schema.prisma::model payslips`, `frontend/src/pages/ess/ESSPages.jsx::ESSPayslips`, `backend/test/payroll-bank-transfer.test.js`.
+
+
+### AUD-PAY-CAND-001 — “Form 16” generation currently returns a payroll-summary CSV rather than a statutory certificate package
+**Status: Candidate only — not included in the 18 source-confirmed finding count.**
+
+- The backend `generateForm16` aggregates payslips into employee-level gross/basic/HRA/PF/TDS/PT/net totals and returns a JSON list. It does not generate a statutory Form 16 document or separate Part A/Part B content, and it does not include employer TAN, deductor/certificate metadata, quarter-wise challan/deposit particulars or certificate identifiers.
+- The TDS UI converts this response into a generic CSV with columns Code, Name, PAN, Gross Salary, Basic, HRA, PF, PT, TDS and Net Salary, then labels the download “Form 16 data”. It is not a generated Form 16 certificate.
+- The service includes payslips from payroll runs with status `locked` or `published`, but no source path was found that joins the output to quarter-wise TDS deposit/challan evidence. This may be an intentional preliminary data export rather than a statutory certificate generator; the required compliance output and filing integration need confirmation before elevating this candidate to a confirmed finding.
+
+**Evidence:** `backend/modules/compliance/compliance.service.js::generateForm16`, `backend/modules/compliance/compliance.routes.js::POST /tds/form16`, `frontend/src/pages/compliance/TDSPage.jsx::form16Mutation`, `backend/prisma/schema.prisma::model compliance_filings`.
+
