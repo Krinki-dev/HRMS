@@ -669,3 +669,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - `frontend/src/pages/landing/LandingPage.jsx` nevertheless reads `response.data?.data || {}` from the already-unwrapped Axios response. The resulting marketing state is `{}` rather than the saved marketing values, so the public landing page falls back to built-in headings/CTA/features/testimonials instead of the values saved in Platform Admin.
 - `frontend/src/pages/admin/AdminMarketing.jsx` saves those values to the same Central `platform_settings` Marketing row and tells the administrator that changes are shown on the public landing page. The admin write and backend public projection exist, but the active frontend consumer discards the returned payload because of the envelope mismatch.
 - Evidence paths: `frontend/src/pages/landing/LandingPage.jsx`; `frontend/src/services/api.js`; `frontend/src/pages/admin/AdminMarketing.jsx`; `backend/modules/platform/brand.routes.js`; `backend/shared/utils/response.js`.
+
+## 21. Tenant login branding response-contract trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-028 — Tenant login discards the branding response after the shared Axios interceptor unwraps it
+**Severity: P2 — Platform-managed tenant branding does not reach the active login screen; source-confirmed.**
+
+- `backend/modules/platform/brand.routes.js::GET /brand` returns the tenant branding object through `sendSuccess(res, ...)`, including `primaryColor`, `backgroundColor`, `backgroundUrl`, `logoUrl` and tenant name/subdomain fields.
+- `frontend/src/services/api.js` has a response interceptor that replaces `response.data` with `response.data.data` whenever the standard success envelope contains a `data` property.
+- The active `frontend/src/pages/auth/SmartLoginPage.jsx` brand lookup nevertheless reads `brandResponse.data?.data || {}` after the interceptor has already unwrapped the payload. The expression therefore resolves to an empty object for a normal successful brand response.
+- The login screen then uses default primary/background colors and background image rather than the values returned by the tenant branding API. Company name/logo may still be supplied by the earlier company-selection payload, but the separately fetched theme fields are discarded.
+- This is a current public-read response-contract mismatch. It is separate from `AUD-PA-027`, which concerns the public landing-page Marketing payload.
+- Evidence paths: `frontend/src/pages/auth/SmartLoginPage.jsx` (brand lookup around the company-selection flow); `frontend/src/services/api.js` (response interceptor); `backend/modules/platform/brand.routes.js` (`GET /brand`).
+
+### Scope checkpoint
+- This continuation performed source-only route, request/response, settings-consumer and active frontend read-path analysis. No application source, tests, schema, migrations, workflow, deployment configuration or live environment was changed or operated.
+- Platform Admin remains **not complete**. The next analysis work remains the outstanding response-field/error-state and browser acceptance trace, full Central/Operational SQL catalog parity (including defaults, indexes, FK actions, check constraints, triggers, grants and RLS), and the external deployment evidence gates. HRMS module-by-module analysis has not started.
