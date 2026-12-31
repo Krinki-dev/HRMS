@@ -61,6 +61,17 @@ function validateManifestDirectory(directory, expectedTarget) {
   return entries.length;
 }
 
+function validateReleaseMigrationEnvironment(env = process.env) {
+  if (env.NODE_ENV === 'production') {
+    if (!(env.CENTRAL_DATABASE_DIRECT_URL || env.CENTRAL_DIRECT_URL)) {
+      throw new Error('CENTRAL_MIGRATION_DIRECT_URL_REQUIRED');
+    }
+    if (!env.OPERATIONAL_DIRECT_URL) throw new Error('OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED');
+    if (!env.OPERATIONAL_MIGRATION_SCHEMA) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
+  }
+  return true;
+}
+
 function validateReleaseMigrationManifests(root = path.resolve(__dirname, '../db-migrations')) {
   // This preflight intentionally imports no migration runner, Prisma client or
   // database driver: both release manifests and every SQL file are checked
@@ -72,6 +83,7 @@ function validateReleaseMigrationManifests(root = path.resolve(__dirname, '../db
 
 if (require.main === module) {
   try {
+    validateReleaseMigrationEnvironment();
     const result = validateReleaseMigrationManifests();
     console.log('[Migration] Release manifest preflight passed: central=' + result.centralCount + ', operational=' + result.operationalCount);
   } catch (error) {
@@ -80,4 +92,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { validateManifestDirectory, validateReleaseMigrationManifests };
+module.exports = { validateManifestDirectory, validateReleaseMigrationEnvironment, validateReleaseMigrationManifests };
