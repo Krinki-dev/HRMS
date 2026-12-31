@@ -659,3 +659,13 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - `frontend/src/pages/admin/AdminAnalytics.jsx` computes active paid share using only `starter + pro + enterprise` from `byPlanActive`; the plan catalog supports a `custom` plan, but active custom-plan tenants are omitted from the paid numerator. The fixed plan-distribution chart also only renders Trial/Starter/Pro/Enterprise (and the dashboard chart only Free/Trial/Starter/Pro/Enterprise), so custom or other valid plan slugs are not represented.
 - Result: the backend provides distinct and more complete counts, but the UI mixes populations and drops valid plan categories. Dashboard and analytics figures can disagree with the actual active tenant population and plan catalog.
 - Evidence paths: `backend/modules/platform/admin.routes.js` (`GET /stats`); `frontend/src/pages/admin/AdminDashboard.jsx`; `frontend/src/pages/admin/AdminAnalytics.jsx`; `backend/modules/platform/plans.service.js` (custom plan catalog entry).
+## 20. Public marketing settings read-path trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-027 — Public landing page reads the marketing response at the wrong envelope depth, so saved Platform Admin content is not applied
+**Severity: P1 — the admin save path and public runtime read path do not join; source-confirmed.**
+
+- `backend/modules/platform/brand.routes.js::GET /marketing` returns `sendSuccess(res, marketingValues)`, so the Axios response body initially has the standard `{ success, message, data }` envelope.
+- `frontend/src/services/api.js` has a response interceptor that unwraps `response.data.data` into `response.data` whenever the backend returns that standard envelope.
+- `frontend/src/pages/landing/LandingPage.jsx` nevertheless reads `response.data?.data || {}` from the already-unwrapped Axios response. The resulting marketing state is `{}` rather than the saved marketing values, so the public landing page falls back to built-in headings/CTA/features/testimonials instead of the values saved in Platform Admin.
+- `frontend/src/pages/admin/AdminMarketing.jsx` saves those values to the same Central `platform_settings` Marketing row and tells the administrator that changes are shown on the public landing page. The admin write and backend public projection exist, but the active frontend consumer discards the returned payload because of the envelope mismatch.
+- Evidence paths: `frontend/src/pages/landing/LandingPage.jsx`; `frontend/src/services/api.js`; `frontend/src/pages/admin/AdminMarketing.jsx`; `backend/modules/platform/brand.routes.js`; `backend/shared/utils/response.js`.
