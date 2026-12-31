@@ -302,7 +302,7 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - `migrate:release` now runs manifest/environment validation, read-only Central target-tier preflight, atomic Central bootstrap from `backend/prisma/central_schema.sql`, Operational bootstrap from a generated PostgreSQL Prisma baseline under the selected schema search path, and then ready-tenant Operational migrations.
 - Both baseline targets apply the complete ordered versioned manifest (22 Central / 15 Operational), record a SHA-256 catalog fingerprint and baseline version, and use the transactional checksum ledger.
 - Populated schemas without an approved baseline are refused. Explicit adoption requires the exact reviewed fingerprint and migration version. Existing ledgers are checked for unknown entries, checksum drift, missing prefix entries and out-of-order history.
-- Backend disposable PostgreSQL CI proves empty Central/Operational bootstrap and repeat-run safety, injected migration-failure rollback, and fingerprint-verified populated-schema adoption. Exact code head `0be9350a7d689587f3859e5d546c02c81b4c0a85`: Backend Tests run `53003234059`, Tenant PostgreSQL Baseline Generation run `53003234063`, Tenant Migration PostgreSQL Integration run `53003234071`, and Frontend Build run `53003234053` all passed.
+- Backend disposable PostgreSQL CI proves empty Central/Operational bootstrap and repeat-run safety, injected migration-failure rollback, and fingerprint-verified populated-schema adoption. Exact code head `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`: Backend Tests run `53004296183`, Tenant PostgreSQL Baseline Generation run `53004296240`, Tenant Migration PostgreSQL Integration run `53004296350`, and Frontend Build run `53004296205` all passed.
 - No production/customer database was connected and no production migration/deployment was executed. The canonical release command is source-implemented and disposable-CI verified; production use remains gated by the dedicated-database migration credential and release-governance residuals below.
 
 ### AUD-INSTALL-003 — Legacy `npm run migrate` command was not a safe operator entry point
@@ -1220,7 +1220,7 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ## Batch 219 — GAP-0003 code correction and disposable PostgreSQL acceptance (2026-12-31)
 
-**Verified code head:** `0be9350a7d689587f3859e5d546c02c81b4c0a85`
+**Verified code head:** `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`
 
 ### Existing findings corrected in source
 
@@ -1233,12 +1233,12 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ### Exact-head disposable CI evidence
 
-All four workflows passed on code head `0be9350a7d689587f3859e5d546c02c81b4c0a85`:
+All four workflows passed on code head `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`:
 
-- Backend Tests — run `53003234059`: **1,165 passed, 0 failed, 1 skipped**.
-- Frontend Build — run `53003234053`: success.
-- Tenant PostgreSQL Baseline Generation — run `53003234063`: success.
-- Tenant Migration PostgreSQL Integration — run `53003234071`: success.
+- Backend Tests — run `53004296183`: **1,165 passed, 0 failed, 1 skipped**.
+- Frontend Build — run `53004296205`: success.
+- Tenant PostgreSQL Baseline Generation — run `53004296240`: success.
+- Tenant Migration PostgreSQL Integration — run `53004296350`: success.
 
 Backend disposable PostgreSQL coverage includes Central/Operational clean bootstrap and repeat-run safety, a forced migration failure proving DDL/ledger rollback, successful migration replay skipping, populated-schema fingerprint mismatch refusal, and successful adoption of a fixture containing RLS, trigger/function, grants, sequence, view and custom type. The Central/Operational manifest/idempotency and Central RLS bootstrap/upgrade fixtures also passed.
 
