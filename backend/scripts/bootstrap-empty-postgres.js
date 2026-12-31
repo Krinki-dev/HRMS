@@ -61,7 +61,10 @@ function hasUserSchemaObjectsSql() {
 
 async function schemaHasUserObjects(client, schema) {
   const result = await client.query(hasUserSchemaObjectsSql(), [schema]);
-  return result.rows[0]?.has_user_objects === true;
+  if (!result.rows.length || typeof result.rows[0].has_user_objects !== 'boolean') {
+    throw new Error('MIGRATION_BOOTSTRAP_SCHEMA_PREFLIGHT_FAILED');
+  }
+  return result.rows[0].has_user_objects;
 }
 
 function createOperationalBaselineSql() {
