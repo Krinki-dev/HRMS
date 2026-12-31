@@ -235,13 +235,10 @@ const registerTenant = async (req, res) => {
     const tenantDbUrl = storageTarget.databaseUrl;
     const schemaName = storageDescriptor.schemaName;
 
-    const testClient = new PrismaClient({ datasources: { db: { url: tenantDbUrl } } });
-    let catalogPool;
+    const catalogUrl = new URL(tenantDbUrl);
+    catalogUrl.searchParams.delete('schema');
+    const catalogPool = new Pool({ connectionString: catalogUrl.toString(), max: 1 });
     try {
-      await testClient.$connect();
-      const catalogUrl = new URL(tenantDbUrl);
-      catalogUrl.searchParams.delete('schema');
-      catalogPool = new Pool({ connectionString: catalogUrl.toString(), max: 1 });
       const catalogParity = await assertPrismaCatalogParity(
         catalogPool,
         Prisma.dmmf.datamodel.models,
@@ -252,42 +249,17 @@ const registerTenant = async (req, res) => {
         modelCount: catalogParity.modelCount,
         checkedFields: catalogParity.checkedFields,
       });
-      const requiredTables = await testClient.$queryRaw`
-        SELECT
-          to_regclass('public.companies')::text AS companies,
-          to_regclass('public.roles')::text AS roles,
-          to_regclass('public.users')::text AS users,
-          to_regclass('public.employees')::text AS employees,
-          to_regclass('public.departments')::text AS departments,
-          to_regclass('public.designations')::text AS designations,
-          to_regclass('public.attendance')::text AS attendance,
-          to_regclass('public.leave_types')::text AS leave_types,
-          to_regclass('public.leave_balances')::text AS leave_balances,
-          to_regclass('public.leave_applications')::text AS leave_applications,
-          to_regclass('public.otp_store')::text AS otp_store,
-          to_regclass('public.audit_logs')::text AS audit_logs
-      `;
-      const missingTables = Object.entries(requiredTables[0] || {})
-        .filter(([, tableName]) => !tableName)
-        .map(([tableName]) => tableName);
-      if (missingTables.length > 0) {
-        logger.warn(`[registerTenant] HRMS schema preflight missing required tables for ${cleanSubdomain}`, { missingTables });
-        return sendError(res, ERROR_CODES.VALIDATION,
-          'The PostgreSQL database is reachable but the minimum HRMS launch schema is incomplete. Initialize the database with the supported PostgreSQL installation package before registering this workspace.',
-          400, { code: 'TENANT_SCHEMA_NOT_INSTALLED' });
-      }
     } catch (e) {
-      logger.error(`[registerTenant] PostgreSQL preflight failed for ${cleanSubdomain}:`, { error: e.message });
+      logger.error(`[registerTenant] PostgreSQL schema preflight failed for ${cleanSubdomain}:`, { error: e.message });
       return sendError(
         res,
         ERROR_CODES.VALIDATION,
-        'Unable to connect to PostgreSQL or verify the required HRMS tables. Check the database settings and installation.',
+        'Unable to verify the complete HRMS PostgreSQL schema. Initialize or upgrade the database with the supported installation package before registering this workspace.',
         400,
-        { code: 'TENANT_DATABASE_PREFLIGHT_FAILED' }
+        { code: 'TENANT_SCHEMA_NOT_INSTALLED' }
       );
     } finally {
-      if (catalogPool) await catalogPool.end();
-      await testClient.$disconnect();
+      await catalogPool.end();
     }
 
     // The initial registration owns a bounded provisioning lease. Any future
