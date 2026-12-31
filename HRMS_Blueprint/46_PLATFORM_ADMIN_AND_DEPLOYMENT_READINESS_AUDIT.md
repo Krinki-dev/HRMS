@@ -249,6 +249,6 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Keep the production first-Platform-Admin bootstrap and clean-install baseline adoption as release blockers. Do not repurpose the development-only seed as a production bootstrap, and do not infer readiness from the two catalog smoke tests alone.
 
 ### Current exact-head state
-- Latest PR #35 branch head after AUD-UI-001: `67b9330507a4aa731c9274c2137181d7927d1bdf`.
+- AUD-UI-001 source/test commit: `67b9330507a4aa731c9274c2137181d7927d1bdf`; the audit-note follow-up commit is `eb5db79a16a0e8832c39416cddfe590716ac43a3` (current branch head at this checkpoint).
 - The change is committed to the existing PR #35 branch; no additional branch or PR was created.
 - No exact-head CI status was available at the time of this note. No manual workflow dispatch/rerun, database connection, live migration, deployment or production operation was performed.
