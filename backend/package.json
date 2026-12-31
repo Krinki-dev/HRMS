@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon --config nodemon.json server.js",
     "start": "node server.js",
-    "migrate": "npm run migrate:release",
+    "migrate": "node scripts/deprecated-migrate-command.js",
     "restore:backup": "node scripts/restore-backup.js",
     "studio": "npx prisma studio",
     "seed": "node prisma/seed.js",
