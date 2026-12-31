@@ -2895,3 +2895,52 @@ The owner has superseded the historical PR #34-only instructions above. Current 
 - No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No appraisal/goal records were created or modified; no production/customer database, live migration, deployment or provider operation was accessed.
 
 **Performance Management source-analysis status:** complete for the bounded source scope above. This is not remediation, browser/API E2E certification, clean-install certification or production-readiness approval.
+
+
+## 55. Training & Development source-audit reconciliation — 2026-12-31
+
+**Audited branch HEAD:** `e81643b89eb9111125a70932970194991ec3cf27`.  
+**Scope:** Training route/controller/service, active Training page and API client, training schema/models, Operational migration manifest, Training ownership/count/capacity tests, prior Training ownership remediation and existing GAP history.
+
+### New source-confirmed findings
+
+#### GAP-0206 — Attendance submission marks a training completed regardless of session state or completeness (P2)
+
+- `training.service.js::markAttendance` validates that the Training exists, all submitted Employee IDs belong to the company, and every submitted employee has a nomination.
+- After processing only the records supplied in that request, the method unconditionally updates the parent Training status to `completed`.
+- It does not check whether the training's start/end dates have passed, whether all nominated participants have attendance rows, or whether the request represents the final attendance batch.
+- The API accepts a subset of nominated employees; therefore a partial attendance call can complete the Training while other nominated participants have no attendance record. A future-dated session can also be completed through an early attendance request.
+- The current UI normally submits a batch built from all nominations shown in the detail view, but that does not enforce completeness or session timing at the server boundary. The existing integration test asserts completion after attendance is marked, but does not test partial batches or future-dated sessions.
+- **Acceptance evidence required:** lifecycle tests for partial and complete attendance batches, zero-attendance sessions, future/current/past dates, repeat attendance edits and attempts after completion; verify that status changes only under the intended completion rule.
+
+#### GAP-0207 — Training feedback rating values are not range-validated (P2)
+
+- `training.service.js::submitFeedback` parses `contentRating`, `trainerRating`, `venueRating` and `overallRating` with `parseInt`, then persists them without checking integer range or allowed values.
+- The active UI limits the three visible rating controls to 1–5, but the API route accepts authenticated requests and the service has no equivalent server-side validation. Direct API callers can persist values outside the stated 1–5 rating scale; malformed and fractional strings are also silently coerced by `parseInt`.
+- The service correctly checks same-company Training and Employee ownership, nomination and attended status, and binds an existing feedback update to the same feedback/Training/Employee IDs. Those controls do not validate the rating domain.
+- **Acceptance evidence required:** reject missing/invalid/out-of-range/non-integer ratings according to the product's required-field policy; test all four rating fields through the service and authenticated API, and verify invalid requests do not create or mutate feedback rows.
+
+### Existing GAPs revalidated — no duplicate root-cause IDs
+
+- **GAP-0026 P1 — Training ownership and lifecycle acceptance:** selected source corrections and exact-head CI for ownership writes remain recorded. Current service still validates company-owned Training/Employee references for nomination, attendance and feedback; reads scope manager-visible participants to direct reports. The GAP remains open for authenticated API E2E and the certificate lifecycle disposition. Do not create a duplicate ownership GAP.
+- **GAP-0192 P2 — nomination capacity:** current `nominate` uses a company/training-scoped transaction advisory lock and enforces `max_participants` against active same-company nominations. The existing integration test covers sequential and concurrent over-capacity attempts. Retain the existing verified-closed disposition; no new capacity finding.
+- **GAP-0166 P1 — actor hierarchy scope:** current Training list/detail/nomination/attendance paths derive manager scope from the authenticated manager employee identity and direct reports; trusted HR retains company-wide scope. Existing restricted-role integration exercises manager participant visibility and rejects self/out-of-scope nomination and attendance writes. Keep the broader cross-module GAP disposition; no duplicate Training scope finding.
+- **GAP-0046 / GAP-0002 — relational and database tenant isolation:** Training child models relate to the parent Training, while employee references remain scalar fields. Service-level same-company checks and restricted-role integration cover selected paths; they do not create a composite same-company database constraint. Keep this within the existing broader relational/RLS workstreams.
+- **GAP-0014 — product completeness:** no new standalone IDs for missing module capabilities below; retain the cross-cutting completeness workstream.
+
+### Module-completeness residual under existing GAPs
+
+- Blueprint Section C specifies a monthly Training Calendar, audience targeting by Department/Designation/All, employee self-nomination, post-training feedback across content/trainer/venue/overall, certificate generation and employee-document availability, employee skill matrix and training cost tracking.
+- The active page provides Upcoming, All and My Trainings list tabs, a create form, HR/manager nomination, attendance marking and feedback. It does not provide a monthly calendar, employee self-nomination, designation-based targeting, certificate issue/download UI, skill matrix or training-cost reporting.
+- Backend routes/services expose Training CRUD, nominations, attendance, feedback and employee history. No active certificate issue/list/download route or service method exists. The Prisma `training_certificates` model is schema-only in the inspected mounted module; this was previously documented and remains an explicit GAP-0026 residual, not a new active endpoint defect.
+- The Training update service only updates a subset of fields and the active page exposes no edit workflow. This remains part of GAP-0014 module completeness rather than a separate defect in this audit.
+
+### Schema, migration and test evidence
+
+- Prisma declares `trainings`, `training_nominations`, `training_attendance`, `training_feedback` and `training_certificates`. Child rows relate to Training; employee IDs are scalar references. `training_certificates` remains without a mounted lifecycle.
+- The current Operational migration manifest contains 15 additive migrations and no Training-specific migration. No Training migration was created or executed. Clean-install/bootstrap parity remains under global GAP-0003.
+- Inspected tests include `backend/test/training-tenant-ownership.test.js`, `backend/test/training-company-ownership.integration.test.js` and `backend/test/training-list-count-ownership.test.js`. They cover company-bound Training writes, foreign Employee rejection, manager-scoped participant reads/writes, feedback ownership, list counts and sequential/concurrent nomination capacity. They do not cover partial/future attendance completion semantics or feedback rating-domain validation.
+- Historical CI evidence for GAP-0026 / Training ownership is exact to source/test head `815317a6e36665d69fe30ef02983928c699393c0`: Backend Tests 819/819 passed, Frontend Build passed and Tenant Migration PostgreSQL Integration passed. This is historical evidence only, not a CI claim for the currently audited HEAD.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No training, nomination, attendance or feedback records were created or modified; no production/customer database, live migration, deployment or provider operation was accessed.
+
+**Training & Development source-analysis status:** complete for the bounded source scope above. This is not remediation, authenticated API/browser E2E certification, certificate lifecycle acceptance, clean-install certification or production-readiness approval.
