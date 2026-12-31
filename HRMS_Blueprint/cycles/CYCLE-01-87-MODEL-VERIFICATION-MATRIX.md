@@ -17,9 +17,9 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 44 |
+| Direct `company_id` | 45 |
 | Inherited via Prisma relation | 36 |
-| No direct company ID or Prisma relation | 11 |
+| No direct company ID or Prisma relation | 10 |
 | **Total** | **91** |
 | NEEDS_RECHECK | 74 |
 | NOT_ASSESSED | 17 |
@@ -112,7 +112,7 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 | `compoff_records` | No direct company_id or Prisma relation | NOT_ASSESSED | Phase 60 found no mounted Comp-Off route/service in Attendance, Leave or Employee modules; blueprint grant/expiry flows are not implemented lifecycle evidence |
 | `leave_encashments` | Direct company_id | NEEDS_RECHECK | Batch 222 adds composite employee and leave-type ownership plus employee-bound payslip FK; Payroll service predicates updated; full lifecycle, RLS and catalog/runtime-role proof remain open |
 | `payroll_bonuses` | Direct company_id | NEEDS_RECHECK | Batch 223 adds required company_id and composite same-company payroll-run and employee FKs; payroll process/add/remove/delete paths bind to company ownership. Full lifecycle, restricted-role and catalog/runtime-role proof remain open |
-| `fnf_settlements` | No direct company_id or Prisma relation | NEEDS_RECHECK | Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup |
+| `fnf_settlements` | Direct company_id | NEEDS_RECHECK | Batch 225 adds composite Employee, Exit/Employee and optional Payslip/Employee FKs; mounted preview/finalize/approve/payment paths are company-bound. Full lifecycle and catalog proof remain open |
 | `tds_declarations` | Direct company_id | NEEDS_RECHECK | Batch 224 adds company ownership and a composite Employee FK; TDS self-service reads/writes bind to authenticated company. Full compliance lifecycle and catalog/RLS proof remain open |
 | `pt_slabs` | No direct company_id or Prisma relation | NEEDS_RECHECK | Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation |
 | `lwf_rules` | No direct company_id or Prisma relation | NEEDS_RECHECK | Global statutory reference data; tenant-owned write path not identified; global read/disposition still needs confirmation |
