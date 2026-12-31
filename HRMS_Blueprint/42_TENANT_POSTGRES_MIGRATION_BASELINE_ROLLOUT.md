@@ -163,7 +163,7 @@ upgrade behavior only; no customer/production database was migrated.
 
 ## Batch 219 — automated baseline, adoption and rollback implementation
 
-**Verified source head:** `0be9350a7d689587f3859e5d546c02c81b4c0a85`
+**Verified source head:** `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`
 
 - Central clean install uses `backend/prisma/central_schema.sql`, applied atomically, followed by all 22 ordered Central manifest migrations.
 - Operational clean install generates a PostgreSQL relational baseline from the current Prisma schema under the selected schema's transaction-scoped `search_path`, then applies all 15 ordered Operational manifest migrations. The legacy MSSQL migration history remains unused.
@@ -179,10 +179,10 @@ All four GitHub Actions workflows passed on the exact source head above:
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Backend Tests | `53003234059` | 1,165 passed, 0 failed, 1 skipped |
-| Frontend Build | `53003234053` | Passed |
-| Tenant PostgreSQL Baseline Generation | `53003234063` | Passed |
-| Tenant Migration PostgreSQL Integration | `53003234071` | Passed |
+| Backend Tests | `53004296183` | 1,165 passed, 0 failed, 1 skipped |
+| Frontend Build | `53004296205` | Passed |
+| Tenant PostgreSQL Baseline Generation | `53004296240` | Passed |
+| Tenant Migration PostgreSQL Integration | `53004296350` | Passed |
 
 The Backend Tests run also passed the new disposable Central/Operational clean-install bootstrap and repeat-run test, injected migration-failure rollback/replay test, and populated-schema fingerprint adoption test. No production/customer database, live infrastructure, deployment, or customer data was accessed.
 
