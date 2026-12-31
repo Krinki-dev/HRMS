@@ -51,6 +51,11 @@
 - The page and backend currently enable guarded manual recovery. The service uses a short lease, verifies the existing Operational company/admin/Super Admin role and inactive Central identity, and records success/failure audit entries. It intentionally does not create users or reset passwords.
 - Existing Platform Admin plan text and one test title still describe the queue as read-only. Reconcile those records and extend exact-head tests to cover the retry route and recovery state transitions; do not disable the current guarded recovery path merely to match stale documentation.
 
+### AUD-PA-003 — Platform Admin logout targeted a nonexistent route (corrected)
+- The active Platform Admin layout previously called `navigate('/admin/login')` after clearing the auth store, but the active `frontend/src/App.jsx` route table registers the login screen at `/login`, not `/admin/login`.
+- Corrected the logout destination to `/login` and added a frontend route-contract regression test in `frontend/test/platformAdminRoutes.test.js`.
+- Verification is pending on the exact PR #35 head; do not count this correction as closed until Frontend Build passes.
+
 ### AUD-DB-002 — Release migration command has no clean-install baseline bootstrap path
 - `backend/package.json` defines `migrate:release` as manifest preflight, then `migration-runner.js --target=central`, then `migrate-all-operational.js`. The Railway pre-deploy and Procfile release hooks invoke this command.
 - `migration-runner.js`'s normal apply path requires a row in the target baseline ledger and throws `MIGRATION_BASELINE_NOT_ADOPTED` when none exists. Baseline adoption is a separate manual CLI mode requiring a precomputed catalog fingerprint, approved baseline ID/version and reviewer identity.
@@ -93,9 +98,19 @@ Initial route inventory is in `backend/modules/platform/admin.routes.js`; comple
 
 An issue/GAP may be closed only when its acceptance criteria are satisfied by current-source evidence and tests on the exact PR head. A stale/duplicate record may be marked superseded only with an explicit canonical mapping and preserved history. Open P0 or security blockers must not be closed merely to make the tracker empty.
 
-## 7. Change log
+## 7. Legacy branch cleanup checkpoint
+
+- GitHub reports no open historical PRs; PR #35 is the only open PR.
+- At the time of this checkpoint, 23 legacy non-main branches were still present in addition to the new PR #35 branch.
+- Branch comparison against current `main` shows several legacy branches contain commits not reachable from `main`, including `feature/employee-lifecycle-exit-fnf` (17 commits ahead, 1,540 behind), `feature/employee-joining-onboarding` (462 ahead, 1,540 behind), `gpt-edited/hrms-consolidated` (203 ahead, 1,540 behind), and `fix/role-tenant-isolation-ci` (717 ahead, 1,197 behind). These counts mean blanket deletion would discard branch references to unmerged/unique commit history.
+- Some branches are only behind current `main`; others are diverged. Each must be classified and any unique commits preserved/reconciled before deletion. The connected GitHub action set exposes branch creation and ref updates but no branch-delete operation; no destructive ref rewrite was attempted.
+- Branch-cleanup target remains exactly `main` plus PR #35's one working branch, but deletion is not complete. Preserve the outstanding unique history (especially FnF issue #17) until the corresponding code is reconciled.
+
+## 8. Change log
 
 ### 2026-12-31 — Initial repository inventory
-- Created this audit record on a single branch from current `main`.
-- No application code, schema, migration, seed, production configuration or live environment was changed in this initial inventory commit.
-- Next: complete Platform Admin frontend/API/service/Central-schema trace, then address verified issues in this PR only.
+- Created this audit record on one branch from current `main` and opened draft PR #35.
+- Corrected Platform Admin logout to the registered `/login` route and added a route-contract regression test.
+- Static inventory confirms 91 Operational Prisma models, 23 Central Prisma models, 20 Central migrations and 15 Operational migrations. The combined SQL bootstrap/migration parity and exact-head CI remain under review.
+- No production/customer DB, live migration, DNS/SSL, provider operation or deployment was touched.
+- Next: finish the Platform Admin UI/API/service/Central schema trace and resolve the clean-install baseline bootstrap path before moving to HRMS modules.
