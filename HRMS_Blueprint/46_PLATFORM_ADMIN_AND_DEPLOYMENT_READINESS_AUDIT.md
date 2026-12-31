@@ -68,6 +68,11 @@
 - Added both action names to the allowlist, added them to the audit catalog test, added a GET hold-history route, and wired the tenant-detail Backup Retention tab to list/place/release with required reasons and audit invalidation.
 - Added Platform Admin route-guard and frontend UI/API wiring tests. Exact-head CI and PostgreSQL evidence remain pending.
 
+### AUD-DB-009 — Fresh-install schema tests prove field availability, not full Prisma/catalog parity
+- `central-fresh-install.integration.js` applies the Central bootstrap plus all 20 registered migrations, then asks the generated Central Prisma client to select every scalar field on all 23 models. `operational-fresh-install.integration.js` generates a baseline from the Operational Prisma schema, applies all 15 Operational migrations, then selects every scalar field on all 91 models.
+- This is useful proof that the generated clients can query the resulting tables/columns, and the separate migration tests cover selected SQL constraints/RLS. It does **not** yet compare every Prisma scalar field's SQL type, nullability, default, native type, or every relation/index/unique/check/foreign-key definition against PostgreSQL catalogs. It also does not compare all SQL-only tables/functions/triggers/grants as a complete allowlisted inventory.
+- Extend the disposable install tests with catalog-based parity checks and an explicit Prisma-managed versus SQL-managed object inventory. Until that is done, describe the current clean-install tests as model/column availability checks, not complete schema equivalence certification.
+
 ### AUD-DB-008 — Fresh Central bootstrap exposed duplicate KYC policy creation (corrected)
 - The new clean-install integration test applied `central_schema.sql` and then the full Central manifest. It failed at `20261125_central_kyc_tenant_isolation.sql` because the bootstrap SQL already creates `central_kyc_records_tenant_policy`, while the migration only dropped the older `central_kyc_records_policy` name before creating the same current policy.
 - Updated the migration to drop both the legacy and current policy names before recreating the policy. This preserves the intended final policy and makes the bootstrap-plus-migration sequence rerunnable.
