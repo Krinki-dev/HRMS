@@ -251,12 +251,15 @@ const registerTenant = async (req, res) => {
       });
     } catch (e) {
       logger.error(`[registerTenant] PostgreSQL schema preflight failed for ${cleanSubdomain}:`, { error: e.message });
+      const connectionFailure = Boolean(e.code) || /connection|connect|authentication/i.test(e.message || '');
       return sendError(
         res,
         ERROR_CODES.VALIDATION,
-        'Unable to verify the complete HRMS PostgreSQL schema. Initialize or upgrade the database with the supported installation package before registering this workspace.',
+        connectionFailure
+          ? 'Unable to connect to PostgreSQL. Check the database settings and installation.'
+          : 'Unable to verify the complete HRMS PostgreSQL schema. Initialize or upgrade the database with the supported installation package before registering this workspace.',
         400,
-        { code: 'TENANT_SCHEMA_NOT_INSTALLED' }
+        { code: connectionFailure ? 'TENANT_DATABASE_PREFLIGHT_FAILED' : 'TENANT_SCHEMA_NOT_INSTALLED' }
       );
     } finally {
       await catalogPool.end();
