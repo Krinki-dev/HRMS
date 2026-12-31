@@ -654,7 +654,7 @@ export default function AdminClientDetail() {
           </div>
 
           <form
-            onSubmit={(event) => { event.preventDefault(); placeRetentionHoldM.mutate(); }}
+            onSubmit={(event) => { event.preventDefault(); if (window.confirm('Place a tenant-wide backup retention hold?')) placeRetentionHoldM.mutate(); }}
             style={{ marginTop: 16, padding: 12, border: '1px solid var(--admin-border)', borderRadius: 8 }}
           >
             <label className="form-label" htmlFor="backup-retention-hold-reason">Reason for placing a hold</label>
