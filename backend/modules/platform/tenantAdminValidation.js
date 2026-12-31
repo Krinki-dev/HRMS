@@ -35,6 +35,8 @@ function validateTenantAdminUpdate(input = {}) {
     const email = String(body.adminEmail).trim();
     if (email.length > 254 || (email && !EMAIL.test(email))) {
       errors.push('Enter a valid administrator email address.');
+    } else {
+      errors.push('Primary administrator email changes must use the verified identity-management workflow.');
     }
   }
 
