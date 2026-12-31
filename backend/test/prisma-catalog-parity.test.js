@@ -27,7 +27,7 @@ test('catalog parity checks required fields, nullability and native SQL types', 
     ],
   }];
   const client = {
-    query: async () => ({
+    query: async (sql) => sql.includes('pg_constraint') ? { rows: [] } : ({
       rows: [
         { table_name: 'sample_model', column_name: 'id', udt_name: 'uuid', is_nullable: 'NO' },
         { table_name: 'sample_model', column_name: 'display_name', udt_name: 'varchar', is_nullable: 'YES' },
@@ -36,7 +36,7 @@ test('catalog parity checks required fields, nullability and native SQL types', 
     }),
   };
   const result = await assertPrismaCatalogParity(client, models);
-  assert.deepEqual(result, { modelCount: 1, checkedFields: 3, schema: 'public' });
+  assert.deepEqual(result, { modelCount: 1, checkedFields: 3, checkedRelations: 0, schema: 'public' });
 });
 
 test('catalog parity fails closed on a Prisma/PostgreSQL nullability mismatch', async () => {
@@ -66,5 +66,58 @@ test('catalog parity fails closed on a Prisma/PostgreSQL type mismatch', async (
       fields: [{ name: 'id', kind: 'scalar', type: 'String', isRequired: true, nativeType: ['Uuid', []] }],
     }]),
     /type mismatch/
+  );
+});
+
+test('catalog parity verifies Prisma owning relations against PostgreSQL foreign keys', async () => {
+  const models = [
+    {
+      name: 'parent_model',
+      fields: [{ name: 'id', kind: 'scalar', type: 'String', isRequired: true, nativeType: ['Uuid', []] }],
+    },
+    {
+      name: 'child_model',
+      fields: [
+        { name: 'id', kind: 'scalar', type: 'String', isRequired: true, nativeType: ['Uuid', []] },
+        { name: 'parent_id', kind: 'scalar', type: 'String', isRequired: true, nativeType: ['Uuid', []] },
+        { name: 'parent', kind: 'object', type: 'parent_model', relationFromFields: ['parent_id'], relationToFields: ['id'] },
+      ],
+    },
+  ];
+  const client = {
+    query: async (sql) => sql.includes('pg_constraint') ? {
+      rows: [{ local_table: 'child_model', local_columns: ['parent_id'], foreign_table: 'parent_model', foreign_columns: ['id'] }],
+    } : {
+      rows: [
+        { table_name: 'parent_model', column_name: 'id', udt_name: 'uuid', is_nullable: 'NO' },
+        { table_name: 'child_model', column_name: 'id', udt_name: 'uuid', is_nullable: 'NO' },
+        { table_name: 'child_model', column_name: 'parent_id', udt_name: 'uuid', is_nullable: 'NO' },
+      ],
+    },
+  };
+  const result = await assertPrismaCatalogParity(client, models);
+  assert.equal(result.checkedRelations, 1);
+});
+
+test('catalog parity fails closed when a Prisma owning relation has no PostgreSQL foreign key', async () => {
+  const client = {
+    query: async (sql) => sql.includes('pg_constraint') ? { rows: [] } : {
+      rows: [
+        { table_name: 'parent_model', column_name: 'id', udt_name: 'uuid', is_nullable: 'NO' },
+        { table_name: 'child_model', column_name: 'id', udt_name: 'uuid', is_nullable: 'NO' },
+        { table_name: 'child_model', column_name: 'parent_id', udt_name: 'uuid', is_nullable: 'NO' },
+      ],
+    },
+  };
+  await assert.rejects(
+    assertPrismaCatalogParity(client, [
+      { name: 'parent_model', fields: [{ name: 'id', kind: 'scalar', type: 'String', isRequired: true, nativeType: ['Uuid', []] }] },
+      { name: 'child_model', fields: [
+        { name: 'id', kind: 'scalar', type: 'String', isRequired: true, nativeType: ['Uuid', []] },
+        { name: 'parent_id', kind: 'scalar', type: 'String', isRequired: true, nativeType: ['Uuid', []] },
+        { name: 'parent', kind: 'object', type: 'parent_model', relationFromFields: ['parent_id'], relationToFields: ['id'] },
+      ] },
+    ]),
+    /missing PostgreSQL foreign key/
   );
 });
