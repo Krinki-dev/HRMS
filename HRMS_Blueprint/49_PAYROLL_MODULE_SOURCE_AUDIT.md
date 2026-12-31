@@ -155,3 +155,12 @@
 - Therefore the backend capabilities cannot be completed through the currently mounted payroll review UI, even if the route mismatch in AUD-PAY-010 is addressed.
 
 **Evidence:** `backend/modules/payroll/payroll.routes.js::PUT /runs/:runId/payslips/:empId/POST|DELETE /runs/:runId/bonuses`, `frontend/src/pages/payroll/PayrollRunPage.jsx`, `frontend/src/pages/hr/HRPayroll.jsx`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Step 4.3.
+
+### AUD-PAY-015 — ESS “YTD TDS paid” sums the latest 24 payslips instead of the current financial year
+**Severity: P2 — the employee-facing year-to-date tax figure can include prior financial years and is not a valid YTD total.**
+
+- `GET /payroll/my-payslips` returns the latest 24 published payslips without a financial-year filter.
+- `ESSPayslips` computes `ytdTDS` by summing `tds` across the entire returned array, while displaying the result as “YTD TDS paid”. It does not filter payslips to the current financial year (or use a dedicated financial-year summary endpoint).
+- For employees with more than one year of payslip history, the displayed amount can include up to 24 months of TDS rather than only the current FY-to-date amount.
+
+**Evidence:** `backend/modules/payroll/payroll.routes.js::GET /my-payslips`, `frontend/src/pages/ess/ESSPages.jsx::ESSPayslips`.
