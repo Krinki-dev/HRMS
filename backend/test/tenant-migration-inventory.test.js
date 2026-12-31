@@ -316,6 +316,8 @@ test('Operational and Central inventory manifests include current schema models 
     ['leave_encashments', 'employee'],
     ['leave_encashments', 'leave_type'],
     ['leave_encashments', 'payslip'],
+    ['payslips', 'payroll_run'],
+    ['payslips', 'employee'],
     ['payroll_bonuses', 'payroll_run'],
     ['payroll_bonuses', 'employee'],
     ['tds_declarations', 'employee'],
