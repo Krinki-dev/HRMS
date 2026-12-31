@@ -48,28 +48,36 @@ Proceed serially, one GAP at a time:
 
 This is the execution order, not permission to bypass prerequisites. Keep completed/superseded/held/blocked GAPs visible in the ledger; do not re-edit source-corrected items without recorded residual evidence.
 
-## Current position — Batch 217
+## Current position — Batch 218
 
 **Active GAP:** GAP-0003  
-**Starting head:** `7f651ed40c303e0b1809328583533db2a2a3dc3e`  
-**Correction commit:** `526376e6831803b78ff60e0e78e7dc319e36f7f3`  
-**Register documentation commit:** `56122fb846d4436f51960e11f013723c935f9a9b`  
-**Session-rule commit:** `46ccad75bc781f7dd23bfaa25fe83c8934bc02e2`
+**Starting head:** `5bbc1d95ab218e8237c792b27d6fd9ff21685c1b`  
+**Batch 217 correction:** `526376e6831803b78ff60e0e78e7dc319e36f7f3`  
+**Batch 218 source commits:** `77bf7e0f3345b934d8640f32ed4c6f5458886692`, `5e3314cd726e27c090fa931d7460bdd0cf25f27e`, `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`
 
-### Completed in this batch
+### Completed in Batch 217
 
 - Corrected the stale Central manifest count assertion in `backend/test/migration-manifests.test.js` from 20 to 22, matching the current canonical Central manifest.
 - Updated Batch 217 in the Master GAP Register.
 - Added this handover document and recorded the owner’s code-only/no-new-analysis workflow in the session rules.
 
+### Completed in Batch 218
+
+- `backend/scripts/migration-runner.js` now prefers `CENTRAL_DATABASE_DIRECT_URL`, retaining the existing Central URL fallbacks.
+- Central and Operational schema configuration are now isolated as `CENTRAL_MIGRATION_SCHEMA` and `OPERATIONAL_MIGRATION_SCHEMA`; Central defaults to `public`, Operational still requires an explicit schema, and `--schema` is a per-command override.
+- Added regression-test source assertions in `backend/test/migration-runner.test.js` and documented the variables in `backend/.env.example`.
+- Updated the Master GAP Register and this handover. No new GAP ID was created.
+
 ### Not done / remaining GAP-0003 scope
 
-- No tests/build/CI/Prisma/runtime checks were run.
-- No application runtime, SQL, migration or production/customer database was changed or accessed.
-- GAP-0003 remains **Open / P0**. The clean-install baseline bootstrap/adoption path, reviewed Operational PostgreSQL baseline and SQL-owned security objects, safe adoption of populated schemas, and upgrade/rollback acceptance remain unresolved. Do not claim closure from the assertion correction.
-- Do not generate or adopt an unreviewed baseline, auto-adopt a populated/unknown schema, bypass fingerprint checks, or execute a migration.
-- **Current safe-code boundary:** the remaining clean-install baseline work requires a reviewed PostgreSQL baseline artifact and a complete Operational security/bootstrap layer; the existing audit explicitly records that the Prisma-generated relational baseline alone omits RLS, functions, triggers, grants and extensions. The source also has no approved populated-schema adoption/rollback acceptance path. Creating or applying these artifacts without review would bypass the existing fail-closed safeguards. No additional GAP-0003 runtime correction is safe to author from the current approved evidence alone.
-- Keep GAP-0003 visibly blocked/open for those recorded baseline/security/adoption dependencies. Do not advance to GAP-0002 until the owner supplies/approves the missing baseline/security design or explicitly authorizes the necessary disposable-environment review/verification phase.
+- No tests/build/CI/Prisma/runtime checks were run. This environment has no local `psql` or Docker executable and no disposable PostgreSQL connection was configured, so the newly added regression assertions and baseline drills remain unexecuted.
+- No application runtime, SQL, migration, environment values, production/customer database or live infrastructure was changed or accessed.
+- AUD-DB-012's source configuration mismatch is corrected, but exact-head test execution and disposable PostgreSQL/Railway release-path verification remain pending.
+- GAP-0003 remains **Open / P0**. The clean-install Central + Operational orchestration, complete SQL-owned security-object baseline, first Operational schema bootstrap, safe adoption of populated schemas, and upgrade/rollback acceptance remain unresolved. Do not claim closure from the source configuration correction.
+- Do not generate or adopt an unreviewed baseline, auto-adopt a populated/unknown schema, bypass fingerprint checks, or execute a migration against any configured environment.
+- Owner has explicitly authorized trials using dummy data. Continue with disposable-only baseline generation, bootstrap/adoption, failure-injection and rollback verification when a disposable PostgreSQL runtime/connection can be established. Keep any generated baseline review-only until catalog parity and SQL-owned security objects are independently verified.
+- The Prisma-generated relational baseline alone omits RLS, functions, triggers, grants and extensions. The source also has no accepted populated-schema adoption/rollback proof. Do not infer those requirements are satisfied by the Batch 218 configuration fix.
+- Keep GAP-0003 open until clean-install and adoption/rollback acceptance evidence is obtained. Do not advance to GAP-0002.
 
 ## Next chat resume instruction
 
