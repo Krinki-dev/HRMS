@@ -153,7 +153,7 @@ async function bootstrapEmptyTarget({
       adoptedBy: 'hrms-clean-install-bootstrap',
       migrations,
     });
-    const result = await applyMigrations({
+    const result = await apply({
       pool, target, schema, ledger: definition.ledger, migrations,
     });
     return { target, schema, bootstrapped: true, baselineId, fingerprint: adopted.fingerprint, ...result };
