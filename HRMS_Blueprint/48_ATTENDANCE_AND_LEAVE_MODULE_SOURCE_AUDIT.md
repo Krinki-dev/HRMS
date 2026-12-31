@@ -290,3 +290,12 @@
 - The Leave policy fields and versioned API therefore have no supported tenant HR UI for routine configuration; an API/manual database path would be required.
 
 **Evidence:** `backend/modules/leave/leave.routes.js::/types`, `frontend/src/pages/hr/HRSettings.jsx::TABS`, `frontend/src/pages/leave/LeaveBalancePage.jsx`, `frontend/src/App.jsx`.
+
+### AUD-ATT-020 — Bulk attendance marking excludes probation/notice employees while self check-in accepts them
+**Severity: P2 — the same employed person can use self check-in but is omitted/rejected by HR bulk attendance workflows.**
+
+- `getUnmarked` and `bulkMark` select employees with `status='active'` only.
+- The Employee lifecycle uses separate `active`, `probation` and `notice` statuses; probation/notice are not terminal employment states. The self check-in path locks the company employee row without the same `status='active'` filter, so a probation/notice employee can check in but cannot be returned by the unmarked list or bulk-marked by HR.
+- This creates inconsistent attendance coverage and can omit employed staff from manual attendance completion/reporting. The policy needs an explicit eligible-employment-status set shared by self-service and HR workflows.
+
+**Evidence:** `backend/modules/attendance/attendance.service.js::getUnmarked/bulkMark/checkIn`, `backend/modules/employees/employees.service.js::TERMINAL_EMPLOYMENT_STATUSES`, `backend/prisma/schema.prisma::employees.status`.
