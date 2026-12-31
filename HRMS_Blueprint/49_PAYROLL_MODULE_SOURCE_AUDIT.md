@@ -136,3 +136,12 @@
 - The modern `PayrollRunPage` has no bonus add/remove UI and, for a processed run, exposes Lock rather than a reprocess action. A direct API mutation can therefore succeed while the payroll review screen continues to show the old amount and the run can subsequently be locked with stale payslip totals.
 
 **Evidence:** `backend/modules/payroll/payroll.service.js::addBonus/removeBonus/processRun`, `backend/modules/payroll/payroll.routes.js::/runs/:runId/bonuses`, `frontend/src/pages/payroll/PayrollRunPage.jsx`.
+
+### AUD-PAY-013 — Bonus taxable flag is ignored when calculating payslips
+**Severity: P2 — taxable and non-taxable bonus amounts are treated identically and the bonus does not feed the payroll TDS calculation.**
+
+- `payroll_bonuses` persists a `taxable` Boolean, and `addBonus` accepts/persists it.
+- `processRun` loads only bonus id, employee id and amount; it does not select or branch on `taxable`. All bonus amounts are added to `other_earnings` identically.
+- TDS is copied from the employee's fixed `tds_monthly` salary value and is not recalculated based on taxable bonus income or the employee's tax declaration. The stored taxable flag therefore has no effect on the payslip calculation.
+
+**Evidence:** `backend/prisma/schema.prisma::payroll_bonuses.taxable`, `backend/modules/payroll/payroll.service.js::addBonus/processRun`, `backend/modules/payroll/payroll.service.js::setEmployeeSalary`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Bonus & Incentive Processing.
