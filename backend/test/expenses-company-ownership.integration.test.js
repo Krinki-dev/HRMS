@@ -31,10 +31,31 @@ test('expenses service enforces company ownership on claims and claim items', {
   const claimA = await expenses.createClaim(db, employeeA.id, companyA.id, { items: [item('travel')] });
   const claimB = await expenses.createClaim(db, employeeB.id, companyB.id, { items: [item('meals')] });
   const claimBItem = claimB.items[0];
+  const payrollRunB = await db.payroll_runs.create({
+    data: { company_id: companyB.id, month: 12, year: 2026, status: 'draft' },
+  });
+  const payslipB = await db.payslips.create({
+    data: {
+      payroll_run_id: payrollRunB.id,
+      employee_id: employeeB.id,
+      month: 12,
+      year: 2026,
+      working_days: 22,
+      present_days: 22,
+      paid_days: 22,
+      gross: 100000,
+      basic: 60000,
+      hra: 30000,
+      total_deductions: 10000,
+      net_salary: 90000,
+    },
+  });
 
   t.after(async () => {
     await db.expense_items.deleteMany({ where: { claim_id: { in: [claimA.id, claimB.id] } } });
     await db.expense_claims.deleteMany({ where: { id: { in: [claimA.id, claimB.id] } } });
+    await db.payslips.deleteMany({ where: { id: payslipB.id } });
+    await db.payroll_runs.deleteMany({ where: { id: payrollRunB.id } });
     await db.expense_policies.deleteMany({ where: { company_id: { in: [companyA.id, companyB.id] } } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
@@ -53,6 +74,21 @@ test('expenses service enforces company ownership on claims and claim items', {
       { message: 'POLICY_RECEIPT_REQUIRED' },
     );
     assert.equal(await db.expense_claims.count({ where: { employee_id: employeeA.id } }), 1);
+  });
+
+  await t.test('database rejects cross-company claim ownership and foreign-employee payslip linkage', async () => {
+    await assert.rejects(
+      () => db.expense_claims.create({
+        data: { company_id: companyA.id, employee_id: employeeB.id, total_amount: 1 },
+      }),
+      (error) => error.code === 'P2003',
+    );
+    await assert.rejects(
+      () => db.expense_claims.create({
+        data: { company_id: companyA.id, employee_id: employeeA.id, payslip_id: payslipB.id, total_amount: 1 },
+      }),
+      (error) => error.code === 'P2003',
+    );
   });
 
   await t.test('claim creation rejects an employee from another company', async () => {
