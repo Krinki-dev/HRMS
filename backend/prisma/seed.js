@@ -255,7 +255,7 @@ async function main() {
     where:  { id: 'company-001' },
     update: { updated_at: new Date() },
     create: {
-      id:                   '',
+      id:                   'company-001',
       name:                 'Syntern India Pvt Ltd',
       legal_name:           'Syntern India Private Limited',
       city:                 'Delhi',
