@@ -3132,3 +3132,54 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - No new GAP ID was assigned. No existing GAP was closed or reclassified in this batch.
 
 **Reports & Analytics source-analysis status:** complete for the bounded active Reports, Dashboard and Payroll report paths above. This is not runtime acceptance, export/scheduling delivery acceptance, dashboard analytics completeness, or production-readiness approval.
+
+
+## Batch 215 — System & Configuration module source audit (2026-12-31)
+
+**Audited source HEAD:** `72c4f59e1a2204f28eea9e5120db566c8a39bb17`  
+**Status:** Static source analysis complete for tenant Settings, organization configuration, Roles, tenant/platform notification configuration, Platform Admin settings, audit-log access, backup configuration and related retention/activation helpers. No application source/test/schema/SQL changes.
+
+### Active surface and architecture
+
+- `backend/server.js` mounts tenant `/settings`, `/roles`, `/audit-logs`, `/config/notifications`, Platform Admin `/platform/admin` and other platform configuration routes. The tenant Settings router is auth + company-context bound. The Platform Admin settings router is protected by auth + `requirePlatformAdmin`.
+- Tenant Settings currently exposes company profile, departments, designations, branches, shifts, holidays and account-deletion readiness/permanent deletion. Legacy tenant DB-config GET/PUT/test routes remain mounted only to return HTTP 410; no direct database connection or credential persistence is performed.
+- Platform Admin Settings reads environment/database configuration, recursively masks secret-bearing fields, validates section/field allowlists and bounded nested values, encrypts SMTP/SMS/GST secrets, and records a Central Platform Admin audit event with section and changed-field names. Platform Admin route remains platform-admin-only.
+- Tenant notification settings use company-bound reads/writes and encrypted secret fields. Test-email uses the shared guarded SMTP transport builder. The frontend settings API path now matches the mounted `/config/notifications/notifications` routes.
+- Roles CRUD is mounted under auth + company context and settings permissions; create/update/delete/assignment also require setup-complete and the HR settings-admin role. Service writes are company-bound, system roles are immutable, role assignment rejects self-assignment and restricts Super Admin assignment, and permission ceilings are checked when actor permissions are supplied.
+- Audit-log list/export/detail routes require settings permissions and bind the company ID; sensitive values are restricted to trusted system roles. Company actor lookups are also company-scoped.
+- Backup execution uses Central `backup_config`, encrypted backup envelopes/keyring, staged recovery helpers, tenant object-key validation, retention holds and archive evidence. Scheduler source has a startup integration and schema-aligned daily/weekly/monthly IST evaluation. These source paths do not establish production provider, key-custody or restore-drill acceptance.
+
+### New confirmed finding — GAP-0212 P1: active tenant Settings route renders a stale, nonfunctional HRSettings surface
+
+- On tenant domains, `frontend/src/App.jsx` mounts `/settings` to `frontend/src/pages/hr/HRSettings.jsx`. The fuller `frontend/src/pages/settings/SettingsPage.jsx` is mounted only in the separate `IS_PLATFORM_ROOT` route tree; it is not the tenant-domain Settings page.
+- In the active tenant `HRSettings` component, the Company Profile form's “Save Changes” button has no click handler and the component does not call `PUT /settings/company`; entered company name/email/phone/address are local React state only and are never persisted.
+- The tenant page's Shifts tab is an explicit placeholder (“Connect backend to configure work shifts”) even though authenticated shift list/create/update/delete and assignment APIs are mounted.
+- The tenant page exposes a holiday type option `regional`, but the backend accepts only `national`, `state`, `optional` and `company`; submitting the visible Regional option is rejected by `normalizeHolidayType` as `INVALID_HOLIDAY_TYPE`.
+- The active tenant Settings page does not expose the mounted Branches management surface. It also provides only add/list affordances for several organization settings rather than the fuller management operations available in the other Settings component.
+- **Impact:** Tenant administrators are routed to a stale Settings UI that cannot persist core company-profile changes, cannot manage shifts from this screen, omits branch management and offers a holiday option that the API rejects. This is an active frontend/backend contract and product-operability defect, not merely an unimplemented blueprint item.
+- **Acceptance:** Connect the tenant Company Profile form to the company API with server response/error handling; expose supported branch and shift configuration journeys with role-aware affordances; align holiday type values to the backend's canonical enum and cover every visible option with API contract tests; add tenant-domain route/component tests. Do not change production settings or customer data as part of the audit.
+- No duplicate GAP ID was found in the current Master GAP Register before assigning GAP-0212.
+
+### Existing GAP reconciliation
+
+- **GAP-0087 P2:** current Settings GET routes for departments, designations and branches require `settings.view`. Retain “Complete (code changed)” source disposition; role-matrix/HTTP verification remains deferred. No duplicate read-permission issue.
+- **GAP-0071:** current Attendance shift wrapper argument-order correction is separate from tenant Settings. Do not reopen it based on the legacy HRSettings placeholder; current canonical Settings shift APIs and service methods are present.
+- **GAP-0034:** frontend notification settings calls `/config/notifications/notifications`, matching the active server mount and route. Retain “Complete (code changed)”.
+- **GAP-0128 / GAP-0129 / GAP-0153:** current shared SMTP transport builder enables TLS verification, validates host/port and guards DNS destinations; notification config create/update invalidates the shared transporter cache. Keep GAP-0128 consolidated under GAP-0153 and GAP-0129 source-complete. Test and deployment DNS/egress evidence remain deferred; no SMTP connection was made.
+- **GAP-0147:** current logger hardening remains source-present; nested/provider-path tests and deployment log-access/retention review are still separate acceptance items.
+- **GAP-0153:** retain “Complete (code changed)” for source hardening; do not infer managed-cloud egress policy is operationally deployed.
+- **GAP-0160:** remains partial. The current audit did not make DNS/SSL changes or contact Cloudflare; certificate provisioning, ingress target and deployment integration remain outside this source-only review.
+- **GAP-0006:** remains Partial / P0 and paused by owner instruction. Do not resume backup/restore code corrections. Current backup retention helpers do not prove provider access, key custody, shared-tenant backup coverage or a production restore drill.
+- **GAP-0076 / GAP-0077:** retain “Complete (code changed)” source disposition for scheduler startup and configured-time/frequency handling; multi-replica coordination and missed-window behavior remain unverified. No scheduler was started in this audit.
+- **GAP-0170:** current holiday source supports branch applicability and atomic actor-attributed audit records, but this review did not find a maker-checker approval workflow or an immutable legal/statutory exception process for changing mandatory holidays. Retain this residual within GAP-0170; do not create a duplicate holiday-policy ID.
+- **GAP-0014:** retain remaining Settings Blueprint capabilities not found as active journeys, including approval-workflow builder, custom-field builder, general integration lifecycle, notification template/rule builder and the full settings navigation/role-scope UX. Do not treat Central platform settings or schema-only references as customer-facing implementation.
+- **GAP-0166 / GAP-0177:** role permission and sensitive-field configuration remain tied to the existing role/hierarchy/sensitive-permission workstreams. Current Roles service contains permission-ceiling and sensitive-default logic, but the audit does not claim complete usable-role UI coverage or end-to-end role matrix verification.
+
+### Tests and verification boundary
+
+- Inspected focused source tests: `settings-company-ownership.integration.test.js`, `attendance-settings-admin-guard.test.js`, `attendance-settings-route-policy.test.js`, `settings-department-count-ownership.test.js`, `settings-org-reference-count-ownership.test.js`, `settings-shift-assignment-ownership.test.js`, `legacy-db-config-disabled.test.js`, `platform-admin-settings-security.test.js`, `platform-settings-validation.test.js`, `tenant-activation-policy.test.js`, `retention-policy.test.js`, `minio-config.test.js`, `notification-config-company-ownership.test.js` and `notification-config-company-ownership.integration.test.js`.
+- The inspected Settings ownership integration covers company isolation for department/designation/branch/shift/holiday paths; it does not cover the active tenant `HRSettings` UI contract. Platform settings tests cover recursive secret masking and section validation. Notification tests cover company-bound writes and transporter cache behavior; SMTP transport tests exist but were not executed.
+- No tests, CI workflows, builds, browser/runtime requests, Prisma commands, SQL/DDL or migrations were executed. No tenant setting was changed, no backup was run, no provider/SMTP/DNS/SSL request was made, no customer data or production database was accessed, and no deletion/recovery workflow was invoked.
+- One new finding, GAP-0212 P1, was assigned. No existing GAP was closed or reclassified in this batch.
+
+**System & Configuration source-analysis status:** complete for the bounded active surfaces above. This is not end-to-end Settings UI acceptance, role-matrix verification, backup/restore acceptance, DNS/SSL rollout, or production-readiness approval.
