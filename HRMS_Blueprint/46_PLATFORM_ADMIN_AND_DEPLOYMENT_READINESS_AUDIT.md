@@ -378,3 +378,11 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - The relevant migration sequence is: `20261208000000_tenant_operational_company_id_prerequisite.sql` → `20261208000100_platform_admin_bootstrap_tokens.sql` → `20261208000200_tenant_operational_company_identity.sql` → `20261208000300_platform_admin_bootstrap_tokens_rls.sql`.
 - Regression coverage checks the sequence and RLS policy definition. The disposable Central integration also simulates a pre-identity database and replays this sequence twice.
 - Exact-head CI is pending; no migration has been run against production or customer data.
+
+
+### AUD-SEC-003 follow-up — RLS integration coverage expanded
+- Expanded `central-rls-policy-upgrade.integration.test.js` from the historical 17-table list to all 22 tables created by the canonical Central baseline. This includes `platform_admin_audit_logs`, `tenant_migration_job_state`, both candidate verification tables and `platform_admin_bootstrap_tokens`.
+- The integration now checks RLS enabled state, non-ownership by the connected `hrms_app` role and policy presence for every baseline table in both upgrade and fresh-bootstrap fixtures.
+- Added explicit recovery-token policy and behavior checks: the non-owner app role can create/read/delete a token only when the transaction-scoped Platform Admin GUC is true; no-context and tenant-context reads must return no token.
+- Updated Backend Tests workflow to apply the token RLS migration twice to both Central RLS fixtures and grant the disposable `hrms_app` role only the DML needed for this test.
+- The separate backup-retention integration already verifies RLS and denied tenant writes for the two migration-created retention tables. Production runtime role verification remains unproven.
