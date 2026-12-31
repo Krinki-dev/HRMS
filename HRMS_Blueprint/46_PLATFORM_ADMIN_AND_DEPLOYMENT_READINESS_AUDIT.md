@@ -70,6 +70,18 @@
 - Added both action names to the allowlist, added them to the audit catalog test, added a GET hold-history route, and wired the tenant-detail Backup Retention tab to list/place/release with required reasons and audit invalidation.
 - Added Platform Admin route-guard and frontend UI/API wiring tests. Exact-head CI and PostgreSQL evidence remain pending.
 
+### AUD-DB-010 — Clean-install baseline adoption is not wired into the release entry point
+- `backend/package.json` defines `migrate:release` as manifest preflight, Central `migration-runner.js --target=central`, then `migrate-all-operational.js`.
+- `applyMigrations()` explicitly throws `MIGRATION_BASELINE_NOT_ADOPTED` when the target schema has no recorded baseline. This is correct fail-closed behavior for an existing database whose schema provenance is unknown.
+- The CI fresh-install tests bypass the production release entry point: Central applies `central_schema.sql` and then the migration set; Operational generates a Prisma from-empty baseline and applies its migration set. They prove these paths work in disposable PostgreSQL, but no installer command currently creates/adopts the matching Central and Operational baseline records for a genuinely empty installation before `migrate:release` runs.
+- Required resolution: add an explicit, owner/operator-authorized fresh-install bootstrap that checks both target databases are truly empty, initializes the Central bootstrap SQL and Operational Prisma baseline, computes catalog fingerprints, adopts baseline records with an auditable installer identity, applies/records the versioned migrations, and stops safely on any ambiguity. Existing populated/unbaselined databases must never be auto-adopted. Do not run this against production/customer databases in this audit.
+
+### AUD-PA-010 — Production first Platform Admin bootstrap ceremony is not implemented
+- The existing `backend/prisma/seed.js` is now explicitly development-only and must not be used to create the production Platform Admin.
+- No verified production path was found that creates the first Central-indexed `is_platform_admin=true` principal with one-time enrollment, owner authorization, proof of identity, secret-safe credential delivery/rotation, MFA/re-authentication and immutable audit evidence.
+- This is distinct from Super Admin recovery (GAP-0005); tenant Super Admin recovery must not grant or bootstrap global Platform Admin authority.
+- A production bootstrap mechanism requires an owner-approved authority/approval model. Until that decision and its integration tests exist, a fresh installation can have correct tables but no safe initial Platform Admin login.
+
 ### AUD-DB-009 — Fresh-install schema tests prove field availability, not full Prisma/catalog parity
 - `central-fresh-install.integration.js` applies the Central bootstrap plus all 20 registered migrations, then asks the generated Central Prisma client to select every scalar field on all 23 models. `operational-fresh-install.integration.js` generates a baseline from the Operational Prisma schema, applies all 15 Operational migrations, then selects every scalar field on all 91 models.
 - This is useful proof that the generated clients can query the resulting tables/columns, and the separate migration tests cover selected SQL constraints/RLS. It does **not** yet compare every Prisma scalar field's SQL type, nullability, default, native type, or every relation/index/unique/check/foreign-key definition against PostgreSQL catalogs. It also does not compare all SQL-only tables/functions/triggers/grants as a complete allowlisted inventory.
