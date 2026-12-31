@@ -325,3 +325,14 @@
 - A separate `employee-exit-fnf.test.js` exists for the active service, but the duplicate unmounted implementation leaves two sources of truth and makes test coverage/maintenance easy to misread.
 
 **Evidence:** `backend/modules/employees/employees.routes.js`, `backend/modules/employees/employees.lifecycle.controller.js`, `backend/modules/employees/employees.lifecycle.service.js`, `backend/modules/employees/employees.exit.controller.js`, `backend/modules/employees/employees.exit.service.js`, `backend/test/employee-lifecycle.test.js`, `backend/test/employee-exit-fnf.test.js`.
+
+### AUD-EMP-031 — Photo-consent withdrawal clears the database reference before external object deletion and has no cleanup retry record
+**Severity: P2 — a failed object-store delete leaves the withdrawn employee photo retained as an untracked private object; source-confirmed distributed cleanup gap.**
+
+- `withdrawPhotoConsent` first commits consent withdrawal, clears `employees.photo_url` and records `photoRemovalRequested` in the audit event inside the Central/tenant DB transaction. Only after that transaction commits does it call MinIO delete.
+- If MinIO deletion fails, the API returns `PHOTO_WITHDRAWAL_CLEANUP_FAILED`, but the consent is already withdrawn and the database reference has already been cleared. No durable cleanup-pending record, object key in the audit event, retry queue or reconciliation job is created, so the private object becomes orphaned and cannot be found through the Employee record.
+- `updatePhoto` has a related best-effort cleanup path: failure to delete the replaced photo is only logged, with no durable retry state.
+- The object remains private and inaccessible through the normal Employee photo route, which is a positive access safeguard, but privacy/retention deletion is not guaranteed after a provider failure.
+- Existing photo-consent tests cover consent gating and normal withdrawal behavior; no reviewed test injects MinIO deletion failure and proves durable cleanup retry/reconciliation.
+
+**Evidence:** `backend/modules/employees/employees.service.js::withdrawPhotoConsent/updatePhoto`, Employee photo-consent routes and tests.
