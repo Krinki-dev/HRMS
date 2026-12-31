@@ -125,8 +125,8 @@ function createOperationalBaselineSql() {
 }
 
 function stripTransactionStatements(sql) {
-  const stripped = String(sql || '').replace(/^\\s*(?:BEGIN(?:\\s+TRANSACTION)?|COMMIT)\\s*;\\s*$/gim, '');
-  if (/^\\s*(?:BEGIN|COMMIT|ROLLBACK)\\s*;/im.test(stripped)) {
+  const stripped = String(sql || '').replace(/^\s*(?:BEGIN(?:\s+TRANSACTION)?|COMMIT)\s*;\s*$/gim, '');
+  if (/^\s*(?:BEGIN|COMMIT|ROLLBACK)\s*;/im.test(stripped)) {
     throw new Error('MIGRATION_BOOTSTRAP_TRANSACTION_CONTROL_UNSUPPORTED');
   }
   return stripped;
