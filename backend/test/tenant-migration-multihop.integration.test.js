@@ -135,7 +135,7 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, exit_id UUID NOT NULL, payslip_id UUID
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_encashments (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL, payslip_id UUID
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, payslip_id UUID
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.expense_claims (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, payslip_id UUID
@@ -225,8 +225,8 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       [randomUUID(), employeeId, exitId, payslipId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_encashments (id, employee_id, payslip_id) VALUES ($1, $2, $3)`,
-      [randomUUID(), employeeId, payslipId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_encashments (id, company_id, employee_id, payslip_id) VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), companyId, employeeId, payslipId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.expense_claims (id, employee_id, payslip_id) VALUES ($1, $2, $3)`,
