@@ -98,6 +98,10 @@ jobs:
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261222_employee_photo_consent.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261222_employee_photo_consent.sql
       - name: Apply tenant refresh-token replay guard twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261207_refresh_token_replay_guard.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261207_refresh_token_replay_guard.sql
+      - name: Verify full Central clean-install bootstrap and migration manifest
+        env:
+          CENTRAL_FRESH_INSTALL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_install_test?schema=public
+        run: node scripts/ci/central-fresh-install.integration.js
       - name: Apply fresh Central SQL bootstrap
         env:
           CENTRAL_DATABASE_URL: postgresql://postgres:test@localhost:5432/hrms_central_fresh_test?schema=public
