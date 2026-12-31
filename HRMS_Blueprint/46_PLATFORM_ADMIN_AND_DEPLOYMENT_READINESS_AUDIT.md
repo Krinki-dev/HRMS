@@ -685,3 +685,17 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Scope checkpoint
 - This continuation performed source-only route, request/response, settings-consumer and active frontend read-path analysis. No application source, tests, schema, migrations, workflow, deployment configuration or live environment was changed or operated.
 - Platform Admin remains **not complete**. The next analysis work remains the outstanding response-field/error-state and browser acceptance trace, full Central/Operational SQL catalog parity (including defaults, indexes, FK actions, check constraints, triggers, grants and RLS), and the external deployment evidence gates. HRMS module-by-module analysis has not started.
+
+
+## 22. Provisioning recovery queue terminal-state visibility trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-029 — Provisioning queue excludes retry-exhausted tenants, making its terminal-state UI guard unreachable
+**Severity: P2 — Platform Admin cannot review terminal provisioning failures from the recovery queue; source-confirmed.**
+
+- `frontend/src/pages/admin/AdminProvisioningQueue.jsx` renders a Review button whose disabled condition includes `item.provisioning_attempts >= 5` and `item.is_retryable === false`. The screen also displays the attempt count and describes itself as the queue for failed and expired provisioning cases.
+- `backend/modules/platform/adminProvisioningQuery.js::buildProvisioningQueueQuery` unconditionally filters `provisioning_attempts < 5`, so no row returned by this API can reach the UI's `>= 5` disabled condition. Its SELECT projection also does not include an `is_retryable` field, so the second client-side condition is never populated by this response.
+- The retry service independently enforces the same five-attempt limit and fails closed. The issue is therefore not that the backend allows an extra retry; it is that tenants which have exhausted the retry limit disappear from the Platform Admin recovery queue instead of being visible as terminal/non-retryable cases. No separate terminal-provisioning review queue was found in the inspected Platform Admin routes.
+- Evidence paths: `frontend/src/pages/admin/AdminProvisioningQueue.jsx`; `backend/modules/platform/adminProvisioningQuery.js`; `backend/modules/platform/provisioningRecovery.service.js`; `backend/modules/platform/admin.routes.js::GET /provisioning-queue`.
+
+### Scope checkpoint
+- This finding is based on static comparison of the active queue UI, API projection and recovery-service retry predicate. No source or test was changed, and no provisioning action or tenant database was accessed.
