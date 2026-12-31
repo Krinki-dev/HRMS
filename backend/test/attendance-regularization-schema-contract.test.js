@@ -49,6 +49,7 @@ test('regularization submission uses only Prisma fields declared by the model', 
   });
 
   assert.deepEqual(duplicateWhere, {
+    company_id: COMPANY_A,
     employee_id: EMPLOYEE_A,
     date,
     status: 'pending',

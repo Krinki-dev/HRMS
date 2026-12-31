@@ -603,7 +603,7 @@ const attendanceService = {
 
         const targetDate = new Date(date);
         const existing = await tx.regularization_requests.findFirst({
-          where: { employee_id: employee.id, date: targetDate, status: 'pending' },
+          where: { company_id: companyId, employee_id: employee.id, date: targetDate, status: 'pending' },
           select: { id: true },
         });
         if (existing) throw new Error('DUPLICATE_REQUEST');
