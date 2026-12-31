@@ -916,3 +916,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/adminBootstrapRecovery.js, backend/modules/platform/platform.routes.js, backend/test/admin-bootstrap-recovery-postgres.integration.test.js and HRMS_Blueprint/44_SECURE_ADMIN_BOOTSTRAP_RECOVERY.md; compared behavior against the owner-approved GAP-0005 recovery policy.
 - No recovery request was submitted, no token was issued, no password was changed and no tenant was reactivated. No application source or test was changed.
+
+## 37. Public tenant GSTIN cross-reference disclosure trace — 2026-12-31 (analysis-only)
+
+### AUD-SEC-011 — Public GSTIN check exposes registered tenant identities and same-PAN company relationships
+**Severity: P2 — public enumeration reveals tenant/customer metadata beyond a minimal registration duplicate check; source-confirmed.**
+
+- backend/modules/platform/platform.routes.js registers GET /gstin-check/:gstin without authentication, company context, permission check or route-specific rate limiter.
+- For a valid GSTIN, the handler queries Central tenants and returns the exact match with tenant UUID, company name/legal name, subdomain, GSTIN, PAN, state and city. It also returns every non-deleted tenant sharing the PAN in samePan, with the same identifying fields.
+- GSTIN/PAN are not authentication secrets, but the endpoint turns a publicly guessable business identifier into a cross-tenant directory: it reveals which businesses use HRMS, their tenant subdomains and related GST registrations/entities. The response is broader than the minimum “already registered / not registered” result needed to prevent duplicate signup.
+- The route has no rate limiter, so automated probing can enumerate known GSTINs and PAN-linked tenants at scale. Public GSTIN lookup/cache is a separate government/business-information workflow; this finding concerns the tenant registry query and its returned HRMS tenancy metadata.
+- Required later action: return only a minimal duplicate status and generic next-step message to unauthenticated registration callers. Do not return tenant UUID, subdomain, PAN or full same-PAN tenant list publicly. If branch-link discovery is required, move it behind verified tenant identity and authorized company role, and add rate limits/abuse monitoring to public checks. Add tests asserting no tenant identity fields or cross-tenant list are exposed.
+- The inspected handler has no matching route-level authorization or throttling. No test covering public response minimization or GSTIN/PAN tenant enumeration was found in the Platform route tests reviewed.
+- This finding is distinct from AUD-SEC-009 (sensitive Platform Admin audit-log fields exposed to Platform Admin users); AUD-SEC-011 is a public endpoint disclosure of tenant registry metadata.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/platform.routes.js::GET /gstin-check/:gstin and its Central tenant queries.
+- No GSTIN was queried against a live service, no customer registry data was accessed and no tenant data was changed. No application source or test was changed.
