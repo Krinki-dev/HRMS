@@ -1,9 +1,10 @@
 # HRMS — Consolidated Master GAP Register (Reconciliation Draft)
 
 - **Document ID:** HRMS-AUDIT-M00-002
-- **Date:** 2026-12-03 (Asia/Kolkata)
+- **Original reconciliation date:** 2026-12-03 (Asia/Kolkata)
+- **Current audit overlay:** 2026-12-31 (Asia/Kolkata), PR #35
 - **Repository:** `Krinki-dev/HRMS`
-- **Branch:** `audit/generated-prisma-duplicate-disposition-2026-12-24`
+- **Current working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`
 - **Coverage:** GAP-0001 through GAP-0200 (200 historical IDs; GAP-0155–GAP-0200 were appended after the original 154-ID reconciliation)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
@@ -11,7 +12,7 @@
 
 Before any HRMS work in a new chat, read `HRMS_Blueprint/00_CHATGPT_SESSION_START_RULES.md` in full. It is the operating contract for session continuity, the owner-approved testing scope, root-cause deduplication, branch/PR boundaries, and safety limits. If it cannot be accessed, stop and request access; do not ask the owner to repeat the rules.
 
-**Owner's current instruction (2026-12-26, later direction):** First provide a complete GAP-register count and separate self-contained source/test corrections from decisions or operational work requiring owner input. After that reconciliation, proceed with the self-contained code/test corrections without pausing for per-item discussion. Continue on the existing branch and PR #34 only; do not create another branch/PR or merge without explicit approval. Keep one canonical register, deduplicate by root cause, and reuse existing evidence. No production/customer DB operations, schema changes/migrations, deployments, live payments, destructive actions, manual workflow dispatch/reruns, or external-provider changes are authorized.
+**Owner's current instruction (2026-12-31):** Historical PRs #1–#34 are closed; PR #35 and branch `audit/platform-admin-and-deployment-readiness-2026-12-31` are the sole current audit vehicle. Start with Platform Admin, then audit HRMS modules in dependency order. For each module, verify frontend, middleware/API, backend/service, Prisma schema, SQL migrations, database constraints/indexes/RLS and first-install/upgrade behavior as one end-to-end contract. Correct only evidence-backed defects in PR #35. Preserve all 200 historical GAP IDs and aliases; reconcile dispositions with current source and exact-head CI rather than bulk-closing unresolved rows. No production/customer DB operations, live migrations, deployments, DNS/SSL, provider changes, payments or destructive operations are authorized.
 
 ## Reading this register
 
