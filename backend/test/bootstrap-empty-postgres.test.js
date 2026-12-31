@@ -38,6 +38,8 @@ test('empty-schema detector excludes extension-owned objects and checks relation
   assert.match(sql, /relkind IN \('r', 'p', 'v', 'm', 'S', 'f'\)/);
   assert.match(sql, /deptype = 'e'/);
   assert.match(sql, /FROM pg_proc/);
+  assert.match(sql, /FROM pg_operator/);
+  assert.match(sql, /FROM pg_collation/);
   assert.match(sql, /FROM pg_type/);
 });
 
