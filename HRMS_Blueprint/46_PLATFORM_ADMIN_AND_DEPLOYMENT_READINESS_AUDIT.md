@@ -106,6 +106,23 @@
 - The README also describes earlier migration wiring as incomplete/not connected to Railway, while current `Procfile` and Railway pre-deploy configuration invoke `migrate:release`.
 - Refresh the operator guide and README only after the clean-install / baseline-adoption flow is established, so documentation does not overstate current deployability.
 
+## 4. Platform Admin UI → API → service → Central data map (first pass)
+
+| Platform Admin UI | Frontend API surface | Backend surface | Primary Central / external data |
+|---|---|---|---|
+| Dashboard / Analytics / Plans Analytics | `/platform/admin/stats`, `/platform/admin/plans` | `admin.routes.js`, `plans.routes.js`, `adminMetrics.js` | `tenants`, `tenant_pricing_configs`, invoices/billing ledgers and tenant operational aggregates |
+| Clients / Client Detail | tenant list/detail, modules, suspend/activate, notifications, operational-company mapping, migration preview/history | `admin.routes.js`, mapping service, tenant inventory | `tenants`, `central_user_index`, `tenant_modules`, `tenant_migration_jobs`, operational company identity |
+| Pricing & Plans | plan CRUD, base pricing, discounts, promo codes | `plans.routes.js`, subscription pricing validation/controller | `platform_settings` plan catalogue, `tenant_pricing_configs`, `tenant_modules` |
+| Domains | custom-domain update, DNS challenge, Cloudflare TXT provisioning and verification | `admin.routes.js`, `cloudflareDns.service.js`, domain verification | `tenants.custom_domain*`; external DNS provider only on explicit operator action |
+| Marketing / Settings | platform settings GET/PUT and SMTP test | `admin.routes.js`, settings validation/masking, SMTP transport | `platform_settings` plus environment-managed secrets |
+| Document Review | review queue, per-tenant reviews, secure download, approve/reject | `brand.routes.js` | `company_documents`, `company_document_reviews`, private object storage |
+| Audit Log | paginated audit query | `admin.routes.js`, `platformAdminAuditQuery.js` | append-only `platform_admin_audit_logs` |
+| Provisioning Queue | list failed/expired leases and submit manual retry reason | `admin.routes.js`, `adminProvisioningQuery.js`, `provisioningRecovery.service.js` | `tenants` lease fields, `central_user_index`, tenant Operational company/users/roles |
+| Identity Mapping | list mapping queue | `admin.routes.js`, `operationalCompanyMapping.service.js` | Central tenant-to-operational-company identity mapping |
+| Module Capabilities | static capability inventory | `moduleCapabilities.js` | Source-derived metadata; not a database-backed completion certificate |
+
+Initial route coverage: 13 sidebar destinations are registered in the active `App.jsx` guarded route group. The unused duplicate `frontend/src/router/adminRoutes.jsx` was removed. The active API router uses router-level `auth` + `requirePlatformAdmin`; separate plans/subscription/document routes use explicit Platform Admin middleware. Mutating core admin routes use the Central audit writer, while webhook/payment and remaining provisioning lifecycle audit coverage still need deeper verification.
+
 ## 4. Platform Admin verification matrix (in progress)
 
 For each Platform Admin screen/action, map:
