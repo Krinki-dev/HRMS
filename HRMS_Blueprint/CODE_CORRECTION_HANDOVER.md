@@ -71,7 +71,7 @@ This is the execution order, not permission to bypass prerequisites. Keep comple
 - Added fail-closed ledger checks for known migration names, checksum equality, complete baseline prefix and no out-of-order history.
 - Added release environment validation, direct/runtime database-name parity checks and read-only Central target-tier preflight before schema writes.
 - Shared/dedicated-schema managed targets use `OPERATIONAL_DIRECT_URL`; production ready dedicated-database targets are blocked until a separate per-target migration credential contract exists.
-- Routed legacy `npm run migrate` to the canonical guarded `npm run migrate:release`.
+- Deprecated legacy `npm run migrate` as a fail-closed no-op; only the explicit `npm run migrate:release` runs the multi-target release sequence.
 - Updated the migration README, baseline rollout plan, Master GAP Register, platform audit and session rules. No new GAP ID was created.
 
 ### Exact-head disposable CI evidence
