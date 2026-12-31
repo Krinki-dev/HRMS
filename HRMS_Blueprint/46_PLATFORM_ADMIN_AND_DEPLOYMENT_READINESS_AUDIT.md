@@ -1215,3 +1215,34 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Replaced the shared `MIGRATION_SCHEMA` setting with `CENTRAL_MIGRATION_SCHEMA` (Central defaults to `public`) and `OPERATIONAL_MIGRATION_SCHEMA` (required for Operational). The command-line `--schema` is now a target-invocation override.
 - Added regression-test source assertions and documented both variables in `backend/.env.example`. Source correction commits: `77bf7e0f3345b934d8640f32ed4c6f5458886692`, `5e3314cd726e27c090fa931d7460bdd0cf25f27e`, `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`.
 - **Verification pending:** tests were not executed; no disposable PostgreSQL endpoint/credentials or local PostgreSQL/Docker runtime are available in this execution environment. The source-level regression assertions are present, but runtime and Railway release-path acceptance remain open. No environment values were read or changed.
+
+
+## Batch 219 — GAP-0003 code correction and disposable PostgreSQL acceptance (2026-12-31)
+
+**Verified code head:** `0be9350a7d689587f3859e5d546c02c81b4c0a85`
+
+### Existing findings corrected in source
+
+- **AUD-INSTALL-002 — Railway clean-install baseline ordering:** the canonical release command now runs Central bootstrap from `prisma/central_schema.sql` and Operational bootstrap from a PostgreSQL baseline generated from the current Prisma schema, then applies the ordered Central (22) and Operational (15) manifests. The baseline DDL is transactionally applied; Operational baseline DDL uses the target schema's transaction-scoped `search_path`.
+- **AUD-DB-012 — migration URL/schema contract:** the runner consumes `CENTRAL_DATABASE_DIRECT_URL` first and separates `CENTRAL_MIGRATION_SCHEMA` from `OPERATIONAL_MIGRATION_SCHEMA`. Central is fixed to `public`; Operational requires an explicit schema. Production requires dedicated direct migration URLs and verifies that direct/runtime URLs refer to the same database name before database work.
+- **Baseline/adoption safety:** the schema fingerprint now covers table/column/default definitions, constraints, indexes, views/materialized views, partitions, RLS flags/policies, triggers, routines, table/column/sequence/routine ACLs, schema ACLs, default privileges, extensions, sequences and custom types. Populated schemas are never auto-adopted. The explicit adoption path requires the reviewed fingerprint and migration version; baseline ledgers are checked for missing/unknown entries, checksum drift and non-contiguous order.
+- **Runner mutation safety:** an unbaselined schema is rejected before the migration runner creates baseline/ledger metadata. Atomic baseline failure rolls back its DDL. Failed migration DDL and ledger insertion roll back together.
+- **Release target preflight:** manifest/environment validation and read-only Central tenant-tier preflight run before baseline/migration writes. Ready dedicated-database tenants are rejected in production until a separate per-target migration credential contract exists; the runner does not fall back to customer/runtime credentials. Shared and dedicated-schema managed targets use the Operational direct migration identity.
+- `npm run migrate` now delegates to the guarded canonical `npm run migrate:release` sequence. No legacy MSSQL Prisma migration history is invoked.
+
+### Exact-head disposable CI evidence
+
+All four workflows passed on code head `0be9350a7d689587f3859e5d546c02c81b4c0a85`:
+
+- Backend Tests — run `53003234059`: **1,165 passed, 0 failed, 1 skipped**.
+- Frontend Build — run `53003234053`: success.
+- Tenant PostgreSQL Baseline Generation — run `53003234063`: success.
+- Tenant Migration PostgreSQL Integration — run `53003234071`: success.
+
+Backend disposable PostgreSQL coverage includes Central/Operational clean bootstrap and repeat-run safety, a forced migration failure proving DDL/ledger rollback, successful migration replay skipping, populated-schema fingerprint mismatch refusal, and successful adoption of a fixture containing RLS, trigger/function, grants, sequence, view and custom type. The Central/Operational manifest/idempotency and Central RLS bootstrap/upgrade fixtures also passed.
+
+### Remaining release boundary
+
+- **AUD-DEPLOY-002 remains open:** dedicated-database/customer-managed targets do not yet have a separate per-target migration-credential contract; production preflight blocks those targets rather than using runtime credentials. Cross-target release atomicity/recovery and a production migration identity/role review remain separate release-governance work.
+- Disposable CI is not production acceptance. No production/customer database, live infrastructure, deployment, DNS/SSL, provider, payment, customer-data or destructive operation was accessed or performed. PR #35 remains unmerged.
+- No new GAP ID was created. GAP-0003 code correction is complete for the canonical Central and shared/dedicated-schema Operational baseline path; production rollout remains gated as above. GAP-0002 was not started in this batch.
