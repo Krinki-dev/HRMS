@@ -2735,3 +2735,17 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Added focused regression test files for domain TXT challenge/production-secret handling, Cloudflare TXT/CNAME setup and conflict handling, custom-domain migration/schema parity, retention-policy resolution, release-migration preflight and module-capability disclosure. Tests were authored but not executed; the separate verification pass remains responsible for execution.
 - Updated backend/.env.example with dedicated verification secret, tenant-to-zone map, scoped Cloudflare token, optional canonical CNAME target and readiness timeout configuration. Cloudflare operations are invoked only by an explicit Platform Admin action; no Cloudflare API calls, DNS changes, SSL provisioning, database connections, migrations, deployments or production operations were performed. The custom-domain migration is authored and registered but not executed.
 - No merge. All changes remain on the existing PR #34 branch.
+
+
+### Batch 210 — Platform Admin and deployment-readiness audit opened (2026-12-31)
+
+- Opened draft PR #35 on one new branch from current `main`: `audit/platform-admin-and-deployment-readiness-2026-12-31`.
+- All historical PRs are closed; PR #35 is the only open PR. This does not close historical GAP records or prove their acceptance criteria.
+- Platform Admin first-pass UI/API/service/Central mapping is recorded in `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md`.
+- Corrected the Platform Admin logout redirect, removed the unused duplicate admin route registry, reconciled stale provisioning recovery documentation, and added the Backup Retention hold UI/API/audit path.
+- Corrected Central retention Prisma/SQL index and native-type parity; made retention check constraints idempotently installable on tables created by Prisma; added restricted-role RLS/constraint integration coverage.
+- Added disposable Central and Operational clean-install integration paths that apply the canonical baseline plus all manifest migrations and query every Prisma model. Exact-head CI is pending; these checks do not yet prove the production baseline-adoption release command or full Operational RLS security bootstrap.
+- Current manifests: 20 Central and 15 Operational migrations. Operational Prisma model inventory: 91 models; Central Prisma: 23 models.
+- Open P0/release blockers remain: GAP-0002 / issue #18 (Operational tenant-isolation proof), GAP-0003 (baseline adoption and release-ready security bootstrap), GAP-0004 (automated safe tenant promotion/copy/cutover/rollback), GAP-0005 (production-safe recovery/bootstrap evidence), and GAP-0006 (complete restore/provider evidence). Issue #17 (Employee Exit/FnF authorization/lifecycle) also remains open pending its own end-to-end proof.
+- 24 legacy non-main branches remain. Several contain unique commits not reachable from main; no branch pointer has been deleted because branch deletion is not available through the connected GitHub actions and blanket deletion would discard unmerged history.
+- No production/customer database, live migration, deployment, DNS/SSL, provider action or destructive data operation was performed. No GAP was marked Verified Closed solely to empty the tracker.
