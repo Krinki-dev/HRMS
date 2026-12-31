@@ -16,9 +16,11 @@ test('versioned migration target requires an explicit target and target-specific
   assert.throws(() => resolveTarget(undefined, {}), /MIGRATION_TARGET_REQUIRED/);
   assert.throws(() => resolveTarget('central', {}), /MIGRATION_DATABASE_URL_REQUIRED/);
   assert.throws(() => resolveTarget('operational', { DEV_TENANT_DATABASE_URL: 'postgres://tenant' }), /OPERATIONAL_MIGRATION_SCHEMA_REQUIRED/);
-  assert.deepEqual(resolveTarget('central', { CENTRAL_DIRECT_URL: 'postgres://central' }),
+  assert.deepEqual(resolveTarget('central', { CENTRAL_DATABASE_DIRECT_URL: 'postgres://central', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }),
     { target: 'central', connectionString: 'postgres://central', schema: 'public', ledger: 'hrms_central_schema_migrations' });
-  assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', MIGRATION_SCHEMA: 'tenant_a' }).schema, 'tenant_a');
+  assert.equal(resolveTarget('central', { CENTRAL_DIRECT_URL: 'postgres://central', CENTRAL_MIGRATION_SCHEMA: 'central_custom', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }).schema, 'central_custom');
+  assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }).schema, 'tenant_a');
+  assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }, 'tenant_override').schema, 'tenant_override');
 });
 
 test('migration files require immutable timestamped names and non-empty SQL', () => {
