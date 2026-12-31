@@ -1,5 +1,8 @@
 # HRMS database migrations
 
+> **Current release-readiness notice (2026-12-31):** The executable manifests currently contain 20 Central migrations and 15 Operational migrations. The older individual-migration notes below are retained as history, not as a complete fresh-install runbook. Railway/Procfile invoke the versioned release command, but each target still requires an approved baseline-adoption record. There is no verified end-to-end clean-install/bootstrap sequence from empty Central and Operational PostgreSQL databases yet. Do not treat this README or the development-only `prisma/seed.js` as production installation approval. Follow `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md` for the active audit and release blockers.
+
+
 The project has **two database roles**. Never point a migration at the wrong one:
 
 - **Platform / Central database** — `CENTRAL_DATABASE_URL`; contains tenant registry, platform onboarding, subscription/billing ledgers, platform settings and company-document metadata.
@@ -300,12 +303,9 @@ direct URL, requires an explicit Operational schema, takes a PostgreSQL advisory
 records successful migrations in a target-specific ledger, executes each SQL file and its
 ledger entry in one transaction, skips identical checksums, and aborts on checksum drift.
 
-- Central: `backend/db-migrations/central/` is intentionally empty until historical SQL
-  has been reconciled into an immutable ordered history and baseline adoption is verified.
+- Central: `backend/db-migrations/central/manifest.json` currently contains 20 ordered entries. The manifest is the executable allowlist; inspect it and the exact SQL files rather than relying on the older single-file migration notes above.
   The runner refuses an empty stream.
-- Operational: `backend/db-migrations/operational/` contains the Finance-approved asset
-  recovery migration. It targets one explicit database/schema; it is not an all-tenant
-  orchestrator.
+- Operational: `backend/db-migrations/operational/manifest.json` currently contains 15 ordered entries. The release orchestrator applies this stream to ready tenant storage targets, deduplicating shared database/schema targets and applying dedicated targets separately.
 - Local command: `MIGRATION_SCHEMA=public node scripts/migration-runner.js --target=operational`.
 
 The runner is wired into Railway's pre-deploy/Procfile release command. Central history, complete
@@ -323,10 +323,7 @@ identical database/schema targets. Shared public-schema tenants are migrated onc
 dedicated schemas/databases receive separate migration histories. The runner is
 sequential and aborts on the first target failure while closing the connection pool.
 
-This is code groundwork only. It is not connected to Railway's release hook, and the
-Central history remains intentionally empty until legacy migrations and baseline adoption
-are reconciled. Customer-managed DB modes remain subject to the existing disabled-by-default
-network policy and allowlist. No live Central or tenant database was accessed.
+The orchestrator is invoked by the current `migrate:release` command used by Railway's pre-deploy/Procfile release hook. It only visits tenants already marked `ready`; it does not create the initial Operational baseline or provision an empty schema. Both Central and Operational targets still require approved baseline adoption before the runner applies manifest migrations. Customer-managed DB modes remain subject to the existing disabled-by-default network policy and allowlist. No live Central or tenant database was accessed.
 
 
 ## Migration stream manifests
