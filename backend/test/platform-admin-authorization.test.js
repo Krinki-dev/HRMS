@@ -166,7 +166,16 @@ test('Platform Admin client, billing, plan and document UI API contracts are mou
   );
 
   const adminRoutes = [
+    ['get', '/module-capabilities'],
     ['get', '/stats'],
+    ['get', '/provisioning-queue'],
+    ['post', '/provisioning-queue/:id/retry'],
+    ['get', '/identity-mapping-queue'],
+    ['get', '/tenants/:id/operational-company-candidates'],
+    ['post', '/tenants/:id/operational-company-mapping'],
+    ['get', '/tenants/:id/domain-verification'],
+    ['post', '/tenants/:id/domain-verification'],
+    ['post', '/tenants/:id/domain-verification/cloudflare'],
     ['get', '/audit-logs'],
     ['get', '/provisioning-queue'],
     ['get', '/tenants'],
@@ -175,6 +184,7 @@ test('Platform Admin client, billing, plan and document UI API contracts are mou
     ['post', '/tenants/:id/suspend'],
     ['post', '/tenants/:id/activate'],
     ['get', '/tenants/:id/deletion-readiness'],
+    ['post', '/tenants/:id/delete-permanent'],
     ['delete', '/tenants/:id'],
     ['get', '/tenants/:id/modules'],
     ['put', '/tenants/:id/modules'],
