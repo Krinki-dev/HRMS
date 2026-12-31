@@ -26,7 +26,27 @@
 - The master GAP register had a stale statement that current manifests contained 19 Central and 15 Operational migrations. The checked-in manifests were verified at 20 Central and 15 Operational migrations, and the register's current instruction/count was corrected on this branch.
 - Static model/migration counts do not prove schema parity. Each migration file, checksum, Prisma model/field/index/relation, raw SQL object, RLS policy, grant, trigger and bootstrap path must be compared and exercised.
 
-## 3. Initial verified findings / candidates
+## 3. GAP-0002 / Issue #18 — Operational tenant-isolation baseline
+
+<badge color="danger">P0 — not closed</badge>
+
+### Current source evidence
+- The Operational database has 91 Prisma models: 40 directly company-scoped, 36 inheriting ownership through a Prisma relation, and 15 without a direct `company_id` or Prisma ownership relation.
+- The historical 91-model verification matrix currently records 74 as `NEEDS_RECHECK`, 17 as `NOT_ASSESSED`, and 0 as `VERIFIED`. This is not an accepted isolation proof.
+- `backend/shared/middleware/tenantSession.js` is currently a no-op (`next()` only). `backend/shared/utils/rlsContext.js` provides Central-database tenant/platform-admin context, not an Operational company context.
+- The Operational migration manifest has no Operational RLS enablement/policy migration. The Operational Prisma schema has no RLS policy definitions. Existing service-level `company_id` filters and regression tests are useful defense-in-depth, but do not establish a database-enforced tenant boundary.
+- The 15 unlinked models in the ownership inventory are: `companies`, `otp_store`, `temp_auth_tokens`, `regularization_requests`, `compoff_records`, `leave_encashments`, `payroll_bonuses`, `fnf_settlements`, `tds_declarations`, `pt_slabs`, `lwf_rules`, `expense_claims`, `portal_urls`, `sync_conflict_logs`, and `system_logs`. Several contain employee or user IDs as plain scalar fields without a Prisma relation; others may be global reference/configuration/log tables. Do not blindly add `company_id` until each is classified by actual read/write paths and retention/security purpose.
+- The user-approved isolation topology remains: Free/Trial shared database/shared schema; Standard Paid separate schemas; Enterprise/Premium dedicated databases. Isolation must be verified for each topology, including the privileges of the actual runtime DB role and direct cross-schema/cross-company access.
+
+### Required next work (keep issue #18 open)
+1. Reconcile the 17 unassessed models and all 74 needs-recheck models against every service/controller/raw SQL path; classify global versus company-owned data and identify parent ownership keys.
+2. Design transaction-bound Operational company context and least-privileged runtime access without leaking context across pooled connections. Explicitly test context reset/rollback and adversarial cross-company reads/writes.
+3. Add Operational RLS policies for direct company-owned tables and safe inherited-parent policies or explicit company ownership columns/foreign keys where relations are missing.
+4. Verify shared-schema, separate-schema and dedicated-database paths using the actual runtime role; test that forged/missing company context and cross-tenant IDs are denied by PostgreSQL, not merely filtered by services.
+5. Add catalog parity for policy enablement/force-RLS, policy expressions, grants, indexes and required FK constraints; run disposable PostgreSQL tests for each topology.
+6. Only close GAP-0002 / Issue #18 after all 91 model dispositions are `VERIFIED` with adversarial integration evidence and the user approves closure.
+
+## 4. Initial verified findings / candidates
 
 ### AUD-PA-001 — Platform Admin documentation and route-state drift
 - `backend/modules/platform/admin.routes.js` mounts `auth` then the shared `requirePlatformAdmin` guard for the router.
