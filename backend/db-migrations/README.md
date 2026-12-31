@@ -1,6 +1,41 @@
 # HRMS database migrations
 
-> **Current release-readiness notice (2026-12-31):** The executable manifests currently contain 20 Central migrations and 15 Operational migrations. The older individual-migration notes below are retained as history, not as a complete fresh-install runbook. Railway/Procfile invoke the versioned release command, but each target still requires an approved baseline-adoption record. There is no verified end-to-end clean-install/bootstrap sequence from empty Central and Operational PostgreSQL databases yet. Do not treat this README or the development-only `prisma/seed.js` as production installation approval. Follow `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md` for the active audit and release blockers.
+> **Current release-readiness notice (2026-12-31):** The executable manifests contain 22 Central migrations and 15 Operational migrations. `npm run migrate:release` validates both manifests, bootstraps only empty Central/Operational schemas from their canonical baselines, records the baseline fingerprint, applies the ordered migration manifests, and then migrates ready tenant targets. A populated schema without an approved baseline record is refused; no automatic adoption or reset occurs. Runtime-role/RLS privilege review, per-customer migration credentials, cross-target release recovery and production acceptance remain separate release gates. Follow `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md` for current evidence.
+
+
+## Automated empty-schema bootstrap and baseline adoption
+
+The release command is now:
+
+`npm run migrate:release`
+
+It performs the following in order:
+
+1. Validate both ordered migration manifests and every referenced SQL file.
+2. Run `scripts/bootstrap-empty-postgres.js --target=central`. An empty Central schema is initialized from `prisma/central_schema.sql`; an empty Operational schema is initialized from a PostgreSQL baseline generated from `prisma/schema.prisma`.
+3. Before bootstrap, inspect the target schema catalog. If there is no baseline ledger and user-owned relations, routines or custom types already exist, stop with `MIGRATION_BOOTSTRAP_REFUSES_NON_EMPTY_SCHEMA`. Extension-owned objects are excluded from this empty-schema check. The script never drops or resets a schema.
+4. Compute a SHA-256 catalog fingerprint and create a baseline adoption record with baseline version `baseline`. The fingerprint covers tables/columns/defaults, constraints, indexes, views/materialized views, partition relationships, RLS flags/policies, triggers, routines, table/column/sequence/routine grants, schema ACLs, default privileges, extensions, sequences and custom types.
+5. Apply every manifest migration through the checksum-protected transactional migration runner. Re-running the bootstrap command verifies existing migration checksums and skips already-applied entries.
+6. Run the Operational target migration stage for ready tenants. Shared and dedicated-schema managed targets use `OPERATIONAL_DIRECT_URL` (or the development-only `DEV_TENANT_DIRECT_URL`) when configured; the direct URL must point to the same database as the resolved runtime URL. Dedicated-database/customer-managed targets retain their own resolved URL and still require a separately approved migration-credential contract.
+
+### Existing populated schema adoption
+
+A populated schema without a baseline record is deliberately not bootstrapped or auto-adopted. Use the migration runner only after independent catalog review:
+
+- Read the current catalog fingerprint with `node scripts/migration-runner.js --target=central --print-fingerprint` or the corresponding Operational target and explicit schema.
+- Compare the fingerprint and full SQL/security-object inventory with the approved baseline artifact and intended migration version.
+- Only then invoke `--adopt-baseline` with a unique `--baseline-id`, the reviewed `--baseline-version` (or `baseline`), the exact `--expected-fingerprint`, and `--adopted-by`.
+- Never infer that a schema is compatible merely because Prisma models can query it. Never bypass fingerprint checks or adopt an unknown/populated schema automatically.
+
+If a migration fails after baseline adoption, completed migration entries remain transactionally recorded and a subsequent release attempt can safely resume after the cause is corrected. If the initial canonical baseline itself fails partway through, no baseline record is written and the now-non-empty schema is intentionally blocked for manual review rather than automatically dropped.
+
+### Migration connection variables
+
+- Central: `CENTRAL_DATABASE_DIRECT_URL` (preferred) and `CENTRAL_MIGRATION_SCHEMA` (defaults to `public`).
+- Operational: `OPERATIONAL_DIRECT_URL` and `OPERATIONAL_MIGRATION_SCHEMA` are the deployed migration identity/schema. `DEV_TENANT_DIRECT_URL` and `DEV_TENANT_DATABASE_URL` remain development fallbacks only.
+- Do not reuse a superuser credential as an application runtime identity. Configure separate migration and runtime roles, with only the DDL privileges needed by the release process.
+
+The clean-install and repeat-run path is exercised by Backend Tests against separate disposable PostgreSQL databases. Passing that CI test is not authorization to run migrations against a production or customer database.
 
 
 The project has **two database roles**. Never point a migration at the wrong one:
