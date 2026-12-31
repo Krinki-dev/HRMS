@@ -578,3 +578,11 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - The Central manifest currently contains 22 entries while `backend/test/migration-manifests.test.js` still asserts 20; this remains the already-recorded `AUD-CI-001` failure, not a second independent finding.
 
 - No application code, tests, schema, migrations, workflow, configuration or production environment was changed. Only this audit document was extended.
+### AUD-PA-018 — Trial duration displayed by plan selection is not the duration applied to the tenant
+**Severity: P1 — user-facing commercial term and actual subscription expiry can diverge; source-confirmed.**
+
+- `frontend/src/pages/onboarding/PlanSelectionStep.jsx` displays `currentPlan.trial_days` as the number of days in the free trial (for example, plan catalog defaults include 14 or 30 days).
+- `backend/modules/platform/subscriptionEntitlements.js::buildTrialPlanEntitlements` explicitly treats the catalog `trial_days` as eligibility metadata only. `backend/modules/platform/subscription.controller.js::activateTrial` preserves the existing `tenants.plan_expires_at` and does not calculate or extend expiry from the selected plan.
+- `backend/modules/platform/platform.service.js::registerTenant` sets the actual initial expiry to 90 days for managed cloud and 14 days for local/external cloud. The Platform Admin `trialDays` setting is also not read by this registration path.
+- Therefore the duration displayed during plan selection can differ from the actual registration trial duration, and the Platform Admin Default trial days field does not change that duration. This is a current frontend-to-runtime contract mismatch, not an implementation suggestion.
+- Evidence paths: `frontend/src/pages/onboarding/PlanSelectionStep.jsx`; `backend/modules/platform/subscriptionEntitlements.js`; `backend/modules/platform/subscription.controller.js`; `backend/modules/platform/platform.service.js`; `frontend/src/pages/admin/AdminSettings.jsx`.
