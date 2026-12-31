@@ -257,3 +257,13 @@
 - Existing document tests cover permission, private storage, malware scanning and file signatures; the reviewed tests do not assert encryption or redaction of `document_number` values.
 
 **Evidence:** `frontend/src/pages/employees/AddEmployeePage.jsx::p1.panNumber/docs`, `backend/modules/employees/employees.controller.js::addDocument/uploadDocument`, `backend/modules/employees/employees.service.js::addDocument/getDocuments`, `backend/prisma/schema.prisma::employee_documents`, `backend/test/employee-sensitive-permissions.test.js`.
+
+### AUD-EMP-024 — Tenant-domain Employee List crashes because the legacy page treats the API response envelope as an array
+**Severity: P1 — the primary Employee list route for tenant-domain users cannot render the employee collection; source-confirmed frontend/API contract mismatch.**
+
+- In `App.jsx`, tenant-domain routing mounts `HREmployees` at `/employees`; the newer `EmployeeListPage` is mounted only in the platform-root route branch.
+- `HREmployees.jsx` sets `employees = emp.data || []`, but its query function returns `r.data`, which is the full backend response envelope. The backend list controller returns `{ success: true, data: [...], pagination: ... }`; therefore `employees` is an object and the immediate `employees.filter(...)` call fails because `filter` is not a function.
+- The same response-envelope mismatch exists for department/designation metadata: the query returns the full envelope, but the add modal calls `.map` on the envelope rather than its nested `.data` array.
+- The Employee list page used by tenant customers is therefore broken even though the platform-root EmployeeListPage uses an array-extraction helper and handles the envelope correctly. No reviewed frontend test covers the tenant-domain route's actual API response shape.
+
+**Evidence:** `frontend/src/App.jsx` tenant-domain route, `frontend/src/pages/hr/HREmployees.jsx`, `backend/modules/employees/employees.controller.js::list/getDepartments/getDesignations`, `backend/modules/employees/employees.service.js::list`.
