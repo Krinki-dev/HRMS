@@ -4,14 +4,14 @@ const { validateExpenseReceiptObjectKey } = require('./expenseReceiptValidation'
 const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
 
 async function findCompanyExpenseClaim(db, claimId, companyId) {
-  // expense_claims has no company_id or Prisma Employee relation. Resolve
-  // ownership in SQL before loading the claim and its potentially sensitive items.
+  // Resolve and verify the direct company/employee ownership pair before loading
+  // the claim and its potentially sensitive items.
   const rows = await db.$queryRaw`
-    SELECT ec.id, ec.employee_id
+    SELECT ec.id, ec.company_id, ec.employee_id
     FROM expense_claims AS ec
-    INNER JOIN employees AS e ON e.id = ec.employee_id
+    INNER JOIN employees AS e ON e.id = ec.employee_id AND e.company_id = ec.company_id
     WHERE ec.id = ${claimId}
-      AND e.company_id = ${companyId}
+      AND ec.company_id = ${companyId}
       AND e.deleted_at IS NULL
     LIMIT 1
   `;
@@ -30,7 +30,7 @@ const expensesService = {
     if (mine && (!employeeId || !allowedIds.includes(employeeId))) return [];
     const visibleIds = mine ? [employeeId] : allowedIds.filter((id) => !excludeEmployeeId || id !== excludeEmployeeId);
     if (!visibleIds.length) return [];
-    const where = { employee_id: { in: visibleIds } };
+    const where = { company_id: companyId, employee_id: { in: visibleIds } };
     if (status) where.status = status;
     const claims = await db.expense_claims.findMany({ where, include: { items: true }, orderBy: { created_at: 'desc' } });
     const empMap = Object.fromEntries(companyEmployees.map((employee) => [employee.id, employee]));
@@ -51,7 +51,7 @@ const expensesService = {
     const scope = await resolveEmployeeDataScope(db, companyId, { ...actor, employeeId: actor.employeeId || employeeId });
     if (!scope.isHR && !scope.employeeIds.includes(ownership.employee_id)) throw new Error('NOT_FOUND');
     const claim = await db.expense_claims.findFirst({
-      where: { id, employee_id: ownership.employee_id },
+      where: { id, company_id: companyId, employee_id: ownership.employee_id },
       include: { items: true },
     });
     if (!claim) throw new Error('NOT_FOUND');
@@ -111,6 +111,7 @@ const expensesService = {
 
     return db.expense_claims.create({
       data: {
+        company_id: companyId,
         employee_id: employee.id,
         total_amount: total,
         status: 'pending',
@@ -126,7 +127,7 @@ const expensesService = {
       const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
       if (!ownership) throw new Error('NOT_FOUND');
       const claim = await tx.expense_claims.findFirst({
-        where: { id: claimId, employee_id: ownership.employee_id },
+        where: { id: claimId, company_id: companyId, employee_id: ownership.employee_id },
         include: { items: true },
       });
       if (!claim) throw new Error('NOT_FOUND');
@@ -187,7 +188,7 @@ const expensesService = {
       // Bind the state transition to the exact employee/company ownership
       // observed above and prevent stale/concurrent approvals.
       const claimed = await tx.expense_claims.updateMany({
-        where: { id: claimId, employee_id: ownership.employee_id, status: 'pending' },
+        where: { id: claimId, company_id: companyId, employee_id: ownership.employee_id, status: 'pending' },
         data: {
           status: 'approved',
           approved_amount: approvedAmount,
@@ -198,7 +199,7 @@ const expensesService = {
       });
       if (claimed.count !== 1) throw new Error('CLAIM_NOT_PENDING');
       return tx.expense_claims.findFirst({
-        where: { id: claimId, employee_id: ownership.employee_id },
+        where: { id: claimId, company_id: companyId, employee_id: ownership.employee_id },
         include: { items: true },
       });
     });
@@ -235,14 +236,14 @@ const expensesService = {
       });
       if (!employee) throw new Error('NOT_FOUND');
       const claim = await tx.expense_claims.findFirst({
-        where: { id: claimId, employee_id: employee.id },
+        where: { id: claimId, company_id: companyId, employee_id: employee.id },
       });
       if (!claim) throw new Error('NOT_FOUND');
       if (claim.status !== 'pending') throw new Error('CANNOT_DELETE');
 
       await tx.expense_items.deleteMany({ where: { claim_id: claim.id } });
       const deleted = await tx.expense_claims.deleteMany({
-        where: { id: claim.id, employee_id: employee.id, status: 'pending' },
+        where: { id: claim.id, company_id: companyId, employee_id: employee.id, status: 'pending' },
       });
       if (deleted.count !== 1) throw new Error('CANNOT_DELETE');
       return { deleted: true };
