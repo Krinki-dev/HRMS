@@ -4,7 +4,7 @@
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **PR:** #35 — open/draft; do not merge without explicit owner approval.  
-**Latest branch HEAD:** `c02632f50decec04e0c6e30dddf314af543ec3d7`
+**Latest branch HEAD before Batch 222 documentation:** `89442bb149ed34ac820546c37347ce9881979c63`
 
 ## Operating instruction
 
@@ -123,3 +123,11 @@ Continue GAP-0002 only. Use the existing recorded findings to make the next arch
 Continue GAP-0002 only. The next bounded architecture-neutral correction should be selected from the already recorded active employee-owned scalar-only findings (for example leave encashments, payroll bonuses, FnF settlements, TDS declarations or expense claims), after checking its existing service and migration paths. Do not implement tenant-specific runtime credentials or Operational RLS context without explicit owner approval of that design. Do not advance to GAP-0102 or any later GAP.
 
 - Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
+
+
+### Completed in Batch 222 — GAP-0002
+
+- Added required company ownership and composite same-company employee/leave-type foreign keys to `leave_encashments`, plus an employee-bound payslip FK.
+- Added and registered `20270101010000_leave_encashment_company_integrity.sql` (Operational manifest count 18); invalid existing data fails closed.
+- Updated Payroll service predicates, PostgreSQL integration tests, model ownership inventory and verification matrix. `leave_encashments` is Direct company_id / NEEDS_RECHECK, not VERIFIED.
+- Source commit: `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 remains OPEN / P0. Do not implement RLS/runtime roles without explicit approval. Continue only from existing employee-owned scalar findings; do not move to GAP-0102.

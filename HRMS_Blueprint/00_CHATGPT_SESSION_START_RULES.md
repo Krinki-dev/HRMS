@@ -485,3 +485,8 @@ Continue only on PR #35 branch `audit/platform-admin-and-deployment-readiness-20
 - Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
 
 - Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
+
+
+### Batch 222 — GAP-0002 Leave Encashment ownership correction (2027-01-01)
+
+Continue on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`. Batch 222 adds `company_id` to `leave_encashments`, composite FKs to the same-company employee and leave type, and a composite employee-bound payslip FK. Migration `20270101010000_leave_encashment_company_integrity.sql` is Operational manifest entry 18. Payroll process/reprocess/delete predicates and disposable PostgreSQL integration tests were updated; ownership inventory and matrix now classify this model as Direct company_id / NEEDS_RECHECK. Source commit `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 remains OPEN/P0; do not claim the model verified or implement unapproved RLS/runtime-role design. No production/customer DB, migration execution, deployment or manual CI dispatch.

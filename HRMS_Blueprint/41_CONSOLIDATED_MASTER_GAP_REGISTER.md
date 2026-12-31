@@ -3284,3 +3284,12 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
 
 - Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
+
+
+### Batch 222 — GAP-0002 Leave Encashment company ownership (2027-01-01)
+
+- Added required `company_id` to `leave_encashments` and Prisma relations/composite foreign keys to the same-company employee and leave type. Added an employee-bound optional payslip relation so an encashment cannot be linked to another employee's payslip.
+- Added Operational migration `20270101010000_leave_encashment_company_integrity.sql`, registered as migration 18. Existing company ownership is derived from the employee only; orphaned/cross-company leave types, orphaned payslips and cross-employee payslip links fail closed. No employee or leave-type reference is silently rewritten.
+- Updated Payroll processing/reprocessing/delete predicates to include `company_id`; retained parent-row locking and ownership checks as defense in depth. Updated disposable PostgreSQL integration cases to assert invalid cross-company references are rejected by database constraints.
+- Updated the 91-model ownership inventory and model verification matrix: `leave_encashments` now has direct `company_id`, but remains NEEDS_RECHECK (not VERIFIED).
+- Source commit: `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 / Issue #18 remains OPEN / P0. This does not complete the 91-model access-path review, Operational RLS or restricted runtime-role proof. No production/customer DB, migration or deployment was accessed or executed.

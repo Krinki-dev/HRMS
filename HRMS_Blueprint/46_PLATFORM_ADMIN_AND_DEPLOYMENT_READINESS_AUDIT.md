@@ -1271,3 +1271,12 @@ Backend disposable PostgreSQL coverage includes Central/Operational clean bootst
 - Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
 
 - Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
+
+
+## 33. Batch 222 — GAP-0002 Leave Encashment company ownership (2027-01-01)
+
+- Added `company_id` and composite FKs from leave encashments to `employees(company_id,id)` and `leave_types(company_id,id)`; added a composite payslip FK to `payslips(id,employee_id)` to prevent cross-employee payslip linkage.
+- Added Operational migration `20270101010000_leave_encashment_company_integrity.sql` (manifest count 18). It backfills company ownership from the employee, rejects orphaned or cross-company leave-type references and orphaned/cross-employee payslip links, then enforces required ownership and indexes/constraints.
+- Updated Payroll process, reprocess and delete operations to scope encashment reads/writes by company; retained explicit ownership checks and parent locks as defense in depth.
+- Updated disposable PostgreSQL integration tests, Operational model ownership inventory and the 91-model verification matrix. The model is now classified as Direct company_id but remains NEEDS_RECHECK.
+- Source commit: `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 / Issue #18 remains OPEN / P0; RLS/runtime-role and full access-path proof remain outstanding. No production/customer DB, migration execution, deployment or manual workflow dispatch was performed.
