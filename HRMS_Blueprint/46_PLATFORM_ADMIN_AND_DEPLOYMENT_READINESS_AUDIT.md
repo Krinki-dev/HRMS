@@ -1016,3 +1016,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/platform/BillingConfigTab.jsx, backend/modules/platform/tenantPricingValidation.js, backend/modules/platform/subscriptionCalculator.js, backend/test/tenant-pricing-validation.test.js and backend/test/subscription-calculator.test.js.
 - No tenant billing configuration was changed, no preview or invoice was generated and no payment was processed. No application source or test was changed.
+
+## 43. Tenant-specific pricing edits versus renewal invoice calculation trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-043 — Platform Admin tenant billing edits do not update the immutable snapshot used by the renewal invoice cron
+**Severity: P1 — the UI can report saved billing changes while the next actual renewal invoice continues using the old checkout price; source-confirmed.**
+
+- The Client Detail BillingConfigTab exposes tenant-specific base price, discounts, bundle rules, module activation and custom module prices, and labels the action “Apply Billing Changes”. Its UI states that final invoices use the tenant's verified billing data.
+- backend/modules/platform/subscription.controller.js::updateTenantPricing writes the submitted pricing fields to tenant_pricing_configs and updates tenant_modules. It does not update or replace the embedded __renewalSnapshot stored in discount_module_pct by successful checkout, and does not create a new approved billing snapshot/version.
+- backend/modules/platform/billing.service.js::generateMonthlyInvoices calls getRenewalContext and, when a valid __renewalSnapshot exists for the tenant's current plan, calculates the renewal invoice exclusively with calculateMonthlyRenewalFromSnapshot. The edited base_price_paise, discount_base_pct, discount_bundle_pct and custom_price_paise values are not consulted in that branch. If the snapshot is absent/invalid, the fallback reads the latest captured payment-order snapshot, not the just-edited tenant pricing configuration.
+- Consequently, Platform Admin can save a changed tenant price/discount and the UI preview can show the new amount, while the next monthly renewal invoice still uses the old captured checkout snapshot. The operation gives a success response and audit event but does not change the billing basis used by the renewal cron.
+- This conflicts with the purpose of the tenant-specific billing controls and the owner-approved evidence-based manual billing reconciliation policy (GAP-0079): a verified manual pricing correction needs to become the authoritative versioned snapshot used by subsequent invoice generation.
+- Required later action: make pricing edits an explicit versioned billing-reconciliation operation that records supporting evidence/approval and atomically updates the authoritative renewal snapshot used by the invoice cron, or clearly label these controls as preview-only and prevent a false “Apply Billing Changes” success. Add an integration test that settles a checkout, changes tenant pricing as Platform Admin, runs renewal invoice generation in a disposable Central database, and asserts the invoice uses the approved new snapshot.
+- Existing billing renewal tests cover snapshot math and invoice generation from captured snapshots, but the inspected tests do not connect Platform Admin pricing edits to the next generated invoice. This is distinct from AUD-PA-042's zero-value custom price calculation bug in the preview path.
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/platform/BillingConfigTab.jsx, backend/modules/platform/subscription.controller.js::updateTenantPricing, backend/modules/platform/plans.service.js::saveSelectionToTenantConfig and backend/modules/platform/billing.service.js::generateMonthlyInvoices.
+- No tenant pricing was changed, no renewal cron was run and no invoice was generated. No application source or test was changed.
