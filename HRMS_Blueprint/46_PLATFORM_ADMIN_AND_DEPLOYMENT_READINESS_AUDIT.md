@@ -45,6 +45,29 @@
 - GAP-0002 / #18 and GAP-0003 remain release-gated in the register. Other deployment blockers include paid tenant promotion, backup/restore, baseline adoption, RLS/security bootstrap, retention evidence, DNS/SSL readiness and operational release acceptance.
 - Preserve historical IDs and aliases; update canonical dispositions with evidence rather than deleting history.
 
+### AUD-PA-002 — Provisioning recovery implementation supersedes stale documentation/tests
+- The active `frontend/src/App.jsx` route table and `frontend/src/components/admin/AdminLayout.jsx` both expose `/admin/provisioning`; `AdminProvisioningQueue.jsx` calls the real list/retry methods in `frontend/src/services/adminApi.js`.
+- The backend mounts `/api/v1/platform/admin` and applies `auth` then `requirePlatformAdmin` at router scope. The queue and retry endpoints are present.
+- The page and backend currently enable guarded manual recovery. The service uses a short lease, verifies the existing Operational company/admin/Super Admin role and inactive Central identity, and records success/failure audit entries. It intentionally does not create users or reset passwords.
+- Existing Platform Admin plan text and one test title still describe the queue as read-only. Reconcile those records and extend exact-head tests to cover the retry route and recovery state transitions; do not disable the current guarded recovery path merely to match stale documentation.
+
+### AUD-DB-002 — Release migration command has no clean-install baseline bootstrap path
+- `backend/package.json` defines `migrate:release` as manifest preflight, then `migration-runner.js --target=central`, then `migrate-all-operational.js`. The Railway pre-deploy and Procfile release hooks invoke this command.
+- `migration-runner.js`'s normal apply path requires a row in the target baseline ledger and throws `MIGRATION_BASELINE_NOT_ADOPTED` when none exists. Baseline adoption is a separate manual CLI mode requiring a precomputed catalog fingerprint, approved baseline ID/version and reviewer identity.
+- `backend/prisma/central_schema.sql` is a manual Central bootstrap file; it does not create a Central baseline-adoption record. The CI helper `backend/scripts/ci/apply-central-bootstrap.js` applies that SQL for tests, but is not wired into the production release command.
+- The Operational baseline workflow generates and applies a review-only schema artifact to disposable PostgreSQL; it does not adopt that baseline into a new Operational tenant schema. The normal release hook enumerates only tenants already marked ready.
+- Therefore the source does not yet demonstrate a complete clean-install path from empty PostgreSQL to a release-ready Central + Operational schema. This is a P0 installation candidate, not a production failure reproduction. Define separate deterministic flows for (a) empty fresh install, (b) existing populated schema baseline adoption, and (c) subsequent upgrades. Never bypass fingerprint checks or auto-adopt an unknown populated schema.
+
+### AUD-DB-003 — Central Prisma / bootstrap SQL has intentional-looking SQL-only objects that need explicit ownership
+- Static comparison found 23 Central Prisma models, while `central_schema.sql` declares 22 `CREATE TABLE` statements in its base bootstrap. The two retention tables are added by the later registered Central retention migration, so this difference may be expected for a baseline-plus-migrations installation.
+- `central_schema.sql` also creates `platform_admin_bootstrap_tokens`, which is used by raw SQL recovery code and migration SQL but is not represented as a Central Prisma model. This may be an intentional raw-SQL-only table; it must be recorded in an explicit SQL-owned object inventory and checked for migration/bootstrap parity.
+- Do not treat raw SQL-only objects as missing by default. The audit must account for every table, column, index, constraint, policy, trigger and function in the combined clean-install sequence and distinguish Prisma-managed from SQL-managed objects.
+
+### AUD-DOC-002 — Migration README is materially stale
+- `backend/db-migrations/README.md` still says the Central manifest is intentionally empty and Operational manifest contains only the Finance asset-recovery migration. Current manifests contain 20 Central and 15 Operational entries.
+- The README also describes earlier migration wiring as incomplete/not connected to Railway, while current `Procfile` and Railway pre-deploy configuration invoke `migrate:release`.
+- Refresh the operator guide and README only after the clean-install / baseline-adoption flow is established, so documentation does not overstate current deployability.
+
 ## 4. Platform Admin verification matrix (in progress)
 
 For each Platform Admin screen/action, map:
