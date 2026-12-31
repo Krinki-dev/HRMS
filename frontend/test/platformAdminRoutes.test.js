@@ -18,9 +18,11 @@ test('every Platform Admin sidebar destination is registered inside the guarded 
   const adminRouteBlock = appSource.slice(adminStart, adminEnd);
 
   for (const destination of destinations) {
-    assert.ok(
-      adminRouteBlock.includes(`path="${destination}"`),
-      `Missing active Platform Admin route: /admin/${destination}`
+    const routeMatches = adminRouteBlock.match(new RegExp(`path=\\"${destination}\\"`, 'g')) || [];
+    assert.equal(
+      routeMatches.length,
+      1,
+      `Expected exactly one active Platform Admin route: /admin/${destination}`
     );
   }
 });
