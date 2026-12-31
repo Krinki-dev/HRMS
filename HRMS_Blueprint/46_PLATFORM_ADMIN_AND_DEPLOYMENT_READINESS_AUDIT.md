@@ -50,11 +50,12 @@
 - The backend mounts `/api/v1/platform/admin` and applies `auth` then `requirePlatformAdmin` at router scope. The queue and retry endpoints are present.
 - The page and backend currently enable guarded manual recovery. The service uses a short lease, verifies the existing Operational company/admin/Super Admin role and inactive Central identity, and records success/failure audit entries. It intentionally does not create users or reset passwords.
 - Corrected the Platform Admin plan's stale read-only/no-retry statements and changed the stale backend test title. Added an explicit POST retry-route registration/guard regression test. Full PostgreSQL retry/lease-race and browser acceptance remain pending; do not count the workflow as fully verified yet.
+- Added the missing Backup Retention UI/API vertical slice: scoped hold history, place/release actions, audit action allowlist, and regression tests. PostgreSQL transaction/audit proof is pending.
 
 ### AUD-PA-006 — Backup-retention hold API has no Platform Admin UI/API client
 - `backend/modules/platform/plans.routes.js` exposes authenticated Platform Admin POST routes to place and release backup-retention holds.
-- Repository code search found no matching frontend API client or Platform Admin page/control for either endpoint. The routes are therefore backend-only, not a completed UI-to-API-to-Central vertical slice.
-- Add an owner-reviewed Platform Admin control or explicitly classify these endpoints as internal-only and remove any product-facing completion claim. The hold/release actions must show immutable reason/actor/time evidence and respect the approved retention floor.
+- Initially, repository code search found no matching frontend API client or Platform Admin page/control. Added a tenant-detail Backup Retention tab, a scoped GET history endpoint, API client methods, place/release controls with 10–1000 character reasons, and Platform Admin audit action allowlist entries. Added UI/API wiring and route-guard regression tests.
+- Exact-head CI and PostgreSQL proof remain pending. Verify hold placement/release transaction rollback and audit rows under the real restricted Central application role before closing this finding.
 
 ### AUD-PA-007 — Tenant migration worker state is not connected to the Platform Admin workflow
 - `tenant_migration_job_state` is represented in Central Prisma and has a service/test surface, but repository code search found no production import/wiring of the job-state service and no worker/claim/heartbeat/transition route.
