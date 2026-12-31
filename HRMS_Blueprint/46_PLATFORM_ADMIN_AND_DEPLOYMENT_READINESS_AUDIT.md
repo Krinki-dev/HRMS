@@ -1257,3 +1257,13 @@ Backend disposable PostgreSQL coverage includes Central/Operational clean bootst
 - Registered the migration and added static manifest assertions. The Operational manifest now contains 16 ordered migrations.
 - This is a bounded referential-integrity correction, not an RLS/runtime-role implementation. GAP-0002 / Issue #18 remains P0/open until the 91-model ownership matrix, all data paths, Operational RLS, restricted runtime-role behavior and adversarial disposable PostgreSQL evidence are complete.
 - Tests, Prisma validation/generation, build and CI were not run manually in this batch. No database, production/customer environment or live infrastructure was accessed.
+
+
+## 32. Batch 221 — GAP-0002 Attendance regularization company ownership (2027-01-01)
+
+- Corrected the scalar-only `regularization_requests.employee_id` ownership gap by adding a required `company_id` and a composite FK to `employees(company_id, id)`.
+- The additive Operational migration derives existing company ownership only from the referenced employee; it fails closed for orphaned or inconsistent rows and does not rewrite employee references. It is compatible with clean-install baselines generated from the current Prisma schema.
+- Updated Attendance service create/list/approve/reject paths and the notification lookup to constrain both the request company and the employee binding. Compare-and-set writes now include `company_id`.
+- Added/updated static and PostgreSQL integration regression coverage and advanced the Operational manifest count to 17.
+- Source commit: `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test follow-up: `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`.
+- GAP-0002 / Issue #18 remains OPEN / P0. This is a bounded relational-integrity fix only; the full 91-model access-path matrix, Operational RLS, restricted runtime role and adversarial two-company database proof remain outstanding. No production/customer database, live migration or deployment was used.

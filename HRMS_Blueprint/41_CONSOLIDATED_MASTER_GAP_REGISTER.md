@@ -3271,3 +3271,12 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Registered the additive Operational migration 20270101000000_shift_swap_company_integrity.sql; catalog guards make it compatible with clean-install baselines generated from the current Prisma schema. Existing cross-company data causes the migration to fail closed rather than being silently rewritten.
 - Added manifest regression assertions and advanced the Operational manifest count from 15 to 16.
 - GAP-0002 / Issue #18 remains OPEN / P0. This correction covers Shift Swap references only; it does not prove the 91-model matrix, implement Operational RLS, or verify runtime-role isolation. No tests/Prisma generation/build/CI result is claimed in this batch. No database was connected or migrated.
+
+
+### Batch 221 — GAP-0002 Attendance regularization company ownership (2027-01-01)
+
+- Added an explicit `company_id` owner key to `regularization_requests` and a composite PostgreSQL foreign key to `employees(company_id, id)`. The migration backfills ownership only from the referenced employee, rejects orphaned or cross-company references, then enforces NOT NULL and the FK.
+- Added the corresponding Prisma relation, updated regularization submission/list/approval/rejection and notification lookup paths to bind to the request company, and retained employee-company verification in the joins and compare-and-set writes.
+- Updated the Operational migration manifest to 17 entries and adjusted the schema, employee-binding, notification, integration and manifest regression tests.
+- Source commit: `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test-assertion follow-up: `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`.
+- GAP-0002 / Issue #18 remains OPEN / P0. This closes one explicit child-to-parent ownership reference only; it does not verify the 91-model matrix, implement Operational RLS, or establish restricted runtime-role guarantees. No production/customer database was accessed and no migration was executed.

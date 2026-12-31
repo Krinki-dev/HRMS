@@ -476,3 +476,8 @@ This section supersedes earlier instructions in this file that restricted work t
 - Added same-company compound database references for Shift Swap employee and shift IDs, plus matching Prisma relations and a versioned Operational migration.
 - Updated the Operational manifest count to 16 and added static migration-manifest regression assertions.
 - This correction does not close GAP-0002 or establish RLS/runtime-role isolation. No manual tests, Prisma generation, build, CI dispatch/rerun, database access or migration execution were performed. Continue GAP-0002 serially on PR #35 only.
+
+
+### Batch 221 — GAP-0002 Attendance regularization ownership correction (2027-01-01)
+
+Continue only on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`, with GAP-0002 active. Batch 221 adds a required `company_id` to `regularization_requests`, a composite FK to `employees(company_id, id)`, a fail-closed Operational backfill migration (manifest count 17), and matching Attendance/notification query and write predicates. Source commit `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test follow-up `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`. Keep GAP-0002 OPEN/P0: this does not complete the 91-model matrix, Operational RLS, runtime-role design or adversarial proof. Do not infer approval for runtime-role/RLS architecture. No production/customer database or infrastructure actions are authorized. Continue the next existing employee-owned scalar-reference correction in sequence; do not move to GAP-0102.

@@ -48,11 +48,11 @@ Proceed serially, one GAP at a time:
 
 This is the execution order, not permission to bypass prerequisites. Keep completed/superseded/held/blocked GAPs visible in the ledger; do not re-edit source-corrected items without recorded residual evidence.
 
-## Current position — Batch 220
+## Current position — Batch 221
 
 **Active GAP:** GAP-0002 — Operational tenant isolation / RLS.  
-**Latest source correction commit:** `2db2f71b25be0fbb5339a6a438e433b566bb0497`  
-**Latest branch head before final handover refresh:** `ea68bbfb6ee05b3f20afd9a548b1f68f6c0ec636`
+**Latest source correction commit:** `26c5b8454bbf016a8337a8e03b582878f2ba0f48`  
+**Latest branch head before documentation refresh:** `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`
 
 ### Completed in Batch 217
 - Corrected the stale Central manifest count assertion in `backend/test/migration-manifests.test.js` from 20 to 22.
@@ -107,3 +107,17 @@ Read this file, then read the current Master GAP Register and the latest Session
 ## Next correction step
 
 Continue GAP-0002 only. Use the existing recorded findings to make the next architecture-neutral source correction; do not implement tenant-specific runtime credentials or Operational RLS context until the owner-approved runtime-role design is explicitly confirmed. Do not advance to GAP-0102 or any later GAP.
+
+
+### Completed in Batch 221 — GAP-0002
+
+- Added `company_id` to `regularization_requests` and a composite FK to `employees(company_id, id)`.
+- Added the Operational migration `20270101003000_regularization_company_integrity.sql`, registered as migration 17. It backfills from the employee parent, fails closed on orphaned or cross-company data, and enforces NOT NULL plus the composite FK.
+- Updated Prisma relations, Attendance regularization create/list/approve/reject operations, notification lookup, schema-contract tests, employee-binding tests, PostgreSQL ownership integration fixture and migration-manifest assertions.
+- Source commit: `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test-assertion follow-up: `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`.
+- Automatic CI status is not yet established for this new head. No manual test, Prisma validation/generation, build, CI dispatch, database connection or migration execution has been performed in this batch. No production/customer database or infrastructure was accessed.
+- GAP-0002 remains OPEN / P0. The 91-model matrix, Operational RLS, least-privileged runtime-role proof and adversarial two-company coverage remain outstanding.
+
+## Next correction step
+
+Continue GAP-0002 only. The next bounded architecture-neutral correction should be selected from the already recorded active employee-owned scalar-only findings (for example leave encashments, payroll bonuses, FnF settlements, TDS declarations or expense claims), after checking its existing service and migration paths. Do not implement tenant-specific runtime credentials or Operational RLS context without explicit owner approval of that design. Do not advance to GAP-0102 or any later GAP.
