@@ -354,3 +354,13 @@
 - The Attendance blueprint explicitly includes both Approve and Reject actions for pending overtime.
 
 **Evidence:** `backend/modules/attendance/attendance.routes.js`, `backend/modules/attendance/attendance.controller.js`, `backend/modules/attendance/attendance.service.js::approveOvertime`, `HRMS_Blueprint/13_ATTENDANCE_FLOWS.md`.
+
+## 4. Attendance + Leave source-analysis completion checkpoint — 2026-12-31
+
+- **Source-analysis status:** complete for the inspected Attendance, Leave, shift assignment/swap, holiday calendar, tenant HR UI, Payroll attendance-consumption and supporting schema/test surfaces.
+- **Findings recorded:** 36 distinct source-confirmed findings — P1: 11, P2: 25. IDs: AUD-ATT-001 through AUD-ATT-022 and AUD-LEAVE-001 through AUD-LEAVE-014.
+- **Highest-risk themes:** approved-leave/attendance provenance can be overwritten; attendance changes are not fenced by payroll lock; overtime corrections do not reconcile prior approval/comp-off; half-day leave can cover a multi-day range for 0.5 balance; statutory holiday changes lack maker-checker; company-wide manual accrual lacks the approved HR-only role guard; malformed Leave Type policy values are not rejected; tenant-domain Attendance/Leave pages are broken or do not expose modern workflows.
+- **Positive controls preserved:** leave lifecycle transactions and provenance, hierarchy-aware approval scope, branch-aware leave-day calculation, shift assignment ownership checks, shift-swap approval CAS, HR-only balance reads and audited Settings holiday mutations.
+- **Verification boundary:** no runtime tests were executed. Existing tests were inspected for coverage. No attendance, leave, payroll, shift, holiday or comp-off records were accessed or modified. No application source, tests, schema, migrations, workflows or production infrastructure were changed.
+- **Release status:** source-analysis completion only; no release approval. Exact-head CI and browser/API acceptance remain separate verification steps.
+- **Next scope:** Payroll module source analysis. No remediation has started.
