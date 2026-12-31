@@ -114,7 +114,7 @@ Continue GAP-0002 only. Use the existing recorded findings to make the next arch
 - Added `company_id` to `regularization_requests` and a composite FK to `employees(company_id, id)`.
 - Added the Operational migration `20270101003000_regularization_company_integrity.sql`, registered as migration 17. It backfills from the employee parent, fails closed on orphaned or cross-company data, and enforces NOT NULL plus the composite FK.
 - Updated Prisma relations, Attendance regularization create/list/approve/reject operations, notification lookup, schema-contract tests, employee-binding tests, PostgreSQL ownership integration fixture and migration-manifest assertions.
-- Source commit: `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test-assertion follow-up: `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`.
+- Source commit: `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test-assertion follow-up: `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`; company-scoped duplicate-check follow-up: `32b765155f95e1b8532cbd11ecd4009455978822`.
 - Automatic CI status is not yet established for this new head. No manual test, Prisma validation/generation, build, CI dispatch, database connection or migration execution has been performed in this batch. No production/customer database or infrastructure was accessed.
 - GAP-0002 remains OPEN / P0. The 91-model matrix, Operational RLS, least-privileged runtime-role proof and adversarial two-company coverage remain outstanding.
 

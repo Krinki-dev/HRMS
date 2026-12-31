@@ -1267,3 +1267,5 @@ Backend disposable PostgreSQL coverage includes Central/Operational clean bootst
 - Added/updated static and PostgreSQL integration regression coverage and advanced the Operational manifest count to 17.
 - Source commit: `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test follow-up: `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`.
 - GAP-0002 / Issue #18 remains OPEN / P0. This is a bounded relational-integrity fix only; the full 91-model access-path matrix, Operational RLS, restricted runtime role and adversarial two-company database proof remain outstanding. No production/customer database, live migration or deployment was used.
+
+- Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
