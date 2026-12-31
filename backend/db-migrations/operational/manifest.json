@@ -88,6 +88,10 @@
     {
       "name": "20270101030000_expense_claim_company_integrity.sql",
       "file": "20270101030000_expense_claim_company_integrity.sql"
+    },
+    {
+      "name": "20270101033000_payslip_company_integrity.sql",
+      "file": "20270101033000_payslip_company_integrity.sql"
     }
   ]
 }
