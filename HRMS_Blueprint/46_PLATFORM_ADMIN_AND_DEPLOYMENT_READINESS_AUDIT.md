@@ -706,3 +706,17 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - The connected Railway identity is authenticated, but its visible personal workspace reports **0 accessible projects**. No HRMS Railway project, environment, service, deployment, service root, dashboard health-check setting, shared variables or volume configuration could therefore be inspected through the current connection.
 - This is an access/evidence limitation only. It does **not** prove that HRMS has no Railway project or is not deployed under another Railway workspace/account. The actual deployment configuration remains unverified until the owner provides access to the correct workspace/project or an equivalent read-only export.
 - No Railway project/service was created, updated, restarted, deployed, or otherwise changed. No environment variables, secrets, database credentials, or customer data were read.
+
+
+## 24. Tenant migration-preview eligibility control trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-030 — Storage migration inventory action is exposed for tenants the backend rejects
+**Severity: P2 — Platform Admin presents an executable action outside its supported tenant-storage scope; source-confirmed.**
+
+- The active `frontend/src/pages/admin/AdminClientDetail.jsx` always includes the Storage tab and renders the “Run migration inventory” button without checking the loaded tenant's `dbMode` or `storageTier`.
+- The corresponding `GET /tenants/:id/migration-preview` handler in `backend/modules/platform/admin.routes.js` explicitly accepts only `db_mode === 'cloud'` and `storage_tier === 'shared'`; all other tenant storage modes/tiers receive HTTP 409 with `TENANT_STORAGE_NOT_MIGRATABLE`.
+- Therefore external-cloud, local, dedicated-schema and dedicated-database tenants are still shown the action, but the backend rejects it when invoked. The page displays the server error rather than an eligibility state derived from the tenant detail already loaded.
+- Evidence paths: `frontend/src/pages/admin/AdminClientDetail.jsx` (Storage tab and migration button); `backend/modules/platform/admin.routes.js::GET /tenants/:id/migration-preview`.
+
+### Scope checkpoint
+- This is a frontend action-eligibility versus backend precondition mismatch only. No migration inventory was run against a tenant database, and no source or test was changed.
