@@ -34,6 +34,7 @@ function resolveTarget(target, env = process.env, schemaOverride) {
   const configuredSchema = definition.schemaVariables.map((key) => env[key]).find((value) => typeof value === 'string' && value.trim());
   const schema = schemaOverride || configuredSchema || (target === 'central' ? 'public' : undefined);
   if (definition.schemaRequired && !schema) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
+  if (target === 'central' && schema !== 'public') throw new Error('CENTRAL_MIGRATION_SCHEMA_MUST_BE_PUBLIC');
   quoteIdentifier(schema);
   return { target, connectionString, schema, ledger: definition.ledger };
 }
