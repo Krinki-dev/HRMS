@@ -55,7 +55,7 @@ test('Central backup-retention migration adds SQL-owned constraints and RLS to P
       WHERE n.nspname = 'public'
         AND c.relname IN ('backup_retention_holds', 'backup_retention_archive_evidence')
     `);
-    assert.ok(rls.length > 0);
+    assert.ok(rls.rows.length > 0);
     for (const table of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
       const rows = rls.rows.filter((row) => row.relname === table);
       assert.ok(rows.length > 0, `missing RLS catalog row for ${table}`);
