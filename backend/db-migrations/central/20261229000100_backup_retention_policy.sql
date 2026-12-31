@@ -143,6 +143,10 @@ BEGIN
     WHERE conrelid = 'public.backup_retention_archive_evidence'::regclass
       AND conname = 'backup_retention_archive_unique'
   ) THEN
+    -- Prisma db push creates this uniqueness as a standalone unique index.
+    -- Convert that equivalent index into the SQL-owned named constraint rather
+    -- than attempting to create a second index with the same relation name.
+    DROP INDEX IF EXISTS public.backup_retention_archive_unique;
     ALTER TABLE public.backup_retention_archive_evidence
       ADD CONSTRAINT backup_retention_archive_unique
       UNIQUE (tenant_id, backup_year, provider);
