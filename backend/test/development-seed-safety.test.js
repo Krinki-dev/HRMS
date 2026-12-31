@@ -16,6 +16,7 @@ test('development seed is explicitly opt-in, requires externally supplied creden
   assert.match(source, /const CENTRAL_URL = process\.env\.CENTRAL_DATABASE_URL/);
   assert.match(source, /throw err;/, 'Central bootstrap errors must stop the seed');
   assert.doesNotMatch(source, /Admin@1234/);
+  assert.match(source, /id:\s*'company-001'/, 'seeded company ID must match its upsert selector');
   assert.doesNotMatch(source, /password:\s*['"][^'"]+['"]/i);
   assert.doesNotMatch(source, /prisma db push/i);
   assert.doesNotMatch(source, /Password:\s*Admin/i);
