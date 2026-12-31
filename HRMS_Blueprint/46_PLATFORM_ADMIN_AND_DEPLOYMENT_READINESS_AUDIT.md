@@ -941,7 +941,7 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 **Severity: P1 — a catalog edit can make the Free-plan activation endpoint unavailable for new tenants; source-confirmed.**
 
 - frontend/src/pages/admin/PricingManager.jsx::PlanModal exposes editable slug, Active toggle and base price for every plan, including the Free baseline. The separate plan-card Deactivate button is disabled for slug free, but the Edit modal's Active toggle remains enabled.
-- backend/modules/platform/plans.service.js::savePlan validates slug syntax/uniqueness and numeric price but does not preserve the Free plan's required slug, active state or zero-price invariant. It accepts a saved Free record renamed away from free, set inactive, or assigned a non-zero base price.
+- backend/modules/platform/plans.service.js::savePlan validates slug syntax/uniqueness and numeric price but does not preserve the Free plan's required slug, active state, zero-price or non-empty included-modules invariants. It accepts a saved Free record renamed away from free, set inactive, assigned a non-zero base price, or saved with an empty included_modules list.
 - backend/modules/platform/subscription.controller.js::activateFreePlan calls plansService.getPlans(), searches for slug === 'free', then buildFreePlanEntitlements. That entitlement builder rejects a missing/inactive Free plan or a Free plan whose base_price_paise is not zero and returns HTTP 503. Because getPlans filters inactive plans by default, deactivating Free also makes it appear missing.
 - Therefore a permitted Platform Admin catalog edit can prevent eligible newly registered tenants from selecting/activating the Free plan, despite the UI disabling the separate Deactivate action. This is a server-side invariant gap, not just a confusing control.
 - Required later action: enforce the Free baseline invariant in savePlan and the UI: exactly one slug=free, active=true, base_price_paise=0, no paid checkout; prevent slug/price/status edits that violate it. Add service and route tests proving each attempted invalid mutation is rejected and Free activation remains available.
@@ -1004,13 +1004,13 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ## 42. Tenant custom module price zero-value semantics trace — 2026-12-31 (analysis-only)
 
-### AUD-PA-042 — A valid zero custom module price is silently replaced by the standard price in billing calculations
-**Severity: P2 — Platform Admin can save a zero price that the billing engine does not honor; source-confirmed billing correctness defect.**
+### AUD-PA-042 — A valid zero custom module price is silently replaced by the standard price in the Platform Admin billing preview
+**Severity: P3 — the displayed estimate is wrong for an explicit zero override; source-confirmed preview defect.**
 
 - The Platform Admin BillingConfigTab custom-price input has min=0 and submits customPricePaise as a number. backend/modules/platform/tenantPricingValidation.js accepts any non-negative safe integer, including 0, and persists it as custom_price_paise.
 - backend/modules/platform/subscriptionCalculator.js selects a custom price with `mod.custom_price_paise || standard.price`. Because JavaScript treats numeric zero as falsy, a stored custom price of 0 falls back to the standard module price rather than a zero-price override.
-- The UI can therefore save and display a custom price of zero while the server-side preview/current billing calculation charges the standard module price. The final invoice calculation uses the same calculator, so the discrepancy can affect actual billing rather than only presentation.
-- Required later action: distinguish “no custom override” (null/undefined) from an explicit zero by using a nullish check; keep validation semantics aligned and add calculator/API tests for null, zero and positive custom prices, asserting that the displayed preview and invoice calculation use the same amount.
+- The UI can therefore save and display a custom price of zero while the server-side preview/current billing calculation shows the standard module price. The inspected renewal invoice path uses the immutable checkout snapshot rather than this calculator, so this finding is limited to the preview path; AUD-PA-043 separately records that tenant-specific edits do not update that renewal snapshot.
+- Required later action: distinguish “no custom override” (null/undefined) from an explicit zero by using a nullish check; keep validation semantics aligned and add calculator/API tests for null, zero and positive custom prices, asserting that the displayed preview uses the intended amount.
 - Existing backend/test/tenant-pricing-validation.test.js verifies that custom prices are non-negative and accepts positive/null examples; backend/test/subscription-calculator.test.js does not cover a zero custom price.
 - This finding is distinct from AUD-PA-017/019 (module capability and entitlement controls) and AUD-PLAN-001 (catalog concurrent update race).
 
