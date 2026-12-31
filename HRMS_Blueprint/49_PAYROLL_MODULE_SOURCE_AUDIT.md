@@ -210,7 +210,7 @@
 
 
 ### AUD-PAY-CAND-001 — “Form 16” generation currently returns a payroll-summary CSV rather than a statutory certificate package
-**Status: Candidate only — not included in the 18 source-confirmed finding count.**
+**Status: Candidate only — not included in the 19 source-confirmed finding count.**
 
 - The backend `generateForm16` aggregates payslips into employee-level gross/basic/HRA/PF/TDS/PT/net totals and returns a JSON list. It does not generate a statutory Form 16 document or separate Part A/Part B content, and it does not include employer TAN, deductor/certificate metadata, quarter-wise challan/deposit particulars or certificate identifiers.
 - The TDS UI converts this response into a generic CSV with columns Code, Name, PAN, Gross Salary, Basic, HRA, PF, PT, TDS and Net Salary, then labels the download “Form 16 data”. It is not a generated Form 16 certificate.
@@ -238,3 +238,14 @@
 - Added AUD-PAY-CAND-001 as an unconfirmed Form 16 output-scope candidate; it is explicitly excluded from the confirmed finding count pending regulatory/product-scope confirmation.
 - Rechecked Compliance PF/ESI/PT/TDS/LWF summaries, filing routes, UAN missing-list route, Form 16 export, Payroll route guards, salary history/current-salary reads, and ESS payslip integration. Existing findings AUD-PAY-008, AUD-PAY-009, AUD-PAY-015 and AUD-PAY-018 remain distinct; no duplicate confirmed finding was added for the ECR missing-UAN path because the PF screen separately displays the missing-UAN count and offers a missing-UAN workflow.
 - Latest docs-only commit: `81d9a28dcac972c9f188a63d858300e54143499e`. A workflow-run lookup for this exact commit returned no runs. No tests were executed manually, and no application/test/schema/migration/workflow or production resources were changed.
+
+
+## 6. Payroll source-analysis completion checkpoint — 2026-12-31
+
+- **Source-analysis status:** complete for Payroll run lifecycle, salary structures and effective-dated assignments, payroll calculation inputs, attendance/leave/shift consumption, bonus and leave-encashment linkage, payslip review/edit/lock/publication, delivery retries, HR reports, ESS salary/payslip routes, Compliance PF/ESI/PT/TDS/LWF summaries and filing routes, and the inspected Full & Final boundary.
+- **Confirmed findings:** 19 distinct source-confirmed findings — P1: 7, P2: 11, P3: 1; IDs AUD-PAY-001 through AUD-PAY-019. AUD-PAY-CAND-001 (Form 16 statutory-certificate scope) remains a candidate only and is excluded from the confirmed count pending product/regulatory scope confirmation. No additional distinct finding was confirmed in the final cross-module pass; existing findings were not duplicated.
+- **Final cross-module checks:** traced Payroll attendance/approved-leave/overtime consumption; approved leave encashments into payslip processing; Full & Final settlement as a separate approved/payment-recorded exit settlement rather than a payroll-run payslip input; compliance summaries back to locked/published payroll runs; and ESS self-service identity, publication visibility and salary effective-date reads. Existing company ownership checks, sensitive-report permission gates, no-store headers, serialized payroll state transitions and publication-delivery claim/lease controls were retained as positive controls.
+- **Exact-head CI evidence:** on commit `350c386de24511f2c217e21a2009cd5f9636834d`, Frontend Build passed and Tenant Migration PostgreSQL Integration passed. Backend Tests failed with **1,143 passed, 2 failed, 1 skipped**. The two failures were `central-rls-policy-upgrade.integration.test.js` (RLS not enabled for `tenant_migration_job_state` in the Central KYC upgrade fixture) and `migration-manifests.test.js` (expected 20 Central manifest entries, actual 22). These are not Payroll test failures; the workflow did not provide a clean all-green backend certification. See https://github.com/Krinki-dev/HRMS/actions/runs/52932511238.
+- **Verification boundary:** source-analysis completion only. The audit did not manually execute tests or connect to customer/production databases. Existing CI results were inspected. No application source, test, schema, migration, workflow, employee salary, payslip, bank, tax, payroll-run, or production infrastructure was modified.
+- **Release status:** Payroll source-analysis is complete, but this is not a release approval. The two exact-head Backend CI failures and any separate statutory Form 16 scope decision remain outside the source-audit completion claim.
+- **Next module:** proceed to the next module only after the owner confirms the next audit scope; do not start remediation as part of this analysis-only pass.
