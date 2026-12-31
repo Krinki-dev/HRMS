@@ -267,3 +267,12 @@
 - The Employee list page used by tenant customers is therefore broken even though the platform-root EmployeeListPage uses an array-extraction helper and handles the envelope correctly. No reviewed frontend test covers the tenant-domain route's actual API response shape.
 
 **Evidence:** `frontend/src/App.jsx` tenant-domain route, `frontend/src/pages/hr/HREmployees.jsx`, `backend/modules/employees/employees.controller.js::list/getDepartments/getDesignations`, `backend/modules/employees/employees.service.js::list`.
+
+### AUD-EMP-025 — Manager selector returns employees that the Employee create/update validator rejects
+**Severity: P3 — the manager dropdown can offer unusable reporting-manager choices; source-confirmed metadata/validation mismatch.**
+
+- `employees.service.js::getManagers` returns every non-deleted employee whose status is not exactly `terminated`. This includes employees in `probation`, `notice`, `resigned`, `retired` and `absconding` states.
+- `assertCompanyReferences`, used by Employee create/update, accepts a reporting manager only when the referenced employee has `status: 'active'`. A user can therefore select a manager shown in the dropdown and then have the server reject the Employee save as `INVALID_REFERENCE`.
+- The Add/Edit Employee pages consume this metadata list directly. No reviewed test checks that every returned manager is accepted by the same-company manager validator.
+
+**Evidence:** `backend/modules/employees/employees.service.js::getManagers/assertCompanyReferences`, `frontend/src/pages/employees/AddEmployeePage.jsx`, `frontend/src/pages/employees/EditEmployeePage.jsx`, `backend/modules/employees/employees.controller.js::getManagers`.
