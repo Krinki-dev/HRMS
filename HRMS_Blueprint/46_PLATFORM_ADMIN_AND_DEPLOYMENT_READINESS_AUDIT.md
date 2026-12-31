@@ -1000,3 +1000,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/payment.controller.js::createSubscriptionOrder and verifySubscription, frontend/src/pages/admin/PricingManager.jsx::PlanModal and backend/modules/platform/plans.service.js::savePlan.
 - No plan was edited, no order was created and no payment was settled. No application source or test was changed.
+
+## 42. Tenant custom module price zero-value semantics trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-042 — A valid zero custom module price is silently replaced by the standard price in billing calculations
+**Severity: P2 — Platform Admin can save a zero price that the billing engine does not honor; source-confirmed billing correctness defect.**
+
+- The Platform Admin BillingConfigTab custom-price input has min=0 and submits customPricePaise as a number. backend/modules/platform/tenantPricingValidation.js accepts any non-negative safe integer, including 0, and persists it as custom_price_paise.
+- backend/modules/platform/subscriptionCalculator.js selects a custom price with `mod.custom_price_paise || standard.price`. Because JavaScript treats numeric zero as falsy, a stored custom price of 0 falls back to the standard module price rather than a zero-price override.
+- The UI can therefore save and display a custom price of zero while the server-side preview/current billing calculation charges the standard module price. The final invoice calculation uses the same calculator, so the discrepancy can affect actual billing rather than only presentation.
+- Required later action: distinguish “no custom override” (null/undefined) from an explicit zero by using a nullish check; keep validation semantics aligned and add calculator/API tests for null, zero and positive custom prices, asserting that the displayed preview and invoice calculation use the same amount.
+- Existing backend/test/tenant-pricing-validation.test.js verifies that custom prices are non-negative and accepts positive/null examples; backend/test/subscription-calculator.test.js does not cover a zero custom price.
+- This finding is distinct from AUD-PA-017/019 (module capability and entitlement controls) and AUD-PLAN-001 (catalog concurrent update race).
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/platform/BillingConfigTab.jsx, backend/modules/platform/tenantPricingValidation.js, backend/modules/platform/subscriptionCalculator.js, backend/test/tenant-pricing-validation.test.js and backend/test/subscription-calculator.test.js.
+- No tenant billing configuration was changed, no preview or invoice was generated and no payment was processed. No application source or test was changed.
