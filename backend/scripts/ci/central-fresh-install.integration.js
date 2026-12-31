@@ -46,7 +46,7 @@ async function main() {
     }
 
     const parity = await assertPrismaCatalogParity(client, Prisma.dmmf.datamodel.models, 'public');
-    console.log(`[Central fresh install] Catalog parity passed: models=${parity.modelCount}, fields=${parity.checkedFields}.`);
+    console.log(`[Central fresh install] Catalog parity passed: models=${parity.modelCount}, fields=${parity.checkedFields}, relations=${parity.checkedRelations}.`);
 
     const sqlOnly = await client.query(`
       SELECT to_regclass('public.platform_admin_bootstrap_tokens') AS table_name
