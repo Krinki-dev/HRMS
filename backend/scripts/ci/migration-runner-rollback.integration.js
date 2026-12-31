@@ -114,7 +114,10 @@ async function main() {
       migration('20261231000300_adoption_second.sql', 'SELECT 2;'),
     ];
     const adoptionClient = await pool.connect();
+    await adoptionClient.query('BEGIN');
+    await adoptionClient.query('SET LOCAL search_path TO "hrms_adoption_probe", public');
     const adoptionFingerprint = await computeSchemaFingerprint(adoptionClient, 'hrms_adoption_probe');
+    await adoptionClient.query('COMMIT');
     adoptionClient.release();
     const adoptionArgs = {
       pool,
@@ -136,7 +139,10 @@ async function main() {
 
     await adoptBaseline({ ...adoptionArgs, expectedFingerprint: adoptionFingerprint.fingerprint });
     const adoptionClientAfter = await pool.connect();
+    await adoptionClientAfter.query('BEGIN');
+    await adoptionClientAfter.query('SET LOCAL search_path TO "hrms_adoption_probe", public');
     const fingerprintAfterAdoption = await computeSchemaFingerprint(adoptionClientAfter, 'hrms_adoption_probe');
+    await adoptionClientAfter.query('COMMIT');
     adoptionClientAfter.release();
     assert.equal(fingerprintAfterAdoption.fingerprint, adoptionFingerprint.fingerprint);
     const adoptedReplay = await applyMigrations({
