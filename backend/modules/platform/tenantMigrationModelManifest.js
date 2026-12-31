@@ -694,7 +694,7 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
   operationalSchemaBlob: '912f16040b549bb3d69118264035c35f50fc89e0',
-  operationalMatrixBlob: 'e7e3e264f599fcfb5b1948f74dc978bdb40a2455',
+  operationalMatrixBlob: 'c79ab10de861fa892e88768f571a51d5f861ac2d',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
