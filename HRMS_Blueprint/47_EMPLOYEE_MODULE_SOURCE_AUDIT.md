@@ -346,3 +346,12 @@
 - `EmployeeWorkbookPreviewPanel` uses `preview.approvalRequired` to label the action `Commit` versus `Approve & commit`. A create-only preview therefore shows `Commit` even though the same user will receive a 403 and a different user with Employees Edit permission must perform the commit. The panel's general explanatory text mentions the second user, but the mode-specific API flag/button remain inconsistent.
 
 **Evidence:** `backend/modules/employees/employees.controller.js::previewWorkbookImport/commitWorkbookImport`, `frontend/src/pages/employees/EmployeeWorkbookPreviewPanel.jsx`.
+
+## 5. Employee module source-analysis completion checkpoint — 2026-12-31
+
+- **Source-analysis status:** complete for the inspected Employee module surfaces: tenant/platform Employee list and profile pages, onboarding/edit/import UI, ESS profile, API helpers, routes/controllers, employee and nested services, onboarding drafts, profile update requests, photo consent, documents/bank accounts, lifecycle/transfer/exit/FnF, Prisma models and relevant tests.
+- **Findings recorded:** 32 distinct source-confirmed findings — P1: 9, P2: 17, P3: 6. Existing GAP cross-references are preserved rather than duplicated where the issue belongs to GAP-0010, GAP-0068, GAP-0118, GAP-0166, GAP-0167 or GAP-0168.
+- **Key positive controls retained:** company/parent ownership checks, transactional workbook commit, two-user commit guard, encrypted employee statutory identifiers and bank account numbers, sensitive-read audit gates, private object storage, malware scanning and exit/FnF separation-of-duties checks.
+- **Verification boundary:** no tests were executed in this pass; the test observations are source inspection only. No employee/customer data, live database, payment, attendance or leave records were accessed. No application source, tests, schema, migrations, workflows or production infrastructure were changed.
+- **Release status:** this is source-analysis completion, not release approval. Browser/API acceptance, disposable PostgreSQL tests for the newly identified concurrency/authorization cases and exact-head CI remain separate verification work.
+- **Next scope:** Attendance + Leave module source analysis. No remediation has started; the audit remains analysis-only.
