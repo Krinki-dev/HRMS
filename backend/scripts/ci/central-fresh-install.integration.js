@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { Client } = require('pg');
 const { PrismaClient, Prisma } = require('../../shared/generated/central-client');
+const { assertPrismaCatalogParity } = require('./assert-prisma-catalog-parity');
 
 const databaseUrl = process.env.CENTRAL_FRESH_INSTALL_DATABASE_URL;
 if (!databaseUrl) throw new Error('CENTRAL_FRESH_INSTALL_DATABASE_URL is required.');
@@ -43,6 +44,9 @@ async function main() {
     } finally {
       await central.$disconnect();
     }
+
+    const parity = await assertPrismaCatalogParity(client, Prisma.dmmf.datamodel.models, 'public');
+    console.log(`[Central fresh install] Catalog parity passed: models=${parity.modelCount}, fields=${parity.checkedFields}.`);
 
     const sqlOnly = await client.query(`
       SELECT to_regclass('public.platform_admin_bootstrap_tokens') AS table_name
