@@ -243,7 +243,16 @@ async function bootstrapEmptyTarget({
       await client.query('ROLLBACK').catch(() => {});
       throw error;
     }
-    const actual = await fingerprint(client, schema);
+    await client.query('BEGIN');
+    let actual;
+    try {
+      await client.query('SET LOCAL search_path TO ' + schemaSql + ', public');
+      actual = await fingerprint(client, schema);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    }
     const baselineId = buildBaselineId(target, schema, baselineSql, migrations);
     client.release();
     client = null;
