@@ -190,6 +190,7 @@ model employees {
   photo_consents     employee_photo_consents[]
   regularization_requests regularization_requests[]
   leave_encashments leave_encashments[]
+  tds_declarations tds_declarations[]
 
     shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
   shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
@@ -863,23 +864,27 @@ model fnf_settlements {
 
 model tds_declarations {
   id                String    @id @default(uuid())
+  company_id        String
   employee_id       String
   financial_year    String
-  regime            String    @default("new")
-  hra_rent          Int       @default(0)
-  landlord_pan      String?
-  section_80c       Int       @default(0)
-  section_80d       Int       @default(0)
-  section_80g       Int       @default(0)
-  home_loan_interest Int      @default(0)
-  lta               Int       @default(0)
-  other_deductions  String?
-  estimated_tax     Int       @default(0)
-  monthly_tds       Int       @default(0)
-  submitted_at      DateTime?
-  created_at        DateTime  @default(now())
-  updated_at        DateTime  @updatedAt
+  regime             String    @default("new")
+  hra_rent           Int       @default(0)
+  landlord_pan       String?
+  section_80c        Int       @default(0)
+  section_80d        Int       @default(0)
+  section_80g        Int       @default(0)
+  home_loan_interest Int       @default(0)
+  lta                Int       @default(0)
+  other_deductions   String?
+  estimated_tax      Int       @default(0)
+  monthly_tds        Int       @default(0)
+  submitted_at       DateTime?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
 
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "tds_declarations_company_employee_fk")
+
+  @@index([company_id, employee_id])
   @@index([employee_id])
 }
 
