@@ -114,7 +114,7 @@ test('schema fingerprint is stable and includes the security-relevant catalog su
   const second = await computeSchemaFingerprint(client, 'public');
   assert.equal(first.fingerprint, second.fingerprint);
   assert.match(first.fingerprint, /^[a-f0-9]{64}$/);
-  assert.deepEqual(Object.keys(first.catalog), ['tables', 'columns', 'constraints', 'indexes', 'policies', 'triggers', 'routines', 'grants', 'columnGrants', 'sequenceGrants', 'routineGrants', 'schema', 'defaultGrants', 'extensions', 'sequences', 'types', 'enumTypes']);
+  assert.deepEqual(Object.keys(first.catalog), ['tables', 'columns', 'constraints', 'indexes', 'views', 'materializedViews', 'partitioning', 'policies', 'triggers', 'routines', 'grants', 'columnGrants', 'sequenceGrants', 'routineGrants', 'schema', 'defaultGrants', 'extensions', 'sequences', 'types', 'enumTypes']);
 });
 
 test('baseline adoption refuses a catalog that does not match the approved fingerprint', async () => {
