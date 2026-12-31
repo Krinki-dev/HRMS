@@ -6,6 +6,7 @@ const {
   hasUserSchemaObjectsSql,
   schemaHasUserObjects,
   buildBaselineId,
+  validateExistingBaseline,
   bootstrapEmptyTarget,
 } = require('../scripts/bootstrap-empty-postgres');
 
@@ -122,4 +123,24 @@ test('bootstrap reuses an existing baseline and never reapplies the baseline SQL
   assert.equal(result.bootstrapped, false);
   assert.equal(result.baselineId, 'approved-v1');
   assert.equal(result.skipped, 1);
+});
+
+
+test('existing baseline requires a matching complete checksum ledger', async () => {
+  const record = { baseline_id: 'approved-v1', baseline_version: migrations[0].name, fingerprint: 'b'.repeat(64) };
+  const client = { query: async (sql) => {
+    if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: 'public.hrms_central_schema_migrations' }] };
+    if (sql.startsWith('SELECT migration_name')) return { rows: [{ migration_name: migrations[0].name, checksum: migrations[0].checksum }] };
+    return { rows: [] };
+  } };
+  assert.equal((await validateExistingBaseline(client, 'public', {
+    ledger: 'hrms_central_schema_migrations',
+  }, migrations, record)).baseline_id, 'approved-v1');
+  await assert.rejects(validateExistingBaseline({ query: async (sql) => sql.startsWith('SELECT to_regclass')
+    ? { rows: [{ table_name: 'public.hrms_central_schema_migrations' }] } : { rows: [] } }, 'public', {
+    ledger: 'hrms_central_schema_migrations',
+  }, migrations, record), /MIGRATION_BASELINE_LEDGER_INCOMPLETE/);
+  await assert.rejects(validateExistingBaseline({ query: async () => ({ rows: [] }) }, 'public', {
+    ledger: 'hrms_central_schema_migrations',
+  }, migrations, { ...record, fingerprint: 'not-a-fingerprint' }), /MIGRATION_BASELINE_RECORD_INVALID/);
 });
