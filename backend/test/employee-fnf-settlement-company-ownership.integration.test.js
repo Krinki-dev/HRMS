@@ -74,6 +74,7 @@ test('Employee FnF settlement enforces company, exit-employee and payslip-employ
   });
   const payslipB = await db.payslips.create({
     data: {
+      company_id: companyB.id,
       payroll_run_id: payrollRunB.id,
       employee_id: employeeB.id,
       month: 12,
