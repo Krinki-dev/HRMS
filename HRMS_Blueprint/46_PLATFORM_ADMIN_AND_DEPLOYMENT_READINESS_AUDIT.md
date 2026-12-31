@@ -749,3 +749,18 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 
 ### Scope checkpoint
 - This finding records the existing UI/backend precondition mismatch. No operational tenant database was opened and no identity mapping was attempted.
+
+
+## 27. Platform Admin browser acceptance coverage trace — 2026-12-31 (analysis-only)
+
+### AUD-UI-002 — Existing Platform Admin browser test is a route/guard smoke test, not full UI-to-API acceptance
+**Severity: P2 — current browser CI success cannot certify every Platform Admin control or data contract.**
+
+- `frontend/test/platformAdmin.browser.test.js` launches the actual Vite frontend and Playwright browser, exercises the two-step login flow, checks that the Platform Admin sidebar renders, visits the Provisioning Queue and Identity Mapping pages, and confirms that a tenant Super Admin is redirected away from `/admin/dashboard`.
+- The test intercepts every `**/api/**` request and returns deterministic mock envelopes; for the admin-page context it returns an empty `{ success: true, data: {} }` payload for all API requests. It does not connect the browser to the backend or PostgreSQL.
+- It does not visit the remaining Platform Admin pages, exercise tenant detail tabs, plan/pricing/discount/promo forms, domain/SSL actions, document review/download, notification settings, backup-retention holds, or mutation/error/loading states. It therefore cannot validate the response-field and API-to-database mapping for those controls.
+- The test is useful evidence for route registration, login guard and two queue-page rendering only. A passing Frontend Build/browser workflow must not be treated as full Platform Admin UI/API/database acceptance.
+- Evidence path: `frontend/test/platformAdmin.browser.test.js`; workflow wiring: `.github/workflows/frontend-build.yml`.
+
+### Scope checkpoint
+- This is a test-coverage/evidence classification. No tests were edited or executed manually in this analysis pass; the existing CI run is being observed separately.
