@@ -1,5 +1,8 @@
 # HRMS — Master Module Completion Tracker
 
+> **Historical snapshot:** Last updated 2026-12-14. Its prior module statuses are not current-cycle acceptance evidence. The active 2026-12-31 full-stack audit is PR #35 on `audit/platform-admin-and-deployment-readiness-2026-12-31`; it starts with Platform Admin, then proceeds through HRMS modules. Current static Prisma inventory: 91 Operational models and 23 Central models. Preserve historical rows and re-verify before any new closure.
+
+
 > Governed by `35_MASTER_PROJECT_EXECUTION_AND_CONTINUITY_PLAN.md`.  
 > **Important:** This is an audit ledger, not a claim of completion. Rows begin as **Not Assessed** until checked against current source and evidence.  
 > Last updated: 2026-12-14 | Cycle 01 Phase 1 audit: In Progress | Initial full audit: Pending.
