@@ -4,9 +4,9 @@
 -- from the current Prisma schema, where these constraints already exist.
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'shifts'::regclass AND conname = 'shifts_company_id_id_key') THEN
-    ALTER TABLE shifts ADD CONSTRAINT shifts_company_id_id_key UNIQUE (company_id, id);
-  END IF;
+  -- Prisma's clean-install baseline creates this as a standalone unique index.
+  -- Check the relation itself so an existing baseline index is not mistaken for absence.
+  CREATE UNIQUE INDEX IF NOT EXISTS shifts_company_id_id_key ON shifts (company_id, id);
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'shift_swap_requests'::regclass AND conname = 'shift_swap_requester_employee_company_fk') THEN
     ALTER TABLE shift_swap_requests ADD CONSTRAINT shift_swap_requester_employee_company_fk
       FOREIGN KEY (company_id, requester_employee_id) REFERENCES employees (company_id, id)
