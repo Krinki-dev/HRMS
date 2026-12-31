@@ -62,12 +62,13 @@ function validateManifestDirectory(directory, expectedTarget) {
 }
 
 function validateReleaseMigrationEnvironment(env = process.env) {
+  const hasValue = (...keys) => keys.some((key) => typeof env[key] === 'string' && env[key].trim());
   if (env.NODE_ENV === 'production') {
-    if (!(env.CENTRAL_DATABASE_DIRECT_URL || env.CENTRAL_DIRECT_URL)) {
+    if (!hasValue('CENTRAL_DATABASE_DIRECT_URL', 'CENTRAL_DIRECT_URL')) {
       throw new Error('CENTRAL_MIGRATION_DIRECT_URL_REQUIRED');
     }
-    if (!env.OPERATIONAL_DIRECT_URL) throw new Error('OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED');
-    if (!env.OPERATIONAL_MIGRATION_SCHEMA) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
+    if (!hasValue('OPERATIONAL_DIRECT_URL')) throw new Error('OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED');
+    if (!hasValue('OPERATIONAL_MIGRATION_SCHEMA')) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
   }
   return true;
 }
