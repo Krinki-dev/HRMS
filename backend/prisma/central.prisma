@@ -87,7 +87,7 @@ model tenants {
 }
 
 model backup_config {
-  id                         String    @id @default(uuid())
+  id                         String    @id @default(uuid()) @db.Uuid
   company_id                String    @unique @db.Uuid
   enabled                   Boolean   @default(false)
   provider                  String    @default("none")
@@ -147,7 +147,7 @@ model backup_retention_archive_evidence {
 }
 
 model tenant_db_config {
-  id                String    @id @default(uuid())
+  id                String    @id @default(uuid()) @db.Uuid
   company_id        String    @unique @db.Uuid
   db_mode           String    @default("cloud")
   local_db_type     String?
