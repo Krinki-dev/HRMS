@@ -212,7 +212,7 @@ model employee_photo_consents {
   user_agent     String?
   created_at     DateTime  @default(now())
 
-  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "regularization_requests_company_employee_fk")
 
   @@index([company_id, employee_id, consented_at])
   @@index([company_id, employee_id, withdrawn_at])
@@ -601,9 +601,9 @@ model leave_encashments {
   approved_at   DateTime?
   created_at    DateTime  @default(now())
 
-  employee   employees   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
-  leave_type leave_types @relation(fields: [company_id, leave_type_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
-  payslip    payslips?   @relation(fields: [payslip_id, employee_id], references: [id, employee_id], onDelete: Restrict, onUpdate: Cascade)
+  employee   employees   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "leave_encashments_company_employee_fk")
+  leave_type leave_types @relation(fields: [company_id, leave_type_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "leave_encashments_company_leave_type_fk")
+  payslip    payslips?   @relation(fields: [payslip_id, employee_id], references: [id, employee_id], onDelete: Restrict, onUpdate: Cascade, map: "leave_encashments_payslip_employee_fk")
 
   @@index([company_id, employee_id])
   @@index([company_id, leave_type_id])
@@ -1842,10 +1842,10 @@ model shift_swap_requests {
   updated_at            DateTime @updatedAt
 
   company            companies @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  requester_employee employees @relation("ShiftSwapRequester", fields: [company_id, requester_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
-  target_employee    employees @relation("ShiftSwapTarget", fields: [company_id, target_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
-  requester_shift    shifts    @relation("ShiftSwapRequesterShift", fields: [company_id, requester_shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
-  target_shift       shifts    @relation("ShiftSwapTargetShift", fields: [company_id, target_shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  requester_employee employees @relation("ShiftSwapRequester", fields: [company_id, requester_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "shift_swap_requester_employee_company_fk")
+  target_employee    employees @relation("ShiftSwapTarget", fields: [company_id, target_employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "shift_swap_target_employee_company_fk")
+  requester_shift    shifts    @relation("ShiftSwapRequesterShift", fields: [company_id, requester_shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "shift_swap_requester_shift_company_fk")
+  target_shift       shifts    @relation("ShiftSwapTargetShift", fields: [company_id, target_shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "shift_swap_target_shift_company_fk")
   overrides          employee_shift_overrides[]
 
   @@index([company_id, status, shift_date])
