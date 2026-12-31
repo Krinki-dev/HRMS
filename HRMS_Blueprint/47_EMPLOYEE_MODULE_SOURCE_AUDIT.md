@@ -286,3 +286,13 @@
 - The normal Employee create/update and bank-account routes use sensitive-payload permission checks and encrypted columns. This self-service request path can bypass those protections for the audit payload itself. Existing update-request tests cover employee binding and decision concurrency, not sensitive-field projection/redaction.
 
 **Evidence:** `backend/modules/employees/employees.routes.js::POST /:id/update-request`, `backend/modules/employees/employees.update-request.js::submit/listPending/approve`, `backend/test/employee-update-request-security.test.js`, `backend/modules/employees/employees.service.js` encrypted identifier persistence.
+
+### AUD-EMP-027 — Multiple pending self-service update requests can apply stale profile snapshots out of order
+**Severity: P2 — approving two requests for one Employee can overwrite newer profile/child data with an older submitted snapshot; source-confirmed concurrency/state gap.**
+
+- `employees.update-request.js::submit` creates a new `audit_logs` row for every request and does not check whether that Employee already has an action='update_request' pending.
+- The request stores complete submitted profile/nested collection values. Each approval independently claims its own audit row and applies its stored values; there is no employee profile version, submitted-at ordering check, or single-pending-request constraint across requests for the same Employee.
+- An employee can submit request A, then request B before A is reviewed. If HR approves B and later approves A, the older snapshot can overwrite fields or nested collections changed by B. The per-request conditional action predicate prevents duplicate decisions on the same request, but does not serialize different requests for the same Employee.
+- Existing update-request tests cover same-request approve/reject concurrency and employee binding; no reviewed test covers multiple pending requests for one employee or stale snapshot ordering.
+
+**Evidence:** `backend/modules/employees/employees.update-request.js::submit/listPending/approve`, `frontend/src/pages/employees/EditEmployeePage.jsx::submitRequest`, `backend/test/employee-update-request-security.test.js`.
