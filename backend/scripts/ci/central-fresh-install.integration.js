@@ -69,6 +69,7 @@ async function main() {
       '20261208000000_tenant_operational_company_id_prerequisite.sql',
       '20261208000100_platform_admin_bootstrap_tokens.sql',
       '20261208000200_tenant_operational_company_identity.sql',
+      '20261208000300_platform_admin_bootstrap_tokens_rls.sql',
     ];
     const dependencyMigrations = dependencyNames.map((name) => {
       const entry = manifest.migrations.find((migration) => migration.name === name);
@@ -98,11 +99,18 @@ async function main() {
            WHERE tgrelid = 'public.tenants'::regclass
              AND tgname = 'tenants_operational_company_id_immutable'
              AND NOT tgisinternal
-        ) AS has_company_identity_immutable_trigger
+        ) AS has_company_identity_immutable_trigger,
+        (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.platform_admin_bootstrap_tokens'::regclass) AS bootstrap_tokens_rls_enabled,
+        EXISTS (
+          SELECT 1 FROM pg_policy
+           WHERE polrelid = 'public.platform_admin_bootstrap_tokens'::regclass
+             AND polname = 'platform_admin_bootstrap_tokens_platform_admin'
+        ) AS has_bootstrap_tokens_platform_admin_policy
     `);
     const dependency = dependencyState.rows[0];
     if (!dependency?.has_company_identity || !dependency?.has_bootstrap_tokens
-        || !dependency?.has_company_identity_unique_index || !dependency?.has_company_identity_immutable_trigger) {
+        || !dependency?.has_company_identity_unique_index || !dependency?.has_company_identity_immutable_trigger
+        || !dependency?.bootstrap_tokens_rls_enabled || !dependency?.has_bootstrap_tokens_platform_admin_policy) {
       throw new Error('Central pre-identity upgrade dependency integration failed.');
     }
 
