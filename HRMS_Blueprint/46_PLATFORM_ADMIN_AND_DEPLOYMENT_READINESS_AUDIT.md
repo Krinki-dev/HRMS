@@ -815,3 +815,19 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Existing recovery-service tests use mocked Central/Operational clients to check bootstrap cardinality, role and identity matching, and activation success. The provisioning-queue PostgreSQL integration uses a temporary table to validate queue filtering/pagination; it does not execute two concurrent recovery claims against the actual lease update.
 - The lease schema test verifies migration/schema fields and non-negative attempt count, but not claim concurrency, stale-token fencing or process-crash audit continuity.
 - This finding is based on source and test inspection; no recovery action was invoked and no live or customer database was accessed.
+
+## 31. Promo-code deletion and audit-outcome consistency trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-034 — Promo deletion records a successful audit event even when the code does not exist
+**Severity: P3 — Platform Admin audit history can assert a deletion that did not occur; source-confirmed.**
+
+- backend/modules/platform/plans.service.js::deletePromoCode reads the promo-code catalog, filters out the requested code, writes the resulting catalog, and returns no indication whether a matching code was present.
+- backend/modules/platform/plans.routes.js::DELETE /admin/plans/promos/:code unconditionally records plan.promo.deleted after that service call and returns HTTP success. A request for an unknown code therefore leaves the catalog unchanged but still creates an audit event claiming deletion.
+- The mutation is not a false-positive security authorization event; it is an audit-integrity/operational observability defect. Repeated or mistyped delete requests can create indistinguishable deleted events for nonexistent promo codes.
+- Required later action: have the service return an explicit deleted/not-found result (or throw a typed not-found error); record the audit event only when exactly one existing promo code is removed; return 404 for an unknown code. Add route/service tests for existing, missing and repeated deletion, asserting that no false audit event is written.
+- Existing plan transaction coverage (backend/test/platform-plan-transaction.test.js) verifies that promo mutations reuse the caller transaction, but does not test deletion cardinality or the audit behavior for a missing code.
+- This finding is distinct from AUD-PLAN-001 (concurrent read-modify-write lost updates) and concerns the correctness of the deletion outcome/audit event, not catalog concurrency.
+
+### Evidence and verification boundary
+- Inspected backend/modules/platform/plans.service.js::deletePromoCode, backend/modules/platform/plans.routes.js::DELETE /admin/plans/promos/:code, backend/test/platform-plan-transaction.test.js and backend/test/platform-admin-authorization.test.js.
+- No promo code was created, updated or deleted. No application source or test was changed.
