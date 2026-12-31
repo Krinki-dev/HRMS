@@ -58,5 +58,8 @@ test('release migration script bootstraps Central and Operational baselines befo
 
 test('legacy migrate command delegates to the canonical release bootstrap', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(backendRoot, 'package.json'), 'utf8'));
-  assert.equal(pkg.scripts.migrate, 'npm run migrate:release');
+  assert.equal(pkg.scripts.migrate, 'node scripts/deprecated-migrate-command.js');
+  const deprecated = require('../scripts/deprecated-migrate-command');
+  assert.match(deprecated.message, /performs no database operation/);
+  assert.match(deprecated.message, /npm run migrate:release/);
 });
