@@ -231,3 +231,24 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Static inventory confirms 91 Operational Prisma models, 23 Central Prisma models, 20 Central migrations and 15 Operational migrations. The combined SQL bootstrap/migration parity and exact-head CI remain under review.
 - No production/customer DB, live migration, DNS/SSL, provider operation or deployment was touched.
 - Next: finish the Platform Admin UI/API/service/Central schema trace and resolve the clean-install baseline bootstrap path before moving to HRMS modules.
+
+
+## 10. Latest Platform Admin audit continuation — 2026-12-31
+
+### AUD-UI-001 — Duplicate Pricing Manager route in guarded Platform Admin route group
+- The PR #35 branch had two identical child declarations for `/admin/pricing` in `frontend/src/App.jsx`. The canonical `main` branch already had one route; the earlier PR #35 change inserted a second copy while reconciling the sidebar destination.
+- Removed the duplicate route, retaining one guarded `/admin/pricing` destination.
+- Strengthened `frontend/test/platformAdminRoutes.test.js`: every sidebar destination must now appear exactly once inside the guarded Platform Admin route group, rather than merely appearing at least once.
+- Source correction and regression assertion are committed on PR #35 branch. Exact-head CI has not yet reported a result; do not mark this finding verified-closed until the Frontend Build/test run passes on the latest PR head.
+
+### AUD-INSTALL-001 — CI fresh-install smoke tests do not yet prove the production release/bootstrap ceremony
+- The current Central fresh-install integration creates a disposable database from `backend/prisma/central_schema.sql`, then applies every Central manifest migration and checks Prisma model delegates/catalog parity.
+- The Operational fresh-install integration generates a disposable baseline from `prisma/schema.prisma`, applies every Operational manifest migration and checks Prisma model delegates/catalog parity.
+- These are useful empty-database schema checks, but they do not execute the actual `migrate:release` orchestration with baseline adoption, nor do they prove the first Platform Admin bootstrap ceremony, secret enrollment, initial tenant/Operational company creation, or failure recovery as one clean-install journey.
+- `migrate:release` currently runs Central migrations and then migrates only Operational targets discovered from already-ready Central tenant rows. A clean Central database has no ready tenant rows, so this command alone does not create an initial Operational tenant schema. The product installation path must explicitly define and test how the first Operational schema is initialized before tenant registration's full catalog preflight can pass.
+- Keep the production first-Platform-Admin bootstrap and clean-install baseline adoption as release blockers. Do not repurpose the development-only seed as a production bootstrap, and do not infer readiness from the two catalog smoke tests alone.
+
+### Current exact-head state
+- Latest PR #35 branch head after AUD-UI-001: `67b9330507a4aa731c9274c2137181d7927d1bdf`.
+- The change is committed to the existing PR #35 branch; no additional branch or PR was created.
+- No exact-head CI status was available at the time of this note. No manual workflow dispatch/rerun, database connection, live migration, deployment or production operation was performed.
