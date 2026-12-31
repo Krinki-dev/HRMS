@@ -61,7 +61,7 @@ function getTaxIdentityEvidence(tenant, company) {
 async function loadEligibleTenant({ tenantId, centralPrisma, withPlatformAdminRLS }) {
   validateTenantId(tenantId);
   const rows = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
-    SELECT id, name, legal_name, subdomain, gstin, pan, db_mode, db_url,
+    SELECT id, name, legal_name, subdomain, admin_email, gstin, pan, db_mode, db_url,
            schema_name, storage_tier, storage_status, storage_lease_token,
            storage_lease_expires_at, local_db_type, local_db_host, local_db_port,
            local_db_name, local_db_user, local_db_pass, plan,
