@@ -193,7 +193,7 @@
 
 ## 5. Current Payroll source-analysis checkpoint — 2026-12-31
 
-- **Findings recorded so far:** 17 distinct source-confirmed findings — P1: 6, P2: 10, P3: 1. (The exact finding list is AUD-PAY-001 through AUD-PAY-017.)
+- **Findings recorded so far:** 18 distinct source-confirmed findings — P1: 7, P2: 10, P3: 1. (The exact finding list is AUD-PAY-001 through AUD-PAY-018.)
 - **Audit status:** still in progress. Additional Payroll/compliance integration and self-service checks remain before the module can be declared complete.
 - **Verification boundary:** no tests were run manually by this analysis pass. On earlier documentation-only checkpoint `136985016d2b34a8b5fd7443b1f352b75ab082a4`, Frontend Build passed and Tenant Migration PostgreSQL Integration passed. Backend Tests completed with 1,143 passed / 2 failed / 1 skipped; both failures were outside Payroll: (1) `central-rls-policy-upgrade.integration.test.js` reports RLS disabled on `tenant_migration_job_state`; (2) `migration-manifests.test.js` expected 20 Central migrations but found 22. The Payroll publication delivery integration test passed in that run. No workflow result has been confirmed for the latest documentation-only head; do not describe this as exact-latest-head CI.
 - **Code/data boundary:** no Payroll application source, tests, schema, migrations, workflows, employee salary, payslip, bank, tax or payroll-run data was changed or accessed. No production infrastructure or live tenant action was performed.
