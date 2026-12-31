@@ -865,3 +865,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected frontend/src/pages/admin/PricingManager.jsx::PlanModal, backend/modules/platform/plans.service.js::savePlan, backend/modules/platform/plans.routes.js::PUT /admin/plans/:id, backend/modules/platform/platform.service.js tenant initialization and backend/modules/platform/payment.controller.js subscription settlement.
 - No plan was edited or renamed and no tenant subscription was changed. No application source or test was changed.
+
+## 34. Backup legal-hold enforcement race trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-037 — Backup cleanup checks legal holds only once, leaving a hold-placement/deletion race
+**Severity: P2 — an active legal hold can be bypassed by an already-running cleanup pass; source-confirmed concurrency gap.**
+
+- backend/shared/utils/backupService.js::cleanHrmsStorageBackups checks hasActiveBackupRetentionHold once at function entry, then enumerates objects and later deletes eligible expired backups. cleanOldBackups does the same once at entry before listing/deleting Google Drive or OneDrive artifacts.
+- Platform Admin can place a hold concurrently through POST /admin/backup-retention/:tenantId/holds in backend/modules/platform/plans.routes.js. Hold placement commits in Central independently from the provider cleanup pass.
+- If cleanup reads “no active hold”, then an authorized hold is committed before cleanup reaches a qualifying delete, the running cleanup does not re-check the hold and can still delete the artifact. The initial check protects cleanup runs that start after a hold exists, but it does not fence an in-flight cleanup against a newly committed hold.
+- This is a race condition, not a claim that ordinary cleanup ignores holds. It is relevant to the owner-approved legal-hold guarantee because the hold can appear active in the Platform Admin UI while an earlier cleanup pass continues deleting recovery points.
+- Required later action: introduce a per-tenant retention-cleanup lease/serialization protocol shared by hold placement/release and cleanup, or re-check/lock hold state at the deletion boundary with a design that closes the check-to-delete race across external providers. Make cleanup abort when a hold is observed and preserve idempotency. Add deterministic concurrency tests that pause cleanup after its initial check, place a hold, resume cleanup and assert no provider deletion occurs.
+- Existing backend/test/backup-managed-storage.test.js checks tenant scoping and that deletion is withheld without verified annual archive evidence; backend/test/backup-retention-schema.integration.test.js checks schema constraints/RLS. Neither exercises hold placement racing with an in-progress cleanup, nor do the tests shown assert provider deletion is blocked when a hold is committed after the initial check.
+- This finding is distinct from AUD-PA-006/AUD-PA-008 (hold UI/API availability and audit transaction behavior) and AUD-PA-015 (distributed provider-side effect reconciliation). It concerns the runtime enforcement race in the retention cleanup path.
+
+### Evidence and verification boundary
+- Inspected backend/shared/utils/backupService.js::hasActiveBackupRetentionHold, cleanHrmsStorageBackups, cleanOldBackups; backend/modules/platform/plans.routes.js hold placement; backend/test/backup-managed-storage.test.js and backend/test/backup-retention-schema.integration.test.js.
+- No cleanup job was run, no backup artifact was deleted, no legal hold was placed or released, and no external backup provider was contacted. No application source or test was changed.
