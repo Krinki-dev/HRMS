@@ -28,7 +28,7 @@ async function reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 
     });
     if (exit) {
       const settlement = await tx.fnf_settlements.findFirst({
-        where: { exit_id: exit.id, employee_id: employee.id }, select: { id: true },
+        where: { company_id: companyId, exit_id: exit.id, employee_id: employee.id }, select: { id: true },
       });
       if (settlement) throw new Error('FNF_DRAFT_ALREADY_CREATED');
     }
