@@ -51,7 +51,7 @@ This is the execution order, not permission to bypass prerequisites. Keep comple
 ## Current position — Batch 219
 
 **Active GAP:** GAP-0003 — source correction complete for the canonical Central and shared/dedicated-schema Operational baseline path.  
-**Verified code head:** `0be9350a7d689587f3859e5d546c02c81b4c0a85`  
+**Verified code head:** `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`  
 **Latest branch head before this handover update:** `25281554342c00b519282392abca0023998f90d8`
 
 ### Completed in Batch 217
@@ -75,12 +75,12 @@ This is the execution order, not permission to bypass prerequisites. Keep comple
 - Updated the migration README, baseline rollout plan, Master GAP Register, platform audit and session rules. No new GAP ID was created.
 
 ### Exact-head disposable CI evidence
-All four workflows passed on code head `0be9350a7d689587f3859e5d546c02c81b4c0a85`:
+All four workflows passed on code head `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`:
 
-- Backend Tests — run `53003234059`: **1,165 passed, 0 failed, 1 skipped**.
-- Frontend Build — run `53003234053`: **Passed**.
-- Tenant PostgreSQL Baseline Generation — run `53003234063`: **Passed**.
-- Tenant Migration PostgreSQL Integration — run `53003234071`: **Passed**.
+- Backend Tests — run `53004296183`: **1,165 passed, 0 failed, 1 skipped**.
+- Frontend Build — run `53004296205`: **Passed**.
+- Tenant PostgreSQL Baseline Generation — run `53004296240`: **Passed**.
+- Tenant Migration PostgreSQL Integration — run `53004296350`: **Passed**.
 
 Backend disposable PostgreSQL coverage includes clean Central/Operational bootstrap and repeat-run safety, injected migration-failure rollback/replay, populated-schema fingerprint mismatch refusal, successful reviewed adoption of a fixture containing RLS, trigger/function, grants, sequence, view and custom type, plus existing migration idempotency and Central RLS upgrade/fresh-install fixtures.
 
