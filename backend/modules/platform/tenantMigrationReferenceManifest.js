@@ -391,9 +391,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'fnf_settlements',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'FNF settlement employee is the tenant ownership anchor; exit and payslip pairing remain separately deferred.',
+    evidence: 'Batch 225 composite Prisma/PostgreSQL FK binds FnF company_id and employee_id to the same company employee; Exit/employee and optional Payslip/employee pairs are enforced by separate composite FKs.',
   },
   {
     id: 'expense_claims.employee_id',
@@ -440,7 +440,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: false,
-    evidence: 'Operational schema: FNF exit and settlement must belong to the same employee.',
+    evidence: 'Batch 225 composite Prisma/PostgreSQL FK enforces FnF exit_id and employee_id against employee_exits(id, employee_id).',
   },
   {
     id: 'fnf_settlements.payslip_id->payslips.employee_id',
@@ -451,7 +451,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: true,
-    evidence: 'Operational schema: optional FNF payslip must belong to the settlement employee.',
+    evidence: 'Batch 225 composite Prisma/PostgreSQL FK enforces optional FnF payslip_id and employee_id against payslips(id, employee_id).',
   },
   {
     id: 'leave_encashments.payslip_id->payslips.employee_id',
