@@ -178,6 +178,7 @@ model employees {
   leave_balances     leave_balances[]
   leave_applications leave_applications[]
   payslips           payslips[]
+  payroll_bonuses    payroll_bonuses[]
   transfers          employee_transfers[]
   exits              employee_exits[]
   user               users?
@@ -212,7 +213,7 @@ model employee_photo_consents {
   user_agent     String?
   created_at     DateTime  @default(now())
 
-  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "regularization_requests_company_employee_fk")
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_photo_consents_employee_fk")
 
   @@index([company_id, employee_id, consented_at])
   @@index([company_id, employee_id, withdrawn_at])
@@ -475,7 +476,7 @@ model regularization_requests {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
-  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade)
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "regularization_requests_company_employee_fk")
 
   @@index([company_id, employee_id])
   @@index([employee_id])
@@ -676,6 +677,7 @@ model payroll_runs {
   updated_at       DateTime  @updatedAt
 
   payslips payslips[]
+  bonuses payroll_bonuses[]
   publication_deliveries payroll_publication_deliveries[]
 
   @@unique([company_id, month, year])
@@ -752,6 +754,7 @@ model payroll_publication_deliveries {
 
 model payroll_bonuses {
   id             String    @id @default(uuid())
+  company_id     String
   payroll_run_id String
   employee_id    String
   bonus_type     String
@@ -760,6 +763,12 @@ model payroll_bonuses {
   notes          String?
   created_by     String?
   created_at     DateTime  @default(now())
+
+  payroll_run payroll_runs @relation(fields: [company_id, payroll_run_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "payroll_bonuses_company_run_fk")
+  employee    employees    @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "payroll_bonuses_company_employee_fk")
+
+  @@index([company_id, payroll_run_id])
+  @@index([company_id, employee_id])
 }
 
 model employee_transfers {
