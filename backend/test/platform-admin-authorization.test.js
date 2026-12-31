@@ -114,11 +114,15 @@ test('guarded manual provisioning retry is registered behind the admin router gu
 
 test('backup retention hold routes are protected by the Platform Admin guard', () => {
   const router = require('../modules/platform/plans.routes');
-  const place = router.stack.filter((layer) => layer.route?.path === '/admin/backup-retention/:tenantId/holds');
+  const list = router.stack.filter((layer) => layer.route?.path === '/admin/backup-retention/:tenantId/holds');
+  const place = list;
   const release = router.stack.filter((layer) => layer.route?.path === '/admin/backup-retention/:tenantId/holds/:holdId/release');
+  assert.equal(list.length, 1);
+  assert.equal(Boolean(list[0].route.methods?.get), true);
   assert.equal(place.length, 1);
+  assert.equal(Boolean(place[0].route.methods?.post), true);
   assert.equal(release.length, 1);
-  for (const layer of [...place, ...release]) {
+  for (const layer of [...list, ...release]) {
     const handlers = layer.route.stack.map((item) => item.name);
     assert.ok(handlers.includes('auth'));
     assert.ok(handlers.includes('requirePlatformAdmin'));
