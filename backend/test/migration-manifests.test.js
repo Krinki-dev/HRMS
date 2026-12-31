@@ -10,7 +10,7 @@ const root = path.join(__dirname, '../db-migrations');
 test('Central and Operational manifests load separate, ordered, checksum-backed SQL streams', () => {
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
-  assert.equal(central.length, 20);
+  assert.equal(central.length, 22);
   assert.equal(operational.length, 15);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
