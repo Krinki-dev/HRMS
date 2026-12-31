@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS public.backup_retention_holds (
     )
 );
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -63,7 +63,7 @@ BEGIN
         (released_by IS NOT NULL AND released_at IS NOT NULL AND release_reason IS NOT NULL)
       );
   END IF;
-END $;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_backup_retention_holds_active
   ON public.backup_retention_holds (tenant_id, placed_at DESC)
@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS public.backup_retention_archive_evidence (
     UNIQUE (tenant_id, backup_year, provider)
 );
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -136,30 +136,7 @@ BEGIN
   ) THEN
     ALTER TABLE public.backup_retention_archive_evidence
       ADD CONSTRAINT backup_retention_archive_sha_check
-      CHECK (sha256 ~ '^[0-9a-f]{64}
-      AND conname = 'backup_retention_archive_tenant_fk'
-  ) THEN
-    ALTER TABLE public.backup_retention_archive_evidence
-      ADD CONSTRAINT backup_retention_archive_tenant_fk
-      FOREIGN KEY (tenant_id) REFERENCES public.tenants(id)
-      ON DELETE RESTRICT ON UPDATE CASCADE;
-  END IF;
-END $$;
-
-ALTER TABLE public.backup_retention_archive_evidence ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS backup_retention_archive_evidence_platform_admin
-  ON public.backup_retention_archive_evidence;
-CREATE POLICY backup_retention_archive_evidence_platform_admin
-  ON public.backup_retention_archive_evidence
-  FOR ALL
-  USING (current_setting('jwt.claims.is_platform_admin', true) = 'true')
-  WITH CHECK (current_setting('jwt.claims.is_platform_admin', true) = 'true');
-
-COMMENT ON COLUMN public.backup_config.retention_years IS
-  'Requested yearly archive retention. Hard minimum 8 years; values above 8 require active paid retention extension.';
-
-COMMIT;
-);
+      CHECK (sha256 ~ '^[0-9a-f]{64}$');
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -170,10 +147,6 @@ COMMIT;
       ADD CONSTRAINT backup_retention_archive_unique
       UNIQUE (tenant_id, backup_year, provider);
   END IF;
-END $;
-
-DO $
-BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.backup_retention_archive_evidence'::regclass
