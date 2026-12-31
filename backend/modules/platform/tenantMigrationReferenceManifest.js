@@ -373,9 +373,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'tds_declarations',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Employee TDS declarations inherit ownership from the employee record.',
+    evidence: 'Batch 224 composite Prisma/PostgreSQL FK binds TDS declaration company_id and employee_id to the same company employee; retained as a migration inventory cross-reference check.',
   },
   {
     id: 'temp_auth_tokens.user_id',
