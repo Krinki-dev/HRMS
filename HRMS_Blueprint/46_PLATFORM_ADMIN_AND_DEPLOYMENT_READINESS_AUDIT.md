@@ -329,3 +329,33 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 - Findings are recorded; no speculative code change was made because the missing clean-install orchestration requires an explicit supported production bootstrap design, not a one-line command substitution.
 - Platform Admin and fresh-install audit remains **BLOCKED** on AUD-INSTALL-001/002 and AUD-BOOT-001. Continue with Central bootstrap and tenant provisioning vertical-slice evidence before moving to other HRMS modules.
 - No CI result is claimed for the latest PR head. No production deployment, live migration, DNS/SSL action, customer DB access or destructive operation was performed.
+
+
+## 11. Central Database vertical-slice audit — 2026-12-31
+
+### Inventory and source cross-check
+- Central Prisma schema contains 23 models. The canonical `central_schema.sql` contains 22 `CREATE TABLE IF NOT EXISTS` declarations. The two Prisma models `backup_retention_holds` and `backup_retention_archive_evidence` are intentionally created by the later Central backup-retention migration, not by the base SQL file.
+- The baseline also creates `platform_admin_bootstrap_tokens`, a SQL-only table not represented as a Prisma model. Its current recovery service uses explicit parameterized raw SQL; it must remain in the SQL-owned object inventory and must not be silently omitted from schema/fingerprint reviews.
+- The Central manifest had 20 ordered migrations before this batch. The release migration loader executes manifest entries in order and rejects non-ascending migration names. The fresh-install integration creates the Central baseline first, applies the manifest SQL, then checks Prisma catalog parity; this is a schema smoke test, not the actual baseline-adoption/release orchestration or application-role security proof.
+- The catalog fingerprint implementation inventories tables, columns/defaults, constraints, indexes, RLS policies, triggers, routines, grants and enum types. The current Central integration test does not compare all of those surfaces against a reviewed golden fingerprint; the broader fingerprint and role/ownership gate remains a release requirement.
+
+### AUD-DB-007 — Central migration dependency order blocked an upgrade from a pre-identity baseline
+- Before correction, the ordered manifest listed `20261208000100_platform_admin_bootstrap_tokens.sql` before `20261208000200_tenant_operational_company_identity.sql`.
+- The token migration explicitly aborts unless `public.tenants.operational_company_id` already exists. The later identity migration is the one that adds this column for existing installations. A legacy Central database without that column therefore fails at the token migration before the later migration can run.
+- The canonical fresh-install baseline already contains the column, which is why the baseline-first CI path can mask this existing-install upgrade defect.
+- **Correction committed:** added `20261208000000_tenant_operational_company_id_prerequisite.sql` before the token migration. It verifies `public.tenants` exists and adds the nullable UUID column with `IF NOT EXISTS`; the later identity migration remains responsible for the unique index and immutability trigger. This preserves old migration files/checksums and is idempotent for fresh baselines that already have the column.
+- Strengthened `backend/test/migration-runner.test.js` to require prerequisite → bootstrap-token table → identity uniqueness/immutability ordering, and updated the Central manifest count from 20 to 21.
+- **Verification state:** source-level order and loader/test assertions are corrected; no PostgreSQL migration was executed here. Keep AUD-DB-007 open pending exact-head Backend Tests and a disposable PostgreSQL upgrade test that starts from a pre-identity Central baseline (tenant table present, operational_company_id absent) and applies the full manifest twice.
+
+### AUD-SEC-002 — Central RLS remains dependent on an externally verified runtime role
+- The canonical Central baseline and `20261128_central_rls_policy_completion.sql` explicitly do not FORCE RLS. Their comments require the deployed application role not to own protected tables and not to have `BYPASSRLS`.
+- `withTenantRLS` and `withPlatformAdminRLS` correctly scope settings and protected queries within the same Prisma transaction. That does not override PostgreSQL's table-owner or BYPASSRLS behavior.
+- The inspected release manifest validator and migration runner fingerprint catalog grants/policies, but no source-level pre-deploy assertion was found that checks the actual Central runtime role's `rolsuper`, `rolbypassrls`, table ownership, membership in privileged roles or effective privileges.
+- **Release gate:** verify the real configured Central runtime role against every RLS-protected table using disposable PostgreSQL roles, and add a fail-closed deployment preflight for owner/BYPASSRLS/privilege violations. Do not FORCE RLS or change grants against a live environment without separately reviewed role design and owner authorization.
+- This is not certified by schema parity alone; no production role or database was accessed.
+
+### Central audit residuals
+- Field-level Prisma/catalog parity was not re-run in this chat; latest exact-head CI remains unverified.
+- Full comparison of SQL-only objects, defaults, indexes, FK actions/deferrability, CHECK constraints, RLS policy expressions, grants, trigger/function definitions and real runtime role behavior remains pending.
+- The two SQL-only recovery/bootstrap concerns and production first Platform Admin enrollment remain separate from the tenant Super Admin recovery token table.
+- No production/customer database, live migration, deployment, DNS/SSL, payment/provider action or destructive operation was performed.
