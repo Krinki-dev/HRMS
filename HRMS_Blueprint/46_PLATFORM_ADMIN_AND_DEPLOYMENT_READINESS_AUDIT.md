@@ -60,6 +60,7 @@
 ### AUD-PA-009 — Pricing sidebar route was not registered (corrected)
 - The active Platform Admin sidebar exposed `/admin/pricing`, and `PricingManager` was imported in `App.jsx`, but the guarded `/admin` route group did not register a `pricing` child route.
 - The existing `frontend/test/platformAdminRoutes.test.js` enumerates sidebar destinations and asserts each one is registered under the Platform Admin guard. Added the missing `pricing` route using the existing `PricingManager` page.
+- A later Backend Tests run found a stale assertion in `platform-admin-authorization.test.js`: it compared Express middleware function names to `auth`, while the actual registered function is the shared exported `authMiddleware`. Replaced name-based checks with exact handler identity checks for the shared auth middleware and `requirePlatformAdmin`; the production route already had both guards.
 - Exact-head Frontend Build is pending; keep this finding open until the test and build pass.
 
 ### AUD-PA-008 — Backup-retention hold mutations previously rolled back at audit validation (corrected)
