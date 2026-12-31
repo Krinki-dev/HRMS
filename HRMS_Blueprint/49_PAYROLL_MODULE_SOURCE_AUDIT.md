@@ -164,3 +164,11 @@
 - For employees with more than one year of payslip history, the displayed amount can include up to 24 months of TDS rather than only the current FY-to-date amount.
 
 **Evidence:** `backend/modules/payroll/payroll.routes.js::GET /my-payslips`, `frontend/src/pages/ess/ESSPages.jsx::ESSPayslips`.
+
+### AUD-PAY-016 — Payroll report page supports browser print only, not the documented PDF/Excel/CSV export formats
+**Severity: P3 — HR cannot generate reusable structured payroll report files from the Reports page.**
+
+- `PayrollReportsPage` exposes Generate Report and a `window.print()` action only. No CSV, XLSX or PDF export handler or report-file endpoint is present in the Payroll route/controller/service path.
+- The Payroll blueprint specifies PDF/Excel/CSV report generation. The separate ESS CSV download is a limited employee payslip export and does not provide these HR report formats.
+
+**Evidence:** `frontend/src/pages/payroll/PayrollReportsPage.jsx`, `backend/modules/payroll/payroll.routes.js`, `backend/modules/payroll/payroll.controller.js`, `backend/modules/payroll/payroll.service.js`, `HRMS_Blueprint/15_PAYROLL_FLOWS.md` Section 8.
