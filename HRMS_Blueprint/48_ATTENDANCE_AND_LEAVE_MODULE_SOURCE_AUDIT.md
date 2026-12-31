@@ -271,3 +271,21 @@
 - The Attendance audit contract test explicitly asserts count-only bulk audit data. The overtime approval atomicity test verifies balance credit but not approver attribution/audit.
 - No runtime tests were executed in this pass. No employee attendance, leave balance, leave application, payroll, shift, holiday or comp-off data was accessed or modified. No application source, test, schema, migration, workflow or production infrastructure was changed.
 - This document is an in-progress source audit. Further route/UI and policy checks remain before Attendance + Leave can be declared complete.
+
+### AUD-ATT-019 — Attendance and Leave collection endpoints are unbounded or lack caller-controlled pagination
+**Severity: P2 — large tenants can trigger oversized queries/responses and slow HR dashboards or approval queues.**
+
+- Attendance `list` accepts a caller-supplied `limit` and passes `parseInt(limit)` directly to Prisma without a server-side maximum. Pending regularization and overtime queues have no take/cursor limit.
+- Leave `list`, `getPendingApprovals` and `getAllBalances` use unbounded `findMany` calls and return all matching company records. No cursor/page metadata is returned for these collections.
+- The tenant-domain HR pages also fetch the full collections in one request; the modern pages do not add server-side pagination.
+
+**Evidence:** `backend/modules/attendance/attendance.service.js::list/getPendingRegularizations/getPendingOvertime`, `backend/modules/leave/leave.service.js::list/getPendingApprovals/getAllBalances`, `frontend/src/pages/hr/HRAttendance.jsx`, `frontend/src/pages/hr/HRLeaves.jsx`.
+
+### AUD-LEAVE-010 — Leave Type and policy configuration has no tenant-facing UI route
+**Severity: P2 — HR Admins cannot configure the Leave Types/policies exposed by the backend through the tenant application.**
+
+- Backend Leave Type CRUD routes exist and are protected by the Attendance policy-admin role guard.
+- The tenant-domain `HRSettings` tab list contains Company, Departments, Designations, Holidays and Shifts only; it has no Leave Types/policy tab or component. The Shifts tab is a placeholder, and the modern `LeaveBalancePage` itself says Leave Types are managed in Settings, but no corresponding tenant route/component is registered in `App.jsx`.
+- The Leave policy fields and versioned API therefore have no supported tenant HR UI for routine configuration; an API/manual database path would be required.
+
+**Evidence:** `backend/modules/leave/leave.routes.js::/types`, `frontend/src/pages/hr/HRSettings.jsx::TABS`, `frontend/src/pages/leave/LeaveBalancePage.jsx`, `frontend/src/App.jsx`.
