@@ -193,9 +193,9 @@
 
 ## 5. Current Payroll source-analysis checkpoint — 2026-12-31
 
-- **Findings recorded so far:** 18 distinct source-confirmed findings — P1: 7, P2: 10, P3: 1. (The exact finding list is AUD-PAY-001 through AUD-PAY-018.)
+- **Findings recorded so far:** 19 distinct source-confirmed findings — P1: 7, P2: 11, P3: 1. (The exact finding list is AUD-PAY-001 through AUD-PAY-019.) One separate Form 16 output candidate (AUD-PAY-CAND-001) is retained for regulatory/product-scope confirmation and is not included in the confirmed count.
 - **Audit status:** still in progress. Additional Payroll/compliance integration and self-service checks remain before the module can be declared complete.
-- **Verification boundary:** no tests were run manually by this analysis pass. On earlier documentation-only checkpoint `136985016d2b34a8b5fd7443b1f352b75ab082a4`, Frontend Build passed and Tenant Migration PostgreSQL Integration passed. Backend Tests completed with 1,143 passed / 2 failed / 1 skipped; both failures were outside Payroll: (1) `central-rls-policy-upgrade.integration.test.js` reports RLS disabled on `tenant_migration_job_state`; (2) `migration-manifests.test.js` expected 20 Central migrations but found 22. The Payroll publication delivery integration test passed in that run. No workflow result has been confirmed for the latest documentation-only head; do not describe this as exact-latest-head CI.
+- **Verification boundary:** no tests were run manually by this analysis pass. On earlier documentation-only checkpoint `136985016d2b34a8b5fd7443b1f352b75ab082a4`, Frontend Build passed and Tenant Migration PostgreSQL Integration passed. Backend Tests completed with 1,143 passed / 2 failed / 1 skipped; both failures were outside Payroll: (1) `central-rls-policy-upgrade.integration.test.js` reports RLS disabled on `tenant_migration_job_state`; (2) `migration-manifests.test.js` expected 20 Central migrations but found 22. The Payroll publication delivery integration test passed in that run. No workflow run was returned for the latest documentation-only head `81d9a28dcac972c9f188a63d858300e54143499e`; do not describe this as exact-latest-head CI.
 - **Code/data boundary:** no Payroll application source, tests, schema, migrations, workflows, employee salary, payslip, bank, tax or payroll-run data was changed or accessed. No production infrastructure or live tenant action was performed.
 
 ### AUD-PAY-018 — ESS payslip list/detail queries filter on a non-existent `payslips.deleted_at` Prisma field
@@ -231,3 +231,10 @@
 
 **Evidence:** `backend/modules/payroll/payroll.service.js::setEmployeeSalary/getEmployeeSalary`, `backend/modules/payroll/payroll.routes.js::GET /my-salary`, `frontend/src/pages/payroll/SalarySetupPage.jsx::effectiveFrom/submitSalary`, `frontend/src/pages/ess/ESSPages.jsx::ESSPayslips`.
 
+
+### Additional Payroll audit checkpoint — 2026-12-31
+
+- Added AUD-PAY-019 after tracing future-dated salary assignment through the Salary Setup UI, `setEmployeeSalary`, `getEmployeeSalary`, and ESS `GET /my-salary`. This is separate from the mid-month payroll proration finding AUD-PAY-003.
+- Added AUD-PAY-CAND-001 as an unconfirmed Form 16 output-scope candidate; it is explicitly excluded from the confirmed finding count pending regulatory/product-scope confirmation.
+- Rechecked Compliance PF/ESI/PT/TDS/LWF summaries, filing routes, UAN missing-list route, Form 16 export, Payroll route guards, salary history/current-salary reads, and ESS payslip integration. Existing findings AUD-PAY-008, AUD-PAY-009, AUD-PAY-015 and AUD-PAY-018 remain distinct; no duplicate confirmed finding was added for the ECR missing-UAN path because the PF screen separately displays the missing-UAN count and offers a missing-UAN workflow.
+- Latest docs-only commit: `81d9a28dcac972c9f188a63d858300e54143499e`. A workflow-run lookup for this exact commit returned no runs. No tests were executed manually, and no application/test/schema/migration/workflow or production resources were changed.
