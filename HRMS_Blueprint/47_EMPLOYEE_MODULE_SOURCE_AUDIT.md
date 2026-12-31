@@ -337,3 +337,12 @@
 - Existing photo-consent tests cover consent gating and normal withdrawal behavior; no reviewed test injects MinIO deletion failure and proves durable cleanup retry/reconciliation.
 
 **Evidence:** `backend/modules/employees/employees.service.js::withdrawPhotoConsent/updatePhoto`, Employee photo-consent routes and tests.
+
+### AUD-EMP-032 — XLSX create-only preview says second-person approval is not required although commit enforces it
+**Severity: P3 — the preview response and commit UI misstate the approval step for create-only imports; source-confirmed workflow contract mismatch.**
+
+- `previewWorkbookImport` returns `approvalRequired: mode !== 'create-only'`, so create-only previews report false.
+- `commitWorkbookImport` unconditionally rejects a commit when the committing user is the same user who created the preview token, regardless of mode.
+- `EmployeeWorkbookPreviewPanel` uses `preview.approvalRequired` to label the action `Commit` versus `Approve & commit`. A create-only preview therefore shows `Commit` even though the same user will receive a 403 and a different user with Employees Edit permission must perform the commit. The panel's general explanatory text mentions the second user, but the mode-specific API flag/button remain inconsistent.
+
+**Evidence:** `backend/modules/employees/employees.controller.js::previewWorkbookImport/commitWorkbookImport`, `frontend/src/pages/employees/EmployeeWorkbookPreviewPanel.jsx`.
