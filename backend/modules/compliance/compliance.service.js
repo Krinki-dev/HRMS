@@ -517,7 +517,7 @@ const complianceService = {
       if (!employee) throw new Error('NOT_FOUND');
       const fy = data.financialYear || getCurrentFY();
       const existing = await tx.tds_declarations.findFirst({
-        where: { employee_id: employee.id, financial_year: fy },
+        where: { company_id: companyId, employee_id: employee.id, financial_year: fy },
       });
       const payload = {
         regime: data.regime || 'new',
@@ -533,16 +533,16 @@ const complianceService = {
 
       if (existing) {
         const updated = await tx.tds_declarations.updateMany({
-          where: { id: existing.id, company_id: companyId, employee_id: employee.id }
+          where: { id: existing.id, company_id: companyId, employee_id: employee.id },
           data: payload,
         });
         if (updated.count !== 1) throw new Error('NOT_FOUND');
         return tx.tds_declarations.findFirst({
-          where: { id: existing.id, company_id: companyId, employee_id: employee.id, financial_year: fy }
+          where: { id: existing.id, company_id: companyId, employee_id: employee.id, financial_year: fy },
         });
       }
       return tx.tds_declarations.create({
-        data: { company_id: companyId, employee_id: employee.id, financial_year: fy, ...payload }
+        data: { company_id: companyId, employee_id: employee.id, financial_year: fy, ...payload },
       });
     }, { isolationLevel: 'Serializable' });
   },
