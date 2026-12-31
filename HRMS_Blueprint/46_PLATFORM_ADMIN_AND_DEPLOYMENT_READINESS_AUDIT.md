@@ -933,3 +933,20 @@ An issue/GAP may be closed only when its acceptance criteria are satisfied by cu
 ### Evidence and verification boundary
 - Inspected backend/modules/platform/platform.routes.js::GET /gstin-check/:gstin and its Central tenant queries.
 - No GSTIN was queried against a live service, no customer registry data was accessed and no tenant data was changed. No application source or test was changed.
+
+## 38. Free baseline plan invariant trace — 2026-12-31 (analysis-only)
+
+### AUD-PA-038 — Platform Admin can deactivate, rename or reprice the Free baseline plan and break Free onboarding
+**Severity: P1 — a catalog edit can make the Free-plan activation endpoint unavailable for new tenants; source-confirmed.**
+
+- frontend/src/pages/admin/PricingManager.jsx::PlanModal exposes editable slug, Active toggle and base price for every plan, including the Free baseline. The separate plan-card Deactivate button is disabled for slug free, but the Edit modal's Active toggle remains enabled.
+- backend/modules/platform/plans.service.js::savePlan validates slug syntax/uniqueness and numeric price but does not preserve the Free plan's required slug, active state or zero-price invariant. It accepts a saved Free record renamed away from free, set inactive, or assigned a non-zero base price.
+- backend/modules/platform/subscription.controller.js::activateFreePlan calls plansService.getPlans(), searches for slug === 'free', then buildFreePlanEntitlements. That entitlement builder rejects a missing/inactive Free plan or a Free plan whose base_price_paise is not zero and returns HTTP 503. Because getPlans filters inactive plans by default, deactivating Free also makes it appear missing.
+- Therefore a permitted Platform Admin catalog edit can prevent eligible newly registered tenants from selecting/activating the Free plan, despite the UI disabling the separate Deactivate action. This is a server-side invariant gap, not just a confusing control.
+- Required later action: enforce the Free baseline invariant in savePlan and the UI: exactly one slug=free, active=true, base_price_paise=0, no paid checkout; prevent slug/price/status edits that violate it. Add service and route tests proving each attempted invalid mutation is rejected and Free activation remains available.
+- Existing backend/test/subscription-entitlements.test.js covers the Free entitlement builder's rejection behavior, but it does not prove Platform Admin savePlan rejects a catalog mutation that would make the builder fail. Existing plan transaction tests do not exercise these baseline invariants.
+- This finding is distinct from AUD-PA-036 (renaming arbitrary plan slugs leaves existing tenant references stale) and AUD-PA-024 (trial add-on selectors do not alter actual trial entitlements).
+
+### Evidence and verification boundary
+- Inspected frontend/src/pages/admin/PricingManager.jsx::PlanModal, backend/modules/platform/plans.service.js::savePlan, backend/modules/platform/subscription.controller.js::activateFreePlan and backend/modules/platform/subscriptionEntitlements.js::buildFreePlanEntitlements.
+- No plan catalog was changed and no Free-plan activation was attempted. No application source or test was changed.
