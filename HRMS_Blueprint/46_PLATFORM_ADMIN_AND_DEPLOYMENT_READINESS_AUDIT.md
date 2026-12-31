@@ -51,6 +51,11 @@
 - The page and backend currently enable guarded manual recovery. The service uses a short lease, verifies the existing Operational company/admin/Super Admin role and inactive Central identity, and records success/failure audit entries. It intentionally does not create users or reset passwords.
 - Existing Platform Admin plan text and one test title still describe the queue as read-only. Reconcile those records and extend exact-head tests to cover the retry route and recovery state transitions; do not disable the current guarded recovery path merely to match stale documentation.
 
+### AUD-PA-005 — Duplicate unused Platform Admin route registry removed
+- `frontend/src/App.jsx` is the active React Router source and registers the complete current Platform Admin route group.
+- `frontend/src/router/adminRoutes.jsx` was an older duplicate route registry that omitted the newer documents, audit, provisioning, identity-mapping and module-capability destinations. Repository code search found no imports of this registry.
+- Removed the unused file so future changes do not target a stale second route definition. The active route/sidebar contract remains protected by `frontend/test/platformAdminRoutes.test.js`.
+
 ### AUD-PA-003 — Platform Admin logout targeted a nonexistent route (corrected)
 - The active Platform Admin layout previously called `navigate('/admin/login')` after clearing the auth store, but the active `frontend/src/App.jsx` route table registers the login screen at `/login`, not `/admin/login`.
 - Corrected the logout destination to `/login` and added a frontend route-contract regression test in `frontend/test/platformAdminRoutes.test.js`.
